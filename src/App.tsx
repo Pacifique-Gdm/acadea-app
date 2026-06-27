@@ -356,7 +356,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f6f8fb] pb-24 sm:pb-28">
+    <div className="admin-shell min-h-screen overflow-x-hidden bg-[#f5f7fb] pb-24 text-ink sm:pb-28">
       <EnvironmentBanner />
       <Header
         user={user}
@@ -370,7 +370,7 @@ export default function App() {
         onLogout={logout}
       />
 
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-3 py-5 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl min-w-0 px-3 py-6 sm:px-6 sm:py-8 lg:px-8">
         {studentDetailMatch ? (
           <StudentDetailPage
             studentId={studentDetailMatch[1]}
@@ -695,23 +695,23 @@ function Header({
   onLogout: () => void;
 }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 shadow-sm backdrop-blur">
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-ink font-bold text-white">A</div>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-ink font-bold text-white shadow-sm">A</div>
             <div className="min-w-0">
-              <p className="truncate text-lg font-bold text-ink">{school.name}</p>
-              <p className="text-xs text-slate-500">{roleLabels[user.role]}</p>
+              <p className="truncate text-lg font-extrabold tracking-normal text-ink">{school.name}</p>
+              <p className="text-xs font-medium text-slate-500">{roleLabels[user.role]}</p>
             </div>
           </div>
           <div className="relative flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="flex items-center justify-end gap-3">
-            <span className="rounded bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-600">Année scolaire : {year.name}</span>
-            <button onClick={onRefresh} className="inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser">
+            <div className="flex items-center justify-end gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-2 py-1">
+            <span className="rounded-xl px-2 py-1.5 text-sm font-semibold text-slate-600">Année scolaire : {year.name}</span>
+            <button onClick={onRefresh} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-white hover:text-ink hover:shadow-sm" title="Actualiser" aria-label="Actualiser">
               <RefreshCw className="h-4 w-4" />
             </button>
-            <button onClick={onToggleNotifications} className="relative inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
+            <button onClick={onToggleNotifications} className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-white hover:text-ink hover:shadow-sm" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
               <Bell className="h-4 w-4" />
               {unreadNotifications > 0 && (
                 <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">
@@ -720,7 +720,7 @@ function Header({
               )}
             </button>
             </div>
-            <button onClick={onLogout} className="inline-flex items-center justify-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm">
+            <button onClick={onLogout} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50">
               <LogOut className="h-4 w-4" /> Sortir
             </button>
             {notificationsOpen && (
@@ -729,7 +729,7 @@ function Header({
                 <div className="max-h-full space-y-2 overflow-y-auto pr-1 scrollbar-thin sm:max-h-80">
                   {messages.length === 0 && <p className="text-slate-500">Aucun message.</p>}
                   {messages.map((message) => (
-                    <article key={message.id} className="rounded bg-slate-50 p-3">
+                    <article key={message.id} className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
                       <div className="flex items-start justify-between gap-3">
                         <p className="font-semibold text-ink">{message.subject}</p>
                         <span className="shrink-0 rounded bg-white px-2 py-1 text-[10px] font-semibold uppercase text-slate-500">
@@ -760,8 +760,8 @@ function BottomNavigation({ user, activeTab, onTab }: { user: AppUser; activeTab
   ].filter((tab) => (user.role === "cashier" ? ["dashboard", "control", "messages"].includes(tab.id) : true)) as { id: Tab; label: string; icon: typeof BookOpen }[];
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 max-w-full overflow-hidden border-t border-slate-200 bg-white/95 px-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-12px_30px_rgba(15,23,42,0.08)] backdrop-blur sm:px-2">
-      <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1">
+    <nav className="fixed inset-x-0 bottom-0 z-40 max-w-full overflow-hidden border-t border-slate-200/80 bg-white/95 px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-18px_40px_rgba(15,23,42,0.10)] backdrop-blur sm:px-4">
+      <div className="mx-auto grid max-w-3xl grid-cols-5 gap-1.5 rounded-[1.5rem] bg-slate-50/80 p-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -769,8 +769,8 @@ function BottomNavigation({ user, activeTab, onTab }: { user: AppUser; activeTab
             <button
               key={tab.id}
               onClick={() => onTab(tab.id)}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-2 text-[10px] font-semibold transition min-[360px]:text-[11px] sm:px-1 sm:text-xs ${
-                active ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
+              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-2.5 text-[10px] font-semibold transition min-[360px]:text-[11px] sm:px-1 sm:text-xs ${
+                active ? "bg-white text-blue-700 shadow-sm ring-1 ring-blue-100" : "text-slate-500 hover:bg-white/70 hover:text-slate-700"
               }`}
               aria-current={active ? "page" : undefined}
             >
@@ -820,34 +820,35 @@ function Dashboard({ data }: { data: ReturnType<typeof scopeData> }) {
   ];
 
   return (
-    <section>
-      <div className="mb-5">
-        <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
-        <p className="text-sm text-slate-500">Statistiques limitées à l'année scolaire sélectionnée.</p>
+    <section className="min-w-0">
+      <div className="mb-6 rounded-3xl border border-slate-200/80 bg-white px-5 py-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)] sm:px-6">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-600">Vue d'ensemble</p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-normal text-ink sm:text-3xl">Dashboard</h1>
+        <p className="mt-1 text-sm leading-6 text-slate-500">Statistiques limitées à l'année scolaire sélectionnée.</p>
       </div>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
-            <article key={card.label} className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-              <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded ${card.tone}`}>
+            <article key={card.label} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_rgba(15,23,42,0.05)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_50px_rgba(15,23,42,0.08)]">
+              <div className={`mb-5 flex h-11 w-11 items-center justify-center rounded-2xl ${card.tone}`}>
                 <Icon className="h-5 w-5" />
               </div>
-              <p className="text-sm text-slate-500">{card.label}</p>
-              <p className="mt-1 break-words text-2xl font-bold text-ink">{card.value}</p>
+              <p className="text-sm font-medium text-slate-500">{card.label}</p>
+              <p className="mt-2 break-words text-2xl font-extrabold text-ink">{card.value}</p>
             </article>
           );
         })}
       </div>
-      <div className="mt-4 grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="grid min-w-0 gap-4">
-          <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="mt-5 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="grid min-w-0 gap-5">
+          <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-bold text-ink">KPI financier</h2>
-                <p className="text-sm text-slate-500">Recouvrement sur l'année scolaire sélectionnée.</p>
+                <h2 className="font-extrabold text-ink">KPI financier</h2>
+                <p className="text-sm leading-6 text-slate-500">Recouvrement sur l'année scolaire sélectionnée.</p>
               </div>
-              <span className={`rounded px-3 py-2 text-sm font-bold ${recoveryTone}`}>{recoveryRate}% recouvré</span>
+              <span className={`rounded-full px-3 py-2 text-sm font-bold ${recoveryTone}`}>{recoveryRate}% recouvré</span>
             </div>
             <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
               <div className="h-full rounded bg-mint" style={{ width: `${Math.min(100, recoveryRate)}%` }} />
@@ -860,8 +861,8 @@ function Dashboard({ data }: { data: ReturnType<typeof scopeData> }) {
             </div>
           </div>
 
-          <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-            <h2 className="font-bold text-ink">Élèves par classe</h2>
+          <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
+            <h2 className="font-extrabold text-ink">Élèves par classe</h2>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[520px] text-left text-sm">
                 <thead className="text-xs uppercase text-slate-500">
@@ -890,7 +891,7 @@ function Dashboard({ data }: { data: ReturnType<typeof scopeData> }) {
         <FormPanel title="Transactions récentes">
           <div className="max-h-96 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
             {transactions.map((transaction) => (
-              <div key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3 text-sm">
+              <div key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm">
                 <div className="min-w-0">
                   <p className="font-semibold text-ink">{transaction.type}</p>
                   <p className="break-words text-xs text-slate-500">{transaction.label} | {transaction.date.slice(0, 10)}</p>
@@ -2075,18 +2076,18 @@ function StudentsModule({
   }
 
   return (
-    <section className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <section className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0">
         <SectionTitle title="Élèves" subtitle="Ajouter, modifier, rechercher et filtrer par direction puis classe." />
         {saveError && <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{saveError}</p>}
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         {canEdit && (
-          <button onClick={openAddStudentForm} className="primary-button mb-3">
+          <button onClick={openAddStudentForm} className="primary-button mb-4 rounded-2xl shadow-sm">
             <Plus className="h-4 w-4" /> Ajouter un élève
           </button>
         )}
-        <div className="mb-3 grid min-w-0 gap-2 lg:grid-cols-[minmax(0,1fr)_180px_220px]">
-          <label className="flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
+        <div className="mb-4 grid min-w-0 gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_12px_30px_rgba(15,23,42,0.04)] lg:grid-cols-[minmax(0,1fr)_180px_220px]">
+          <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5">
             <Search className="h-4 w-4 text-slate-400" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="min-w-0 flex-1 outline-none" />
           </label>
@@ -2096,21 +2097,21 @@ function StudentsModule({
               setSectionFilter(event.target.value as typeof sectionFilter);
               setClassFilter("");
             }}
-            className="min-w-0 rounded border border-slate-200 bg-white px-3 py-2"
+            className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5"
           >
             <option value="all">Toutes directions</option>
             <option value="maternelle">Maternelle</option>
             <option value="primaire">Primaire</option>
             <option value="secondaire">Secondaire</option>
           </select>
-          <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className="min-w-0 rounded border border-slate-200 bg-white px-3 py-2">
+          <select value={classFilter} onChange={(event) => setClassFilter(event.target.value)} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2.5">
             <option value="">Toutes les classes</option>
             {availableClasses.map((className) => (
               <option key={className} value={className}>{className}</option>
             ))}
           </select>
         </div>
-        <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <div className="max-w-full overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
           <table className="min-w-[820px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -2124,7 +2125,7 @@ function StudentsModule({
             </thead>
             <tbody>
               {students.map((student) => (
-                <tr key={student.id} className="border-t border-slate-100">
+                <tr key={student.id} className="border-t border-slate-100 transition hover:bg-slate-50/70">
                   <td className="px-3 py-3 font-semibold text-ink">{student.matricule}</td>
                   <td className="px-3 py-3">
                     <button onClick={() => onOpenStudent(student.id)} className="text-left font-semibold text-ink hover:text-blue-700 hover:underline">
@@ -2205,20 +2206,20 @@ function StudentDetailPage({
   const progress = balance.expected > 0 ? Math.min(100, Math.round((balance.paid / balance.expected) * 100)) : 0;
 
   return (
-    <section className="grid min-w-0 gap-4">
+    <section className="grid min-w-0 gap-5">
       <button onClick={onBack} className="secondary-button w-fit">← Retour à la liste des élèves</button>
 
-      <article className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
+      <article className="min-w-0 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-2xl font-bold text-ink">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-slate-100 text-2xl font-bold text-ink">
             {student.photoUrl ? <img src={student.photoUrl} alt="" className="h-full w-full object-cover" /> : student.prenom.slice(0, 1)}
           </div>
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-bold text-ink">{student.nom} {student.postnom} {student.prenom}</h1>
             <p className="break-words text-sm text-slate-500">{student.matricule} | {student.className} | {year.name}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <span className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">{student.className}</span>
-              <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{student.status ?? "ACTIVE"}</span>
+              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{student.className}</span>
+              <span className="rounded-full bg-mint/10 px-3 py-1 text-xs font-semibold text-mint">{student.status ?? "ACTIVE"}</span>
             </div>
           </div>
         </div>
@@ -2248,10 +2249,10 @@ function StudentDetailPage({
             {payments.map((payment) => {
               const fee = yearData.feeTypes.find((item) => item.id === payment.feeTypeId);
               return (
-                <div key={payment.id} className="min-w-0 rounded border border-slate-100 p-3 text-sm">
+                <div key={payment.id} className="min-w-0 rounded-2xl border border-slate-100 p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{fee?.name ?? "Frais"}</p>
-                    <button onClick={() => fee && generateReceiptPdf(payment, student, fee, school)} className="rounded bg-slate-100 p-2" title="Télécharger le reçu PDF">
+                    <button onClick={() => fee && generateReceiptPdf(payment, student, fee, school)} className="rounded-xl bg-slate-100 p-2 transition hover:bg-slate-200" title="Télécharger le reçu PDF">
                       <Download className="h-4 w-4" />
                     </button>
                   </div>
@@ -2394,24 +2395,24 @@ function ParentsModule({
   }
 
   return (
-    <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div className="min-w-0">
         <SectionTitle title="Parents" subtitle="Comptes parents, statut et liaison unique avec les élèves." />
         {parentError && <p className="mb-3 rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{parentError}</p>}
-        <label className="mb-3 flex items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
+        <label className="mb-4 flex items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-3 py-3 shadow-[0_12px_30px_rgba(15,23,42,0.04)]">
           <Search className="h-4 w-4 text-slate-400" />
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un parent" className="min-w-0 flex-1 outline-none" />
         </label>
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           {filteredParents.map((parent) => {
             const children = yearData.students.filter((student) => student.parentId === parent.id);
             return (
-              <article key={parent.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
+              <article key={parent.id} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_14px_34px_rgba(15,23,42,0.04)]">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-bold text-ink">{parent.fullName}</h2>
-                      <span className={`rounded px-2 py-1 text-xs font-semibold ${parent.status === "active" ? "bg-mint/10 text-mint" : "bg-slate-100 text-slate-500"}`}>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${parent.status === "active" ? "bg-mint/10 text-mint" : "bg-slate-100 text-slate-500"}`}>
                         {parent.status === "active" ? "Actif" : "Inactif"}
                       </span>
                     </div>
@@ -2580,35 +2581,35 @@ function ControlModule({
   }
 
   return (
-    <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <section className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div className="min-w-0">
         <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants en dollar américain." />
-        <div className="mb-3 flex min-w-0 flex-wrap gap-2">
+        <div className="mb-4 flex min-w-0 flex-wrap gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_12px_30px_rgba(15,23,42,0.04)]">
           {(["all", "paid", "due"] as PaymentFilter[]).map((item) => (
             <button
               key={item}
               onClick={() => setFilter(item)}
-              className={`rounded px-3 py-2 text-sm font-semibold ${filter === item ? "bg-ink text-white" : "bg-white text-slate-700"}`}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${filter === item ? "bg-ink text-white shadow-sm" : "bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
             >
               {item === "all" ? "Tous" : item === "paid" ? "Élèves en ordre" : "Élèves non en ordre"}
             </button>
           ))}
-          <select value={amountComparator} onChange={(event) => setAmountComparator(event.target.value as typeof amountComparator)} className="rounded border border-slate-200 bg-white px-3 py-2 text-sm">
+          <select value={amountComparator} onChange={(event) => setAmountComparator(event.target.value as typeof amountComparator)} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
             <option value="all">Montant payé</option>
             <option value=">=">Payé &gt;=</option>
             <option value="<=">Payé &lt;=</option>
           </select>
-          <input value={amountThreshold} onChange={(event) => setAmountThreshold(event.target.value)} type="number" className="w-32 max-w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm" placeholder="Montant" />
+          <input value={amountThreshold} onChange={(event) => setAmountThreshold(event.target.value)} type="number" className="w-32 max-w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm" placeholder="Montant" />
         </div>
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+        <div className="grid min-w-0 gap-4 md:grid-cols-2">
           {rows.map(({ student, balance }) => (
-            <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
+            <article key={student.id} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_14px_34px_rgba(15,23,42,0.04)]">
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="font-bold text-ink">{student.nom} {student.prenom}</h3>
                   <p className="break-words text-sm text-slate-500">{student.matricule} | {student.className}</p>
                 </div>
-                <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${balance.remaining === 0 ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>
+                <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${balance.remaining === 0 ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>
                   {balance.remaining === 0 ? "En ordre" : "Non en ordre"}
                 </span>
               </div>
@@ -2659,15 +2660,15 @@ function ControlModule({
               const fee = yearData.feeTypes.find((item) => item.id === payment.feeTypeId);
               if (!student || !fee) return null;
               return (
-                <div key={payment.id} className="rounded border border-slate-100 p-3 text-sm">
+                <div key={payment.id} className="rounded-2xl border border-slate-100 p-3 text-sm">
                   <div className="flex min-w-0 items-center justify-between gap-2">
                     <p className="min-w-0 break-words font-semibold text-ink">{student.nom} {student.prenom}</p>
                     <div className="flex shrink-0 gap-1">
-                      <button onClick={() => generateReceiptPdf(payment, student, fee, school)} className="rounded bg-slate-100 p-2" title="Télécharger le reçu PDF">
+                      <button onClick={() => generateReceiptPdf(payment, student, fee, school)} className="rounded-xl bg-slate-100 p-2 transition hover:bg-slate-200" title="Télécharger le reçu PDF">
                         <Download className="h-4 w-4" />
                       </button>
-                      {canCorrectPayments && <button onClick={() => correctPayment(payment)} className="rounded bg-slate-100 p-2" title="Corriger"><Edit3 className="h-4 w-4" /></button>}
-                      {canCorrectPayments && <button onClick={() => deletePayment(payment)} className="rounded bg-red-50 p-2 text-red-700" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
+                      {canCorrectPayments && <button onClick={() => correctPayment(payment)} className="rounded-xl bg-slate-100 p-2 transition hover:bg-slate-200" title="Corriger"><Edit3 className="h-4 w-4" /></button>}
+                      {canCorrectPayments && <button onClick={() => deletePayment(payment)} className="rounded-xl bg-red-50 p-2 text-red-700 transition hover:bg-red-100" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
                     </div>
                   </div>
                   <p className="break-words text-slate-500">{fee.name} | ${payment.amount} | {payment.paidAt}</p>
@@ -2705,7 +2706,7 @@ function ReportsModule({
   return (
     <section className="grid min-w-0 gap-4">
       <SectionTitle title="Rapports" subtitle="Rapports journaliers et globaux limités à l'année scolaire sélectionnée." />
-      <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
         <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field label="Date début" value={startDate} onChange={setStartDate} type="date" />
           <Field label="Date fin" value={endDate} onChange={setEndDate} type="date" />
@@ -2714,19 +2715,19 @@ function ReportsModule({
           </button>
         </div>
       </div>
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Metric label="Paiements" value={`$${paid.toFixed(2)}`} />
         <Metric label="Dépenses" value={`$${spent.toFixed(2)}`} />
         <Metric label="Solde net" value={`$${(paid - spent).toFixed(2)}`} />
         <Metric label="Recouvrement période" value={`${recovery}%`} />
       </div>
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-2">
         <FormPanel title="Paiements">
           <div className="max-h-96 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
             {payments.map((payment) => {
               const student = yearData.students.find((item) => item.id === payment.studentId);
               return (
-                <div key={payment.id} className="min-w-0 rounded bg-slate-50 p-3 text-sm">
+                <div key={payment.id} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm">
                   <p className="break-words font-semibold text-ink">{student ? `${student.nom} ${student.prenom}` : "Élève"}</p>
                   <p className="break-words text-slate-500">${payment.amount} | {payment.paidAt} | {payment.cashierName}</p>
                 </div>
@@ -2738,7 +2739,7 @@ function ReportsModule({
         <FormPanel title="Dépenses">
           <div className="max-h-96 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
             {expenses.map((expense) => (
-              <div key={expense.id} className="min-w-0 rounded bg-slate-50 p-3 text-sm">
+              <div key={expense.id} className="min-w-0 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm">
                 <p className="break-words font-semibold text-ink">{expense.category}</p>
                 <p className="break-words text-slate-500">${expense.amount} | {expense.spentAt} | {expense.cashierName}</p>
                 <p className="break-words text-slate-500">{expense.description}</p>
@@ -2806,7 +2807,7 @@ function MessagesModule({
   }
 
   return (
-    <section className="grid min-w-0 gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+    <section className="grid min-w-0 gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
       {canSend && (
         <FormPanel title="Envoyer un message">
           <select value={recipientParentId} onChange={(event) => setRecipientParentId(event.target.value)} className="input">
@@ -2824,7 +2825,7 @@ function MessagesModule({
       )}
       <div className="min-w-0">
         <SectionTitle title="Messages" subtitle={user.role === "parent" ? "Messages reçus par le parent connecté." : "Historique des messages envoyés."} />
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-4">
           {yearData.messages.map((message) => {
             const recipient =
               message.recipientParentId === "all"
@@ -2834,7 +2835,7 @@ function MessagesModule({
                   : yearData.parents.find((parent) => parent.id === message.recipientParentId)?.fullName;
             const threadParent = message.threadParentId ? yearData.parents.find((parent) => parent.id === message.threadParentId) : undefined;
             return (
-              <article key={message.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
+              <article key={message.id} className="min-w-0 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_14px_34px_rgba(15,23,42,0.04)]">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <h3 className="break-words font-bold text-ink">{message.subject}</h3>
@@ -2846,7 +2847,7 @@ function MessagesModule({
                         setRecipientParentId(threadParent.id);
                         setSubject(`Re: ${message.subject}`);
                       }}
-                      className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700"
+                      className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
                     >
                       Répondre
                     </button>
@@ -2965,8 +2966,8 @@ function MenuModule({
   }
 
   return (
-    <section className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <div className="grid min-w-0 gap-3 xl:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
+    <section className="grid min-w-0 gap-5 xl:grid-cols-2">
+      <div className="grid min-w-0 gap-4 xl:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
         {menuSections.map((section) => {
           const Icon = section.icon;
           const active = activeMenuSection === section.id;
@@ -2980,15 +2981,15 @@ function MenuModule({
                 }
                 setActiveMenuSection(section.id);
               }}
-              className={`min-w-0 rounded border p-4 text-left shadow-sm transition ${
-                active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white hover:border-mint"
+              className={`min-w-0 rounded-2xl border p-5 text-left shadow-[0_14px_34px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 ${
+                active ? "border-blue-200 bg-blue-50 shadow-[0_18px_40px_rgba(37,99,235,0.10)]" : "border-slate-200/80 bg-white hover:border-blue-200"
               }`}
             >
-              <div className="mb-3 flex h-10 w-10 items-center justify-center rounded bg-slate-100 text-ink">
+              <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-ink">
                 <Icon className="h-5 w-5" />
               </div>
-              <h2 className="break-words font-bold text-ink">{section.title}</h2>
-              <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
+              <h2 className="break-words font-extrabold text-ink">{section.title}</h2>
+              <p className="mt-2 break-words text-sm leading-6 text-slate-500">{section.description}</p>
             </button>
           );
         })}
@@ -3001,7 +3002,7 @@ function MenuModule({
         <Field label="Adresse" value={schoolForm.address} onChange={(value) => setSchoolForm({ ...schoolForm, address: value })} disabled={!canAdmin} />
         <Field label="Téléphone" value={schoolForm.phone} onChange={(value) => setSchoolForm({ ...schoolForm, phone: value })} disabled={!canAdmin} />
         <Field label="Email" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canAdmin} />
-        <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">Année scolaire : {selectedYear.name}</p>
+        <p className="rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm font-semibold text-slate-600">Année scolaire : {selectedYear.name}</p>
         {canAdmin && <button onClick={saveSchool} className="primary-button"><Settings className="h-4 w-4" /> Enregistrer</button>}
       </FormPanel>
       )}
@@ -3010,13 +3011,13 @@ function MenuModule({
       <FormPanel title="Années scolaires">
         <div className="space-y-2">
           {years.map((year) => (
-            <div key={year.id} className={`flex min-w-0 flex-col gap-2 rounded border p-3 sm:flex-row sm:items-center sm:justify-between ${year.id === selectedYear.id ? "border-blue-200 bg-blue-50" : "border-slate-100 bg-white"}`}>
+            <div key={year.id} className={`flex min-w-0 flex-col gap-2 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${year.id === selectedYear.id ? "border-blue-200 bg-blue-50" : "border-slate-100 bg-white"}`}>
               <button onClick={() => onYearChange(year.id)} className="min-w-0 text-left">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-semibold text-ink">{year.name}</p>
-                  {year.id === selectedYear.id && <span className="rounded bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-700">Contexte actuel</span>}
-                  {year.status === "active" && <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Active</span>}
-                  {year.status === "archived" && <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-500">Archivée</span>}
+                  {year.id === selectedYear.id && <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">Contexte actuel</span>}
+                  {year.status === "active" && <span className="rounded-full bg-mint/10 px-3 py-1 text-xs font-semibold text-mint">Active</span>}
+                  {year.status === "archived" && <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-500">Archivée</span>}
                 </div>
                 <p className="text-xs text-slate-500">{year.startsAt} au {year.endsAt}</p>
               </button>
@@ -3025,8 +3026,8 @@ function MenuModule({
               </div>
               {canAdmin && (
                 <div className="flex flex-wrap gap-2">
-                  <button onClick={() => activateYear(year.id)} className="rounded bg-mint px-3 py-2 text-xs font-semibold text-white">Activer</button>
-                  <button onClick={() => archiveYear(year.id)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">Archiver</button>
+                  <button onClick={() => activateYear(year.id)} className="rounded-xl bg-mint px-3 py-2 text-xs font-semibold text-white shadow-sm">Activer</button>
+                  <button onClick={() => archiveYear(year.id)} className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200">Archiver</button>
                 </div>
               )}
             </div>
@@ -3061,7 +3062,7 @@ function MenuModule({
           </div>
           <div className="space-y-2">
             {yearData.feeTypes.map((fee) => (
-              <div key={fee.id} className="flex min-w-0 justify-between gap-3 rounded bg-slate-50 p-3 text-sm">
+              <div key={fee.id} className="flex min-w-0 justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3 text-sm">
                 <span className="min-w-0 break-words">{fee.name}</span>
                 <strong className="shrink-0">${fee.amount}</strong>
               </div>
@@ -3117,7 +3118,7 @@ function StudentForm({
           ))}
         </select>
       </label>
-      <div className="rounded border border-slate-100 bg-slate-50 p-3">
+      <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
         <p className="mb-2 text-sm font-semibold text-ink">Créer un parent sans quitter la fiche</p>
         <div className="grid gap-2">
           <input value={quickParent.fullName} onChange={(event) => setQuickParent({ ...quickParent, fullName: event.target.value })} className="input" placeholder="Nom complet" />
@@ -3258,7 +3259,7 @@ function emptyParent(schoolId: string, schoolYearId: string): ParentProfile {
 
 function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) {
   return (
-    <div className="mb-4 min-w-0">
+    <div className="section-title mb-4 min-w-0">
       <h1 className="break-words text-2xl font-bold text-ink">{title}</h1>
       <p className="break-words text-sm text-slate-500">{subtitle}</p>
     </div>
@@ -3267,7 +3268,7 @@ function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) 
 
 function FormPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <aside className="min-w-0 max-w-full rounded border border-slate-200 bg-white p-4 shadow-sm">
+    <aside className="form-panel min-w-0 max-w-full rounded border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="mb-3 break-words text-lg font-bold text-ink">{title}</h2>
       <div className="grid min-w-0 gap-3">{children}</div>
     </aside>
@@ -3288,16 +3289,16 @@ function Field({
   disabled?: boolean;
 }) {
   return (
-    <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
+    <label className="field-label grid min-w-0 gap-1 text-sm font-medium text-slate-700">
       {label}
-      <input value={value} onChange={(event) => onChange(event.target.value)} type={type} disabled={disabled} className="input disabled:bg-slate-100" />
+      <input value={value} onChange={(event) => onChange(event.target.value)} type={type} disabled={disabled} className="input field-control disabled:bg-slate-100" />
     </label>
   );
 }
 
 function IconButton({ label, onClick, icon: Icon, danger = false }: { label: string; onClick: () => void; icon: typeof Edit3; danger?: boolean }) {
   return (
-    <button onClick={onClick} title={label} className={`rounded p-2 ${danger ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-700"}`}>
+    <button onClick={onClick} title={label} className={`icon-action rounded p-2 ${danger ? "bg-red-50 text-red-600" : "bg-slate-100 text-slate-700"}`}>
       <Icon className="h-4 w-4" />
     </button>
   );
@@ -3305,7 +3306,7 @@ function IconButton({ label, onClick, icon: Icon, danger = false }: { label: str
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded bg-slate-50 p-2">
+    <div className="metric-card min-w-0 rounded bg-slate-50 p-2">
       <p className="break-words text-xs text-slate-500">{label}</p>
       <p className="break-words font-bold text-ink">{value}</p>
     </div>

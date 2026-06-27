@@ -40,6 +40,91 @@ textarea {
   }
 }
 
+.admin-shell .input {
+  border-radius: 0.9rem;
+  border-color: rgb(226 232 240 / 0.9);
+  background: rgb(248 250 252 / 0.9);
+  padding-block: 0.65rem;
+}
+
+.admin-shell .input:focus {
+  border-color: rgb(37 99 235 / 0.7);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 0.12);
+}
+
+.admin-shell .primary-button {
+  border-radius: 0.95rem;
+  box-shadow: 0 14px 30px rgb(15 23 42 / 0.12);
+}
+
+.admin-shell .secondary-button {
+  border-radius: 0.95rem;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 0.05);
+}
+
+.admin-shell .section-title {
+  margin-bottom: 1.5rem;
+}
+
+.admin-shell .section-title h1 {
+  font-size: clamp(1.5rem, 1.2rem + 0.8vw, 1.875rem);
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.admin-shell .section-title p {
+  max-width: 48rem;
+  margin-top: 0.25rem;
+  line-height: 1.5rem;
+}
+
+.admin-shell .form-panel {
+  border-radius: 1rem;
+  border-color: rgb(226 232 240 / 0.8);
+  padding: 1.25rem;
+  box-shadow: 0 16px 40px rgb(15 23 42 / 0.06);
+}
+
+.admin-shell .form-panel h2 {
+  margin-bottom: 1rem;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.admin-shell .form-panel > div {
+  gap: 0.875rem;
+}
+
+.admin-shell .field-label {
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+.admin-shell .field-control {
+  border-radius: 0.75rem;
+}
+
+.admin-shell .icon-action {
+  border-radius: 0.75rem;
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.admin-shell .icon-action:hover {
+  box-shadow: 0 8px 20px rgb(15 23 42 / 0.08);
+}
+
+.admin-shell .metric-card {
+  border-radius: 1rem;
+  border: 1px solid rgb(241 245 249);
+  background: rgb(248 250 252 / 0.85);
+  padding: 0.75rem;
+}
+
+.admin-shell .metric-card p:last-child {
+  margin-top: 0.25rem;
+  font-weight: 800;
+}
+
 @layer components {
   .input {
     @apply w-full max-w-full min-w-0 rounded border border-slate-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-mint focus:ring-2 focus:ring-mint/20;
