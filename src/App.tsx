@@ -357,7 +357,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f6f8fb] pb-24 sm:pb-28">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
       <EnvironmentBanner />
       <Header
         user={user}
@@ -371,7 +371,7 @@ export default function App() {
         onLogout={logout}
       />
 
-      <main className="mx-auto w-full max-w-7xl min-w-0 px-3 py-5 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {studentDetailMatch ? (
           <StudentDetailPage
             studentId={studentDetailMatch[1]}
@@ -705,6 +705,30 @@ function Header({
   onToggleNotifications: () => void;
   onLogout: () => void;
 }) {
+  const notificationButtonRef = useRef<HTMLButtonElement | null>(null);
+  const notificationPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+
+    function closeOnOutsideClick(event: MouseEvent) {
+      const target = event.target as Node;
+      if (notificationPanelRef.current?.contains(target) || notificationButtonRef.current?.contains(target)) return;
+      onToggleNotifications();
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") onToggleNotifications();
+    }
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [notificationsOpen, onToggleNotifications]);
+
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
@@ -722,7 +746,7 @@ function Header({
             <button onClick={onRefresh} className="inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser">
               <RefreshCw className="h-4 w-4" />
             </button>
-            <button onClick={onToggleNotifications} className="relative inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
+            <button ref={notificationButtonRef} onClick={onToggleNotifications} className="relative inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
               <Bell className="h-4 w-4" />
               {unreadNotifications > 0 && (
                 <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">
@@ -735,7 +759,7 @@ function Header({
               <LogOut className="h-4 w-4" /> Sortir
             </button>
             {notificationsOpen && (
-              <div className="fixed inset-x-3 bottom-24 top-24 z-30 rounded border border-slate-200 bg-white p-4 text-sm shadow-xl sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[420px] sm:max-w-[calc(100vw-2rem)]">
+              <div ref={notificationPanelRef} className="fixed inset-x-3 bottom-24 top-24 z-30 animate-[menuDrawerIn_160ms_ease-out] rounded border border-slate-200 bg-white p-4 text-sm shadow-xl sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[420px] sm:max-w-[calc(100vw-2rem)] sm:animate-[menuPanelIn_160ms_ease-out]">
                 <div className="mb-3 flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div className="min-w-0">
                     <p className="font-bold text-ink">Boîte à Messagerie</p>
