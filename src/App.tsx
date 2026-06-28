@@ -1847,7 +1847,7 @@ function ParentPortal({
         <section className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="grid min-w-0 gap-4">
             {yearData.students.map((student) => {
-              const balance = getStudentBalance(student.id, yearData.feeTypes, yearData.payments);
+              const balance = getStudentBalance(student.id, yearData.feeTypes, yearData.payments, yearData.students);
               const progress = balance.expected > 0 ? Math.min(100, Math.round((balance.paid / balance.expected) * 100)) : 0;
               const payments = yearData.payments.filter((payment) => payment.studentId === student.id);
               return (
@@ -2256,7 +2256,7 @@ function StudentDetailPage({
     );
   }
 
-  const balance = getStudentBalance(student.id, yearData.feeTypes, yearData.payments);
+  const balance = getStudentBalance(student.id, yearData.feeTypes, yearData.payments, yearData.students);
   const payments = yearData.payments.filter((payment) => payment.studentId === student.id);
   const parent = yearData.parents.find((item) => item.id === student.parentId);
   const progress = balance.expected > 0 ? Math.min(100, Math.round((balance.paid / balance.expected) * 100)) : 0;
@@ -2555,9 +2555,12 @@ function ControlModule({
   const [historyQuery, setHistoryQuery] = useState("");
   const canPay = user.role === "cashier";
   const canCorrectPayments = user.role === "school_admin";
+  const selectedPaymentStudent = yearData.students.find((student) => student.id === studentId);
+  const payableFeeTypes = yearData.feeTypes.filter((fee) => !fee.className || !selectedPaymentStudent || fee.className === selectedPaymentStudent.className);
+  const selectedFeeTypeValue = payableFeeTypes.some((fee) => fee.id === feeTypeId) ? feeTypeId : payableFeeTypes[0]?.id ?? "";
 
   const rows = yearData.students
-    .map((student) => ({ student, balance: getStudentBalance(student.id, yearData.feeTypes, yearData.payments) }))
+    .map((student) => ({ student, balance: getStudentBalance(student.id, yearData.feeTypes, yearData.payments, yearData.students) }))
     .filter((row) => {
       if (amountComparator === "all" || !amountThreshold) return true;
       return amountComparator === ">=" ? row.balance.paid >= Number(amountThreshold) : row.balance.paid < Number(amountThreshold);
@@ -2576,7 +2579,7 @@ function ControlModule({
   });
 
   function savePayment() {
-    if (!studentId || !feeTypeId) return;
+    if (!studentId || !selectedFeeTypeValue) return;
     const student = data.students.find((item) => item.id === studentId);
     const payment: Payment = {
       id: uid("pay"),
@@ -2584,7 +2587,7 @@ function ControlModule({
       schoolYearId: year.id,
       studentId,
       parentId: student?.parentId,
-      feeTypeId,
+      feeTypeId: selectedFeeTypeValue,
       amount: Number(amount),
       paidAt: new Date().toISOString().slice(0, 10),
       createdAt: new Date().toISOString(),
@@ -2766,8 +2769,8 @@ function ControlModule({
                 <option key={student.id} value={student.id}>{student.nom} {student.prenom}</option>
               ))}
             </select>
-            <select value={feeTypeId} onChange={(event) => setFeeTypeId(event.target.value)} className="input">
-              {yearData.feeTypes.map((fee) => (
+            <select value={selectedFeeTypeValue} onChange={(event) => setFeeTypeId(event.target.value)} className="input">
+              {payableFeeTypes.map((fee) => (
                 <option key={fee.id} value={fee.id}>{fee.name} - ${fee.amount}</option>
               ))}
             </select>
@@ -3068,7 +3071,10 @@ function MenuModule({
   const [cashierPassword, setCashierPassword] = useState("");
   const [cashierError, setCashierError] = useState("");
   const [feeName, setFeeName] = useState<FeeKind>("Minerval");
+  const [feeClassName, setFeeClassName] = useState<SchoolClass>(CLASSES[0]);
   const [feeAmount, setFeeAmount] = useState("100");
+  const [showNewFeeForm, setShowNewFeeForm] = useState(false);
+  const [newFeeName, setNewFeeName] = useState("");
   const [activeMenuSection, setActiveMenuSection] = useState<MenuSection | null>(null);
   const menuPanelRef = useRef<HTMLDivElement | null>(null);
   const canAdmin = user.role === "school_admin";
@@ -3084,6 +3090,7 @@ function MenuModule({
     activeMenuSection === "years" ||
     activeMenuSection === "financial" ||
     (canAdmin && (activeMenuSection === "accounts" || activeMenuSection === "fees"));
+  const feeKindChoices = Array.from(new Set([...FEE_KINDS, ...yearData.feeTypes.map((fee) => fee.name)]));
 
   useEffect(() => {
     if (!menuPanelOpen) return;
@@ -3160,12 +3167,21 @@ function MenuModule({
   }
 
   function addFee() {
+    if (!feeName || !feeClassName || !feeAmount) return;
     updateData({
       feeTypes: [
         ...data.feeTypes,
-        { id: uid("fee"), schoolId: school.id, schoolYearId: selectedYear.id, name: feeName, amount: Number(feeAmount) },
+        { id: uid("fee"), schoolId: school.id, schoolYearId: selectedYear.id, name: feeName, className: feeClassName, amount: Number(feeAmount) },
       ],
     });
+  }
+
+  function addFeeKind() {
+    const trimmed = newFeeName.trim();
+    if (!trimmed) return;
+    setFeeName(trimmed);
+    setNewFeeName("");
+    setShowNewFeeForm(false);
   }
 
   return (
@@ -3259,19 +3275,46 @@ function MenuModule({
 
       {canAdmin && activeMenuSection === "fees" && (
         <FormPanel title="Types de frais">
-          <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_120px_auto]">
-            <select value={feeName} onChange={(event) => setFeeName(event.target.value as FeeKind)} className="input">
-              {FEE_KINDS.map((kind) => (
+          <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_120px_auto]">
+            <select
+              value={feeName}
+              onChange={(event) => {
+                if (event.target.value === "__add_fee__") {
+                  setShowNewFeeForm(true);
+                  return;
+                }
+                setFeeName(event.target.value);
+              }}
+              className="input"
+            >
+              {feeKindChoices.map((kind) => (
                 <option key={kind} value={kind}>{kind}</option>
+              ))}
+              <option value="__add_fee__">Ajouter un frais</option>
+            </select>
+            <select value={feeClassName} onChange={(event) => setFeeClassName(event.target.value as SchoolClass)} className="input">
+              {CLASSES.map((className) => (
+                <option key={className} value={className}>{className}</option>
               ))}
             </select>
             <input value={feeAmount} onChange={(event) => setFeeAmount(event.target.value)} type="number" className="input" />
             <button onClick={addFee} className="primary-button"><Plus className="h-4 w-4" /> Ajouter</button>
           </div>
+          {showNewFeeForm && (
+            <div className="rounded border border-slate-100 bg-slate-50 p-3">
+              <p className="mb-2 text-sm font-semibold text-ink">Nouveau frais</p>
+              <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <input value={newFeeName} onChange={(event) => setNewFeeName(event.target.value)} className="input" placeholder="Nom du frais" />
+                <button onClick={addFeeKind} type="button" className="secondary-button justify-center">
+                  <Plus className="h-4 w-4" /> Ajouter le frais
+                </button>
+              </div>
+            </div>
+          )}
           <div className="space-y-2">
             {yearData.feeTypes.map((fee) => (
               <div key={fee.id} className="flex min-w-0 justify-between gap-3 rounded bg-slate-50 p-3 text-sm">
-                <span className="min-w-0 break-words">{fee.name}</span>
+                <span className="min-w-0 break-words">{fee.name} - {fee.className ?? "Toutes les classes"}</span>
                 <strong className="shrink-0">${fee.amount}</strong>
               </div>
             ))}
