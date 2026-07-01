@@ -301,7 +301,8 @@ export default function App() {
       <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
         <div>
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded bg-ink font-bold text-white">A</div>
-          <p className="font-semibold text-ink">Vérification de la session Firebase...</p>
+          <p className="font-semibold text-ink">Bienvenue sur Acadéa</p>
+          <p className="mt-1 text-sm text-slate-500">Préparation de votre espace sécurisé...</p>
         </div>
       </main>
     );
@@ -324,7 +325,8 @@ export default function App() {
       <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
         <div>
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded bg-ink font-bold text-white">A</div>
-          <p className="font-semibold text-ink">Chargement des données Firestore...</p>
+          <p className="font-semibold text-ink">Bienvenue sur Acadéa</p>
+          <p className="mt-1 text-sm text-slate-500">Préparation de votre espace sécurisé...</p>
         </div>
       </main>
     );
