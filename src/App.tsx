@@ -1157,8 +1157,18 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
             <option value="primaire">Primaire</option>
             <option value="secondaire">Secondaire</option>
           </select>
-          <input value={startDate} onChange={(event) => setStartDate(event.target.value)} type="date" className="input" />
-          <input value={endDate} onChange={(event) => setEndDate(event.target.value)} type="date" className="input" />
+          <input
+            value={startDate}
+            onChange={(event) => setStartDate(event.target.value)}
+            type="date"
+            className="input max-[480px]:h-11 max-[480px]:appearance-auto max-[480px]:[color-scheme:light] max-[480px]:[&::-webkit-calendar-picker-indicator]:opacity-100 max-[480px]:[&::-webkit-date-and-time-value]:min-h-[1.25rem] max-[480px]:[&::-webkit-date-and-time-value]:text-left max-[480px]:[&::-webkit-date-and-time-value]:text-ink"
+          />
+          <input
+            value={endDate}
+            onChange={(event) => setEndDate(event.target.value)}
+            type="date"
+            className="input max-[480px]:h-11 max-[480px]:appearance-auto max-[480px]:[color-scheme:light] max-[480px]:[&::-webkit-calendar-picker-indicator]:opacity-100 max-[480px]:[&::-webkit-date-and-time-value]:min-h-[1.25rem] max-[480px]:[&::-webkit-date-and-time-value]:text-left max-[480px]:[&::-webkit-date-and-time-value]:text-ink"
+          />
           <button onClick={exportDashboardPdf} type="button" className="secondary-button justify-center">
             <Download className="h-4 w-4" /> Exporter PDF
           </button>
