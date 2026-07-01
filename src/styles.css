@@ -78,18 +78,21 @@ textarea {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 480px) {
   button {
     max-width: 100%;
+    min-width: 0;
   }
 
   .primary-button,
   .secondary-button {
+    align-items: center;
     min-height: 2.5rem;
     white-space: normal;
     text-align: center;
     line-height: 1.25;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .primary-button:not(.w-fit),
@@ -99,6 +102,7 @@ textarea {
 
   :where(.flex):has(> button + button) {
     flex-wrap: wrap;
+    row-gap: 0.5rem;
   }
 
   :where(.flex):has(> button + button) > button:not([class*=" h-"]):not([class^="h-"]):not([class*=" w-"]):not([class^="w-"]):not([class*=" p-2"]):not([class^="p-2"]) {
@@ -107,6 +111,13 @@ textarea {
     white-space: normal;
     text-align: center;
     line-height: 1.25;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .primary-button > svg,
+  .secondary-button > svg,
+  :where(.flex):has(> button + button) > button > svg {
+    flex: 0 0 auto;
   }
 }
