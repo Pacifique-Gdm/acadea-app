@@ -621,6 +621,11 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         font-size: 13px;
         line-height: 1.4;
       }
+      .acadea-pdf-viewer__mobile-message a {
+        display: inline-flex;
+        margin-top: 10px;
+        font-weight: 700;
+      }
       .acadea-pdf-viewer iframe {
         display: none;
         width: 100%;
@@ -659,7 +664,9 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
     <div class="acadea-pdf-viewer__body">
       <div class="acadea-pdf-viewer__loading" data-pdf-loading>Génération du PDF...</div>
       <div class="acadea-pdf-viewer__mobile-message" data-pdf-mobile-message>
-        Si l'aperçu ne s'affiche pas sur ce téléphone, ouvrez le document avec le lecteur PDF de l'appareil ou utilisez le bouton Télécharger.
+        L'aperçu intégré n'est pas pris en charge sur ce téléphone. Le PDF doit s'ouvrir dans le lecteur du navigateur.
+        <br />
+        <a data-pdf-mobile-open href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Ouvrir le PDF</a>
       </div>
       <iframe data-pdf-frame title="${escapePdfHtml(title)}"></iframe>
     </div>
@@ -670,6 +677,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
   const loading = overlay.querySelector<HTMLElement>("[data-pdf-loading]");
   const mobileMessage = overlay.querySelector<HTMLElement>("[data-pdf-mobile-message]");
   const openButton = overlay.querySelector<HTMLAnchorElement>("[data-pdf-open]");
+  const mobileOpenButton = overlay.querySelector<HTMLAnchorElement>("[data-pdf-mobile-open]");
   const download = overlay.querySelector<HTMLAnchorElement>("[data-pdf-download]");
   const printButton = overlay.querySelector<HTMLButtonElement>("[data-pdf-print]");
   const zoomOut = overlay.querySelector<HTMLButtonElement>("[data-pdf-zoom-out]");
@@ -695,7 +703,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
     frame.style.width = `${100 / zoom}%`;
   });
 
-  return { overlay, frame, loading, mobileMessage, openButton, download, printButton, zoomOut, zoomIn };
+  return { overlay, frame, loading, mobileMessage, openButton, mobileOpenButton, download, printButton, zoomOut, zoomIn };
 }
 
 function showPdfInViewer({
@@ -707,41 +715,58 @@ function showPdfInViewer({
   filename: string;
   title: string;
 }) {
+  if (viewer.openButton) {
+    viewer.openButton.href = url;
+    viewer.openButton.setAttribute("aria-disabled", "false");
+  }
+  if (viewer.mobileOpenButton) {
+    viewer.mobileOpenButton.href = url;
+    viewer.mobileOpenButton.setAttribute("aria-disabled", "false");
+  }
+  if (viewer.download) {
+    viewer.download.href = url;
+    viewer.download.setAttribute("aria-disabled", "false");
+  }
+
+  let revoked = false;
+  const revokePdfUrl = () => {
+    if (revoked) return;
+    revoked = true;
+    viewer.frame?.removeAttribute("src");
+    viewer.openButton?.removeAttribute("href");
+    viewer.mobileOpenButton?.removeAttribute("href");
+    viewer.download?.removeAttribute("href");
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  viewer.overlay.querySelector("[data-pdf-close]")?.addEventListener("click", revokePdfUrl, { once: true });
+  window.addEventListener("pagehide", revokePdfUrl, { once: true });
+
   const isMobile = isMobilePdfDevice();
-  let frameLoaded = false;
+  if (isMobile) {
+    viewer.frame?.style.setProperty("display", "none");
+    if (viewer.loading) viewer.loading.style.display = "none";
+    if (viewer.mobileMessage) viewer.mobileMessage.style.display = "block";
+    const openedWindow = window.open(url, "_blank", "noopener,noreferrer");
+    if (!openedWindow && viewer.loading) {
+      viewer.loading.textContent = "Ouverture automatique bloquée. Utilisez le bouton Ouvrir le PDF.";
+      viewer.loading.style.display = "flex";
+    }
+    return;
+  }
 
   viewer.frame?.addEventListener(
     "load",
     () => {
-      frameLoaded = true;
-      if (viewer.mobileMessage && !isMobile) viewer.mobileMessage.style.display = "none";
+      if (viewer.mobileMessage) viewer.mobileMessage.style.display = "none";
     },
     { once: true },
   );
   viewer.frame?.setAttribute("src", url);
   if (viewer.frame) viewer.frame.style.display = "block";
   if (viewer.loading) viewer.loading.style.display = "none";
-  if (viewer.openButton) {
-    viewer.openButton.href = url;
-    viewer.openButton.setAttribute("aria-disabled", "false");
-  }
-  if (viewer.download) {
-    viewer.download.href = url;
-    viewer.download.setAttribute("aria-disabled", "false");
-  }
-  if (isMobile) {
-    if (viewer.mobileMessage) viewer.mobileMessage.style.display = "block";
-    window.setTimeout(() => {
-      if (frameLoaded) return;
-      viewer.frame?.style.setProperty("display", "none");
-      viewer.mobileMessage?.style.setProperty("display", "block");
-      window.open(url, "_blank", "noopener");
-    }, 1400);
-  } else {
-    viewer.printButton?.removeAttribute("disabled");
-    viewer.zoomOut?.removeAttribute("disabled");
-    viewer.zoomIn?.removeAttribute("disabled");
-  }
+  viewer.printButton?.removeAttribute("disabled");
+  viewer.zoomOut?.removeAttribute("disabled");
+  viewer.zoomIn?.removeAttribute("disabled");
 }
 
 function showPdfError(viewer: ReturnType<typeof openPdfViewerShell>, message: string) {

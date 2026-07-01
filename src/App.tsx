@@ -37,9 +37,9 @@ import {
 import { createFirebaseAuthUser, getDefaultRoute, sendPasswordReset, signIn, signOutUser, subscribeToFirebaseUser, validateParent, validatePlatformAdmin, validateSchoolStaff } from "./services/auth";
 import { canUseFirestoreData, loadFirestoreData, persistFirestorePatch } from "./services/firestoreData";
 import { manageSchool, provisionCashier, provisionParent, provisionSchoolAdmin } from "./services/provisioning";
-import { escapePdfHtml, generateReceiptPdf, money, pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "./utils/pdf";
+import { escapePdfHtml, formatPdfDate, generateReceiptPdf, money, pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "./utils/pdf";
 import type { PdfTableColumn } from "./utils/pdf";
-import { buildStats, getStudentBalance } from "./utils/stats";
+import { buildStats, feeAppliesToStudent, getFeeClassNames, getStudentBalance } from "./utils/stats";
 import type {
   AppData,
   AppNotification,
@@ -124,6 +124,19 @@ export default function App() {
   const [dataLoading, setDataLoading] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const logoutInProgressRef = useRef(false);
+
+  useEffect(() => {
+    const navigatorWithStandalone = window.navigator as Navigator & { standalone?: boolean };
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigatorWithStandalone.standalone === true;
+    const isMobile = window.matchMedia("(max-width: 767px)").matches;
+    const orientation = window.screen.orientation as ScreenOrientation & { lock?: (orientation: "portrait") => Promise<void> };
+
+    if (!isStandalone || !isMobile || !orientation?.lock) return;
+
+    orientation.lock("portrait").catch(() => {
+      // Some mobile browsers ignore programmatic orientation locking; the manifest remains the primary PWA hint.
+    });
+  }, []);
 
   const school = data.schools.find((item) => item.id === user?.schoolId);
   const schoolYears = school ? data.schoolYears.filter((year) => year.schoolId === school.id) : [];
@@ -350,6 +363,7 @@ export default function App() {
   const currentSchool = school;
   const currentYear = selectedYear;
   const yearData = scopeData(data, currentSchool.id, currentYear.id, user);
+  const readOnlyYear = currentYear.status === "archived";
   const studentDetailMatch = route.match(/^\/admin\/eleves\/(.+)$/);
   const unreadNotifications = yearData.notifications.filter((notification) => !notification.read).length;
 
@@ -416,6 +430,11 @@ export default function App() {
             }}
           />
         ) : activeTab === "dashboard" && <Dashboard data={yearData} school={school} year={selectedYear} />}
+        {!studentDetailMatch && route !== "/admin/rapport-financier" && readOnlyYear && (
+          <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+            Dossier d'archive {selectedYear.name} ouvert en lecture seule. Cliquez sur l'année active dans Menu → Années scolaires pour revenir au cycle courant.
+          </div>
+        )}
         {!studentDetailMatch && route !== "/admin/rapport-financier" && activeTab === "students" && (
           <StudentsModule
             user={user}
@@ -424,20 +443,21 @@ export default function App() {
             school={school}
             year={selectedYear}
             updateData={updateData}
+            readOnly={readOnlyYear}
             onOpenStudent={(studentId) => navigate(`/admin/eleves/${studentId}`)}
           />
         )}
         {!studentDetailMatch && route !== "/admin/rapport-financier" && activeTab === "parents" && (
-          <ParentsModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} />
+          <ParentsModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} readOnly={readOnlyYear} />
         )}
         {!studentDetailMatch && route !== "/admin/rapport-financier" && activeTab === "control" && (
-          <ControlModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} />
+          <ControlModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} readOnly={readOnlyYear} />
         )}
         {!studentDetailMatch && route !== "/admin/rapport-financier" && activeTab === "reports" && (
           <ReportsModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} />
         )}
         {!studentDetailMatch && route !== "/admin/rapport-financier" && activeTab === "messages" && (
-          <MessagesModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} />
+          <MessagesModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} readOnly={readOnlyYear} />
         )}
         {!studentDetailMatch && route !== "/admin/rapport-financier" && activeTab === "menu" && (
           <MenuModule
@@ -471,13 +491,14 @@ function scopeData(data: AppData, schoolId: string, schoolYearId: string, user: 
       ? data.students.filter((student) => student.parentId === user.parentId && student.schoolId === schoolId && student.schoolYearId === schoolYearId)
       : data.students.filter((student) => student.schoolId === schoolId && student.schoolYearId === schoolYearId);
   const studentIds = students.map((student) => student.id);
+  const parentIdsFromStudents = new Set(students.map((student) => student.parentId).filter(Boolean));
 
   return {
     students,
     parents:
       user.role === "parent"
         ? data.parents.filter((parent) => parent.id === user.parentId && parent.schoolYearId === schoolYearId)
-        : data.parents.filter((parent) => parent.schoolId === schoolId && parent.schoolYearId === schoolYearId),
+        : data.parents.filter((parent) => parent.schoolId === schoolId && (parent.schoolYearId === schoolYearId || parentIdsFromStudents.has(parent.id))),
     users: data.users.filter((item) => item.schoolId === schoolId),
     feeTypes: data.feeTypes.filter((fee) => fee.schoolId === schoolId && fee.schoolYearId === schoolYearId),
     payments: data.payments.filter((payment) => payment.schoolId === schoolId && payment.schoolYearId === schoolYearId && studentIds.includes(payment.studentId)),
@@ -749,7 +770,7 @@ function Header({
       <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-ink font-bold text-white">A</div>
+            <SchoolLogo school={school} className="h-10 w-10 rounded" />
             <div className="min-w-0">
               <p className="truncate text-lg font-bold text-ink">{school.name}</p>
               <p className="text-xs text-slate-500">{roleLabels[user.role]}</p>
@@ -817,7 +838,7 @@ function BottomNavigation({ user, activeTab, onTab }: { user: AppUser; activeTab
 }
 
 type TransactionPeriod = "today" | "last5" | "week";
-type TransactionChartItem = { id: string; type: string; label: string; amount: number; date: string };
+type TransactionChartItem = { id: string; type: string; label: string; amount: number; date: string; dayKey: string; status?: string };
 type TransactionChartRow = { date: string; label: string; payments: number; expenses: number; transactions: TransactionChartItem[] };
 const transactionAxisStep = 1500;
 
@@ -864,6 +885,18 @@ function formatAxisAmount(value: number) {
   return new Intl.NumberFormat("fr-FR").format(value);
 }
 
+function formatTransactionDateTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return `${value.slice(0, 10) || "Date non renseignée"} · Heure non renseignée`;
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 function getChartMaxAmount(rows: TransactionChartRow[]) {
   const maxAmount = Math.max(1, ...rows.map((row) => Math.max(row.payments, row.expenses)));
   return Math.max(transactionAxisStep, Math.ceil(maxAmount / transactionAxisStep) * transactionAxisStep);
@@ -901,9 +934,32 @@ function TransactionComboChart({
   const pathFromPoints = (points: { x: number; y: number }[]) => points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
   const ticks = Array.from({ length: chartMax / transactionAxisStep + 1 }, (_, index) => index * transactionAxisStep);
   const selectedRow = selectedDate ? rows.find((row) => row.date === selectedDate) : null;
+  const selectedTransactions = selectedRow ? [...selectedRow.transactions].sort((a, b) => b.date.localeCompare(a.date)) : [];
+  const recentTransactions = selectedTransactions.slice(0, 3);
+  const otherTransactions = selectedTransactions.slice(3);
+  const renderTransactionLine = (transaction: TransactionChartItem) => {
+    const isPayment = transaction.amount >= 0;
+    return (
+      <div key={transaction.id} className="grid min-w-0 gap-2 rounded border border-slate-100 bg-slate-50 px-3 py-2 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded px-2 py-0.5 text-xs font-bold ${isPayment ? "bg-mint/10 text-mint" : "bg-red-50 text-red-700"}`}>
+              {transaction.type}
+            </span>
+            <span className="text-xs font-semibold text-slate-500">{formatTransactionDateTime(transaction.date)}</span>
+          </div>
+          <p className="mt-1 break-words font-semibold text-ink">{transaction.label || "Opération"}</p>
+          <p className="mt-0.5 text-xs text-slate-500">Statut : {transaction.status ?? "Enregistré"}</p>
+        </div>
+        <span className={`shrink-0 text-right font-bold ${isPayment ? "text-mint" : "text-red-600"}`}>
+          {(isPayment ? "+" : "-") + money(Math.abs(transaction.amount))}
+        </span>
+      </div>
+    );
+  };
 
   return (
-    <section className="rounded border border-slate-200 bg-slate-50/70 p-3">
+    <section className="min-w-0 max-w-full rounded border border-slate-200 bg-slate-50/70 p-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h3 className="text-sm font-bold text-ink">Mouvement des transactions par jour</h3>
@@ -912,7 +968,7 @@ function TransactionComboChart({
             <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" /> Dépenses</span>
           </div>
         </div>
-        <div className="grid grid-cols-3 overflow-hidden rounded border border-slate-200 bg-white text-xs font-semibold text-slate-600">
+        <div className="flex w-full flex-wrap gap-1 rounded border border-slate-200 bg-white p-1 text-xs font-semibold text-slate-600 sm:w-auto sm:flex-nowrap">
           {(Object.keys(transactionPeriodLabels) as TransactionPeriod[]).map((item) => (
             <button
               key={item}
@@ -921,15 +977,15 @@ function TransactionComboChart({
                 setSelectedDate(null);
                 onPeriodChange(item);
               }}
-              className={`px-2 py-2 transition ${period === item ? "bg-ink text-white" : "hover:bg-slate-50"}`}
+              className={`min-h-10 flex-1 whitespace-normal rounded px-2 py-2 text-center leading-snug transition sm:flex-none sm:whitespace-nowrap ${period === item ? "bg-ink text-white" : "hover:bg-slate-50"}`}
             >
               {transactionPeriodLabels[item]}
             </button>
           ))}
         </div>
       </div>
-      <div className="mt-3 overflow-x-auto pb-1">
-        <svg className="min-w-full" style={{ minWidth: chartWidth }} viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img" aria-label="Mouvement des paiements et dépenses par jour">
+      <div className="mt-3 max-w-full overflow-hidden pb-1">
+        <svg className="block h-auto w-full max-w-full" viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mouvement des paiements et dépenses par jour">
           <rect x="0" y="0" width={chartWidth} height={chartHeight} rx="10" fill="white" />
           {ticks.map((tick) => {
             const y = yFor(tick);
@@ -999,30 +1055,46 @@ function TransactionComboChart({
         </svg>
       </div>
       {selectedRow && (
-        <div className="mt-3 rounded border border-slate-200 bg-white p-3 text-sm">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <p className="font-bold text-ink">{formatChartTooltipDate(selectedRow.date)}</p>
-              <p className="text-xs text-slate-500">{selectedRow.transactions.length} transaction(s)</p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/35 p-3 backdrop-blur-[1px]" onClick={() => setSelectedDate(null)}>
+          <style>{`
+            @keyframes dashboardTransactionPanelIn {
+              from { opacity: 0; transform: translateY(8px) scale(0.98); }
+              to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+          `}</style>
+          <div className="w-full max-w-2xl rounded border border-slate-200 bg-white p-4 shadow-xl [animation:dashboardTransactionPanelIn_160ms_ease-out]" onClick={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h4 className="break-words text-base font-bold text-ink">{formatChartTooltipDate(selectedRow.date)}</h4>
+                <p className="text-xs font-semibold text-slate-500">{selectedTransactions.length} opération(s) enregistrée(s)</p>
+              </div>
+              <button type="button" onClick={() => setSelectedDate(null)} className="rounded bg-slate-100 p-2 text-slate-600 transition hover:bg-slate-200" aria-label="Fermer le détail des transactions">
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <div className="grid gap-1 text-xs font-semibold text-slate-600 sm:text-right">
+            <div className="mt-3 grid gap-2 rounded bg-slate-50 p-3 text-xs font-semibold text-slate-600 sm:grid-cols-3">
               <span>Encaissé : <strong className="text-mint">{money(selectedRow.payments)}</strong></span>
               <span>Dépenses : <strong className="text-red-600">{money(selectedRow.expenses)}</strong></span>
+              <span>Total : <strong className="text-ink">{money(selectedRow.payments + selectedRow.expenses)}</strong></span>
             </div>
-          </div>
-          <div className="mt-3 grid gap-2">
-            {selectedRow.transactions.map((transaction) => (
-              <div key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 px-3 py-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-ink">{transaction.type}</p>
-                  <p className="break-words text-xs text-slate-500">{transaction.label}</p>
+            <div className="mt-4 max-h-[56vh] overflow-y-auto pr-1 scrollbar-thin">
+              {selectedTransactions.length === 0 ? (
+                <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucune opération récente à afficher.</p>
+              ) : (
+                <div className="grid gap-4">
+                  <div>
+                    <p className="mb-2 text-xs font-bold uppercase text-slate-500">3 opérations les plus récentes</p>
+                    <div className="grid gap-2">{recentTransactions.map(renderTransactionLine)}</div>
+                  </div>
+                  {otherTransactions.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-xs font-bold uppercase text-slate-500">Autres opérations</p>
+                      <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 scrollbar-thin">{otherTransactions.map(renderTransactionLine)}</div>
+                    </div>
+                  )}
                 </div>
-                <span className={transaction.amount >= 0 ? "shrink-0 font-bold text-mint" : "shrink-0 font-bold text-red-600"}>
-                  {(transaction.amount >= 0 ? "+" : "-") + "$" + Math.abs(transaction.amount).toFixed(2)}
-                </span>
-              </div>
-            ))}
-            {selectedRow.transactions.length === 0 && <p className="rounded bg-slate-50 p-3 text-xs text-slate-500">Aucune transaction pour cette journée.</p>}
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1030,13 +1102,64 @@ function TransactionComboChart({
   );
 }
 
+function normalizeDashboardLabel(value?: string) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function isDashboardActiveRecord(item: { status?: string }) {
+  const status = normalizeDashboardLabel(item.status);
+  return !["inactive", "inactif", "disabled", "desactive", "suspended", "suspendu", "deleted", "archive", "archived"].includes(status);
+}
+
+function dashboardRoleMatches(user: AppUser, variants: string[]) {
+  const role = normalizeDashboardLabel(user.role);
+  return variants.includes(role);
+}
+
+function isDashboardAdminUser(user: AppUser) {
+  return dashboardRoleMatches(user, ["admin", "administrateur", "administrator", "school_admin", "super_admin", "superadmin"]);
+}
+
+function isDashboardCashierUser(user: AppUser) {
+  return dashboardRoleMatches(user, ["cashier", "caissier"]);
+}
+
+function isDashboardParentUser(user: AppUser) {
+  return dashboardRoleMatches(user, ["parent", "parents"]);
+}
+
+function formatFeeClassNames(fee: FeeType) {
+  const classNames = getFeeClassNames(fee).filter((className) => className !== "Humanités");
+  return classNames.length ? classNames.join(", ") : "Toutes les classes";
+}
+
+function countDashboardParents(parents: ParentProfile[], users: AppUser[]) {
+  const parentsById = new Map(parents.map((parent) => [parent.id, parent]));
+  const parentKeys = new Set<string>();
+
+  parents.filter(isDashboardActiveRecord).forEach((parent) => {
+    parentKeys.add(parent.userId || parent.id);
+  });
+
+  users.filter(isDashboardParentUser).forEach((user) => {
+    const linkedParent = user.parentId ? parentsById.get(user.parentId) : undefined;
+    parentKeys.add(linkedParent?.userId || user.parentId || user.id);
+  });
+
+  return parentKeys.size;
+}
+
 function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>; school: School; year: SchoolYear }) {
   const today = new Date().toISOString().slice(0, 10);
   const [sectionFilter, setSectionFilter] = useState<"all" | "maternelle" | "primaire" | "secondaire">("all");
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [transactionPeriod, setTransactionPeriod] = useState<TransactionPeriod>("last5");
-  const activeStudents = data.students.filter((student) => (student.status ?? "ACTIVE") === "ACTIVE");
+  const activeStudents = data.students.filter((student) => !isArchivedStudent(student));
   const filteredStudents = activeStudents.filter((student) => sectionFilter === "all" || getClassSection(student.className) === sectionFilter);
   const filteredStudentIds = new Set(filteredStudents.map((student) => student.id));
   const inDateRange = (date: string) => {
@@ -1045,6 +1168,8 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
   };
   const filteredPayments = data.payments.filter((payment) => filteredStudentIds.has(payment.studentId) && inDateRange(payment.paidAt));
   const filteredExpenses = data.expenses.filter((expense) => sectionFilter === "all" && inDateRange(expense.spentAt));
+  const todayPayments = data.payments.filter((payment) => filteredStudentIds.has(payment.studentId) && payment.paidAt.slice(0, 10) === today);
+  const todayExpenses = sectionFilter === "all" ? data.expenses.filter((expense) => expense.spentAt.slice(0, 10) === today) : [];
   const stats = buildStats(filteredStudents, data.parents, data.feeTypes, filteredPayments);
   const totalPayments = filteredPayments.reduce((sum, payment) => sum + payment.amount, 0);
   const totalExpenses = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0);
@@ -1054,7 +1179,7 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
   const feeProgressRows = Array.from(
     data.feeTypes.reduce<Map<string, { name: string; expected: number; paid: number }>>((items, fee) => {
       const key = fee.name.trim().toLowerCase();
-      const applicableStudentIds = new Set(activeStudents.filter((student) => !fee.className || fee.className === student.className).map((student) => student.id));
+      const applicableStudentIds = new Set(activeStudents.filter((student) => feeAppliesToStudent(fee, student)).map((student) => student.id));
       const expected = applicableStudentIds.size * fee.amount;
       const paid = data.payments
         .filter((payment) => payment.feeTypeId === fee.id && applicableStudentIds.has(payment.studentId) && inDateRange(payment.paidAt))
@@ -1070,24 +1195,56 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
       return { ...row, remaining, rate };
     })
     .filter((row) => row.expected > 0);
-  const admins = data.users.filter((item) => item.role === "school_admin").length;
-  const cashiers = data.users.filter((item) => item.role === "cashier").length;
-  const classRows = CLASSES.map((className) => {
-    const students = filteredStudents.filter((student) => student.className === className);
-    return {
-      className,
-      girls: students.filter((student) => student.sexe === "F").length,
-      boys: students.filter((student) => student.sexe === "M").length,
-      total: students.length,
-    };
-  }).filter((row) => row.total > 0);
+  const activeUsers = data.users.filter(isDashboardActiveRecord);
+  const admins = new Set(activeUsers.filter(isDashboardAdminUser).map((item) => item.id)).size;
+  const cashiers = new Set(activeUsers.filter(isDashboardCashierUser).map((item) => item.id)).size;
+  const parentCount = countDashboardParents(data.parents, activeUsers);
+  const studentCount = new Set(filteredStudents.map((student) => student.id)).size;
+  const classRows = buildDashboardStudentRows(filteredStudents, sectionFilter);
   const totalGirls = classRows.reduce((sum, row) => sum + row.girls, 0);
   const totalBoys = classRows.reduce((sum, row) => sum + row.boys, 0);
   const totalStudents = totalGirls + totalBoys;
   const transactions = [
-    ...filteredPayments.map((payment) => ({ id: payment.id, type: "Paiement", label: payment.cashierName, amount: payment.amount, date: payment.paidAt })),
-    ...filteredExpenses.map((expense) => ({ id: expense.id, type: "D\u00e9pense", label: expense.category, amount: -expense.amount, date: expense.spentAt })),
+    ...todayPayments.map((payment) => ({
+      id: payment.id,
+      type: "Paiement",
+      label: payment.cashierName,
+      amount: payment.amount,
+      date: payment.createdAt ?? payment.paidAt,
+      dayKey: payment.paidAt.slice(0, 10),
+      status: "Enregistré",
+    })),
+    ...todayExpenses.map((expense) => ({
+      id: expense.id,
+      type: "D\u00e9pense",
+      label: expense.category,
+      amount: -expense.amount,
+      date: expense.createdAt ?? expense.spentAt,
+      dayKey: expense.spentAt.slice(0, 10),
+      status: "Enregistrée",
+    })),
   ].sort((a, b) => b.date.localeCompare(a.date));
+  const chartTransactions = [
+    ...data.payments.map((payment) => ({
+      id: payment.id,
+      type: "Paiement",
+      label: payment.cashierName,
+      amount: payment.amount,
+      date: payment.createdAt ?? payment.paidAt,
+      dayKey: payment.paidAt.slice(0, 10),
+      status: "Enregistré",
+      studentId: payment.studentId,
+    })),
+    ...data.expenses.map((expense) => ({
+      id: expense.id,
+      type: "Dépense",
+      label: expense.category,
+      amount: -expense.amount,
+      date: expense.createdAt ?? expense.spentAt,
+      dayKey: expense.spentAt.slice(0, 10),
+      status: "Enregistrée",
+    })),
+  ];
   const chartDates = getTransactionPeriodDates(transactionPeriod);
   const transactionChartRows = chartDates.map((date) => {
     const payments = data.payments
@@ -1101,14 +1258,18 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
       label: formatChartDate(date),
       payments,
       expenses,
-      transactions: transactions.filter((transaction) => transaction.date.slice(0, 10) === date),
+      transactions: chartTransactions.filter((transaction) => {
+        if (transaction.dayKey !== date) return false;
+        const transactionStudentId = "studentId" in transaction ? transaction.studentId : undefined;
+        return typeof transactionStudentId === "string" ? filteredStudentIds.has(transactionStudentId) : sectionFilter === "all";
+      }),
     };
   });
   const sectionLabel = sectionFilter === "all" ? "Toutes les sections" : sectionFilter.charAt(0).toUpperCase() + sectionFilter.slice(1);
-  const dateLabel = (startDate || "D\u00e9but") + " au " + (endDate || "Fin");
+  const dateLabel = startDate || endDate ? (startDate || "Début") + " au " + (endDate || "Fin") : "Toutes les dates";
   const cards = [
-    { label: "Nombre total d'\u00e9l\u00e8ves", value: stats.students, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
-    { label: "Nombre total de parents", value: stats.parents, icon: UsersRound, tone: "bg-coral/10 text-coral" },
+    { label: "Nombre total d'\u00e9l\u00e8ves", value: studentCount, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
+    { label: "Nombre total de parents", value: parentCount, icon: UsersRound, tone: "bg-coral/10 text-coral" },
     { label: "Administrateurs", value: admins, icon: ShieldCheck, tone: "bg-blue-100 text-blue-700" },
     { label: "Caissiers", value: cashiers, icon: UserRound, tone: "bg-pink-100 text-pink-700" },
     { label: "Montant total encaiss\u00e9", value: "$" + totalPayments.toFixed(2), icon: Banknote, tone: "bg-emerald-100 text-emerald-700" },
@@ -1194,7 +1355,7 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-bold text-ink">KPI financier</h2>
-            <p className="text-sm text-slate-500">{"Recouvrement selon la section et la p\u00e9riode s\u00e9lectionn\u00e9es."}</p>
+            <p className="text-sm text-slate-500">{"Recouvrement cumulé selon la section et la période sélectionnées."}</p>
           </div>
           <span className={"rounded px-3 py-2 text-sm font-bold " + recoveryTone}>{recoveryRate}{"% recouvr\u00e9"}</span>
         </div>
@@ -1244,7 +1405,7 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
               </span>
             </div>
           ))}
-          {transactions.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{"Aucune transaction pour cette p\u00e9riode."}</p>}
+          {transactions.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucune transaction aujourd'hui.</p>}
         </div>
         <div className="mt-4 border-t border-slate-100 pt-4">
           <TransactionComboChart rows={transactionChartRows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} />
@@ -1257,7 +1418,7 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
           <table className="w-full min-w-[520px] text-left text-sm">
             <thead className="text-xs uppercase text-slate-500">
               <tr>
-                <th className="py-2">Classe</th>
+                <th className="py-2">Classe / Option</th>
                 <th className="py-2">Filles</th>
                 <th className="py-2">{"Gar\u00e7ons"}</th>
                 <th className="py-2">Total</th>
@@ -1265,8 +1426,8 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
             </thead>
             <tbody>
               {classRows.map((row) => (
-                <tr key={row.className} className="border-t border-slate-100">
-                  <td className="py-2 font-semibold text-ink">{row.className}</td>
+                <tr key={row.label} className="border-t border-slate-100">
+                  <td className="py-2 font-semibold text-ink">{row.label}</td>
                   <td className="py-2">{row.girls}</td>
                   <td className="py-2">{row.boys}</td>
                   <td className="py-2">{row.total}</td>
@@ -1284,6 +1445,66 @@ function Dashboard({ data, school, year }: { data: ReturnType<typeof scopeData>;
       </div>
     </section>
   );
+}
+
+type DashboardStudentRow = { label: string; girls: number; boys: number; total: number };
+
+function getSecondaryDashboardClassRank(className: SchoolClass) {
+  const ranks = new Map<SchoolClass, { rank: number; label: string }>([
+    ["7ème CTEB", { rank: 1, label: "1ère" }],
+    ["8ème CTEB", { rank: 2, label: "2ème" }],
+    ["1ère Humanité", { rank: 3, label: "3ème" }],
+    ["2ème Humanité", { rank: 4, label: "4ème" }],
+    ["3ème Humanité", { rank: 5, label: "5ème" }],
+    ["4ème Humanité", { rank: 6, label: "6ème" }],
+    ["Humanités", { rank: 6, label: "6ème" }],
+  ]);
+  return ranks.get(className) ?? { rank: 99, label: className };
+}
+
+function buildDashboardStudentRows(students: Student[], sectionFilter: "all" | "maternelle" | "primaire" | "secondaire"): DashboardStudentRow[] {
+  const classRows = CLASSES.filter((className) => sectionFilter !== "secondaire" && getClassSection(className) !== "secondaire")
+    .map((className) => {
+      const classStudents = students.filter((student) => student.className === className);
+      return {
+        label: className,
+        girls: classStudents.filter((student) => student.sexe === "F").length,
+        boys: classStudents.filter((student) => student.sexe === "M").length,
+        total: classStudents.length,
+      };
+    })
+    .filter((row) => row.total > 0);
+
+  if (sectionFilter === "maternelle" || sectionFilter === "primaire") return classRows;
+
+  const secondaryStudents = students.filter((student) => getClassSection(student.className) === "secondaire");
+  const secondaryRows = Array.from(
+    secondaryStudents.reduce<Map<string, { rank: number; label: string; students: Student[] }>>((items, student) => {
+      const classRank = getSecondaryDashboardClassRank(student.className);
+      const option = (student.option || "Option non renseignée").trim();
+      const label = `${classRank.label} ${option}`;
+      const current = items.get(label) ?? { rank: classRank.rank, label, students: [] };
+      items.set(label, { ...current, students: [...current.students, student] });
+      return items;
+    }, new Map()),
+  )
+    .sort(([, rowA], [, rowB]) => {
+      const rankDiff = rowA.rank - rowB.rank;
+      return rankDiff !== 0 ? rankDiff : rowA.label.localeCompare(rowB.label, "fr");
+    })
+    .map(([, row]) => {
+      const sortedStudents = [...row.students].sort((a, b) =>
+        `${a.nom} ${a.postnom} ${a.prenom}`.localeCompare(`${b.nom} ${b.postnom} ${b.prenom}`, "fr"),
+      );
+      return {
+        label: row.label,
+        girls: sortedStudents.filter((student) => student.sexe === "F").length,
+        boys: sortedStudents.filter((student) => student.sexe === "M").length,
+        total: sortedStudents.length,
+      };
+    });
+
+  return sectionFilter === "secondaire" ? secondaryRows : [...classRows, ...secondaryRows];
 }
 
 async function exportDashboardReportPdf({
@@ -1312,7 +1533,7 @@ async function exportDashboardReportPdf({
   expected: number;
   remaining: number;
   transactions: { id: string; type: string; label: string; amount: number; date: string }[];
-  classRows: { className: SchoolClass; girls: number; boys: number; total: number }[];
+  classRows: DashboardStudentRow[];
   totalGirls: number;
   totalBoys: number;
   totalStudents: number;
@@ -1351,7 +1572,7 @@ async function exportDashboardReportPdf({
         "Élèves par classe",
         pdfTable(
           [
-            { header: "Classe", render: (row) => row.className },
+            { header: "Classe / Option", render: (row) => row.label },
             { header: "Filles", render: (row) => row.girls, align: "center" },
             { header: "Garçons", render: (row) => row.boys, align: "center" },
             { header: "Total", render: (row) => row.total, align: "center" },
@@ -1372,6 +1593,77 @@ async function exportDashboardReportPdf({
       ),
     ],
   });
+}
+
+async function exportParentStudentPaymentsPdf(
+  school: School,
+  year: SchoolYear,
+  student: Student,
+  payments: Payment[],
+  feeTypes: FeeType[],
+  balance: ReturnType<typeof getStudentBalance>,
+) {
+  if (isArchivedStudent(student)) {
+    throw new Error("Archived students are excluded from payment PDF exports.");
+  }
+  const orderedPayments = [...payments].filter((payment) => payment.studentId === student.id).sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+  const feeTypeById = new Map(feeTypes.map((feeType) => [feeType.id, feeType]));
+  const studentName = `${student.nom} ${student.postnom} ${student.prenom}`.replace(/\s+/g, " ").trim();
+  const filenameStudentName = slugifyFilename(studentName || student.matricule || "eleve");
+
+  await renderAcadPdfPreview({
+    filename: `paiements-acadea-${filenameStudentName}.pdf`,
+    title: "État des paiements",
+    school,
+    year,
+    subtitle: `Élève : ${studentName || student.matricule}`,
+    sections: [
+      pdfSection(
+        "Informations de l'élève",
+        pdfInfoGrid([
+          { label: "Nom de l'élève", value: studentName || "—" },
+          { label: "Matricule", value: student.matricule || "—" },
+          { label: "Classe", value: student.className },
+          { label: "Année scolaire", value: year.name },
+          { label: "Total payé", value: money(balance.paid) },
+          { label: "Solde restant", value: money(balance.remaining) },
+        ]),
+      ),
+      pdfSection(
+        "Liste des paiements",
+        pdfTable(
+          [
+            { header: "Date de paiement", render: (payment) => formatPdfDate(payment.paidAt) },
+            { header: "Frais concernés", render: (payment) => feeTypeById.get(payment.feeTypeId)?.name ?? "Frais" },
+            { header: "Montant payé", render: (payment) => money(payment.amount), align: "right" },
+            { header: "Statut", render: () => "Enregistré", align: "center" },
+            { header: "Reçu", render: (payment) => payment.receiptNumber ?? payment.id },
+          ],
+          orderedPayments,
+          "Aucun paiement enregistré pour cet élève.",
+          {
+            footerHtml: `
+              <tr>
+                <td colspan="2"><span class="cell-inner">Total payé</span></td>
+                <td class="align-right"><span class="cell-inner">${escapePdfHtml(money(balance.paid))}</span></td>
+                <td colspan="2"><span class="cell-inner">Solde restant : ${escapePdfHtml(money(balance.remaining))}</span></td>
+              </tr>
+            `,
+          },
+        ),
+      ),
+    ],
+  });
+}
+
+function slugifyFilename(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80) || "eleve";
 }
 
 function PlatformModule({
@@ -2107,10 +2399,10 @@ function SchoolSaasCard({
   );
 }
 
-function SchoolLogo({ school }: { school: School }) {
+function SchoolLogo({ school, className = "h-12 w-12 rounded" }: { school: School; className?: string }) {
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50 text-sm font-bold text-ink">
-      {school.logoUrl ? <img src={school.logoUrl} alt="" className="h-full w-full object-cover" /> : school.acronym ?? buildAcronym(school.name)}
+    <div className={`flex shrink-0 items-center justify-center overflow-hidden border border-slate-200 bg-ink text-sm font-bold text-white ${className}`}>
+      {school.logoUrl ? <img src={school.logoUrl} alt="" className="h-full w-full object-cover" /> : "A"}
     </div>
   );
 }
@@ -2615,10 +2907,12 @@ function buildActivityHistoryItems(user: AppUser, data: AppData, yearData: Retur
 }
 
 function getPlatformSchoolStats(schoolId: string, data: AppData) {
-  const students = data.students.filter((student) => student.schoolId === schoolId).length;
-  const parents = data.parents.filter((parent) => parent.schoolId === schoolId).length;
-  const admins = data.users.filter((item) => item.role === "school_admin" && item.schoolId === schoolId).length;
-  const users = data.users.filter((item) => item.schoolId === schoolId).length;
+  const schoolUsers = data.users.filter((item) => item.schoolId === schoolId && isDashboardActiveRecord(item));
+  const schoolParents = data.parents.filter((parent) => parent.schoolId === schoolId);
+  const students = new Set(data.students.filter((student) => student.schoolId === schoolId && !isArchivedStudent(student)).map((student) => student.id)).size;
+  const parents = countDashboardParents(schoolParents, schoolUsers);
+  const admins = new Set(schoolUsers.filter(isDashboardAdminUser).map((item) => item.id)).size;
+  const users = new Set(schoolUsers.map((item) => item.id)).size;
   return { students, parents, admins, users };
 }
 
@@ -2686,6 +2980,7 @@ function ParentPortal({
   const [body, setBody] = useState("");
   const [parentHistoryOpen, setParentHistoryOpen] = useState(false);
   const [parentMessageDrawerOpen, setParentMessageDrawerOpen] = useState(false);
+  const [paymentPdfState, setPaymentPdfState] = useState<{ studentId: string; status: "loading" | "error"; message: string } | null>(null);
   const parent = yearData.parents.find((item) => item.id === user.parentId);
   const unread = yearData.notifications.filter((notification) => !notification.read).length;
 
@@ -2732,13 +3027,33 @@ function ParentPortal({
     setParentMessageDrawerOpen(true);
   }
 
+  async function downloadStudentPaymentsPdf(student: Student, payments: Payment[], balance: ReturnType<typeof getStudentBalance>) {
+    if (isArchivedStudent(student)) {
+      setPaymentPdfState({ studentId: student.id, status: "error", message: "Le PDF n'est pas disponible pour un élève archivé." });
+      return;
+    }
+    if (payments.length === 0) {
+      setPaymentPdfState({ studentId: student.id, status: "error", message: "Aucun paiement enregistré pour cet enfant." });
+      return;
+    }
+
+    setPaymentPdfState({ studentId: student.id, status: "loading", message: "Génération du PDF en cours..." });
+    try {
+      await exportParentStudentPaymentsPdf(school, year, student, payments, yearData.feeTypes, balance);
+      setPaymentPdfState(null);
+    } catch (error) {
+      console.error("Export PDF parent impossible.", error);
+      setPaymentPdfState({ studentId: student.id, status: "error", message: "Impossible de générer le PDF des paiements. Veuillez réessayer." });
+    }
+  }
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
       <EnvironmentBanner />
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl min-w-0 flex-col gap-3 px-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded bg-ink font-bold text-white">A</div>
+            <SchoolLogo school={school} className="h-10 w-10 rounded" />
             <div className="min-w-0">
               <p className="break-words text-lg font-bold text-ink">{school.name}</p>
               <p className="break-words text-xs text-slate-500">Espace Parent | {parent?.fullName ?? user.name} | {year.name}</p>
@@ -2790,8 +3105,21 @@ function ParentPortal({
                           <h2 className="break-words text-xl font-bold text-ink">{student.nom} {student.postnom} {student.prenom}</h2>
                           <p className="break-words text-sm text-slate-500">{student.className} | {year.name}</p>
                         </div>
-                        <span className="shrink-0 rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{progress}% payé</span>
+                        <div className="flex shrink-0 flex-wrap items-center gap-2">
+                          <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{progress}% payé</span>
+                          <button
+                            type="button"
+                            onClick={() => downloadStudentPaymentsPdf(student, payments, balance)}
+                            disabled={paymentPdfState?.studentId === student.id && paymentPdfState.status === "loading"}
+                            className="secondary-button justify-center text-xs disabled:opacity-50"
+                          >
+                            <Download className="h-4 w-4" /> {paymentPdfState?.studentId === student.id && paymentPdfState.status === "loading" ? "Génération..." : "Télécharger le PDF"}
+                          </button>
+                        </div>
                       </div>
+                      {paymentPdfState?.studentId === student.id && paymentPdfState.status === "error" && (
+                        <p className="mt-3 rounded border border-red-200 bg-red-50 p-2 text-sm font-semibold text-red-700">{paymentPdfState.message}</p>
+                      )}
                       <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
                         <div className="h-full rounded bg-mint" style={{ width: `${progress}%` }} />
                       </div>
@@ -2930,6 +3258,7 @@ function StudentsModule({
   school,
   year,
   updateData,
+  readOnly,
   onOpenStudent,
 }: {
   user: AppUser;
@@ -2938,20 +3267,21 @@ function StudentsModule({
   school: School;
   year: SchoolYear;
   updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void;
+  readOnly?: boolean;
   onOpenStudent: (studentId: string) => void;
 }) {
   const [query, setQuery] = useState("");
   const [sectionFilter, setSectionFilter] = useState<"all" | "maternelle" | "primaire" | "secondaire">("all");
   const [classFilter, setClassFilter] = useState("");
   const [optionFilter, setOptionFilter] = useState("");
-  const [archiveFilter, setArchiveFilter] = useState<"active" | "archived" | "all">("active");
+  const [archiveFilter, setArchiveFilter] = useState<"active" | "archived" | "all">("all");
   const [schoolOptions, setSchoolOptions] = useState<string[]>(["Littéraire", "Pédagogie", "Sciences", "Commerciale"]);
   const [form, setForm] = useState<Student>(() => emptyStudent(school.id, year.id));
   const [quickParent, setQuickParent] = useState({ fullName: "", phone: "", email: "", password: "" });
   const [saveError, setSaveError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const canEdit = user.role === "school_admin";
+  const canEdit = user.role === "school_admin" && !readOnly;
   const studentClassChoices = CLASSES.filter((className) => className !== "Humanités");
   const availableClasses = studentClassChoices.filter((className) => sectionFilter === "all" || getClassSection(className) === sectionFilter);
   const optionChoices = Array.from(new Set([...schoolOptions, ...yearData.students.map((student) => student.option).filter(Boolean)])) as string[];
@@ -3024,17 +3354,18 @@ function StudentsModule({
   function removeStudent(id: string) {
     const student = data.students.find((item) => item.id === id);
     if (!student) return;
-    const reason = prompt("Motif obligatoire: Renvoi définitif, Décès, Abandon ou Autre avec précision");
+    const reason = prompt("Motif obligatoire: Abandon, Mutation, Exclusion, Décès, Fin de scolarité ou Autre avec précision");
     if (!reason) return;
     const normalized = reason.toLowerCase();
     const status = normalized.includes("décès") || normalized.includes("deces") ? "DECEASED" : normalized.includes("abandon") ? "DROPPED" : "TRANSFERRED";
+    const exitReason = getStudentArchiveReason(reason);
     updateData({
       students: data.students.map((item) =>
         item.id === id
           ? {
               ...item,
               status,
-              exitReason: reason.includes("Autre") ? "Autre" : normalized.includes("décès") || normalized.includes("deces") ? "Décès" : normalized.includes("abandon") ? "Abandon" : "Renvoi définitif",
+              exitReason,
               exitReasonDetails: reason,
               deletedAt: new Date().toISOString(),
             }
@@ -3124,7 +3455,7 @@ function StudentsModule({
   function printStudentsPdf() {
     const filters = [
       `Recherche: ${query || "Toutes"}`,
-      `Statut: ${archiveFilter === "active" ? "Actifs" : archiveFilter === "archived" ? "Archivés" : "Tous"}`,
+      "Statut PDF: Actifs uniquement",
       `Section: ${sectionFilter === "all" ? "Toutes les sections" : sectionFilter}`,
       `Classe: ${classFilter || "Toutes les classes"}`,
       `Option: ${optionFilter || "Toutes les options"}`,
@@ -3133,7 +3464,7 @@ function StudentsModule({
   }
 
   function printAgeHomogeneityPdf() {
-    exportAgeHomogeneityPdf(school, year, students);
+    exportAgeHomogeneityPdf(school, year, students.filter((student) => !isArchivedStudent(student)));
   }
 
   return (
@@ -3221,8 +3552,8 @@ function StudentsModule({
                     </button>
                   </td>
                   <td className="px-3 py-3">
-                    <span className={`rounded px-2 py-1 text-xs font-semibold ${archived ? "bg-slate-200 text-slate-700" : "bg-mint/10 text-mint"}`}>
-                      {archived ? "Archivé" : "Actif"}
+                    <span className={`rounded px-2 py-1 text-xs font-semibold ${archived ? "bg-amber-100 text-amber-800" : "bg-mint/10 text-mint"}`}>
+                      {archived ? getStudentArchiveReasonLabel(student) : "Actif"}
                     </span>
                   </td>
                   <td className="px-3 py-3">{student.sexe}</td>
@@ -3231,7 +3562,7 @@ function StudentsModule({
                   <td className="px-3 py-3">
                     {archived ? (
                       <div className="max-w-[260px] text-xs text-slate-600">
-                        <p className="break-words font-semibold text-ink">{student.exitReasonDetails ?? student.exitReason ?? "Motif non renseigné"}</p>
+                        <p className="break-words font-semibold text-ink">Archivé</p>
                         <p className="mt-1 text-slate-500">{formatArchiveDate(student.deletedAt)}</p>
                       </div>
                     ) : (
@@ -3369,9 +3700,11 @@ function StudentDetailPage({
                 <div key={payment.id} className="min-w-0 rounded border border-slate-100 p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{fee?.name ?? "Frais"}</p>
-                    <button onClick={() => fee && generateReceiptPdf(payment, student, fee, school)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
-                      <Download className="h-4 w-4" />
-                    </button>
+                    {!archived && (
+                      <button onClick={() => fee && generateReceiptPdf(payment, student, fee, school)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
+                        <Download className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                   <p className="break-words text-slate-500">${payment.amount} | {payment.paidAt} | {payment.cashierName}</p>
                 </div>
@@ -3421,6 +3754,7 @@ function ParentsModule({
   school,
   year,
   updateData,
+  readOnly,
 }: {
   user: AppUser;
   data: AppData;
@@ -3428,6 +3762,7 @@ function ParentsModule({
   school: School;
   year: SchoolYear;
   updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void;
+  readOnly?: boolean;
 }) {
   const [form, setForm] = useState<ParentProfile>(() => emptyParent(school.id, year.id));
   const [password, setPassword] = useState("");
@@ -3441,6 +3776,7 @@ function ParentsModule({
   });
 
   async function saveParentProfile() {
+    if (readOnly) return;
     setParentError("");
     setParentSuccess("");
     if (!form.fullName || !form.email || !form.phone) return;
@@ -3518,6 +3854,7 @@ function ParentsModule({
   }
 
   function toggleParent(parent: ParentProfile) {
+    if (readOnly) return;
     const status = parent.status === "active" ? "inactive" : "active";
     updateData({
       parents: data.parents.map((item) => (item.id === parent.id ? { ...item, status } : item)),
@@ -3526,12 +3863,14 @@ function ParentsModule({
   }
 
   function editParent(parent: ParentProfile) {
+    if (readOnly) return;
     setForm(parent);
     setPassword("");
     setParentSuccess("");
   }
 
   function deleteParent(parent: ParentProfile) {
+    if (readOnly) return;
     if (!confirm(`Supprimer le parent ${parent.fullName} et détacher ses élèves ?`)) return;
     updateData({
       parents: data.parents.filter((item) => item.id !== parent.id),
@@ -3568,53 +3907,61 @@ function ParentsModule({
                     <p className="break-words text-sm text-slate-500">{parent.phone} | {parent.email}</p>
                     <p className="break-words text-sm text-slate-500">{children.length} enfant(s): {children.map((student) => `${student.nom} ${student.prenom}`).join(", ") || "aucun"}</p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    <IconButton label="Modifier" onClick={() => editParent(parent)} icon={Edit3} />
-                    <IconButton label="Supprimer" onClick={() => deleteParent(parent)} icon={Trash2} danger />
-                    <button onClick={() => toggleParent(parent)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">
-                      {parent.status === "active" ? "Désactiver" : "Réactiver"}
-                    </button>
-                  </div>
+                  {!readOnly && (
+                    <div className="flex flex-wrap gap-2">
+                      <IconButton label="Modifier" onClick={() => editParent(parent)} icon={Edit3} />
+                      <IconButton label="Supprimer" onClick={() => deleteParent(parent)} icon={Trash2} danger />
+                      <button onClick={() => toggleParent(parent)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">
+                        {parent.status === "active" ? "Désactiver" : "Réactiver"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </article>
             );
           })}
         </div>
       </div>
-      <FormPanel title={form.id.startsWith("new") ? "Créer un parent" : "Modifier le parent"}>
-        <Field label="Nom complet" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} />
-        <Field label="Téléphone" value={form.phone} onChange={(value) => setForm({ ...form, phone: value })} />
-        <Field label="Adresse e-mail" value={form.email} onChange={(value) => setForm({ ...form, email: value })} type="email" />
-        <Field label="Adresse" value={form.address} onChange={(value) => setForm({ ...form, address: value })} />
-        {form.id.startsWith("new") && (
-          <PasswordField
-            label="Mot de passe temporaire"
-            value={password}
-            onChange={setPassword}
-            visible={showParentPassword}
-            onToggle={() => setShowParentPassword(!showParentPassword)}
-          />
-        )}
-        <label className="grid gap-1 text-sm font-medium text-slate-700">
-          Élèves liés
-          <select
-            multiple
-            value={form.studentIds}
-            onChange={(event) => setForm({ ...form, studentIds: Array.from(event.target.selectedOptions).map((option) => option.value) })}
-            className="input min-h-32"
-          >
-            {yearData.students.map((student) => (
-              <option key={student.id} value={student.id}>
-                {student.nom} {student.prenom}{student.parentId && student.parentId !== form.id ? " - déjà lié" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid min-w-0 grid-cols-2 gap-2">
-          <button onClick={() => setForm(emptyParent(school.id, year.id))} className="secondary-button">Annuler</button>
-          <button onClick={saveParentProfile} className="primary-button"><CheckCircle2 className="h-4 w-4" /> Enregistrer</button>
-        </div>
-      </FormPanel>
+      {readOnly ? (
+        <FormPanel title="Archive en lecture seule">
+          <p className="text-sm text-slate-600">Cette année scolaire est archivée. Les parents sont consultables, mais aucune modification n'est autorisée.</p>
+        </FormPanel>
+      ) : (
+        <FormPanel title={form.id.startsWith("new") ? "Créer un parent" : "Modifier le parent"}>
+          <Field label="Nom complet" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} />
+          <Field label="Téléphone" value={form.phone} onChange={(value) => setForm({ ...form, phone: value })} />
+          <Field label="Adresse e-mail" value={form.email} onChange={(value) => setForm({ ...form, email: value })} type="email" />
+          <Field label="Adresse" value={form.address} onChange={(value) => setForm({ ...form, address: value })} />
+          {form.id.startsWith("new") && (
+            <PasswordField
+              label="Mot de passe temporaire"
+              value={password}
+              onChange={setPassword}
+              visible={showParentPassword}
+              onToggle={() => setShowParentPassword(!showParentPassword)}
+            />
+          )}
+          <label className="grid gap-1 text-sm font-medium text-slate-700">
+            Élèves liés
+            <select
+              multiple
+              value={form.studentIds}
+              onChange={(event) => setForm({ ...form, studentIds: Array.from(event.target.selectedOptions).map((option) => option.value) })}
+              className="input min-h-32"
+            >
+              {yearData.students.map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.nom} {student.prenom}{student.parentId && student.parentId !== form.id ? " - déjà lié" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid min-w-0 grid-cols-2 gap-2">
+            <button onClick={() => setForm(emptyParent(school.id, year.id))} className="secondary-button">Annuler</button>
+            <button onClick={saveParentProfile} className="primary-button"><CheckCircle2 className="h-4 w-4" /> Enregistrer</button>
+          </div>
+        </FormPanel>
+      )}
     </section>
   );
 }
@@ -3626,6 +3973,7 @@ function ControlModule({
   school,
   year,
   updateData,
+  readOnly,
 }: {
   user: AppUser;
   data: AppData;
@@ -3633,6 +3981,7 @@ function ControlModule({
   school: School;
   year: SchoolYear;
   updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void;
+  readOnly?: boolean;
 }) {
   const [studentId, setStudentId] = useState("");
   const [paymentStudentQuery, setPaymentStudentQuery] = useState("");
@@ -3657,13 +4006,14 @@ function ControlModule({
   useEffect(() => {
     if (!warningFeeName && feeNameChoices[0]) setWarningFeeName(feeNameChoices[0]);
   }, [feeNameChoices, warningFeeName]);
-  const canPay = user.role === "cashier";
-  const canCorrectPayments = user.role === "school_admin";
-  const selectedPaymentStudent = yearData.students.find((student) => student.id === studentId);
+  const canPay = user.role === "cashier" && !readOnly;
+  const canCorrectPayments = user.role === "school_admin" && !readOnly;
+  const activeControlStudents = yearData.students.filter((student) => !isArchivedStudent(student));
+  const selectedPaymentStudent = activeControlStudents.find((student) => student.id === studentId);
   const selectedPaymentBalance = selectedPaymentStudent
     ? getStudentBalance(selectedPaymentStudent.id, yearData.feeTypes, yearData.payments, yearData.students)
     : { expected: 0, paid: 0, remaining: 0 };
-  const payableFeeTypes = selectedPaymentStudent ? yearData.feeTypes.filter((fee) => !fee.className || fee.className === selectedPaymentStudent.className) : [];
+  const payableFeeTypes = selectedPaymentStudent ? yearData.feeTypes.filter((fee) => feeAppliesToStudent(fee, selectedPaymentStudent)) : [];
   const selectedFeeTypeValue = payableFeeTypes.some((fee) => fee.id === feeTypeId) ? feeTypeId : payableFeeTypes[0]?.id ?? "";
   const selectedPaymentFee = payableFeeTypes.find((fee) => fee.id === selectedFeeTypeValue);
   const selectedPaymentFeePaid = selectedPaymentStudent && selectedPaymentFee
@@ -3673,21 +4023,22 @@ function ControlModule({
     : 0;
   const selectedPaymentFeeRemaining = selectedPaymentFee ? Math.max(selectedPaymentFee.amount - selectedPaymentFeePaid, 0) : 0;
   const isPaymentEntryDisabled = !selectedPaymentFee || selectedPaymentFeeRemaining <= 0;
-  const selectedHistoryStudent = yearData.students.find((student) => student.id === selectedHistoryStudentId);
+  const selectedHistoryStudent = activeControlStudents.find((student) => student.id === selectedHistoryStudentId);
   const paymentStudentSearch = paymentStudentQuery.trim().toLowerCase();
   const paymentStudentResults = paymentStudentSearch
-    ? yearData.students.filter((student) => `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule}`.toLowerCase().includes(paymentStudentSearch)).slice(0, 8)
+    ? activeControlStudents.filter((student) => `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule}`.toLowerCase().includes(paymentStudentSearch)).slice(0, 8)
     : [];
 
-  const rows = yearData.students
+  const rows = activeControlStudents
     .map((student) => ({ student, balance: getStudentBalance(student.id, yearData.feeTypes, yearData.payments, yearData.students) }))
     .filter((row) => {
       if (amountComparator === "all" || !amountThreshold) return true;
       return amountComparator === ">=" ? row.balance.paid >= Number(amountThreshold) : row.balance.paid < Number(amountThreshold);
     });
+  const activeControlStudentsById = new Map(activeControlStudents.map((student) => [student.id, student]));
   const historyPayments = yearData.payments
     .map((payment) => {
-      const student = yearData.students.find((item) => item.id === payment.studentId);
+      const student = activeControlStudentsById.get(payment.studentId);
       const fee = yearData.feeTypes.find((item) => item.id === payment.feeTypeId);
       return student && fee ? { payment, student, fee } : null;
     })
@@ -3754,6 +4105,7 @@ function ControlModule({
   }
 
   function savePayment() {
+    if (readOnly) return;
     if (!studentId || !selectedFeeTypeValue) return;
     setPaymentError("");
     const paymentAmount = Number(amount);
@@ -3809,6 +4161,7 @@ function ControlModule({
   }
 
   function saveExpense() {
+    if (readOnly) return;
     if (!expenseAmount || !expenseDescription) return;
     const expense: Expense = {
       id: uid("expense"),
@@ -3830,6 +4183,7 @@ function ControlModule({
   }
 
   function sendPaymentWarnings() {
+    if (readOnly) return;
     setWarningFeedback(null);
     const requiredAmount = Number(warningRequiredAmount);
     if (!warningFeeName || !Number.isFinite(requiredAmount) || requiredAmount <= 0 || !warningDeadline) {
@@ -3838,12 +4192,13 @@ function ControlModule({
     }
 
     const matchingFees = yearData.feeTypes.filter((fee) => fee.name === warningFeeName);
-    const matchingFeeIds = new Set(matchingFees.map((fee) => fee.id));
     const parentById = new Map(yearData.parents.map((parent) => [parent.id, parent]));
     const now = new Date().toISOString();
     const affectedStudents = yearData.students.filter((student) => {
+      const applicableFeeIds = new Set(matchingFees.filter((fee) => feeAppliesToStudent(fee, student)).map((fee) => fee.id));
+      if (applicableFeeIds.size === 0) return false;
       const paid = yearData.payments
-        .filter((payment) => payment.studentId === student.id && matchingFeeIds.has(payment.feeTypeId))
+        .filter((payment) => payment.studentId === student.id && applicableFeeIds.has(payment.feeTypeId))
         .reduce((sum, payment) => sum + payment.amount, 0);
       return paid < requiredAmount;
     });
@@ -3937,7 +4292,7 @@ function ControlModule({
     }
     const paymentStudent = yearData.students.find((student) => student.id === payment.studentId);
     const paymentFee = paymentStudent
-      ? yearData.feeTypes.find((fee) => fee.id === payment.feeTypeId && (!fee.className || fee.className === paymentStudent.className))
+      ? yearData.feeTypes.find((fee) => fee.id === payment.feeTypeId && feeAppliesToStudent(fee, paymentStudent))
       : undefined;
     const paidForFee = paymentStudent && paymentFee
       ? yearData.payments
@@ -4420,11 +4775,16 @@ function ReportsModule({
   const today = new Date().toISOString().slice(0, 10);
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
-  const payments = yearData.payments.filter((payment) => payment.paidAt >= startDate && payment.paidAt <= endDate);
+  const activeReportStudents = yearData.students.filter((student) => !isArchivedStudent(student));
+  const activeReportStudentIds = new Set(activeReportStudents.map((student) => student.id));
+  const payments = yearData.payments.filter((payment) => activeReportStudentIds.has(payment.studentId) && payment.paidAt >= startDate && payment.paidAt <= endDate);
   const expenses = yearData.expenses.filter((expense) => expense.spentAt >= startDate && expense.spentAt <= endDate);
   const paid = payments.reduce((sum, payment) => sum + payment.amount, 0);
   const spent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
-  const expected = yearData.students.length * yearData.feeTypes.reduce((sum, fee) => sum + fee.amount, 0);
+  const expected = activeReportStudents.reduce(
+    (sum, student) => sum + yearData.feeTypes.filter((fee) => feeAppliesToStudent(fee, student)).reduce((feeSum, fee) => feeSum + fee.amount, 0),
+    0,
+  );
   const recovery = expected > 0 ? Math.round((paid / expected) * 100) : 0;
 
   return (
@@ -4434,7 +4794,7 @@ function ReportsModule({
         <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field label="Date début" value={startDate} onChange={setStartDate} type="date" />
           <Field label="Date fin" value={endDate} onChange={setEndDate} type="date" />
-          <button onClick={() => exportReportPdf(school, year, startDate, endDate, paid, spent, recovery, payments, expenses, yearData.students)} className="primary-button self-end">
+          <button onClick={() => exportReportPdf(school, year, startDate, endDate, spent, payments, expenses, activeReportStudents, yearData.feeTypes)} className="primary-button self-end">
             <Download className="h-4 w-4" /> Export PDF
           </button>
         </div>
@@ -4484,6 +4844,7 @@ function MessagesModule({
   school,
   year,
   updateData,
+  readOnly,
 }: {
   user: AppUser;
   data: AppData;
@@ -4491,12 +4852,13 @@ function MessagesModule({
   school: School;
   year: SchoolYear;
   updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void;
+  readOnly?: boolean;
 }) {
   const [recipientParentId, setRecipientParentId] = useState<string>("all");
   const [recipientSearch, setRecipientSearch] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const canSend = user.role !== "parent";
+  const canSend = user.role !== "parent" && !readOnly;
   const recipientCandidates = yearData.parents.reduce<{ parent: ParentProfile; student?: Student }[]>((items, parent) => {
       const children = yearData.students.filter((student) => student.parentId === parent.id);
       if (children.length === 0) return [...items, { parent }];
@@ -4512,6 +4874,7 @@ function MessagesModule({
   const selectedParent = yearData.parents.find((parent) => parent.id === recipientParentId);
 
   function sendMessage() {
+    if (readOnly) return;
     const threadParentId = recipientParentId !== "all" ? recipientParentId : undefined;
     const createdAt = new Date().toISOString();
     const message: Message = {
@@ -4646,13 +5009,18 @@ function MenuModule({
   const [cashierSuccess, setCashierSuccess] = useState("");
   const [showCashierPassword, setShowCashierPassword] = useState(false);
   const [feeName, setFeeName] = useState<FeeKind>("Minerval");
-  const [feeClassName, setFeeClassName] = useState<SchoolClass>(CLASSES[0]);
+  const feeClassChoices = CLASSES.filter((className) => className !== "Humanités");
+  const [feeClassNames, setFeeClassNames] = useState<SchoolClass[]>([feeClassChoices[0] ?? CLASSES[0]]);
   const [feeAmount, setFeeAmount] = useState("100");
   const [editingFeeId, setEditingFeeId] = useState("");
   const [showNewFeeForm, setShowNewFeeForm] = useState(false);
   const [newFeeName, setNewFeeName] = useState("");
   const [activeMenuSection, setActiveMenuSection] = useState<MenuSection | null>(null);
+  const [newYearName, setNewYearName] = useState(() => getNextSchoolYearName(years.find((year) => year.status === "active") ?? selectedYear));
+  const [newYearConfirmation, setNewYearConfirmation] = useState("");
+  const [newYearError, setNewYearError] = useState("");
   const canAdmin = user.role === "school_admin";
+  const canEditSelectedYear = canAdmin && selectedYear.status !== "archived";
   const menuSections = [
     { id: "school", title: "Paramètres école", description: "Logo, coordonnées et informations de l'établissement.", icon: Settings },
     { id: "years", title: "Années scolaires", description: "Année active, années archivées et contexte global.", icon: BookOpen },
@@ -4663,7 +5031,102 @@ function MenuModule({
   ] satisfies { id: MenuSection; title: string; description: string; icon: typeof Settings }[];
   const feeKindChoices = Array.from(new Set([...FEE_KINDS, ...yearData.feeTypes.map((fee) => fee.name)]));
 
+  function createNewSchoolYear() {
+    setNewYearError("");
+    if (!canAdmin) return;
+    if (newYearConfirmation.trim() !== "CREER UNE NOUVELLE ANNEE") {
+      setNewYearError("La phrase de confirmation est incorrecte.");
+      return;
+    }
+    const name = newYearName.trim();
+    if (!name) {
+      setNewYearError("Le nom de la nouvelle année scolaire est obligatoire.");
+      return;
+    }
+    if (years.some((year) => year.schoolId === school.id && year.name.toLowerCase() === name.toLowerCase())) {
+      setNewYearError("Cette année scolaire existe déjà.");
+      return;
+    }
+
+    const previousActiveYear = years.find((year) => year.schoolId === school.id && year.status === "active") ?? selectedYear;
+    const newYearId = uid("year");
+    const { startsAt, endsAt } = getSchoolYearDatesFromName(name);
+    const newYear: SchoolYear = {
+      id: newYearId,
+      schoolId: school.id,
+      name,
+      startsAt,
+      endsAt,
+      status: "active",
+    };
+    const activePreviousStudents = data.students.filter(
+      (student) => student.schoolId === school.id && student.schoolYearId === previousActiveYear.id && !isArchivedStudent(student),
+    );
+    const studentIdMap = new Map(activePreviousStudents.map((student) => [student.id, uid("student")]));
+    const newStudents: Student[] = activePreviousStudents.map((student) => ({
+      ...student,
+      id: studentIdMap.get(student.id) ?? uid("student"),
+      schoolYearId: newYearId,
+      annee_scolaire_id: newYearId,
+      status: "ACTIVE",
+      exitReason: undefined,
+      exitReasonDetails: undefined,
+      deletedAt: undefined,
+    }));
+    const activePreviousStudentIds = new Set(activePreviousStudents.map((student) => student.id));
+    const parentStudentIds = new Map<string, string[]>();
+    newStudents.forEach((student) => {
+      if (!student.parentId) return;
+      parentStudentIds.set(student.parentId, [...(parentStudentIds.get(student.parentId) ?? []), student.id]);
+    });
+    const newFeeTypes: FeeType[] = data.feeTypes
+      .filter((fee) => fee.schoolId === school.id && fee.schoolYearId === previousActiveYear.id)
+      .map((fee) => ({ ...fee, id: uid("fee"), schoolYearId: newYearId }));
+
+    updateData({
+      schools: data.schools.map((item) => (item.id === school.id ? { ...item, activeSchoolYearId: newYearId } : item)),
+      schoolYears: [
+        ...data.schoolYears.map((year) =>
+          year.schoolId === school.id
+            ? {
+                ...year,
+                status: year.id === previousActiveYear.id || year.status === "active" ? "archived" : year.status,
+              }
+            : year,
+        ),
+        newYear,
+      ],
+      students: [...data.students, ...newStudents],
+      parents: data.parents.map((parent) =>
+        parent.schoolId === school.id && parent.studentIds.some((studentId) => activePreviousStudentIds.has(studentId))
+          ? { ...parent, schoolYearId: newYearId, studentIds: parentStudentIds.get(parent.id) ?? [] }
+          : parent,
+      ),
+      users: data.users.map((item) => {
+        if (item.schoolId !== school.id) return item;
+        if (item.role === "parent" && item.parentId) {
+          return { ...item, activeSchoolYearId: newYearId, studentIds: parentStudentIds.get(item.parentId) ?? item.studentIds ?? [] };
+        }
+        if (["school_admin", "cashier"].includes(item.role)) {
+          return { ...item, activeSchoolYearId: newYearId };
+        }
+        return item;
+      }),
+      feeTypes: [...data.feeTypes, ...newFeeTypes],
+      auditLogs: [
+        createAuditLog(user, school.id, newYearId, "Création année scolaire", `${name} créée et activée`),
+        createAuditLog(user, school.id, previousActiveYear.id, "Archivage année scolaire", `${previousActiveYear.name} archivée automatiquement`),
+        ...data.auditLogs,
+      ],
+    });
+    onYearChange(newYearId);
+    setSchoolForm({ ...schoolForm, activeSchoolYearId: newYearId });
+    setNewYearConfirmation("");
+    setNewYearName(getNextSchoolYearName(newYear));
+  }
+
   async function saveSchool() {
+    if (!canEditSelectedYear) return;
     if (schoolSaving) return;
     setSchoolSaving(true);
     setSchoolSaveStatus("");
@@ -4705,6 +5168,7 @@ function MenuModule({
   }
 
   async function saveCashier() {
+    if (!canEditSelectedYear) return;
     setCashierError("");
     setCashierSuccess("");
     if (!cashierName || !cashierEmail || !cashierPassword) return;
@@ -4752,13 +5216,15 @@ function MenuModule({
   }
 
   function saveFee() {
-    if (!feeName || !feeClassName || !feeAmount) return;
+    if (!canEditSelectedYear) return;
+    if (!feeName || feeClassNames.length === 0 || !feeAmount) return;
     const fee: FeeType = {
       id: editingFeeId || uid("fee"),
       schoolId: school.id,
       schoolYearId: selectedYear.id,
       name: feeName,
-      className: feeClassName,
+      className: feeClassNames[0],
+      classNames: feeClassNames,
       amount: Number(feeAmount),
     };
     updateData({
@@ -4766,18 +5232,21 @@ function MenuModule({
     });
     setEditingFeeId("");
     setFeeName("Minerval");
-    setFeeClassName(CLASSES[0]);
+    setFeeClassNames([feeClassChoices[0] ?? CLASSES[0]]);
     setFeeAmount("100");
   }
 
   function editFee(fee: FeeType) {
+    if (!canEditSelectedYear) return;
+    const existingClassNames = getFeeClassNames(fee).filter((className) => className !== "Humanités");
     setEditingFeeId(fee.id);
     setFeeName(fee.name);
-    setFeeClassName(fee.className ?? CLASSES[0]);
+    setFeeClassNames(existingClassNames.length ? existingClassNames : !fee.className && !fee.classNames?.length ? feeClassChoices : []);
     setFeeAmount(String(fee.amount));
   }
 
   function deleteFee(fee: FeeType) {
+    if (!canEditSelectedYear) return;
     if (!confirm(`Supprimer le frais ${fee.name} ?`)) return;
     updateData({ feeTypes: data.feeTypes.filter((item) => item.id !== fee.id) });
   }
@@ -4790,18 +5259,26 @@ function MenuModule({
     setShowNewFeeForm(false);
   }
 
+  function toggleFeeClassName(className: SchoolClass) {
+    setFeeClassNames((current) =>
+      current.includes(className)
+        ? current.filter((item) => item !== className)
+        : [...current, className],
+    );
+  }
+
   function renderMenuSectionForm(sectionId: MenuSection) {
     if (sectionId === "school") {
       return (
         <div className="grid min-w-0 gap-4">
-          <ImageUploadField label="Logo de l'école" value={schoolForm.logoUrl ?? ""} onChange={(value) => setSchoolForm({ ...schoolForm, logoUrl: value })} maxWidth={600} maxBytes={200 * 1024} disabled={!canAdmin} />
-          <Field label="Nom de l'école" value={schoolForm.name} onChange={(value) => setSchoolForm({ ...schoolForm, name: value })} disabled={!canAdmin} />
-          <Field label="Adresse" value={schoolForm.address} onChange={(value) => setSchoolForm({ ...schoolForm, address: value })} disabled={!canAdmin} />
-          <Field label="Téléphone" value={schoolForm.phone} onChange={(value) => setSchoolForm({ ...schoolForm, phone: value })} disabled={!canAdmin} />
-          <Field label="Email" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canAdmin} />
+          <ImageUploadField label="Logo de l'école" value={schoolForm.logoUrl ?? ""} onChange={(value) => setSchoolForm({ ...schoolForm, logoUrl: value })} maxWidth={600} maxBytes={200 * 1024} disabled={!canEditSelectedYear} />
+          <Field label="Nom de l'école" value={schoolForm.name} onChange={(value) => setSchoolForm({ ...schoolForm, name: value })} disabled={!canEditSelectedYear} />
+          <Field label="Adresse" value={schoolForm.address} onChange={(value) => setSchoolForm({ ...schoolForm, address: value })} disabled={!canEditSelectedYear} />
+          <Field label="Téléphone" value={schoolForm.phone} onChange={(value) => setSchoolForm({ ...schoolForm, phone: value })} disabled={!canEditSelectedYear} />
+          <Field label="Email" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canEditSelectedYear} />
           <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">Année scolaire : {selectedYear.name}</p>
           {schoolSaveStatus === "error" && <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{schoolSaveMessage}</p>}
-          {canAdmin && (
+          {canEditSelectedYear && (
             <button onClick={saveSchool} disabled={schoolSaving} className="primary-button disabled:cursor-not-allowed disabled:opacity-60" type="button">
               <RefreshCw className={`h-4 w-4 ${schoolSaving ? "animate-spin" : "hidden"}`} />
               {!schoolSaving && <Settings className="h-4 w-4" />}
@@ -4815,6 +5292,40 @@ function MenuModule({
     if (sectionId === "years") {
       return (
         <div className="grid min-w-0 gap-4">
+          {canAdmin && (
+            <div className="rounded border border-blue-100 bg-blue-50 p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h3 className="font-bold text-ink">Nouvelle année scolaire</h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Cette opération crée une nouvelle année active et archive automatiquement l'année précédente sans supprimer ses données.
+                  </p>
+                </div>
+                <span className="shrink-0 rounded bg-blue-100 px-3 py-1 text-xs font-bold uppercase text-blue-700">Dossier d'archives conservé</span>
+              </div>
+              <div className="mt-4 grid gap-3">
+                <Field label="Nom de la nouvelle année" value={newYearName} onChange={setNewYearName} />
+                <label className="grid gap-1 text-sm font-medium text-slate-700">
+                  Phrase de confirmation
+                  <input
+                    value={newYearConfirmation}
+                    onChange={(event) => setNewYearConfirmation(event.target.value)}
+                    className="input"
+                    placeholder="CREER UNE NOUVELLE ANNEE"
+                  />
+                </label>
+                {newYearError && <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{newYearError}</p>}
+                <button
+                  type="button"
+                  onClick={createNewSchoolYear}
+                  disabled={newYearConfirmation.trim() !== "CREER UNE NOUVELLE ANNEE"}
+                  className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" /> Nouvelle année
+                </button>
+              </div>
+            </div>
+          )}
           <div className="space-y-2">
             {years.map((year) => (
               <div key={year.id} className={`flex min-w-0 flex-col gap-2 rounded border p-3 sm:flex-row sm:items-center sm:justify-between ${year.id === selectedYear.id ? "border-blue-200 bg-blue-50" : "border-slate-100 bg-white"}`}>
@@ -4832,8 +5343,8 @@ function MenuModule({
                 </div>
                 {canAdmin && (
                   <div className="flex flex-wrap gap-2">
-                    <button onClick={() => activateYear(year.id)} className="rounded bg-mint px-3 py-2 text-xs font-semibold text-white" type="button">Activer</button>
-                    <button onClick={() => archiveYear(year.id)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Archiver</button>
+                    {year.status === "draft" && <button onClick={() => activateYear(year.id)} className="rounded bg-mint px-3 py-2 text-xs font-semibold text-white" type="button">Activer</button>}
+                    {year.status === "draft" && <button onClick={() => archiveYear(year.id)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Archiver</button>}
                   </div>
                 )}
               </div>
@@ -4844,6 +5355,9 @@ function MenuModule({
     }
 
     if (sectionId === "accounts" && canAdmin) {
+      if (!canEditSelectedYear) {
+        return <p className="rounded bg-slate-50 p-3 text-sm text-slate-600">Cette année scolaire est archivée. La création de comptes est désactivée en lecture seule.</p>;
+      }
       return (
         <div className="grid min-w-0 gap-4">
           {cashierError && <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{cashierError}</p>}
@@ -4866,9 +5380,22 @@ function MenuModule({
     }
 
     if (sectionId === "fees" && canAdmin) {
+      if (!canEditSelectedYear) {
+        return (
+          <div className="grid gap-2">
+            <p className="rounded bg-slate-50 p-3 text-sm text-slate-600">Cette année scolaire est archivée. Les frais sont consultables, mais non modifiables.</p>
+            {yearData.feeTypes.map((fee) => (
+              <div key={fee.id} className="rounded border border-slate-100 bg-white p-3 text-sm">
+                <p className="font-semibold text-ink">{fee.name}</p>
+                <p className="text-slate-500">{formatFeeClassNames(fee)} | ${fee.amount}</p>
+              </div>
+            ))}
+          </div>
+        );
+      }
       return (
         <div className="grid min-w-0 gap-4">
-          <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_120px_auto]">
+          <div className="grid min-w-0 gap-3">
             <select
               value={feeName}
               onChange={(event) => {
@@ -4885,20 +5412,34 @@ function MenuModule({
               ))}
               <option value="__add_fee__">Ajouter un frais</option>
             </select>
-            <select value={feeClassName} onChange={(event) => setFeeClassName(event.target.value as SchoolClass)} className="input">
-              {CLASSES.map((className) => (
-                <option key={className} value={className}>{className}</option>
-              ))}
-            </select>
-            <input value={feeAmount} onChange={(event) => setFeeAmount(event.target.value)} type="number" className="input" />
-            <button onClick={saveFee} className="primary-button" type="button"><Plus className="h-4 w-4" /> {editingFeeId ? "Enregistrer" : "Ajouter"}</button>
+            <div className="rounded border border-slate-200 bg-white p-3">
+              <p className="mb-2 text-sm font-semibold text-ink">Classes concernées</p>
+              <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {feeClassChoices.map((className) => (
+                  <label key={className} className="flex min-w-0 items-center gap-2 rounded bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={feeClassNames.includes(className)}
+                      onChange={() => toggleFeeClassName(className)}
+                      className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                    />
+                    <span className="break-words">{className}</span>
+                  </label>
+                ))}
+              </div>
+              {feeClassNames.length === 0 && <p className="mt-2 text-xs font-semibold text-red-600">Sélectionnez au moins une classe.</p>}
+            </div>
+            <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <input value={feeAmount} onChange={(event) => setFeeAmount(event.target.value)} type="number" className="input" />
+              <button onClick={saveFee} disabled={feeClassNames.length === 0} className="primary-button disabled:opacity-50" type="button"><Plus className="h-4 w-4" /> {editingFeeId ? "Enregistrer" : "Ajouter"}</button>
+            </div>
           </div>
           {editingFeeId && (
             <button
               onClick={() => {
                 setEditingFeeId("");
                 setFeeName("Minerval");
-                setFeeClassName(CLASSES[0]);
+                setFeeClassNames([feeClassChoices[0] ?? CLASSES[0]]);
                 setFeeAmount("100");
               }}
               className="secondary-button w-fit"
@@ -4921,7 +5462,7 @@ function MenuModule({
           <div className="space-y-2">
             {yearData.feeTypes.map((fee) => (
               <div key={fee.id} className="flex min-w-0 flex-col gap-3 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                <span className="min-w-0 break-words font-semibold text-ink">{fee.name} - {fee.className ?? "Toutes les classes"}</span>
+                <span className="min-w-0 break-words font-semibold text-ink">{fee.name} - {formatFeeClassNames(fee)}</span>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <strong>${fee.amount}</strong>
                   <button onClick={() => editFee(fee)} type="button" className="rounded bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
@@ -5147,8 +5688,35 @@ function generateMatricule(students: Student[], yearName: string, schoolId: stri
   return `ACD-${year}-${String(count).padStart(4, "0")}`;
 }
 
+function getNextSchoolYearName(year: SchoolYear) {
+  const match = year.name.match(/(\d{4})\D+(\d{4})/);
+  if (!match) return year.name;
+  return `${Number(match[1]) + 1}-${Number(match[2]) + 1}`;
+}
+
+function getSchoolYearDatesFromName(name: string) {
+  const match = name.match(/(\d{4})\D+(\d{4})/);
+  if (!match) {
+    const currentYear = new Date().getFullYear();
+    return { startsAt: `${currentYear}-09-01`, endsAt: `${currentYear + 1}-07-15` };
+  }
+  return { startsAt: `${match[1]}-09-01`, endsAt: `${match[2]}-07-15` };
+}
+
 function isArchivedStudent(student: Student) {
   return Boolean(student.deletedAt) || (student.status ?? "ACTIVE") !== "ACTIVE";
+}
+
+function getStudentArchiveReason(reason: string): Student["exitReason"] {
+  const normalized = reason.toLowerCase();
+  if (normalized.includes("décès") || normalized.includes("deces")) return "Décès";
+  if (normalized.includes("abandon")) return "Abandon";
+  if (normalized.includes("autre")) return "Autre";
+  return "Renvoi définitif";
+}
+
+function getStudentArchiveReasonLabel(student: Student) {
+  return student.exitReasonDetails?.trim() || student.exitReason || "Motif non renseigné";
 }
 
 function formatArchiveDate(value?: string) {
@@ -5177,7 +5745,8 @@ function createAuditLog(user: AppUser, schoolId: string, schoolYearId: string, a
 }
 
 async function exportStudentsPdf(school: School, year: SchoolYear, students: Student[], filters: string[]) {
-  const showOptionColumn = students.some((student) => Boolean(student.option));
+  const activeStudents = students.filter((student) => !isArchivedStudent(student));
+  const showOptionColumn = activeStudents.some((student) => Boolean(student.option));
   const totalLabelColspan = showOptionColumn ? 5 : 4;
   const studentColumns: PdfTableColumn<Student>[] = [
     { header: "Matricule", render: (student) => student.matricule || "-" },
@@ -5200,13 +5769,13 @@ async function exportStudentsPdf(school: School, year: SchoolYear, students: Stu
         "Élèves",
         pdfTable(
           studentColumns,
-          students,
+          activeStudents,
           "Aucun élève ne correspond aux filtres appliqués.",
           {
             footerHtml: `
               <tr>
                 <td colspan="${totalLabelColspan}">Total élèves</td>
-                <td class="align-right">${students.length}</td>
+                <td class="align-right">${activeStudents.length}</td>
               </tr>
             `,
           },
@@ -5228,6 +5797,7 @@ function calculateStudentAge(birthDate?: string) {
 }
 
 async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, students: Student[]) {
+  const activeStudents = students.filter((student) => !isArchivedStudent(student));
   type StudentAgeDetailRow = {
     index: number;
     student: Student;
@@ -5285,7 +5855,7 @@ async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, student
     ["4ème Humanité", { section: 3, level: 6 }],
     ["Humanités", { section: 3, level: 6 }],
   ]);
-  const sortedStudents = [...students].sort((a, b) => {
+  const sortedStudents = [...activeStudents].sort((a, b) => {
     const aOrder = schoolOrderByClass.get(a.className) ?? { section: 99, level: 99 };
     const bOrder = schoolOrderByClass.get(b.className) ?? { section: 99, level: 99 };
     const sectionDiff = aOrder.section - bOrder.section;
@@ -5408,14 +5978,22 @@ async function exportReportPdf(
   year: SchoolYear,
   startDate: string,
   endDate: string,
-  paid: number,
   spent: number,
-  recovery: number,
   payments: Payment[],
   expenses: Expense[],
   students: Student[],
+  feeTypes: FeeType[],
 ) {
-  const studentById = new Map(students.map((student) => [student.id, student]));
+  const activeStudents = students.filter((student) => !isArchivedStudent(student));
+  const studentById = new Map(activeStudents.map((student) => [student.id, student]));
+  const activeStudentIds = new Set(activeStudents.map((student) => student.id));
+  const activePayments = payments.filter((payment) => activeStudentIds.has(payment.studentId));
+  const activePaid = activePayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const activeExpected = activeStudents.reduce(
+    (sum, student) => sum + feeTypes.filter((fee) => feeAppliesToStudent(fee, student)).reduce((feeSum, fee) => feeSum + fee.amount, 0),
+    0,
+  );
+  const activeRecovery = activeExpected > 0 ? Math.round((activePaid / activeExpected) * 100) : 0;
   const fallback = "—";
   const studentNameForPayment = (payment: Payment) => {
     const student = studentById.get(payment.studentId);
@@ -5432,7 +6010,7 @@ async function exportReportPdf(
 
   await renderAcadPdfPreview({
     filename: `rapport-${startDate}-${endDate}.pdf`,
-    title: "Rapport Acadéa",
+    title: "Rapport Financier",
     school,
     year,
     subtitle: `Période : ${startDate} au ${endDate}`,
@@ -5440,10 +6018,10 @@ async function exportReportPdf(
       pdfSection(
         "Synthèse",
         pdfInfoGrid([
-          { label: "Paiements", value: money(paid) },
+          { label: "Paiements", value: money(activePaid) },
           { label: "Dépenses", value: money(spent) },
-          { label: "Solde", value: money(paid - spent) },
-          { label: "Recouvrement", value: `${recovery}%` },
+          { label: "Solde", value: money(activePaid - spent) },
+          { label: "Recouvrement", value: `${activeRecovery}%` },
         ]),
       ),
       pdfSection(
@@ -5457,7 +6035,7 @@ async function exportReportPdf(
             { header: "Montant", render: (payment) => money(payment.amount), align: "right" },
             { header: "Reçu", render: (payment) => payment.receiptNumber ?? payment.id },
           ],
-          payments.slice(0, 24),
+          activePayments.slice(0, 24),
           "Aucun paiement pour cette période.",
         ),
       ),

@@ -1,7 +1,17 @@
 import type { FeeType, ParentProfile, Payment, Student } from "../types";
 
+export function getFeeClassNames(fee: FeeType) {
+  return fee.classNames?.length ? fee.classNames : fee.className ? [fee.className] : [];
+}
+
+export function feeAppliesToStudent(fee: FeeType, student: Student | undefined) {
+  if (!student) return true;
+  const classNames = getFeeClassNames(fee);
+  return classNames.length === 0 || classNames.includes(student.className);
+}
+
 function getApplicableFees(student: Student | undefined, feeTypes: FeeType[]) {
-  return feeTypes.filter((fee) => !fee.className || !student || fee.className === student.className);
+  return feeTypes.filter((fee) => feeAppliesToStudent(fee, student));
 }
 
 export function getStudentBalance(studentId: string, feeTypes: FeeType[], payments: Payment[], students: Student[] = []) {

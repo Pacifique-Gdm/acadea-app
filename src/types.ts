@@ -117,6 +117,7 @@ export interface FeeType {
   name: FeeKind;
   amount: number;
   className?: SchoolClass;
+  classNames?: SchoolClass[];
 }
 
 export interface Payment {
