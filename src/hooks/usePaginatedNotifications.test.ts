@@ -21,4 +21,10 @@ describe("badge personnel de messagerie", () => {
     expect(mergeRealtimeNotifications(admin, [], snapshots).map((item) => item.id)).toEqual(["admin"]);
     expect(mergeRealtimeNotifications({ ...admin, id: "cashier-a", role: "cashier" }, [], snapshots).map((item) => item.id)).toEqual(["cashier"]);
   });
+
+  it.each(["teacher", "study_director"] as const)("isole aussi le badge personnel du rôle %s", (role) => {
+    const user = { ...admin, id: `${role}-a`, role } as AppUser;
+    const snapshots = [[notification("own", user.id), notification("other", "other-a")]];
+    expect(mergeRealtimeNotifications(user, [], snapshots).map((item) => item.id)).toEqual(["own"]);
+  });
 });
