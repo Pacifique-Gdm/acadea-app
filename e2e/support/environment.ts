@@ -1,6 +1,9 @@
 const PRODUCTION_MARKER = /acadea[-_.]?production|acadea[-_.]?prod|\bproduction\b/i;
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 const STAGING_ORIGIN = "https://acadea-staging.vercel.app";
+export const APPROVED_STAGING_PREVIEW_ORIGINS = [
+  "https://acadea-staging-4hujbwft8-pacifique-gdms-projects.vercel.app",
+] as const;
 
 export type E2EEnvironment = { baseUrl: string; firebaseProjectId: string };
 
@@ -20,8 +23,12 @@ export function assertSafeE2EEnvironment(env: NodeJS.ProcessEnv): E2EEnvironment
   }
 
   const isStaging = parsedUrl.origin === STAGING_ORIGIN && firebaseProjectId === "acadea-staging";
+  const isApprovedStagingPreview = APPROVED_STAGING_PREVIEW_ORIGINS.some((origin) => origin === baseUrl)
+    && firebaseProjectId === "acadea-staging"
+    && /^[a-f0-9]{40}$/.test(env.ACADEA_E2E_EXPECTED_SHA ?? "")
+    && Boolean(env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim());
   const isLocalStaging = LOCAL_HOSTS.has(parsedUrl.hostname) && firebaseProjectId === "acadea-staging";
-  if (!isStaging && !isLocalStaging) {
+  if (!isStaging && !isApprovedStagingPreview && !isLocalStaging) {
     throw new Error(`E2E bloqué : cible non autorisée (${parsedUrl.origin} / ${firebaseProjectId}).`);
   }
 
