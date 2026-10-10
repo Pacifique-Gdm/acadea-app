@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("./payrollRollbackMode.js", () => ({ PAYROLL_WRITES_SUSPENDED: false }));
 import { createPersonnelPayment, listPayroll } from "./personnelPayroll.js";
 
 type Data = Record<string, unknown>;
