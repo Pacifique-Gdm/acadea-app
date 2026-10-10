@@ -27,3 +27,55 @@ describe("protection de la dépense liée à la paie", () => {
     });
   }
 });
+
+describe("compatibilité des dépenses ordinaires avec le rollback de paie", () => {
+  function expenseDb() {
+    const values = new Map<string, Record<string, unknown>>([
+      ["schools/school-a", { status: "active" }],
+      ["schoolYears/year-a", { schoolId: "school-a", status: "active" }],
+      ["users/admin-a", { role: "school_admin", schoolId: "school-a", status: "active" }],
+      ["expenses/ordinary-a", { id: "ordinary-a", schoolId: "school-a", schoolYearId: "year-a", amount: 10, category: "Fournitures", description: "Papier" }],
+      ["expenses/payroll-a", { id: "payroll-a", schoolId: "school-a", schoolYearId: "year-a", amount: 50, personnelPaymentId: "payment-a" }],
+    ]);
+    const snapshot = (path: string) => ({ exists: values.has(path), data: () => values.get(path) });
+    const db = {
+      doc: (path: string) => ({ path }),
+      runTransaction: async (operation: (transaction: {
+        get: (ref: { path: string }) => Promise<ReturnType<typeof snapshot>>;
+        set: (ref: { path: string }, value: Record<string, unknown>) => void;
+        update: (ref: { path: string }, value: Record<string, unknown>) => void;
+        delete: (ref: { path: string }) => void;
+        create: (ref: { path: string }, value: Record<string, unknown>) => void;
+      }) => Promise<unknown>) => {
+        const writes: Array<() => void> = [];
+        const result = await operation({
+          get: async (ref) => snapshot(ref.path),
+          set: (ref, value) => writes.push(() => values.set(ref.path, value)),
+          update: (ref, value) => writes.push(() => values.set(ref.path, { ...values.get(ref.path), ...value })),
+          delete: (ref) => writes.push(() => values.delete(ref.path)),
+          create: (ref, value) => writes.push(() => values.set(ref.path, value)),
+        });
+        writes.forEach((write) => write());
+        return result;
+      },
+    };
+    return { db, values };
+  }
+
+  const admin = { uid: "admin-a", role: "school_admin", schoolId: "school-a" };
+  for (const action of ["update-expense", "delete-expense"] as const) {
+    it(`${action} conserve la dépense ordinaire, les audits et la frontière de paie`, async () => {
+      const state = expenseDb();
+      const body = { action, transactionId: "ordinary-a", reason: "Correction validée", clientRequestId: `ordinary-${action}-0001`,
+        ...(action === "update-expense" ? { amount: 12, category: "Fournitures", description: "Nouveau papier" } : {}) };
+      await expect(executeFinancialOperation({ db: state.db, caller: admin, body })).resolves.toMatchObject({ idempotent: false });
+      expect(state.values.has("expenses/ordinary-a")).toBe(action === "update-expense");
+      if (action === "update-expense") expect(state.values.get("expenses/ordinary-a")).toMatchObject({ amount: 12, description: "Nouveau papier" });
+      expect([...state.values.keys()].filter((path) => path.startsWith("auditLogs/"))).toHaveLength(1);
+      expect(state.values.get("expenses/payroll-a")).toMatchObject({ amount: 50, personnelPaymentId: "payment-a" });
+      await expect(executeFinancialOperation({ db: state.db, caller: admin, body: { ...body, transactionId: "payroll-a", clientRequestId: `payroll-${action}-0001` } })).rejects.toMatchObject({ status: 409, code: "conflict" });
+      await expect(executeFinancialOperation({ db: state.db, caller: { ...admin, schoolId: "school-b" }, body: { ...body, transactionId: "payroll-a", clientRequestId: `foreign-${action}-0001` } })).rejects.toMatchObject({ status: 403 });
+      expect(state.values.get("expenses/payroll-a")).toMatchObject({ amount: 50, personnelPaymentId: "payment-a" });
+    });
+  }
+});
