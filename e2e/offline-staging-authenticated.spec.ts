@@ -57,7 +57,7 @@ async function invoke(handler: ApiHandler, method: string, headers: Record<strin
   return { status, payload: payload as Record<string, unknown> };
 }
 
-async function createSession(browser: Browser, role: string, transport = { dropNextAttendanceResponse: false }, persistent = false) {
+async function createSession(browser: Browser, role: string, transport: { dropNextAttendanceResponse?: boolean; dropNextPaymentResponse?: boolean } = {}, persistent = false) {
   const profile = persistent ? await mkdtemp(join(tmpdir(), "acadea-offline-browser-")) : null;
   const openContext = (offline = false) => profile
     ? browser.browserType().launchPersistentContext(profile, { baseURL: origin, serviceWorkers: "allow", offline, headless: true })
@@ -74,6 +74,10 @@ async function createSession(browser: Browser, role: string, transport = { dropN
       authorization: route.request().headers().authorization });
     if (transport.dropNextAttendanceResponse && outcome.status === 200 && body.action === "sync-offline-attendance") {
       transport.dropNextAttendanceResponse = false;
+      return route.abort("connectionreset");
+    }
+    if (transport.dropNextPaymentResponse && outcome.status === 200 && body.action === "create-payment") {
+      transport.dropNextPaymentResponse = false;
       return route.abort("connectionreset");
     }
     return route.fulfill({ status: outcome.status, contentType: "application/json", body: JSON.stringify(outcome.payload) });
@@ -265,8 +269,9 @@ test.describe(local ? "recette hors connexion authentifiée sur émulateurs" : "
     } finally { await session.context.close(); }
   });
 
-  test("paiement provisoire sans écriture locale, validation serveur et conflit financier", async ({ browser }) => {
-    const session = await createSession(browser, "cashier");
+  test("paiement provisoire : réponse perdue, reprise idempotente et conflit financier", async ({ browser }) => {
+    const transport = { dropNextPaymentResponse: true };
+    const session = await createSession(browser, "cashier", transport);
     pageRoles.set(session.page, "cashier");
     try {
       await session.login();
@@ -278,6 +283,14 @@ test.describe(local ? "recette hors connexion authentifiée sur émulateurs" : "
       expect((await db!.collection("payments").where("schoolId", "==", schoolId).get()).empty).toBe(true);
       await returnOnline(session.context, session.page);
       await expect.poll(async () => (await db!.collection("payments").where("schoolId", "==", schoolId).get()).size, { timeout: 45_000 }).toBe(1);
+      expect(transport.dropNextPaymentResponse).toBe(false);
+      await expect.poll(() => session.calls.filter((item) => item.body.action === "create-payment" && item.status === 200).length,
+        { timeout: 45_000 }).toBeGreaterThanOrEqual(2);
+      await expect(session.page.getByText("Confirmée par le serveur", { exact: true })).toBeVisible();
+      const paymentCalls = session.calls.filter((item) => item.body.action === "create-payment" && item.status === 200);
+      expect(new Set(paymentCalls.map((item) => item.body.clientRequestId)).size).toBe(1);
+      expect(paymentCalls[1].result.idempotent).toBe(true);
+      expect((paymentCalls[1].result.payment as { id: string }).id).toBe((paymentCalls[0].result.payment as { id: string }).id);
       const payment = (await db!.collection("payments").where("schoolId", "==", schoolId).get()).docs[0].data();
       expect(payment.amount).toBe(100);
       expect(payment.receiptNumber).toBeTruthy();
