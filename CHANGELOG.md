@@ -5,7 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.44.1] — 2026-11-28 — Correction
 - Modèle : « Ajouter les sous-rubriques » quand tous les frais sont déjà en service
-- Modèle, au téléphone : ce libellé passe sur deux lignes dans son bouton, les deux boutons restant de même largeur et de même hauteur
+- Modèle, au téléphone : ce bouton prend plus de place que « Annuler », chacun sur une seule ligne, à la même hauteur
 
 ## [1.44.0] — 2026-11-28 — Fonctionnalité
 - Lot 8 : utiliser le modèle de la coordination

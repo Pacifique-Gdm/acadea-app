@@ -173,9 +173,10 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {phraseNeeded && <HandTypedPhraseField phrase={SUB_RUBRICS_PHRASE} value={typed} onChange={(value) => { request.current = null; setTyped(value); }} />}
     <ErrorNotice error={error} />
     {uncertain && <p className="text-sm">L'enregistrement a peut-être abouti. La vérification renvoie exactement la même demande.</p>}
-    <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions>
-      <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onClose}>Annuler</button>
-      <Action className="primary-button w-full justify-items-center text-center leading-tight !whitespace-normal" busy={busy} disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
+    <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions
+      style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
+      <button type="button" className="secondary-button w-full justify-center whitespace-nowrap px-2 max-[359px]:text-xs" disabled={busy} onClick={onClose}>Annuler</button>
+      <Action className="primary-button w-full justify-items-center px-2 max-[359px]:text-xs" busy={busy} disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
     </div>
   </div>;
 }
