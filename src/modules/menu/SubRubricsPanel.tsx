@@ -119,7 +119,8 @@ export function SubRubricsSection({ schoolId, rubric, currency, open, onToggle, 
 /** F2 (27/11/2026) : accès aux sous-rubriques depuis le drawer d'une rubrique (clic sur la rubrique dans la Répartition).
  * Toute rubrique peut en avoir. Bouton seul sur sa ligne, pleine largeur ; rien tant que la répartition n'est pas activée. */
 export function RubricSubRubricsAccess({ schoolId, rubricId, active, onChanged }: { schoolId: string; rubricId: string; active: boolean; onChanged: () => void }) {
-  const [rubric, setRubric] = useState<RubricWithSubs | null>(null), [currency, setCurrency] = useState<string>();
+  // 1.42.5 : undefined = liste pas encore reçue (bouton grisé « Chargement… ») ; null = rubrique introuvable.
+  const [rubric, setRubric] = useState<RubricWithSubs | null | undefined>(undefined), [currency, setCurrency] = useState<string>();
   const [open, setOpen] = useState(false), [error, setError] = useState("");
   const refresh = useCallback(async () => {
     try { const catalog = await loadRubricCatalog(schoolId); setRubric((catalog.rubrics as RubricWithSubs[]).find((item) => item.id === rubricId) ?? null); setCurrency(catalog.currency); setError(""); }
@@ -130,5 +131,7 @@ export function RubricSubRubricsAccess({ schoolId, rubricId, active, onChanged }
   return <div className="grid gap-2" data-rubric-sub-rubrics>
     <ErrorNotice error={error} onRetry={() => void refresh()} />
     {rubric && <SubRubricsSection schoolId={schoolId} rubric={rubric} currency={currency} open={open} onToggle={() => setOpen(!open)} onSaved={() => { void refresh(); onChanged(); }} />}
+    {/* 1.42.5 : le bouton est là dès l'ouverture, à sa place définitive, grisé tant que la liste n'est pas reçue. */}
+    {rubric === undefined && !error && <span className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" disabled aria-busy="true" data-sub-rubrics-loading>Chargement…</button></span>}
   </div>;
 }
