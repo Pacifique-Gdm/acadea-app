@@ -47,6 +47,14 @@ export function rubricSpendCheck(state: Pick<SpendOptionsState, "options" | "err
   return { kind: "ready", rubric, availableMinor, over: debitMinor > 0 && debitMinor > availableMinor };
 }
 
+/** Paie (28/11/2026) : rubrique obligatoire, bloquée aussi pendant la vérification ; mêmes messages que la dépense.
+ * « unavailable » : le message d'erreur est déjà affiché à la place du champ, et le serveur refuse sans rubrique. */
+export function rubricSpendBlockMessage(check: RubricSpendCheck) {
+  if (check.kind === "loading") return "Vérification de la répartition en cours. Réessayez dans un instant.";
+  if (check.kind === "choose") return "Choisissez la rubrique d'imputation.";
+  return "";
+}
+
 // F2 (28/11/2026) : même format que les tableaux (« $18,40 », « −$16,67 », « 18 400,00 FC »), jamais « USD » ni « CDF ».
 const amount = (minor: number, currency?: string) => currency === "USD" || currency === "CDF" ? formatSignedCurrencyMoney(minor / 100, currency)
   : `${(minor / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MoneyInput } from "../ui";
-import { AllocationRubricSelect, useAllocationSpendOptions } from "../AllocationRubricSelect";
-import { AllocationSubRubricSelect, proposedSubRubricId, subRubricBlocks, subRubricSpendCheck, subRubricSpendError, subRubricsOf } from "../AllocationSubRubricSelect";
+import { AllocationRubricSelect, rubricSpendBlockMessage, rubricSpendCheck, useAllocationSpendOptions } from "../AllocationRubricSelect";
+import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../AllocationSubRubricSelect";
 import { createPersonnelPayment, listPayrollAdvances, listPayrollPersonnel, loadPayrollCashBalance, PayrollCashError } from "../../services/personnelPayroll";
 import type { PayrollBeneficiary, PayrollCashBalance } from "../../services/personnelPayroll";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
@@ -37,7 +37,8 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
   const [tax, setTax] = useState("");
   const [description, setDescription] = useState("");
   const [allocationRubricId, setAllocationRubricId] = useState("");
-  // Lots 5 et 6 : sous-rubrique proposée selon la fonction du bénéficiaire (« Fonctions concernées »), modifiable.
+  // 28/11/2026 (décision de l'utilisateur) : plus de pré-choix selon les « Fonctions concernées » ; le caissier choisit
+  // toujours lui-même la rubrique puis la sous-rubrique (les deux obligatoires quand la répartition est activée).
   const spend = useAllocationSpendOptions(school.id, year.id);
   const [allocationSubRubricId, setAllocationSubRubricId] = useState("");
   const [advances, setAdvances] = useState<PersonnelPayment[]>([]);
@@ -92,9 +93,9 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
   const shortfallCents = availableCents === undefined ? 0 : Math.max(netCents - availableCents, 0);
   const cashInsufficient = availableCents !== undefined && (availableCents < 0 || shortfallCents > 0);
   const validNet = validAmounts && Number.isSafeInteger(netCents) && netCents > 0;
-  const beneficiary = personnel.find((item) => item.id === beneficiaryId) ?? null;
-  const proposedSub = proposedSubRubricId(subRubricsOf(spend, allocationRubricId), beneficiary);
-  useEffect(() => { setAllocationSubRubricId(proposedSub); }, [proposedSub, beneficiaryId, allocationRubricId]);
+  // 28/11/2026 : rubrique obligatoire quand la répartition est activée (aussi pendant la vérification), comme la dépense.
+  const rubricCheck = rubricSpendCheck(spend, allocationRubricId, validNet ? netCents : 0);
+  const rubricBlockMessage = rubricSpendBlockMessage(rubricCheck);
   const subRubricCheck = subRubricSpendCheck(spend, allocationRubricId, allocationSubRubricId, validNet ? netCents : 0);
   const recoverable = sumMoney(advances.filter((item) => item.currency === currency).map((item) => remainingMoney(item.amount, item.recoveredAmount)));
 
@@ -105,6 +106,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     if (!beneficiaryId || !paidAt || !gross || !validNet || kind !== "advance" && Number(deduction || 0) > 0 && !deductionReason.trim()) { setError("Complétez le bénéficiaire, la date, le montant et le motif de toute retenue."); return; }
     if (!cashBalance || cashBalance.schoolId !== school.id || cashBalance.currency !== currency) { setError("Solde de caisse indisponible : paiement bloqué."); return; }
     if (cashInsufficient) { setError("Paiement impossible : solde de caisse insuffisant."); return; }
+    if (rubricBlockMessage) { setError(rubricBlockMessage); return; }
     const subRubricError = subRubricSpendError(subRubricCheck, spend.options?.currency);
     if (subRubricError) { setError(subRubricError); return; }
     const sendSubRubric = subRubricCheck.kind === "ready" ? subRubricCheck.sub.id : "";
@@ -133,7 +135,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
         .finally(() => setCashLoading(false));
       setLastPayment(onRecorded ? undefined : payment);
       setBeneficiaryId(""); setKind("salary"); setMonth(new Date().getMonth() + 1); setPeriodYear(new Date().getFullYear()); setPaidAt(today());
-      setGross(""); setDeduction(""); setDeductionReason(""); setCnss(""); setTax(""); setDescription(""); setAdvances([]); setRecoveries({});
+      setGross(""); setDeduction(""); setDeductionReason(""); setCnss(""); setTax(""); setDescription(""); setAdvances([]); setRecoveries({}); setAllocationSubRubricId("");
       onRecorded?.(payment);
     } catch (cause) {
       if (cause instanceof PayrollCashError && cause.balance && cause.balance.schoolId === school.id && cause.balance.currency === currency) setCashBalance(cause.balance);
@@ -150,10 +152,10 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
   }
 
   return <form className="grid min-w-0 gap-3 text-sm" onSubmit={(event) => void submit(event)}>
-    <AllocationRubricSelect schoolId={school.id} schoolYearId={year.id} value={allocationRubricId} onChange={setAllocationRubricId} spend={spend}/>
+    <AllocationRubricSelect schoolId={school.id} schoolYearId={year.id} value={allocationRubricId} onChange={(value) => { setAllocationRubricId(value); setAllocationSubRubricId(""); }} spend={spend}/>
+    <AllocationSubRubricSelect spend={spend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={validNet ? netCents : 0}/>
     {loading && <p role="status">Chargement du personnel…</p>}
     <label className="grid gap-1 font-semibold">Bénéficiaire<select className="input min-w-0" value={beneficiaryId} onChange={(event) => setBeneficiaryId(event.target.value)}><option value="">Choisir un personnel</option>{personnel.map((item) => <option key={item.id} value={item.id}>{item.name} — {personnelJobTitleLabel(item.jobTitle, item.hasAccount)}</option>)}</select></label>
-    <AllocationSubRubricSelect spend={spend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={validNet ? netCents : 0} proposedFor={beneficiary}/>
     <label className="grid gap-1 font-semibold">Nature<select className="input" value={kind} onChange={(event) => { setKind(event.target.value as PersonnelPayment["kind"]); setRecoveries({}); }}><option value="salary">Salaire</option><option value="bonus">Prime</option><option value="advance">Versement d'une avance</option></select></label>
     {kind !== "advance" && <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 font-semibold">Mois concerné<select className="input min-w-0" value={month} onChange={(event) => setMonth(Number(event.target.value))}>{months.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label><label className="grid gap-1 font-semibold">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>}
     <label className="grid gap-1 font-semibold">Date réelle du paiement<input className="input" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)}/></label>
@@ -179,6 +181,6 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     </section>
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
     {lastPayment && <div role="status" className="grid gap-2 rounded bg-green-50 p-3 text-green-800"><span>Paiement enregistré : {lastPayment.reference}</span><button className="secondary-button justify-center" type="button" onClick={() => void printPersonnelPaymentPdf(lastPayment, school)}>{lastPayment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin de paie"}</button></div>}
-    <button type="submit" disabled={busy || loading || cashLoading || !cashBalance || cashInsufficient || !beneficiaryId || !validNet || subRubricBlocks(subRubricCheck)} className="primary-button justify-center">{busy ? "Enregistrement…" : "Enregistrer le paiement personnel"}</button>
+    <button type="submit" disabled={busy || loading || cashLoading || !cashBalance || cashInsufficient || !beneficiaryId || !validNet || !!rubricBlockMessage || subRubricBlocks(subRubricCheck)} className="primary-button justify-center">{busy ? "Enregistrement…" : "Enregistrer le paiement personnel"}</button>
   </form>;
 }
