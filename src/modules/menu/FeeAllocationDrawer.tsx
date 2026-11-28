@@ -25,6 +25,7 @@ import { SocialLinesEditor, SocialPartEditor } from "./FeeAllocationSocialPart";
 import { socialPartRubrics, type SocialPartLine } from "./feeAllocationSocialPartPreview";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { AllocationModelCard, AllocationModelScreen, useAllocationModel } from "./FeeAllocationModel";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
 /** Version 1.15.2 : description sous le bouton du Menu, comme les autres entrées. */
@@ -161,6 +162,9 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   // Lot « Deux onglets » : « Répartition annuelle » / « Partage répartition » (Administrateur seulement).
   const [tab, setTab] = useState<"annual" | "sharing">("annual");
   const sharing = useAllocationShares(workspaces[0]?.school.id ?? "", configurable);
+  // Lot 8 : modèle de la coordination, pour l'Administrateur seulement ; sans modèle, rien ne s'affiche.
+  const { model, reload: reloadModel } = useAllocationModel(configurable ? workspaces[0].school.id : "");
+  const [useModel, setUseModel] = useState(false);
   const rubricNames = useMemo(() => new Map((workspaces[0]?.rubricCatalog ?? []).map((r) => [r.id, r.name] as const)), [workspaces]);
   const rubricOrder = useMemo(() => [...new Set(tables.three.map((row) => row.rubricId ?? ""))].filter(Boolean), [tables]);
   const multipleSchools = workspaces.length > 1;
@@ -210,8 +214,12 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
       setVersions(await loadAllocationVersions(config));
     } catch (cause) { setError(message(cause)); } finally { detailLock.current = false; setDetailBusy(false); setDetailAction(""); }
   }
+  // Lot 8 : la confirmation du modèle s'affiche dans le même panneau.
+  if (configurable && model && useModel) return <AllocationModelScreen model={model} onClose={() => setUseModel(false)}
+    onSaved={(text) => { setUseModel(false); setNotice(text); void reloadModel(); void refresh("reload"); }} />;
   // Version 1.15.2 : tous les textes du drawer et de ses formulaires sont justifiés.
   return <div className="grid min-w-0 gap-4 text-justify" aria-label="Configuration préparatoire des répartitions" data-justified>
+    {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}
     {configurable && <div role="tablist" aria-label="Onglets de la répartition" className="sticky top-0 z-20 -mt-1 grid grid-cols-2 border-b border-slate-200 bg-white pt-1">
       {([["annual", "Répartition annuelle"], ["sharing", "Partage répartition"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
         className={`min-w-0 px-2 py-2 text-center text-sm ${tab === key ? "border-b-2 border-ink font-semibold text-ink" : "text-slate-600"}`} onClick={() => setTab(key)}>{label}</button>)}
