@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.42.6] — 2026-11-28 — Correction
+- Prévu rapide : liste des rubriques et liste du Caissier reprennent le prévu gardé tant que son empreinte est la même ; chaque dépense est contrôlée avec le calcul complet
+
 ## [1.42.5] — 2026-11-28 — Correction
 - Formulaire d'une rubrique : bouton des sous-rubriques visible tout de suite, grisé « Chargement… » puis actif, sans bouger
 
