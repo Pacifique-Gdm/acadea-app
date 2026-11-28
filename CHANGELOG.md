@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.44.1] — 2026-11-28 — Correction
+- Modèle : « Ajouter les sous-rubriques » quand tous les frais sont déjà en service
+
 ## [1.44.0] — 2026-11-28 — Fonctionnalité
 - Lot 8 : utiliser le modèle de la coordination
 
