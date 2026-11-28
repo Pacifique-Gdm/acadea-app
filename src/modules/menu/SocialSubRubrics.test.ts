@@ -46,7 +46,7 @@ describe("F2 — accès aux sous-rubriques", () => {
     expect(drawer).toContain('<div className={BUTTON_ROW}><Action className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2"');
     expect(drawer).toContain('>Consulter les versions</Action>{socialPartAllowed && config.currentVersionId && <button type="button" className="secondary-button w-full min-w-0 justify-center whitespace-normal px-2" data-social-part-detail');
   });
-  it("« Fonctions concernées » est facultatif (sert seulement à la paie)", () => {
-    expect(read("./SubRubricsPanel.tsx")).toContain("Fonctions concernées (facultatif, sert seulement à proposer la sous-rubrique dans la paie)");
+  it("« Fonctions concernées » n'est plus affiché (demande de l'utilisateur, 28/11/2026)", () => {
+    expect(read("./SubRubricsPanel.tsx")).not.toContain("Fonctions concernées (facultatif");
   });
 });

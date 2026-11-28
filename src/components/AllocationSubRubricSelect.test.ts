@@ -1,6 +1,6 @@
 // Lots 5 et 6 : 2e champ « Sous-rubrique » des sorties d'argent.
 import { describe, expect, it } from "vitest";
-import { proposedSubRubricId, subRubricBlocks, subRubricSpendCheck, subRubricSpendError, subRubricsOf } from "./AllocationSubRubricSelect";
+import { subRubricBlocks, subRubricSpendCheck, subRubricSpendError, subRubricsOf } from "./AllocationSubRubricSelect";
 
 const subRubrics = [
   { id: "1111111111111111", name: "Ouvrier", availableMinor: 500, functions: ["service"] },
@@ -24,11 +24,5 @@ describe("sous-rubrique dans les sorties d'argent", () => {
     expect(subRubricBlocks(over)).toBe(true);
     expect(subRubricSpendError(over, "USD")).toContain("Solde insuffisant sur « Ouvrier »");
     expect(subRubricBlocks(subRubricSpendCheck({ options }, "personnel", "UNALLOCATED", 100))).toBe(false);
-  });
-  it("paie : proposée selon la fonction du bénéficiaire, rien si aucune ne correspond", () => {
-    expect(proposedSubRubricId(subRubrics, { jobTitle: "teacher", hasAccount: true })).toBe("2222222222222222");
-    expect(proposedSubRubricId(subRubrics, { jobTitle: "Gardien", hasAccount: false })).toBe("1111111111111111");
-    expect(proposedSubRubricId(subRubrics, { jobTitle: "secretary", hasAccount: true })).toBe("");
-    expect(proposedSubRubricId(subRubrics, null)).toBe("");
   });
 });
