@@ -30,4 +30,9 @@ describe("bouton de l'écran du modèle", () => {
   it("école sans aucun frais (rien en service) : inchangé", () => {
     expect(screen(0, [])).toMatch(/<button[^>]*aria-label="Créer le brouillon"/);
   });
+  it("au téléphone : le libellé long passe sur deux lignes, les deux boutons restent à 50 %", () => {
+    const html = screen(2, []);
+    expect(html).toMatch(/<button[^>]*aria-label="Ajouter les sous-rubriques"[^>]*class="[^"]*!whitespace-normal/);
+    expect(html).toMatch(/grid-cols-2 gap-2[^"]*" data-model-actions/);
+  });
 });
