@@ -25,7 +25,8 @@ import { SocialLinesEditor, SocialPartEditor } from "./FeeAllocationSocialPart";
 import { socialPartRubrics, type SocialPartLine } from "./feeAllocationSocialPartPreview";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
-import { AllocationModelCard, AllocationModelScreen, useAllocationModel } from "./FeeAllocationModel";
+import { AllocationModelCard, AllocationModelScreen } from "./FeeAllocationModel";
+import { useAllocationModel } from "./feeAllocationModelState";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
 /** Version 1.15.2 : description sous le bouton du Menu, comme les autres entrées. */
