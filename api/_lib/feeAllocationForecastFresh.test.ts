@@ -81,7 +81,7 @@ describe("F2 — part de l'ouverture des sous-rubriques avec le prévu à jour",
   it("prévu gardé trop ancien : il n'est pas repris non plus", async () => {
     const { cashierView, tableThree, spoilCaches } = await school();
     const three = await tableThree();
-    spoilCaches({ savedAt: "2020-01-01T00:00:00.000Z" });
+    spoilCaches({ savedAt: "2020-01-01T00:00:00.000Z", key: "empreinte-differente" });
     expect((await cashierView()).map((sub) => sub.availableMinor)).toEqual(three.subLines!.map((line) => line.availableMinor));
   });
 

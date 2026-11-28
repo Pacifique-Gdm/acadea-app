@@ -90,7 +90,7 @@ export async function manageFeeAllocationRubrics({ db, caller, body, now = new D
     const withSubs = isAdmin(caller.role) ? catalog.rubrics.filter((r) => Array.isArray(r.subRubrics) && r.subRubrics.length) : [];
     const subBalances = new Map(await Promise.all(withSubs.map(async (r) => [r.id, (await db.doc(`feeAllocationBalances/${allocationBalanceId(schoolId, yearId, currency, r.id)}`).get()).data()])));
     // F2 (28/11/2026) : part de l'ouverture des sous-rubriques, avec le même prévu gardé que les tableaux.
-    const forecastRows = withSubs.length ? await readKeptForecastRows(null, db, schoolId, yearId, currency) : null;
+    const forecastRows = withSubs.length ? await readKeptForecastRows(null, db, schoolId, yearId, currency, { maxAgeMs: Infinity }) : null; // 1.42.6 : affichage, empreinte seule
     return { operational: false, schoolId, schoolYearId: yearId, currency, ...catalog, rubrics: catalog.rubrics.map((r) => ({ ...r, used: used.has(r.id),
       ...(subBalances.has(r.id) ? { subView: subRubricBalanceView(subBalances.get(r.id), r.subRubrics, r.name, subRubricViewOptions(r, subBalances.get(r.id), forecastRows)) } : {}) })) };
   }

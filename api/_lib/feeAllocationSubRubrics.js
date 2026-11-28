@@ -137,10 +137,10 @@ export function subRubricViewOptions(entry, balance, forecastRows) {
 /** Lignes du prévu À JOUR (le même que les tableaux), aussi dans une transaction. Le Caissier, le contrôle des dépenses
  * et la liste des rubriques calculent ainsi la part de l'ouverture avec le bon prévu. F2 (28/11/2026) : le prévu gardé
  * n'est repris que s'il est à jour (même contrôle que readAllocationForecast) ; sinon il est recalculé. */
-export async function readKeptForecastRows(reader, db, schoolId, yearId, currency) {
+export async function readKeptForecastRows(reader, db, schoolId, yearId, currency, options = {}) {
   // Import au moment de l'appel : évite une boucle d'imports au chargement (feeAllocationForecast → … → ce fichier).
   const { readFreshForecastRows } = await import("./feeAllocationForecast.js");
-  return readFreshForecastRows({ reader, db, schoolId, yearId, currency });
+  return readFreshForecastRows({ reader, db, schoolId, yearId, currency, ...options });
 }
 
 /** « Répartir le Reste » : part de chaque sous-rubrique dans le disponible de « Reste ». Un pourcentage garde son

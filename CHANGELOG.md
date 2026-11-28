@@ -6,6 +6,18 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.43.0] — 2026-11-28 — Fonctionnalité
 - Bouton « Répartir le Reste » : l'administrateur répartit une seule fois le Reste d'une rubrique entre ses sous-rubriques (phrase de confirmation, aperçu, même chiffres dans les tableaux, le PDF et chez le Caissier)
 
+## [1.42.6] — 2026-11-28 — Correction
+- Prévu rapide : liste des rubriques et liste du Caissier reprennent le prévu gardé tant que son empreinte est la même ; chaque dépense est contrôlée avec le calcul complet
+
+## [1.42.5] — 2026-11-28 — Correction
+- Formulaire d'une rubrique : bouton des sous-rubriques visible tout de suite, grisé « Chargement… » puis actif, sans bouger
+
+## [1.42.4] — 2026-11-28 — Correction
+- Menu : carte « Enfants » au même modèle que ses voisines pour tous les rôles ; « Bibliothèque » a sa propre icône
+
+## [1.42.3] — 2026-11-28 — Correction
+- Dépense sur une sous-rubrique : plus de blocage quand le prévu gardé est ancien, périmé ou absent (prévu recalculé avant l'enregistrement)
+
 ## [1.42.2] — 2026-11-28 — Correction
 - F2 : part de l'ouverture des sous-rubriques toujours calculée avec le prévu à jour (Caissier, contrôle des dépenses, tableaux)
 
