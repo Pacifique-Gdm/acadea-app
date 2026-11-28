@@ -273,7 +273,7 @@ export async function getAllocationSpendOptions({ db, caller, body, now = new Da
     ...(Array.isArray(r.subRubrics) && r.subRubrics.length ? { subRubricsSource: r.subRubrics, entry: r } : {}) })) : state.rubrics.filter(r => r.active !== false);
   const balances = await db.collection("feeAllocationBalances").where("schoolId", "==", schoolId).where("collectionSchoolYearId", "==", yearId).where("currency", "==", currency).get();
   // F2 (28/11/2026) : même prévu gardé que les tableaux, pour la part de l'ouverture de chaque sous-rubrique.
-  const forecastRows = base.some((r) => r.subRubricsSource) ? await readKeptForecastRows(null, db, schoolId, yearId, currency) : null;
+  const forecastRows = base.some((r) => r.subRubricsSource) ? await readKeptForecastRows(null, db, schoolId, yearId, currency, { maxAgeMs: Infinity }) : null; // 1.42.6 : affichage, empreinte seule
   const available = new Map(balances.docs.map((doc) => [doc.data().rubricId, (doc.data().openingMinor ?? 0) + (doc.data().receivedMinor ?? 0) - (doc.data().spentMinor ?? 0) - (doc.data().reservedMinor ?? 0)]));
   return { operational: false, required: true, paused: false, currency,
     rubrics: [...base, { id: "UNALLOCATED", name: "Non affecté", active: true },

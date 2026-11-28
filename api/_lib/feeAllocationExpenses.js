@@ -61,7 +61,8 @@ export async function prepareFeeAllocationExpense({ db, transaction, caller, exp
   // Lots 5 et 6 : une hausse est aussi limitée au solde de la sous-rubrique ; une baisse est toujours acceptée.
   if (subId && delta > 0) {
     // F2 (28/11/2026) : la part de l'ouverture de chaque sous-rubrique compte dans son disponible, comme chez le Caissier.
-    const forecastRows = await readKeptForecastRows(transaction, db, source.schoolId, source.schoolYearId, source.currency);
+    // 1.42.6 : pour l'argent, toujours recalculé (aucun délai accepté).
+    const forecastRows = await readKeptForecastRows(transaction, db, source.schoolId, source.schoolYearId, source.currency, { alwaysFresh: true });
     const after = subRubricBalanceView({ ...balance, spentMinor, subBalances: subId === SUB_UNALLOCATED ? balance.subBalances
       : { ...balance.subBalances, [subId]: { ...(balance.subBalances?.[subId] ?? {}), spentMinor: (balance.subBalances?.[subId]?.spentMinor ?? 0) + delta } } }, subRubrics, catalogEntry.name,
       subRubricViewOptions({ ...catalogEntry, id: rubricId }, balance, forecastRows));
