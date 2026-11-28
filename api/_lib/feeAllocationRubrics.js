@@ -109,7 +109,8 @@ export async function manageFeeAllocationRubrics({ db, caller, body, now = new D
   const fingerprint = hash([body.action, body.rubricId ?? null, body.name ?? null, body.hidden ?? null,
     ...(body.action === "save-sub-rubrics" ? [body.subRubrics ?? null, body.confirmation ?? null] : []), ...(body.action === "redistribute-sub-rest" ? [body.confirmation ?? null] : [])]);
   // « Répartir le Reste » : prévu sûr et à jour, calculé avant la transaction (même calcul que les tableaux).
-  const restForecast = body.action === "redistribute-sub-rest" ? (await readAllocationForecast({ db, schoolId, yearId, currency })).forecast : null;
+  // 1.43.0 : c'est de l'argent : toujours le calcul complet, jamais un prévu gardé, rien d'écrit (comme pour une dépense).
+  const restForecast = body.action === "redistribute-sub-rest" ? (await readAllocationForecast({ db, schoolId, yearId, currency, fresh: true, keep: false })).forecast : null;
   return db.runTransaction(async (transaction) => {
     const receipt = await transaction.get(receiptRef);
     if (receipt.exists) {
