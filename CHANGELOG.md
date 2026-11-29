@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.46.1] — 2026-11-29 — Correction
+- Barre du bas : « Accueil », « Cours » et « Horaire » quand le libellé complet ne tient pas ; l'écran « Utiliser le modèle » tient sur les téléphones de 320 de large
+
 ## [1.46.0] — 2026-11-29 — Fonctionnalité
 - Modèle de répartition (Coordinateur) : « Pourcentage » ou « Montant fixe par élève » (USD et FC), pour les rubriques et les sous-rubriques
 - Modèle en préparation gardé en brouillon sur le serveur jusqu'à la publication, avec « Abandonner le brouillon »
