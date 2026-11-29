@@ -44,7 +44,7 @@ export function sameSocialSubOverrides(a: SocialSubOverrides, b: SocialSubOverri
   return key(a) === key(b);
 }
 
-/** Bloc sous une rubrique de la partie 2 : ses sous-rubriques pour les cas sociaux et « Non affecté (rubrique) ». */
+/** Bloc sous une rubrique de la partie 2 : ses sous-rubriques pour les cas sociaux et « Reste (rubrique) ». */
 export function SocialSubRubricsBlock({ rubricName, lines, currency, error, onChange, onCopyPartOne }: {
   rubricName: string; lines: SocialSubLine[]; currency: "USD" | "CDF"; error: string; onChange: (lines: SocialSubLine[]) => void; onCopyPartOne: () => void;
 }) {
@@ -62,7 +62,7 @@ export function SocialSubRubricsBlock({ rubricName, lines, currency, error, onCh
           <div className="grid grid-cols-2 gap-2"><input id={`sous-valeur-${line.id}`} className="input min-w-0" inputMode="decimal" aria-label={`Valeur ${line.name}`} value={line.value} onChange={(event) => update(index, { value: event.target.value })}/>
             <button type="button" className="secondary-button w-full justify-center" aria-label={`Retirer la ligne ${line.name}`} onClick={() => update(index, { removed: true })}>Retirer la ligne</button></div></div>
       </div>)}
-    <div className="grid grid-cols-2 gap-2 rounded bg-slate-100 p-1 text-sm italic text-slate-600" data-social-sub-unallocated><span>Non affecté ({rubricName})</span><span>reçoit le reste</span></div>
+    <div className="grid grid-cols-2 gap-2 rounded bg-slate-100 p-1 text-sm italic text-slate-600" data-social-sub-unallocated><span>Reste ({rubricName})</span><span>reçoit le reste</span></div>
     {error && <p role="status" className="text-sm text-amber-800">{error}</p>}
     <button type="button" className="secondary-button w-full justify-center" onClick={onCopyPartOne}>Recopier les sous-rubriques de la partie 1</button>
   </div>;

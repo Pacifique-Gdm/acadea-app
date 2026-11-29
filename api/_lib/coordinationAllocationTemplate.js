@@ -1,12 +1,14 @@
-import { coordinationHttpError } from "./coordination.js";
+import { activeCoordinationSchoolIds, coordinationHttpError } from "./coordination.js";
 
 /** Lot 7 — modèle commun de répartition de la Coordination (étude du 25/11/2026, réponses de l'utilisateur).
  * - Seul le Coordinateur (coordination_admin) lit et publie le modèle de SA coordination, par le serveur uniquement :
  *   aucune règle Firestore n'ouvre ces documents au navigateur (aucune nouvelle règle de sécurité).
  * - Le modèle ne contient AUCUNE donnée d'école (ni élèves, ni paiements, ni soldes) : seulement des noms de rubriques,
  *   de sous-rubriques, de types de frais et des pourcentages.
- * - Pourcentages seulement (les écoles d'une coordination n'ont pas toutes la même monnaie) ; le reste va dans
- *   « Non affecté » de l'école.
+ * - Chaque ligne est un pourcentage ou un montant fixe par élève. Un montant fixe est saisi en USD et en FC : chaque
+ *   école prend celui de sa monnaie. Le reste va dans « Non affecté » (rubrique) ou « ↳ Reste » (sous-rubrique).
+ *   Les anciens modèles (pourcentages seuls) restent lus tels quels.
+ * - Le travail en cours est gardé en brouillon sur le serveur jusqu'à la publication (aucune école ne le voit).
  * - Chaque publication crée une version numérotée (copie figée) et une ligne d'Historique. Une école n'est jamais
  *   modifiée par le modèle : elle l'utilisera au lot 8 (« Utiliser le modèle », pré-remplissage à vérifier). */
 export const TEMPLATE_COLLECTION = "coordinationAllocationTemplates";
@@ -31,16 +33,31 @@ function cleanBasisPoints(value, label) {
   if (!Number.isInteger(value) || value < 1 || value > 10000) fail(`${label} : pourcentage entre 0,01 % et 100 %.`);
   return value;
 }
+/** Montant fixe par élève : un montant par monnaie, en centimes. */
+export const FIXED_KEYS = Object.freeze({ USD: "fixedUsdMinor", CDF: "fixedCdfMinor" });
+const CURRENCY_LABEL = { USD: "USD", CDF: "FC" };
+function cleanValue(line, label) {
+  if (line?.mode !== "fixed") return { basisPoints: cleanBasisPoints(line?.basisPoints, label) };
+  const value = { mode: "fixed" };
+  for (const key of Object.values(FIXED_KEYS)) {
+    if (line[key] === undefined || line[key] === null) continue;
+    if (!Number.isSafeInteger(line[key]) || line[key] < 1 || line[key] > 1e13) fail(`${label} : montant fixe invalide.`);
+    value[key] = line[key];
+  }
+  if (Object.keys(value).length === 1 || line.basisPoints !== undefined) fail(`${label} : saisissez au moins un montant (USD ou FC).`);
+  return value;
+}
+const percentSum = (lines) => lines.reduce((sum, line) => sum + (line.basisPoints ?? 0), 0);
 function uniqueNames(items, label) {
   const keys = items.map((item) => templateNameKey(item.name ?? item.label));
   if (new Set(keys).size !== keys.length) fail(`Deux ${label} portent le même nom.`);
 }
 function cleanAllocations(value, rubricIds, label) {
   if (!Array.isArray(value)) fail(`Répartition invalide (${label}).`);
-  const allocations = value.map((line) => ({ rubricId: cleanId(line?.rubricId, label), basisPoints: cleanBasisPoints(line?.basisPoints, label) }));
+  const allocations = value.map((line) => ({ rubricId: cleanId(line?.rubricId, label), ...cleanValue(line, label) }));
   if (allocations.some((line) => !rubricIds.has(line.rubricId))) fail(`Rubrique inconnue dans la répartition « ${label} ».`);
   if (new Set(allocations.map((line) => line.rubricId)).size !== allocations.length) fail(`Une rubrique est en double dans « ${label} ».`);
-  if (allocations.reduce((sum, line) => sum + line.basisPoints, 0) > 10000) fail(`« ${label} » dépasse 100 %.`);
+  if (percentSum(allocations) > 10000) fail(`« ${label} » dépasse 100 %.`);
   return allocations;
 }
 
@@ -52,9 +69,9 @@ export function validateAllocationTemplate(input) {
     const rubricName = cleanName(rubric?.name, "Nom de rubrique", 80);
     const raw = rubric?.subRubrics ?? [];
     if (!Array.isArray(raw) || raw.length > TEMPLATE_LIMITS.subRubrics) fail(`Au plus ${TEMPLATE_LIMITS.subRubrics} sous-rubriques par rubrique.`);
-    const subRubrics = raw.map((sub) => ({ id: cleanId(sub?.id, "sous-rubrique"), name: cleanName(sub?.name, "Nom de sous-rubrique", 80), basisPoints: cleanBasisPoints(sub?.basisPoints, `Sous-rubrique de « ${rubricName} »`) }));
+    const subRubrics = raw.map((sub) => ({ id: cleanId(sub?.id, "sous-rubrique"), name: cleanName(sub?.name, "Nom de sous-rubrique", 80), ...cleanValue(sub, `Sous-rubrique de « ${rubricName} »`) }));
     uniqueNames(subRubrics, `sous-rubriques de « ${rubricName} »`);
-    if (subRubrics.reduce((sum, sub) => sum + sub.basisPoints, 0) > 10000) fail(`Les sous-rubriques de « ${rubricName} » dépassent 100 %.`);
+    if (percentSum(subRubrics) > 10000) fail(`Les sous-rubriques de « ${rubricName} » dépassent 100 %.`);
     return { id: cleanId(rubric?.id, "rubrique"), name: rubricName, subRubrics };
   });
   uniqueNames(rubrics, "rubriques");
@@ -73,6 +90,72 @@ export function validateAllocationTemplate(input) {
   return { name, rubrics, feeTypes, defaultAllocations };
 }
 
+/** Monnaies pour lesquelles au moins un montant fixe du modèle n'est pas saisi. */
+export function templateMissingCurrencies(template) {
+  const fixed = [...template.rubrics.flatMap((rubric) => rubric.subRubrics), ...template.feeTypes.flatMap((type) => type.allocations), ...template.defaultAllocations]
+    .filter((line) => line.mode === "fixed");
+  return Object.keys(FIXED_KEYS).filter((currency) => fixed.some((line) => line[FIXED_KEYS[currency]] === undefined));
+}
+
+/** Monnaies utilisées par les écoles de la coordination (année en cours). Seules les monnaies sortent du serveur. */
+export async function coordinationCurrencies(db, coordinationId) {
+  const used = new Set();
+  await Promise.all((await activeCoordinationSchoolIds(db, coordinationId)).map(async (schoolId) => {
+    const school = (await db.doc(`schools/${schoolId}`).get()).data();
+    if (!school || school.status === "deleting") return;
+    const year = school.activeSchoolYearId ? (await db.doc(`schoolYears/${school.activeSchoolYearId}`).get()).data() : undefined;
+    used.add(year?.currency === "CDF" || year?.currency === "USD" ? year.currency : school.currency === "CDF" ? "CDF" : "USD");
+  }));
+  return Object.keys(FIXED_KEYS).filter((currency) => used.has(currency));
+}
+
+const draftRefOf = (db, coordinationId) => db.doc(`${TEMPLATE_COLLECTION}/${coordinationId}/drafts/current`);
+const draftText = (value, max = 80) => (typeof value === "string" && value.length <= max ? value : fail("Brouillon invalide."));
+const draftList = (value, max) => (Array.isArray(value) && value.length <= max ? value : fail("Brouillon invalide."));
+function draftMap(value, read) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length > TEMPLATE_LIMITS.rubrics) fail("Brouillon invalide.");
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [cleanId(key, "brouillon"), read(item)]));
+}
+const draftAmounts = (value) => ({ usd: draftText(value?.usd ?? "", 20), cdf: draftText(value?.cdf ?? "", 20) });
+const draftPercent = (value) => draftText(value, 20);
+
+/** Brouillon : le formulaire tel qu'il est saisi, même incomplet. Seuls les champs connus sont gardés. */
+export function cleanDraftForm(form) {
+  return {
+    name: draftText(form?.name),
+    rubrics: draftList(form?.rubrics, TEMPLATE_LIMITS.rubrics).map((rubric) => ({ id: cleanId(rubric?.id, "brouillon"), name: draftText(rubric?.name),
+      subRubrics: draftList(rubric?.subRubrics, TEMPLATE_LIMITS.subRubrics).map((sub) => ({ id: cleanId(sub?.id, "brouillon"), name: draftText(sub?.name), percent: draftPercent(sub?.percent),
+        ...(sub.mode === "fixed" ? { mode: "fixed", ...draftAmounts(sub) } : {}) })) })),
+    feeTypes: draftList(form?.feeTypes, TEMPLATE_LIMITS.feeTypes).map((type) => ({ id: cleanId(type?.id, "brouillon"), label: draftText(type?.label, 60),
+      percents: draftMap(type?.percents, draftPercent), ...(type.fixed ? { fixed: draftMap(type.fixed, draftAmounts) } : {}) })),
+    defaultPercents: draftMap(form?.defaultPercents, draftPercent),
+    ...(form?.defaultFixed ? { defaultFixed: draftMap(form.defaultFixed, draftAmounts) } : {}),
+  };
+}
+
+/** Écrit (ou abandonne) le brouillon. `revision` évite qu'un autre onglet l'écrase sans le savoir. */
+export async function saveAllocationDraft({ db, caller, input, discard = false, now = new Date().toISOString() }) {
+  const form = discard ? null : cleanDraftForm(input?.form);
+  if (!Number.isInteger(input?.revision) || input.revision < 0) fail("Brouillon invalide.");
+  if (form && Buffer.byteLength(JSON.stringify(form), "utf8") > 300_000) fail("Brouillon trop volumineux.");
+  const ref = draftRefOf(db, caller.coordinationId);
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? Number(snapshot.data().revision ?? 0) : 0;
+    if (current !== input.revision) fail("Le brouillon a été modifié dans un autre onglet : fermez et rouvrez cet écran.", 409, "conflict");
+    const revision = current + 1;
+    transaction.set(ref, { coordinationId: caller.coordinationId, form, revision, updatedAt: now, updatedBy: caller.uid });
+    return { revision, updatedAt: now };
+  });
+}
+
+/** Ce que l'écran du Coordinateur reçoit en plus du modèle publié. */
+export async function readAllocationEditorState({ db, caller }) {
+  const [snapshot, currencies] = await Promise.all([draftRefOf(db, caller.coordinationId).get(), coordinationCurrencies(db, caller.coordinationId)]);
+  const data = snapshot.exists ? snapshot.data() : null;
+  return { draft: data?.form ? { form: data.form, updatedAt: data.updatedAt } : null, draftRevision: Number(data?.revision ?? 0), currencies };
+}
+
 export async function readAllocationTemplate({ db, caller }) {
   const snapshot = await db.doc(`${TEMPLATE_COLLECTION}/${caller.coordinationId}`).get();
   return { template: snapshot.exists ? snapshot.data() : null };
@@ -83,18 +166,33 @@ export async function publishAllocationTemplate({ db, caller, input, now = new D
   const template = validateAllocationTemplate(input);
   const expectedVersion = input?.expectedVersion;
   if (!Number.isInteger(expectedVersion) || expectedVersion < 0) fail("Version attendue invalide.");
+  // Montant fixe sans l'une des monnaies : refusé seulement si une école de la coordination utilise cette monnaie.
+  const missing = templateMissingCurrencies(template);
+  if (missing.length) {
+    const used = await coordinationCurrencies(db, caller.coordinationId);
+    const blocking = missing.filter((currency) => used.includes(currency));
+    if (blocking.length) fail(`Montant en ${blocking.map((currency) => CURRENCY_LABEL[currency]).join(" et ")} manquant : au moins une école de la coordination utilise cette monnaie.`);
+  }
   const ref = db.doc(`${TEMPLATE_COLLECTION}/${caller.coordinationId}`);
+  const draftRef = draftRefOf(db, caller.coordinationId);
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
+    const draft = await transaction.get(draftRef);
     const current = snapshot.exists ? Number(snapshot.data().version ?? 0) : 0;
     if (current !== expectedVersion) fail("Le modèle a été publié entre-temps : fermez et rouvrez pour voir la dernière version.", 409, "conflict");
     const version = current + 1;
     const published = { coordinationId: caller.coordinationId, ...template, version, publishedAt: now, publishedBy: caller.uid, publishedByName: caller.profile?.name ?? "Coordinateur" };
     transaction.set(ref, published);
+    // Le brouillon publié est vidé.
+    let draftRevision = draft.exists ? Number(draft.data().revision ?? 0) : 0;
+    if (draft.exists && draft.data().form) {
+      draftRevision += 1;
+      transaction.set(draftRef, { coordinationId: caller.coordinationId, form: null, revision: draftRevision, updatedAt: now, updatedBy: caller.uid });
+    }
     transaction.create(db.doc(`${TEMPLATE_COLLECTION}/${caller.coordinationId}/versions/${version}`), published);
     const auditRef = db.collection("auditLogs").doc();
     transaction.create(auditRef, { id: auditRef.id, eventType: "coordination.allocation_template.published", coordinationId: caller.coordinationId, actorId: caller.uid, actorRole: caller.role,
       actorName: caller.profile?.name ?? "Coordinateur", action: `Modèle de répartition publié (version ${version})`, resourceType: "coordinationAllocationTemplate", resourceId: caller.coordinationId, metadata: { version, name: template.name }, createdAt: now });
-    return { template: published };
+    return { template: published, draftRevision };
   });
 }

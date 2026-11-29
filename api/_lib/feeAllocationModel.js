@@ -148,7 +148,7 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
       fail(409, "conflict", "Un brouillon ou un frais a changé : fermez et rouvrez la répartition.");
     }
     const feeTypes = Object.fromEntries(side.fees.map((fee) => [fee.id, proposedFeeTypeId(template, fee.name, choices.feeTypes[fee.id] ?? fee.typeId)]));
-    const plan = buildModelPlan({ template, previous: copy?.snapshot ?? null, catalog: side.entries, fees: side.fees, choices: { ...choices, feeTypes } });
+    const plan = buildModelPlan({ template, previous: copy?.snapshot ?? null, catalog: side.entries, fees: side.fees, choices: { ...choices, feeTypes }, currency });
     if (plan.errors.length) fail(400, "invalid-argument", plan.errors[0]);
     const subChanges = plan.subRubrics.filter((sub) => sub.changed);
     if (side.active && subChanges.length && body.confirmation !== SUB_RUBRICS_PHRASE) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour ajouter ou changer des sous-rubriques.`);
@@ -170,7 +170,7 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
     }).filter(([, value]) => value));
 
     // Brouillons : mêmes champs que « + Ajouter » ; un frais déjà identique n'est pas réécrit.
-    const configs = plan.groups.flatMap((group) => {
+    const configs = plan.groups.filter((group) => !group.skipped).flatMap((group) => {
       const rubrics = draftRubricsOfGroup(group, rubricIds);
       if (!rubrics.length) return [];
       return group.fees.flatMap((row) => {
@@ -191,7 +191,9 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
       });
     });
     const result = { version: template.version, draftCount: configs.length, createdRubrics: created.map((r) => r.name),
-      subRubricsUpdated: subWrites.size, pendingSubRubrics: !side.active && subChanges.length > 0 };
+      subRubricsUpdated: subWrites.size, pendingSubRubrics: !side.active && subChanges.length > 0,
+      // Frais plus petits que les montants fixes du modèle : laissés à régler à la main.
+      ...(plan.groups.some((group) => group.skipped) ? { skippedCount: plan.groups.filter((group) => group.skipped).reduce((total, group) => total + group.fees.length, 0) } : {}) };
     if (Buffer.byteLength(JSON.stringify(configs), "utf8") > 750_000 || configs.length > 200) fail(400, "invalid-argument", "Trop de frais à préparer en une fois.");
 
     // Écritures (toutes les lectures sont faites).

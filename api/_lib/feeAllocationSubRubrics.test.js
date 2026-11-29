@@ -111,7 +111,7 @@ describe("lot 6 — sorties d'argent avec sous-rubrique", () => {
     expect(expense.allocationSubRubricId).toBe(ouvrier);
     expect(balance(db).subBalances[ouvrier]).toEqual({ receivedMinor: 500, spentMinor: 500 });
     await spend(db, 35, "sub-expense-na-000001", { allocationSubRubricId: "UNALLOCATED" });
-    await expect(spend(db, 0.01, "sub-expense-na-000002", { allocationSubRubricId: "UNALLOCATED" })).rejects.toThrow("Non affecté (Personnel)");
+    await expect(spend(db, 0.01, "sub-expense-na-000002", { allocationSubRubricId: "UNALLOCATED" })).rejects.toThrow("Reste (Personnel)");
     // Modification : la sous-rubrique d'origine est reprise ; une hausse au-delà du solde est refusée, une baisse acceptée.
     await expect(executeFinancialOperation({ db, caller: admin, now: "2026-11-13T13:00:00.000Z", body: { action: "update-expense", transactionId: expense.id, amount: 6, category: "Fournitures", description: "Achat", reason: "Correction", clientRequestId: "sub-expense-up-000001" } })).rejects.toThrow("Ouvrier");
     await executeFinancialOperation({ db, caller: admin, now: "2026-11-13T13:00:00.000Z", body: { action: "update-expense", transactionId: expense.id, amount: 3, category: "Fournitures", description: "Achat", reason: "Correction", clientRequestId: "sub-expense-down-0001" } });

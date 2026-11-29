@@ -135,7 +135,7 @@ describe("Lot 8 : nouvelle version", () => {
     expect(view.copy).toMatchObject({ version: 3, dismissedVersion: 0 });
     const lines = modelDifferences(view.copy!.snapshot!, view.template);
     expect(lines).toContain("Bâtiment : 10 % → 12 %");
-    expect(lines).toContain("Reste : 15 % → 13 %");
+    expect(lines).toContain("Non affecté : 15 % → 13 %");
     expect(lines).toContain("Nouvelle sous-rubrique : ↳ Eau et électricité (20 % de Fonctionnement)");
     const drafts = structuredClone(config(db, "f1"));
     await call(db, { action: "keep-model-version", requestId: "model-keep-version-1", version: 4, schoolYearId: "y" });

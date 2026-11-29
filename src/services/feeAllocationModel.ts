@@ -19,7 +19,7 @@ export async function loadSchoolAllocationModel(schoolId: string): Promise<Schoo
 
 export type ApplyModelRequest = { requestId: string; version: number; schoolYearId: string; choices: ModelChoices; revisions: Record<string, number>; confirmation?: string };
 export const applyAllocationModel = (request: ApplyModelRequest) =>
-  allocationRequest<{ version: number; draftCount: number; createdRubrics: string[]; subRubricsUpdated: number; pendingSubRubrics: boolean }>("apply-model", request);
+  allocationRequest<{ version: number; draftCount: number; createdRubrics: string[]; subRubricsUpdated: number; pendingSubRubrics: boolean; skippedCount?: number }>("apply-model", request);
 export const keepAllocationModelVersion = (request: { requestId: string; version: number; schoolYearId: string }) =>
   allocationRequest<{ dismissedVersion: number }>("keep-model-version", request);
 

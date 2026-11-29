@@ -24,7 +24,7 @@ describe("carte du modèle", () => {
     const html = card(model());
     expect(html).toContain("Coordination de Kinshasa-Est");
     expect(html).toContain("Modèle de votre coordination — version 3");
-    expect(html).toContain("3 rubriques et 1 sous-rubrique, en pourcentages, plus le Reste.");
+    expect(html).toContain("3 rubriques et 1 sous-rubrique, en pourcentages, plus « Non affecté ».");
     expect(html.match(/<button/g)).toHaveLength(1);
     expect(html).toMatch(/<button type="button" class="primary-button mt-2 w-full justify-center">Utiliser le modèle<\/button>/);
     expect(html).not.toContain("Actualiser");
@@ -52,7 +52,7 @@ describe("écran de confirmation", () => {
     expect(html).toContain("Rien n&#x27;est enregistré avant « Créer le brouillon ».");
     for (const text of ["déjà là", "à choisir", "nouvelle", "gardée", "↳ Craies et papier", "↳ Reste"]) expect(html).toContain(text);
     expect(html.match(/data-model-group/g)).toHaveLength(1);
-    expect(html).toMatch(/<tr class="italic text-slate-600" data-model-rest="true"><td[^>]*>Reste<\/td>/);
+    expect(html).toMatch(/<tr class="italic text-slate-600" data-model-rest="true"><td[^>]*>Non affecté<\/td>/);
     expect(html).toMatch(/aria-pressed="true"[^>]*>Garder le mien<\/button>/);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Prendre celui du modèle<\/button>/);
     expect(html).toContain('aria-label="Pourcentage de Bibliothèque"');
