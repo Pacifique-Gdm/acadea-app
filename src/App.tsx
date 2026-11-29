@@ -1659,8 +1659,6 @@ export default function App() {
             updateData={updateData}
             initialParentId={parentFormRequest.parentId}
             requestId={parentFormRequest.requestId}
-            onBack={() => setParentFormRequest(null)}
-            showBackButton
             createId={uid}
           />
         </AdminDrawer>

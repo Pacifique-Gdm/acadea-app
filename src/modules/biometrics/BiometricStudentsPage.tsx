@@ -1,3 +1,4 @@
+import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useMemo, useState } from "react";
 import { Ban, FileText, Fingerprint, Radio, RefreshCw } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle } from "../../components/ui";
@@ -12,6 +13,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
   const [historyOpen, setHistoryOpen] = useState(false);
   const [message, setMessage] = useState("");
   const isFingerprintMode = mode === "fingerprints";
+  useDrawerLevel({ back: onBack });
   const visibleStudents = useMemo(
     () => students.filter((student) => isFingerprintMode ? hasEnrolledFingerprint(student) : hasAssignedCard(student)),
     [isFingerprintMode, students],
@@ -21,7 +23,6 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
 
   return (
     <section className="grid min-w-0 gap-4">
-      <button type="button" onClick={onBack} className="secondary-button w-fit">← Retour</button>
       <SectionTitle
         title={isFingerprintMode ? "Empreintes" : "Cartes"}
         subtitle={isFingerprintMode ? "Élèves disposant d’une empreinte enregistrée." : "Élèves disposant d’une carte RFID associée."}
@@ -67,7 +68,6 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
       {selectedStudent && (
         <AdminDrawer title={`${selectedStudent.nom} ${selectedStudent.postnom} ${selectedStudent.prenom}`} onClose={() => { setHistoryOpen(false); setSelectedStudentId(null); }} closeLabel="Fermer le détail biométrique">
           <div className="grid min-w-0 gap-4">
-            <button type="button" onClick={() => setSelectedStudentId(null)} className="secondary-button w-fit">← Retour</button>
             <FormPanel title="Élève">
               <p className="font-semibold text-ink">{selectedStudent.matricule}</p>
               <p className="text-sm text-slate-500">{formatStudentClassName(selectedStudent)}</p>
@@ -84,7 +84,6 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
       {historyOpen && selectedStudent && (
         <AdminDrawer title={isFingerprintMode ? "Historique des empreintes" : "Historique des cartes"} onClose={() => setHistoryOpen(false)} closeLabel="Fermer l’historique">
           <div className="grid min-w-0 gap-4">
-            <button type="button" onClick={() => setHistoryOpen(false)} className="secondary-button w-fit">← Retour</button>
             <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
               <table className="min-w-[620px] w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Date</th>{!isFingerprintMode && <th className="px-3 py-3">UID</th>}<th className="px-3 py-3">Action</th><th className="px-3 py-3">Utilisateur</th><th className="px-3 py-3">Terminal</th></tr></thead>

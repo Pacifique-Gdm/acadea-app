@@ -1,5 +1,6 @@
+import { useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, Link2, X } from "lucide-react";
+import { CheckCircle2, Link2, X } from "lucide-react";
 import { Field, FormPanel, PasswordField } from "../ui";
 import { provisionParent, unlinkParentFromStudent } from "../../services/provisioning";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
@@ -23,8 +24,6 @@ export function ParentFormEditor({
   updateData,
   initialParentId,
   requestId,
-  onBack,
-  showBackButton = false,
   createId,
 }: {
   data: AppData;
@@ -34,8 +33,6 @@ export function ParentFormEditor({
   updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void;
   initialParentId?: string;
   requestId: number;
-  onBack?: () => void;
-  showBackButton?: boolean;
   createId: (prefix: string) => string;
 }) {
   const [form, setForm] = useState<ParentProfile>(() => emptyParent(school.id, year.id));
@@ -53,6 +50,7 @@ export function ParentFormEditor({
   const [studentUnlinkBusy, setStudentUnlinkBusy] = useState(false);
   const [studentSectionFilter, setStudentSectionFilter] = useState("");
   const [studentClassFilter, setStudentClassFilter] = useState("");
+  const [saving, setSaving] = useState(false);
   const initializedRequestIdRef = useRef<number | null>(null);
   const generatedParentEmail = useMemo(() => nextParentEmail(school, data.users, data.parents), [data.parents, data.users, school]);
   const studentsById = useMemo(() => new Map(yearData.students.map((student) => [student.id, student])), [yearData.students]);
@@ -97,6 +95,13 @@ export function ParentFormEditor({
     });
   }, [normalizedStudentLinkSearch, sortedLinkStudents, studentClassFilter, studentSectionFilter, school]);
 
+  const savedParent = form.id.startsWith("new") ? undefined : yearData.parents.find((item) => item.id === form.id);
+  const entered = (value: Partial<ParentProfile>) => JSON.stringify([value.fullName ?? "", value.phone ?? "", value.address ?? "", [...(value.studentIds ?? [])].sort(), savedParent ? value.email ?? "" : ""]);
+  useDrawerLevel({
+    dirty: entered(form) !== entered(savedParent ?? {}) || (!savedParent && (emailManuallyEdited || passwordManuallyEdited)),
+    locked: saving || studentUnlinkBusy,
+  });
+
   useEffect(() => {
     if (initializedRequestIdRef.current === requestId) return;
     initializedRequestIdRef.current = requestId;
@@ -139,6 +144,7 @@ export function ParentFormEditor({
     }
     let userId = existingUser?.id ?? form.userId;
     if (isNew) {
+      setSaving(true);
       try {
         const provisioned = await provisionParent({
           schoolId: school.id,
@@ -160,6 +166,8 @@ export function ParentFormEditor({
       } catch (error) {
         setParentError(error instanceof Error ? `Provisionnement parent impossible : ${userFacingError(error, "erreur inconnue")}` : "Provisionnement parent impossible.");
         return;
+      } finally {
+        setSaving(false);
       }
     }
     if (!userId) {
@@ -275,9 +283,6 @@ export function ParentFormEditor({
 
   return (
     <div className="grid min-w-0 gap-3">
-      {showBackButton && onBack && (
-        <ParentDrawerBackButton onBack={onBack} />
-      )}
       <ErrorNotice error={parentError} onRetry={() => void saveParentProfile()} />
       {parentSuccess && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{parentSuccess}</p>}
       <FormPanel title="">
@@ -417,12 +422,5 @@ export function ParentFormEditor({
         </div>
       </FormPanel>
     </div>
-  );
-}
-export function ParentDrawerBackButton({ onBack }: { onBack: () => void }) {
-  return (
-    <button onClick={onBack} type="button" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded bg-white text-slate-600 transition hover:bg-slate-50 hover:text-ink" aria-label="Retour aux Parents / Tuteurs" title="Retour aux Parents / Tuteurs">
-      <ArrowLeft className="h-5 w-5" />
-    </button>
   );
 }

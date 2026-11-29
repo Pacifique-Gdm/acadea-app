@@ -1,5 +1,6 @@
+import { useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Download, Edit3, Mail, Phone, Plus, Search, Trash2, UsersRound } from "lucide-react";
+import { Download, Edit3, Mail, Phone, Plus, Search, Trash2, UsersRound } from "lucide-react";
 import type { ParentProfile, School, SchoolYear, Student } from "../../types";
 import {
   buildParentsDirectory,
@@ -39,6 +40,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   const classChoices = useMemo(() => buildParentsDirectoryClassChoices(entries), [entries]);
   const filteredEntries = useMemo(() => filterParentsDirectory(entries, query, classFilter), [classFilter, entries, query]);
   const selectedEntry = entries.find((entry) => entry.parent.id === selectedParentId);
+  useDrawerLevel({ back: selectedEntry ? () => setSelectedParentId("") : undefined });
 
   useEffect(() => {
     if (selectedParentId) return;
@@ -77,10 +79,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   if (selectedEntry) {
     return (
       <div className="grid min-w-0 gap-4">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <button onClick={() => setSelectedParentId("")} type="button" className="secondary-button w-fit">
-            <ArrowLeft className="h-4 w-4" /> Retour
-          </button>
+        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
           <div className="flex min-w-0 flex-wrap gap-2">
             {onEditParent && (
               <button onClick={() => onEditParent(selectedEntry.parent)} type="button" className="primary-button w-full justify-center sm:w-auto">
