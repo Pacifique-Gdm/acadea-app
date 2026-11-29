@@ -85,11 +85,12 @@ function allocationRows(form: TemplateForm): Array<{ label: string; percents: Re
 /** Tous les montants fixes du formulaire, avec l'endroit où ils sont saisis. */
 function fixedEntries(form: TemplateForm) {
   const name = new Map(form.rubrics.map((rubric) => [rubric.id, rubric.name.trim() || "rubrique"]));
+  const unnamed = new Set(form.rubrics.filter((rubric) => !rubric.name.trim()).map((rubric) => rubric.id));
   return [
     ...form.rubrics.flatMap((rubric) => rubric.subRubrics.filter((sub) => sub.mode === "fixed")
-      .map((sub) => ({ where: `« ${sub.name.trim() || "sous-rubrique"} » de « ${rubric.name.trim() || "rubrique"} »`, usd: sub.usd ?? "", cdf: sub.cdf ?? "" }))),
+      .map((sub) => ({ unnamed: !rubric.name.trim(), where: `« ${sub.name.trim() || "sous-rubrique"} » de « ${rubric.name.trim() || "rubrique"} »`, usd: sub.usd ?? "", cdf: sub.cdf ?? "" }))),
     ...allocationRows(form).flatMap((row) => Object.entries(row.fixed).filter(([id]) => name.has(id))
-      .map(([id, amounts]) => ({ where: `« ${name.get(id)} » dans « ${row.label} »`, ...amounts }))),
+      .map(([id, amounts]) => ({ unnamed: unnamed.has(id), where: `« ${name.get(id)} » dans « ${row.label} »`, ...amounts }))),
   ];
 }
 
@@ -99,6 +100,9 @@ export function templateCurrencyNotes(form: TemplateForm, currencies: TemplateCu
   return CURRENCY_FIELDS.filter(([currency, field]) => !currencies.includes(currency) && entries.some((entry) => !entry[field].trim() && (entry.usd.trim() || entry.cdf.trim())))
     .map(([currency]) => `Montant en ${CURRENCY_LABELS[currency]} manquant : publication possible, aucune école de la coordination n'utilise cette monnaie.`);
 }
+
+/** Rubrique sans nom : ce message remplace ceux qui ne pourraient pas la nommer. */
+const NAME_RUBRIC_FIRST = "Donnez d'abord un nom à la rubrique.";
 
 /** Problèmes à corriger avant publication (le serveur revérifie tout). Liste vide = publication possible.
  * `currencies` : monnaies utilisées par les écoles de la coordination (leur montant est alors obligatoire). */
@@ -110,9 +114,10 @@ export function templateFormProblems(form: TemplateForm, currencies: TemplateCur
   if (form.rubrics.some((r) => !r.name.trim())) problems.push("Chaque rubrique doit avoir un nom.");
   for (const rubric of form.rubrics) {
     const values = rubric.subRubrics.filter((s) => s.mode !== "fixed").map((s) => percentToBasisPoints(s.percent));
-    if (rubric.subRubrics.some((s) => !s.name.trim())) problems.push(`Chaque sous-rubrique de « ${rubric.name || "rubrique"} » doit avoir un nom.`);
-    if (values.some((v) => !Number.isFinite(v) || v <= 0)) problems.push(`Pourcentage invalide dans les sous-rubriques de « ${rubric.name || "rubrique"} ».`);
-    else if (values.reduce((a, b) => a + b, 0) > 10000) problems.push(`Les sous-rubriques de « ${rubric.name || "rubrique"} » dépassent 100 %.`);
+    const about = (message: string) => problems.push(rubric.name.trim() ? message : NAME_RUBRIC_FIRST);
+    if (rubric.subRubrics.some((s) => !s.name.trim())) about(`Chaque sous-rubrique de « ${rubric.name} » doit avoir un nom.`);
+    if (values.some((v) => !Number.isFinite(v) || v <= 0)) about(`Pourcentage invalide dans les sous-rubriques de « ${rubric.name} ».`);
+    else if (values.reduce((a, b) => a + b, 0) > 10000) about(`Les sous-rubriques de « ${rubric.name} » dépassent 100 %.`);
   }
   if (form.feeTypes.some((f) => !f.label.trim())) problems.push("Chaque type de frais doit avoir un nom.");
   for (const { label, percents, fixed } of allocationRows(form)) {
@@ -121,13 +126,17 @@ export function templateFormProblems(form: TemplateForm, currencies: TemplateCur
   }
   for (const entry of fixedEntries(form)) {
     const values = [amountToMinor(entry.usd), amountToMinor(entry.cdf)];
-    if (values.some((value) => Number.isNaN(value))) problems.push(`Montant invalide pour ${entry.where}.`);
-    else if (values.every((value) => value === undefined)) problems.push(`Saisissez un montant pour ${entry.where}.`);
+    const about = (message: string) => problems.push(entry.unnamed ? NAME_RUBRIC_FIRST : message);
+    if (values.some((value) => Number.isNaN(value))) about(`Montant invalide pour ${entry.where}.`);
+    else if (values.every((value) => value === undefined)) about(`Saisissez un montant pour ${entry.where}.`);
     else for (const [currency, field] of CURRENCY_FIELDS) {
-      if (!entry[field].trim() && currencies.includes(currency)) problems.push(`Saisissez le montant en ${CURRENCY_LABELS[currency]} pour ${entry.where} : une école utilise cette monnaie.`);
+      if (!entry[field].trim() && currencies.includes(currency)) about(`Saisissez le montant en ${CURRENCY_LABELS[currency]} pour ${entry.where} : une école utilise cette monnaie.`);
     }
   }
-  return [...new Set(problems)];
+  // Une seule ligne pour demander de nommer la rubrique.
+  const lines = new Set(problems);
+  if (lines.has(NAME_RUBRIC_FIRST)) lines.delete("Chaque rubrique doit avoir un nom.");
+  return [...lines];
 }
 
 export function formToTemplateInput(form: TemplateForm) {
