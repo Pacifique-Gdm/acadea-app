@@ -42,6 +42,7 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
 import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { userFacingError } from "../../utils/userFacingError";
+import { noChildrenMessage } from "../../utils/parentsDirectory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
@@ -1503,7 +1504,7 @@ export function MenuModule({
                   <p className="mt-1 break-words text-slate-500">
                     {parentDeleteChildren.length
                       ? parentDeleteChildren.map((student) => `${student.nom} ${student.prenom} (${formatStudentClassName(student)})`).join(", ")
-                      : "Aucun enfant lié dans cette année scolaire."}
+                      : noChildrenMessage(parentDeleteTarget)}
                   </p>
                 </div>
               </div>
