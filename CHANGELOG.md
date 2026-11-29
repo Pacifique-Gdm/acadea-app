@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.45.0] — 2026-11-28 — Fonctionnalité
+- Le bouton « Installer Acadéa » s'affiche pour tous les rôles et dans tous les navigateurs, sauf sur iPhone/iPad et dans l'application installée ; sans installation directe, une fenêtre donne deux lignes d'instructions.
+- Au téléphone, si « Installer Acadéa » ne tient pas dans la barre du bas, seul « Installer » s'affiche, avec la même icône : jamais de texte coupé.
+
 ## [1.44.1] — 2026-11-28 — Correction
 - Modèle : « Ajouter les sous-rubriques » quand tous les frais sont déjà en service
 - Modèle, au téléphone : ce bouton prend plus de place que « Annuler », chacun sur une seule ligne, à la même hauteur
