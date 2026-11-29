@@ -124,7 +124,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     const withAmount = group.rows.some((row) => row.modelFixedMinor !== null);
     return <div key={group.key} className="min-w-0" data-model-group>
       {(plan.groups.length > 1 || withAmount) && <h4 className="mb-1 break-words text-[13px] font-bold">{group.typeLabel} — {group.fees.map(feeLabel).join(", ")}{withAmount ? ` · frais de ${money(group.amountMinor)} par élève` : ""}</h4>}
-      <table className="w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>
+      <table className="acadea-model-table w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>
         {group.rows.flatMap((row) => {
           const sub = plan.subRubrics.find((item) => item.key === row.key);
           return [<tr key={row.key} data-model-row={row.key}>
@@ -160,14 +160,14 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {plan.groups.map(groupTable)}
     {!plan.groups.length && <p className="text-sm text-slate-600">Aucun frais à préparer pour le moment.</p>}
     {model.lockedCount > 0 && <p className="text-[13px] font-semibold text-slate-700" data-model-locked>{lockedFeesText(model.lockedCount)}</p>}
-    {otherSubs.length > 0 && <table className="w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>{otherSubs.flatMap((sub) => [<tr key={sub.key}><td className={cell} colSpan={4}>{sub.name}</td></tr>, ...subRows(sub)])}</tbody></table>}
+    {otherSubs.length > 0 && <div className="min-w-0"><table className="acadea-model-table w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>{otherSubs.flatMap((sub) => [<tr key={sub.key}><td className={cell} colSpan={4}>{sub.name}</td></tr>, ...subRows(sub)])}</tbody></table></div>}
     {hasBox && <p className="text-[11px] text-slate-600">Une rubrique « gardée » (absente du modèle) a une case : vous pouvez changer son % ici.</p>}
     {modelMissingAmounts(model.template, model.currency).map((text) => <p key={text} className="text-[13px] font-semibold text-amber-800" data-model-missing>{text}</p>)}
     {plan.errors.map((text) => <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}
     {plan.rubricDiffs.map((diff) => diffBox(diff.key, diff.label, diff.values.join(" ou "), diff.modelValues.join(" ou "), diff.take))}
     {subDiffs.map((diff) => diffBox(diff.key, diff.label, schoolSub(diff.mine), schoolSub(diff.model), diff.take))}
     {model.fees.length > 0 && <div className="min-w-0"><h4 className="mb-1 text-[13px] font-bold">Vos frais et leur type</h4>
-      <table className="w-full table-fixed border-collapse text-xs sm:text-[13px]"><thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Frais de l'école</th><th className={`${cell} w-[48%] text-left`}>Type proposé</th></tr></thead>
+      <table className="acadea-model-table w-full table-fixed border-collapse text-xs sm:text-[13px]"><thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Frais de l'école</th><th className={`${cell} w-[48%] text-left`}>Type proposé</th></tr></thead>
         <tbody>{model.fees.map((fee) => {
           const label = feeLabel(fee);
           return <tr key={fee.id}><td className={`${cell} break-words`}>{label}</td><td className={cell}>
