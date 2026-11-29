@@ -77,6 +77,7 @@ import { getStudentSection } from "./utils/studentClasses";
 import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
 import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "./services/staffChildren";
+import { useInstallPwa } from "./pwaInstallContext";
 import type {
   AppData,
   AppNotification,
@@ -115,11 +116,6 @@ const NestedScreen = ({ children }: { children: ReactNode }) => (
 );
 
 type Tab = "dashboard" | "students" | "parents" | "control" | "reports" | "messages" | "children" | "menu";
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-};
-
 const roleLabels: Record<AppUser["role"], string> = {
   super_admin: "Super Administrateur",
   coordination_admin: "Coordinateur",
@@ -202,12 +198,6 @@ function getInitialRoute() {
   if (typeof window === "undefined") return "/login";
   const path = window.location.pathname;
   return path === "/platform" || path === "/coordination" ? path : "/login";
-}
-
-function isStandaloneDisplayMode() {
-  if (typeof window === "undefined") return false;
-  const navigatorWithStandalone = window.navigator as Navigator & { standalone?: boolean };
-  return window.matchMedia?.("(display-mode: standalone)").matches || navigatorWithStandalone.standalone === true;
 }
 
 export default function App() {
@@ -327,8 +317,8 @@ export default function App() {
   const [loginImageUrl, setLoginImageUrl] = useState(() => readCachedLoginImage());
   // Fond flou : copie floue de l'image choisie (vide = fond d'aujourd'hui, ou copie floue fixe de l'image d'origine).
   const [loginImageBlurUrl, setLoginImageBlurUrl] = useState(() => readCachedLoginImageBlur());
-  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [pwaInstalled, setPwaInstalled] = useState(() => isStandaloneDisplayMode());
+  // Bouton « Installer Acadéa » : règles dans InstallPwaProvider.
+  const { showInstallButton: showInstallPwaButton, installPwa } = useInstallPwa();
   const billingControls = useBillingControls(Boolean(user));
   // Bootstrap/year loading replaces the initial data object. Start the annual
   // listeners only after that replacement, otherwise an early snapshot can
@@ -459,46 +449,6 @@ export default function App() {
 
   useEffect(() => {
     void applyPlatformLogoAssets();
-  }, []);
-
-  useEffect(() => {
-    function handleBeforeInstallPrompt(event: Event) {
-      event.preventDefault();
-      if (!isStandaloneDisplayMode()) {
-        setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
-        setPwaInstalled(false);
-      }
-    }
-
-    function handleAppInstalled() {
-      setDeferredInstallPrompt(null);
-      setPwaInstalled(true);
-    }
-
-    const standaloneQuery = window.matchMedia?.("(display-mode: standalone)");
-    function handleStandaloneChange(event: MediaQueryListEvent) {
-      if (event.matches) {
-        setDeferredInstallPrompt(null);
-        setPwaInstalled(true);
-      } else {
-        setPwaInstalled(false);
-      }
-    }
-
-    if (isStandaloneDisplayMode()) {
-      setDeferredInstallPrompt(null);
-      setPwaInstalled(true);
-    }
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-    standaloneQuery?.addEventListener("change", handleStandaloneChange);
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-      standaloneQuery?.removeEventListener("change", handleStandaloneChange);
-    };
   }, []);
 
   useEffect(() => {
@@ -1083,22 +1033,6 @@ export default function App() {
     } });
   }
 
-  async function installPwa() {
-    if (!deferredInstallPrompt || pwaInstalled) return;
-
-    const promptEvent = deferredInstallPrompt;
-    try {
-      await promptEvent.prompt();
-      const choice = await promptEvent.userChoice;
-      if (choice.outcome === "accepted") {
-        setPwaInstalled(true);
-      }
-    } finally {
-      setDeferredInstallPrompt(null);
-    }
-  }
-
-  const showInstallPwaButton = Boolean(deferredInstallPrompt) && !pwaInstalled;
   const focusedPushMessage = useMemo(() => {
     if (!user || !pendingPushMessageId || dataLoading) return undefined;
     const message = data.messages.find((item) => item.id === pendingPushMessageId);

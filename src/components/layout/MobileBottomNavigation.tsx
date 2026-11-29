@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { resetTabScroll } from "./tabScrollReset";
+import { InstallPwaNavButton } from "./InstallPwaNavButton";
+import { useInstallPwa } from "../../pwaInstallContext";
 import type { LucideIcon } from "lucide-react";
 
 export type MobileBottomNavigationItem<T extends string> = {
@@ -23,7 +25,10 @@ export function MobileBottomNavigation<T extends string>({
   maxWidthClass?: string;
   trailingItem?: ReactNode;
 }) {
-  const columnCount = items.length + (trailingItem ? 1 : 0);
+  // Le bouton « Installer Acadéa » est ajouté ici à tous les rôles qui n'en fournissent pas déjà un.
+  const { showInstallButton, installPwa } = useInstallPwa();
+  const lastItem = trailingItem ?? (showInstallButton ? <InstallPwaNavButton onInstall={installPwa} /> : undefined);
+  const columnCount = items.length + (lastItem ? 1 : 0);
   // Changement d'onglet (par la barre ou par un lien d'une notification) : retour tout en haut.
   // useLayoutEffect passe avant l'affichage et avant les effets de l'onglet ouvert, qui peuvent
   // ensuite faire défiler vers un élément précis.
@@ -56,7 +61,7 @@ export function MobileBottomNavigation<T extends string>({
             </button>
           );
         })}
-        {trailingItem}
+        {lastItem}
       </div>
     </nav>
   );
