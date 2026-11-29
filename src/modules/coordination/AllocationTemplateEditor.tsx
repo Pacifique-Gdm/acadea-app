@@ -8,9 +8,12 @@ import {
 } from "../../services/coordinationAllocationTemplate";
 import { allocationTemplateDraftSaver as saver } from "../../services/coordinationAllocationTemplateDraft";
 
+/** Phrase à taper exactement pour pouvoir publier. */
+export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
+
 /** Deux boutons : 50/50 par défaut ; le texte le plus long prend plus de place, chacun sur une seule ligne. */
 const twoButtons = { className: "grid min-w-0 grid-cols-2 gap-2", style: { gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" } };
-const pairButton = "w-full justify-center whitespace-nowrap px-2 max-sm:text-xs";
+const pairButton = "w-full justify-center whitespace-nowrap px-2 max-sm:text-xs max-[359px]:px-1 max-[359px]:text-[11px]";
 
 function ModeSelect({ label, fixed, onChange }: { label: string; fixed: boolean; onChange: (fixed: boolean) => void }) {
   return <label className="grid min-w-0 gap-1">Mode
@@ -43,6 +46,7 @@ export function AllocationTemplateEditor() {
   const [draftAt, setDraftAt] = useState("");
   const [draftError, setDraftError] = useState<unknown>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [phrase, setPhrase] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -73,19 +77,20 @@ export function AllocationTemplateEditor() {
   const problems = templateFormProblems(form, currencies);
   const notes = templateCurrencyNotes(form, currencies);
   const nextVersion = (published?.version ?? 0) + 1;
+  const confirmed = phrase.normalize("NFC") === PUBLISH_CONFIRMATION;
   const update = (change: (draft: TemplateForm) => TemplateForm) => {
     if (busy) return;
     const next = change(structuredClone(form));
     setMessage(""); setForm(next); saver.schedule(next);
   };
   async function publish() {
-    if (busy || problems.length) return;
+    if (busy || problems.length || !confirmed) return;
     setBusy(true); setError(null); setMessage("");
     try {
       await saver.cancel();
       const { template, draftRevision } = await publishAllocationTemplate(form, published?.version ?? 0);
       saver.reset(draftRevision ?? saver.revision());
-      setPublished(template); setForm(templateToForm(template)); setDraftAt(""); setMessage(`Version ${template.version} publiée.`);
+      setPublished(template); setForm(templateToForm(template)); setDraftAt(""); setPhrase(""); setConfirmDiscard(false); setMessage(`Version ${template.version} publiée.`);
     } catch (cause) { setError(cause); saver.schedule(form); }
     finally { setBusy(false); }
   }
@@ -96,7 +101,7 @@ export function AllocationTemplateEditor() {
       await saver.cancel();
       const { revision } = await discardAllocationTemplateDraft(saver.revision());
       saver.reset(revision);
-      setForm(templateToForm(published)); setDraftAt(""); setDraftError(null); setConfirmDiscard(false); setMessage("Brouillon abandonné.");
+      setForm(templateToForm(published)); setDraftAt(""); setDraftError(null); setConfirmDiscard(false); setPhrase(""); setMessage("Brouillon abandonné.");
     } catch (cause) { setError(cause); }
     finally { setBusy(false); }
   }
@@ -139,18 +144,8 @@ export function AllocationTemplateEditor() {
   return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor>
     <p className="rounded bg-blue-50 p-3 text-justify">Cet écran ne montre aucune donnée des écoles : ni élèves, ni paiements, ni soldes. Les écoles de votre coordination pourront utiliser ce modèle et le modifier librement ; il ne change jamais une répartition déjà validée.</p>
     {published ? <p className="text-slate-600">Version publiée : <b>{published.version}</b>, le {formatActivityDateTime(published.publishedAt)}{published.publishedByName ? ` par ${published.publishedByName}` : ""}.</p> : <p className="text-slate-600">Aucun modèle publié pour l'instant.</p>}
-    {draftAt && <>
-      <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-amber-900" data-template-draft><b>Brouillon enregistré le {formatActivityDateTime(draftAt)}.</b> {published ? `Les écoles voient toujours la version ${published.version} jusqu'à la publication.` : "Les écoles ne voient rien avant la publication."}</p>
-      {confirmDiscard
-        ? <div className="grid min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3" role="alertdialog" aria-label="Abandonner le brouillon">
-          <p>Abandonner le brouillon ? {published ? `Le formulaire reviendra à la version ${published.version} publiée.` : "Le formulaire sera vidé."}</p>
-          <div {...twoButtons}>
-            <button type="button" className={`secondary-button ${pairButton}`} disabled={busy} onClick={() => setConfirmDiscard(false)}>Annuler</button>
-            <button type="button" className={`primary-button ${pairButton}`} disabled={busy} onClick={() => void discard()}>{busy ? "Abandon…" : "Abandonner"}</button>
-          </div>
-        </div>
-        : <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => setConfirmDiscard(true)}>Abandonner le brouillon</button>}
-    </>}
+    {/* Place réservée : la ligne apparaît après 2 secondes sans faire descendre le formulaire. */}
+    <p role="status" className="min-h-4 text-xs font-semibold text-amber-800">{draftAt && <span data-template-draft>Brouillon enregistré le {formatActivityDateTime(draftAt)}.</span>}</p>
     <ErrorNotice error={draftError} fallback="Brouillon non enregistré." />
     <label className="grid min-w-0 gap-1 font-semibold">Nom du modèle
       <input className="input min-w-0 w-full" value={form.name} maxLength={80} onChange={(event) => update((d) => ({ ...d, name: event.target.value }))} placeholder="Modèle 2026-2027" />
@@ -224,6 +219,20 @@ export function AllocationTemplateEditor() {
     {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
     {error ? <ErrorNotice error={error} fallback="Publication impossible." /> : null}
     {message && <p role="status" className="rounded bg-green-50 p-3 font-semibold text-green-800">{message}</p>}
-    <button type="button" className="primary-button w-full justify-center" disabled={busy || problems.length > 0} onClick={() => void publish()}>{busy ? "Publication…" : `Publier la version ${nextVersion}`}</button>
+    <label className="grid min-w-0 gap-1 font-semibold">Pour publier, tapez exactement «&nbsp;{PUBLISH_CONFIRMATION}&nbsp;»
+      <input className="input min-w-0 w-full" value={phrase} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => setPhrase(event.target.value)} />
+    </label>
+    {draftAt && confirmDiscard
+      ? <div className="grid min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3" role="alertdialog" aria-label="Abandonner le brouillon">
+        <p>Abandonner le brouillon ? {published ? `Le formulaire reviendra à la version ${published.version} publiée.` : "Le formulaire sera vidé."}</p>
+        <div {...twoButtons}>
+          <button type="button" autoFocus className={`secondary-button ${pairButton}`} disabled={busy} onClick={() => setConfirmDiscard(false)}>Annuler</button>
+          <button type="button" className={`primary-button ${pairButton}`} disabled={busy} onClick={() => void discard()}>{busy ? "Abandon…" : "Abandonner"}</button>
+        </div>
+      </div>
+      : <div {...(draftAt ? twoButtons : { className: "grid min-w-0" })} data-template-actions>
+        {draftAt && <button type="button" className={`secondary-button ${pairButton}`} disabled={busy} onClick={() => setConfirmDiscard(true)}>Abandonner le brouillon</button>}
+        <button type="button" className={`primary-button ${pairButton}`} disabled={busy || problems.length > 0 || !confirmed} onClick={() => void publish()}>{busy ? "Publication…" : `Publier la version ${nextVersion}`}</button>
+      </div>}
   </div>;
 }
