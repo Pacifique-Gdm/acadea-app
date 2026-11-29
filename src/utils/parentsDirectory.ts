@@ -24,6 +24,10 @@ type DirectoryScope = {
   schoolYearId: string;
 };
 
+export function noChildrenMessage(parent: Pick<ParentProfile, "studentIds">) {
+  return parent.studentIds.length ? "Aucun enfant lié dans cette année scolaire." : "Aucun enfant rattaché";
+}
+
 export function fallbackText(value?: string) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : "Non renseigné";

@@ -6,6 +6,7 @@ import {
   buildParentsDirectoryClassChoices,
   fallbackText,
   filterParentsDirectory,
+  noChildrenMessage,
 } from "../../utils/parentsDirectory";
 import { printParentsDirectoryPdf } from "../../utils/parentsDirectoryPdf";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -123,7 +124,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
           </div>
           {selectedEntry.children.length === 0 && (
             <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-500">
-              Aucun enfant lié dans cette année scolaire.
+              {noChildrenMessage(selectedEntry.parent)}
             </p>
           )}
           <div className="grid min-w-0 gap-2">

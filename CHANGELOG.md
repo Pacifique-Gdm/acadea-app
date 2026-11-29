@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.46.2] — 2026-11-29 — Correction
+- Une fiche Parent incomplète (sans liste d'élèves) ne rend plus l'écran blanc ; « Aucun enfant rattaché » est affiché.
+
 ## [1.46.1] — 2026-11-29 — Correction
 - Barre du bas : « Accueil », « Cours », « Horaire » et « Profs » quand le libellé complet ne tient pas ; l'écran « Utiliser le modèle » tient sur les téléphones de 320 de large
 

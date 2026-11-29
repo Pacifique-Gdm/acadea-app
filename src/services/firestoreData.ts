@@ -10,6 +10,7 @@ import { resolveDefaultSchoolYear } from "../utils/schoolYears";
 import { userSectionIds } from "../utils/userSections";
 import { disciplineAttendanceScope, disciplineParentScope, disciplineSanctionScope, disciplineStudentScope, hasDeclaredSections } from "../utils/disciplineSectionScope";
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../utils/schoolOptions";
+import { completeParentProfile } from "../utils/completeParentProfile";
 
 type CollectionKey = keyof AppData;
 type PersistableItem = { id: string };
@@ -272,6 +273,7 @@ async function loadCollectionInSections<T>(collectionName: string, filters: [str
 }
 
 function normalizeSchoolDomainDocument(collectionName: string, value: Record<string, unknown>) {
+  if (collectionName === "parents") return completeParentProfile(value);
   if (collectionName === "schools") return { ...value, schoolOptions: normalizeSchoolOptions(value.schoolOptions) };
   if (collectionName === "students" && typeof value.option === "string") return { ...value, option: canonicalSchoolOption(value.option) };
   return value;
