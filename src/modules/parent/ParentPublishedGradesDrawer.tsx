@@ -21,6 +21,8 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const firstLoad = useRef(true);
+  // Fiche ouverte directement depuis une notification : aucun écran avant, la croix ferme.
+  const direct = useRef(Boolean(initialStudentId && initialSlot));
   const refresh = useCallback(async () => {
     try { setChildren((await loadPublishedChildren(`${school.id}|${year.id}`, !firstLoad.current)).children); setError(""); }
     catch (cause) { setError(userFacingError(cause, "Chargement impossible.")); }
@@ -43,15 +45,14 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
     if (initialStudentId && initialSlot && !loading) void open(initialStudentId, initialSlot);
   }, [initialStudentId, initialSlot, loading, open]);
 
-  return <AdminDrawer title="Côtes de mes enfants" closeLabel="Fermer les cotes de mes enfants" onClose={onClose}>
-    {selected && <button type="button" className="secondary-button mb-3 w-full justify-center" onClick={() => setSelected(undefined)}>Retour aux enfants</button>}
+  return <AdminDrawer title="Côtes de mes enfants" closeLabel="Fermer les cotes de mes enfants" onClose={() => { if (selected && !direct.current) setSelected(undefined); else onClose(); }}>
     <ErrorNotice className="mb-3" error={error} onRetry={() => void refresh()} />
     {(loading || reading) && <p role="status">Chargement…</p>}
     {!loading && !selected && !reading && children.length === 0 && !error && <p className="rounded bg-slate-50 p-4 text-sm text-slate-700">Aucune fiche de cotes disponible.<br /><br />Les fiches consolidées de vos enfants apparaîtront ici dès leur publication par la direction des études.</p>}
     {!selected && <div className="grid gap-3">{children.map((child) => <article key={child.studentId} className="grid gap-2 rounded border bg-white p-4">
       <h3 className="font-bold">{child.studentName}</h3><p className="text-sm text-slate-600">{child.className} · {year.name}</p>
       <p className="text-sm">{child.publications.map((item) => gradingSlotLabels[item.slot]).join(" · ")}</p>
-      <div className="grid gap-2">{child.publications.map((item) => <button key={item.slot} type="button" className="primary-button w-full justify-center" onClick={() => void open(child.studentId, item.slot)}>Consulter les cotes — {gradingSlotLabels[item.slot]}</button>)}</div>
+      <div className="grid gap-2">{child.publications.map((item) => <button key={item.slot} type="button" className="primary-button w-full justify-center" onClick={() => { direct.current = false; void open(child.studentId, item.slot); }}>Consulter les cotes — {gradingSlotLabels[item.slot]}</button>)}</div>
     </article>)}</div>}
     {selected && <section className="grid gap-3">
       <div><h3 className="text-lg font-bold">{selected.studentName}</h3><p className="text-sm text-slate-600">{selected.className} · {selected.yearName} · {gradingSlotLabels[selected.slot]}</p></div>

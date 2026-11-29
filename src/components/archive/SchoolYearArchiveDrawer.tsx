@@ -44,9 +44,8 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose 
     catch (cause) { setError(userFacingError(cause, "Archives indisponibles.")); }
     finally { setLoading(false); }
   }
-  return <AdminDrawer title="Année Scolaire" closeLabel="Fermer les années scolaires" onClose={onClose}>
+  return <AdminDrawer title="Année Scolaire" closeLabel="Fermer les années scolaires" onClose={selectedYearId ? () => { setSelectedYearId(""); setSummary(undefined); setError(""); } : onClose}>
     <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Années archivées — consultation en lecture seule. Aucune action métier n'est disponible ici.</p>
-    {selectedYearId && <button type="button" className="secondary-button mb-3 w-full justify-center" onClick={() => { setSelectedYearId(""); setSummary(undefined); setError(""); }}>Retour aux années</button>}
     <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} />
     {loading && <p role="status">Chargement des archives…</p>}
     {!loading && !selectedYearId && !error && (years.length ? <div className="grid gap-2">{years.map((year) => <button key={year.id} type="button" className="secondary-button w-full justify-between text-left" onClick={() => void openYear(year.id)}><span>{year.name}</span><span className="text-xs">Consulter</span></button>)}</div> : <p className="rounded bg-slate-50 p-4 text-sm text-slate-600">Aucune année archivée accessible.</p>)}

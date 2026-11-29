@@ -1,3 +1,4 @@
+import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useMemo, useRef, useState } from "react";
 import { AllocationApiError } from "../../services/feeAllocation";
 import { applyAllocationModel, keepAllocationModelVersion, modelCardKind, type ApplyModelRequest, type SchoolAllocationModel } from "../../services/feeAllocationModel";
@@ -77,6 +78,8 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState("");
   const request = useRef<ApplyModelRequest | null>(null);
   const locked = useRef(false);
+  const [initialChoices] = useState(() => JSON.stringify(choices));
+  useDrawerLevel({ back: onClose, dirty: Boolean(typed) || JSON.stringify(choices) !== initialChoices, locked: busy });
   const plan = useMemo(() => buildModelPlan({ template: model.template, previous: model.copy?.snapshot ?? null, catalog: model.catalog, fees: model.fees, choices, currency: model.currency }), [model, choices]);
   const money = (minor: number) => formatCurrencyMoney(minor / 100, model.currency);
   const types = modelFeeTypes(model.template);
@@ -154,7 +157,6 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   </div>;
 
   return <div className="grid min-w-0 gap-3 text-left" data-allocation-model="screen">
-    <button type="button" className="justify-self-start text-[13px] font-semibold text-mint" disabled={busy} onClick={onClose}>← Retour</button>
     <div><h3 className="text-[15px] font-bold text-ink">Utiliser le modèle (version {model.template.version})</h3>
       <p className="text-xs text-slate-500">{`Rien n'est enregistré avant « ${saveLabel} ».`}</p></div>
     {plan.groups.map(groupTable)}

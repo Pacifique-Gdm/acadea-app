@@ -1,3 +1,4 @@
+import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useEffect, useMemo, useState } from "react";
 import { UserRound } from "lucide-react";
 import { Field, MultiSelectDropdown, PasswordField } from "../../components/ui";
@@ -35,6 +36,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
   const [errorLoad, setErrorLoad] = useState("");
   const errorLoadRetry = useLoadRetry(Boolean(errorLoad), () => setErrorLoad(""));
   const [success, setSuccess] = useState("");
+  useDrawerLevel({ dirty: Boolean(name || phone || sectionIds.length || emailEdited || passwordEdited), locked: busy });
   // Lot 2 : le directeur ne choisit que parmi SES sections (le serveur le vérifie aussi).
   const schoolSections = sectionsAvailableToUser(user, school);
   const generatedEmail = useMemo(

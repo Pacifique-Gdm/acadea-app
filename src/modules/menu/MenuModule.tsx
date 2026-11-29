@@ -5,7 +5,6 @@ import { Fragment, type ReactNode } from "react";
 import { Banknote, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
-import { ParentDrawerBackButton } from "../../components/parents/ParentFormEditor";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { canUseFirestoreData } from "../../services/firestoreData";
 import { deleteFeeType } from "../../services/feeTypesRepository";
@@ -1465,9 +1464,8 @@ export function MenuModule({
       {medicalRecordsError && medicalRecordsOpen && <ErrorNotice error={medicalRecordsError} />}
       <SecretaryMedicalRecordsDrawer open={medicalRecordsOpen} onClose={() => { setMedicalRecordsOpen(false); setMedicalRecordsError(""); }} user={user} students={yearData.students} records={medicalRecords} school={school} year={selectedYear} />
       {parentDeleteOpen && (
-        <AdminDrawer title="Supprimer un parent" onClose={closeParentDeleteDrawer} closeLabel="Annuler la suppression du parent">
+        <AdminDrawer title="Supprimer un parent" onClose={closeParentDeleteDrawer} closeLabel="Annuler la suppression du parent" dirty={Boolean(parentDeleteId || parentDeleteConfirmation)} locked={parentDeleteSaving}>
           <div className="grid min-w-0 gap-4">
-            <ParentDrawerBackButton onBack={closeParentDeleteDrawer} />
             <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
               Cette action supprime le compte parent et détache ses élèves sans supprimer les élèves ni leurs données scolaires.
             </p>
