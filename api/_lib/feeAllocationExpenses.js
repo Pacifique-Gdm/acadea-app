@@ -67,7 +67,8 @@ export async function prepareFeeAllocationExpense({ db, transaction, caller, exp
       : { ...balance.subBalances, [subId]: { ...(balance.subBalances?.[subId] ?? {}), spentMinor: (balance.subBalances?.[subId]?.spentMinor ?? 0) + delta } } }, subRubrics, catalogEntry.name,
       subRubricViewOptions({ ...catalogEntry, id: rubricId }, balance, forecastRows));
     const row = after.find(r => r.id === subId);
-    if (row.availableMinor < 0) fail(`Solde insuffisant sur « ${row.name} » : disponible ${((row.availableMinor + delta) / 100).toFixed(2).replace(".", ",")} ${source.currency}. Rien n'a été enregistré.`, "allocation-insufficient-funds");
+    if (row.availableMinor < 0) // Au niveau sous-rubrique, le reste s'appelle « Reste ».
+    if (row.availableMinor < 0) fail(`Solde insuffisant sur « ${row.id === SUB_UNALLOCATED ? `Reste (${catalogEntry.name})` : row.name} » : disponible ${((row.availableMinor + delta) / 100).toFixed(2).replace(".", ",")} ${source.currency}. Rien n'a été enregistré.`, "allocation-insufficient-funds");
   }
   const movement = assertFeeAllocationMovement({ id: movementId, schoolId: source.schoolId, originSchoolYearId: source.schoolYearId,
     collectionSchoolYearId: source.schoolYearId, currency: source.currency, sourceType: "expense", sourceId: source.id,

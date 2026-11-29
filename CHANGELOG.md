@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.46.0] — 2026-11-29 — Fonctionnalité
+- Modèle de répartition (Coordinateur) : « Pourcentage » ou « Montant fixe par élève » (USD et FC), pour les rubriques et les sous-rubriques
+- Modèle en préparation gardé en brouillon sur le serveur jusqu'à la publication, avec « Abandonner le brouillon »
+- Utiliser le modèle (école) : montant de sa monnaie, ligne « Non affecté » au niveau rubrique, « Reste » au niveau sous-rubrique ; un frais trop petit n'est pas préparé
+
 ## [1.45.0] — 2026-11-28 — Fonctionnalité
 - Le bouton « Installer Acadéa » s'affiche pour tous les rôles et dans tous les navigateurs, sauf sur iPhone/iPad et dans l'application installée ; sans installation directe, une fenêtre donne deux lignes d'instructions.
 - Au téléphone, si « Installer Acadéa » ne tient pas dans la barre du bas, seul « Installer » s'affiche, avec la même icône : jamais de texte coupé.

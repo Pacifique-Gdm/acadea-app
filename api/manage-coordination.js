@@ -7,7 +7,7 @@ import { listScopedStudentArrears, listScopedStudentArrearsBatch } from "./_lib/
 import { manageCoordinationAdministrator } from "./_lib/coordinationAdministrators.js";
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import coordinationSchoolYearsHandler, { COORDINATION_SCHOOL_YEARS_ROUTE } from "./_lib/coordinationSchoolYearsHandler.js";
-import { publishAllocationTemplate, readAllocationTemplate } from "./_lib/coordinationAllocationTemplate.js";
+import { publishAllocationTemplate, readAllocationEditorState, readAllocationTemplate, saveAllocationDraft } from "./_lib/coordinationAllocationTemplate.js";
 
 export const maxDuration = 300;
 
@@ -395,9 +395,14 @@ export default async function handler(req, res) {
     }
     if (SUB_COORDINATION_ACTIONS.has(action)) return await manageSubCoordination({ res, auth, db, token, input, action });
     // Lot 7 : modèle commun de répartition, lu et publié par le Coordinateur seulement (serveur uniquement).
-    if (action === "allocation-template-read" || action === "allocation-template-publish") {
+    if (action === "allocation-template-read" || action === "allocation-template-publish" || action === "allocation-template-draft-save" || action === "allocation-template-draft-discard") {
       const caller = await requireActiveCoordinator(auth, db, token);
-      if (action === "allocation-template-read") return sendJson(res, 200, await readAllocationTemplate({ db, caller }));
+      if (action === "allocation-template-read") return sendJson(res, 200, { ...await readAllocationTemplate({ db, caller }), ...await readAllocationEditorState({ db, caller }) });
+      if (action !== "allocation-template-publish") {
+        // Enregistrement automatique du brouillon : 30 par minute au plus (un toutes les 2 secondes).
+        await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.allocation_template_draft", ...API_RATE_LIMITS.SCHOOL_MESSAGE });
+        return sendJson(res, 200, await saveAllocationDraft({ db, caller, input, discard: action === "allocation-template-draft-discard" }));
+      }
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.allocation_template_published", ...API_RATE_LIMITS.SCHOOL_ADMIN });
       return sendJson(res, 200, await publishAllocationTemplate({ db, caller, input }));
     }

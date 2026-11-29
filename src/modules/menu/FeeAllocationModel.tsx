@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { AllocationApiError } from "../../services/feeAllocation";
 import { applyAllocationModel, keepAllocationModelVersion, modelCardKind, type ApplyModelRequest, type SchoolAllocationModel } from "../../services/feeAllocationModel";
-import { buildModelPlan, formatPercent, modelDifferences, modelFeeTypes, modelSummary, type ModelChoices, type ModelFee, type ModelGroup, type ModelStatus, type ModelSubPlan, type ModelSubValue } from "../../../api/_lib/feeAllocationModelPlan.js";
+import { buildModelPlan, formatPercent, modelDifferences, modelFeeTypes, modelMissingAmounts, modelSummary, type ModelChoices, type ModelFee, type ModelGroup, type ModelStatus, type ModelSubPlan, type ModelSubValue } from "../../../api/_lib/feeAllocationModelPlan.js";
 import { AllocationActionButton as Action } from "./AllocationActionButton";
 import { HandTypedPhraseField } from "./FeeAllocationSharing";
 import { SUB_RUBRICS_PHRASE } from "./SubRubricsPanel";
@@ -39,7 +39,7 @@ export function AllocationModelCard({ model, onUse, onKept }: { model: SchoolAll
     <button type="button" className="primary-button mt-2 w-full justify-center" onClick={onUse}>Utiliser le modèle</button>
   </section>;
   const previous = model.copy!.snapshot ?? model.template;
-  const lines = differences ? modelDifferences(previous, model.template) : [];
+  const lines = differences ? modelDifferences(previous, model.template, model.currency) : [];
   return <div className="grid min-w-0 gap-3" data-allocation-model="update">
     <section className={card}>
       <span className={tag}>Nouvelle version disponible</span>
@@ -77,13 +77,13 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState("");
   const request = useRef<ApplyModelRequest | null>(null);
   const locked = useRef(false);
-  const plan = useMemo(() => buildModelPlan({ template: model.template, previous: model.copy?.snapshot ?? null, catalog: model.catalog, fees: model.fees, choices }), [model, choices]);
+  const plan = useMemo(() => buildModelPlan({ template: model.template, previous: model.copy?.snapshot ?? null, catalog: model.catalog, fees: model.fees, choices, currency: model.currency }), [model, choices]);
   const money = (minor: number) => formatCurrencyMoney(minor / 100, model.currency);
   const types = modelFeeTypes(model.template);
   const subChanges = plan.subRubrics.some((sub) => sub.changed);
   const phraseNeeded = model.active && subChanges;
   const ready = !plan.errors.length && (!phraseNeeded || typed === SUB_RUBRICS_PHRASE);
-  const shownSubs = new Set(plan.groups.flatMap((group) => group.rows.map((row) => row.key)));
+  const shownSubs = new Set(plan.groups.filter((group) => !group.skipped).flatMap((group) => group.rows.map((row) => row.key)));
   const otherSubs = plan.subRubrics.filter((sub) => !shownSubs.has(sub.key));
   const hasBox = plan.groups.some((group) => group.rows.some((row) => row.editKey));
   const subDiffs = plan.subRubrics.flatMap((sub) => sub.diffs);
@@ -99,8 +99,9 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     try {
       const result = await applyAllocationModel(request.current);
       request.current = null;
-      onSaved(result.draftCount ? `Brouillon créé pour ${result.draftCount} frais. Publiez-le pour qu'il s'applique aux paiements suivants.`
-        : "Modèle enregistré. Il vaut pour les paiements suivants seulement.");
+      const skipped = result.skippedCount ? ` ${result.skippedCount} frais non préparé(s) : montant fixe plus grand que le frais.` : "";
+      onSaved((result.draftCount ? `Brouillon créé pour ${result.draftCount} frais. Publiez-le pour qu'il s'applique aux paiements suivants.`
+        : "Modèle enregistré. Il vaut pour les paiements suivants seulement.") + skipped);
     } catch (cause) {
       const pending = !(cause instanceof AllocationApiError && cause.confirmedRejection);
       setUncertain(pending); if (!pending) request.current = null; setError(message(cause));
@@ -108,31 +109,36 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   }
 
   const schoolSub = (value: ModelSubValue) => value.mode === "fixed" ? money(value.fixedMinor) : formatPercent(value.basisPoints);
+  // « ↳ Reste » avec des montants fixes : « 40 % − $2,00 » (le montant fixe est converti en % à chaque paiement).
+  const subRest = (basisPoints: number, fixedMinor: number) => fixedMinor ? `${formatPercent(basisPoints)} − ${money(fixedMinor)}` : formatPercent(basisPoints);
+  const fixedWithShare = (fixedMinor: number, basisPoints: number) => `${money(fixedMinor)} (${formatPercent(basisPoints)})`;
   const subRows = (sub: ModelSubPlan) => [...sub.rows.map((row) => <tr key={`${sub.key}/${row.key}`} className="text-xs" data-model-sub-row>
-    <td className={`${cell} pl-4 sm:pl-5`}>↳ {row.name}</td><td className={numberCell}>{row.modelBasisPoints === null ? "—" : formatPercent(row.modelBasisPoints)}</td>
+    <td className={`${cell} pl-4 sm:pl-5`}>↳ {row.name}</td><td className={numberCell}>{row.model === null ? "—" : schoolSub(row.model)}</td>
     <td className={numberCell}>{schoolSub(row.school)}</td><td className={cell}><span className={statusClass(row.status)}>{STATUS[row.status]}</span></td></tr>),
-    <tr key={`${sub.key}/__reste`} className="text-xs italic text-slate-600"><td className={`${cell} pl-4 sm:pl-5`}>↳ Reste</td><td className={numberCell}>{formatPercent(sub.restModelBasisPoints)}</td>
-      <td className={numberCell}>{sub.restSchoolBasisPoints === null ? "—" : formatPercent(sub.restSchoolBasisPoints)}</td><td className={cell} /></tr>];
+    <tr key={`${sub.key}/__reste`} className="text-xs italic text-slate-600"><td className={`${cell} pl-4 sm:pl-5`}>↳ Reste</td><td className={numberCell}>{subRest(sub.restModelBasisPoints, sub.restModelFixedMinor)}</td>
+      <td className={numberCell}>{subRest(sub.restSchoolBasisPoints, sub.restSchoolFixedMinor)}</td><td className={cell} /></tr>];
   const head = <thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Rubrique</th><th className={numberCell}>Modèle</th><th className={numberCell}>Votre école</th><th className={cell}><span className="sr-only">État</span></th></tr></thead>;
   const groupTable = (group: ModelGroup) => {
     const over = group.totalBasisPoints > 10000;
+    if (group.skipped) return <p key={group.key} role="status" className="text-[13px] font-semibold text-red-700" data-model-skipped>{group.skippedText}</p>;
+    const withAmount = group.rows.some((row) => row.modelFixedMinor !== null);
     return <div key={group.key} className="min-w-0" data-model-group>
-      {plan.groups.length > 1 && <h4 className="mb-1 break-words text-[13px] font-bold">{group.typeLabel} — {group.fees.map(feeLabel).join(", ")}</h4>}
+      {(plan.groups.length > 1 || withAmount) && <h4 className="mb-1 break-words text-[13px] font-bold">{group.typeLabel} — {group.fees.map(feeLabel).join(", ")}{withAmount ? ` · frais de ${money(group.amountMinor)} par élève` : ""}</h4>}
       <table className="w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>
         {group.rows.flatMap((row) => {
           const sub = plan.subRubrics.find((item) => item.key === row.key);
           return [<tr key={row.key} data-model-row={row.key}>
             <td className={`${cell} break-words`}>{row.name}</td>
-            <td className={numberCell}>{row.modelBasisPoints === null ? "—" : formatPercent(row.modelBasisPoints)}</td>
+            <td className={numberCell}>{row.modelBasisPoints === null ? "—" : row.modelFixedMinor !== null ? fixedWithShare(row.modelFixedMinor, row.modelBasisPoints) : formatPercent(row.modelBasisPoints)}</td>
             <td className={numberCell}>{row.editKey
               ? <span className="inline-flex items-center gap-1"><input aria-label={`Pourcentage de ${row.name}`} inputMode="decimal" value={row.editValue ?? ""} aria-invalid={row.invalid || over} disabled={busy || uncertain}
                   className={`w-12 rounded border px-1.5 py-1 text-right sm:w-16 ${row.invalid || over ? "border-2 border-red-700 font-bold text-red-700" : "border-slate-400"}`}
                   onChange={(event) => change({ kept: { ...choices.kept, [row.editKey!]: event.target.value } })} />%</span>
-              : row.fixedMinor !== null ? money(row.fixedMinor) : formatPercent(row.basisPoints)}</td>
+              : row.fixedMinor !== null ? (row.modelFixedMinor !== null ? fixedWithShare(row.fixedMinor, row.basisPoints) : money(row.fixedMinor)) : formatPercent(row.basisPoints)}</td>
             <td className={cell}><span className={statusClass(row.status)}>{STATUS[row.status]}</span></td>
           </tr>, ...(sub ? subRows(sub) : [])];
         })}
-        <tr className="italic text-slate-600" data-model-rest><td className={cell}>Reste</td><td className={numberCell}>{formatPercent(group.restModelBasisPoints)}</td>
+        <tr className="italic text-slate-600" data-model-rest><td className={cell}>Non affecté</td><td className={numberCell}>{formatPercent(group.restModelBasisPoints)}</td>
           <td className={numberCell}><span className={!over && group.restSchoolBasisPoints !== group.restModelBasisPoints ? "font-bold text-emerald-700" : undefined}>{formatPercent(group.restSchoolBasisPoints)}</span></td><td className={cell} /></tr>
         <tr className="border-t-2 border-slate-300 font-bold" data-model-total><td className={cell}>Total</td><td className={numberCell}>100 %</td>
           <td className={`${numberCell} ${over ? "text-red-700" : ""}`}>{formatPercent(group.totalBasisPoints)}</td><td className={cell} /></tr>
@@ -156,9 +162,10 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {model.lockedCount > 0 && <p className="text-[13px] font-semibold text-slate-700" data-model-locked>{lockedFeesText(model.lockedCount)}</p>}
     {otherSubs.length > 0 && <table className="w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>{otherSubs.flatMap((sub) => [<tr key={sub.key}><td className={cell} colSpan={4}>{sub.name}</td></tr>, ...subRows(sub)])}</tbody></table>}
     {hasBox && <p className="text-[11px] text-slate-600">Une rubrique « gardée » (absente du modèle) a une case : vous pouvez changer son % ici.</p>}
+    {modelMissingAmounts(model.template, model.currency).map((text) => <p key={text} className="text-[13px] font-semibold text-amber-800" data-model-missing>{text}</p>)}
     {plan.errors.map((text) => <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}
-    {plan.rubricDiffs.map((diff) => diffBox(diff.key, diff.label, diff.values.join(" ou "), diff.modelBasisPoints.map(formatPercent).join(" ou "), diff.take))}
-    {subDiffs.map((diff) => diffBox(diff.key, diff.label, schoolSub(diff.mine), formatPercent(diff.modelBasisPoints), diff.take))}
+    {plan.rubricDiffs.map((diff) => diffBox(diff.key, diff.label, diff.values.join(" ou "), diff.modelValues.join(" ou "), diff.take))}
+    {subDiffs.map((diff) => diffBox(diff.key, diff.label, schoolSub(diff.mine), schoolSub(diff.model), diff.take))}
     {model.fees.length > 0 && <div className="min-w-0"><h4 className="mb-1 text-[13px] font-bold">Vos frais et leur type</h4>
       <table className="w-full table-fixed border-collapse text-xs sm:text-[13px]"><thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Frais de l'école</th><th className={`${cell} w-[48%] text-left`}>Type proposé</th></tr></thead>
         <tbody>{model.fees.map((fee) => {
@@ -168,7 +175,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
               onChange={(event) => change({ feeTypes: { ...choices.feeTypes, [fee.id]: event.target.value } })}>{types.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}</select>
           </td></tr>;
         })}</tbody></table></div>}
-    <p className="rounded bg-slate-100 p-2.5 text-xs text-slate-700">Le Reste se recalcule pour que le total fasse 100 %. Rien n'est recréé en double. Vaut pour les paiements suivants seulement.
+    <p className="rounded bg-slate-100 p-2.5 text-xs text-slate-700">« Non affecté » et « ↳ Reste » se calculent tout seuls. Rien n'est recréé en double. Vaut pour les paiements suivants seulement.
       {!model.active && subChanges && " Les sous-rubriques seront proposées après l'activation."}</p>
     {phraseNeeded && <HandTypedPhraseField phrase={SUB_RUBRICS_PHRASE} value={typed} onChange={(value) => { request.current = null; setTyped(value); }} />}
     <ErrorNotice error={error} />
