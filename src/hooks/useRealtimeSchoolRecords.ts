@@ -4,6 +4,7 @@ import { db } from "../firebase";
 import type { AppUser, DisciplineSanction, ParentProfile, Student } from "../types";
 import { userSectionIds } from "../utils/userSections";
 import { disciplineParentScope, disciplineSanctionScope, disciplineStudentScope } from "../utils/disciplineSectionScope";
+import { completeParentProfile } from "../utils/completeParentProfile";
 
 type RealtimeSchoolRecords = {
   students?: Student[];
@@ -65,7 +66,7 @@ export function useRealtimeSchoolRecords({
         (snapshot) => {
           if (!active) return;
           if ((user.role === "school_admin" || user.role === "cashier") && (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)) return;
-          latestParents = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as ParentProfile);
+          latestParents = snapshot.docs.map((item) => completeParentProfile({ id: item.id, ...item.data() }) as unknown as ParentProfile);
           onData({ parents: disciplineParentScope(user, latestParents, latestStudents) });
         },
         (error) => { if (active) onError?.("parents", error); },

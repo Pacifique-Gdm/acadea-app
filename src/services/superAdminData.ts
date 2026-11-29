@@ -3,6 +3,7 @@ import type { Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../firebase";
 import type { AppData, AppUser, AuditLog, BiometricTerminal, Expense, FeeType, Message, ParentProfile, Payment, School, SchoolYear, Student, ValvePublication } from "../types";
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../utils/schoolOptions";
+import { completeParentProfile } from "../utils/completeParentProfile";
 
 export type SuperAdminSchoolData = {
   students: Student[];
@@ -54,6 +55,7 @@ async function loadCollection<T>(collectionName: string) {
 }
 
 function normalizeSchoolDomainDocument(collectionName: string, value: Record<string, unknown>) {
+  if (collectionName === "parents") return completeParentProfile(value);
   if (collectionName === "schools") return { ...value, schoolOptions: normalizeSchoolOptions(value.schoolOptions) };
   if (collectionName === "students" && typeof value.option === "string") return { ...value, option: canonicalSchoolOption(value.option) };
   return value;

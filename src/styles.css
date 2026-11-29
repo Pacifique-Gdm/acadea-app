@@ -139,3 +139,20 @@ textarea {
     text-overflow: clip;
   }
 }
+
+/* Écran « Utiliser le modèle » sur téléphone : le tableau tient dans la largeur (jusqu'à 320), les cellules passent à la ligne. */
+@media (max-width: 639px) {
+  table.acadea-model-table,
+  .acadea-mobile-tables table.acadea-model-table { width: 100%; min-width: 0; }
+  table.acadea-model-table th,
+  table.acadea-model-table td,
+  .acadea-mobile-tables table.acadea-model-table th,
+  .acadea-mobile-tables table.acadea-model-table td { white-space: normal; }
+}
+/* Très petits téléphones (moins de 360) : texte et marges du tableau un peu réduits pour qu'il tienne à 320. */
+@media (max-width: 359px) {
+  table.acadea-model-table { font-size: 11px; }
+  table.acadea-model-table th,
+  table.acadea-model-table td { padding-left: 1px; padding-right: 1px; }
+  table.acadea-model-table span { font-size: 10px; }
+}

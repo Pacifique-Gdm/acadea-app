@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { resetTabScroll } from "./tabScrollReset";
 import { InstallPwaNavButton } from "./InstallPwaNavButton";
+import { NavItemLabel } from "./NavItemLabel";
+import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
 import type { LucideIcon } from "lucide-react";
 
@@ -53,11 +55,12 @@ export function MobileBottomNavigation<T extends string>({
               key={item.id}
               type="button"
               onClick={() => onSelect(item.id)}
+              aria-label={shortNavLabel(item.label) ? item.label : undefined}
               aria-current={active ? "page" : undefined}
               className={`mobile-bottom-navigation__item ${active ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
             >
               <Icon className={`h-5 w-5 shrink-0 ${active ? "text-blue-700" : "text-slate-400"}`} />
-              <span className="mobile-bottom-navigation__label">{item.label}</span>
+              <NavItemLabel className="mobile-bottom-navigation__label" label={item.label} />
             </button>
           );
         })}
