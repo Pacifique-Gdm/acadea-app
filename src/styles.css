@@ -149,3 +149,10 @@ textarea {
   .acadea-mobile-tables table.acadea-model-table th,
   .acadea-mobile-tables table.acadea-model-table td { white-space: normal; }
 }
+/* Très petits téléphones (moins de 360) : texte et marges du tableau un peu réduits pour qu'il tienne à 320. */
+@media (max-width: 359px) {
+  table.acadea-model-table { font-size: 11px; }
+  table.acadea-model-table th,
+  table.acadea-model-table td { padding-left: 1px; padding-right: 1px; }
+  table.acadea-model-table span { font-size: 10px; }
+}
