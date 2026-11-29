@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.46.0] — 2026-11-29 — Fonctionnalité
+- Modèle de répartition (Coordinateur) : « Pourcentage » ou « Montant fixe par élève » (USD et FC), pour les rubriques et les sous-rubriques
+- Modèle en préparation gardé en brouillon sur le serveur jusqu'à la publication, avec « Abandonner le brouillon »
+- Utiliser le modèle (école) : montant de sa monnaie, ligne « Non affecté » au niveau rubrique, « Reste » au niveau sous-rubrique ; un frais trop petit n'est pas préparé
+
 ## [1.44.1] — 2026-11-28 — Correction
 - Modèle : « Ajouter les sous-rubriques » quand tous les frais sont déjà en service
 - Modèle, au téléphone : ce bouton prend plus de place que « Annuler », chacun sur une seule ligne, à la même hauteur
