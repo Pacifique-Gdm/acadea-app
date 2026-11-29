@@ -70,7 +70,7 @@ const lockedFeesText = (count: number) => count > 1 ? `${count} frais déjà en 
 
 const feeLabel = (fee: ModelFee) => `${fee.name} ${allocationClassLabel(fee.classOptionKey || fee.className || "")}`.trim();
 
-/** Confirmation dans le même panneau : rien n'est écrit avant « Créer le brouillon ». */
+/** Confirmation dans le même panneau : rien n'est écrit avant « Créer le brouillon » (ou « Ajouter les sous-rubriques »). */
 export function AllocationModelScreen({ model, onClose, onSaved }: { model: SchoolAllocationModel; onClose: () => void; onSaved: (notice: string) => void }) {
   const [choices, setChoices] = useState<Required<ModelChoices>>(() => ({ feeTypes: Object.fromEntries(model.fees.map((fee) => [fee.id, fee.typeId ?? "default"])), takeModel: {}, kept: {} }));
   const [typed, setTyped] = useState("");
@@ -87,6 +87,8 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const otherSubs = plan.subRubrics.filter((sub) => !shownSubs.has(sub.key));
   const hasBox = plan.groups.some((group) => group.rows.some((row) => row.editKey));
   const subDiffs = plan.subRubrics.flatMap((sub) => sub.diffs);
+  // Tous les frais sont déjà en service : aucun brouillon à créer, seules les sous-rubriques sont ajoutées (décision de l'utilisateur, 28/11).
+  const saveLabel = model.lockedCount > 0 && !model.fees.length ? "Ajouter les sous-rubriques" : "Créer le brouillon";
 
   const change = (next: Partial<Required<ModelChoices>>) => { request.current = null; setError(""); setChoices((current) => ({ ...current, ...next })); };
   async function save() {
@@ -148,7 +150,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   return <div className="grid min-w-0 gap-3 text-left" data-allocation-model="screen">
     <button type="button" className="justify-self-start text-[13px] font-semibold text-mint" disabled={busy} onClick={onClose}>← Retour</button>
     <div><h3 className="text-[15px] font-bold text-ink">Utiliser le modèle (version {model.template.version})</h3>
-      <p className="text-xs text-slate-500">Rien n'est enregistré avant « Créer le brouillon ».</p></div>
+      <p className="text-xs text-slate-500">{`Rien n'est enregistré avant « ${saveLabel} ».`}</p></div>
     {plan.groups.map(groupTable)}
     {!plan.groups.length && <p className="text-sm text-slate-600">Aucun frais à préparer pour le moment.</p>}
     {model.lockedCount > 0 && <p className="text-[13px] font-semibold text-slate-700" data-model-locked>{lockedFeesText(model.lockedCount)}</p>}
@@ -171,9 +173,10 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {phraseNeeded && <HandTypedPhraseField phrase={SUB_RUBRICS_PHRASE} value={typed} onChange={(value) => { request.current = null; setTyped(value); }} />}
     <ErrorNotice error={error} />
     {uncertain && <p className="text-sm">L'enregistrement a peut-être abouti. La vérification renvoie exactement la même demande.</p>}
-    <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions>
-      <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onClose}>Annuler</button>
-      <Action className="primary-button w-full justify-items-center" busy={busy} disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : "Créer le brouillon"}</Action>
+    <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions
+      style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
+      <button type="button" className="secondary-button w-full justify-center whitespace-nowrap px-2 max-[359px]:text-xs" disabled={busy} onClick={onClose}>Annuler</button>
+      <Action className="primary-button w-full justify-items-center px-2 max-[359px]:text-xs" busy={busy} disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
     </div>
   </div>;
 }
