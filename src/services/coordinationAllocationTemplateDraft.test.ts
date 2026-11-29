@@ -72,8 +72,8 @@ describe("écran « Modèles de répartition »", () => {
     for (const text of ["<option value=\"percent\">Pourcentage</option><option value=\"fixed\">Montant fixe par élève</option>", "Montant en USD", "Montant en FC", "↳ Reste (", "Non affecté : "]) expect(editor).toContain(text);
     expect(editor).not.toContain("Non affecté ({rubric.name");
   });
-  it("brouillon : abandon en pleine largeur avec confirmation, deux boutons sur une ligne, aucun « Actualiser »", () => {
-    expect(editor).toContain('<button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => setConfirmDiscard(true)}>Abandonner le brouillon</button>');
+  it("brouillon : abandon à gauche de « Publier » sur la même ligne avec confirmation, deux boutons sur une ligne, aucun « Actualiser »", () => {
+    expect(editor).toMatch(/\{\.\.\.\(draftAt \? twoButtons : [^\n]*data-template-actions>\s*\{draftAt && <button[^\n]*>Abandonner le brouillon<\/button>\}\s*<button[^\n]*Publier la version/);
     expect(editor).toContain('role="alertdialog"');
     expect(editor).toContain('gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))"');
     expect(editor).not.toContain("Actualiser");

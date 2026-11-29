@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.46.3] — 2026-11-29 — Correction
+- Modèles de répartition : le formulaire ne saute plus pendant la saisie (« Chargement… » et ligne du brouillon).
+- Modèles de répartition : « Abandonner le brouillon » à gauche de « Publier » ; pour publier, il faut taper exactement « PUBLIER CE MODÈLE DE RÉPARTITION ».
+- Message plus clair quand une rubrique n'a pas de nom.
+
 ## [1.46.2] — 2026-11-29 — Correction
 - Une fiche Parent incomplète (sans liste d'élèves) ne rend plus l'écran blanc ; « Aucun enfant rattaché » est affiché.
 
