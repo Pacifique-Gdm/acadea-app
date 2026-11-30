@@ -92,3 +92,42 @@ export async function loadCoordinationDashboardReadModel(schoolIds: string[], is
   ]);
   return { students, feeTypes, payments, expenses, cashInflows, personnel, schoolYears };
 }
+
+/** Solution 1 (lot « lectures ») : relit seulement les écoles qui ont changé (année active de chacune,
+ * mêmes requêtes que le chargement complet). Le personnel et les années ne sont pas relus : les
+ * années changées et tout doute passent par le chargement complet (garde-fou du portail).
+ * Lève une erreur si une école n'a pas d'année active connue : le portail relit alors tout. */
+export async function loadCoordinationChangedSchoolRows(changedSchoolIds: readonly string[], activeYears: Readonly<Record<string, string>>) {
+  const scoped = Object.fromEntries([...new Set(changedSchoolIds)].map((schoolId) => [schoolId, activeYears[schoolId] ?? ""]));
+  if (!db || !Object.keys(scoped).length || Object.values(scoped).some((yearId) => !yearId)) throw new Error("Relecture d'école impossible : relire tout.");
+  const [students, feeTypes, payments, expenses, cashInflows] = await Promise.all([
+    loadActiveYearRows<Student>("students", scoped), loadActiveYearRows<FeeType>("feeTypes", scoped), loadActiveYearPayments(scoped),
+    loadActiveYearRows<Expense>("expenses", scoped), loadActiveYearRows<CashInflow>("cashInflows", scoped),
+  ]);
+  return { schoolIds: Object.keys(scoped), students, feeTypes, payments, expenses, cashInflows };
+}
+export type CoordinationChangedSchoolRows = Awaited<ReturnType<typeof loadCoordinationChangedSchoolRows>>;
+
+/** Remplace les lignes des écoles relues dans le modèle affiché, dans le même ordre que le chargement
+ * complet (écoles dans l'ordre de schoolOrder ; paiements de l'année puis arriérés encaissés). */
+export function mergeCoordinationChangedSchoolRows(model: CoordinationDashboardReadModel, fresh: CoordinationChangedSchoolRows,
+  schoolOrder: readonly string[], activeYears: Readonly<Record<string, string>>): CoordinationDashboardReadModel {
+  const changed = new Set(fresh.schoolIds);
+  const rank = new Map(schoolOrder.map((schoolId, index) => [schoolId, index]));
+  const merge = <T extends { schoolId?: string }>(old: readonly T[], next: readonly T[], group: (row: T) => number = () => 0) => {
+    const rows = [...old.filter((row) => !changed.has(row.schoolId ?? "")), ...next];
+    const keyed = rows.map((row, index) => ({ row, index, group: group(row), school: rank.get(row.schoolId ?? "") ?? Number.MAX_SAFE_INTEGER }));
+    // Tri stable : groupe, puis école ; l'ordre interne de chaque école est gardé.
+    keyed.sort((a, b) => a.group - b.group || a.school - b.school || a.index - b.index);
+    return keyed.map(({ row }) => row);
+  };
+  const paymentGroup = (payment: Payment) => payment.schoolYearId === activeYears[payment.schoolId] ? 0 : 1;
+  return {
+    ...model,
+    students: merge(model.students, fresh.students),
+    feeTypes: merge(model.feeTypes, fresh.feeTypes),
+    payments: merge(model.payments, fresh.payments, paymentGroup),
+    expenses: merge(model.expenses, fresh.expenses),
+    cashInflows: merge(model.cashInflows ?? [], fresh.cashInflows),
+  };
+}

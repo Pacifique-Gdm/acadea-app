@@ -1,6 +1,11 @@
 import { collection, onSnapshot, query, where, type Firestore } from "@firebase/firestore";
 import { coordinationSchoolBatches } from "./coordinationSchoolBatches";
 
+/** Rechargement du Dashboard. Solution 1 : si l'appelant fournit aussi « forSchools », un vrai
+ * changement venu d'écoles connues ne relit que ces écoles ; sinon (ou au moindre doute) on
+ * appelle le rechargement habituel, qui relit tout. */
+export type CoordinationDashboardReload = ((hadRealChange: boolean) => Promise<void>) & { forSchools?: (schoolIds: string[]) => Promise<void> };
+
 /** Invalidate the existing read model only after server-confirmed changes.
  * Queries retain the same school scope and rules access-call budget. */
 export function subscribeCoordinationDashboardUpdates(database: Firestore, schoolIds: string[], isDelegate: boolean,
@@ -9,6 +14,9 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
   // Lot 19 : la première réponse confirmée de chaque écoute ne contient que les données déjà
   // présentes ; seules les réponses suivantes sont de vrais changements (hadRealChange).
   let stopped = false, running = false, dirty = false, realChange = false;
+  // Solution 1 : écoles qui ont vraiment changé depuis la dernière relecture. « everything » = au
+  // moindre doute (année changée, écoute sans école connue, réponse en retard), on relit tout.
+  let changedSchools = new Set<string>(), everything = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = async () => {
     timer = undefined;
@@ -18,15 +26,17 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
       while (dirty && !stopped) {
         dirty = false;
         const hadRealChange = realChange;
-        realChange = false;
-        try { await reload(hadRealChange); } catch { if (!stopped) onError(); }
+        const schools = hadRealChange && !everything && changedSchools.size ? [...changedSchools] : undefined;
+        realChange = false; everything = false; changedSchools = new Set();
+        const forSchools = (reload as CoordinationDashboardReload).forSchools;
+        try { await (schools && forSchools ? forSchools(schools) : reload(hadRealChange)); } catch { if (!stopped) onError(); }
       }
     } finally { running = false; }
   };
-  const changed = (real: boolean) => {
+  const changed = (real: boolean, schoolId?: string) => {
     if (stopped) return;
     dirty = true;
-    if (real) realChange = true;
+    if (real) { realChange = true; if (schoolId) changedSchools.add(schoolId); else everything = true; }
     if (!running && timer === undefined) timer = setTimeout(() => void flush(), 300);
   };
   const stops: Array<() => void> = [];
@@ -44,19 +54,19 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
     if (readyTimer !== undefined) clearTimeout(readyTimer);
     onReady?.();
   };
-  const watch = () => {
+  const watch = (schoolId?: string) => {
     let initialSeen = false;
     waitingFirstAnswers++;
     return (snapshot: { metadata: { fromCache: boolean; hasPendingWrites: boolean }; docChanges: () => unknown[] }) => {
       if (snapshot.metadata.fromCache) return;
       const initial = !initialSeen;
       initialSeen = true;
-      if (!snapshot.metadata.hasPendingWrites && snapshot.docChanges().length) changed(!initial || lateFirstAnswerIsChange);
+      if (!snapshot.metadata.hasPendingWrites && snapshot.docChanges().length) changed(!initial || lateFirstAnswerIsChange, initial ? undefined : schoolId);
       if (initial && --waitingFirstAnswers === 0) fireReady(true);
     };
   };
   const failed = () => { if (stopped) return; fireReady(false); onError(); };
-  const listen = (target: ReturnType<typeof query>) => stops.push(onSnapshot(target, { includeMetadataChanges: true }, watch(), failed));
+  const listen = (target: ReturnType<typeof query>, schoolId?: string) => stops.push(onSnapshot(target, { includeMetadataChanges: true }, watch(schoolId), failed));
   const stopAll = () => { stopped = true; dirty = false; if (timer !== undefined) clearTimeout(timer); if (readyTimer !== undefined) clearTimeout(readyTimer); stops.forEach(stop => stop()); };
   if (onReady) readyTimer = setTimeout(() => fireReady(false), 15_000);
   if (activeYears) {
@@ -65,8 +75,9 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
       const yearId = activeYears[schoolId];
       listen(query(collection(database, "schoolYears"), where("schoolId", "==", schoolId)));
       if (!yearId) continue;
-      for (const name of ["students", "feeTypes", "payments", "expenses", "cashInflows"]) listen(query(collection(database, name), where("schoolId", "==", schoolId), where("schoolYearId", "==", yearId)));
-      listen(query(collection(database, "payments"), where("schoolId", "==", schoolId), where("collectionSchoolYearId", "==", yearId)));
+      // Solution 1 : ces écoutes disent QUELLE école a changé ; l'écoute des années (ci-dessus) non : tout est relu.
+      for (const name of ["students", "feeTypes", "payments", "expenses", "cashInflows"]) listen(query(collection(database, name), where("schoolId", "==", schoolId), where("schoolYearId", "==", yearId)), schoolId);
+      listen(query(collection(database, "payments"), where("schoolId", "==", schoolId), where("collectionSchoolYearId", "==", yearId)), schoolId);
     }
     if (!waitingFirstAnswers) fireReady(true);
     return stopAll;

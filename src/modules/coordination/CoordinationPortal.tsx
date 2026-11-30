@@ -13,7 +13,7 @@ import { CoordinationMessage } from "./CoordinationMessage";
 import { CoordinationMenu } from "./CoordinationMenu";
 import { CoordinationStudents } from "./CoordinationStudents";
 import { CoordinationControl } from "./CoordinationControl";
-import { loadCoordinationDashboardReadModel, type CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
+import { loadCoordinationDashboardReadModel, loadCoordinationChangedSchoolRows, mergeCoordinationChangedSchoolRows, type CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
 import { useCoordinationInbox } from "../../hooks/useCoordinationInbox";
 import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerShell";
 import { MessageDrawerContent } from "../../components/messages/MessageDrawerContent";
@@ -165,6 +165,26 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
   }, [activeYears, supervisionScope, user.role]);
 
+  // Solution 1 (lot « lectures ») : un vrai changement dans une école ne relit que CETTE école.
+  // Garde-fou : modèle affiché d'une autre liste d'écoles ou d'années, école inconnue, erreur de
+  // lecture → relecture complète, comme avant. Gardé dans une référence : l'écoute n'est pas relancée.
+  const reloadChangedSchoolsRef = useRef<(schoolIds: string[]) => Promise<void>>(async () => undefined);
+  reloadChangedSchoolsRef.current = async (schoolIds: string[]) => {
+    const key = `${supervisionScope}#${JSON.stringify(activeYears)}`;
+    const scope = supervisionScope.split("|");
+    if (loadedSupervisionKeyRef.current !== key || !schoolIds.every((schoolId) => scope.includes(schoolId))) { await loadSupervision(); return; }
+    const requestId = ++supervisionRequestRef.current;
+    setSupervisionLoading(true); setSupervisionError("");
+    try {
+      const fresh = await loadCoordinationChangedSchoolRows(schoolIds, activeYears);
+      if (requestId !== supervisionRequestRef.current || supervisionScopeRef.current !== supervisionScope || loadedSupervisionKeyRef.current !== key) return;
+      const order = activeSchoolsRef.current.map((school) => school.id);
+      setSupervisionModel((model) => mergeCoordinationChangedSchoolRows(model, fresh, order, activeYears));
+    } catch {
+      if (requestId === supervisionRequestRef.current) await loadSupervision();
+    } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
+  };
+
   useEffect(() => {
     if (!db || !supervisionScope) return;
     // Écoute gardée sur tous les onglets : un changement réel augmente la version (les onglets
@@ -178,6 +198,12 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       if (tabRef.current === "dashboard") await loadSupervision();
       else setLoadedSupervisionScope("");
     };
+    // Solution 1 : même chose, mais le Dashboard affiché ne relit que les écoles qui ont changé.
+    const reload = Object.assign(onChange, { forSchools: async (changedSchoolIds: string[]) => {
+      setDataVersion((value) => value + 1);
+      if (tabRef.current === "dashboard") await reloadChangedSchoolsRef.current(changedSchoolIds);
+      else setLoadedSupervisionScope("");
+    } });
     const listenKey = `${supervisionScope}#${JSON.stringify(activeYears)}`;
     const onReady = () => {
       // Écoute relancée alors que le modèle de ces écoles est déjà affiché : un changement a pu
@@ -186,7 +212,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       setListenersReadyKey(listenKey);
     };
     return subscribeCoordinationDashboardUpdates(db as unknown as Firestore, supervisionScope.split("|"),
-      user.role === "sub_coordination_admin", onChange,
+      user.role === "sub_coordination_admin", reload,
       () => setSupervisionError("Actualisation automatique indisponible. Utilisez Actualiser ou vérifiez votre connexion et vos droits."),
       activeYears, onReady);
   }, [activeYears, loadSupervision, supervisionScope, user.role]);
