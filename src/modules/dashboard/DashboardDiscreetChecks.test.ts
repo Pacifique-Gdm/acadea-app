@@ -8,7 +8,6 @@ vi.mock("../../services/clientFailureTelemetry", () => ({ reportClientFailure: v
 import { Dashboard } from "./Dashboard";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
 import { CoordinationDashboard } from "../coordination/CoordinationDashboard";
-import { DashboardArrearsValue } from "../../components/financial/DashboardArrearsValue";
 import { clearExpenseCurrencyCache, pendingExpenseCurrencyIds, resolvePendingExpenseCurrencies, type ExpenseCurrencyRequest } from "../../services/expenseCurrencyCache";
 import type { AppUser, Coordination, Expense, FeeType, Payment, School, SchoolYear, Student } from "../../types";
 
@@ -35,12 +34,11 @@ function memoryStorage() {
   } as Storage;
 }
 
-/** Vérification terminée : plus aucun squelette, sauf celui de la carte « Arriérés »
- * (son calcul serveur n'est pas lancé dans ces tests). */
-function expectOnlyArrearsSkeleton(html: string) {
+/** Vérification terminée : plus aucun squelette (la carte « Arriérés » a été retirée le 30/11/2026). */
+function expectNoSkeleton(html: string) {
   expect(html).not.toContain("financial-kpi-skeleton");
   expect(html).not.toContain("block-skeleton");
-  expect(html.split('data-testid="value-skeleton"').length - 1).toBe(1);
+  expect(html).not.toContain('data-testid="value-skeleton"');
 }
 
 describe("Dashboards — vérifications discrètes, sans bandeau temporaire", () => {
@@ -53,7 +51,6 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     expect(html).not.toContain("Non calculable");
     expect(html).not.toContain("Devise historique inconnue");
     expect(html).toContain('data-testid="financial-kpi-skeleton"');
-    expect(html).toContain('data-testid="value-skeleton"');
   });
 
   it("admin/caissier : une fois la vérification faite, les chiffres sont exactement ceux d'une dépense déjà en USD", async () => {
@@ -61,7 +58,7 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     const verified = renderAdmin([payrollExpense]);
     const reference = renderAdmin([{ ...payrollExpense, currency: "USD" }]);
     expect(verified).toBe(reference);
-    expectOnlyArrearsSkeleton(verified);
+    expectNoSkeleton(verified);
     expect(verified).toContain("KPI financier");
   });
 
@@ -69,8 +66,7 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     await resolvePendingExpenseCurrencies([payrollExpense], "user-a", async (rows) => rows);
     const html = renderAdmin([payrollExpense]);
     expect(html).toContain("Synthèse financière et PDF indisponibles");
-    expect(html).toContain("Non calculable");
-    expectOnlyArrearsSkeleton(html);
+    expectNoSkeleton(html);
   });
 
   it("admin/caissier : l'actualisation des arriérés encaissés ne montre plus de message", () => {
@@ -78,13 +74,6 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     const html = renderToStaticMarkup(createElement(Dashboard, { school, year, refreshing: true, data: { ...data([]), payments: [payment, formerPayment] } }));
     expect(html).not.toContain("Actualisation des arriérés encaissés");
     expect(html).toContain(`height:${collectedArrearsBandHeight(1)}px`);
-  });
-
-  it("carte Arriérés : squelette au lieu de « Chargement des arriérés… »", () => {
-    const html = renderToStaticMarkup(createElement(DashboardArrearsValue, { currency: "USD" }));
-    expect(html).not.toContain("Chargement");
-    expect(html).toContain('data-testid="value-skeleton"');
-    expect(renderToStaticMarkup(createElement(DashboardArrearsValue, { error: "Réseau indisponible" }))).toContain("Arriérés indisponibles");
   });
 
   it("coordination : premier chargement sans message, cartes en squelette ; données prêtes affichées normalement", async () => {
@@ -99,7 +88,7 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     expect(pending).toContain('data-testid="financial-kpi-skeleton"');
     await resolvePendingExpenseCurrencies([payrollExpense], "user-a", usd);
     const ready = render(false);
-    expectOnlyArrearsSkeleton(ready);
+    expectNoSkeleton(ready);
     expect(ready).toContain("KPI financier");
     expect(ready).toContain("40,00");
   });

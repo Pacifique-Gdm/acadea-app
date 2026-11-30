@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useDashboardArrears } from "../../hooks/useDashboardArrears";
-import { DashboardArrearsValue } from "../../components/financial/DashboardArrearsValue";
 import { resolveApplicableArrearsCurrencies } from "../../utils/arrearsCurrencies";
-import { Banknote, BarChart3, BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric, ValueSkeleton } from "../../components/ui";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
@@ -108,13 +106,11 @@ export function CoordinationDashboard({
   const exclusions = useMemo(() => coordinationYearExclusions(scopedSchools, model.schoolYears, coordination.referenceSchoolYear), [coordination.referenceSchoolYear, model.schoolYears, scopedSchools]);
   const exclusionsKnown = !firstLoad && !loadError && !loading;
   const noCountedSchool = exclusionsKnown && scopedSchools.length > 0 && exclusions.length === scopedSchools.length;
-  const dashboardArrears = useDashboardArrears(stats.students, model.payments, true);
   const arrearsCurrencies = resolveApplicableArrearsCurrencies({
     schools: scopedSchools,
     schoolYears: model.schoolYears,
     feeTypes: model.feeTypes,
     alignedSchoolIds: stats.alignedSchoolIds,
-    totals: dashboardArrears.totals,
   });
   const schoolById = useMemo(() => new Map(scopedSchools.map((school) => [school.id, school])), [scopedSchools]);
   const hasUnknownFinancialCurrency = stats.financialGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0)
@@ -123,7 +119,7 @@ export function CoordinationDashboard({
       && payment.currency !== "CDF" && payment.currency !== "USD");
   const financialExportBlocked = !financialVerificationReady || hasUnknownFinancialCurrency;
   const financialDisplayBlocked = !displayVerified || hasUnknownFinancialCurrency;
-  const pdfExportBlocked = financialExportBlocked || noCountedSchool || !dashboardArrears.totals || Boolean(dashboardArrears.error);
+  const pdfExportBlocked = financialExportBlocked || noCountedSchool;
   const hasCrossCurrencyHistory = [...stats.payments, ...stats.expenses, ...stats.cashInflows].some((operation) => operation.currency
     && operation.currency !== resolveSchoolCurrency(schoolById.get(operation.schoolId) ?? {}));
   const studentsByKey = useMemo(() => new Map(transactionScope.students.map((student) => [`${student.schoolId}:${student.id}`, student])), [transactionScope.students]);
@@ -178,16 +174,6 @@ export function CoordinationDashboard({
   // Lot 27c-2 : mention des paiements d'anciens élèves (déjà inclus dans le prévu et l'encaissé).
   const formerNote = (group: { formerPaid?: number; currency: "USD" | "CDF" }, field: string) => (field === "expected" || field === "paid") && (group.formerPaid ?? 0) > 0
     ? ` (dont anciens élèves : ${formatCurrency(group.formerPaid ?? 0, group.currency)})` : "";
-  const financialValue = (field: "official" | "reduction" | "expected" | "paid" | "remaining") => {
-    if (currencyPending && (field === "paid" || field === "remaining")) return <ValueSkeleton />;
-    if (financialDisplayBlocked && (field === "paid" || field === "remaining")) return "Indéterminé — devise historique non vérifiée";
-    if (!stats.financialGroups.length) return formatCurrency(0, "USD");
-    if (stats.financialGroups.length === 1) {
-      const group = stats.financialGroups[0];
-      return formatCurrency(group[field], group.currency) + formerNote(group, field);
-    }
-    return <span className="grid min-w-0 gap-1">{stats.financialGroups.map((group) => <span key={group.currency} className="block min-w-0 break-words"><span className="text-sm font-semibold text-slate-500">{group.currency} :</span> {formatCurrency(group[field], group.currency) + formerNote(group, field)}</span>)}</span>;
-  };
   const cards = [
     { label: "Nombre total d'élèves", value: stats.totalStudents, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
     { label: "Nombre de classes", value: stats.totalClasses, icon: BookOpen, tone: "bg-indigo-100 text-indigo-700" },
@@ -195,12 +181,6 @@ export function CoordinationDashboard({
     { label: "Administrateurs", value: stats.administrators, icon: ShieldCheck, tone: "bg-blue-100 text-blue-700" },
     { label: "Caissiers", value: stats.cashiers, icon: UserRound, tone: "bg-pink-100 text-pink-700" },
     { label: "Directeurs de Discipline", value: stats.disciplineDirectors, icon: ShieldCheck, tone: "bg-violet-100 text-violet-700" },
-    { label: "Montant officiel", value: financialValue("official"), icon: BarChart3, tone: "bg-sky-100 text-sky-700" },
-    { label: "Réductions et exonérations", value: financialValue("reduction"), icon: BarChart3, tone: "bg-violet-100 text-violet-700" },
-    { label: "Montant net exigible", value: financialValue("expected"), icon: BarChart3, tone: "bg-sky-100 text-sky-700" },
-    { label: "Frais de l'année encaissés", value: financialValue("paid"), icon: Banknote, tone: "bg-emerald-100 text-emerald-700" },
-    { label: "Montant restant à payer", value: financialValue("remaining"), icon: BarChart3, tone: "bg-amber-100 text-amber-700" },
-    { label: "Arriérés", value: <DashboardArrearsValue {...dashboardArrears} currencies={arrearsCurrencies} />, icon: Banknote, tone: "bg-amber-100 text-amber-700" },
   ];
 
   function resetFilters() {
@@ -221,12 +201,11 @@ export function CoordinationDashboard({
   }
 
   async function exportPdf() {
-    if (pdfExportBlocked || !dashboardArrears.totals) return;
+    if (pdfExportBlocked) return;
     setPdfExportError("");
     try {
       await exportCoordinationDashboardPdf({
         coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections,
-        historicalArrears: dashboardArrears.totals, arrearsCurrencies,
         sectionLabel: sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter],
         dateLabel: dateFilterActive ? `${startDate || "Début"} au ${endDate || "Fin"}` : "Année scolaire active",
         transactions, chartGroups, transactionPeriodLabel: transactionPeriod === "today" ? "Aujourd'hui" : transactionPeriod === "week" ? "Semaine en cours" : "5 derniers jours",
@@ -254,7 +233,6 @@ export function CoordinationDashboard({
     <ErrorNotice error={loadError} onRetry={onRetry} />
     {displayVerified && hasUnknownFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Synthèse financière et export indisponibles : des opérations historiques sans devise exigent une réconciliation.</p>}
     {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
-    {dashboardArrears.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Export PDF indisponible : les arriérés historiques ne sont pas vérifiés ({dashboardArrears.error})</p>}
     {hasCrossCurrencyHistory && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</p>}
     {exclusionsKnown && exclusions.length > 0 && <YearExclusionNotice exclusions={exclusions} referenceYear={coordination.referenceSchoolYear} allExcluded={noCountedSchool} />}
     {!noCountedSchool && <>

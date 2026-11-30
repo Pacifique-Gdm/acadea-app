@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.47.0] — 2026-11-30 — Fonctionnalité
+- Dashboard : retrait des 6 cartes financières en double (et Arriérés), le calcul des arriérés ne se lance plus à l'ouverture ni pour le PDF
+
 ## [1.46.4] — 2026-11-29 — Correction
 - Dans un panneau, la croix ✕ revient en arrière d'un niveau et ferme au premier niveau ; plus de bouton « Retour » en plus. Elle demande « Abandonner la saisie ? » si une saisie serait perdue.
 

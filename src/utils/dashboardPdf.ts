@@ -41,7 +41,7 @@ export function dashboardPdfTransactionChart(rows: DashboardPdfChartRow[], curre
 
 export async function exportDashboardReportPdf({
   school, year, sectionLabel, dateLabel, recoveryRate, totalPayments, arrearsCollections,
-  historicalArrears, totalExpenses, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
+  totalExpenses, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
   classRows, totalGirls, totalBoys, totalStudents, totalClasses, totalParents, administrators,
   cashiers, disciplineDirectors, feeProgressRows, feeShares, transactionChartRows, transactionPeriodLabel,
 }: {
@@ -52,7 +52,6 @@ export async function exportDashboardReportPdf({
   recoveryRate: number;
   totalPayments: number;
   arrearsCollections: { currency: SchoolCurrency; amount: number }[];
-  historicalArrears: { USD: number; CDF: number };
   totalExpenses: number;
   official: number;
   reduction: number;
@@ -104,10 +103,6 @@ export async function exportDashboardReportPdf({
         { label: "Montant restant à payer", value: formatCurrencyMoney(remaining, yearCurrency) },
         ...(overpaid > 0 ? [{ label: "Trop-perçu des élèves", value: formatCurrencyMoney(overpaid, yearCurrency) }] : []),
       ])),
-      pdfSection("Arriérés des années antérieures", pdfInfoGrid(([
-        { currency: yearCurrency, amount: historicalArrears[yearCurrency] },
-        ...(["USD", "CDF"] as const).filter((currency) => currency !== yearCurrency && historicalArrears[currency] > 0).map((currency) => ({ currency, amount: historicalArrears[currency] })),
-      ]).map((group) => ({ label: `Dettes historiques (${group.currency})`, value: formatCurrencyMoney(group.amount, group.currency) })))),
       ...(arrearsCollections.length ? [pdfSection("Arriérés encaissés pendant la période, hors recouvrement de l'année", pdfInfoGrid(
         arrearsCollections.map((group) => ({ label: `Arriérés encaissés (${group.currency})`, value: formatCurrencyMoney(group.amount, group.currency) })),
       ))] : []),
