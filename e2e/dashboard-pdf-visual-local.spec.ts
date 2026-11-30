@@ -86,7 +86,6 @@ test("les Dashboard école et Coordination produisent des PDF physiques multipag
         sectionLabel: "Toutes les sections", dateLabel: "Année scolaire complète",
         recoveryRate: 60, totalPayments: 12_000_000,
         arrearsCollections: [{ currency: "USD", amount: 50 }],
-        historicalArrears: { USD: 75, CDF: 2_500_000 },
         totalExpenses: 800_000, official: 24_000_000, reduction: 4_000_000,
         expected: 20_000_000, remaining: 8_000_000,
         transactions: Array.from({ length: 12 }, (_, index) => ({
@@ -140,7 +139,6 @@ test("les Dashboard école et Coordination produisent des PDF physiques multipag
             ], payments: [], expenseRows: [], cashInflowRows: [],
           }],
         } as never,
-        historicalArrears: { USD: 48, CDF: 0 },
         arrearsCollections: [{ currency: "USD", amount: 12 }],
         sectionLabel: "Toutes les sections", dateLabel: "Année scolaire active",
         transactions: [{ id: "transaction-1", type: "Paiement", label: "École fictive B",
