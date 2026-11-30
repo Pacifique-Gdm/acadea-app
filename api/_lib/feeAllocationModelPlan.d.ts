@@ -19,6 +19,7 @@ export type ModelPlan = { groups: ModelGroup[]; rubricDiffs: Array<{ key: string
 export const DEFAULT_TYPE_ID: "default";
 export const DEFAULT_TYPE_LABEL: string;
 export function modelNameKey(name: unknown): string;
+export function optionMatchKey(value: unknown): string;
 export function formatPercent(basisPoints: number): string;
 export function formatMinor(minor: number, currency: string): string;
 export function formatValue(value: ModelSubValue | null, currency: string): string;

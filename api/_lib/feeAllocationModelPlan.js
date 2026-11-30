@@ -10,6 +10,8 @@
 export const DEFAULT_TYPE_ID = "default";
 export const DEFAULT_TYPE_LABEL = "Tout autre frais";
 export const modelNameKey = (name) => String(name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+/** Modèle ECP : clé pour reconnaître une option écrite autrement (accents, « et », « & », espaces, tirets). */
+export const optionMatchKey = (value) => String(value ?? "").normalize("NFKC").trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("fr").replace(/&/g, " ").replace(/(^|[^a-z0-9])et(?=[^a-z0-9]|$)/g, "$1 ").replace(/[^a-z0-9]/g, "");
 export const formatPercent = (basisPoints) => `${(basisPoints / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
 const inputText = (basisPoints) => String(basisPoints / 100).replace(".", ",");
 const sum = (values) => values.reduce((total, value) => total + value, 0);
