@@ -19,7 +19,7 @@ const year = { id: "year-a", name: "2026-2027", schoolId: "school-a", currency: 
 const options = {
   school, year, sectionLabel: "Toutes", dateLabel: "Année complète", recoveryRate: 20,
   totalPayments: 1000, arrearsCollections: [{ currency: "USD" as const, amount: 12 }],
-  historicalArrears: { USD: 30, CDF: 4000 }, totalExpenses: 200, official: 6000, reduction: 1000,
+  totalExpenses: 200, official: 6000, reduction: 1000,
   expected: 5000, remaining: 4000,
   transactions: [{ id: "payment-a", type: "Paiement", label: "Test", amount: 1000, currency: "CDF" as const, date: "2026-10-13" }],
   classRows: [{ className: "1ère Humanité Sciences", girls: 1, boys: 2, total: 3 }],
@@ -51,8 +51,8 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(sections).toContain("Nombre total de parents:2");
     expect(sections).toContain("Montant officiel:6 000,00 FC");
     expect(sections).toContain("Réductions et exonérations:1 000,00 FC");
-    expect(sections).toContain("Dettes historiques (CDF):4 000,00 FC");
-    expect(sections).toContain("Dettes historiques (USD):$30,00");
+    expect(sections).not.toContain("Dettes historiques");
+    expect(sections).not.toContain("Arriérés des années antérieures");
     expect(sections).toContain("Arriérés encaissés (USD):$12,00");
     expect(sections).toContain("Minerval");
     expect(sections).toContain("Graphique des transactions");

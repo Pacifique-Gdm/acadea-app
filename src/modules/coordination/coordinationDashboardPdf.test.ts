@@ -29,8 +29,6 @@ describe("PDF Dashboard Coordination", () => {
   it("conserve l'identité institutionnelle Coordination avec le contexte de l'école filtrée", async () => {
     await exportCoordinationDashboardPdf({
       coordination, schools: [school], selectedSchoolId: school.id, stats,
-      historicalArrears: { USD: 40, CDF: 3000 },
-      arrearsCurrencies: ["USD", "CDF"],
       sectionLabel: "Toutes les sections", dateLabel: "Année scolaire active", transactions: [],
       chartGroups: [{ currency: "USD", rows: [{ date: "2026-10-13", label: "13 oct.", payments: 60, expenses: 10 }] }],
       transactionPeriodLabel: "5 derniers jours", showTransactionCharts: true,
@@ -49,7 +47,7 @@ describe("PDF Dashboard Coordination", () => {
     expect(options.sections.join(" ")).toContain("Types de frais — CDF");
     expect(options.sections.join(" ")).toContain("Répartition des montants — USD");
     expect(options.sections.join(" ")).toContain("Répartition des montants — CDF");
-    expect(options.sections.join(" ")).toContain("Arriérés des années antérieures");
+    expect(options.sections.join(" ")).not.toContain("Arriérés des années antérieures");
     expect(options.sections.join(" ")).toContain("Minerval");
     expect(options.sections.join(" ")).toContain("Graphique des transactions — USD");
     expect(options.sections.join(" ")).toContain("Transactions du jour");
@@ -61,22 +59,9 @@ describe("PDF Dashboard Coordination", () => {
     expect(financialGrids[1]).toContainEqual({ label: "Net exigible", value: "20\u202f000,00 FC" });
   });
 
-  it("limite les dettes historiques aux devises applicables, y compris le zéro", async () => {
-    await exportCoordinationDashboardPdf({
-      coordination, schools: [school], selectedSchoolId: school.id, stats,
-      historicalArrears: { USD: 0, CDF: 0 }, arrearsCurrencies: ["USD"],
-      sectionLabel: "Toutes les sections", dateLabel: "Année scolaire active", transactions: [], chartGroups: [],
-      transactionPeriodLabel: "5 derniers jours", showTransactionCharts: false,
-    });
-    const historicalGrids = vi.mocked(pdfInfoGrid).mock.calls.map(([rows]) => rows)
-      .filter((rows) => rows.some((row) => row.label.startsWith("Dettes historiques")));
-    expect(historicalGrids).toEqual([[{ label: "Dettes historiques (USD)", value: "$0,00" }]]);
-  });
-
   it("imprime le même arriéré encaissé nul que l'indicateur de la période filtrée", async () => {
     await exportCoordinationDashboardPdf({
       coordination, schools: [school], selectedSchoolId: school.id, stats,
-      historicalArrears: { USD: 0, CDF: 0 }, arrearsCurrencies: ["USD"],
       arrearsCollections: [{ currency: "USD", amount: 0 }],
       sectionLabel: "Toutes les sections", dateLabel: "2026-09-01 au 2026-09-30",
       transactions: [], chartGroups: [], transactionPeriodLabel: "5 derniers jours", showTransactionCharts: false,
@@ -90,11 +75,10 @@ describe("PDF Dashboard Coordination", () => {
   it("imprime un état vide sans ajouter deux montants artificiels", async () => {
     await exportCoordinationDashboardPdf({
       coordination, schools: [school], selectedSchoolId: school.id, stats,
-      historicalArrears: { USD: 0, CDF: 0 }, arrearsCurrencies: [],
       sectionLabel: "Toutes les sections", dateLabel: "Année scolaire active", transactions: [], chartGroups: [],
       transactionPeriodLabel: "5 derniers jours", showTransactionCharts: false,
     });
-    expect(vi.mocked(renderAcadPdfPreview).mock.calls[0][0].sections.join(" ")).toContain("Aucune devise financière applicable.");
+    expect(vi.mocked(renderAcadPdfPreview).mock.calls[0][0].sections.join(" ")).not.toContain("Arriérés des années antérieures");
     expect(vi.mocked(pdfInfoGrid).mock.calls.some(([rows]) => rows.some((row) => row.label.startsWith("Dettes historiques")))).toBe(false);
     expect(vi.mocked(pdfInfoGrid).mock.calls.some(([rows]) => rows.some((row) => row.label === "Arriérés encaissés (hors recouvrement)"))).toBe(false);
   });

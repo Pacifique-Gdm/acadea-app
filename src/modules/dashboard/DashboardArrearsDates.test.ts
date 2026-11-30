@@ -25,7 +25,6 @@ describe("Dashboard — encaissements historiques à l'ouverture", () => {
       school, year, data: { ...model, payments: [historicalPayment], parents: [], users: [] },
     }));
     expect(html).toContain("Synthèse financière et PDF indisponibles");
-    expect(html).toContain("Non calculable");
     expect(html).toContain("disabled=\"\"");
     expect(html).not.toContain("+$500,00");
     expect(html).toContain(currency === "CDF" ? "500,00 FC" : "Devise historique inconnue");
