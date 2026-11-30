@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { FeeType, Payment, Student } from "../../types";
 import { MoneyInput } from "../../components/ui";
 import { SupportStudentPicker } from "./SupportStudentPicker";
@@ -20,10 +20,25 @@ type Nature = "full" | "percent" | "fixed";
 
 const pupilName = (s: Student) => [s.nom, s.postnom, s.prenom].filter(Boolean).join(" ");
 
+/** Champ d'une ligne qui grandit : le texte passe à la ligne, rien n'est caché (320 px compris). */
+function WrapText({ value, onChange, className, disabled, placeholder }: { value: string; onChange: (value: string) => void; className: string; disabled: boolean; placeholder?: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return <textarea ref={ref} rows={1} className={`${className} resize-none overflow-hidden break-words`} maxLength={160} value={value} disabled={disabled} placeholder={placeholder}
+    onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))} />;
+}
+
 /**
  * Onglet « Nouveau » (30/11/2026) : plusieurs élèves en liste, nature par élève, responsable
  * (le même pour tous par défaut, modifiable par élève), « Autre motif » écrit.
- * Le bouton n'est jamais grisé : il dit en une ligne rouge ce qui manque, et n'envoie rien.
+ * Nature : liste déroulante de la 1.46.4 pour chaque élève (« Réduction en montant fixe » par défaut).
+ * Bouton grisé tant qu'il manque quelque chose ; la ligne rouge dessous dit quoi compléter ;
+ * il s'active tout seul dès que tout est rempli (changement du 30/11, même règle que le Modèle ECP).
  * Chaque élève reste une décision séparée, contrôlée par le serveur (montants, plafond, année).
  */
 export function SocialSupportCreateForm({
@@ -79,7 +94,7 @@ export function SocialSupportCreateForm({
   const checked = checkedFees.filter((name) => feeChoices.some((choice) => choice.name === name));
 
   const plans = selected.map((pupil) => {
-    const nature = natureById[pupil.id];
+    const nature: Nature = natureById[pupil.id] ?? "fixed";
     const values = valuesById[pupil.id] ?? {};
     const lines = checked.map((name) => {
       const matches = (applicableById[pupil.id] ?? []).filter((fee) => fee.name === name);
@@ -109,8 +124,11 @@ export function SocialSupportCreateForm({
     if (!yearValid) return "Année clôturée ou sans date de clôture : confirmation impossible.";
     if (!selected.length) return "Choisissez au moins un élève.";
     if (!checked.length) return "Cochez au moins un frais.";
-    const withoutNature = plans.filter((plan) => !plan.nature).length;
-    if (withoutNature) return `Choisissez la nature de l’avantage (${withoutNature} élève${withoutNature > 1 ? "s" : ""}).`;
+    const empty = plans.filter((plan) => plan.nature !== "full" && plan.lines.some((line) => line.fee && !line.raw.trim()));
+    if (empty.length) {
+      const what = empty.every((plan) => plan.nature === "percent") ? "le pourcentage" : empty.every((plan) => plan.nature === "fixed") ? "le montant" : "le montant ou le pourcentage";
+      return `Saisissez ${what} (${empty.length} élève${empty.length > 1 ? "s" : ""}).`;
+    }
     if (plans.some((plan) => plan.lines.some((line) => line.error))) return "Corrigez les montants en rouge.";
     if (!reason) return "Choisissez le motif.";
     if (reason === "other" && !otherReasonText.trim()) return "Précisez le motif.";
@@ -145,7 +163,8 @@ export function SocialSupportCreateForm({
     setSameResponsible(true); setResponsible(""); setResponsibleById({}); setAttempted(false);
   }
 
-  const missing = attempted ? missingItem() : "";
+  // Toujours calculé : la ligne est visible sans cliquer, et le bouton reste grisé tant qu'elle existe.
+  const missing = missingItem();
   const bad = (flag: boolean) => (attempted && flag ? " !border-2 !border-red-700" : "");
   const totals = plans.reduce((sum, plan) => ({
     amount: sum.amount + plan.lines.reduce((s, l) => s + toMoneyMinor(l.amount), 0),
@@ -184,20 +203,15 @@ export function SocialSupportCreateForm({
             return (
               <div key={plan.pupil.id} className="grid min-w-0 gap-2 rounded border border-l-4 border-l-teal-600 p-3" data-testid="support-pupil-nature">
                 <p className="min-w-0 break-words font-bold text-ink">{name}</p>
-                <div role="radiogroup" aria-label={`Nature de l’avantage — ${name}`} className={`grid grid-cols-3 overflow-hidden rounded border${bad(!plan.nature)}`}>
-                  {(["full", "percent", "fixed"] as const).map((id) => (
-                    <button key={id} type="button" role="radio" aria-checked={plan.nature === id} disabled={busy}
-                      className={`min-w-0 break-words border-r px-1 py-2 text-xs font-semibold last:border-r-0 ${plan.nature === id ? "bg-ink text-white" : "bg-white text-slate-700"}`}
-                      onClick={() => { setNatureById((old) => ({ ...old, [plan.pupil.id]: id })); setValuesById((old) => ({ ...old, [plan.pupil.id]: {} })); }}>
-                      {supportNatures[id]}
-                    </button>
-                  ))}
-                </div>
+                <select aria-label={`Nature de l’avantage — ${name}`} className="input" value={plan.nature} disabled={busy}
+                  onChange={(event) => { const id = event.target.value as Nature; setNatureById((old) => ({ ...old, [plan.pupil.id]: id })); setValuesById((old) => ({ ...old, [plan.pupil.id]: {} })); }}>
+                  {(["fixed", "percent", "full"] as const).map((id) => <option key={id} value={id}>{supportNatures[id]}</option>)}
+                </select>
                 {plan.lines.map((line) => (
                   <div key={line.name} className="grid min-w-0 gap-1">
                     {plan.nature && plan.nature !== "full" && line.fee && (
                       <label className="grid min-w-0 gap-1 text-sm">
-                        <span className="break-words">{line.name} — {plan.nature === "percent" ? "pourcentage" : "montant"}</span>
+                        <span className="break-words">{line.name} — {plan.nature === "percent" ? "Pourcentage entier" : "Montant"}</span>
                         {plan.nature === "percent" ? (
                           <span className="flex items-center gap-2">
                             <input className={`input text-right${bad(!!line.error)}`} inputMode="numeric" aria-label={`${name} — ${line.name} — Pourcentage`} value={line.raw} disabled={busy}
@@ -231,8 +245,8 @@ export function SocialSupportCreateForm({
         {reason === "other" && (
           <label className="grid gap-1 text-sm">
             <span>Précisez le motif *</span>
-            <input className={`input${bad(!otherReasonText.trim())}`} maxLength={160} value={otherReasonText} disabled={busy}
-              placeholder="Ex. : enfant orphelin" onChange={(event) => setOtherReasonText(event.target.value)} />
+            <WrapText className={`input${bad(!otherReasonText.trim())}`} value={otherReasonText} disabled={busy}
+              placeholder="Ex. : enfant orphelin" onChange={setOtherReasonText} />
           </label>
         )}
         {reason === "personnel" && (
@@ -250,8 +264,8 @@ export function SocialSupportCreateForm({
         )}
         <label className="grid gap-1 text-sm">
           <span>Responsable (personne ou organisme qui prend l’enfant en charge) *</span>
-          <input className={`input${bad(sameResponsible && !responsible.trim())}`} maxLength={160} value={responsible} disabled={busy || !sameResponsible}
-            onChange={(event) => setResponsible(event.target.value)} />
+          <WrapText className={`input${bad(sameResponsible && !responsible.trim())}`} value={responsible} disabled={busy || !sameResponsible}
+            onChange={setResponsible} />
         </label>
         {selected.length > 1 && (
           <label className="flex items-start gap-2 text-sm">
@@ -267,8 +281,8 @@ export function SocialSupportCreateForm({
         {selected.length > 1 && !sameResponsible && selected.map((pupil) => (
           <label key={pupil.id} className="grid gap-1 text-sm">
             <span className="break-words">{pupilName(pupil)} — responsable *</span>
-            <input className={`input${bad(!(responsibleById[pupil.id] ?? "").trim())}`} maxLength={160} value={responsibleById[pupil.id] ?? ""} disabled={busy}
-              onChange={(event) => setResponsibleById((old) => ({ ...old, [pupil.id]: event.target.value }))} />
+            <WrapText className={`input${bad(!(responsibleById[pupil.id] ?? "").trim())}`} value={responsibleById[pupil.id] ?? ""} disabled={busy}
+              onChange={(value) => setResponsibleById((old) => ({ ...old, [pupil.id]: value }))} />
           </label>
         ))}
         <label className="grid gap-1 text-sm">
@@ -302,10 +316,10 @@ export function SocialSupportCreateForm({
         )}
       </section>
       <div className="grid gap-1">
-        <button type="button" className="primary-button w-full" aria-busy={busy} onClick={() => void confirm()}>
+        <button type="button" className="primary-button w-full" aria-busy={busy} disabled={busy || !!missing} onClick={() => void confirm()}>
           {busy ? "Enregistrement…" : "Confirmer la prise en charge"}
         </button>
-        {missing && <p role="alert" data-testid="support-missing" className="text-sm font-semibold text-red-700">{missing}</p>}
+        {missing && <p role="status" aria-live="polite" data-testid="support-missing" className="break-words text-sm font-semibold text-red-700">{missing}</p>}
       </div>
       <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
         Réinitialiser le formulaire

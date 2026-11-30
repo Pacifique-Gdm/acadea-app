@@ -24,10 +24,10 @@ const decision = {
 const data = { students: [josue], feeTypes: [minerval, fonctionnement, autreClasse], payments };
 
 describe("libellés des prises en charge", () => {
-  it("nomme les natures comme l'utilisateur, sans changer les valeurs enregistrées", () => {
+  it("nomme les natures comme la liste déroulante de la 1.46.4 (décision du 30/11), sans changer les valeurs enregistrées", () => {
     expect(supportNatureLabel({ nature: "full", lines: {} })).toBe("Exonération totale");
-    expect(supportNatureLabel({ nature: "percent", lines: { a: { ...josueLines.min, value: 50 } } })).toBe("Exonération partielle (50 %)");
-    expect(supportNatureLabel({ nature: "fixed", lines: josueLines })).toBe("Montant unique");
+    expect(supportNatureLabel({ nature: "percent", lines: { a: { ...josueLines.min, value: 50 } } })).toBe("Réduction en pourcentage (50 %)");
+    expect(supportNatureLabel({ nature: "fixed", lines: josueLines })).toBe("Réduction en montant fixe");
     expect(supportNatureLabel({ nature: "", lines: {} } as unknown as SupportDecision)).toBe("Non renseignée");
   });
   it("écrit le motif « Autre » et laisse « Non renseigné » aux anciennes décisions sans responsable", () => {
@@ -60,7 +60,7 @@ describe("PDF « Liste des bénéficiaires »", () => {
   it("a les colonnes revues : plus d'Année, de Statut, de Devise ni de Frais / officiel / réduction", () => {
     const headers = [...html.matchAll(/<th><span class="cell-inner">([^<]*)<\/span><\/th>/g)].map((match) => match[1]);
     expect(headers).toEqual(["Élève / classe", "Nature de l’avantage", "Responsable", "Encaissé et soldes"]);
-    expect(html).toContain("Montant unique");
+    expect(html).toContain("Réduction en montant fixe");
     expect(html).toContain("<em>Non renseigné</em>");
     expect(html).toContain("Paroisse Saint-Joseph");
   });

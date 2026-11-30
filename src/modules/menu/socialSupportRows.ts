@@ -13,10 +13,11 @@ export const supportReasons: Record<string, string> = {
   personnel: "Personnel de l’école",
   other: "Autre motif",
 };
+// 30/11/2026 (décision de Pacifique) : les mots de la liste déroulante de la 1.46.4, partout (formulaire, Bénéficiaires, Historique, PDF).
 export const supportNatures: Record<string, string> = {
+  fixed: "Réduction en montant fixe",
+  percent: "Réduction en pourcentage",
   full: "Exonération totale",
-  percent: "Exonération partielle",
-  fixed: "Montant unique",
 };
 
 export function supportReasonLabel(decision: Pick<SupportDecision, "reason" | "otherReasonText">) {

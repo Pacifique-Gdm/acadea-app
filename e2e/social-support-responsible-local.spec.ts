@@ -88,7 +88,7 @@ test("Bénéficiaires : année active seulement, ancienne décision « Non rense
   await expect(page.getByLabel("Année scolaire", { exact: true })).toHaveCount(0);
   const card = legacyCard(page);
   await expect(card.getByTestId("support-responsible")).toHaveText("Responsable : Non renseigné");
-  await expect(card).toContainText("Exonération partielle (50 %)");
+  await expect(card).toContainText("Réduction en pourcentage (50 %)");
   const rows = card.getByTestId("support-fee-rows");
   for (const amount of ["150 000,00 FC", "75 000,00 FC", "40 000,00 FC", "35 000,00 FC"]) {
     expect((await rows.innerText()).replace(/\s/g, " ").split(amount.replace(/\s/g, " ")).length - 1).toBeLessThanOrEqual(1);
@@ -132,7 +132,7 @@ test("coupure réseau : rien n'est confirmé, le nouvel essai garde la même cl�
   await page.getByRole("combobox", { name: "Rechercher un élève" }).fill("KABONGO");
   await page.getByRole("option", { name: /ECP-0142/ }).click();
   await page.getByRole("checkbox", { name: /Frais de fonctionnement/ }).check();
-  await page.getByRole("radio", { name: "Exonération totale" }).click();
+  await page.getByLabel("Nature de l’avantage — KABONGO MUTOMBO Grâce-Divine Merveille").selectOption({ label: "Exonération totale" });
   await page.getByLabel("Motif de l’avantage *").selectOption("scholarship");
   await page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("ONG Espoir");
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
@@ -159,11 +159,13 @@ for (const width of [320, 1440]) {
     }
     await page.getByRole("checkbox", { name: /Minerval annuel/ }).check();
     await page.getByRole("checkbox", { name: /Frais de fonctionnement/ }).check();
-    await page.getByRole("radiogroup", { name: "Nature de l’avantage — MATATA LUMUMU Daddy" }).getByRole("radio", { name: "Montant unique" }).click();
-    await page.getByRole("radiogroup", { name: "Nature de l’avantage — KABONGO MUTOMBO Grâce-Divine Merveille" }).getByRole("radio", { name: "Exonération partielle" }).click();
+    // 30/11 : nature dans la liste déroulante de la 1.46.4 (« Réduction en montant fixe » par défaut).
+    await expect(page.getByLabel("Nature de l’avantage — MATATA LUMUMU Daddy")).toHaveValue("fixed");
+    await page.getByLabel("Nature de l’avantage — KABONGO MUTOMBO Grâce-Divine Merveille").selectOption({ label: "Réduction en pourcentage" });
     await page.getByLabel("Motif de l’avantage *").selectOption("other");
     await page.getByRole("checkbox", { name: /Le même responsable/ }).uncheck();
-    await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
+    // 30/11 : bouton grisé tant qu'il manque quelque chose, ligne « quoi compléter » visible sans cliquer.
+    await expect(page.getByRole("button", { name: "Confirmer la prise en charge" })).toBeDisabled();
     await expect(page.getByTestId("support-missing")).toBeVisible();
     await noOverflow(page, width);
     await page.screenshot({ path: testInfo.outputPath(`nouveau-${width}.png`), fullPage: true });
@@ -172,3 +174,68 @@ for (const width of [320, 1440]) {
     await page.screenshot({ path: testInfo.outputPath(`historique-${width}.png`), fullPage: true });
   });
 }
+
+// 30/11/2026 (maquette validée par Pacifique) : nature au format 1.46.4, bouton grisé + ligne « quoi compléter »,
+// actif tout seul dès que tout est rempli ; le texte du motif et du responsable passe à la ligne.
+test("bouton « Confirmer » grisé tant qu'il manque quelque chose, ligne qui dit quoi compléter, actif tout seul à la fin", async ({ page }) => {
+  await page.goto(origin);
+  await page.getByRole("tab", { name: "Nouveau" }).click();
+  const confirm = page.getByRole("button", { name: "Confirmer la prise en charge" });
+  const line = page.getByTestId("support-missing");
+  await expect(confirm).toBeDisabled();
+  await expect(line).toHaveText("Choisissez au moins un élève.");
+  await page.getByRole("combobox", { name: "Rechercher un élève" }).fill("KABONGO");
+  await page.getByRole("option", { name: /ECP-0142/ }).click();
+  await expect(line).toHaveText("Cochez au moins un frais.");
+  await page.getByRole("checkbox", { name: /Minerval annuel/ }).check();
+  const nature = page.getByLabel("Nature de l’avantage — KABONGO MUTOMBO Grâce-Divine Merveille");
+  await expect(nature.locator("option")).toHaveText(["Réduction en montant fixe", "Réduction en pourcentage", "Exonération totale"]);
+  await expect(nature).toHaveValue("fixed");
+  await expect(line).toHaveText("Saisissez le montant (1 élève).");
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("KABONGO MUTOMBO Grâce-Divine Merveille — Minerval annuel — Montant").fill("60000");
+  await expect(line).toHaveText("Choisissez le motif.");
+  await page.getByLabel("Motif de l’avantage *").selectOption("other");
+  await expect(line).toHaveText("Précisez le motif.");
+  await page.getByLabel("Précisez le motif *").fill("Enfant orphelin pris en charge par la paroisse");
+  await expect(line).toHaveText("Indiquez le responsable.");
+  await expect(confirm).toBeDisabled();
+  await page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("Paroisse Saint-Joseph");
+  await expect(line).toHaveCount(0);
+  await expect(confirm).toBeEnabled();
+  // Un changement qui rend le formulaire incomplet regrise le bouton tout seul.
+  await nature.selectOption({ label: "Réduction en pourcentage" });
+  await expect(line).toHaveText("Saisissez le pourcentage (1 élève).");
+  await expect(confirm).toBeDisabled();
+  await nature.selectOption({ label: "Exonération totale" });
+  await expect(line).toHaveCount(0);
+  await confirm.click();
+  const sent = await page.evaluate(() => (window as unknown as { __requests: { nature: string; reason: string; otherReasonText: string; responsibleName: string }[] }).__requests);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ nature: "full", reason: "other", otherReasonText: "Enfant orphelin pris en charge par la paroisse", responsibleName: "Paroisse Saint-Joseph" });
+});
+
+test("Bénéficiaires et Historique : mêmes mots de nature que la liste déroulante", async ({ page }) => {
+  await page.goto(origin);
+  await expect(legacyCard(page)).toContainText("Réduction en pourcentage (50 %)");
+  await expect(page.getByText(/Exonération partielle|Montant unique/)).toHaveCount(0);
+});
+
+test("à 320 px, un long motif et un long responsable passent à la ligne : rien de caché, rien qui déborde", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(origin);
+  await page.getByRole("tab", { name: "Nouveau" }).click();
+  await page.getByRole("combobox", { name: "Rechercher un élève" }).fill("KABONGO");
+  await page.getByRole("option", { name: /ECP-0142/ }).click();
+  await page.getByLabel("Motif de l’avantage *").selectOption("other");
+  const long = "Enfant orphelin pris en charge par la paroisse Saint-Joseph de Limete et par une organisation d'entraide";
+  for (const label of ["Précisez le motif *", "Responsable (personne ou organisme qui prend l’enfant en charge) *"]) {
+    const field = page.getByLabel(label);
+    await field.fill(long + "\nsuite");
+    await expect(field).toHaveValue(long + " suite");
+    const hidden = await field.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(hidden).toBeLessThanOrEqual(2);
+    expect(await field.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
+  await noOverflow(page, 320);
+});

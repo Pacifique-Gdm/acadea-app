@@ -199,7 +199,7 @@ try {
           const overflowH = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           ok(`Historique ${width} : rien ne déborde`, overflowH <= 0, `${overflowH}px`);
           await page.screenshot({ path: `${out}/apres-historique-${width}.png`, fullPage: true });
-          // Nouveau : deux élèves, natures différentes, Autre motif, responsable par élève ; clic = ligne rouge
+          // Nouveau : deux élèves, natures différentes, Autre motif, responsable par élève ; bouton grisé + ligne rouge
           await page.getByRole('tab', { name: 'Nouveau', exact: true }).click();
           for (const key of ['mbuyi', 'kabongo']) {
             await page.getByRole('combobox', { name: 'Rechercher un élève' }).fill(m.names[key].split(' ')[0]);
@@ -207,12 +207,12 @@ try {
           }
           await page.getByRole('checkbox', { name: /Minerval annuel/ }).check();
           await page.getByRole('checkbox', { name: /Frais de fonctionnement/ }).check();
-          await page.getByRole('radiogroup', { name: `Nature de l’avantage — ${m.names.mbuyi}` }).getByRole('radio', { name: 'Montant unique' }).click();
-          await page.getByRole('radiogroup', { name: `Nature de l’avantage — ${m.names.kabongo}` }).getByRole('radio', { name: 'Exonération partielle' }).click();
+          // Nature : liste déroulante de la 1.46.4 (« Réduction en montant fixe » par défaut).
+          ok(`Nouveau ${width} : nature par défaut « Réduction en montant fixe »`, (await page.getByLabel(`Nature de l’avantage — ${m.names.mbuyi}`).inputValue()) === 'fixed');
+          await page.getByLabel(`Nature de l’avantage — ${m.names.kabongo}`).selectOption({ label: 'Réduction en pourcentage' });
           await page.getByLabel('Motif de l’avantage *').selectOption('other');
           await page.getByRole('checkbox', { name: /Le même responsable/ }).uncheck();
-          await page.getByRole('button', { name: 'Confirmer la prise en charge' }).click();
-          ok(`Nouveau ${width} : bouton jamais grisé, ligne rouge courte`, await page.getByTestId('support-missing').isVisible());
+          ok(`Nouveau ${width} : bouton grisé et ligne « quoi compléter » visible`, (await page.getByRole('button', { name: 'Confirmer la prise en charge' }).isDisabled()) && await page.getByTestId('support-missing').isVisible());
           const overflowN = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           ok(`Nouveau ${width} : rien ne déborde`, overflowN <= 0, `${overflowN}px`);
           await page.screenshot({ path: `${out}/apres-nouveau-${width}.png`, fullPage: true });
@@ -237,7 +237,7 @@ try {
           await page.getByRole('combobox', { name: 'Rechercher un élève' }).fill('MBUYI');
           await page.getByRole('option', { name: new RegExp(m.matricules.mbuyi) }).click();
           await page.getByRole('checkbox', { name: /Frais de fonctionnement/ }).check();
-          await page.getByRole('radio', { name: 'Exonération totale' }).click();
+          await page.getByLabel(`Nature de l’avantage — ${m.names.mbuyi}`).selectOption({ label: 'Exonération totale' });
           await page.getByLabel('Motif de l’avantage *').selectOption('other');
           await page.getByLabel('Précisez le motif *').fill('Enfant orphelin (fictif)');
           await page.getByLabel('Responsable (personne ou organisme qui prend l’enfant en charge) *').fill('ONG fictive Espoir');

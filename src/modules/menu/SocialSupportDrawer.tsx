@@ -44,12 +44,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// 30/11/2026 : libellés « Exonération totale », « Exonération partielle », « Montant unique ».
-const natures: Record<string, string> = {
-  fixed: supportNatures.fixed,
-  percent: `${supportNatures.percent} (pourcentage)`,
-  full: supportNatures.full,
-};
+// 30/11/2026 : mêmes mots que la liste déroulante de la 1.46.4 (« Réduction en montant fixe », « Réduction en pourcentage », « Exonération totale »).
+const natures: Record<string, string> = supportNatures;
 export function SocialSupportDrawer({
   user,
   school,
