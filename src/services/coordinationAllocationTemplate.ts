@@ -238,6 +238,71 @@ export function unmergeSubLine(lines: TemplateFormSub[], id: string): TemplateFo
   return lines.flatMap((line) => (line.id === id && line.merged ? line.merged.map((part) => ({ id: newTemplateId(), name: part.name, percent: part.percent })) : [line]));
 }
 
+/** Change le mode d'une rubrique dans une ligne de répartition. « Tout ce qui reste » : une seule rubrique par ligne
+ * (la précédente repasse en pourcentage). Retourne une nouvelle ligne ; les valeurs des autres rubriques ne changent pas. */
+export function setRowMode<T extends TemplateFormRow>(row: T, rubricId: string, mode: RowMode): T {
+  const next = structuredClone(row);
+  const fixed = { ...next.fixed }, category = { ...next.category };
+  delete fixed[rubricId]; delete category[rubricId];
+  if (next.rest === rubricId || mode === "rest") delete next.rest;
+  if (mode === "fixed") fixed[rubricId] = { usd: "", cdf: "" };
+  if (mode === "category") category[rubricId] = {};
+  if (mode === "rest") next.rest = rubricId;
+  if (Object.keys(fixed).length) next.fixed = fixed; else delete next.fixed;
+  if (Object.keys(category).length) next.category = category; else delete next.category;
+  return next;
+}
+
+/** Ligne de répartition d'un type de frais, ou de « Tout autre frais » (`"default"`), au même format. */
+export function formRow(form: TemplateForm, index: number | "default"): TemplateFormRow {
+  if (index !== "default") return form.feeTypes[index];
+  return { percents: form.defaultPercents, ...(form.defaultFixed ? { fixed: form.defaultFixed } : {}), ...(form.defaultCategory ? { category: form.defaultCategory } : {}), ...(form.defaultRest ? { rest: form.defaultRest } : {}) };
+}
+/** Remplace la ligne de répartition `index` du formulaire (nouveau formulaire). */
+export function withFormRow(form: TemplateForm, index: number | "default", row: TemplateFormRow): TemplateForm {
+  if (index !== "default") return { ...form, feeTypes: form.feeTypes.map((type, i) => (i === index ? { id: type.id, label: type.label, ...row } : type)) };
+  const rest: TemplateForm = { ...form };
+  delete rest.defaultFixed; delete rest.defaultCategory; delete rest.defaultRest;
+  return { ...rest, defaultPercents: row.percents, ...(row.fixed ? { defaultFixed: row.fixed } : {}), ...(row.category ? { defaultCategory: row.category } : {}), ...(row.rest ? { defaultRest: row.rest } : {}) };
+}
+/** « Retirer la rubrique » : elle disparaît aussi de toutes les lignes de répartition (pourcentage, montants, reste). */
+export function removeRubric(form: TemplateForm, rubricId: string): TemplateForm {
+  let next: TemplateForm = { ...form, rubrics: form.rubrics.filter((rubric) => rubric.id !== rubricId) };
+  for (const index of [...form.feeTypes.map((_, i) => i), "default" as const]) {
+    const row = setRowMode(formRow(next, index), rubricId, "percent");
+    const percents = { ...row.percents };
+    delete percents[rubricId];
+    next = withFormRow(next, index, { ...row, percents });
+  }
+  return next;
+}
+/** Retirer une catégorie : ses montants disparaissent aussi des rubriques « selon la catégorie ». */
+export function removeCategory(form: TemplateForm, categoryId: string): TemplateForm {
+  let next: TemplateForm = { ...form, categories: (form.categories ?? []).filter((category) => category.id !== categoryId) };
+  for (const index of [...form.feeTypes.map((_, i) => i), "default" as const]) {
+    const row = formRow(next, index);
+    if (!row.category) continue;
+    const category = Object.fromEntries(Object.entries(row.category).map(([rubricId, amounts]) => {
+      const kept = { ...amounts };
+      delete kept[categoryId];
+      return [rubricId, kept];
+    }));
+    next = withFormRow(next, index, { ...row, category });
+  }
+  return next;
+}
+
+/** Nombre d'écoles qui ont une option (ou l'un de ses autres noms), d'après les options réelles des écoles. */
+export function optionSchools(schools: TemplateSchools | undefined, name: string): number {
+  const key = optionMatchKey(name);
+  return (schools?.options ?? []).filter((option) => optionMatchKey(option.name) === key).reduce((sum, option) => sum + option.schools, 0);
+}
+/** Options réelles des écoles qui ne sont encore rangées dans aucune catégorie (ni comme option, ni comme autre nom). */
+export function unrankedSchoolOptions(form: TemplateForm, schools: TemplateSchools | undefined): Array<{ name: string; schools: number }> {
+  const ranked = new Set((form.categories ?? []).flatMap((category) => category.options.flatMap((option) => [option.name, ...option.aliases])).map(optionMatchKey));
+  return (schools?.options ?? []).filter((option) => !ranked.has(optionMatchKey(option.name)));
+}
+
 function subToInput(sub: TemplateFormSub, level: 2 | 3): TemplateSubRubric {
   const merged = sub.merged?.map((part) => ({ name: part.name.trim(), basisPoints: percentToBasisPoints(part.percent) }));
   const value = sub.mode === "fixed" ? fixedValue(sub) : { basisPoints: merged ? merged.reduce((sum, part) => sum + part.basisPoints, 0) : percentToBasisPoints(sub.percent) };
