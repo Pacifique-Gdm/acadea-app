@@ -139,7 +139,7 @@ try {
                 }, 300);
               }
             }
-          }).observe(document.documentElement, { childList: true, subtree: true });
+          }).observe(document, { childList: true, subtree: true }); // « document » existe dès le début (documentElement pas encore)
         });
         await page.goto(origin + '/login');
         await page.getByPlaceholder('email@ecole.com').fill(m.users.find((u) => u.role === 'school_admin').email);
