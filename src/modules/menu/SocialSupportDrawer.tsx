@@ -877,13 +877,14 @@ export function SocialSupportDrawer({
             <p>Chargement…</p>
           ) : tab === "Historique" ? (
             history.map(({ decision, event }) => (
-              <article className="rounded border p-3" key={event.id}>
+              <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">
                 <strong className="min-w-0 break-words">
                   {decision.studentName} — {event.action} · {years.find((y) => y.id === decision.schoolYearId)?.name ?? decision.schoolYearId}
                 </strong>
-                <p>
+                <p className="min-w-0 break-words">
                   {new Date(event.at).toLocaleString("fr")} · {event.actorName} ({event.actorRole ?? "rôle historique inconnu"}){" "}
-                  · {decision.id}
+                  {/* 01/12 : l'identifiant (long mot sans espace) passe à la ligne au lieu d'élargir le tiroir à 320. */}
+                  · <span className="break-all">{decision.id}</span>
                 </p>
                 <button
                   className="secondary-button"

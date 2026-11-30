@@ -19,6 +19,8 @@ test.beforeAll(async () => {
  const legacy={id:'legacy',schoolId:'s',schoolYearId:'y',studentId:'p',studentName:'MATATA LUMUMU Daddy',matricule:'ECP-0088',className:'5ème Primaire B',reason:'social',nature:'percent',personnelId:null,thirdPartyName:'',observation:'',lines,status:'active',version:2,validUntil:'2099-06-30',createdAt:'2026-10-01T00:00:00Z',updatedAt:'2026-10-01T00:00:00Z',currency:'CDF',history:[{id:'ev-legacy',action:'create',at:'2026-10-01T00:00:00Z',actorName:'Admin',before:null,after:{}}]};
  const past={...legacy,id:'past',studentId:'old',studentName:'LUKUSA MBUYI Ruth',schoolYearId:'y0',status:'expired',version:1,history:[{id:'ev-past',action:'create',at:'2025-10-14T10:22:00Z',actorName:'Admin',before:null,after:{}}]};
  window.__rows=[legacy,past];
+ // 01/12 : identifiants réels du site d'essai (« support_ » + 32 caractères sans espace).
+ if(new URL(location.href).searchParams.has('longid'))window.__rows=window.__rows.map(r=>({...r,id:'support_5b8c9c1a8b866eb50ac48a9a'+r.id}));
  const data={students:[matata,kabongo],feeTypes:fees,payments:[{id:'pay',schoolId:'s',schoolYearId:'y',studentId:'p',feeTypeId:'min',amount:40000}]};`;
   const result = await build({
     stdin: {
@@ -254,3 +256,13 @@ for (const width of [320, 1440]) {
     expect(fieldHeight).toBeGreaterThanOrEqual(selectHeight - 2);
   });
 }
+
+// 01/12/2026 (essai sur le site d'essai) : à 320, un identifiant réel (long mot sans espace) élargissait
+// l'Historique : onglet « Historique », titres et filtres coupés à droite.
+test("à 320 px, l'Historique avec de vrais identifiants longs ne coupe rien", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto(`${origin}?longid`);
+  await page.getByRole("tab", { name: "Historique", exact: true }).click();
+  await expect(page.locator("article", { hasText: "support_5b8c9c1a8b866eb50ac48a9a" }).first()).toBeVisible();
+  await noOverflow(page, 320);
+});
