@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.47.1] — 2026-11-30 — Correction
+- Dashboard Coordination : un paiement ne relit plus que l'école concernée (environ 20 lectures au lieu de plus de 10 000)
+- Dashboard Coordination : seul le personnel est lu, plus les comptes parents ; la Répartition des frais n'est préparée qu'à l'ouverture du Menu
+
 ## [1.47.0] — 2026-11-30 — Fonctionnalité
 - Dashboard : retrait des 6 cartes financières en double (et Arriérés), le calcul des arriérés ne se lance plus à l'ouverture ni pour le PDF
 
