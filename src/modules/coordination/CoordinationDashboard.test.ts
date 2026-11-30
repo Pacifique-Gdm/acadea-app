@@ -8,14 +8,23 @@ const readModel = readFileSync(new URL("../../services/coordinationReadModel.ts"
 const pdf = readFileSync(new URL("./coordinationDashboardPdf.ts", import.meta.url), "utf8");
 
 describe("alignement du Dashboard Coordination", () => {
-  it("reprend les onze cartes Administrateur dans l'ordre exact", () => {
-    const labels = ["Nombre total d'élèves", "Nombre de classes", "Nombre total de parents", "Administrateurs", "Caissiers", "Directeurs de Discipline", "Montant officiel", "Réductions et exonérations", "Montant net exigible", "Frais de l'année encaissés", "Montant restant à payer"];
-    let cursor = -1;
-    labels.forEach((label) => {
-      const next = dashboard.indexOf(`label: "${label}"`);
-      expect(next).toBeGreaterThan(cursor);
-      cursor = next;
-    });
+  it("reprend les six cartes Administrateur dans l'ordre exact, sans les cartes financières retirées", () => {
+    const labels = ["Nombre total d'élèves", "Nombre de classes", "Nombre total de parents", "Administrateurs", "Caissiers", "Directeurs de Discipline"];
+    for (const source of [dashboard, adminDashboard]) {
+      let cursor = -1;
+      labels.forEach((label) => {
+        // Le Dashboard Administrateur écrit parfois les accents en \u00e9 : les deux écritures sont acceptées.
+        const escaped = label.replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
+        const next = [label, escaped].map((text) => source.indexOf(`label: "${text}"`)).find((index) => index >= 0) ?? -1;
+        expect(next).toBeGreaterThan(cursor);
+        cursor = next;
+      });
+    }
+    // Décision du 30/11/2026 : ces 6 cartes ne sont plus sur aucun Dashboard (les 5 premiers chiffres restent dans « KPI financier »).
+    for (const label of ["Montant officiel", "Réductions et exonérations", "Montant net exigible", "Frais de l'année encaissés", "Montant restant", "Arriérés"]) {
+      expect(dashboard).not.toContain(`{ label: "${label}`);
+      expect(adminDashboard).not.toContain(`{ label: "${label}`);
+    }
   });
 
   it("réutilise les graphiques et helpers du Dashboard Administrateur", () => {
@@ -86,7 +95,8 @@ describe("alignement du Dashboard Coordination", () => {
     expect(dashboard).toContain("const exclusionsKnown = !firstLoad && !loadError && !loading;");
     expect(dashboard).toContain("displayVerified && hasUnknownFinancialCurrency");
     expect(dashboard).toContain("disabled={!scopedSchools.length || pdfExportBlocked}");
-    expect(dashboard).toContain('pdfExportBlocked = financialExportBlocked || noCountedSchool || !dashboardArrears.totals || Boolean(dashboardArrears.error)');
+    // 30/11/2026 : le PDF n'attend plus le calcul des arriérés (carte retirée).
+    expect(dashboard).toContain('pdfExportBlocked = financialExportBlocked || noCountedSchool;');
     expect(adminDashboard).toContain("expenseResolution.status === \"loading\"");
     expect(adminDashboard).toContain("financialVerificationReady && hasUnreliableFinancialCurrency");
   });
@@ -98,7 +108,7 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("rend les cartes multi-devises sur des lignes distinctes et un graphique par devise", () => {
-    expect(dashboard).toContain('className="grid min-w-0 gap-1"');
+    // 30/11/2026 : les cartes financières multi-devises sont retirées ; chaque monnaie garde son bloc « KPI financier ».
     expect(dashboard).not.toContain('className="grid gap-1 text-xl"');
     expect(dashboard).toContain("stats.financialGroups.map");
     expect(dashboard).toContain("chartGroups.map");

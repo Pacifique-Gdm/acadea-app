@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { useDashboardArrears } from "../../hooks/useDashboardArrears";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { DashboardArrearsValue } from "../../components/financial/DashboardArrearsValue";
 import type { CSSProperties } from "react";
-import { Banknote, BarChart3, BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
-import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric, ValueSkeleton } from "../../components/ui";
+import { BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
+import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric } from "../../components/ui";
 import { buildDashboardFeeShares, buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
 import type { DashboardFeeShare } from "../../utils/dashboardStats";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
@@ -367,7 +365,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const activeStudents = usePersistentMemo(() => data.students.filter((student) => !isArchivedStudent(student)), [data.students], "dashboard.activeStudents");
   const filteredStudents = usePersistentMemo(() => activeStudents.filter((student) => sectionFilter === "all" || getClassSection(student.className) === sectionFilter), [activeStudents, sectionFilter], "dashboard.filteredStudents");
   const filteredStudentIds = usePersistentMemo(() => new Set(filteredStudents.map((student) => student.id)), [filteredStudents], "dashboard.filteredStudentIds");
-  const dashboardArrears = useDashboardArrears(filteredStudents, data.payments);
   const filteredParents = usePersistentMemo(() => {
     const filteredParentIds = new Set(filteredStudents.map((student) => student.parentId).filter(Boolean));
     return data.parents.filter((parent) => filteredParentIds.has(parent.id) || parent.studentIds.some((studentId) => filteredStudentIds.has(studentId)));
@@ -419,7 +416,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   // squelettes gardent la place des chiffres concernés (aucun bandeau temporaire).
   const currencyPending = expenseResolution.status === "loading";
   const financialExportBlocked = !financialVerificationReady || hasUnreliableFinancialCurrency;
-  const pdfExportBlocked = financialExportBlocked || refreshing || Boolean(refreshError) || !dashboardArrears.totals || Boolean(dashboardArrears.error);
+  const pdfExportBlocked = financialExportBlocked || refreshing || Boolean(refreshError);
   const transactionStartDate = dateFilterActive ? startDate : today;
   const transactionEndDate = dateFilterActive ? endDate : today;
   const arrearsCollections = usePersistentMemo(() => buildDashboardCollectedArrears(data.payments, {
@@ -536,7 +533,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const sectionLabel = sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter];
   const dateLabel = dateFilterActive ? (startDate || "D\u00e9but") + " au " + (endDate || "Fin") : "Année scolaire complète";
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
-  const formerMention = formerPaid > 0 ? <span className="mt-1 block text-xs font-normal text-slate-600">dont anciens élèves : {formatCurrencyMoney(formerPaid, currentCurrency)}</span> : null;
   const formerText = formerPaid > 0 ? ` (dont anciens élèves : ${formatCurrencyMoney(formerPaid, currentCurrency)})` : "";
   const cards = [
     { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
@@ -545,12 +541,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
     { label: "Administrateurs", value: personnelCounts.school_admin, icon: ShieldCheck, tone: "bg-blue-100 text-blue-700" },
     { label: "Caissiers", value: personnelCounts.cashier, icon: UserRound, tone: "bg-pink-100 text-pink-700" },
     { label: "Directeurs de Discipline", value: personnelCounts.discipline_director, icon: ShieldCheck, tone: "bg-violet-100 text-violet-700" },
-    { label: "Montant officiel", value: formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency), icon: BarChart3, tone: "bg-sky-100 text-sky-700" },
-    { label: "Réductions et exonérations", value: formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency), icon: BarChart3, tone: "bg-violet-100 text-violet-700" },
-    { label: "Montant net exigible", value: <>{formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency)}{formerMention}</>, icon: BarChart3, tone: "bg-sky-100 text-sky-700" },
-    { label: "Frais de l'année encaissés", value: currencyPending ? <ValueSkeleton /> : financialExportBlocked ? "Non calculable" : <>{formatCurrencyMoney(totalPayments, currentCurrency)}{formerMention}</>, icon: Banknote, tone: "bg-emerald-100 text-emerald-700" },
-    { label: "Montant restant \u00e0 payer", value: currencyPending ? <ValueSkeleton /> : financialExportBlocked ? "Non calculable" : formatCurrencyMoney(remaining, currentCurrency), icon: BarChart3, tone: "bg-amber-100 text-amber-700" },
-    { label: "Arriérés", value: <DashboardArrearsValue {...dashboardArrears} currency={currentCurrency} />, icon: Banknote, tone: "bg-amber-100 text-amber-700" },
   ];
 
   function progressBarTone(rate: number) {
@@ -561,7 +551,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   }
 
   function exportDashboardPdf() {
-    if (pdfExportBlocked || !dashboardArrears.totals) return;
+    if (pdfExportBlocked) return;
     if (transactions.some((transaction) => transaction.currency !== currentCurrency)) {
       setPdfExportError("Export bloqué : une transaction porte une devise historique inconnue ou différente.");
       return;
@@ -575,7 +565,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       recoveryRate,
       totalPayments,
       arrearsCollections,
-      historicalArrears: dashboardArrears.totals,
       totalExpenses,
       official: dashboardFinancialStats.official,
       reduction: dashboardFinancialStats.reduction,
@@ -669,7 +658,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
         </div>
       </div>
       {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
-      {dashboardArrears.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Export PDF indisponible : les arriérés historiques ne sont pas vérifiés ({dashboardArrears.error})</p>}
       {financialVerificationReady && hasUnreliableFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Synthèse financière et PDF indisponibles : des opérations historiques ont une devise inconnue ou différente de la devise actuelle. Vérification ou réconciliation nécessaire.</p>}
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
