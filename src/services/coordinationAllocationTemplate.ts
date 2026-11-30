@@ -1,29 +1,44 @@
 import { getCurrentFirebaseIdToken } from "./auth";
 import { resolveApiUrl } from "../config/apiUrl";
+import { optionMatchKey } from "../../api/_lib/feeAllocationModelPlan.js";
 
 /** Lot 7 — modèle commun de répartition de la Coordination (serveur uniquement).
- * Chaque ligne est un pourcentage (`basisPoints`) ou un montant fixe par élève, en USD et en FC (centimes). */
-export type TemplateValue = { mode?: "percent" | "fixed"; basisPoints?: number; fixedUsdMinor?: number; fixedCdfMinor?: number };
+ * Chaque ligne est un pourcentage (`basisPoints`) ou un montant fixe par élève, en USD et en FC (centimes).
+ * Modèle ECP (30/11/2026) : en plus, « montant fixe selon la catégorie », « Tout ce qui reste », un troisième niveau
+ * (sous-sous-rubriques) et des lignes fusionnées. Tout est facultatif : les anciens modèles gardent la même forme. */
+export type TemplateAmountsMinor = { fixedUsdMinor?: number; fixedCdfMinor?: number };
+export type TemplateValue = TemplateAmountsMinor & { mode?: "percent" | "fixed" | "category" | "rest"; basisPoints?: number; byCategory?: Record<string, TemplateAmountsMinor> };
 export type TemplateCurrency = "USD" | "CDF";
+export type TemplateSection = "Maternelle" | "CTEB" | "Secondaire";
+export type TemplateCategory = { id: string; name: string; section: TemplateSection; options: Array<{ name: string; aliases: string[] }> };
 export type TemplateAllocation = TemplateValue & { rubricId: string };
-export type TemplateSubRubric = TemplateValue & { id: string; name: string };
+export type TemplateSubRubric = TemplateValue & { id: string; name: string; subRubrics?: TemplateSubRubric[]; mergedFrom?: Array<{ name: string; basisPoints: number }> };
 export type TemplateRubric = { id: string; name: string; subRubrics: TemplateSubRubric[] };
 export type TemplateFeeType = { id: string; label: string; allocations: TemplateAllocation[] };
-export type AllocationTemplate = { coordinationId: string; name: string; version: number; rubrics: TemplateRubric[]; feeTypes: TemplateFeeType[]; defaultAllocations: TemplateAllocation[]; publishedAt: string; publishedByName?: string };
+export type AllocationTemplate = { coordinationId: string; name: string; version: number; categories?: TemplateCategory[]; rubrics: TemplateRubric[]; feeTypes: TemplateFeeType[]; defaultAllocations: TemplateAllocation[]; publishedAt: string; publishedByName?: string };
 
-/** Formulaire : saisies en texte (« 40 », « 12,5 »), une case par rubrique. Une rubrique présente dans `fixed` (ou
- * `defaultFixed`) est en montant fixe ; sinon en pourcentage. */
+/** Formulaire : saisies en texte (« 40 », « 12,5 »), une case par rubrique. Pour une rubrique d'un type de frais :
+ * `rest` (« Tout ce qui reste ») d'abord, puis `category` (montant selon la catégorie), puis `fixed`, sinon pourcentage. */
 export type TemplateAmounts = { usd: string; cdf: string };
-export type TemplateFormSub = { id: string; name: string; percent: string; mode?: "percent" | "fixed"; usd?: string; cdf?: string };
+export type TemplateFormMerged = { name: string; percent: string };
+export type TemplateFormSub = { id: string; name: string; percent: string; mode?: "percent" | "fixed"; usd?: string; cdf?: string; merged?: TemplateFormMerged[]; children?: TemplateFormSub[] };
+export type TemplateFormCategory = { id: string; name: string; section: TemplateSection; options: Array<{ name: string; aliases: string[] }> };
+export type TemplateFormRow = { percents: Record<string, string>; fixed?: Record<string, TemplateAmounts>; category?: Record<string, Record<string, TemplateAmounts>>; rest?: string };
 export type TemplateForm = {
   name: string;
+  categories?: TemplateFormCategory[];
   rubrics: Array<{ id: string; name: string; subRubrics: TemplateFormSub[] }>;
-  feeTypes: Array<{ id: string; label: string; percents: Record<string, string>; fixed?: Record<string, TemplateAmounts> }>;
+  feeTypes: Array<{ id: string; label: string; percents: Record<string, string>; fixed?: Record<string, TemplateAmounts>; category?: Record<string, Record<string, TemplateAmounts>>; rest?: string }>;
   defaultPercents: Record<string, string>;
   defaultFixed?: Record<string, TemplateAmounts>;
+  defaultCategory?: Record<string, Record<string, TemplateAmounts>>;
+  defaultRest?: string;
 };
 export const CURRENCY_LABELS: Record<TemplateCurrency, string> = { USD: "USD", CDF: "FC" };
 const CURRENCY_FIELDS = [["USD", "usd"], ["CDF", "cdf"]] as const;
+/** Sections qui peuvent avoir une catégorie. Le Primaire (gratuité) n'en a jamais. */
+export const TEMPLATE_SECTIONS: TemplateSection[] = ["Maternelle", "CTEB", "Secondaire"];
+export type RowMode = "percent" | "fixed" | "category" | "rest";
 
 export const newTemplateId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}${Math.random()}`).replace(/[^a-zA-Z0-9]/g, "").slice(0, 24);
 
@@ -37,7 +52,15 @@ export function percentToBasisPoints(value: string): number {
 export const basisPointsToPercent = (value: number) => (value / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const percentText = (value: number) => String(value / 100).replace(".", ",");
 
-export function percentsTotal(percents: Record<string, string>, rubricIds: string[], fixed: Record<string, TemplateAmounts> = {}): number {
+/** Mode d'une rubrique dans un type de frais (ou dans « Tout autre frais »). */
+export function rowMode(row: TemplateFormRow, rubricId: string): RowMode {
+  if (row.rest === rubricId) return "rest";
+  if (row.category?.[rubricId]) return "category";
+  if (row.fixed?.[rubricId]) return "fixed";
+  return "percent";
+}
+/** Total des pourcentages ; `fixed` : rubriques qui ne sont pas en pourcentage (montant fixe, par catégorie, reste). */
+export function percentsTotal(percents: Record<string, string>, rubricIds: string[], fixed: Record<string, unknown> = {}): number {
   return rubricIds.reduce((sum, id) => sum + (fixed[id] ? 0 : percentToBasisPoints(percents[id] ?? "") || 0), 0);
 }
 
@@ -50,47 +73,75 @@ export function amountToMinor(value: string): number | undefined {
   return minor > 0 && Number.isSafeInteger(minor) ? minor : Number.NaN;
 }
 
-const fixedValue = (amounts: Partial<TemplateAmounts>) => {
+const minorAmounts = (amounts: Partial<TemplateAmounts>): TemplateAmountsMinor => {
   const usd = amountToMinor(amounts.usd ?? ""), cdf = amountToMinor(amounts.cdf ?? "");
-  return { mode: "fixed" as const, ...(usd === undefined ? {} : { fixedUsdMinor: usd }), ...(cdf === undefined ? {} : { fixedCdfMinor: cdf }) };
+  return { ...(usd === undefined ? {} : { fixedUsdMinor: usd }), ...(cdf === undefined ? {} : { fixedCdfMinor: cdf }) };
 };
+const fixedValue = (amounts: Partial<TemplateAmounts>) => ({ mode: "fixed" as const, ...minorAmounts(amounts) });
 const amountText = (minor?: number) => (minor === undefined ? "" : percentText(minor));
-const toAmounts = (value: TemplateValue): TemplateAmounts => ({ usd: amountText(value.fixedUsdMinor), cdf: amountText(value.fixedCdfMinor) });
+const toAmounts = (value: TemplateAmountsMinor): TemplateAmounts => ({ usd: amountText(value.fixedUsdMinor), cdf: amountText(value.fixedCdfMinor) });
 
 export function emptyTemplateForm(): TemplateForm {
   return { name: "", rubrics: [{ id: newTemplateId(), name: "", subRubrics: [] }], feeTypes: [], defaultPercents: {} };
 }
 
+function subToForm(sub: TemplateSubRubric): TemplateFormSub {
+  const line: TemplateFormSub = sub.mode === "fixed"
+    ? { id: sub.id, name: sub.name, percent: "", mode: "fixed", ...toAmounts(sub) } : { id: sub.id, name: sub.name, percent: percentText(sub.basisPoints ?? 0) };
+  if (sub.mergedFrom) line.merged = sub.mergedFrom.map((part) => ({ name: part.name, percent: percentText(part.basisPoints) }));
+  if (sub.subRubrics) line.children = sub.subRubrics.map(subToForm);
+  return line;
+}
+
 export function templateToForm(template: AllocationTemplate | null): TemplateForm {
   if (!template) return emptyTemplateForm();
-  const toPercents = (lines: TemplateAllocation[]) => Object.fromEntries(lines.filter((line) => line.mode !== "fixed").map((line) => [line.rubricId, percentText(line.basisPoints ?? 0)]));
+  const toPercents = (lines: TemplateAllocation[]) => Object.fromEntries(lines.filter((line) => !line.mode || line.mode === "percent").map((line) => [line.rubricId, percentText(line.basisPoints ?? 0)]));
   const toFixed = (lines: TemplateAllocation[]) => Object.fromEntries(lines.filter((line) => line.mode === "fixed").map((line) => [line.rubricId, toAmounts(line)]));
-  const some = (lines: TemplateAllocation[]) => lines.some((line) => line.mode === "fixed");
+  const toCategory = (lines: TemplateAllocation[]) => Object.fromEntries(lines.filter((line) => line.mode === "category")
+    .map((line) => [line.rubricId, Object.fromEntries(Object.entries(line.byCategory ?? {}).map(([id, amounts]) => [id, toAmounts(amounts)]))]));
+  const some = (lines: TemplateAllocation[], mode: string) => lines.some((line) => line.mode === mode);
+  const rest = (lines: TemplateAllocation[]) => lines.find((line) => line.mode === "rest")?.rubricId;
+  const rowExtras = (lines: TemplateAllocation[], keys: { fixed: string; category: string; rest: string }) => ({
+    ...(some(lines, "fixed") ? { [keys.fixed]: toFixed(lines) } : {}),
+    ...(some(lines, "category") ? { [keys.category]: toCategory(lines) } : {}),
+    ...(rest(lines) ? { [keys.rest]: rest(lines) } : {}),
+  });
   return {
     name: template.name,
-    rubrics: template.rubrics.map((rubric) => ({ id: rubric.id, name: rubric.name, subRubrics: rubric.subRubrics.map((sub): TemplateFormSub => sub.mode === "fixed"
-      ? { id: sub.id, name: sub.name, percent: "", mode: "fixed", ...toAmounts(sub) } : { id: sub.id, name: sub.name, percent: percentText(sub.basisPoints ?? 0) }) })),
-    feeTypes: template.feeTypes.map((feeType) => ({ id: feeType.id, label: feeType.label, percents: toPercents(feeType.allocations), ...(some(feeType.allocations) ? { fixed: toFixed(feeType.allocations) } : {}) })),
+    ...(template.categories ? { categories: template.categories.map((category) => ({ ...category, options: category.options.map((option) => ({ name: option.name, aliases: [...option.aliases] })) })) } : {}),
+    rubrics: template.rubrics.map((rubric) => ({ id: rubric.id, name: rubric.name, subRubrics: rubric.subRubrics.map(subToForm) })),
+    feeTypes: template.feeTypes.map((feeType) => ({ id: feeType.id, label: feeType.label, percents: toPercents(feeType.allocations), ...rowExtras(feeType.allocations, { fixed: "fixed", category: "category", rest: "rest" }) })),
     defaultPercents: toPercents(template.defaultAllocations),
-    ...(some(template.defaultAllocations) ? { defaultFixed: toFixed(template.defaultAllocations) } : {}),
+    ...rowExtras(template.defaultAllocations, { fixed: "defaultFixed", category: "defaultCategory", rest: "defaultRest" }),
   };
 }
 
 /** Lignes de répartition (type de frais ou « Tout autre frais ») avec leurs montants fixes. */
-function allocationRows(form: TemplateForm): Array<{ label: string; percents: Record<string, string>; fixed: Record<string, TemplateAmounts> }> {
-  return [...form.feeTypes.map((type) => ({ label: type.label.trim() || "type de frais", percents: type.percents, fixed: type.fixed ?? {} })),
-    { label: "Tout autre frais", percents: form.defaultPercents, fixed: form.defaultFixed ?? {} }];
+function allocationRows(form: TemplateForm): Array<{ label: string; percents: Record<string, string>; fixed: Record<string, TemplateAmounts>; category: Record<string, Record<string, TemplateAmounts>>; rest?: string }> {
+  return [...form.feeTypes.map((type) => ({ label: type.label.trim() || "type de frais", percents: type.percents, fixed: type.fixed ?? {}, category: type.category ?? {}, rest: type.rest })),
+    { label: "Tout autre frais", percents: form.defaultPercents, fixed: form.defaultFixed ?? {}, category: form.defaultCategory ?? {}, rest: form.defaultRest }];
+}
+/** Rubriques d'une ligne qui ne sont pas en pourcentage. */
+const notPercent = (row: ReturnType<typeof allocationRows>[number]): Record<string, unknown> => ({ ...row.fixed, ...row.category, ...(row.rest ? { [row.rest]: true } : {}) });
+
+/** Toutes les sous-rubriques et sous-sous-rubriques d'une rubrique, avec le nom de leur parent. */
+function subLines(rubric: TemplateForm["rubrics"][number]) {
+  return rubric.subRubrics.flatMap((sub) => [{ sub, parent: rubric.name }, ...(sub.children ?? []).map((child) => ({ sub: child, parent: sub.name }))]);
 }
 
 /** Tous les montants fixes du formulaire, avec l'endroit où ils sont saisis. */
 function fixedEntries(form: TemplateForm) {
   const name = new Map(form.rubrics.map((rubric) => [rubric.id, rubric.name.trim() || "rubrique"]));
   const unnamed = new Set(form.rubrics.filter((rubric) => !rubric.name.trim()).map((rubric) => rubric.id));
+  const categories = form.categories ?? [];
   return [
-    ...form.rubrics.flatMap((rubric) => rubric.subRubrics.filter((sub) => sub.mode === "fixed")
-      .map((sub) => ({ unnamed: !rubric.name.trim(), where: `« ${sub.name.trim() || "sous-rubrique"} » de « ${rubric.name.trim() || "rubrique"} »`, usd: sub.usd ?? "", cdf: sub.cdf ?? "" }))),
-    ...allocationRows(form).flatMap((row) => Object.entries(row.fixed).filter(([id]) => name.has(id))
+    ...form.rubrics.flatMap((rubric) => subLines(rubric).filter(({ sub }) => sub.mode === "fixed")
+      .map(({ sub, parent }) => ({ unnamed: !rubric.name.trim(), where: `« ${sub.name.trim() || "sous-rubrique"} » de « ${parent.trim() || "rubrique"} »`, usd: sub.usd ?? "", cdf: sub.cdf ?? "" }))),
+    ...allocationRows(form).flatMap((row) => Object.entries(row.fixed).filter(([id]) => name.has(id) && rowMode(row, id) === "fixed")
       .map(([id, amounts]) => ({ unnamed: unnamed.has(id), where: `« ${name.get(id)} » dans « ${row.label} »`, ...amounts }))),
+    ...allocationRows(form).flatMap((row) => Object.entries(row.category).filter(([id]) => name.has(id) && rowMode(row, id) === "category")
+      .flatMap(([id, byCategory]) => categories.map((category) => ({ unnamed: unnamed.has(id), where: `« ${name.get(id)} » (${category.name.trim() || "catégorie"}) dans « ${row.label} »`,
+        usd: byCategory[category.id]?.usd ?? "", cdf: byCategory[category.id]?.cdf ?? "" })))),
   ];
 }
 
@@ -104,6 +155,37 @@ export function templateCurrencyNotes(form: TemplateForm, currencies: TemplateCu
 /** Rubrique sans nom : ce message remplace ceux qui ne pourraient pas la nommer. */
 const NAME_RUBRIC_FIRST = "Donnez d'abord un nom à la rubrique.";
 
+/** Catégories : nom, une seule pour Maternelle et CTEB, une option dans une seule catégorie. */
+function categoryProblems(form: TemplateForm): string[] {
+  const categories = form.categories ?? [];
+  const problems: string[] = [];
+  if (categories.some((category) => !category.name.trim())) problems.push("Chaque catégorie doit avoir un nom.");
+  const names = categories.map((category) => category.name.trim().toLocaleLowerCase("fr")).filter(Boolean);
+  if (new Set(names).size !== names.length) problems.push("Deux catégories portent le même nom.");
+  for (const section of ["Maternelle", "CTEB"]) if (categories.filter((category) => category.section === section).length > 1) problems.push(`Une seule catégorie pour la section ${section}.`);
+  const seen = new Map<string, string>();
+  for (const category of categories) for (const option of category.options) for (const text of [option.name, ...option.aliases]) {
+    const key = optionMatchKey(text);
+    if (!key) continue;
+    const where = seen.get(key);
+    if (where !== undefined && where !== category.name) problems.push(`« ${text.trim()} » est déjà dans la catégorie « ${where} » : une option ne peut être que dans une seule catégorie.`);
+    seen.set(key, category.name);
+  }
+  return problems;
+}
+
+/** Contrôle d'un groupe de lignes (sous-rubriques d'une rubrique, ou sous-sous-rubriques d'une sous-rubrique). */
+function levelProblems(lines: TemplateFormSub[], parent: string, word: string, about: (message: string) => void) {
+  const values = lines.filter((s) => s.mode !== "fixed").map((s) => percentToBasisPoints(s.percent));
+  if (lines.some((s) => !s.name.trim())) about(`Chaque ${word} de « ${parent} » doit avoir un nom.`);
+  if (values.some((v) => !Number.isFinite(v) || v <= 0)) about(`Pourcentage invalide dans les ${word}s de « ${parent} ».`);
+  else if (values.reduce((a, b) => a + b, 0) > 10000) about(`Les ${word}s de « ${parent} » dépassent 100 %.`);
+  for (const line of lines.filter((s) => s.merged)) {
+    const parts = (line.merged ?? []).map((part) => percentToBasisPoints(part.percent));
+    if (parts.length < 2 || parts.some((v) => !Number.isFinite(v) || v <= 0)) about(`Fusion invalide dans « ${line.name.trim() || parent} ».`);
+  }
+}
+
 /** Problèmes à corriger avant publication (le serveur revérifie tout). Liste vide = publication possible.
  * `currencies` : monnaies utilisées par les écoles de la coordination (leur montant est alors obligatoire). */
 export function templateFormProblems(form: TemplateForm, currencies: TemplateCurrency[] = []): string[] {
@@ -112,17 +194,19 @@ export function templateFormProblems(form: TemplateForm, currencies: TemplateCur
   if (!form.name.trim()) problems.push("Donnez un nom au modèle.");
   if (!form.rubrics.length) problems.push("Ajoutez au moins une rubrique.");
   if (form.rubrics.some((r) => !r.name.trim())) problems.push("Chaque rubrique doit avoir un nom.");
+  problems.push(...categoryProblems(form));
   for (const rubric of form.rubrics) {
-    const values = rubric.subRubrics.filter((s) => s.mode !== "fixed").map((s) => percentToBasisPoints(s.percent));
     const about = (message: string) => problems.push(rubric.name.trim() ? message : NAME_RUBRIC_FIRST);
-    if (rubric.subRubrics.some((s) => !s.name.trim())) about(`Chaque sous-rubrique de « ${rubric.name} » doit avoir un nom.`);
-    if (values.some((v) => !Number.isFinite(v) || v <= 0)) about(`Pourcentage invalide dans les sous-rubriques de « ${rubric.name} ».`);
-    else if (values.reduce((a, b) => a + b, 0) > 10000) about(`Les sous-rubriques de « ${rubric.name} » dépassent 100 %.`);
+    levelProblems(rubric.subRubrics, rubric.name, "sous-rubrique", about);
+    for (const sub of rubric.subRubrics.filter((s) => s.children?.length)) levelProblems(sub.children ?? [], sub.name.trim() || "sous-rubrique", "sous-sous-rubrique", about);
   }
   if (form.feeTypes.some((f) => !f.label.trim())) problems.push("Chaque type de frais doit avoir un nom.");
-  for (const { label, percents, fixed } of allocationRows(form)) {
-    if (rubricIds.some((id) => !fixed[id] && Number.isNaN(percentToBasisPoints(percents[id] ?? "")))) problems.push(`Pourcentage invalide dans « ${label} ».`);
-    else if (percentsTotal(percents, rubricIds, fixed) > 10000) problems.push(`« ${label} » dépasse 100 %.`);
+  for (const row of allocationRows(form)) {
+    const { label, percents } = row;
+    const skip = notPercent(row);
+    if (rubricIds.some((id) => !skip[id] && Number.isNaN(percentToBasisPoints(percents[id] ?? "")))) problems.push(`Pourcentage invalide dans « ${label} ».`);
+    else if (percentsTotal(percents, rubricIds, skip) > 10000) problems.push(`« ${label} » dépasse 100 %.`);
+    if (Object.keys(row.category).some((id) => rubricIds.includes(id) && rowMode(row, id) === "category") && !(form.categories ?? []).length) problems.push(`« ${label} » : ajoutez d'abord une catégorie.`);
   }
   for (const entry of fixedEntries(form)) {
     const values = [amountToMinor(entry.usd), amountToMinor(entry.cdf)];
@@ -139,19 +223,47 @@ export function templateFormProblems(form: TemplateForm, currencies: TemplateCur
   return [...lines];
 }
 
+/** Fusionne des lignes en pourcentage (cochées) en une seule, à la place de la première. Une ligne déjà fusionnée
+ * apporte ses propres lignes : « Défaire la fusion » les rend toutes. Moins de 2 lignes : rien ne change. */
+export function mergeSubLines(lines: TemplateFormSub[], ids: string[], id = newTemplateId()): TemplateFormSub[] {
+  const chosen = lines.filter((line) => ids.includes(line.id) && line.mode !== "fixed");
+  if (chosen.length < 2) return lines;
+  const merged = chosen.flatMap((line) => line.merged ?? [{ name: line.name.trim(), percent: line.percent }]);
+  const total = merged.reduce((sum, part) => sum + (percentToBasisPoints(part.percent) || 0), 0);
+  const line: TemplateFormSub = { id, name: chosen.map((part) => part.name.trim()).join(" + "), percent: percentText(total), merged };
+  return lines.flatMap((item) => (item.id === chosen[0].id ? [line] : chosen.includes(item) ? [] : [item]));
+}
+/** « Défaire la fusion » : les lignes d'origine reviennent à la place de la ligne fusionnée. */
+export function unmergeSubLine(lines: TemplateFormSub[], id: string): TemplateFormSub[] {
+  return lines.flatMap((line) => (line.id === id && line.merged ? line.merged.map((part) => ({ id: newTemplateId(), name: part.name, percent: part.percent })) : [line]));
+}
+
+function subToInput(sub: TemplateFormSub, level: 2 | 3): TemplateSubRubric {
+  const merged = sub.merged?.map((part) => ({ name: part.name.trim(), basisPoints: percentToBasisPoints(part.percent) }));
+  const value = sub.mode === "fixed" ? fixedValue(sub) : { basisPoints: merged ? merged.reduce((sum, part) => sum + part.basisPoints, 0) : percentToBasisPoints(sub.percent) };
+  const children = level === 2 && sub.children?.length ? { subRubrics: sub.children.map((child) => subToInput(child, 3)) } : {};
+  return { id: sub.id, name: sub.name.trim(), ...value, ...(merged ? { mergedFrom: merged } : {}), ...children };
+}
+
 export function formToTemplateInput(form: TemplateForm) {
   const rubricIds = form.rubrics.map((r) => r.id);
-  const toAllocations = (percents: Record<string, string>, fixed: Record<string, TemplateAmounts> = {}) => rubricIds.flatMap((rubricId): TemplateAllocation[] => {
-    if (fixed[rubricId]) return [{ rubricId, ...fixedValue(fixed[rubricId]) }];
-    const basisPoints = percentToBasisPoints(percents[rubricId] ?? "");
+  const categoryIds = (form.categories ?? []).map((category) => category.id);
+  const toAllocations = (row: TemplateFormRow) => rubricIds.flatMap((rubricId): TemplateAllocation[] => {
+    const mode = rowMode(row, rubricId);
+    if (mode === "rest") return [{ rubricId, mode: "rest" }];
+    if (mode === "category") return [{ rubricId, mode: "category", byCategory: Object.fromEntries(categoryIds
+      .map((id) => [id, minorAmounts(row.category?.[rubricId]?.[id] ?? {})] as const).filter(([, amounts]) => Object.keys(amounts).length)) }];
+    if (mode === "fixed") return [{ rubricId, ...fixedValue(row.fixed?.[rubricId] ?? {}) }];
+    const basisPoints = percentToBasisPoints(row.percents[rubricId] ?? "");
     return basisPoints > 0 ? [{ rubricId, basisPoints }] : [];
   });
   return {
     name: form.name.trim(),
-    rubrics: form.rubrics.map((rubric) => ({ id: rubric.id, name: rubric.name.trim(), subRubrics: rubric.subRubrics.map((sub) => ({ id: sub.id, name: sub.name.trim(),
-      ...(sub.mode === "fixed" ? fixedValue(sub) : { basisPoints: percentToBasisPoints(sub.percent) }) })) })),
-    feeTypes: form.feeTypes.map((feeType) => ({ id: feeType.id, label: feeType.label.trim(), allocations: toAllocations(feeType.percents, feeType.fixed) })),
-    defaultAllocations: toAllocations(form.defaultPercents, form.defaultFixed),
+    ...(form.categories ? { categories: form.categories.map((category) => ({ id: category.id, name: category.name.trim(), section: category.section,
+      options: category.options.map((option) => ({ name: option.name.trim(), aliases: option.aliases.map((alias) => alias.trim()).filter(Boolean) })) })) } : {}),
+    rubrics: form.rubrics.map((rubric) => ({ id: rubric.id, name: rubric.name.trim(), subRubrics: rubric.subRubrics.map((sub) => subToInput(sub, 2)) })),
+    feeTypes: form.feeTypes.map((feeType) => ({ id: feeType.id, label: feeType.label.trim(), allocations: toAllocations(feeType) })),
+    defaultAllocations: toAllocations({ percents: form.defaultPercents, fixed: form.defaultFixed, category: form.defaultCategory, rest: form.defaultRest }),
   };
 }
 
@@ -163,7 +275,9 @@ async function call<T>(input: Record<string, unknown>): Promise<T> {
   return payload as T;
 }
 
-export type AllocationEditorState = { template: AllocationTemplate | null; draft?: { form: TemplateForm; updatedAt: string } | null; draftRevision?: number; currencies?: TemplateCurrency[] };
+/** Sections et options réelles des écoles de la coordination (nombre d'écoles par option). */
+export type TemplateSchools = { sections: Array<TemplateSection | "Primaire">; options: Array<{ name: string; schools: number }> };
+export type AllocationEditorState = { template: AllocationTemplate | null; draft?: { form: TemplateForm; updatedAt: string } | null; draftRevision?: number; currencies?: TemplateCurrency[]; schools?: TemplateSchools };
 export const loadAllocationTemplate = () => call<AllocationEditorState>({ action: "allocation-template-read" });
 export const publishAllocationTemplate = (form: TemplateForm, expectedVersion: number) => call<{ template: AllocationTemplate; draftRevision?: number }>({ action: "allocation-template-publish", expectedVersion, ...formToTemplateInput(form) });
 export const saveAllocationTemplateDraft = (form: TemplateForm, revision: number) => call<{ revision: number; updatedAt: string }>({ action: "allocation-template-draft-save", form, revision });
