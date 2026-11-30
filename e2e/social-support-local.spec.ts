@@ -145,21 +145,20 @@ test.afterAll(async () => { if (server) await new Promise<void>((r) => server.cl
 test("validation des motifs, montants et changement de motif sans Firebase", async ({
   page,
 }) => {
-  // 30/11/2026 (accord de l'utilisateur) : le bouton n'est jamais grisé ; il dit ce qui manque en une ligne rouge.
+  // 30/11/2026 (accord de Pacifique) : bouton grisé tant qu'il manque quelque chose ; la ligne rouge dit quoi compléter, sans clic.
+  // Nature choisie dans la liste déroulante de la 1.46.4.
   await page.goto(origin);
   await page.getByRole("tab", { name: "Nouveau" }).click();
   await expect(page.getByLabel("Motif de l’avantage *")).toHaveValue("");
   const confirm = page.getByRole("button", { name: "Confirmer la prise en charge" });
-  await expect(confirm).toBeEnabled();
-  await confirm.click();
+  await expect(confirm).toBeDisabled();
   await expect(page.getByTestId("support-missing")).toHaveText("Choisissez au moins un élève.");
   await selectPupil(page);
   await page.getByRole("checkbox", { name: /Minerval/ }).check();
-  await page.getByRole("radiogroup", { name: "Nature de l’avantage — Élève Local Test" }).getByRole("radio", { name: "Montant unique" }).click();
+  await page.getByLabel("Nature de l’avantage — Élève Local Test").selectOption({ label: "Réduction en montant fixe" });
   await page.getByLabel("Élève Local Test — Minerval — Montant").fill("100");
   await page.getByLabel("Motif de l’avantage *").selectOption("personnel");
-  await expect(confirm).toBeEnabled();
-  await confirm.click();
+  await expect(confirm).toBeDisabled();
   await expect(page.getByTestId("support-missing")).toHaveText("Choisissez le personnel concerné.");
   await page.getByLabel("Personnel concerné *").selectOption("staff");
   await expect(page.getByTestId("support-missing")).toHaveText("Indiquez le responsable.");
@@ -174,7 +173,7 @@ test("validation des motifs, montants et changement de motif sans Firebase", asy
   await expect(page.getByTestId("support-missing")).toHaveText("Précisez le motif.");
   await page.getByLabel("Motif de l’avantage *").selectOption("social");
   await expect(page.getByLabel("Précisez le motif *")).toHaveCount(0);
-  await page.getByRole("radiogroup", { name: "Nature de l’avantage — Élève Local Test" }).getByRole("radio", { name: "Exonération partielle" }).click();
+  await page.getByLabel("Nature de l’avantage — Élève Local Test").selectOption({ label: "Réduction en pourcentage" });
   const percent = page.getByLabel("Élève Local Test — Minerval — Pourcentage");
   await percent.fill("12.5");
   await expect(percent).toHaveValue("");
@@ -238,20 +237,21 @@ test('plafond visible et message immédiat pour montant, pourcentage et exonéra
  await page.getByRole('checkbox',{name:/Minerval/}).check();
  await expect(page.getByText(/Montant maximal de réduction :.*150/)).toBeVisible();
  await page.getByLabel('Motif de l’avantage *').selectOption('social');
- const natureOf=(label:string)=>page.getByRole('radiogroup',{name:'Nature de l’avantage — Élève Local Test'}).getByRole('radio',{name:label});
- await natureOf('Montant unique').click();
+ // 30/11/2026 (accord de Pacifique) : nature dans la liste déroulante de la 1.46.4.
+ const natureOf=(label:string)=>page.getByLabel('Nature de l’avantage — Élève Local Test').selectOption({label});
+ await natureOf('Réduction en montant fixe');
  const fixed=page.getByLabel('Élève Local Test — Minerval — Montant');await fixed.fill('151');
  const exact='Réduction non autorisée. Le montant demandé dépasse le plafond applicable à ce frais. Le montant maximal pouvant être accordé est de 150.00 USD, compte tenu des réductions et des paiements déjà enregistrés. Veuillez ajuster le montant pour poursuivre.';
  await expect(page.getByRole('alert')).toHaveText(exact);
- // 30/11/2026 : bouton jamais grisé ; un clic n'envoie rien et dit quoi corriger.
- await page.getByRole('button',{name:'Confirmer la prise en charge'}).click();
+ // 30/11/2026 (accord de Pacifique) : bouton grisé, rien n'est envoyé, la ligne dit quoi corriger sans clic.
+ await expect(page.getByRole('button',{name:'Confirmer la prise en charge'})).toBeDisabled();
  await expect(page.getByTestId('support-missing')).toHaveText('Corrigez les montants en rouge.');
  expect(await page.evaluate(()=>(window as unknown as {__submitted?:unknown}).__submitted)).toBeUndefined();
  await fixed.fill('150');await expect(page.getByText(exact)).toHaveCount(0);
- await natureOf('Exonération partielle').click();
+ await natureOf('Réduction en pourcentage');
  await page.getByLabel('Élève Local Test — Minerval — Pourcentage').fill('100');
  await expect(page.getByText(exact)).toBeVisible();
- await natureOf('Exonération totale').click();
+ await natureOf('Exonération totale');
  await expect(page.getByText(exact)).toBeVisible();
 });
 
@@ -293,7 +293,8 @@ test("création groupée : échec individuel visible et clés de réessai conser
   await page.getByRole("option", { name: /LOCAL-2/ }).click();
   await page.getByRole("checkbox", { name: /Minerval/ }).check();
   for (const name of ["Élève Local Test", "Marie Local Test"]) {
-    await page.getByRole("radiogroup", { name: `Nature de l’avantage — ${name}` }).getByRole("radio", { name: "Montant unique" }).click();
+    // 30/11/2026 (accord de Pacifique) : nature dans la liste déroulante de la 1.46.4.
+    await page.getByLabel(`Nature de l’avantage — ${name}`).selectOption({ label: "Réduction en montant fixe" });
     await page.getByLabel(`${name} — Minerval — Montant`).fill("100");
   }
   await page.getByLabel("Motif de l’avantage *").selectOption("social");
