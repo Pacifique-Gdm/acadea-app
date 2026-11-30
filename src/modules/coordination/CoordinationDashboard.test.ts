@@ -103,8 +103,10 @@ describe("alignement du Dashboard Coordination", () => {
 
   it("exporte la vue avec identité Coordination et contexte école", () => {
     expect(pdf).toContain("coordinationPdfInstitution(coordination, contextSchool)");
-    expect(pdf).toContain('selectedSchoolId ? contextSchool.name : "Toutes les écoles"');
-    for (const section of ["Indicateurs", "Synthèse financière", "Types de frais", "Répartition des montants", "Transactions du jour", "Élèves par classe"]) expect(pdf).toContain(section);
+    // 30/11/2026 (accord de l'utilisateur) : même choix d'écoles et mêmes noms de blocs que l'écran.
+    expect(pdf).toContain('selectedSchoolId ? contextSchool.name : `Toutes les écoles (${formatCount(schools.length)})`');
+    expect(dashboard).toContain('user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})');
+    for (const section of ["Indicateurs", "KPI financier", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Mouvement des transactions par jour", "Élèves par classe"]) expect(pdf).toContain(section);
   });
 
   it("rend les cartes multi-devises sur des lignes distinctes et un graphique par devise", () => {
