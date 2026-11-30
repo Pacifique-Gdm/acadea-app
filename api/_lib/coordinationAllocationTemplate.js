@@ -212,14 +212,16 @@ function schoolOptionNames(school) {
 /** Ce que l'écran du Coordinateur apprend des écoles de sa coordination, sans aucune donnée d'élève ni d'argent :
  * monnaies, sections et options réelles (avec le nombre d'écoles). Mêmes lectures qu'avant (fiche de l'école et de son
  * année) : les sections et les options sont dans la fiche de l'école, déjà lue pour la monnaie. */
-export async function coordinationSchoolFacts(db, coordinationId) {
-  const used = new Set(), sections = new Set(), options = new Map();
+export async function coordinationSchoolFacts(db, coordinationId, { counts = false } = {}) {
+  const used = new Set(), sections = new Set(), options = new Map(), sectionSchools = {};
+  let schoolCount = 0;
   await Promise.all((await activeCoordinationSchoolIds(db, coordinationId)).map(async (schoolId) => {
     const school = (await db.doc(`schools/${schoolId}`).get()).data();
     if (!school || school.status === "deleting") return;
     const year = school.activeSchoolYearId ? (await db.doc(`schoolYears/${school.activeSchoolYearId}`).get()).data() : undefined;
     used.add(year?.currency === "CDF" || year?.currency === "USD" ? year.currency : school.currency === "CDF" ? "CDF" : "USD");
-    schoolSections(school).forEach((section) => sections.add(section));
+    schoolCount += 1;
+    schoolSections(school).forEach((section) => { sections.add(section); sectionSchools[section] = (sectionSchools[section] ?? 0) + 1; });
     for (const name of schoolOptionNames(school)) {
       const key = optionMatchKey(name);
       if (!key) continue;
@@ -232,6 +234,8 @@ export async function coordinationSchoolFacts(db, coordinationId) {
     currencies: Object.keys(FIXED_KEYS).filter((currency) => used.has(currency)),
     sections: ["Maternelle", "Primaire", "CTEB", "Secondaire"].filter((section) => sections.has(section)),
     options: [...options.values()].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    // Écran du Coordinateur : « Maternelle 1 (6) », « vos 19 écoles » (comptés pendant les mêmes lectures).
+    ...(counts ? { schoolCount, sectionSchools: Object.fromEntries(["Maternelle", "Primaire", "CTEB", "Secondaire"].filter((section) => sectionSchools[section]).map((section) => [section, sectionSchools[section]])) } : {}),
   };
 }
 
@@ -296,11 +300,11 @@ export async function saveAllocationDraft({ db, caller, input, discard = false, 
 
 /** Ce que l'écran du Coordinateur reçoit en plus du modèle publié. `withSchools` : l'écran (jamais les anciens appels). */
 export async function readAllocationEditorState({ db, caller, withSchools = false }) {
-  const [snapshot, facts] = await Promise.all([draftRefOf(db, caller.coordinationId).get(), coordinationSchoolFacts(db, caller.coordinationId)]);
+  const [snapshot, facts] = await Promise.all([draftRefOf(db, caller.coordinationId).get(), coordinationSchoolFacts(db, caller.coordinationId, { counts: withSchools })]);
   const data = snapshot.exists ? snapshot.data() : null;
   // Modèle ECP : sections et options réelles des écoles (mêmes lectures que pour les monnaies).
   return { draft: data?.form ? { form: data.form, updatedAt: data.updatedAt } : null, draftRevision: Number(data?.revision ?? 0), currencies: facts.currencies,
-    ...(withSchools ? { schools: { sections: facts.sections, options: facts.options } } : {}) };
+    ...(withSchools ? { schools: { sections: facts.sections, options: facts.options, schoolCount: facts.schoolCount, sectionSchools: facts.sectionSchools } } : {}) };
 }
 
 export async function readAllocationTemplate({ db, caller }) {

@@ -276,7 +276,7 @@ async function call<T>(input: Record<string, unknown>): Promise<T> {
 }
 
 /** Sections et options réelles des écoles de la coordination (nombre d'écoles par option). */
-export type TemplateSchools = { sections: Array<TemplateSection | "Primaire">; options: Array<{ name: string; schools: number }> };
+export type TemplateSchools = { sections: Array<TemplateSection | "Primaire">; options: Array<{ name: string; schools: number }>; schoolCount?: number; sectionSchools?: Partial<Record<TemplateSection | "Primaire", number>> };
 export type AllocationEditorState = { template: AllocationTemplate | null; draft?: { form: TemplateForm; updatedAt: string } | null; draftRevision?: number; currencies?: TemplateCurrency[]; schools?: TemplateSchools };
 export const loadAllocationTemplate = () => call<AllocationEditorState>({ action: "allocation-template-read" });
 export const publishAllocationTemplate = (form: TemplateForm, expectedVersion: number) => call<{ template: AllocationTemplate; draftRevision?: number }>({ action: "allocation-template-publish", expectedVersion, ...formToTemplateInput(form) });
