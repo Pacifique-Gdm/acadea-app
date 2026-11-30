@@ -58,7 +58,10 @@ try {
     const asset = home.match(/src="(\/assets\/[^" ]+\.js)"/)?.[1];
     ok('Programme du site trouvé', !!asset);
     const bundle = await (await fetch(origin + asset)).text();
-    ok('Site relié à acadea-staging (pas à la production)', bundle.includes('acadea-staging') && !bundle.includes('acadea-production'));
+    // Le mot « acadea-production » est toujours présent (liste des projets connus, src/config/environment.ts) :
+    // on refuse donc l'adresse et l'identifiant du projet de production, comme les autres recettes.
+    ok('Site relié à acadea-staging (pas à la production)', bundle.includes('acadea-staging')
+      && !bundle.includes('acadea-production.firebaseapp.com') && !/projectId\s*:\s*["']acadea-production["']/.test(bundle));
     const apiKey = process.env.STAGING_FIREBASE_API_KEY || bundle.match(/AIza[0-9A-Za-z_-]{35}/)?.[0];
     ok('Clé publique de connexion du site d\'essai', !!apiKey);
 
