@@ -147,6 +147,22 @@ describe("3e niveau : tableaux 1, 2, 3 et PDF de bout en bout", () => {
     expect(now).toContain(CHILD_LINES_LEGEND);
   });
 
+  it("PDF (maquette) : lignes « ↳↳ » sur fond bleuté, plus petites, « ↳↳ Reste » en italique ; sans 3e niveau, aucun style ajouté", async () => {
+    const before = await school(false), after = await school(true);
+    const pdf = (rows: AllocationRow[]) => feeAllocationPdfSections(rows, "Frais : Tous les frais", "École · 2026-2027").join("");
+    const now = pdf(after.rows), old = pdf(before.rows);
+    const styled = [...now.matchAll(/<tr>((?:(?!<\/tr>)[\s\S])*)<\/tr>/g)].map((match) => match[1]).filter((row) => row.includes("data-child-rubric-pdf-row"));
+    // 3 tableaux × 4 lignes « ↳↳ » (Hiérarchie, PROVED, Directions, Reste) ; toutes les cellules de la ligne ont le style.
+    expect(styled).toHaveLength(12);
+    for (const row of styled) expect(row.match(/<td /g)!.length).toBe(row.match(/data-child-rubric-pdf-row/g)!.length);
+    expect(styled.filter((row) => row.includes("font-style: italic")).every((row) => row.includes("↳↳ Reste (Assis)"))).toBe(true);
+    expect(styled.filter((row) => row.includes("font-style: italic"))).toHaveLength(3);
+    // Les marques invisibles ne restent jamais dans le PDF ; les lignes « ↳ » et les rubriques ne changent pas.
+    expect(now).not.toMatch(/[\u2062\u2064]/);
+    expect(old).not.toContain("data-child-rubric-pdf-row");
+    expect(old).not.toMatch(/[\u2062\u2064]/);
+  });
+
   it("drawer et détail : lignes « ↳↳ » plus à droite, légende à part, titre « ↳↳ » ; les lignes lues par les anciens tests restent", () => {
     const drawer = readFileSync(new URL("../../src/modules/menu/FeeAllocationDrawer.tsx", import.meta.url), "utf8");
     expect(drawer).toContain('{sub.level === 3 && <td className="border-b border-l-[3px] border-l-indigo-300 p-2 pl-10">↳↳ {sub.name}</td>}');
