@@ -1,7 +1,7 @@
 import { collection, getDocs, limit, query, startAfter, where, type Firestore, type QueryDocumentSnapshot } from "@firebase/firestore";
 import { db } from "../firebase";
 import type { AppUser, AuditLog, CashInflow, Expense, FeeType, Payment, SchoolYear, Student } from "../types";
-import { isInternalPersonnel } from "./personnel";
+import { INTERNAL_PERSONNEL_ROLES, isInternalPersonnel } from "./personnel";
 import { mapCoordinationSchoolBatches } from "./coordinationSchoolBatches";
 
 export type CoordinationReadModel = { students: Student[]; feeTypes: FeeType[]; payments: Payment[]; expenses: Expense[]; cashInflows?: CashInflow[]; personnel: AppUser[]; schoolYears: SchoolYear[]; auditLogs: AuditLog[] };
@@ -26,17 +26,31 @@ async function loadBySchools<T>(name: string, schoolIds: string[], isDelegate: b
   return batches.flat();
 }
 
+/** Personnel des écoles (solution 4) : seuls les 6 rôles du personnel sont lus, jamais les comptes
+ * parents (aucun écran de la Coordination ne s'en sert). Une requête par école : Firestore refuse
+ * plus de 30 combinaisons (6 écoles × 6 rôles = 36). Le filtre isInternalPersonnel reste appliqué. */
+async function loadPersonnelBySchools(schoolIds: string[]) {
+  if (!db || schoolIds.length === 0) return [];
+  const database = db as unknown as Firestore;
+  // Même requête que l'écran Personnel de l'école (personnel.ts) : aucun nouvel index, même règle.
+  const perSchool = await Promise.all([...new Set(schoolIds)].map(async (schoolId) => {
+    const snapshot = await getDocs(query(collection(database, "users"), where("schoolId", "==", schoolId), where("role", "in", [...INTERNAL_PERSONNEL_ROLES])));
+    return snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as AppUser));
+  }));
+  return perSchool.flat().filter(isInternalPersonnel);
+}
+
 export async function loadCoordinationReadModel(coordinationId: string, schoolIds: string[], subCoordinationId?: string): Promise<CoordinationReadModel> {
   if (!db || !coordinationId) return emptyModel();
   const database = db as unknown as Firestore;
   const isDelegate = Boolean(subCoordinationId);
   const [students, feeTypes, payments, expenses, cashInflows, personnel, schoolYears, schoolAudit, coordinationAudit] = await Promise.all([
-    loadBySchools<Student>("students", schoolIds, isDelegate), loadBySchools<FeeType>("feeTypes", schoolIds, isDelegate), loadBySchools<Payment>("payments", schoolIds, isDelegate), loadBySchools<Expense>("expenses", schoolIds, isDelegate), loadBySchools<CashInflow>("cashInflows", schoolIds, isDelegate), loadBySchools<AppUser>("users", schoolIds, isDelegate), loadBySchools<SchoolYear>("schoolYears", schoolIds, isDelegate), loadBySchools<AuditLog>("auditLogs", schoolIds, isDelegate), getDocs(query(collection(database, "auditLogs"), where(subCoordinationId ? "subCoordinationId" : "coordinationId", "==", subCoordinationId ?? coordinationId))),
+    loadBySchools<Student>("students", schoolIds, isDelegate), loadBySchools<FeeType>("feeTypes", schoolIds, isDelegate), loadBySchools<Payment>("payments", schoolIds, isDelegate), loadBySchools<Expense>("expenses", schoolIds, isDelegate), loadBySchools<CashInflow>("cashInflows", schoolIds, isDelegate), loadPersonnelBySchools(schoolIds), loadBySchools<SchoolYear>("schoolYears", schoolIds, isDelegate), loadBySchools<AuditLog>("auditLogs", schoolIds, isDelegate), getDocs(query(collection(database, "auditLogs"), where(subCoordinationId ? "subCoordinationId" : "coordinationId", "==", subCoordinationId ?? coordinationId))),
   ]);
   const audit = new Map<string, AuditLog>();
   schoolAudit.forEach((item) => audit.set(item.id, item));
   coordinationAudit.docs.forEach((item) => audit.set(item.id, { id: item.id, ...item.data() } as AuditLog));
-  return { students, feeTypes, payments, expenses, cashInflows, personnel: personnel.filter(isInternalPersonnel), schoolYears, auditLogs: [...audit.values()] };
+  return { students, feeTypes, payments, expenses, cashInflows, personnel, schoolYears, auditLogs: [...audit.values()] };
 }
 
 /** Lignes de l'année active de chaque école (lot 11) : une requête par école,
@@ -73,8 +87,8 @@ export async function loadCoordinationDashboardReadModel(schoolIds: string[], is
     scoped ? loadActiveYearPayments(scoped) : loadBySchools<Payment>("payments", schoolIds, isDelegate),
     scoped ? loadActiveYearRows<Expense>("expenses", scoped) : loadBySchools<Expense>("expenses", schoolIds, isDelegate),
     scoped ? loadActiveYearRows<CashInflow>("cashInflows", scoped) : loadBySchools<CashInflow>("cashInflows", schoolIds, isDelegate),
-    loadBySchools<AppUser>("users", schoolIds, isDelegate),
+    loadPersonnelBySchools(schoolIds),
     loadBySchools<SchoolYear>("schoolYears", schoolIds, isDelegate),
   ]);
-  return { students, feeTypes, payments, expenses, cashInflows, personnel: personnel.filter(isInternalPersonnel), schoolYears };
+  return { students, feeTypes, payments, expenses, cashInflows, personnel, schoolYears };
 }
