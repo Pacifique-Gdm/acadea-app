@@ -179,7 +179,9 @@ export async function manageFeeAllocationRubrics({ db, caller, body, now = new D
         const movementId = `subrest_${hash([schoolId, yearId, currency, rubric.id]).slice(0, 40)}`;
         const movementRef = db.doc(`feeAllocationMovements/${movementId}`);
         if ((await transaction.get(movementRef)).exists) fail(409, "conflict", "Le Reste de cette rubrique a déjà été réparti : cette action ne se fait qu'une fois.");
-        const subLines = plan.lines.map(({ subRubricId, amountMinor }) => ({ rubricId: rubric.id, subRubricId, amountMinor }));
+        // Modèle ECP, version 3 : la part des sous-sous-rubriques suit (seulement si elles existent).
+        const subLines = plan.lines.map(({ subRubricId, amountMinor, children }) => ({ rubricId: rubric.id, subRubricId, amountMinor,
+          ...(children ? { children: children.map((child) => ({ childId: child.childId, amountMinor: child.amountMinor })) } : {}) }));
         transaction.create(movementRef, { id: movementId, schoolId, collectionSchoolYearId: yearId, originSchoolYearId: yearId, currency, sourceType: "transfer",
           sourceId: rubric.id, sourceRevision: body.requestId, type: SUB_REST_MOVEMENT_TYPE, amountMinor: 0, lines: [{ rubricId: rubric.id, amountMinor: 0 }], subLines,
           postedAt: now, collectedAt: now, actorId: caller.uid, socialCase: false, ...(state.testOnly ? { testOnly: true } : {}) });

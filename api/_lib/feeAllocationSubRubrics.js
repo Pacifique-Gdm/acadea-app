@@ -153,6 +153,9 @@ export function subRubricsByTable(subs, socialOverrides) {
  * montant par élève (c'est sa conversion en pourcentage), avec la même limite à 100 % que les encaissements. */
 export function subRubricPlanned(subsByTable, rows) {
   const planned = { 1: new Map(), 2: new Map() }, rubric = { 1: 0, 2: 0 }, detail = new Map();
+  // Modèle ECP, version 3 : prévu des sous-sous-rubriques, gardé à part (le prévu des sous-rubriques ne change pas).
+  const childPlanned = { 1: new Map(), 2: new Map() };
+  const hasChildren = [1, 2].some((table) => (subsByTable[table] ?? []).some((sub) => sub.children?.length));
   for (const row of rows ?? []) {
     const table = row.table === 2 ? 2 : 1, subs = subsByTable[table] ?? [];
     const amount = Math.max(0, row.amountMinor ?? 0), count = Math.max(0, row.studentsCount ?? 0);
@@ -167,9 +170,47 @@ export function subRubricPlanned(subsByTable, rows) {
       // Détail par frais et par classe : l'écran applique ses filtres (frais, classe) au prévu des sous-rubriques.
       if (!detail.has(sub.id)) detail.set(sub.id, []);
       detail.get(sub.id).push({ table, feeTypeId: String(row.feeTypeId ?? ""), classKey: String(row.classOptionKey || row.className || ""), amountMinor: Number(share) });
+      if (!sub.children?.length) continue;
+      for (const [childId, amountMinor] of childPlannedShares(sub.children, Number(share), count)) {
+        childPlanned[table].set(childId, (childPlanned[table].get(childId) ?? 0) + amountMinor);
+        if (!detail.has(childId)) detail.set(childId, []);
+        detail.get(childId).push({ table, feeTypeId: String(row.feeTypeId ?? ""), classKey: String(row.classOptionKey || row.className || ""), amountMinor });
+      }
     }
   }
-  return { planned, rubric, detail };
+  return { planned, rubric, detail, ...(hasChildren ? { childPlanned } : {}) };
+}
+
+/** Modèle ECP, version 3 — prévu des sous-sous-rubriques dans le prévu d'une sous-rubrique (`shareMinor`, `count` élèves) :
+ * même règle que pour les sous-rubriques (pourcentage ; montant fixe par élève, limité à ce qui reste après les pourcentages) ;
+ * groupe à 100 % de pourcentages : le centime qui reste va à la plus grosse ligne, comme pour les paiements. */
+function childPlannedShares(children, shareMinor, count) {
+  const amount = Math.max(0, shareMinor);
+  if (children.every((child) => child.mode === "percent")) return splitChildCumulative(children, amount);
+  const percent = BigInt(children.reduce((n, child) => n + (child.mode === "percent" ? child.basisPoints : 0), 0));
+  const fixedTotal = BigInt(children.reduce((n, child) => n + (child.mode === "fixed" ? child.fixedMinor : 0), 0));
+  const over = fixedTotal * BigInt(count) * 10000n > (10000n - percent) * BigInt(amount);
+  return new Map(children.map((child) => [child.id, Number(child.mode === "percent" ? (BigInt(amount) * BigInt(child.basisPoints)) / 10000n
+    : over ? (BigInt(amount) * BigInt(child.fixedMinor) * (10000n - percent)) / (fixedTotal * 10000n) : BigInt(child.fixedMinor) * BigInt(count))]));
+}
+
+/** Modèle ECP, version 3 (exemples validés par Pacifique le 30/11/2026) — part de chaque sous-sous-rubrique dans un montant
+ * reçu par sa sous-rubrique hors paiement (part de l'ouverture, « Répartir le Reste ») : pourcentage arrondi vers le bas
+ * (groupe à 100 % : centime à la plus grosse ligne) ; un montant fixe est converti en % avec le prévu (son prévu ÷ prévu de
+ * la sous-rubrique). Le reste demeure dans « Reste (sous-rubrique) » ; la somme ne dépasse jamais le montant. */
+export function childAmountShares(children, amountMinor, planned, subId) {
+  const amount = Math.max(0, amountMinor);
+  const split = children.every((child) => child.mode === "percent") ? splitChildCumulative(children, amount) : null;
+  const plannedOf = (id) => (planned?.childPlanned?.[1].get(id) ?? 0) + (planned?.childPlanned?.[2].get(id) ?? 0);
+  const subPlanned = (planned?.planned[1].get(subId) ?? 0) + (planned?.planned[2].get(subId) ?? 0);
+  let left = amount;
+  return children.map((child) => {
+    const share = split ? BigInt(split.get(child.id)) : child.mode === "percent" ? (BigInt(amount) * BigInt(child.basisPoints)) / 10000n
+      : subPlanned > 0 ? (BigInt(amount) * BigInt(plannedOf(child.id))) / BigInt(subPlanned) : 0n;
+    const amountOut = Math.min(Number(share), left);
+    left -= amountOut;
+    return { childId: child.id, name: child.name, amountMinor: amountOut };
+  });
 }
 
 /** F2 (28/11/2026) — part de l'ouverture de chaque sous-rubrique : ouverture de la rubrique × (prévu de la sous-rubrique
@@ -187,7 +228,12 @@ export function subRubricOpeningShares(openingMinor, { planned, rubric }) {
 export function subRubricViewOptions(entry, balance, forecastRows) {
   if (!Array.isArray(forecastRows) || !Array.isArray(entry?.subRubrics) || !entry.subRubrics.length) return {};
   const plan = subRubricPlanned(subRubricsByTable(entry.subRubrics, entry.socialSubRubrics), forecastRows.filter((row) => row?.rubricId === entry.id && !row.arrearsYearName));
-  return { planned: plan, openingShares: subRubricOpeningShares(balance?.openingMinor ?? 0, plan) };
+  const openingShares = subRubricOpeningShares(balance?.openingMinor ?? 0, plan);
+  // Modèle ECP, version 3 : la part de l'ouverture d'une sous-rubrique descend à ses sous-sous-rubriques.
+  for (const sub of entry.subRubrics) if (sub.children?.length && openingShares[sub.id] > 0) {
+    for (const line of childAmountShares(sub.children, openingShares[sub.id], plan, sub.id)) openingShares[line.childId] = line.amountMinor;
+  }
+  return { planned: plan, openingShares };
 }
 
 /** Lignes du prévu À JOUR (le même que les tableaux), aussi dans une transaction. Le Caissier, le contrôle des dépenses
@@ -210,7 +256,9 @@ export function subRestShares(subs, restMinor, planned) {
       : rubric > 0 ? (BigInt(Math.max(0, restMinor)) * BigInt((planned.planned[1].get(sub.id) ?? 0) + (planned.planned[2].get(sub.id) ?? 0))) / BigInt(rubric) : 0n;
     const amountMinor = Math.min(Number(share), left);
     left -= amountMinor;
-    return { subRubricId: sub.id, name: sub.name, amountMinor };
+    // Modèle ECP, version 3 : part des sous-sous-rubriques (seulement si elles existent).
+    const children = sub.children?.length ? childAmountShares(sub.children, amountMinor, planned, sub.id).filter((line) => line.amountMinor > 0) : [];
+    return { subRubricId: sub.id, name: sub.name, amountMinor, ...(children.length ? { children } : {}) };
   }).filter((line) => line.amountMinor > 0);
 }
 
@@ -226,7 +274,7 @@ export function subRubricBalanceView(balance, subs, rubricName = "", { openingSh
     return { id: sub.id, name: sub.name, mode: sub.mode, ...(sub.mode === "fixed" ? { fixedMinor: sub.fixedMinor } : { basisPoints: sub.basisPoints }),
       functions: sub.functions ?? [], receivedMinor, spentMinor, availableMinor: openingMinor + receivedMinor - spentMinor,
       ...(planned || openingMinor ? { openingMinor } : {}), ...(planned ? { plannedMinor: planned.detail.get(sub.id) ?? [] } : {}),
-      ...(sub.children?.length ? { children: childBalanceRows(sub, own, openingMinor + receivedMinor, spentMinor) } : {}) };
+      ...(sub.children?.length ? { children: childBalanceRows(sub, own, openingMinor + receivedMinor, spentMinor, { openingShares, planned }) } : {}) };
   });
   const receivedMinor = rubricReceived - rows.reduce((n, r) => n + r.receivedMinor + (r.openingMinor ?? 0), 0);
   const spentMinor = rubricSpent - rows.reduce((n, r) => n + r.spentMinor, 0);
@@ -234,14 +282,15 @@ export function subRubricBalanceView(balance, subs, rubricName = "", { openingSh
 }
 
 /** Modèle ECP, version 3 — soldes des sous-sous-rubriques, puis « Reste (sous-rubrique) » = sous-rubrique moins ses enfants. */
-function childBalanceRows(sub, own, subReceivedMinor, subSpentMinor) {
+function childBalanceRows(sub, own, subReceivedMinor, subSpentMinor, { openingShares = {}, planned } = {}) {
   const rows = sub.children.map((child) => {
     const mine = own.children?.[child.id] ?? {};
-    const receivedMinor = mine.receivedMinor ?? 0, spentMinor = mine.spentMinor ?? 0;
+    const receivedMinor = mine.receivedMinor ?? 0, spentMinor = mine.spentMinor ?? 0, openingMinor = openingShares[child.id] ?? 0;
     return { id: child.id, name: child.name, mode: child.mode, ...(child.mode === "fixed" ? { fixedMinor: child.fixedMinor } : { basisPoints: child.basisPoints }),
-      functions: child.functions ?? [], receivedMinor, spentMinor, availableMinor: receivedMinor - spentMinor };
+      functions: child.functions ?? [], receivedMinor, spentMinor, availableMinor: openingMinor + receivedMinor - spentMinor,
+      ...(planned || openingMinor ? { openingMinor } : {}), ...(planned ? { plannedMinor: planned.detail.get(child.id) ?? [] } : {}) };
   });
-  const receivedMinor = subReceivedMinor - rows.reduce((n, r) => n + r.receivedMinor, 0), spentMinor = subSpentMinor - rows.reduce((n, r) => n + r.spentMinor, 0);
+  const receivedMinor = subReceivedMinor - rows.reduce((n, r) => n + r.receivedMinor + (r.openingMinor ?? 0), 0), spentMinor = subSpentMinor - rows.reduce((n, r) => n + r.spentMinor, 0);
   return [...rows, { id: SUB_UNALLOCATED, name: `Reste (${sub.name})`, functions: [], receivedMinor, spentMinor, availableMinor: receivedMinor - spentMinor }];
 }
 

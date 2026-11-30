@@ -22,12 +22,17 @@ export type AllocationWorkspace = {
       lines: { rubricId: string; amountMinor: number }[]; feeTypeId: string | null; className: string | null; classOptionKey: string | null;
       originSchoolYearId: string; postedAt: string; socialCase?: boolean; formerStudent?: boolean;
       /** F2 : part de chaque sous-rubrique dans ce mouvement (encaissement, correction, dépense). */
-      subLines?: { rubricId: string; subRubricId: string; amountMinor: number }[] }[];
+      subLines?: { rubricId: string; subRubricId: string; amountMinor: number;
+        /** Modèle ECP, version 3 : part de chaque sous-sous-rubrique (seulement si elles existent). */
+        children?: { childId: string; amountMinor: number }[] }[] }[];
     balances: { rubricId: string; openingMinor: number; receivedMinor: number; spentMinor: number; reservedMinor: number; availableMinor: number;
       /** Soldes des sous-rubriques, puis « Non affecté (rubrique) » (id UNALLOCATED), seulement si la rubrique en a. */
       subView?: { id: string; name: string; mode?: "percent" | "fixed"; basisPoints?: number; fixedMinor?: number; receivedMinor: number; spentMinor: number; availableMinor: number;
         /** F2 (28/11/2026) : part de l'ouverture (comptée dans le disponible) et prévu par tableau, frais et classe. */
-        openingMinor?: number; plannedMinor?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[] }[] }[] };
+        openingMinor?: number; plannedMinor?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[];
+        /** Modèle ECP, version 3 : sous-sous-rubriques avec leurs soldes, puis « Reste (sous-rubrique) » (id UNALLOCATED). */
+        children?: { id: string; name: string; mode?: "percent" | "fixed"; basisPoints?: number; fixedMinor?: number; receivedMinor: number; spentMinor: number; availableMinor: number;
+          openingMinor?: number; plannedMinor?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[] }[] }[] }[] };
 };
 export type SaveAllocationDrafts = { schoolYearId: string; baseFeeTypeId: string; requestId: string;
   targets: Array<{ feeTypeId: string; expectedRevision: number }>; rubrics: FeeAllocationRubric[];

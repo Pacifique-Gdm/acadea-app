@@ -39,7 +39,10 @@ export async function readFeeAllocationLedger({ db, schoolId, schoolYearId, curr
         formerStudent: m.sourceSnapshot?.formerStudent === true,
         // F2 (28/11/2026) : part de chaque sous-rubrique, déjà enregistrée ; sert aux chiffres propres à chaque tableau.
         ...(Array.isArray(m.subLines) && m.subLines.length ? { subLines: m.subLines.filter((l) => l && typeof l.subRubricId === "string" && Number.isSafeInteger(l.amountMinor))
-          .map((l) => ({ rubricId: l.rubricId, subRubricId: l.subRubricId, amountMinor: l.amountMinor })) } : {}) }));
+          .map((l) => ({ rubricId: l.rubricId, subRubricId: l.subRubricId, amountMinor: l.amountMinor,
+            // Modèle ECP, version 3 : part de chaque sous-sous-rubrique (seulement si elle existe : anciens mouvements inchangés).
+            ...(Array.isArray(l.children) && l.children.length ? { children: l.children.filter((c) => c && typeof c.childId === "string" && Number.isSafeInteger(c.amountMinor))
+              .map((c) => ({ childId: c.childId, amountMinor: c.amountMinor })) } : {}) })) } : {}) }));
     const digest = allocationHash([state, revision, relevant]);
     if (fingerprint && fingerprint !== digest) fail("Le registre a changé pendant sa lecture : actualisez la consultation complète.");
     const bounded = []; let size = 0;
