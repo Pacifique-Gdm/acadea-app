@@ -120,8 +120,10 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   }, [refreshToken, user.coordinationId, user.role, user.subCoordinationId, errorRetry.token]);
 
   const activeSchools = useMemo(() => schools.filter((school) => school.status === "active" && relations.some((relation) => relation.schoolId === school.id)), [relations, schools]);
-  // Lot « répartition rapide » : « Répartition des frais » préparée dès la connexion (mêmes écoles que le menu).
-  usePrefetchAllocation(user, activeSchools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id));
+  // Lot « répartition rapide » : « Répartition des frais » préparée (mêmes écoles que le menu).
+  // Lot « lectures » (solution 5) : seulement après l'ouverture du Menu, plus à l'ouverture du Dashboard.
+  const menuOpened = visitedTabs.includes("menu");
+  usePrefetchAllocation(user, menuOpened ? activeSchools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id) : []);
   // Onglets cachés : écoles et école choisie figées (un changement fait ailleurs ne les recharge
   // pas en arrière-plan ; il est pris en compte à leur réouverture).
   const dashboardSchools = useFrozenWhileHidden(tab === "dashboard", activeSchools);
