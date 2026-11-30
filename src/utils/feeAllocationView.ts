@@ -24,7 +24,11 @@ export type AllocationRow = { key: string; schoolId: string; schoolName: string;
 export type AllocationSubLine = { id: string; name: string; openingMinor: number | null; cumulativeReceivedMinor: number; cumulativeSpentMinor: number; availableMinor: number;
   plannedMinor?: number | null; receivedMinor?: number | null;
   /** Prévu de la sous-rubrique par tableau, frais et classe (calculé par le serveur), avant les filtres de l'écran. */
-  plannedDetail?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[] };
+  plannedDetail?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[];
+  /** Modèle ECP, version 3 : ligne « ↳↳ » d'une sous-sous-rubrique (comptée DANS sa sous-rubrique `parentId`). */
+  level?: 3; parentId?: string;
+  /** Sous-rubrique qui a des sous-sous-rubriques : leurs lignes globales et le nom de leur « Reste ». */
+  children?: AllocationSubLine[]; restName?: string };
 /** F2 (décision du 28/11/2026) : nom de la ligne « ↳ » du reste, pour ne pas la confondre avec une rubrique « Non affecté ». */
 export const SUB_REST_NAME = "Reste";
 
@@ -35,6 +39,8 @@ export const unbreakableMoney = (minor: number, currency: "USD" | "CDF") => form
 export const perStudentLabel = (minor: number, currency: "USD" | "CDF") => `${unbreakableMoney(minor, currency).replace(/,00(?!\d)/, "")}/⁠élève`;
 /** Légende unique des lignes « ↳ », sous un tableau qui en contient. */
 export const SUB_LINES_LEGEND = "↳ = détail de la rubrique";
+/** Modèle ECP, version 3 : légende des lignes « ↳↳ », seulement sous un tableau qui en contient. */
+export const CHILD_LINES_LEGEND = "↳↳ = détail de la sous-rubrique (déjà compté dedans)";
 
 /** Lignes « ↳ » d'une rubrique à partir de son solde (situation globale, commune aux tableaux 1, 2 et 3). */
 export function allocationSubLines(balance: { openingMinor: number; subView?: NonNullable<AllocationWorkspace["ledger"]>["balances"][number]["subView"] } | undefined, currency: "USD" | "CDF"): AllocationSubLine[] | undefined {
@@ -45,7 +51,29 @@ export function allocationSubLines(balance: { openingMinor: number; subView?: No
     ? { id: sub.id, name: sub.name, openingMinor: restOpening, cumulativeReceivedMinor: sub.receivedMinor - restOpening, cumulativeSpentMinor: sub.spentMinor, availableMinor: sub.availableMinor }
     : { id: sub.id, name: `${sub.name} (${sub.mode === "fixed" ? perStudentLabel(sub.fixedMinor ?? 0, currency) : `${((sub.basisPoints ?? 0) / 100).toLocaleString("fr-FR")} %`})`,
       openingMinor: sub.openingMinor ?? null, cumulativeReceivedMinor: sub.receivedMinor, cumulativeSpentMinor: sub.spentMinor, availableMinor: sub.availableMinor,
-      ...(sub.plannedMinor ? { plannedDetail: sub.plannedMinor } : {}) });
+      ...(sub.plannedMinor ? { plannedDetail: sub.plannedMinor } : {}),
+      // Modèle ECP, version 3 : sous-sous-rubriques (seulement si elles existent).
+      ...(sub.children?.length ? { restName: `Reste (${sub.name})`, children: sub.children.filter((child) => child.id !== "UNALLOCATED").map((child) => ({ id: child.id,
+        name: `${child.name} (${child.mode === "fixed" ? perStudentLabel(child.fixedMinor ?? 0, currency) : `${((child.basisPoints ?? 0) / 100).toLocaleString("fr-FR")} %`})`,
+        openingMinor: child.openingMinor ?? null, cumulativeReceivedMinor: child.receivedMinor, cumulativeSpentMinor: child.spentMinor, availableMinor: child.availableMinor,
+        ...(child.plannedMinor ? { plannedDetail: child.plannedMinor } : {}) })) } : {}) });
+}
+
+/** Modèle ECP, version 3 : après chaque ligne « ↳ » qui a des sous-sous-rubriques, ses lignes « ↳↳ » puis « Reste (sous-rubrique) »,
+ * calculées comme les lignes « ↳ » d'une rubrique (`tableSubLines`) : la somme des « ↳↳ » est toujours égale à la ligne « ↳ »,
+ * colonne par colonne, dans chaque tableau. Sans sous-sous-rubriques, les lignes sont rendues telles quelles. */
+export function withChildLines(lines: AllocationSubLine[], global: AllocationSubLine[], received: Map<string, number>, spent: Map<string, number>,
+  extra: { opening?: Map<string, number>; planned?: Map<string, number>; filtered?: Map<string, number> } = {}): AllocationSubLine[] {
+  if (!global.some((line) => line.children?.length)) return lines;
+  return lines.flatMap((line) => {
+    const parent = global.find((item) => item.id === line.id);
+    if (!parent?.children?.length) return [line];
+    const children = tableSubLines(parent.children, { plannedMinor: line.plannedMinor ?? 0, receivedMinor: line.receivedMinor ?? 0, openingMinor: line.openingMinor ?? 0,
+      cumulativeReceivedMinor: line.cumulativeReceivedMinor, cumulativeSpentMinor: line.cumulativeSpentMinor, availableMinor: line.availableMinor }, received, spent,
+      { opening: extra.opening, ...(line.plannedMinor !== null && line.plannedMinor !== undefined ? { planned: extra.planned } : {}), ...(line.receivedMinor !== null && line.receivedMinor !== undefined ? { filtered: extra.filtered } : {}) });
+    return [line, ...children.map((child) => ({ ...child, level: 3 as const, parentId: line.id,
+      ...(child.id === "UNALLOCATED" ? { id: `${line.id}/UNALLOCATED`, name: parent.restName ?? SUB_REST_NAME } : {}) }))];
+  });
 }
 /** F2 (28/11/2026) : lignes « ↳ » d'UN tableau, tirées des parts des sous-rubriques enregistrées dans les mouvements
  * (encaissé, dépensé), de leur part de l'ouverture et de leur prévu. « Reste » = la rubrique de ce tableau moins ses
@@ -198,6 +226,12 @@ function projectOperational(workspace: AllocationWorkspace, filter: AllocationFi
     const subFiltered = { 1: new Map<string, number>(), 2: new Map<string, number>() };
     // « Répartir le Reste » : argent passé de « Reste » aux sous-rubriques (total de la rubrique inchangé).
     const subTransfer = new Map<string, number>();
+    // Modèle ECP, version 3 : mêmes parts pour les sous-sous-rubriques (clé : leur identifiant).
+    const childReceived = { 1: new Map<string, number>(), 2: new Map<string, number>() }, childSpent = new Map<string, number>(), childTransfer = new Map<string, number>();
+    const childFiltered = { 1: new Map<string, number>(), 2: new Map<string, number>() };
+    const addChildren = (m: { subLines?: { rubricId: string; children?: { childId: string; amountMinor: number }[] }[] }, map: Map<string, number>, sign = 1) => {
+      for (const line of m.subLines ?? []) if (line.rubricId === rubric.id) for (const child of line.children ?? []) map.set(child.childId, (map.get(child.childId) ?? 0) + sign * child.amountMinor);
+    };
     for (const m of ledger.movements) {
       const day = m.postedAt.slice(0, 10), amount = m.lines.find(l => l.rubricId === rubric.id)?.amountMinor ?? 0;
       if (period?.to && day > period.to) continue;
@@ -205,8 +239,10 @@ function projectOperational(workspace: AllocationWorkspace, filter: AllocationFi
       availableMinor += amount;
       if (m.sourceType === "opening") { openingMinor += amount; continue; }
       // Compté dans « Encaissé (cumul) » des sous-rubriques (− pour « Reste »), jamais dans « Encaissé (filtre) ».
+      if (m.sourceType === "transfer") addChildren(m, childTransfer);
       if (m.sourceType === "transfer") { for (const line of m.subLines ?? []) if (line.rubricId === rubric.id) subTransfer.set(line.subRubricId, (subTransfer.get(line.subRubricId) ?? 0) + line.amountMinor); continue; }
       const table = m.socialCase ? 2 : 1;
+      if (m.sourceType === "expense") addChildren(m, childSpent, -1); else addChildren(m, childReceived[table]);
       for (const line of m.subLines ?? []) if (line.rubricId === rubric.id) {
         if (m.sourceType === "expense") subSpent.set(line.subRubricId, (subSpent.get(line.subRubricId) ?? 0) - line.amountMinor);
         else subReceived[table].set(line.subRubricId, (subReceived[table].get(line.subRubricId) ?? 0) + line.amountMinor);
@@ -223,6 +259,7 @@ function projectOperational(workspace: AllocationWorkspace, filter: AllocationFi
       if (filter.kind === "class" && filter.value && filter.value !== allocationClassKey(workspace.school.id, m.classOptionKey || m.className || "")) continue;
       received[table] += amount;
       for (const line of m.subLines ?? []) if (line.rubricId === rubric.id) subFiltered[table].set(line.subRubricId, (subFiltered[table].get(line.subRubricId) ?? 0) + line.amountMinor);
+      addChildren(m, childFiltered[table]);
       if (m.originSchoolYearId !== workspace.year.id) arrears[table] += amount;
     }
     const reserved = ledger.balances.find(b => b.rubricId === rubric.id)?.reservedMinor ?? 0;
@@ -269,6 +306,7 @@ function projectOperational(workspace: AllocationWorkspace, filter: AllocationFi
       cumulativeSpentMinor: cumSpent[index], availableMinor: opening[index] + cumulative[table] - cumSpent[index] }, subReceived[table], spentByTable[index],
       { opening: subOpening[index], planned: subPlanned[index], filtered: subFiltered[table] }));
     const both = (x: Map<string, number>, y: Map<string, number>) => new Map([...new Set([...x.keys(), ...y.keys()])].map((id) => [id, (x.get(id) ?? 0) + (y.get(id) ?? 0)]));
+    const childPerTable = subLines && perTable ? childTableMaps(subLines, perTable, { childReceived, childSpent, childTransfer, childFiltered, filter, schoolId: workspace.school.id, cumulative }) : null;
     const subLinesTotal = subLines && tableSubLines(subLines, { plannedMinor: planned[1] + planned[2], receivedMinor: received[1] + received[2], openingMinor, cumulativeReceivedMinor: cumulative[1] + cumulative[2], cumulativeSpentMinor,
       availableMinor: openingMinor + cumulative[1] + cumulative[2] - cumulativeSpentMinor }, both(subReceived[1], subReceived[2]), subSpent,
       { opening: openingShare, planned: both(subPlanned[0], subPlanned[1]), filtered: both(subFiltered[1], subFiltered[2]) });
@@ -278,8 +316,49 @@ function projectOperational(workspace: AllocationWorkspace, filter: AllocationFi
       table, rubricId: rubric.id, ...labels, ...("arrearsYearName" in rubric && rubric.arrearsYearName ? { arrearsYearName: rubric.arrearsYearName } : {}),
       financial: { receivedMinor: received[table], spentMinor: spent[index], openingMinor: opening[index],
         cumulativeReceivedMinor: cumulative[table], cumulativeSpentMinor: cumSpent[index], arrearsMinor: arrears[table], formerMinor: former[table],
-        availableMinor: opening[index] + cumulative[table] - cumSpent[index] }, ...(perTable && subLinesTotal ? { subLines: perTable[index], subLinesTotal } : {}) }));
+        availableMinor: opening[index] + cumulative[table] - cumSpent[index] }, ...(perTable && subLinesTotal ? { subLines: childPerTable ? withChildLines(perTable[index], subLines!, childPerTable.received[index], childPerTable.spent[index],
+          { opening: childPerTable.opening[index], planned: childPerTable.planned[index], filtered: childPerTable.filtered[index] }) : perTable[index],
+        subLinesTotal: childPerTable ? withChildLines(subLinesTotal, subLines!, both(childPerTable.received[0], childPerTable.received[1]), both(childPerTable.spent[0], childPerTable.spent[1]),
+          { opening: both(childPerTable.opening[0], childPerTable.opening[1]), planned: both(childPerTable.planned[0], childPerTable.planned[1]), filtered: both(childPerTable.filtered[0], childPerTable.filtered[1]) }) : subLinesTotal } : {}) }));
   });
+}
+
+/** Modèle ECP, version 3 — parts des sous-sous-rubriques par tableau (1 puis 2). Les montants pris dans les mouvements
+ * (encaissé, encaissé selon le filtre) gardent leur tableau ; dépensé, « Répartir le Reste » et part de l'ouverture sont
+ * partagés avec la part de leur sous-rubrique dans chaque tableau (même règle que pour la rubrique), au centime près.
+ * Rien n'est calculé s'il n'y a pas de sous-sous-rubriques. */
+function childTableMaps(global: AllocationSubLine[], perTable: AllocationSubLine[][], input: { childReceived: Record<1 | 2, Map<string, number>>; childSpent: Map<string, number>;
+  childTransfer: Map<string, number>; childFiltered: Record<1 | 2, Map<string, number>>; filter: AllocationFilter; schoolId: string; cumulative: Record<1 | 2, number> }) {
+  const parents = global.filter((line) => line.children?.length);
+  if (!parents.length) return null;
+  const pair = () => [new Map<string, number>(), new Map<string, number>()] as const;
+  const received = [new Map(input.childReceived[1]), new Map(input.childReceived[2])] as const, spent = pair(), opening = pair(), planned = pair();
+  const filtered = [input.childFiltered[1], input.childFiltered[2]] as const;
+  for (const parent of parents) {
+    const children = parent.children!, two = (id: string, field: "cumulativeSpentMinor" | "openingMinor") => perTable[1].find((line) => line.id === id)?.[field] ?? 0;
+    const share = (values: number[], total: number, totalTwo: number) => splitLikeRubric([...values, total - values.reduce((n, x) => n + x, 0)], totalTwo, input.cumulative[1], input.cumulative[2]);
+    // Dépensé : partagé comme la ligne « ↳ » de la sous-rubrique.
+    const spentValues = children.map((child) => input.childSpent.get(child.id) ?? 0);
+    const spentTwo = share(spentValues, (perTable[0].find((line) => line.id === parent.id)?.cumulativeSpentMinor ?? 0) + two(parent.id, "cumulativeSpentMinor"), two(parent.id, "cumulativeSpentMinor"));
+    children.forEach((child, i) => { spent[1].set(child.id, spentTwo[i]); spent[0].set(child.id, spentValues[i] - spentTwo[i]); });
+    // Part de l'ouverture (calculée par le serveur) : partagée comme celle de la sous-rubrique.
+    const openingValues = children.map((child) => child.openingMinor ?? 0);
+    const openingTwo = share(openingValues, (perTable[0].find((line) => line.id === parent.id)?.openingMinor ?? 0) + two(parent.id, "openingMinor"), two(parent.id, "openingMinor"));
+    children.forEach((child, i) => { opening[1].set(child.id, openingTwo[i]); opening[0].set(child.id, openingValues[i] - openingTwo[i]); });
+    // « Répartir le Reste » : partagé avec la règle de la rubrique, comme pour les sous-rubriques.
+    const transferValues = children.map((child) => input.childTransfer.get(child.id) ?? 0);
+    if (transferValues.some((value) => value !== 0)) {
+      const transferTwo = splitLikeRubric(transferValues, prorataShares(transferValues.reduce((n, x) => n + x, 0), input.cumulative[1], input.cumulative[2])[1], input.cumulative[1], input.cumulative[2]);
+      children.forEach((child, i) => { received[1].set(child.id, (received[1].get(child.id) ?? 0) + transferTwo[i]); received[0].set(child.id, (received[0].get(child.id) ?? 0) + transferValues[i] - transferTwo[i]); });
+    }
+    // Prévu : par tableau, avec les filtres de l'écran (frais, classe).
+    for (const child of children) for (const part of child.plannedDetail ?? []) {
+      if (input.filter.kind === "fee" && input.filter.value && input.filter.value !== allocationFeeKey(input.schoolId, part.feeTypeId)) continue;
+      if (input.filter.kind === "class" && input.filter.value && input.filter.value !== allocationClassKey(input.schoolId, part.classKey)) continue;
+      const map = planned[part.table === 2 ? 1 : 0]; map.set(child.id, (map.get(child.id) ?? 0) + part.amountMinor);
+    }
+  }
+  return { received, spent, opening, planned, filtered };
 }
 
 // Règle du propriétaire : une rubrique est cachée quand son PRÉVU vaut 0. Sécurité : jamais si elle a un encaissé,

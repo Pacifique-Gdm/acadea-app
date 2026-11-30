@@ -5,7 +5,7 @@ import type { ModelCatalogEntry, ModelChoices, ModelFee, ModelSnapshot } from ".
 export type SchoolAllocationModel = {
   schoolId: string; schoolYearId: string; currency: "USD" | "CDF"; coordinationName: string;
   template: ModelSnapshot & { version: number; name: string };
-  copy: null | { version: number; snapshot: ModelSnapshot | null; dismissedVersion: number; pendingSubRubrics: boolean };
+  copy: null | { version: number; snapshot: ModelSnapshot | null; dismissedVersion: number; pendingSubRubrics: boolean; classCategories?: Record<string, string> };
   active: boolean; lockedCount: number; catalog: ModelCatalogEntry[]; fees: ModelFee[];
 };
 
