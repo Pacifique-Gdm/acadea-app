@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { FeeType, Payment, Student } from "../../types";
 import { MoneyInput } from "../../components/ui";
 import { SupportStudentPicker } from "./SupportStudentPicker";
@@ -21,14 +21,31 @@ type Nature = "full" | "percent" | "fixed";
 const pupilName = (s: Student) => [s.nom, s.postnom, s.prenom].filter(Boolean).join(" ");
 
 /** Champ d'une ligne qui grandit : le texte passe à la ligne, rien n'est caché (320 px compris). */
+/** Hauteur du champ = son texte ; rien n'est fixé tant que le champ est caché (hauteur mesurée 0). */
+function fitWrapText(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight + 2}px`;
+}
+
 function WrapText({ value, onChange, className, disabled, placeholder }: { value: string; onChange: (value: string) => void; className: string; disabled: boolean; placeholder?: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${el.scrollHeight + 2}px`;
+    if (ref.current) fitWrapText(ref.current);
   }, [value]);
+  // L'onglet « Nouveau » est construit caché (le tiroir s'ouvre sur « Bénéficiaires ») : la hauteur mesurée
+  // y vaut 0. On la recalcule dès que le champ devient visible ou change de largeur (essai du 01/12).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitWrapText(el);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   return <textarea ref={ref} rows={1} className={`${className} resize-none overflow-hidden break-words`} maxLength={160} value={value} disabled={disabled} placeholder={placeholder}
     onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))} />;
 }

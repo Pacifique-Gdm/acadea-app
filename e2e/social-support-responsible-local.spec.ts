@@ -239,3 +239,18 @@ test("à 320 px, un long motif et un long responsable passent à la ligne : rien
   }
   await noOverflow(page, 320);
 });
+
+// 01/12/2026 (essai sur le site d'essai) : l'onglet « Nouveau » est construit caché ; la case « Responsable »
+// était écrasée (8 px) en arrivant sur l'onglet. Elle doit avoir au moins la hauteur de la liste « Motif ».
+for (const width of [320, 1440]) {
+  test(`à ${width} px, la case « Responsable » n'est pas écrasée en ouvrant l'onglet Nouveau`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(origin);
+    await page.getByRole("tab", { name: "Nouveau" }).click();
+    const field = page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *");
+    await expect(field).toBeVisible();
+    const fieldHeight = await field.evaluate((el) => el.getBoundingClientRect().height);
+    const selectHeight = await page.getByLabel("Motif de l’avantage *").evaluate((el) => el.getBoundingClientRect().height);
+    expect(fieldHeight).toBeGreaterThanOrEqual(selectHeight - 2);
+  });
+}
