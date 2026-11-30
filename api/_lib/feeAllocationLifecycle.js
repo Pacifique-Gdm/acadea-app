@@ -284,5 +284,7 @@ export async function getAllocationSpendOptions({ db, caller, body, now = new Da
       .map(({ subRubricsSource, entry, ...r }) => ({ ...r, availableMinor: available.get(r.id) ?? 0,
         ...(subRubricsSource ? { subRubrics: subRubricBalanceView(balances.docs.map((doc) => doc.data()).find((b) => b.rubricId === r.id), subRubricsSource, r.name,
           subRubricViewOptions(entry, balances.docs.map((doc) => doc.data()).find((b) => b.rubricId === r.id), forecastRows))
-          .map(({ id, name, functions, availableMinor }) => ({ id, name, functions, availableMinor })) } : {}) })) };
+          .map(({ id, name, functions, availableMinor, children }) => ({ id, name, functions, availableMinor,
+            // Modèle ECP, version 3 : sous-sous-rubriques avec leur solde, seulement si elles existent.
+            ...(children ? { children: children.map((child) => ({ id: child.id, name: child.name, functions: child.functions, availableMinor: child.availableMinor })) } : {}) })) } : {}) })) };
 }

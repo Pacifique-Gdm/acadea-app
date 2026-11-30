@@ -10,6 +10,8 @@
 export const DEFAULT_TYPE_ID = "default";
 export const DEFAULT_TYPE_LABEL = "Tout autre frais";
 export const modelNameKey = (name) => String(name ?? "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
+/** Modèle ECP : clé pour reconnaître une option écrite autrement (accents, « et », « & », espaces, tirets). */
+export const optionMatchKey = (value) => String(value ?? "").normalize("NFKC").trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("fr").replace(/&/g, " ").replace(/(^|[^a-z0-9])et(?=[^a-z0-9]|$)/g, "$1 ").replace(/[^a-z0-9]/g, "");
 export const formatPercent = (basisPoints) => `${(basisPoints / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
 const inputText = (basisPoints) => String(basisPoints / 100).replace(".", ",");
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -20,16 +22,69 @@ export const formatMinor = (minor, currency) => currency === "CDF" ? `${amountFo
 
 /** Valeur d'une ligne du modèle pour une monnaie ; `null` : montant fixe non fourni dans cette monnaie. */
 export function modelValue(line, currency = "USD") {
+  // Modèle ECP : « Tout ce qui reste » et « selon la catégorie » se résolvent pour chaque frais (allocationsByName).
+  if (line?.mode === "rest") return { mode: "rest" };
+  if (line?.mode === "category") {
+    const key = currency === "CDF" ? "fixedCdfMinor" : "fixedUsdMinor";
+    const byCategory = Object.fromEntries(Object.entries(line.byCategory ?? {}).filter(([, amounts]) => amounts?.[key] !== undefined).map(([id, amounts]) => [id, amounts[key]]));
+    return Object.keys(byCategory).length ? { mode: "category", byCategory } : null;
+  }
   if (line?.mode !== "fixed") return { mode: "percent", basisPoints: line.basisPoints };
   const fixedMinor = currency === "CDF" ? line.fixedCdfMinor : line.fixedUsdMinor;
   return fixedMinor === undefined ? null : { mode: "fixed", fixedMinor };
 }
-export const formatValue = (value, currency) => !value ? "montant non fourni" : value.mode === "fixed" ? formatMinor(value.fixedMinor, currency) : formatPercent(value.basisPoints);
-const valueKey = (value) => value ? (value.mode === "fixed" ? `f${value.fixedMinor}` : `p${value.basisPoints}`) : "";
+export const formatValue = (value, currency) => !value ? "montant non fourni" : value.mode === "fixed" ? formatMinor(value.fixedMinor, currency)
+  : value.mode === "rest" ? "tout ce qui reste" : value.mode === "category" ? "selon la catégorie" : formatPercent(value.basisPoints);
+const valueKey = (value) => value ? (value.mode === "fixed" ? `f${value.fixedMinor}` : value.mode === "rest" ? "r" : value.mode === "category" ? `c${JSON.stringify(Object.entries(value.byCategory).sort())}` : `p${value.basisPoints}`) : "";
 const sameValue = (a, b) => valueKey(a) === valueKey(b);
 const equivalent = (fixedMinor, amountMinor) => Math.ceil((fixedMinor * 10000) / amountMinor);
 /** Vrai si pourcentages et montants fixes dépassent le frais (calcul exact, sans arrondi). */
 const exceeds = (values, amountMinor) => sum(values.map((value) => value.mode === "fixed" ? value.fixedMinor * 10000 : value.basisPoints * amountMinor)) > amountMinor * 10000;
+
+/** Modèle ECP — section d'une classe d'Acadéa (« Maternelle 1 », « 4ème Primaire », « 7ème CTEB », « 2ème Humanité »). */
+const plainText = (value) => String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr");
+export function classSection(className) {
+  const text = plainText(className);
+  return text.includes("maternelle") ? "Maternelle" : text.includes("primaire") ? "Primaire" : text.includes("cteb") ? "CTEB"
+    : text.includes("humanit") || text.includes("secondaire") ? "Secondaire" : null;
+}
+const OPTION_SEPARATOR = "::option::";
+/** Classe d'un frais (« 3ème Humanité::option::COMM & GESTION ») : la clé, le nom affiché et l'option. Les sous-classes
+ * paient les frais de leur classe parent : la décision prise ici vaut pour elles toutes. */
+export function feeClass(fee) {
+  const key = fee.classOptionKey || fee.className || "";
+  const [className, ...rest] = key.split(OPTION_SEPARATOR);
+  const option = rest.join(OPTION_SEPARATOR).trim();
+  return { key, className: fee.className || className, option, label: option ? `${className} — ${option}` : className };
+}
+/** Catégorie d'une classe. statut : "none" (pas de catégorie, ou section sans catégorie), "primary" (Primaire, non
+ * concerné), "found" (reconnue), "alias" (reconnue par un autre nom ou une autre écriture), "chosen" (choix de l'école),
+ * "choose" (« À choisir » : jamais de devinette). */
+export function classCategory(template, fee, chosen) {
+  const categories = template.categories ?? [];
+  const info = feeClass(fee);
+  const section = classSection(info.className);
+  const base = { ...info, section, categoryId: null, status: "none" };
+  if (!categories.length) return base;
+  if (section === "Primaire") return { ...base, status: "primary" };
+  if (section === "Maternelle" || section === "CTEB") {
+    const found = categories.find((category) => category.section === section);
+    return found ? { ...base, categoryId: found.id, status: "found" } : base;
+  }
+  if (section !== "Secondaire") return base;
+  const key = optionMatchKey(info.option);
+  for (const category of categories.filter((item) => item.section === "Secondaire")) for (const option of category.options ?? []) {
+    const names = [option.name, ...(option.aliases ?? [])];
+    if (!key || !names.some((name) => optionMatchKey(name) === key)) continue;
+    return { ...base, categoryId: category.id, status: names[0].trim() === info.option ? "found" : "alias", matchedName: names.find((name) => optionMatchKey(name) === key) };
+  }
+  if (chosen && categories.some((category) => category.id === chosen)) return { ...base, categoryId: chosen, status: "chosen" };
+  return { ...base, status: "choose" };
+}
+/** Le type de frais utilise-t-il un montant « selon la catégorie » ? */
+const usesCategory = (template, typeId) => (modelFeeTypes(template).find((type) => type.id === typeId)?.allocations ?? []).some((line) => line.mode === "category");
+/** « 60 000 FC » (sans « ,00 » quand le montant est rond), pour la ligne rouge du frais trop petit. */
+const shortMinor = (minor, currency) => minor % 100 ? formatMinor(minor, currency) : formatMinor(minor, currency).replace(",00", "");
 
 /** Montants fixes du modèle sans la monnaie de l'école : une phrase par ligne. */
 export function modelMissingAmounts(template, currency) {
@@ -54,24 +109,62 @@ export function modelFeeTypes(template) {
 }
 
 /** Type proposé pour un frais de l'école : celui dont le nom se retrouve dans le nom du frais, sinon « Tout autre frais ». */
-export function proposedFeeTypeId(template, feeName, chosen) {
+export function proposedFeeTypeId(template, feeName, chosen, className) {
   const types = modelFeeTypes(template);
   if (chosen && types.some((type) => type.id === chosen)) return chosen;
+  // Modèle ECP : le Primaire (gratuité) n'est pas concerné ; un frais éventuel au primaire suit « Tout autre frais ».
+  if ((template.categories ?? []).length && classSection(className) === "Primaire") return DEFAULT_TYPE_ID;
   const name = modelNameKey(feeName);
   const found = (template.feeTypes ?? []).filter((type) => name.includes(modelNameKey(type.label)))
     .sort((a, b) => b.label.length - a.label.length)[0];
   return found?.id ?? DEFAULT_TYPE_ID;
 }
 
-/** Répartition d'un type, par nom de rubrique, dans la monnaie de l'école. */
-function allocationsByName(template, typeId, currency) {
+/** Répartition d'un type, par nom de rubrique, dans la monnaie de l'école.
+ * `fee` (modèle ECP) : { amountMinor, categoryId } du frais. « Selon la catégorie » devient le montant fixe de sa
+ * catégorie (rien pour une classe non concernée) ; avec « Tout ce qui reste », chaque pourcentage devient un montant fixe
+ * (arrondi vers le bas) et la rubrique « reste » reçoit exactement le frais moins tout le reste : le total tombe juste,
+ * au centime. Les anciens modèles (sans ces modes) donnent exactement la même répartition qu'avant. */
+function allocationsByName(template, typeId, currency, fee = null) {
   const names = new Map((template.rubrics ?? []).map((rubric) => [rubric.id, rubric.name]));
   const type = modelFeeTypes(template).find((item) => item.id === typeId) ?? modelFeeTypes(template).at(-1);
-  return new Map((type.allocations ?? []).filter((line) => names.has(line.rubricId) && modelValue(line, currency))
-    .map((line) => [modelNameKey(names.get(line.rubricId)), { name: names.get(line.rubricId), ...modelValue(line, currency) }]));
+  const entries = (type.allocations ?? []).filter((line) => names.has(line.rubricId) && modelValue(line, currency))
+    .map((line) => [modelNameKey(names.get(line.rubricId)), { name: names.get(line.rubricId), ...modelValue(line, currency) }]);
+  if (!fee) return new Map(entries);
+  const resolved = entries.flatMap(([key, value]) => {
+    if (value.mode !== "category") return [[key, value]];
+    const fixedMinor = fee.categoryId ? value.byCategory[fee.categoryId] : undefined;
+    return fixedMinor ? [[key, { name: value.name, mode: "fixed", fixedMinor }]] : [];
+  });
+  if (!resolved.some(([, value]) => value.mode === "rest")) return new Map(resolved);
+  const exact = resolved.map(([key, value]) => [key, value.mode === "percent" ? { name: value.name, mode: "fixed", fixedMinor: Math.floor((fee.amountMinor * value.basisPoints) / 10000) } : value])
+    .filter(([, value]) => value.mode !== "fixed" || value.fixedMinor > 0);
+  const restMinor = fee.amountMinor - sum(exact.filter(([, value]) => value.mode === "fixed").map(([, value]) => value.fixedMinor));
+  return new Map(exact.flatMap(([key, value]) => value.mode !== "rest" ? [[key, value]] : restMinor > 0 ? [[key, { name: value.name, mode: "fixed", fixedMinor: restMinor }]] : []));
+}
+/** Montants fixes demandés par le modèle pour ce frais, sans « Tout ce qui reste » (contrôle du frais trop petit). */
+function askedFixed(template, typeId, currency, fee) {
+  const names = new Map((template.rubrics ?? []).map((rubric) => [rubric.id, rubric.name]));
+  const type = modelFeeTypes(template).find((item) => item.id === typeId) ?? modelFeeTypes(template).at(-1);
+  return (type.allocations ?? []).filter((line) => names.has(line.rubricId)).flatMap((line) => {
+    const value = modelValue(line, currency);
+    const fixedMinor = value?.mode === "fixed" ? value.fixedMinor : value?.mode === "category" && fee.categoryId ? value.byCategory[fee.categoryId] : undefined;
+    return fixedMinor ? [{ name: names.get(line.rubricId), fixedMinor }] : [];
+  });
 }
 
 const subValue = (sub) => sub.mode === "fixed" ? { mode: "fixed", fixedMinor: sub.fixedMinor } : { mode: "percent", basisPoints: sub.basisPoints };
+
+/** Modèle ECP, version 3 — sous-sous-rubriques du modèle pour une sous-rubrique (null si le modèle n'en a pas) :
+ * celles de l'école gardent leur identifiant et leurs fonctions (même nom). */
+function modelChildren(model, sub, currency) {
+  if (!model?.subRubrics?.length) return null;
+  return model.subRubrics.filter((child) => modelValue(child, currency)).map((child) => {
+    const mine = (sub?.children ?? []).find((item) => modelNameKey(item.name) === modelNameKey(child.name));
+    return { ...(mine ? { id: mine.id } : {}), name: child.name, ...modelValue(child, currency), functions: mine?.functions ?? [] };
+  });
+}
+const childrenKey = (list) => JSON.stringify((list ?? []).map((child) => [modelNameKey(child.name), child.mode, child.basisPoints ?? null, child.fixedMinor ?? null]));
 
 /** Sous-rubriques d'une rubrique : celles de l'école (gardées), plus les nouvelles du modèle. */
 function planSubRubrics({ key, name, entry, modelRubric, previousRubric, choices, currency }) {
@@ -94,13 +187,18 @@ function planSubRubrics({ key, name, entry, modelRubric, previousRubric, choices
       else status = "choose";
       diffs.push({ key: choiceKey, label: `↳ ${sub.name}`, mine: subValue(sub), model: value, take });
     }
+    // Modèle ECP, version 3 : le 3e niveau vient du modèle ; sans 3e niveau dans le modèle, celui de l'école est gardé.
+    const kids = model ? modelChildren(model, sub, currency) : null;
+    if (kids && childrenKey(kids) !== childrenKey(sub.children)) { next = { ...next, children: kids }; changed = true; }
+    else if (next !== sub && sub.children?.length) next = { ...next, children: sub.children };
     final.push(next);
     rows.push({ key: modelNameKey(sub.name), name: sub.name, model: value, school: subValue(next), status });
   }
   for (const sub of wanted) {
     if (mine.some((item) => modelNameKey(item.name) === modelNameKey(sub.name))) continue;
     const value = modelValue(sub, currency);
-    final.push({ name: sub.name, ...value, functions: [] });
+    const kids = modelChildren(sub, null, currency);
+    final.push({ name: sub.name, ...value, functions: [], ...(kids?.length ? { children: kids } : {}) });
     rows.push({ key: modelNameKey(sub.name), name: sub.name, model: value, school: value, status: "new" });
     changed = true;
   }
@@ -138,15 +236,26 @@ export function buildModelPlan({ template, previous = null, catalog, fees, choic
   const byId = new Map(catalog.map((entry) => [entry.id, entry]));
   const byName = new Map(catalog.map((entry) => [modelNameKey(entry.name), entry]));
   const groups = new Map();
+  const classes = new Map();
   for (const fee of fees) {
-    const typeId = proposedFeeTypeId(template, fee.label ?? fee.name, choices.feeTypes?.[fee.id] ?? fee.typeId);
+    const typeId = proposedFeeTypeId(template, fee.label ?? fee.name, choices.feeTypes?.[fee.id] ?? fee.typeId, fee.className);
+    const category = classCategory(template, fee, choices.classCategories?.[feeClass(fee).key]);
+    const context = (template.categories ?? []).length || modelFeeTypes(template).some((type) => (type.allocations ?? []).some((line) => line.mode === "rest"))
+      ? { amountMinor: fee.amountMinor, categoryId: category.categoryId } : null;
+    if ((template.categories ?? []).length) {
+      const known = classes.get(category.key) ?? { ...category, needed: false };
+      known.needed = known.needed || usesCategory(template, typeId);
+      classes.set(category.key, known);
+    }
     const mine = (fee.rubrics ?? []).map((rubric) => ({ ...rubric, name: byId.get(rubric.id)?.name ?? rubric.name }));
     const fixed = mine.some((rubric) => rubric.mode === "fixed");
     // Deux types aux mêmes valeurs (et mêmes brouillons) partagent un seul tableau ; un montant fixe sépare les tarifs.
-    const shares = (snapshot) => snapshot ? [...allocationsByName(snapshot, typeId, currency)].map(([name, line]) => [name, valueKey(line)]).sort() : null;
-    const modelFixed = [...allocationsByName(template, typeId, currency).values()].some((line) => line.mode === "fixed");
-    const key = JSON.stringify([shares(template), shares(previous), mine.map((r) => [r.id, r.mode, r.basisPoints ?? null, r.fixedMinor ?? null]).sort(), fixed || modelFixed ? fee.amountMinor : null]);
-    if (!groups.has(key)) groups.set(key, { key, typeIds: new Set(), typeId, mine, amountMinor: fee.amountMinor, fees: [] });
+    const shares = (snapshot) => snapshot ? [...allocationsByName(snapshot, typeId, currency, context)].map(([name, line]) => [name, valueKey(line)]).sort() : null;
+    const modelFixed = [...allocationsByName(template, typeId, currency, context).values()].some((line) => line.mode === "fixed");
+    // Modèle ECP : une classe « À choisir » ou d'une autre catégorie a son propre tableau (la clé des anciens modèles ne change pas).
+    const categoryKey = context && usesCategory(template, typeId) ? [category.categoryId, category.status === "choose"] : null;
+    const key = JSON.stringify([shares(template), shares(previous), mine.map((r) => [r.id, r.mode, r.basisPoints ?? null, r.fixedMinor ?? null]).sort(), fixed || modelFixed ? fee.amountMinor : null, ...(categoryKey ? [categoryKey] : [])]);
+    if (!groups.has(key)) groups.set(key, { key, typeIds: new Set(), typeId, mine, amountMinor: fee.amountMinor, fees: [], context, choose: categoryKey?.[1] === true && usesCategory(template, typeId) });
     groups.get(key).typeIds.add(typeId);
     groups.get(key).fees.push(fee);
   }
@@ -160,8 +269,8 @@ export function buildModelPlan({ template, previous = null, catalog, fees, choic
     diffs.set(key, known);
   };
   const result = [...groups.values()].map((group) => {
-    const model = allocationsByName(template, group.typeId, currency);
-    const before = previous ? allocationsByName(previous, group.typeId, currency) : new Map();
+    const model = allocationsByName(template, group.typeId, currency, group.context);
+    const before = previous ? allocationsByName(previous, group.typeId, currency, group.context) : new Map();
     const percentOfModel = (line) => line.mode === "fixed" ? equivalent(line.fixedMinor, group.amountMinor) : line.basisPoints;
     const mine = new Map(group.mine.map((rubric) => [modelNameKey(rubric.name), rubric]));
     // Ordre du modèle, puis les rubriques que l'école garde.
@@ -200,13 +309,19 @@ export function buildModelPlan({ template, previous = null, catalog, fees, choic
     const wantedValues = [...model.values()];
     const typeLabel = modelFeeTypes(template).filter((type) => group.typeIds.has(type.id)).map((type) => type.label).join(", ");
     // Montant fixe plus grand que le frais : ce frais n'est pas préparé ; les autres le sont.
-    const skipped = over && !invalid && wantedValues.some((line) => line.mode === "fixed") && exceeds(wantedValues, group.amountMinor);
+    // Modèle ECP : montants fixes (catégorie comprise) plus grands que le frais — ligne rouge courte (choix A), jamais réduits.
+    const fixedAsked = group.context ? askedFixed(template, group.typeId, currency, group.context) : [];
+    const tooSmall = group.context && !group.choose && modelFeeTypes(template).find((type) => type.id === group.typeId)?.allocations?.some((line) => line.mode === "rest" || line.mode === "category")
+      && sum(fixedAsked.map((line) => line.fixedMinor)) > group.amountMinor;
+    const skipped = tooSmall || (over && !invalid && wantedValues.some((line) => line.mode === "fixed") && exceeds(wantedValues, group.amountMinor));
     const asked = [...wantedValues.filter((line) => line.mode === "fixed").map((line) => formatMinor(line.fixedMinor, currency)),
       ...(sum(wantedValues.filter((line) => line.mode !== "fixed").map((line) => line.basisPoints)) ? [formatPercent(sum(wantedValues.filter((line) => line.mode !== "fixed").map((line) => line.basisPoints)))] : [])].join(" et ");
-    const skippedText = skipped ? `${group.fees.map((fee) => fee.name).join(", ")} : le modèle demande ${asked}, plus que ce frais de ${formatMinor(group.amountMinor, currency)}. Ce frais n'est pas préparé ; réglez-le à la main avec « + Ajouter ».` : null;
+    const skippedText = tooSmall ? `${group.fees.map((fee) => `${fee.name} ${feeClass(fee).label}`.trim()).join(", ")} : ${shortMinor(group.amountMinor, currency)} est plus petit que ${fixedAsked.map((line) => line.name).join(" + ")} (${shortMinor(sum(fixedAsked.map((line) => line.fixedMinor)), currency)}). Corrigez le montant ou la catégorie.`
+      : skipped ? `${group.fees.map((fee) => fee.name).join(", ")} : le modèle demande ${asked}, plus que ce frais de ${formatMinor(group.amountMinor, currency)}. Ce frais n'est pas préparé ; réglez-le à la main avec « + Ajouter ».` : null;
     const error = invalid ? `Saisissez un pourcentage valide dans la case de ${invalid.name}.`
       : over && !skipped ? overMessage(rows, totalBasisPoints) : null;
-    return { key: group.key, typeId: group.typeId, typeLabel, fees: group.fees, amountMinor: group.amountMinor, rows, error, skipped, skippedText,
+    return { key: group.key, typeId: group.typeId, typeLabel, fees: group.fees, amountMinor: group.amountMinor, rows, error: group.choose ? null : error, skipped: skipped || group.choose, skippedText: group.choose ? null : skippedText,
+      ...(group.context ? { categoryId: group.context.categoryId, choose: group.choose } : {}),
       restModelBasisPoints: Math.max(0, 10000 - sum(wantedValues.map(percentOfModel))),
       restSchoolBasisPoints: restBasisPoints, totalBasisPoints: totalBasisPoints + restBasisPoints };
   });
@@ -222,8 +337,11 @@ export function buildModelPlan({ template, previous = null, catalog, fees, choic
       previousRubric: previous?.rubrics?.find((rubric) => modelNameKey(rubric.name) === key), choices, currency });
     return plan ? [plan] : [];
   });
-  return { groups: result, rubricDiffs: [...diffs.values()], subRubrics, newRubrics,
-    errors: [...new Set([...result.map((group) => group.error), ...subRubrics.map((sub) => sub.error)].filter(Boolean))] };
+  // Modèle ECP : classes et catégories (« À choisir » bloque « Créer le brouillon » ; le Primaire jamais).
+  const classList = [...classes.values()].sort((a, b) => a.label.localeCompare(b.label, "fr"));
+  const chooseErrors = classList.filter((item) => item.needed && item.status === "choose").map((item) => `Choisissez la catégorie de « ${item.label} » pour continuer.`);
+  return { groups: result, rubricDiffs: [...diffs.values()], subRubrics, newRubrics, ...((template.categories ?? []).length ? { classes: classList } : {}),
+    errors: [...new Set([...chooseErrors, ...result.map((group) => group.error), ...subRubrics.map((sub) => sub.error)].filter(Boolean))] };
 }
 
 /** Rubriques à enregistrer dans le brouillon d'un frais (les rubriques à 0 % sont retirées). */

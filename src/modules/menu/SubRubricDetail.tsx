@@ -8,7 +8,7 @@ import { BUTTON_ROW } from "./FeeAllocationSharing";
 
 /** « Répartir le Reste » (décision de l'utilisateur du 28/11/2026) : phrase à taper exactement (même texte que le serveur). */
 export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";
-type PreviewLine = { subRubricId: string; name: string; amountMinor: number };
+type PreviewLine = { subRubricId: string; name: string; amountMinor: number; children?: { childId: string; name: string; amountMinor: number }[] };
 type Preview = { restMinor: number; totalMinor: number; remainingMinor: number; lines: PreviewLine[] };
 
 /** « Reste réparti le 28/11/2026 à 10:15 par l'administrateur ». */
@@ -49,8 +49,11 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
     ["Encaissé (cumul)", money(sub.cumulativeReceivedMinor)], ["Dépensé (cumul)", money(sub.cumulativeSpentMinor)], ["Disponible", money(sub.availableMinor)],
   ];
   const exact = typed === SUB_REST_PHRASE;
-  return <AdminDrawer title={`↳ ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-justify" data-justified data-sub-rubric-detail>
-    <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>
+  // Modèle ECP, version 3 : détail d'une ligne « ↳↳ » (sous-sous-rubrique), présenté de la même façon.
+  const parent = sub.level === 3 ? row.subLines?.find((line) => line.id === sub.parentId) : undefined;
+  return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-justify" data-justified data-sub-rubric-detail>
+    {sub.level === 3 ? <p className="text-sm text-slate-600" data-child-rubric-detail>Sous-sous-rubrique de « {parent?.name ?? ""} », dans « {row.rubricName} »</p>
+      : <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>}
     <ErrorNotice error={error} />
     <dl className="grid gap-2 text-sm">{fields.map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
     {rest && redistributedAt && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</p>}
@@ -59,7 +62,9 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
     {rest && preview && <section className="grid gap-2 rounded border border-indigo-200 p-3 text-sm" aria-label="Confirmer la répartition du Reste" data-redistribute-confirm>
       <h4 className="font-semibold">Répartir le Reste de « {row.rubricName} »</h4>
       <p>Les {money(preview.restMinor)} de « Reste » seront partagés <strong>une seule fois</strong>, selon le % de chaque sous-rubrique :</p>
-      <ul className="grid gap-1">{preview.lines.map((line) => <li key={line.subRubricId} className="flex justify-between gap-2"><span>{line.name}</span><span className="whitespace-nowrap font-semibold text-emerald-700">+ {money(line.amountMinor)}</span></li>)}
+      <ul className="grid gap-1">{preview.lines.flatMap((line) => [<li key={line.subRubricId} className="flex justify-between gap-2"><span>{line.name}</span><span className="whitespace-nowrap font-semibold text-emerald-700">+ {money(line.amountMinor)}</span></li>,
+        // Modèle ECP, version 3 : part des sous-sous-rubriques, comptée DANS la sous-rubrique.
+        ...(line.children ?? []).map((child) => <li key={`${line.subRubricId}/${child.childId}`} className="flex justify-between gap-2 pl-4 text-xs text-slate-600" data-redistribute-child><span>↳↳ {child.name}</span><span className="whitespace-nowrap">dont {money(child.amountMinor)}</span></li>)])}
         <li className="flex justify-between gap-2 italic text-slate-600"><span>Reste (ce qui n'a pas de %)</span><span className="whitespace-nowrap">{money(preview.remainingMinor)} restent</span></li></ul>
       <p>Un mouvement daté sera enregistré. Les anciens mouvements ne changent pas.</p>
       <label className="grid gap-1">Tapez exactement « {SUB_REST_PHRASE} » :
