@@ -29,7 +29,7 @@ const fee = (id: string, className: string, amount: number, option = "") => ({ i
   className, classOptionKey: option ? `${className}::option::${option}` : null, typeId: className.includes("Primaire") ? "default" : "fraisscol01" });
 const screen = (fees: ReturnType<typeof fee>[]) => renderToStaticMarkup(createElement(AllocationModelScreen, { onClose: () => {}, onSaved: () => {},
   model: { schoolId: "s", schoolYearId: "y", currency: "CDF", coordinationName: "Coordination", template, copy: null, active: false, lockedCount: 0, catalog: [], fees } as unknown as SchoolAllocationModel }))
-  .replace(/[  ]/g, " ");
+  .replace(/[\u00a0\u202f]/g, " ");
 const base = [fee("f1", "Maternelle 1", 150000), fee("f2", "4ème Primaire", 10000), fee("f3", "3ème Humanité", 300000, "COMM & GESTION")];
 
 describe("écran « Utiliser le modèle » : modèle ECP", () => {

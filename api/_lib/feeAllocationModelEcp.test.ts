@@ -115,7 +115,7 @@ describe("modèle ECP : école avec maternelle, primaire et secondaire", () => {
   it("frais trop petit : ligne rouge courte, ce frais n'est pas préparé, les autres continuent ; jamais réduit", () => {
     const group = plan(fees).groups.find((item) => item.fees[0].className === "2ème Humanité")!;
     expect(group.skipped).toBe(true);
-    expect(group.skippedText?.replace(/[  ]/g, " ")).toBe("Frais scolaires 2ème Humanité — Pédagogie générale : 60 000 FC est plus petit que Fonctionnement + Frais ECC (70 000 FC). Corrigez le montant ou la catégorie.");
+    expect(group.skippedText?.replace(/[\u00a0\u202f]/g, " ")).toBe("Frais scolaires 2ème Humanité — Pédagogie générale : 60 000 FC est plus petit que Fonctionnement + Frais ECC (70 000 FC). Corrigez le montant ou la catégorie.");
     expect(plan(fees).groups.filter((item) => !item.skipped)).toHaveLength(4);
   });
   it("option inconnue : « À choisir » bloque « Créer le brouillon » ; le choix de l'école débloque", () => {

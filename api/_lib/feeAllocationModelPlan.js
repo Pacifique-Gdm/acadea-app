@@ -155,6 +155,17 @@ function askedFixed(template, typeId, currency, fee) {
 
 const subValue = (sub) => sub.mode === "fixed" ? { mode: "fixed", fixedMinor: sub.fixedMinor } : { mode: "percent", basisPoints: sub.basisPoints };
 
+/** Modèle ECP, version 3 — sous-sous-rubriques du modèle pour une sous-rubrique (null si le modèle n'en a pas) :
+ * celles de l'école gardent leur identifiant et leurs fonctions (même nom). */
+function modelChildren(model, sub, currency) {
+  if (!model?.subRubrics?.length) return null;
+  return model.subRubrics.filter((child) => modelValue(child, currency)).map((child) => {
+    const mine = (sub?.children ?? []).find((item) => modelNameKey(item.name) === modelNameKey(child.name));
+    return { ...(mine ? { id: mine.id } : {}), name: child.name, ...modelValue(child, currency), functions: mine?.functions ?? [] };
+  });
+}
+const childrenKey = (list) => JSON.stringify((list ?? []).map((child) => [modelNameKey(child.name), child.mode, child.basisPoints ?? null, child.fixedMinor ?? null]));
+
 /** Sous-rubriques d'une rubrique : celles de l'école (gardées), plus les nouvelles du modèle. */
 function planSubRubrics({ key, name, entry, modelRubric, previousRubric, choices, currency }) {
   const mine = entry?.subRubrics ?? [];
@@ -176,13 +187,18 @@ function planSubRubrics({ key, name, entry, modelRubric, previousRubric, choices
       else status = "choose";
       diffs.push({ key: choiceKey, label: `↳ ${sub.name}`, mine: subValue(sub), model: value, take });
     }
+    // Modèle ECP, version 3 : le 3e niveau vient du modèle ; sans 3e niveau dans le modèle, celui de l'école est gardé.
+    const kids = model ? modelChildren(model, sub, currency) : null;
+    if (kids && childrenKey(kids) !== childrenKey(sub.children)) { next = { ...next, children: kids }; changed = true; }
+    else if (next !== sub && sub.children?.length) next = { ...next, children: sub.children };
     final.push(next);
     rows.push({ key: modelNameKey(sub.name), name: sub.name, model: value, school: subValue(next), status });
   }
   for (const sub of wanted) {
     if (mine.some((item) => modelNameKey(item.name) === modelNameKey(sub.name))) continue;
     const value = modelValue(sub, currency);
-    final.push({ name: sub.name, ...value, functions: [] });
+    const kids = modelChildren(sub, null, currency);
+    final.push({ name: sub.name, ...value, functions: [], ...(kids?.length ? { children: kids } : {}) });
     rows.push({ key: modelNameKey(sub.name), name: sub.name, model: value, school: value, status: "new" });
     changed = true;
   }

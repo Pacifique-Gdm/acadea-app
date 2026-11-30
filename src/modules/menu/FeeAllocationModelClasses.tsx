@@ -46,6 +46,18 @@ export function ModelClassesTable({ classes, template, currency, value, disabled
   </div>;
 }
 
+/** Version 3 : part de chaque sous-sous-rubrique en pourcentage (même règle que le serveur : arrondi vers le bas ;
+ * groupe à 100 % : le centime qui reste va à la plus grosse ligne, par la plus forte moyenne). */
+function childShares(children: Array<{ id: string; name: string; mode?: string; basisPoints?: number }>, amountMinor: number) {
+  const rows = children.filter((child) => child.mode !== "fixed" && child.basisPoints).map((child) => ({ id: child.id, name: child.name, basisPoints: child.basisPoints!, amountMinor: Math.floor((amountMinor * child.basisPoints!) / 10000) }));
+  if (rows.length !== children.length || rows.reduce((n, row) => n + row.basisPoints, 0) !== 10000) return rows;
+  for (let left = amountMinor - rows.reduce((n, row) => n + row.amountMinor, 0); left > 0; left -= 1) {
+    const best = rows.reduce((top, row) => (row.basisPoints * (top.amountMinor + 1) > top.basisPoints * (row.amountMinor + 1) ? row : top), rows[0]);
+    best.amountMinor += 1;
+  }
+  return rows;
+}
+
 /** Exemple de calcul sur le plus gros frais préparé : rubriques et sous-rubriques, total juste au centime. */
 export function ModelExample({ groups, template, currency, label }: { groups: ModelGroup[]; template: ModelSnapshot; currency: "USD" | "CDF"; label: (group: ModelGroup) => string }) {
   const group = groups.filter((item) => !item.skipped && item.rows.some((row) => row.fixedMinor !== null)).sort((a, b) => b.amountMinor - a.amountMinor)[0];
@@ -60,10 +72,17 @@ export function ModelExample({ groups, template, currency, label }: { groups: Mo
       const subs = (template.rubrics ?? []).find((rubric) => rubric.name.trim().toLocaleLowerCase("fr") === row.name.trim().toLocaleLowerCase("fr"))?.subRubrics ?? [];
       return <div key={row.key}>
         <div className={`${line} font-bold text-ink`}><span className="break-words">{row.name}</span><span className="whitespace-nowrap text-right">{money(row.fixedMinor ?? 0)}</span></div>
-        {subs.filter((sub) => sub.mode !== "fixed" && sub.basisPoints).map((sub) => <div key={sub.id} className={`${line} pl-3.5 text-slate-700`}>
-          <span className="break-words">↳ {sub.name} ({(sub.basisPoints! / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %)</span>
-          <span className="whitespace-nowrap text-right">{money(Math.floor(((row.fixedMinor ?? 0) * sub.basisPoints!) / 10000))}</span>
-        </div>)}
+        {subs.filter((sub) => sub.mode !== "fixed" && sub.basisPoints).map((sub) => { const subMinor = Math.floor(((row.fixedMinor ?? 0) * sub.basisPoints!) / 10000); return <div key={sub.id}>
+          <div className={`${line} pl-3.5 text-slate-700`}>
+            <span className="break-words">↳ {sub.name} ({(sub.basisPoints! / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %)</span>
+            <span className="whitespace-nowrap text-right">{money(subMinor)}</span>
+          </div>
+          {/* Version 3 : sous-sous-rubriques, comptées DANS la sous-rubrique (elles ne s'ajoutent pas au total). */}
+          {childShares(sub.subRubrics ?? [], subMinor).map((child) => <div key={child.id} className={`${line} pl-7 text-[11px] text-slate-600`} data-model-example-child>
+            <span className="break-words">↳ {child.name} ({(child.basisPoints / 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} % de {sub.name})</span>
+            <span className="whitespace-nowrap text-right">{money(child.amountMinor)}</span>
+          </div>)}
+        </div>; })}
       </div>;
     })}
     <div className={`${line} border-t-2 border-slate-300 font-extrabold`}><span>Total</span><span className="whitespace-nowrap text-right">{money(total)}{total === group.amountMinor ? " ✓" : ""}</span></div>

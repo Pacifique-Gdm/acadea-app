@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { FeeAllocationError } from "./feeAllocationMath.js";
 import { readFeeAllocationScope, readFeeAllocationYear } from "./feeAllocationPhase1.js";
-import { SUB_REST_MOVEMENT_TYPE, SUB_REST_PHRASE, SUB_RUBRICS_PHRASE, keptSocialSubOverrides, nextSubBalances, subRestShares, subRubricAmountsKey, subRubricBalanceView, subRubricViewOptions, readKeptForecastRows, validateSubRubrics } from "./feeAllocationSubRubrics.js";
+import { SUB_REST_MOVEMENT_TYPE, SUB_REST_PHRASE, SUB_RUBRICS_PHRASE, keptSocialSubOverrides, nextSubBalances, subRestShares, subRubricAmountsKey, subRubricBalanceView, subRubricViewOptions, readKeptForecastRows, validateSubRubrics, withSavedChildren } from "./feeAllocationSubRubrics.js";
 import { allocationBalanceId, allocationStateId } from "./feeAllocationRuntime.js";
 import { forecastSignalId, readAllocationForecast } from "./feeAllocationForecast.js";
 
@@ -153,7 +153,8 @@ export async function manageFeeAllocationRubrics({ db, caller, body, now = new D
         const state = (await transaction.get(db.doc(`feeAllocationStates/${allocationStateId(schoolId, yearId, currency)}`))).data();
         if (!["ACTIVE", "PAUSED"].includes(state?.status)) fail(409, "failed-precondition", "Les sous-rubriques seront disponibles quand la répartition sera activée.");
         const saved = Array.isArray(rubric.subRubrics) ? rubric.subRubrics : [];
-        const subRubrics = validateSubRubrics(body.subRubrics);
+        // Modèle ECP, version 3 : une sous-rubrique enregistrée depuis l'écran garde ses sous-sous-rubriques.
+        const subRubrics = withSavedChildren(validateSubRubrics(body.subRubrics), body.subRubrics, saved);
         if (subRubrics.some((sub) => !saved.some((old) => old.id === sub.id) && body.subRubrics.some((input) => input?.id === sub.id))) fail(400, "invalid-argument", "Sous-rubrique inconnue pour cette rubrique.");
         if (subRubricAmountsKey(saved) !== subRubricAmountsKey(subRubrics) && body.confirmation !== SUB_RUBRICS_PHRASE) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour changer un pourcentage ou un montant.`);
         const removed = saved.filter((old) => !subRubrics.some((sub) => sub.id === old.id));
