@@ -10,7 +10,7 @@ import { buildDashboardClassRows } from "../../utils/dashboardClassStats";
 import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
-import { exportDashboardReportPdf } from "../../utils/dashboardPdf";
+import { exportDashboardReportPdf, formatDashboardPdfDate, formerStudentsNote } from "../../utils/dashboardPdf";
 import { money } from "../../utils/pdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "../../utils/currency";
@@ -531,9 +531,9 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
     [feeTypesById, studentsById, transactionDayRows],
   "dashboard.transactionChartRows");
   const sectionLabel = sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter];
-  const dateLabel = dateFilterActive ? (startDate || "D\u00e9but") + " au " + (endDate || "Fin") : "Année scolaire complète";
+  const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";
+  const transactionsDateLabel = transactionStartDate === transactionEndDate ? formatDashboardPdfDate(transactionStartDate) : `${transactionStartDate ? formatDashboardPdfDate(transactionStartDate) : "Début"} au ${transactionEndDate ? formatDashboardPdfDate(transactionEndDate) : "Fin"}`;
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
-  const formerText = formerPaid > 0 ? ` (dont anciens élèves : ${formatCurrencyMoney(formerPaid, currentCurrency)})` : "";
   const cards = [
     { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
     { label: "Nombre de classes", value: operationalClassCount, icon: BookOpen, tone: "bg-indigo-100 text-indigo-700" },
@@ -562,6 +562,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       year,
       sectionLabel,
       dateLabel,
+      transactionsDateLabel,
       recoveryRate,
       totalPayments,
       arrearsCollections,
@@ -577,6 +578,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       totalGirls,
       totalBoys,
       totalStudents,
+      activeStudents: totalActiveStudents,
       totalClasses: operationalClassCount,
       totalParents: totalUniqueParents,
       administrators: personnelCounts.school_admin,
@@ -689,11 +691,12 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
         <div className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
           <Metric label="Officiel" value={formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency)} />
           <Metric label="Réductions" value={formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency)} />
-          <Metric label="Net exigible" value={formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency) + formerText} />
-          <Metric label={"Frais de l'année encaissés"} value={formatCurrencyMoney(totalPayments, currentCurrency) + formerText} />
+          <Metric label="Net exigible" value={formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency)} />
+          <Metric label={"Frais de l'année encaissés"} value={formatCurrencyMoney(totalPayments, currentCurrency)} />
           <Metric label={"D\u00e9penses"} value={formatCurrencyMoney(totalExpenses, currentCurrency)} />
           <Metric label="Reste" value={formatCurrencyMoney(remaining, currentCurrency)} />
         </div>
+        {formerPaid > 0 && <p className="mt-2 rounded bg-slate-100 px-2 py-1 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
         {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}
         <div className="mt-5 grid gap-3">
           {feeProgressRows.map((row) => (
