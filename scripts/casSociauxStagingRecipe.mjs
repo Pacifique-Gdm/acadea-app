@@ -35,6 +35,7 @@ const space = (text) => String(text).replace(/[  \s]+/g, ' ').trim();
 const fc = (value) => space(`${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)} FC`);
 
 const s = services();
+let lastPage = null;
 try {
   if (phase === 'effacer') {
     if (!existsSync(manifestPath)) { console.log('Aucun manifeste : rien à effacer.'); }
@@ -128,6 +129,7 @@ try {
       for (const width of [320, 1440]) {
         const context = await browser.newContext({ viewport: { width, height: width === 320 ? 740 : 900 } });
         const page = await context.newPage();
+        lastPage = page; // capture d'écran en cas d'arrêt
         await page.addInitScript(() => {
           window.__pdf = [];
           new MutationObserver((records) => {
@@ -145,7 +147,7 @@ try {
         await page.getByPlaceholder('email@ecole.com').fill(m.users.find((u) => u.role === 'school_admin').email);
         await page.getByPlaceholder('Votre mot de passe').fill(password);
         await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
-        await page.getByRole('button', { name: 'Menu', exact: true }).last().waitFor({ timeout: 60000 });
+        await page.getByRole('button', { name: 'Menu', exact: true }).last().waitFor({ timeout: 120000 }); // réseau lent : 2 min
         await page.getByRole('button', { name: 'Menu', exact: true }).last().click();
         await page.getByRole('button', { name: /Cas sociaux et prises en charge/ }).click();
         await page.getByText('MATATA LUMUMU Daddy').first().waitFor({ timeout: 60000 });
@@ -260,6 +262,10 @@ try {
       }
       if (phase === 'avant') writeFileSync(beforePath, JSON.stringify({ ...before, screens }, null, 2));
       else writeFileSync(`${out}/apres.json`, JSON.stringify({ ...snapshot, screens }, null, 2));
+    } catch (error) {
+      // Capture de l'écran au moment de l'arrêt (avant de fermer le navigateur).
+      if (lastPage) await lastPage.screenshot({ path: `${out}/${phase}-arret.png`, fullPage: true }).catch(() => {});
+      throw error;
     } finally {
       await browser.close();
     }
