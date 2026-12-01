@@ -114,11 +114,11 @@ test("plus de bouton « Indiquer le responsable » ; rien n'est envoyé et les m
 test("Historique : toutes les années, filtre « Année scolaire » à cet endroit seulement", async ({ page }) => {
   await page.goto(origin);
   await page.getByRole("tab", { name: "Historique", exact: true }).click();
-  await expect(page.getByText(/LUKUSA MBUYI Ruth — create · 2025-2026/)).toBeVisible();
-  await expect(page.getByText(/MATATA LUMUMU Daddy — create · 2026-2027/)).toBeVisible();
+  await expect(page.getByText(/LUKUSA MBUYI Ruth — Prise en charge créée · 2025-2026/)).toBeVisible();
+  await expect(page.getByText(/MATATA LUMUMU Daddy — Prise en charge créée · 2026-2027/)).toBeVisible();
   await page.getByLabel("Filtres", { exact: true }).selectOption("year");
   await page.getByLabel("Année scolaire", { exact: true }).selectOption("y0");
-  await expect(page.getByText(/MATATA LUMUMU Daddy — create/)).toHaveCount(0);
+  await expect(page.getByText(/MATATA LUMUMU Daddy — Prise en charge créée/)).toHaveCount(0);
   await page.getByRole("tab", { name: "Bénéficiaires", exact: true }).click();
   await expect(page.getByText("LUKUSA MBUYI Ruth")).toHaveCount(0);
   await expect(legacyCard(page)).toBeVisible();
@@ -268,6 +268,8 @@ test("à 320 px, l'Historique avec de vrais identifiants longs ne coupe rien", a
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto(`${origin}?longid`);
   await page.getByRole("tab", { name: "Historique", exact: true }).click();
-  await expect(page.locator("article", { hasText: "support_5b8c9c1a8b866eb50ac48a9a" }).first()).toBeVisible();
+  // 01/12/2026 (accord de Pacifique, avant le changement) : le numéro technique support_… n'est plus affiché.
+  await expect(page.getByTestId("support-history-event").first()).toBeVisible();
+  await expect(page.getByText("support_5b8c9c1a8b866eb50ac48a9a")).toHaveCount(0);
   await noOverflow(page, 320);
 });

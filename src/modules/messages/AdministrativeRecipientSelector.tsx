@@ -1,7 +1,7 @@
 import { Search, X } from "lucide-react";
 import type { SchoolMessageRecipient } from "../../services/schoolMessaging";
 import {
-  administrativeRoleLabel,
+  administrativeRecipientLabel,
   filterAdministrativeRecipients,
   toggleAdministrativeRecipient,
   filterRecipientsByDirectoryKind,
@@ -79,7 +79,7 @@ export function AdministrativeRecipientSelector({
             <div className="flex min-w-0 flex-wrap gap-2 rounded bg-blue-50 p-3" aria-label={`${label}s sélectionnés`}>
               {selectedRecipients.map((recipient) => (
                 <span key={recipient.uid} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-semibold text-blue-700">
-                  <span className="min-w-0 truncate">{recipient.name} — {administrativeRoleLabel(recipient.role)}</span>
+                  <span className="min-w-0 truncate">{recipient.name} — {administrativeRecipientLabel(recipient)}</span>
                   <button type="button" onClick={() => onSelectedIdsChange(selectedIds.filter((id) => id !== recipient.uid))} className="shrink-0 rounded-full p-0.5 transition hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" aria-label={`Retirer ${recipient.name}`}>
                     <X className="h-3 w-3" />
                   </button>
@@ -91,7 +91,7 @@ export function AdministrativeRecipientSelector({
             {searchResults.map((recipient) => (
               <label key={recipient.uid} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded border border-slate-200 px-3 py-2 transition hover:bg-slate-50 focus-within:ring-2 focus-within:ring-blue-600">
                 <input type="checkbox" checked={selectedIds.includes(recipient.uid)} onChange={() => onSelectedIdsChange(toggleAdministrativeRecipient(selectedIds, recipient.uid))} />
-                <strong className="min-w-0 break-words text-sm text-slate-800">{recipient.name} — {administrativeRoleLabel(recipient.role)}</strong>
+                <strong className="min-w-0 break-words text-sm text-slate-800">{recipient.name} — {administrativeRecipientLabel(recipient)}</strong>
               </label>
             ))}
             {search.trim() && !searchResults.length && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500 sm:col-span-2">Aucun {label} trouvé.</p>}

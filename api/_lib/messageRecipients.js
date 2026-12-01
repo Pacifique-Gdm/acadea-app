@@ -190,6 +190,8 @@ export async function listAllowedMessageRecipients(db, caller, schoolYearId = ""
       uid: profile.id,
       name: String(profile.displayName ?? profile.name ?? "Utilisateur").trim() || "Utilisateur",
       role: normalizedMessagingRole(profile.role),
+      // 01/12/2026 : fonction de la Direction des études (lecture seule), pour écrire la vraie fonction à l'écran.
+      ...(profile.role === "study_director" && typeof profile.studyFunction === "string" ? { studyFunction: profile.studyFunction } : {}),
     }))
     .sort((first, second) => first.name.localeCompare(second.name, "fr"));
 }

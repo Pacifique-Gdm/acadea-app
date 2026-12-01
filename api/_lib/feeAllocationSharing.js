@@ -71,7 +71,7 @@ async function readStaffProfile(db, caller) {
 async function eligibleStaff(db, schoolId) {
   const snap = await db.collection("users").where("schoolId", "==", schoolId).where("role", "in", SHARE_ROLES).get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(active)
-    .map((u) => ({ id: u.id, name: String(u.name ?? [u.prenom, u.nom].filter(Boolean).join(" ") ?? "").slice(0, 120) || "Personnel", role: u.role }))
+    .map((u) => ({ id: u.id, name: String(u.name ?? [u.prenom, u.nom].filter(Boolean).join(" ") ?? "").slice(0, 120) || "Personnel", role: u.role, ...(u.role === "study_director" ? { studyFunction: typeof u.studyFunction === "string" ? u.studyFunction : "" } : {}) }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 

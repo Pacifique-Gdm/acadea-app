@@ -131,7 +131,7 @@ export async function reconcileSupport() {
   }
 }
 
-export async function loadSupportPersonnel(): Promise<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>> {
+export async function loadSupportPersonnel(): Promise<Array<{ id: string; name: string; role?: string; studyFunction?: string; kind?: "service"; jobTitle?: string }>> {
   const token = await getCurrentFirebaseIdToken();
   const response = await fetch(resolveApiUrl("/api/manage-financial-transaction"), {
     method: "POST",

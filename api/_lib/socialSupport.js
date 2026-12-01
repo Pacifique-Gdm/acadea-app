@@ -48,7 +48,8 @@ export async function manageSocialSupport({ db, caller, body }) {
     return { personnel: [
       ...users.docs.map((document) => ({ id: document.id, ...document.data() }))
         .filter((person) => ["school_admin", "cashier", "secretary", "teacher", "study_director", "discipline_director"].includes(person.role))
-        .map((person) => ({ id: person.id, name: person.name ?? "", role: person.role })),
+        // 01/12/2026 : la fonction de la Direction des études est renvoyée (lecture seule) pour l'afficher.
+        .map((person) => ({ id: person.id, name: person.name ?? "", role: person.role, ...(person.role === "study_director" && typeof person.studyFunction === "string" ? { studyFunction: person.studyFunction } : {}) })),
       ...profiles.docs.map((document) => ({ id: document.id, ...document.data() }))
         .filter((person) => person.kind === "service")
         .map((person) => ({ id: person.id, name: person.name ?? "", kind: "service", jobTitle: person.jobTitle ?? "" })),

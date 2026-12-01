@@ -214,7 +214,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           id: `discipline-${sanction.id}`,
           type: "discipline",
           title: "Sanction disciplinaire",
-          actorName: sanction.createdByName || "Directeur de Discipline",
+          actorName: sanction.createdByName || "Directeur de discipline",
           details:
             `Élève : ${sanction.studentName} · Classe : ${sanction.className} · Motif : ${sanction.reason} · Type : ${sanction.sanctionType} · Début : ${sanction.startDate} · Fin prévue : ${sanction.expectedEndDate} · Fin réelle : ${sanction.actualEndDate ?? "-"} · Statut : ${sanction.status === "completed" ? "Purgée" : "Sanction en cours"} · Récidive : ${sanction.recurrenceNumber} · Créée par : ${sanction.createdByName || "-"} · Clôturée par : ${sanction.completedByName ?? "-"} · Année scolaire : ${sanction.schoolYearId} · École : ${sanction.schoolId} · Identifiant : ${sanction.id}`,
           createdAt: normalizeActivityTimestamp(sanction.createdAt ?? sanction.startDate),

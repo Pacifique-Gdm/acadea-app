@@ -22,7 +22,7 @@ const ENV_FILE = resolve(process.cwd(), String(args.env ?? ".env.local"));
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 const ROLE_LABELS = { super_admin: "Super administrateur", coordination_admin: "Coordination", sub_coordination_admin: "Sous-coordination", school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier", study_director: "Directeur des études", discipline_director: "Directeur de discipline", teacher: "Enseignant", parent: "Parent" };
-const HEADER_ROLE = { super_admin: "Super administrateur", coordination_admin: "Coordinateur", sub_coordination_admin: "Sous-coordinateur", school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier", study_director: "Directeur des études", discipline_director: "Directeur de Discipline", teacher: "Enseignant", parent: "Parent" };
+const HEADER_ROLE = { super_admin: "Super administrateur", coordination_admin: "Coordinateur", sub_coordination_admin: "Sous-coordinateur", school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier", study_director: "Directeur des études", discipline_director: "Directeur de discipline", teacher: "Enseignant", parent: "Parent" };
 const STAFF = ["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher"];
 // Chemins autorisés (aller) — décisions du propriétaire du 16/11 incluses.
 const PATHS = [

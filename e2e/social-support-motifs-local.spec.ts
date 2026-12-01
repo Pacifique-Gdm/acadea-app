@@ -119,8 +119,8 @@ test("décisions déjà enregistrées : responsable calculé, aucun « Non rense
 test("Historique : une année passée prend la classe de cette année-là ; rien n'est écrit", async ({ page }) => {
   await page.goto(origin);
   await page.getByRole("tab", { name: "Historique", exact: true }).click();
-  const past = page.locator("article").filter({ hasText: /NSIMBA KIALA Merveille — create · 2025-2026/ });
-  await past.getByRole("button", { name: "Consulter les nouvelles valeurs" }).click();
+  const past = page.locator("article").filter({ hasText: /NSIMBA KIALA Merveille — Prise en charge créée · 2025-2026/ });
+  await past.getByRole("button", { name: "Voir le détail" }).click();
   await expect(page.getByText("Responsable : Section primaire", { exact: true })).toBeVisible();
   expect(await unchanged(page)).toEqual({ same: true, requests: 0 });
 });

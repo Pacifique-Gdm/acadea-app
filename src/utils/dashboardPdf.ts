@@ -236,7 +236,7 @@ export async function exportDashboardReportPdf({
         { label: "Nombre total de parents", value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
-        { label: "Directeurs de Discipline", value: formatCount(disciplineDirectors) },
+        { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
       ], { columns: 3 })),
       dashboardPdfBlock("KPI financier", dashboardPdfKpi({
         title: "KPI financier", recoveryRate, currency: yearCurrency, official, reduction, expected,
