@@ -123,15 +123,3 @@ describe("« Directeur de discipline » avec un d minuscule partout", () => {
     expect(offenders).toEqual([]);
   });
 });
-
-describe("affichage seulement : la fonction n'est ni obligatoire ni modifiable ici", () => {
-  it("création inchangée, aucune écriture de la fonction dans « Modifier »", () => {
-    const menu = readFileSync("src/modules/menu/MenuModule.tsx", "utf8");
-    expect(menu).toContain('useState<StudyFunction>("director_of_studies")');
-    expect(menu).not.toContain("À compléter : Fonction");
-    const drawer = readFileSync("src/modules/menu/PersonnelDrawerContent.tsx", "utf8");
-    expect(drawer).not.toContain("studyFunction }");
-    const server = readFileSync("api/provision-school-account.js", "utf8");
-    expect(server).not.toContain("La fonction est obligatoire");
-  });
-});

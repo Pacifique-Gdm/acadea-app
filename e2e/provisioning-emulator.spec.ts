@@ -21,7 +21,9 @@ test("créations de personnel et Parent confirmées sans doublon après perte de
       const clientRequestId = randomBytes(16).toString("hex");
       const body = { role: scenario.role, schoolId: f.school, schoolYearId: f.year,
         name: `Compte fictif ${scenario.role}`, email: `${f.tag}-${scenario.role}-created@example.invalid`,
-        password: `LocalOnly-${randomBytes(16).toString("hex")}`, phone: "0991234567", clientRequestId };
+        password: `LocalOnly-${randomBytes(16).toString("hex")}`, phone: "0991234567", clientRequestId,
+        // 01/12/2026 (accord de Pacifique) : fonction obligatoire à la création pour la Direction des études.
+        ...(scenario.role === "study_director" ? { studyFunction: "director_of_studies" } : {}) };
       const token = await f.token(scenario.caller);
       const created = await invoke(handler, token, body);
       expect(created.status, `${scenario.role}: ${String(created.payload.code ?? created.payload.error ?? "unknown")}`).toBe(200);

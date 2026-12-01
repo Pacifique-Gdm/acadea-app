@@ -133,7 +133,9 @@ export function MenuModule({
   const [schoolUserSections, setSchoolUserSections] = useState<SchoolSection[]>([]);
   // Lots 10 et 11 : la section est obligatoire pour un conseiller (décision de l'utilisateur).
   const advisorNeedsSection = (schoolUserRole === "pedagogical_advisor" || schoolUserRole === "orientation_advisor") && schoolUserSections.length === 0;
-  const [schoolUserStudyFunction, setSchoolUserStudyFunction] = useState<StudyFunction>("director_of_studies");
+  const [schoolUserStudyFunction, setSchoolUserStudyFunction] = useState<StudyFunction | "">("");
+  // 01/12/2026 (maquette validée par Pacifique) : fonction obligatoire à la création seulement ; aucun droit ne change.
+  const studyFunctionMissing = schoolUserRole === "study_director" && !schoolUserStudyFunction;
   const [cashierName, setCashierName] = useState("");
   const [cashierPhone, setCashierPhone] = useState("");
   const [cashierEmail, setCashierEmail] = useState("");
@@ -538,6 +540,7 @@ export function MenuModule({
 
   async function saveSchoolUser() {
     if (advisorNeedsSection) { setCashierError("La section est obligatoire pour un conseiller."); return; }
+    if (studyFunctionMissing) { setCashierError("La fonction est obligatoire pour la Direction des études."); return; }
     if (schoolUserSubmitting) return;
     setCashierError("");
     setCashierSuccess("");
@@ -586,7 +589,7 @@ export function MenuModule({
     setShowCashierPassword(false);
     setSchoolUserRole("cashier");
     setSchoolUserSections([]);
-    setSchoolUserStudyFunction("director_of_studies");
+    setSchoolUserStudyFunction("");
     setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Il peut maintenant se connecter avec son email et son mot de passe.`);
     window.setTimeout(() => setCreatePersonnelOpen(false), 2000);
   }
@@ -1140,8 +1143,9 @@ export function MenuModule({
             </select>
           </label>
           {schoolUserRole === "study_director" && <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
-            Fonction
-            <select value={schoolUserStudyFunction} onChange={(event) => setSchoolUserStudyFunction(event.target.value as StudyFunction)} className="input">
+            Fonction *
+            <select aria-label="Fonction" value={schoolUserStudyFunction} onChange={(event) => setSchoolUserStudyFunction(event.target.value as StudyFunction | "")} className="input">
+              <option value="">Choisir la fonction</option>
               {Object.entries(STUDY_FUNCTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>}
@@ -1160,7 +1164,8 @@ export function MenuModule({
             onToggle={() => setShowCashierPassword(!showCashierPassword)}
           />
           {advisorNeedsSection && <p className="text-sm text-amber-800">La section est obligatoire pour un conseiller.</p>}
-          <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || !cashierName.trim() || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
+          {studyFunctionMissing && <p className="text-sm text-amber-800" data-testid="study-function-missing">À compléter : Fonction</p>}
+          <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || !cashierName.trim() || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
             <UserRound className="h-4 w-4" /> {schoolUserSubmitting ? "Création..." : "Créer le personnel"}
           </button>
           </>}
