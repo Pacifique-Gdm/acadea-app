@@ -5,7 +5,7 @@ import { operationalSchoolClasses } from "./schoolSubclasses";
 import { getApplicableFeeTypes } from "../utils/stats";
 import { supportBalance } from "../../api/_lib/socialSupportMath.js";
 import { loadTeacherGrading, loadTeacherGradingRoster } from "../modules/teacher/teacherGradingService";
-import { loadDisciplineYearData } from "./firestoreData";
+import { loadDisciplineOfflineData } from "./firestoreData";
 import { readOfflineContext, saveOfflineContext, type OfflineScope } from "./offlineQueue";
 
 /** Lot 26c : `netByFee` = montant net (après réduction ou prise en charge) des frais concernés, pour le Caissier hors connexion. */
@@ -54,7 +54,8 @@ export async function prepareOfflineContext(user: AppUser, school: School, year:
             score: row.score, version: (row as unknown as { documentVersion: string }).documentVersion })) });
     }
   } else if (user.role === "discipline_director") {
-    const loaded = await loadDisciplineYearData(user, year.id);
+    // Lot lectures 2 : élèves et présences récentes seulement (plus les parents, messages, notifications, sanctions, valves).
+    const loaded = await loadDisciplineOfflineData(user, year.id);
     if (!loaded) return;
     context.students = loaded.students.filter((row) => row.schoolId === school.id && row.schoolYearId === year.id).map(asStudent);
     context.existingAttendanceIds = loaded.attendance.map((row) => row.id);

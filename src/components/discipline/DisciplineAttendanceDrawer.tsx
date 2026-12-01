@@ -40,6 +40,8 @@ type DisciplineAttendanceDrawerProps = {
   school: School;
   year: SchoolYear;
   onSaveManualAttendance: (input: ManualAttendanceInput[]) => Promise<ManualAttendanceSaveResult>;
+  /** Lot lectures 2 : lit (si besoin) les présences d'une semaine plus ancienne que la fenêtre chargée au départ. */
+  onShowWeek?: (dateKeys: string[]) => Promise<AttendanceRecord[]>;
 };
 
 const manualReasons = ["panne du terminal", "coupure d'électricité", "doigt blessé", "empreinte non reconnue", "élève non enrôlé", "autre"];
@@ -188,7 +190,7 @@ const noClassRecords: SchoolClassRecord[] = [];
 /** Lot « Présence rapide » : redessiné seulement si ses données changent (pas à chaque changement d'onglet). */
 export const DisciplineAttendanceDrawer = memo(DisciplineAttendanceView);
 
-function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance }: DisciplineAttendanceDrawerProps) {
+function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek }: DisciplineAttendanceDrawerProps) {
   const [weekStart, setWeekStart] = useState(() => formatDateKey(startOfWeek(new Date())));
   const [selectedSection, setSelectedSection] = useState<AttendanceSectionFilter>("all");
   const [selectedClass, setSelectedClass] = useState("");
@@ -227,6 +229,12 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     });
   }, [activeSchoolDays, weekStart]);
   const weekDateKeys = useMemo(() => weekDates.map(formatDateKey), [weekDates]);
+  // Lot lectures 2 : la semaine affichée est demandée ; rien n'est lu si elle est dans la fenêtre déjà chargée.
+  const shownWeekKeys = useMemo(() => Array.from({ length: 6 }, (_, index) => formatDateKey(addDays(parseLocalDate(weekStart), index))), [weekStart]);
+  useEffect(() => {
+    if (!onShowWeek) return;
+    onShowWeek(shownWeekKeys).catch((loadError) => setError(userFacingError(loadError, "Impossible de charger les présences de cette semaine.")));
+  }, [attendance, onShowWeek, shownWeekKeys]);
 
   const sectionChoices = useMemo(() => configuredSchoolSections(school), [school]);
 
@@ -405,6 +413,12 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   }
 
   async function exportAttendancePdf() {
+    // Lot lectures 2 : une semaine ancienne encore en cours de lecture est attendue, pour un PDF complet.
+    let weekRecords: AttendanceRecord[] = [];
+    try { weekRecords = onShowWeek ? await onShowWeek(shownWeekKeys) : []; }
+    catch (loadError) { setError(userFacingError(loadError, "Impossible de charger les présences de cette semaine.")); return; }
+    const recordsForPdf = new Map(attendanceByStudentDate);
+    weekRecords.forEach((record) => { if (!recordsForPdf.has(`${record.studentId}__${record.attendanceDate}`)) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, record); });
     const sections = groupedStudents.map((group, index) =>
       pdfSection(
         `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""}`,
@@ -421,7 +435,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               ...weekDateKeys.map((dateKey, dayIndex) => ({
                 header: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
                 render: (student: Student) => {
-                  const record = attendanceByStudentDate.get(`${student.id}__${dateKey}`);
+                  const record = recordsForPdf.get(`${student.id}__${dateKey}`);
                   return record ? statusLabels[record.status] : "—";
                 },
               })),
