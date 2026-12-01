@@ -18,7 +18,7 @@ describe("identite des expediteurs administratifs", () => {
     ["school_admin", "Administrateur"],
     ["cashier", "Caissier"],
     ["secretary", "Secrétaire"],
-    ["discipline_director", "Directeur de Discipline"],
+    ["discipline_director", "Directeur de discipline"],
   ] as const)("affiche le nom et la fonction pour %s", (senderRole, expectedRole) => {
     expect(formatAdministrativeSender({ ...baseMessage, senderName: "Marie Kabeya", senderRole })).toBe(`Marie Kabeya — ${expectedRole}`);
   });

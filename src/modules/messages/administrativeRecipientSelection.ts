@@ -63,7 +63,7 @@ function normalizeSearch(value: string) {
 export function filterAdministrativeRecipients(recipients: SchoolMessageRecipient[], search: string) {
   const normalizedSearch = normalizeSearch(search);
   if (!normalizedSearch) return [];
-  return recipients.filter((recipient) => normalizeSearch(`${recipient.name} ${administrativeRecipientLabel(recipient)}`).includes(normalizedSearch));
+  return recipients.filter((recipient) => normalizeSearch(`${recipient.name} ${administrativeRecipientLabel(recipient)} ${administrativeRoleLabel(recipient.role)}`).includes(normalizedSearch));
 }
 
 export function toggleAdministrativeRecipient(ids: string[], uid: string) {

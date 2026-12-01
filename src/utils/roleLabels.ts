@@ -1,6 +1,6 @@
 // 01/12/2026 (maquette validée par Pacifique) : un seul endroit pour écrire en français le rôle d'une personne.
 // - Direction des études : sa vraie fonction (Directrice maternelle, Directeur primaire, Préfet d'études,
-//   Directeur des études), ou « Fonction à compléter » si elle n'est pas enregistrée.
+//   Directeur des études) ; sans fonction enregistrée, « Directeur des études » comme avant.
 // - « Directeur de discipline » avec un d minuscule, comme les autres rôles.
 // Affichage seulement : aucun droit ne dépend de ces textes.
 import { studyFunctionLabel } from "./studyFunction";

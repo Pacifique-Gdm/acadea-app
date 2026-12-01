@@ -151,7 +151,7 @@ async function requestPersonnelAction(input: { action: PersonnelAction; schoolId
   return payload;
 }
 
-export function updatePersonnel(input: { schoolId: string; personnelId: string; name: string; phone: string; email: string; section?: SchoolSection | null; sectionIds?: SchoolSection[]; profile?: Partial<PersonnelProfile>; studyFunction?: string }) {
+export function updatePersonnel(input: { schoolId: string; personnelId: string; name: string; phone: string; email: string; section?: SchoolSection | null; sectionIds?: SchoolSection[]; profile?: Partial<PersonnelProfile> }) {
   return requestPersonnelAction({ action: "update-personnel", ...input });
 }
 
