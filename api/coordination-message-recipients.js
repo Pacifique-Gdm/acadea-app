@@ -20,27 +20,42 @@ async function loadRecipients(req, res, db, caller) {
   await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.message.recipients", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
   const selectedSchoolId = String(req.query?.schoolId ?? "").trim();
   if (selectedSchoolId && !schoolIds.includes(selectedSchoolId)) throw coordinationHttpError(403, "school-outside-coordination", "École hors Coordination.");
-  const recipients = await scopedRecipients(db, selectedSchoolId ? [selectedSchoolId] : schoolIds);
+  const group = recipientGroup(req.query?.group);
+  const recipients = await scopedRecipients(db, selectedSchoolId ? [selectedSchoolId] : schoolIds, group);
   return sendJson(res, 200, { recipients });
 }
 
+/*
+ * Lot lectures 2 : la liste lisait TOUS les comptes des écoles, parents compris (≈ 4 000 pour 20 écoles), même quand
+ * le groupe « Parents » n'était pas choisi. L'écran demande maintenant le personnel d'abord (« staff »), et les
+ * parents (« parents ») seulement quand ce groupe est choisi. Sans précision (anciennes versions de l'application,
+ * script de contrôle), la réponse reste la liste complète, comme avant.
+ */
+const STAFF_QUERY_ROLES = [...ALLOWED_ROLES].filter((role) => role !== "parent").concat("admin");
+function recipientGroup(value) { return value === "staff" || value === "parents" ? value : "all"; }
+function groupRoleFilters(group) { return group === "parents" ? ["parent"] : group === "staff" ? STAFF_QUERY_ROLES : [null]; }
+
 /** Destinataires actifs autorisés des écoles de la portée (mêmes règles que la liste affichée). */
-async function scopedRecipients(db, scope) {
+async function scopedRecipients(db, scope, group = "all") {
   const recipients = [];
   for (const batch of chunks(scope, 30)) {
-    let cursor;
-    do {
-      let usersQuery = db.collection("users").where("schoolId", "in", batch).limit(500);
-      if (cursor) usersQuery = usersQuery.startAfter(cursor);
-      const snapshot = await usersQuery.get();
-      snapshot.docs.forEach((item) => {
-        const profile = item.data();
-        const role = profile.role === "admin" ? "school_admin" : profile.role;
-        if (ALLOWED_ROLES.has(role) && profile.active !== false && profile.status !== "inactive") recipients.push({ uid: item.id, name: String(profile.name ?? profile.displayName ?? "Utilisateur"), role, schoolId: profile.schoolId });
-      });
-      cursor = snapshot.docs.at(-1);
-      if (snapshot.docs.length < 500) break;
-    } while (cursor);
+    for (const roleFilter of groupRoleFilters(group)) {
+      let cursor;
+      do {
+        let usersQuery = db.collection("users").where("schoolId", "in", batch);
+        if (roleFilter) usersQuery = usersQuery.where("role", "==", roleFilter);
+        usersQuery = usersQuery.limit(500);
+        if (cursor) usersQuery = usersQuery.startAfter(cursor);
+        const snapshot = await usersQuery.get();
+        snapshot.docs.forEach((item) => {
+          const profile = item.data();
+          const role = profile.role === "admin" ? "school_admin" : profile.role;
+          if (ALLOWED_ROLES.has(role) && profile.active !== false && profile.status !== "inactive") recipients.push({ uid: item.id, name: String(profile.name ?? profile.displayName ?? "Utilisateur"), role, schoolId: profile.schoolId });
+        });
+        cursor = snapshot.docs.at(-1);
+        if (snapshot.docs.length < 500) break;
+      } while (cursor);
+    }
   }
   recipients.sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return recipients;
@@ -67,7 +82,7 @@ export async function sendMessage(req, res, db, caller) {
   let recipients;
   if (audience) {
     // « Tous les … » : la liste est calculée par le serveur (droits et séparation entre écoles), sans doublon.
-    const listed = (await scopedRecipients(db, selectedSchoolId ? [selectedSchoolId] : schoolIds)).filter((item) => item.role === audience.role);
+    const listed = (await scopedRecipients(db, selectedSchoolId ? [selectedSchoolId] : schoolIds, audience.role === "parent" ? "parents" : "staff")).filter((item) => item.role === audience.role);
     if (!listed.length) throw coordinationHttpError(400, "invalid-recipient", "Aucun destinataire dans cette catégorie.");
     if (listed.length > AUDIENCE_MAX_RECIPIENTS) throw coordinationHttpError(400, "too-many-recipients", `Envoi limité à ${AUDIENCE_MAX_RECIPIENTS} destinataires.`);
     const snapshots = [];
