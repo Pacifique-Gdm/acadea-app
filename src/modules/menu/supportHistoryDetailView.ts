@@ -36,7 +36,7 @@ const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
  * ou le statut enregistré comptent : plus d'erreur.
  */
 export function supportStatusLabel(
-  decision: Partial<Pick<SupportDecision, "status" | "schoolYearId" | "validUntil">>,
+  decision: { status?: unknown; schoolYearId?: unknown; validUntil?: unknown },
   years: Pick<SchoolYear, "id" | "status">[],
   now = Date.now(),
 ) {
@@ -54,7 +54,7 @@ export function supportHistoryDetailView(snapshot: unknown, ctx: SupportDetailCt
   const currency = currencyOf(d.currency) ?? currencyOf(ctx.fallbackCurrency);
   const lines = isRecord(d.lines) ? Object.entries(d.lines) : [];
   const fees = lines.map(([id, raw]) => {
-    const line = isRecord(raw) ? raw : {};
+    const line: Record<string, unknown> = isRecord(raw) ? raw : {};
     const name = ctx.feeTypes.find((fee) => fee.id === id)?.name || text(line.feeName) || "Frais historique";
     const minor = line.reductionMinor;
     const amount = typeof minor === "number" && Number.isFinite(minor)
