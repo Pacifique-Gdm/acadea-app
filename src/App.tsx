@@ -54,7 +54,8 @@ import { useRealtimeSchoolSettings } from "./hooks/useRealtimeSchoolSettings";
 import { useRealtimeSchoolUsers } from "./hooks/useRealtimeSchoolUsers";
 import { markNotificationsReadTargeted } from "./services/notificationsPagination";
 import { restorePaymentPushNotifications, stopPaymentPushForegroundListener } from "./services/pushNotifications";
-import { canUseFirestoreData, loadDisciplineYearData, loadFirestoreBootstrapData, loadFirestoreData, loadFirestoreYearData, loadParentPortalData, loadPlatformSettings, persistFirestorePatch, realtimeManagedCollections, SchoolSuspendedError, startSchoolRefresh, type SecondarySchoolSection } from "./services/firestoreData";
+import { canUseFirestoreData, loadDisciplineYearData, loadFirestoreBootstrapData, loadFirestoreData, loadFirestoreYearData, loadParentPortalData, loadPlatformSettings, persistFirestorePatch, realtimeConfirmationTimeoutError, realtimeManagedCollections, SchoolSuspendedError, startSchoolRefresh, type SecondarySchoolSection } from "./services/firestoreData";
+import { createRealtimeOpeningWait, type RealtimeOpeningWait } from "./services/realtimeOpeningWait";
 import { loadSuperAdminInitialData } from "./services/superAdminData";
 import { loadPlatformStats, type PlatformStats } from "./services/platformStats";
 import { isSessionAuditAction } from "./utils/audit";
@@ -257,14 +258,38 @@ export default function App() {
   const schoolRefreshRef = useRef<ReturnType<typeof startSchoolRefresh> | null>(null);
   const realtimeReadRevisions = useRef<Partial<Record<keyof AppData, number>>>({});
   const [financialRefreshing, setFinancialRefreshing] = useState(true);
-  const startScopedSchoolRefresh = useCallback((refreshUser: AppUser, yearId: string) => {
+  // Lot lectures 3, étape 4 : attente des réponses confirmées des écoutes à l'ouverture.
+  const openingWaitRef = useRef<RealtimeOpeningWait | null>(null);
+  /** `fromListeners` (ouverture et changement d'année) : les données financières viennent des
+   * écoutes seulement, sans lecture directe en double. La flèche de l'en-tête relit tout, comme avant. */
+  const startScopedSchoolRefresh = useCallback((refreshUser: AppUser, yearId: string, fromListeners = false) => {
     schoolRefreshRef.current?.stop();
+    openingWaitRef.current?.stop();
     const requestVersion = yearRequestVersion.current;
     const version = ++secondaryRefreshVersion.current;
     const revisionsAtStart = { ...realtimeReadRevisions.current };
     refreshInFlightRef.current = true;
     setIsRefreshing(true);
     setFinancialRefreshing(true);
+    if (fromListeners) {
+      const current = () => requestVersion === yearRequestVersion.current && version === secondaryRefreshVersion.current;
+      openingWaitRef.current = createRealtimeOpeningWait({
+        schoolYearId: yearId,
+        onConfirmed: () => {
+          if (!current()) return;
+          setFinancialRefreshing(false);
+          setRefreshError("");
+          setDataRefreshToken(value => value + 1);
+        },
+        onTimeout: (missing, durationMs) => {
+          if (!current()) return;
+          const error = realtimeConfirmationTimeoutError(missing, durationMs);
+          logRefreshError({ module: "financial", error });
+          setFinancialRefreshing(false);
+          setRefreshError(`Données scolaires et financières non confirmées. ${refreshErrorMessage(error)}`);
+        },
+      });
+    }
     const task = startSchoolRefresh(refreshUser, yearId, ({ section, data: next, error, durationMs }) => {
       if (requestVersion !== yearRequestVersion.current || version !== secondaryRefreshVersion.current) return;
       if (error) logRefreshError({ module: section, error });
@@ -284,7 +309,7 @@ export default function App() {
         }
         return merged;
       });
-    });
+    }, { realtimeCovered: fromListeners });
     schoolRefreshRef.current = task;
     void task.done.then(() => {
       if (version !== secondaryRefreshVersion.current) return;
@@ -293,7 +318,7 @@ export default function App() {
     });
     return task.done;
   }, [applySecondaryRefreshResult]);
-  useEffect(() => () => schoolRefreshRef.current?.stop(), []);
+  useEffect(() => () => { schoolRefreshRef.current?.stop(); openingWaitRef.current?.stop(); }, []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [pendingPushMessageId, setPendingPushMessageId] = useState(() => {
     if (typeof window === "undefined") return "";
@@ -344,6 +369,7 @@ export default function App() {
   const applyRealtimeFeeTypes = useCallback((fees: AppData["feeTypes"]) => {
     realtimeReadRevisions.current.feeTypes = (realtimeReadRevisions.current.feeTypes ?? 0) + 1;
     if (!user?.schoolId || !selectedYearId) return;
+    openingWaitRef.current?.note("feeTypes", selectedYearId);
     setData((current) => ({
       ...current,
       feeTypes: reconcileRealtimeFeeTypes(current.feeTypes, fees, user.schoolId ?? "", selectedYearId),
@@ -359,6 +385,7 @@ export default function App() {
   const applyRealtimePayments = useCallback((payments: AppData["payments"]) => {
     realtimeReadRevisions.current.payments = (realtimeReadRevisions.current.payments ?? 0) + 1;
     if (!user?.schoolId || !selectedYearId) return;
+    openingWaitRef.current?.note("payments", selectedYearId);
     const schoolId = user.schoolId;
     setData((current) => ({
       ...current,
@@ -368,6 +395,7 @@ export default function App() {
   const applyRealtimeExpenses = useCallback((expenses: AppData["expenses"]) => {
     realtimeReadRevisions.current.expenses = (realtimeReadRevisions.current.expenses ?? 0) + 1;
     if (!user?.schoolId || !selectedYearId) return;
+    openingWaitRef.current?.note("expenses", selectedYearId);
     const schoolId = user.schoolId;
     setData((current) => ({
       ...current,
@@ -377,6 +405,7 @@ export default function App() {
   const applyRealtimeCashInflows = useCallback((cashInflows: NonNullable<AppData["cashInflows"]>) => {
     realtimeReadRevisions.current.cashInflows = (realtimeReadRevisions.current.cashInflows ?? 0) + 1;
     if (!user?.schoolId || !selectedYearId) return;
+    openingWaitRef.current?.note("cashInflows", selectedYearId);
     const schoolId = user.schoolId;
     setData((current) => ({
       ...current,
@@ -393,9 +422,12 @@ export default function App() {
     onError: handleFinancialRealtimeError,
   });
   const applyRealtimeSchoolRecords = useCallback((next: Partial<Pick<AppData, "students" | "parents" | "disciplineSanctions">>) => {
-    for (const key of Object.keys(next) as Array<keyof typeof next>) realtimeReadRevisions.current[key] = (realtimeReadRevisions.current[key] ?? 0) + 1;
+    for (const key of Object.keys(next) as Array<keyof typeof next>) {
+      realtimeReadRevisions.current[key] = (realtimeReadRevisions.current[key] ?? 0) + 1;
+      if (selectedYearId) openingWaitRef.current?.note(key, selectedYearId);
+    }
     setData((current) => ({ ...current, ...next }));
-  }, []);
+  }, [selectedYearId]);
   const handleSchoolRecordsRealtimeError = useCallback((source: "students" | "parents" | "disciplineSanctions", error: Error) => {
     logRefreshError({ module: source, error });
     if (source !== "disciplineSanctions" && (user?.role === "school_admin" || user?.role === "cashier")) setRefreshError(refreshErrorMessage(error));
@@ -752,7 +784,7 @@ export default function App() {
         measureAuthStep("auth:redirect-to-shell", "auth:redirect-complete", "auth:school-loaded");
 
         if (bootstrapUser.role === "school_admin" || bootstrapUser.role === "cashier") {
-          if (nextYearId) await startScopedSchoolRefresh(bootstrapUser, nextYearId);
+          if (nextYearId) await startScopedSchoolRefresh(bootstrapUser, nextYearId, true);
           return;
         }
 
@@ -858,7 +890,7 @@ export default function App() {
     });
     if (user && canUseFirestoreData()) {
       if (user.role === "school_admin" || user.role === "cashier") {
-        void startScopedSchoolRefresh(user, yearId);
+        void startScopedSchoolRefresh(user, yearId, true);
         return;
       }
       setDataLoading(true);

@@ -142,6 +142,11 @@ function describeFirestoreError(collectionName: string, error: unknown) {
   return new FirestoreDataError(collectionName, error);
 }
 
+/** Lot lectures 3, étape 4 : même erreur qu'avant quand une écoute n'a pas répondu en 15 s. */
+export function realtimeConfirmationTimeoutError(names: string[], durationMs: number) {
+  return describeFirestoreError(names.join(",") || "financial", { code: "client-timeout", durationMs, message: "Confirmation serveur en attente." });
+}
+
 export function getYearRefreshScope(role: AppUser["role"]) {
   return role === "secretary" ? "secretary" : "school";
 }
@@ -171,7 +176,8 @@ export type SchoolRefreshResult = {
  * No retries or writes here. stop() invalidates callbacks on logout/year change.
  * Each group settles independently so messages cannot hold financial PDFs hostage.
  */
-export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: (result: SchoolRefreshResult) => void) {
+export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: (result: SchoolRefreshResult) => void,
+  options: { realtimeCovered?: boolean } = {}) {
   if (!canUseFirestoreData() || !user.schoolId || !schoolYearId || !["school_admin", "cashier"].includes(user.role)) {
     throw new Error("Périmètre d’actualisation scolaire indisponible.");
   }
@@ -210,7 +216,9 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
     }).finally(() => { globalThis.clearTimeout(timer); settle(); });
     return done;
   };
-  const groups = [group("financial", [
+  // Lot lectures 3, étape 4 : « realtimeCovered » = les écoutes ouvertes lisent déjà les finances,
+  // les élèves, les parents et les valves ; on ne les lit plus une deuxième fois ici.
+  const groups: Promise<void>[] = options.realtimeCovered ? [] : [group("financial", [
     ...(["students", "feeTypes", "payments", "expenses", "cashInflows"] as const).map(key => ({ key, name: key, filters: annual })),
     { key: "parents", name: "parents", filters: school },
     { key: "payments", name: "payments", filters: [...school, ["collectionSchoolYearId", schoolYearId]] },
@@ -230,7 +238,7 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
   }, error => {
     if (active) report({ section: "messages", error, durationMs: Date.now() - started });
   }).finally(() => { globalThis.clearTimeout(messagesTimer); settleMessages(); });
-  groups.push(group("valves", [{ key: "valves", name: "valves", filters: annual }]));
+  if (!options.realtimeCovered) groups.push(group("valves", [{ key: "valves", name: "valves", filters: annual }]));
   groups.push(group("auditLogs", [{ key: "auditLogs", name: "auditLogs", filters: user.role === "cashier" ? [...school, ["actorId", user.id]] : school }]));
   if (user.role === "school_admin") groups.push(group("attendance", [
     { key: "attendance", name: "attendance", filters: annual },
