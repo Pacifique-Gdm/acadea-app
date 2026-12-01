@@ -6,7 +6,7 @@ import type { AppUser } from "../types";
 type SnapshotHandler = (snapshot: { exists: () => boolean; data: () => Record<string, unknown> | undefined }) => void;
 const firestoreMocks = vi.hoisted(() => ({
   deleteDoc: vi.fn(),
-  doc: vi.fn((..._path: unknown[]) => ({ path: "token-document" })),
+  doc: vi.fn(() => ({ path: "token-document" })),
   getDoc: vi.fn(),
   setDoc: vi.fn(),
   onSnapshot: vi.fn(),
