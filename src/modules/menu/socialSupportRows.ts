@@ -4,6 +4,7 @@ import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { escapePdfHtml } from "../../utils/pdf";
 import { formatCurrencyMoney } from "../../utils/currency";
 import type { SupportDecision } from "../../services/socialSupport";
+import { getClassSection, normalizeAnnualClassName } from "../../utils/studentYearTransition.js";
 
 // 30/11/2026 : libellés demandés par l'utilisateur. Les valeurs enregistrées ne changent pas.
 export const supportReasons: Record<string, string> = {
@@ -35,8 +36,37 @@ export function supportNatureLabel(decision: Pick<SupportDecision, "nature" | "l
   return values.length === 1 && Number.isFinite(values[0]) ? `${label} (${values[0]} %)` : label;
 }
 
-export function supportResponsibleName(decision: Pick<SupportDecision, "responsibleName">) {
-  return typeof decision.responsibleName === "string" ? decision.responsibleName.trim() : "";
+/** Membre du personnel tel que l'écran le connaît : nom et fonction déjà écrite en mots. */
+export type SupportPerson = { id: string; name: string; fonction: string };
+
+/**
+ * 01/12/2026 (décision de Pacifique) : section de l'enfant, lue dans la classe enregistrée dans la décision
+ * (pour une année passée : la classe de cette année-là). Rien n'est enregistré.
+ */
+export function supportSectionLabel(className: unknown) {
+  const text = normalizeAnnualClassName(className);
+  if (!text) return "Section non déterminée";
+  if (/\bmaternelle\b/.test(text)) return "Section maternelle";
+  if (/\bcteb\b/.test(text) || /^[78] ?(e|eme)\b/.test(text)) return "Section secondaire - CTEB";
+  if (/\bprimaire\b/.test(text)) return "Section primaire";
+  if (getClassSection(String(className) as Parameters<typeof getClassSection>[0]) === "Secondaire") return "Section secondaire - Humanité";
+  return "Section non déterminée";
+}
+
+/**
+ * 01/12/2026 (décision de Pacifique) : le responsable n'est plus écrit par personne, il est calculé à l'affichage.
+ * « Personnel de l'école » : le membre du personnel choisi ; tous les autres motifs : la section de l'enfant.
+ * Un responsable écrit à la main avant (responsibleName) reste enregistré mais n'est plus affiché.
+ * personnel = null : liste du personnel non disponible pour ce compte (ex. Coordination).
+ */
+export function supportResponsibleLabel(decision: Pick<SupportDecision, "reason" | "personnelId" | "className">, personnel: SupportPerson[] | null) {
+  if (decision.reason !== "personnel") return supportSectionLabel(decision.className);
+  if (!personnel) return "Personnel de l’école";
+  const person = personnel.find((item) => item.id === decision.personnelId);
+  const name = person?.name?.trim() ?? "";
+  if (!name) return "Personnel de l’école (membre introuvable)";
+  const fonction = person?.fonction?.trim() ?? "";
+  return `Personnel de l’école : enfant de ${name}${fonction ? `, ${fonction}` : ""}`;
 }
 
 export type SupportFeeRow = {
@@ -83,35 +113,46 @@ export function supportFeeRows(
   });
 }
 
-const nowrap = (text: string) => `<span class="support-amount" style="white-space:nowrap;overflow-wrap:normal;word-break:keep-all">${escapePdfHtml(text)}</span>`;
+/**
+ * Un mot et son montant dans le même bloc insécable (« Officiel 200,00 $ ») : le moteur du PDF perdait l'espace
+ * placée entre un mot et le bloc de son montant (« officiel$200,00 », vu le 01/12). L'écart visible entre deux blocs
+ * est une marge ; l'espace laissée entre deux blocs sert seulement à permettre le passage à la ligne (sans elle, la
+ * colonne ne se coupait jamais et écrasait les autres colonnes).
+ */
+const pair = (label: string, text: string) =>
+  `<span class="support-amount" style="display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;margin-right:12px">${escapePdfHtml(`${label} ${text}`)}</span>`;
 
-/** Texte d'une ligne du PDF : chaque montant dans un bloc qui ne se coupe jamais. */
+/** Texte d'un frais dans le PDF : son nom sur une ligne, puis Officiel · Réduction · Encaissé · Solde. */
 export function supportFeeRowPdfHtml(row: SupportFeeRow, currency: SupportDecision["currency"]) {
   const fmt = (n: number | null) => (n === null ? "—" : formatCurrencyMoney(n, currency));
-  return `${escapePdfHtml(row.name)} : officiel ${nowrap(fmt(row.official))} · réduction ${nowrap(fmt(row.reduction))} · encaissé ${nowrap(fmt(row.paid))} · solde ${nowrap(fmt(row.remaining))}`;
+  const pairs = [pair("Officiel", fmt(row.official)), pair("Réduction", fmt(row.reduction)), pair("Encaissé", fmt(row.paid)), pair("Solde", fmt(row.remaining))];
+  return `<strong class="support-fee-name" style="display:block">${escapePdfHtml(row.name)}</strong>${pairs.join(" ")}`;
 }
 
 /**
- * PDF « Liste des bénéficiaires » (30/11/2026) : Élève / classe, Nature de l'avantage, Responsable,
- * Encaissé et soldes (une ligne par frais, tous les frais de l'élève). Même habillage que pdfTable.
+ * PDF « Liste des bénéficiaires » (30/11/2026, revu le 01/12) : Élève / classe, Motif, Nature de l'avantage,
+ * Responsable (calculé), Encaissé et soldes (tous les frais de l'élève). Même habillage que pdfTable.
  */
 export function beneficiariesPdfTable(
   decisions: SupportDecision[],
   data: { students: Student[]; feeTypes: FeeType[]; payments: Payment[] },
   schoolName?: (decision: SupportDecision) => string,
+  personnel: SupportPerson[] | null = null,
 ) {
-  const headers = [...(schoolName ? ["Établissement"] : []), "Élève / classe", "Nature de l’avantage", "Responsable", "Encaissé et soldes"];
-  const widths = schoolName ? [14, 20, 14, 16, 36] : [22, 16, 18, 44];
+  const headers = [...(schoolName ? ["Établissement"] : []), "Élève / classe", "Motif", "Nature de l’avantage", "Responsable", "Encaissé et soldes"];
+  const widths = schoolName ? [12, 16, 12, 12, 16, 32] : [17, 13, 13, 20, 37];
   const body = decisions.length
     ? decisions.map((d) => {
-        const responsible = supportResponsibleName(d);
         const rows = supportFeeRows(d, data, { allFees: true });
         const cells = [
           ...(schoolName ? [escapePdfHtml(schoolName(d))] : []),
           escapePdfHtml(`${d.studentName} / ${d.className}`),
+          escapePdfHtml(supportReasonLabel(d)),
           escapePdfHtml(supportNatureLabel(d)),
-          responsible ? escapePdfHtml(responsible) : `<em>${escapePdfHtml("Non renseigné")}</em>`,
-          rows.map((row) => supportFeeRowPdfHtml(row, d.currency)).join("<br />"),
+          escapePdfHtml(supportResponsibleLabel(d, personnel)),
+          // Un seul bloc dans la case : la case du PDF est une boîte flexible, où chaque bloc « mot + montant »
+          // deviendrait sinon un élément posé à côté des autres, sans passage à la ligne (colonne de 933 px, vu le 01/12).
+          `<div class="support-fee-rows" style="display:block">${rows.map((row) => supportFeeRowPdfHtml(row, d.currency)).join("")}</div>`,
         ];
         return `<tr>${cells.map((cell) => `<td><span class="cell-inner">${cell}</span></td>`).join("")}</tr>`;
       }).join("")
