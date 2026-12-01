@@ -118,7 +118,7 @@ for (const width of [320, 1440]) {
     await old.getByRole("button", { name: "Voir le détail" }).click();
     await expect(detail(page)).toContainText("MWILA TUMBA Joseph — 5ème Primaire");
     await expect(detail(page)).toContainText("Complexe scolaire Les Bambins · 2026-2027");
-    await expect(detail(page)).toContainText("Cas social · Réduction en montant fixe");
+    await expect(detail(page)).toContainText("Cas social · Montant unique");
     await expect(detail(page)).toContainText("Responsable : Section primaire");
     await expect(detail(page)).toContainText("Active");
     await expect(detail(page)).toContainText("Minerval annuel : réduction 50 000,00 FC");

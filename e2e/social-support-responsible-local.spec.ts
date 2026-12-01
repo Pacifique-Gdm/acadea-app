@@ -91,7 +91,7 @@ test("Bénéficiaires : année active seulement, ancienne décision avec la sect
   await expect(page.getByLabel("Année scolaire", { exact: true })).toHaveCount(0);
   const card = legacyCard(page);
   await expect(card.getByTestId("support-responsible")).toHaveText("Responsable : Section primaire");
-  await expect(card).toContainText("Réduction en pourcentage (50 %)");
+  await expect(card).toContainText("Exonération partielle (50 %)");
   const rows = card.getByTestId("support-fee-rows");
   for (const amount of ["150 000,00 FC", "75 000,00 FC", "40 000,00 FC", "35 000,00 FC"]) {
     expect((await rows.innerText()).replace(/\s/g, " ").split(amount.replace(/\s/g, " ")).length - 1).toBeLessThanOrEqual(1);
@@ -216,10 +216,11 @@ test("bouton « Confirmer » grisé tant qu'il manque quelque chose, ligne qui d
   expect(sent[0]).not.toHaveProperty("responsibleName");
 });
 
-test("Bénéficiaires et Historique : mêmes mots de nature que la liste déroulante", async ({ page }) => {
+// 01/12/2026 (accord de Pacifique, 1.52.2) : mots affichés « Exonération partielle (x %) », « Montant unique » ; la liste déroulante garde les siens.
+test("Bénéficiaires : mots de nature affichés décidés le 01/12", async ({ page }) => {
   await page.goto(origin);
-  await expect(legacyCard(page)).toContainText("Réduction en pourcentage (50 %)");
-  await expect(page.getByText(/Exonération partielle|Montant unique/)).toHaveCount(0);
+  await expect(legacyCard(page)).toContainText("Exonération partielle (50 %)");
+  await expect(page.locator("article").getByText(/Réduction en pourcentage/)).toHaveCount(0);
 });
 
 // 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.

@@ -27,13 +27,25 @@ export function supportReasonLabel(decision: Pick<SupportDecision, "reason" | "o
   return decision.reason === "other" && text ? `${label} : ${text}` : label;
 }
 
+/**
+ * 01/12/2026 (décision de Pacifique, 1.52.2) : mots affichés pour la nature (PDF, Bénéficiaires, détail).
+ * La liste déroulante du formulaire garde ses mots (supportNatures) ; les valeurs enregistrées ne changent pas.
+ */
+export const supportNatureDisplay: Record<string, string> = {
+  fixed: "Montant unique",
+  percent: "Exonération partielle",
+  full: "Exonération totale",
+};
+const NBSP = String.fromCharCode(0xa0);
+
 /** Nature lue dans la décision ; « Non renseignée » si une ancienne décision n'en a pas. */
 export function supportNatureLabel(decision: Pick<SupportDecision, "nature" | "lines">) {
-  const label = supportNatures[decision.nature];
+  const label = supportNatureDisplay[decision.nature];
   if (!label) return "Non renseignée";
   if (decision.nature !== "percent") return label;
   const values = [...new Set(Object.values(decision.lines ?? {}).map((line) => line.value))];
-  return values.length === 1 && Number.isFinite(values[0]) ? `${label} (${values[0]} %)` : label;
+  // Espace insécable avant « % » : « (50 %) » ne se coupe jamais en deux lignes.
+  return values.length === 1 && Number.isFinite(values[0]) ? `${label} (${values[0]}${NBSP}%)` : label;
 }
 
 /** Membre du personnel tel que l'écran le connaît : nom et fonction déjà écrite en mots. */
@@ -67,6 +79,38 @@ export function supportResponsibleLabel(decision: Pick<SupportDecision, "reason"
   if (!name) return "Personnel de l’école (membre introuvable)";
   const fonction = person?.fonction?.trim() ?? "";
   return `Personnel de l’école : enfant de ${name}${fonction ? `, ${fonction}` : ""}`;
+}
+
+/**
+ * 01/12/2026 (décision de Pacifique, 1.52.2) : dans le PDF, le motif dit déjà « Personnel de l'école » ;
+ * la colonne Responsable écrit seulement « NOM, Fonction ». Les autres cas restent ceux de l'écran.
+ */
+export function supportResponsiblePdfLabel(decision: Pick<SupportDecision, "reason" | "personnelId" | "className">, personnel: SupportPerson[] | null) {
+  if (decision.reason !== "personnel" || !personnel) return supportResponsibleLabel(decision, personnel);
+  const person = personnel.find((item) => item.id === decision.personnelId);
+  const name = person?.name?.trim() ?? "";
+  if (!name) return supportResponsibleLabel(decision, personnel);
+  const fonction = person?.fonction?.trim() ?? "";
+  return fonction ? `${name}, ${fonction}` : name;
+}
+
+/** Un filtre choisi dans l'onglet Bénéficiaires ; une valeur vide = filtre non choisi, rien n'est écrit. */
+export type SupportPdfFilter = { label: string; value: string | undefined | null };
+
+/**
+ * 01/12/2026 (décision de Pacifique, 1.52.2) : titre, sous-titre et nom du fichier du PDF « Bénéficiaires ».
+ * L'année est celle de l'année scolaire en cours (lue dans l'école), jamais un texte figé.
+ */
+export function beneficiariesPdfHeading({ schoolName, yearNames, filters }: { schoolName: string; yearNames: string[]; filters: SupportPdfFilter[] }) {
+  const years = [...new Set(yearNames.map((name) => name.trim()).filter(Boolean))];
+  const chosen = filters.filter((item) => (item.value ?? "").trim()).map((item) => `${item.label} : ${item.value!.trim()}`);
+  const yearText = years.length ? `Année scolaire ${years.join(" / ")}` : "";
+  const fileSafe = (text: string) => text.replace(/[\\/:*?"<>|]+/g, " ").trim().replace(/\s+/g, "-");
+  return {
+    title: "Liste des cas sociaux et prises en charge",
+    subtitle: [yearText, ...chosen].filter(Boolean).join(" · "),
+    filename: `${["Cas-sociaux", fileSafe(schoolName), ...years.map(fileSafe)].filter(Boolean).join("-")}.pdf`,
+  };
 }
 
 export type SupportFeeRow = {
@@ -149,7 +193,7 @@ export function beneficiariesPdfTable(
           escapePdfHtml(`${d.studentName} / ${d.className}`),
           escapePdfHtml(supportReasonLabel(d)),
           escapePdfHtml(supportNatureLabel(d)),
-          escapePdfHtml(supportResponsibleLabel(d, personnel)),
+          escapePdfHtml(supportResponsiblePdfLabel(d, personnel)),
           // Un seul bloc dans la case : la case du PDF est une boîte flexible, où chaque bloc « mot + montant »
           // deviendrait sinon un élément posé à côté des autres, sans passage à la ligne (colonne de 933 px, vu le 01/12).
           `<div class="support-fee-rows" style="display:block">${rows.map((row) => supportFeeRowPdfHtml(row, d.currency)).join("")}</div>`,
