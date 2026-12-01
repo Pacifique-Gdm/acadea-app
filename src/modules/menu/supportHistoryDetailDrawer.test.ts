@@ -33,7 +33,7 @@ const old29 = {
   status: "active", createdAt: "2026-11-29T13:09:00.000Z",
 };
 const recent = { ...old29, version: 2, updatedAt: "2026-12-01T09:30:00.000Z", validUntil: "2027-06-30", observation: "Montant revu",
-  lines: { min: { feeName: "Minerval annuel", reductionMinor: 7500000 } } };
+  nature: "percent", lines: { min: { feeName: "Minerval annuel", value: 50, reductionMinor: 7500000 } } };
 
 const drawer = (title: string, snapshot: unknown) => plain(renderToStaticMarkup(
   createElement(AdminDrawer, {
@@ -50,7 +50,9 @@ describe("Historique des Cas sociaux : « Voir le détail » dans un drawer", ()
     expect(html).toContain("Détail de l’historique");
     expect(html).toContain('aria-label="Fermer le détail de l’historique"');
     expect(html).toContain("ÉLÈVE FICTIF Joseph — 5ème Primaire");
-    expect(html).toContain("Active");
+    // Mots de nature de la 1.52.3 (PDF des Cas sociaux), aussi dans le drawer.
+    expect(html).toContain("Cas social · Montant unique");
+    expect(html).toContain("<p>Active</p>");
     expect(html).toContain("Minerval annuel : réduction 50 000,00 FC");
     expect(html).not.toContain("Fermer les détails");
     // Un seul bouton : la croix.
@@ -61,6 +63,7 @@ describe("Historique des Cas sociaux : « Voir le détail » dans un drawer", ()
     const html = drawer(SUPPORT_BEFORE_TITLE, recent);
     expect(html).toContain("Anciennes valeurs");
     expect(html).toContain("Montant revu");
+    expect(html).toContain("Cas social · Exonération partielle (50 %)");
     expect(html).toContain("Minerval annuel : réduction 75 000,00 FC");
     expect(html.match(/<button/g)).toHaveLength(1);
   });
