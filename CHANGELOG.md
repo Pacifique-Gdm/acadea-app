@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.49.2] — 2026-12-01 — Correction
+- PDF du Dashboard (école et Coordination) identique à l'écran : mêmes blocs, noms, ordre et chiffres ; phrase « anciens élèves » écrite une seule fois (écran et PDF), montant inchangé
+
 ## [1.49.1] — 2026-12-01 — Correction
 - Mise en production : ship-lot.sh met aussi PASSATION.md à jour (version, contenu, retour arrière) et sa copie de sauvegarde
 

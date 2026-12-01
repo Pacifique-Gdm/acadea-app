@@ -40,23 +40,27 @@ describe("PDF Dashboard Coordination", () => {
     expect(options.subtitle).toContain(school.name);
     expect(options.subtitle).toContain("2026-2027");
     expect(options.throwOnError).toBe(true);
-    expect(options.sections.join(" ")).toContain("Indicateurs");
-    expect(options.sections.join(" ")).toContain("Synthèse financière — USD");
-    expect(options.sections.join(" ")).toContain("Synthèse financière — CDF");
-    expect(options.sections.join(" ")).toContain("Types de frais — USD");
-    expect(options.sections.join(" ")).toContain("Types de frais — CDF");
-    expect(options.sections.join(" ")).toContain("Répartition des montants — USD");
-    expect(options.sections.join(" ")).toContain("Répartition des montants — CDF");
-    expect(options.sections.join(" ")).not.toContain("Arriérés des années antérieures");
-    expect(options.sections.join(" ")).toContain("Minerval");
-    expect(options.sections.join(" ")).toContain("Graphique des transactions — USD");
-    expect(options.sections.join(" ")).toContain("Transactions du jour");
-    expect(options.sections.join(" ")).toContain("Élèves par classe");
-    const financialGrids = vi.mocked(pdfInfoGrid).mock.calls.map(([rows]) => rows).filter((rows) => rows.some((row) => row.label === "Recouvrement"));
-    expect(financialGrids).toHaveLength(2);
-    expect(financialGrids[0]).toContainEqual({ label: "Net exigible", value: "$100,00" });
-    expect(financialGrids[0]).toContainEqual({ label: "Réductions et exonérations", value: "$0,00" });
-    expect(financialGrids[1]).toContainEqual({ label: "Net exigible", value: "20\u202f000,00 FC" });
+    // 30/11/2026 (accord de l'utilisateur) : le PDF reprend les noms et l'ordre de l'écran.
+    const sections = options.sections.join(" ");
+    expect(sections).toContain("Indicateurs");
+    expect(sections).toContain("KPI financier · USD");
+    expect(sections).toContain("KPI financier · CDF");
+    expect(sections).toContain("Frais · USD");
+    expect(sections).toContain("Frais · CDF");
+    expect(sections.match(/aria-label="Répartition des montants"/g)).toHaveLength(2);
+    expect(sections).not.toContain("Synthèse financière");
+    expect(sections).not.toContain("Arriérés des années antérieures");
+    expect(sections).toContain("Minerval");
+    expect(sections).toContain("Mouvement des transactions par jour · USD");
+    expect(sections).toContain("Transactions du jour");
+    expect(sections).toContain("Élèves par classe");
+    const usd = sections.indexOf("KPI financier · USD");
+    const cdf = sections.indexOf("KPI financier · CDF");
+    expect(usd).toBeLessThan(cdf);
+    expect(sections.slice(usd, cdf)).toContain('Net exigible</span><strong class="dp-nowrap">$100,00');
+    expect(sections.slice(usd, cdf)).toContain('Réductions</span><strong class="dp-nowrap">$0,00');
+    expect(sections.slice(cdf)).toContain('Net exigible</span><strong class="dp-nowrap">20\u202f000,00 FC');
+    expect(vi.mocked(pdfInfoGrid).mock.calls.some(([rows]) => rows.some((row) => row.label === "Recouvrement"))).toBe(false);
   });
 
   it("imprime le même arriéré encaissé nul que l'indicateur de la période filtrée", async () => {
@@ -68,8 +72,9 @@ describe("PDF Dashboard Coordination", () => {
     });
     const pdf = vi.mocked(renderAcadPdfPreview).mock.calls[0][0];
     expect(pdf.subtitle).toContain("2026-09-01 au 2026-09-30");
-    expect(vi.mocked(pdfInfoGrid).mock.calls.some(([rows]) => rows.some((row) =>
-      row.label === "Arriérés encaissés (hors recouvrement)" && row.value === "$0,00"))).toBe(true);
+    // 30/11/2026 (accord de l'utilisateur) : la bande de l'écran remplace la case de la synthèse.
+    const band = pdf.sections.find((section: string) => section.includes("Arriérés encaissés, hors recouvrement de l'année courante"));
+    expect(band).toContain("$0,00");
   });
 
   it("imprime un état vide sans ajouter deux montants artificiels", async () => {

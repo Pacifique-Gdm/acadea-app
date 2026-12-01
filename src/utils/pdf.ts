@@ -341,6 +341,8 @@ function collectPdfProtectedRanges(element: HTMLElement, renderScale: number, pa
     ".outgoing-correspondence-paragraph",
     ".outgoing-signature-row",
     ".report-section",
+    // Dashboard : un titre et son contenu restent sur la même page.
+    ".pdf-keep-together",
     ".report-signatures-block",
     ".personnel-identification",
     ".personnel-line",
