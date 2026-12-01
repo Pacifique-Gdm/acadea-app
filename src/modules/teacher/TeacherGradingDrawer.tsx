@@ -105,7 +105,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
   const schoolClass = data?.classes.find((item) => item.id === assignment?.classId);
   const subject = data?.subjects.find((item) => item.id === assignment?.subjectId);
   const config = applicableGradingConfig(data?.configs ?? [], assignment?.classId ?? "", assignment?.subjectId ?? "", slot, school.id, year.id);
-  const { roster, error: rosterError, retry: retryRoster } = useTeacherGradingRoster(assignment, school.id, year.id);
+  const { roster, error: rosterError, retry: retryRoster, reload: reloadRoster } = useTeacherGradingRoster(assignment, school.id, year.id);
   const students = useMemo(
     () => assignment && data ? activeStudentsForAssignment(roster?.assignmentId === assignment.id ? roster.students : data.students, school.id, year.id, assignment, data.classes) : [],
     [assignment, data, roster, school.id, year.id],
@@ -191,6 +191,8 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       setConfirmation(null); setConfirmationText("");
       setEditingMaxScore(false);
       await reload();
+      // Lot lectures 2 : la liste des élèves n'est plus relue toutes les 30 s ; elle l'est après l'enregistrement.
+      reloadRoster();
     } catch (cause) {
       setError(userFacingError(cause, "Enregistrement impossible."));
     } finally { savingRef.current = false; setSaving(false); }
