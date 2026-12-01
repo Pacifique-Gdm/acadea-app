@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
-import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
+import { beneficiariesPdfHeading, beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
 import { supportHistoryActionLabel, toSupportPeople } from "./supportPersonnel";
 import { SUPPORT_BEFORE_TITLE, SUPPORT_DETAIL_CLOSE_LABEL, SUPPORT_DETAIL_TITLE, SupportDetailGuard, SupportHistoryDetail } from "./supportHistoryDetail";
 import { supportStatusLabel } from "./supportHistoryDetailView";
@@ -379,20 +379,35 @@ export function SocialSupportDrawer({
   async function exportPdf() {
     setBusy(true);
     setError("");
-    const title =
-      tab === "Historique"
-        ? "Historique des prises en charge"
-        : "Liste des bénéficiaires";
     const pdfSchool = scopedSchools.length > 1
       ? { ...school, name: "Établissements de la coordination", address: "", phone: "", email: "", logoUrl: undefined, logoVersion: undefined }
       : school;
+    // 01/12/2026 (décision de Pacifique, 1.52.2) : Bénéficiaires = « Liste des cas sociaux et prises en charge »,
+    // année scolaire en cours sous le titre, seulement les filtres choisis, date sans les secondes.
+    const heading = beneficiariesPdfHeading({
+      schoolName: pdfSchool.name,
+      yearNames: scopedSchools
+        .filter((item) => !filterSchool || item.id === filterSchool)
+        .map((item) => years.find((y) => y.id === activeYearOf(item.id))?.name ?? ""),
+      filters: [
+        { label: "Établissement", value: scopedSchools.length > 1 ? scopedSchools.find((item) => item.id === filterSchool)?.name : "" },
+        { label: "Recherche", value: search },
+        { label: "Classe", value: filterClass },
+        { label: "Frais", value: filterFee ? data.feeTypes.find((item) => item.id === filterFee)?.name ?? filterFee : "" },
+        { label: "Motif", value: supportReasons[filterReason] },
+        { label: "Statut", value: filterStatus },
+      ],
+    });
     try {
       await renderAcadPdfPreview({
-        filename: `prises-en-charge-${tab}.pdf`,
-        title,
+        filename: tab === "Historique" ? `prises-en-charge-${tab}.pdf` : heading.filename,
+        title: tab === "Historique" ? "Historique des prises en charge" : heading.title,
         school: pdfSchool,
         year: years.find((y) => y.id === (tab === "Historique" ? filterYear : activeYearOf(filterSchool || school.id))),
-        subtitle: `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"}${tab === "Historique" ? ` · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction ? supportHistoryActionLabel(filterAction) : "Toutes"}` : ""}`,
+        subtitle: tab === "Historique"
+          ? `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"} · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction ? supportHistoryActionLabel(filterAction) : "Toutes"}`
+          : heading.subtitle,
+        ...(tab === "Historique" ? {} : { generatedAtLabel: formatDateAtHour(new Date()) }),
         throwOnError: true,
         orientation: "landscape",
         sections: [

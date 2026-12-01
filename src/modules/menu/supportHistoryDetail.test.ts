@@ -52,7 +52,7 @@ describe("Historique des Cas sociaux : « Voir le détail » sur les lignes du 2
       readable: true,
       title: "MWILA TUMBA Joseph — 5ème Primaire",
       place: "Complexe scolaire Les Bambins · 2026-2027",
-      reasonNature: "Cas social · Réduction en montant fixe",
+      reasonNature: "Cas social · Montant unique",
       responsible: "Section primaire",
       status: "Active",
       observation: "",

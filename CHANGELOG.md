@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.52.3] — 2026-12-01 — Correction
+- PDF des Cas sociaux lisible
+
+## [1.52.2] — 2026-12-01 — Correction
+- Sécurité : faille websocket-driver corrigée (bibliothèque de Firebase côté serveur, 0.7.5 → 0.8.1), fichiers de verrouillage seulement
+
 ## [1.52.1] — 2026-12-01 — Correction
 - Cas sociaux : « Voir le détail » marche aussi pour les anciennes lignes d'historique
 
