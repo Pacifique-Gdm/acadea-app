@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadAllocationShares, rubricsSharedWith, staffRoleLabel, type AllocationShares } from "../../services/feeAllocation";
+import { loadAllocationShares, rubricsSharedWith, staffPersonLabel, type AllocationShares } from "../../services/feeAllocation";
 import { userFacingError } from "../../utils/userFacingError";
 
 /** Lot « Deux onglets » : état du partage des rubriques (Administrateur). */
@@ -24,7 +24,7 @@ export function allocationViewers(shares: AllocationShares, names: Map<string, s
   const viewers: Viewer[] = allRubrics.length ? [{ id: "all", label: "Tout le personnel", detail: "", rubricIds: allRubrics }] : [];
   for (const person of shares.staff) {
     const rubricIds = rubricsSharedWith(shares.rubrics, person.id);
-    if (rubricIds.length) viewers.push({ id: person.id, label: person.name, detail: staffRoleLabel(person.role), rubricIds });
+    if (rubricIds.length) viewers.push({ id: person.id, label: person.name, detail: staffPersonLabel(person), rubricIds });
   }
   return viewers.map((v) => ({ ...v, rubricIds: [...v.rubricIds].sort((a, b) => (names.get(a) ?? "").localeCompare(names.get(b) ?? "", "fr")) }));
 }

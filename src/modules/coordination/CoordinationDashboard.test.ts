@@ -9,7 +9,7 @@ const pdf = readFileSync(new URL("./coordinationDashboardPdf.ts", import.meta.ur
 
 describe("alignement du Dashboard Coordination", () => {
   it("reprend les six cartes Administrateur dans l'ordre exact, sans les cartes financières retirées", () => {
-    const labels = ["Nombre total d'élèves", "Nombre de classes", "Nombre total de parents", "Administrateurs", "Caissiers", "Directeurs de Discipline"];
+    const labels = ["Nombre total d'élèves", "Nombre de classes", "Nombre total de parents", "Administrateurs", "Caissiers", "Directeurs de discipline"];
     for (const source of [dashboard, adminDashboard]) {
       let cursor = -1;
       labels.forEach((label) => {

@@ -8,7 +8,7 @@ import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { fromMoneyMinor, remainingMoney, sumMoney, toMoneyMinor } from "../../utils/money";
 import type { PersonnelPayment, School, SchoolYear } from "../../types";
-import { personnelJobTitleLabel } from "../../services/personnel";
+import { payrollJobTitleText } from "../../utils/roleLabels";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
@@ -155,7 +155,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     <AllocationRubricSelect schoolId={school.id} schoolYearId={year.id} value={allocationRubricId} onChange={(value) => { setAllocationRubricId(value); setAllocationSubRubricId(""); }} spend={spend}/>
     <AllocationSubRubricSelect spend={spend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={validNet ? netCents : 0}/>
     {loading && <p role="status">Chargement du personnel…</p>}
-    <label className="grid gap-1 font-semibold">Bénéficiaire<select className="input min-w-0" value={beneficiaryId} onChange={(event) => setBeneficiaryId(event.target.value)}><option value="">Choisir un personnel</option>{personnel.map((item) => <option key={item.id} value={item.id}>{item.name} — {personnelJobTitleLabel(item.jobTitle, item.hasAccount)}</option>)}</select></label>
+    <label className="grid gap-1 font-semibold">Bénéficiaire<select className="input min-w-0" value={beneficiaryId} onChange={(event) => setBeneficiaryId(event.target.value)}><option value="">Choisir un personnel</option>{personnel.map((item) => <option key={item.id} value={item.id}>{item.name} — {payrollJobTitleText(item.jobTitle, item.hasAccount, item.jobTitle === "study_director" ? item.studyFunction ?? "" : undefined)}</option>)}</select></label>
     <label className="grid gap-1 font-semibold">Nature<select className="input" value={kind} onChange={(event) => { setKind(event.target.value as PersonnelPayment["kind"]); setRecoveries({}); }}><option value="salary">Salaire</option><option value="bonus">Prime</option><option value="advance">Versement d'une avance</option></select></label>
     {kind !== "advance" && <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 font-semibold">Mois concerné<select className="input min-w-0" value={month} onChange={(event) => setMonth(Number(event.target.value))}>{months.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label><label className="grid gap-1 font-semibold">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>}
     <label className="grid gap-1 font-semibold">Date réelle du paiement<input className="input" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)}/></label>

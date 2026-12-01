@@ -25,7 +25,7 @@ describe("Cas sociaux : année active par défaut", () => {
   it("Bénéficiaires reste sur l'année active ; le choix d'année n'existe que dans Historique, « Toutes les années » par défaut", () => {
     expect(drawer).toContain('supportDecisionMatchesYear(d, tab === "Historique" ? filterYear : SUPPORT_ACTIVE_YEAR, scopedSchools)');
     expect(drawer).toContain('[filterYear, setFilterYear] = useState("")');
-    expect(drawer).toContain('{tab === "Historique" && <option value="year">Année scolaire</option>}');
+    expect(drawer).toContain('{tab === "Historique" && <option value="year">Par année scolaire</option>}');
     const start = drawer.indexOf('aria-label="Année scolaire"');
     expect(drawer.slice(start - 120, start)).toContain('{tab === "Historique" && <select');
     const list = drawer.slice(start, drawer.indexOf('aria-label="Classe"'));

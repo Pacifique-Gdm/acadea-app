@@ -7,7 +7,7 @@ describe("provisionnement et portail Secrétaire", () => {
   it("ajoute uniquement Secrétaire aux rôles métier créables par l'Administrateur", () => {
     const menu = readFileSync(new URL("../modules/menu/MenuModule.tsx", import.meta.url), "utf8");
     expect(menu).toContain('<option value="cashier">Caissier</option>');
-    expect(menu).toContain('<option value="discipline_director">Directeur de Discipline</option>');
+    expect(menu).toContain('<option value="discipline_director">Directeur de discipline</option>');
     expect(menu).toContain('<option value="secretary">Secrétaire</option>');
     expect(menu).not.toContain('<option value="school_admin">');
   });
