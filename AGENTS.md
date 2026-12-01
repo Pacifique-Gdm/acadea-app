@@ -39,6 +39,11 @@ Ces règles s'appliquent à **tout agent** qui travaille sur Acadéa. Claude Cod
   Puis elle avance sans attendre.
 - Si `ship-lot.sh` s'arrête après la fusion (coupure réseau, par exemple), la mise en ligne n'est pas faite. On la reprend à l'étape 4 du script : construction, 9 vérifications, mise en ligne, 9 vérifications.
 
+## Sous-sessions (règle permanente de Pacifique, 1/12/2026)
+- **Deux sous-sessions actives à la fois, jamais plus.**
+- Quand une sous-session a fini son travail et que la session mère l'a mis en ligne (ou mis en attente de la décision de Pacifique), la session mère la remplace automatiquement par la sous-session suivante, dans l'ordre des chantiers de Pacifique, sans lui redemander.
+- Toutes les autres règles restent : une seule mise en ligne à la fois, par la session mère (`ship-lot.sh`) ; un seul essai à la fois sur le site d'essai ; arrêt propre à 90 % de la limite d'utilisation.
+
 ## Sécurité et données
 - Ne jamais ouvrir `.env*` ni `service-account.json`.
 - Ne jamais modifier une donnée de production sans l'accord explicite du propriétaire.
