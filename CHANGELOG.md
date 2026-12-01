@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.49.1] — 2026-12-01 — Correction
+- PDF du Dashboard (école et Coordination) identique à l'écran : mêmes blocs, noms, ordre et chiffres ; phrase « anciens élèves » écrite une seule fois (écran et PDF), montant inchangé
+
 ## [1.49.0] — 2026-11-30 — Fonctionnalité
 - Cas sociaux : plusieurs élèves, nature par élève (liste de la 1.46.4), responsable obligatoire, « Autre motif » écrit, bouton « Confirmer » grisé avec la ligne « quoi compléter », Bénéficiaires = année active et Historique = toutes les années, chiffres écrits une fois, PDF sans montant coupé
 
