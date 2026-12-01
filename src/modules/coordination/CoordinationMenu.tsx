@@ -130,7 +130,6 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   const hasUnknownFinanceCurrency = financialGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0) || financeInputs.unknownCollectedCurrency;
   const hasUnknownFeeCurrency = feeGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0) || feeYearInputs.unknownCollectedCurrency;
   const hasUnknownFinancialCurrency = drawer === "fees" ? hasUnknownFeeCurrency : hasUnknownFinanceCurrency;
-  const financialExportBlocked = !financialVerificationReady || hasUnknownFinancialCurrency;
 
   function updateFinancialDate(boundary: "from" | "to", value: string) {
     const nextFrom = boundary === "from" ? value : from;
