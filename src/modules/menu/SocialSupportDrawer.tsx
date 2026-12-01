@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
-import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleName } from "./socialSupportRows";
+import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
+import { toSupportPeople } from "./supportPersonnel";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -89,15 +90,14 @@ export function SocialSupportDrawer({
     [personnelId, setPersonnelId] = useState(editingDecision?.personnelId ?? ""),
     [observation, setObservation] = useState(editingDecision?.observation ?? ""),
     [otherReasonText, setOtherReasonText] = useState(editingDecision?.otherReasonText ?? ""),
-    [responsibleName, setResponsibleName] = useState(editingDecision?.responsibleName ?? ""),
     [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(editingDecision?.lines ?? {}).map(([id, line]) => [id, String(line.value)]))),
     [editing, setEditing] = useState<SupportDecision | null>(editingDecision ?? null);
   const [editTarget, setEditTarget] = useState<SupportDecision | null>(null);
   const [editDirty, setEditDirty] = useState(false);
-  const initialEditFingerprint = useRef(JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText, responsibleName]));
+  const initialEditFingerprint = useRef(JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText]));
   useLayoutEffect(() => {
-    onDirtyChange?.(busy || initialEditFingerprint.current !== JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText, responsibleName]));
-  }, [busy, nature, reason, personnelId, observation, values, otherReasonText, responsibleName, onDirtyChange]);
+    onDirtyChange?.(busy || initialEditFingerprint.current !== JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText]));
+  }, [busy, nature, reason, personnelId, observation, values, otherReasonText, onDirtyChange]);
   const [search, setSearch] = useState(""),
     [filterSchool, setFilterSchool] = useState(""),
     // 30/11/2026 : « Bénéficiaires » = toujours l'année active ; « Historique » = toutes les années
@@ -116,9 +116,10 @@ export function SocialSupportDrawer({
   const batchRequests = useRef(new Map<string, string>());
   const savingRef = useRef(false);
   const [createFormKey, setCreateFormKey] = useState(0);
-  const [responsibleTarget, setResponsibleTarget] = useState<SupportDecision | null>(null);
-  const [responsibleDraft, setResponsibleDraft] = useState("");
-  const responsibleRequest = useRef({ fingerprint: "", id: "" });
+  // 01/12/2026 : la liste du personnel sert aussi à écrire le responsable calculé (« enfant de [nom], [fonction] »).
+  // null tant qu'elle n'est pas connue (ou jamais pour la Coordination) : on écrit alors seulement « Personnel de l'école ».
+  const [accountsReady, setAccountsReady] = useState(false),
+    [staffReady, setStaffReady] = useState(false);
   useEffect(() => {
     if (readOnly) return;
     void reconcileSupport().catch((e) =>
@@ -136,29 +137,30 @@ export function SocialSupportDrawer({
     return () => stops.forEach((stop) => stop());
   }, [scopeKey]);
   useEffect(() => {
-    if (readOnly) return;
+    // Caissier, Secrétaire : liste lue par le serveur (sans montant), seulement pour écrire le responsable.
     if (user.role === "cashier" || user.role === "secretary") {
-      void loadSupportPersonnel().then(setAccounts).catch((cause) => setError(userFacingError(cause, "Personnel indisponible.")));
+      void loadSupportPersonnel().then((list) => { setAccounts(list); setAccountsReady(true); setStaffReady(true); }).catch(() => undefined);
       return;
     }
     const onError = (e: Error) => setError(userFacingError(e, "Chargement impossible. Veuillez réessayer."));
     const a = subscribeToSchoolPersonnel({
       user,
       schoolId: school.id,
-      onData: setAccounts,
+      onData: (list) => { setAccounts(list); setAccountsReady(true); },
       onError,
     });
     const b = subscribeToServicePersonnel({
       user,
       schoolId: school.id,
-      onData: setStaff,
+      onData: (list) => { setStaff(list); setStaffReady(true); },
       onError,
     });
     return () => {
       a();
       b();
     };
-  }, [user, school.id, readOnly]);
+  }, [user, school.id]);
+  const people = useMemo(() => (accountsReady && staffReady ? toSupportPeople([...accounts, ...staff]) : null), [accountsReady, staffReady, accounts, staff]);
   useEffect(() => { if (readOnly) setData(initialData); }, [initialData, readOnly]);
   useEffect(() => {
     if (readOnly) { setContextReady(true); return; }
@@ -280,7 +282,7 @@ export function SocialSupportDrawer({
       d.matricule,
       d.className,
       supportReasonLabel(d),
-      supportResponsibleName(d),
+      supportResponsibleLabel(d, people),
       ...Object.keys(d.lines).map(
         (id) => data.feeTypes.find((f) => f.id === id)?.name ?? id,
       ),
@@ -312,7 +314,6 @@ export function SocialSupportDrawer({
     setPersonnelId("");
     setObservation("");
     setOtherReasonText("");
-    setResponsibleName("");
     setNature("fixed");
   }
   async function mutate(input: Record<string, unknown>) {
@@ -379,32 +380,6 @@ export function SocialSupportDrawer({
     savingRef.current = false;
     return !failures.length;
   }
-  /** « Indiquer le responsable » : n'écrit que le nom ; aucun montant n'est envoyé ni recalculé. */
-  async function saveResponsible() {
-    const target = responsibleTarget;
-    const name = responsibleDraft.trim();
-    if (!target || readOnly || busy || savingRef.current) return;
-    if (!name || name.length > 160) { setError("Indiquez le responsable (160 caractères au plus)."); return; }
-    savingRef.current = true;
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    const input = { action: "set-social-support-responsible", decisionId: target.id, expectedVersion: target.version, responsibleName: name };
-    const fingerprint = JSON.stringify(input);
-    if (responsibleRequest.current.fingerprint !== fingerprint) responsibleRequest.current = { fingerprint, id: crypto.randomUUID() };
-    try {
-      const decision = await saveSupport({ ...input, clientRequestId: responsibleRequest.current.id });
-      setDecisions((rows) => rows.map((row) => (row.id === decision.id ? decision : row)));
-      setSuccess("Responsable enregistré. Les montants n'ont pas changé.");
-      setResponsibleTarget(null);
-      setResponsibleDraft("");
-    } catch (cause) {
-      setError(userFacingError(cause, "Enregistrement impossible."));
-    } finally {
-      setBusy(false);
-      savingRef.current = false;
-    }
-  }
   async function exportPdf() {
     setBusy(true);
     setError("");
@@ -460,6 +435,7 @@ export function SocialSupportDrawer({
                 filtered,
                 data,
                 scopedSchools.length > 1 ? (d) => scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId : undefined,
+                people,
               ),
         ],
       });
@@ -647,9 +623,6 @@ export function SocialSupportDrawer({
                 </select>
               </Field>
             )}
-            <Field label="Responsable (personne ou organisme qui prend l’enfant en charge)">
-              <input className="input" maxLength={160} value={responsibleName} onChange={(e) => setResponsibleName(e.target.value)} />
-            </Field>
             <Field label="Observation administrative">
               <textarea
                 className="input"
@@ -726,7 +699,6 @@ export function SocialSupportDrawer({
                 personnelId,
                 observation,
                 ...(reason === "other" ? { otherReasonText: otherReasonText.trim() } : {}),
-                ...(responsibleName.trim() ? { responsibleName: responsibleName.trim() } : {}),
                 lines: preview.map((p) => ({
                   feeTypeId: p.fee.id,
                   value: Number(values[p.fee.id]),
@@ -904,7 +876,6 @@ export function SocialSupportDrawer({
             ))
           ) : (
             filtered.map((d) => {
-              const responsible = supportResponsibleName(d);
               const rows = feeRowsOf(d);
               const fmt = (n: number | null) => (n === null ? "—" : formatCurrencyMoney(n, d.currency));
               return (
@@ -917,26 +888,10 @@ export function SocialSupportDrawer({
                   <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportNatureLabel(d)}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5">{status(d)}</span>
                 </div>
+                {/* 01/12/2026 : responsable calculé (personnel choisi ou section de l'enfant), jamais écrit ; plus de bouton. */}
                 <p className="min-w-0 break-words text-sm" data-testid="support-responsible">
-                  Responsable : {responsible ? <b>{responsible}</b> : <span className="italic text-slate-500">Non renseigné</span>}
+                  Responsable : <b>{supportResponsibleLabel(d, people)}</b>
                 </p>
-                {!readOnly && !responsible && d.schoolId === school.id && responsibleTarget?.id !== d.id && (
-                  <button type="button" className="secondary-button w-full" disabled={busy} onClick={() => { setResponsibleTarget(d); setResponsibleDraft(""); }}>
-                    Indiquer le responsable
-                  </button>
-                )}
-                {responsibleTarget?.id === d.id && !readOnly && (
-                  <div className="grid min-w-0 gap-2 rounded border border-dashed p-2">
-                    <Field label="Responsable (personne ou organisme qui prend l’enfant en charge) *">
-                      <input className="input" maxLength={160} value={responsibleDraft} disabled={busy} onChange={(event) => setResponsibleDraft(event.target.value)} />
-                    </Field>
-                    <p className="text-xs text-slate-600">Seul le responsable est enregistré ; les montants ne changent pas.</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button type="button" className="secondary-button min-w-0" disabled={busy} onClick={() => { setResponsibleTarget(null); setResponsibleDraft(""); }}>Annuler</button>
-                      <button type="button" className="primary-button min-w-0" disabled={busy} onClick={() => void saveResponsible()}>Enregistrer</button>
-                    </div>
-                  </div>
-                )}
                 <div className="grid min-w-0 text-sm" data-testid="support-fee-rows">
                   <div className="hidden grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))] gap-2 border-b py-1 text-xs font-bold uppercase text-slate-500 sm:grid">
                     <span>Frais</span><span className="text-right">Officiel</span><span className="text-right">Réduction</span><span className="text-right">Encaissé</span><span className="text-right">Solde</span>
@@ -989,7 +944,7 @@ export function SocialSupportDrawer({
           <p>
             {supportReasonLabel(detail)} · {supportNatureLabel(detail)}
           </p>
-          <p>Responsable : {supportResponsibleName(detail) || "Non renseigné"}</p>
+          <p>Responsable : {supportResponsibleLabel(detail, people)}</p>
           <p>{status(detail)}</p>
           {detail.observation && <p className="whitespace-pre-wrap">{detail.observation}</p>}
           {Object.entries(detail.lines).map(([id, l]) => (

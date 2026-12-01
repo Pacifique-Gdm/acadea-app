@@ -82,14 +82,15 @@ async function noOverflow(page: Page, width: number) {
 }
 const legacyCard = (page: Page) => page.locator("article").filter({ hasText: "MATATA LUMUMU Daddy" });
 
-test("Bénéficiaires : année active seulement, ancienne décision « Non renseigné », chiffres écrits une fois", async ({ page }) => {
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
+test("Bénéficiaires : année active seulement, ancienne décision avec la section comme responsable, chiffres écrits une fois", async ({ page }) => {
   await page.goto(origin);
   await expect(page.getByTestId("support-active-year")).toContainText("2026-2027");
   await expect(page.getByText("LUKUSA MBUYI Ruth")).toHaveCount(0);
   await expect(page.getByLabel("Filtres", { exact: true }).locator('option[value="year"]')).toHaveCount(0);
   await expect(page.getByLabel("Année scolaire", { exact: true })).toHaveCount(0);
   const card = legacyCard(page);
-  await expect(card.getByTestId("support-responsible")).toHaveText("Responsable : Non renseigné");
+  await expect(card.getByTestId("support-responsible")).toHaveText("Responsable : Section primaire");
   await expect(card).toContainText("Réduction en pourcentage (50 %)");
   const rows = card.getByTestId("support-fee-rows");
   for (const amount of ["150 000,00 FC", "75 000,00 FC", "40 000,00 FC", "35 000,00 FC"]) {
@@ -98,21 +99,16 @@ test("Bénéficiaires : année active seulement, ancienne décision « Non rense
   expect((await card.innerText()).replace(/\s/g, " ")).toMatch(/150 000,00 FC[\s\S]*75 000,00 FC[\s\S]*40 000,00 FC[\s\S]*35 000,00 FC/);
 });
 
-test("« Indiquer le responsable » n'envoie que le nom ; les montants affichés restent identiques", async ({ page }) => {
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
+test("plus de bouton « Indiquer le responsable » ; rien n'est envoyé et les montants affichés restent identiques", async ({ page }) => {
   await page.goto(origin);
   const card = legacyCard(page);
+  await expect(card.getByTestId("support-fee-rows")).toBeVisible();
   const before = await card.getByTestId("support-fee-rows").innerText();
-  await card.getByRole("button", { name: "Indiquer le responsable" }).click();
-  await card.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("Paroisse Saint-Joseph");
-  await card.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(card.getByTestId("support-responsible")).toHaveText("Responsable : Paroisse Saint-Joseph");
-  await expect(page.getByRole("status")).toHaveText("Responsable enregistré. Les montants n'ont pas changé.");
-  expect(await card.getByTestId("support-fee-rows").innerText()).toBe(before);
-  const sent = await page.evaluate(() => (window as unknown as { __requests: Record<string, unknown>[] }).__requests);
-  expect(sent).toHaveLength(1);
-  expect(Object.keys(sent[0]).sort()).toEqual(["action", "clientRequestId", "decisionId", "expectedVersion", "responsibleName"]);
-  expect(sent[0]).toMatchObject({ action: "set-social-support-responsible", decisionId: "legacy", expectedVersion: 2 });
   await expect(card.getByRole("button", { name: "Indiquer le responsable" })).toHaveCount(0);
+  await expect(card.getByTestId("support-responsible")).toHaveText("Responsable : Section primaire");
+  expect(await card.getByTestId("support-fee-rows").innerText()).toBe(before);
+  expect(await page.evaluate(() => (window as unknown as { __requests?: unknown[] }).__requests)).toBeUndefined();
 });
 
 test("Historique : toutes les années, filtre « Année scolaire » à cet endroit seulement", async ({ page }) => {
@@ -128,6 +124,7 @@ test("Historique : toutes les années, filtre « Année scolaire » à cet endro
   await expect(legacyCard(page)).toBeVisible();
 });
 
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
 test("coupure réseau : rien n'est confirmé, le nouvel essai garde la même clé", async ({ page }) => {
   await page.goto(`${origin}?offline=1`);
   await page.getByRole("tab", { name: "Nouveau" }).click();
@@ -136,18 +133,19 @@ test("coupure réseau : rien n'est confirmé, le nouvel essai garde la même cl�
   await page.getByRole("checkbox", { name: /Frais de fonctionnement/ }).check();
   await page.getByLabel("Nature de l’avantage — KABONGO MUTOMBO Grâce-Divine Merveille").selectOption({ label: "Exonération totale" });
   await page.getByLabel("Motif de l’avantage *").selectOption("scholarship");
-  await page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("ONG Espoir");
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
   await expect(page.getByRole("alert").first()).toBeVisible();
   await expect(page.getByText("0 décision(s) confirmée(s) par le serveur.")).toBeVisible();
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
   await expect(page.getByText("Prise en charge confirmée par le serveur.")).toBeVisible();
-  const sent = await page.evaluate(() => (window as unknown as { __requests: { clientRequestId: string; responsibleName: string; nature: string }[] }).__requests);
+  const sent = await page.evaluate(() => (window as unknown as { __requests: { clientRequestId: string; nature: string; reason: string }[] }).__requests);
   expect(sent).toHaveLength(2);
   expect(sent[0].clientRequestId).toBe(sent[1].clientRequestId);
-  expect(sent[1]).toMatchObject({ responsibleName: "ONG Espoir", nature: "full" });
+  expect(sent[1]).toMatchObject({ reason: "scholarship", nature: "full" });
+  expect(sent[1]).not.toHaveProperty("responsibleName");
 });
 
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
 for (const width of [320, 1440]) {
   test(`rien de coupé ni de débordement à ${width}px (Nouveau, Bénéficiaires, Historique)`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
@@ -165,7 +163,8 @@ for (const width of [320, 1440]) {
     await expect(page.getByLabel("Nature de l’avantage — MATATA LUMUMU Daddy")).toHaveValue("fixed");
     await page.getByLabel("Nature de l’avantage — KABONGO MUTOMBO Grâce-Divine Merveille").selectOption({ label: "Réduction en pourcentage" });
     await page.getByLabel("Motif de l’avantage *").selectOption("other");
-    await page.getByRole("checkbox", { name: /Le même responsable/ }).uncheck();
+    await page.getByRole("checkbox", { name: /Le même motif pour les 2 élèves/ }).uncheck();
+    await expect(page.getByLabel("Motif de l’avantage — MATATA LUMUMU Daddy")).toHaveValue("other");
     // 30/11 : bouton grisé tant qu'il manque quelque chose, ligne « quoi compléter » visible sans cliquer.
     await expect(page.getByRole("button", { name: "Confirmer la prise en charge" })).toBeDisabled();
     await expect(page.getByTestId("support-missing")).toBeVisible();
@@ -179,6 +178,7 @@ for (const width of [320, 1440]) {
 
 // 30/11/2026 (maquette validée par Pacifique) : nature au format 1.46.4, bouton grisé + ligne « quoi compléter »,
 // actif tout seul dès que tout est rempli ; le texte du motif et du responsable passe à la ligne.
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
 test("bouton « Confirmer » grisé tant qu'il manque quelque chose, ligne qui dit quoi compléter, actif tout seul à la fin", async ({ page }) => {
   await page.goto(origin);
   await page.getByRole("tab", { name: "Nouveau" }).click();
@@ -200,9 +200,7 @@ test("bouton « Confirmer » grisé tant qu'il manque quelque chose, ligne qui d
   await page.getByLabel("Motif de l’avantage *").selectOption("other");
   await expect(line).toHaveText("Précisez le motif.");
   await page.getByLabel("Précisez le motif *").fill("Enfant orphelin pris en charge par la paroisse");
-  await expect(line).toHaveText("Indiquez le responsable.");
-  await expect(confirm).toBeDisabled();
-  await page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("Paroisse Saint-Joseph");
+  await expect(page.getByTestId("support-auto-responsible")).toHaveText("Responsable : Section primaire (automatique, selon la classe)");
   await expect(line).toHaveCount(0);
   await expect(confirm).toBeEnabled();
   // Un changement qui rend le formulaire incomplet regrise le bouton tout seul.
@@ -212,9 +210,10 @@ test("bouton « Confirmer » grisé tant qu'il manque quelque chose, ligne qui d
   await nature.selectOption({ label: "Exonération totale" });
   await expect(line).toHaveCount(0);
   await confirm.click();
-  const sent = await page.evaluate(() => (window as unknown as { __requests: { nature: string; reason: string; otherReasonText: string; responsibleName: string }[] }).__requests);
+  const sent = await page.evaluate(() => (window as unknown as { __requests: { nature: string; reason: string; otherReasonText: string }[] }).__requests);
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ nature: "full", reason: "other", otherReasonText: "Enfant orphelin pris en charge par la paroisse", responsibleName: "Paroisse Saint-Joseph" });
+  expect(sent[0]).toMatchObject({ nature: "full", reason: "other", otherReasonText: "Enfant orphelin pris en charge par la paroisse" });
+  expect(sent[0]).not.toHaveProperty("responsibleName");
 });
 
 test("Bénéficiaires et Historique : mêmes mots de nature que la liste déroulante", async ({ page }) => {
@@ -223,7 +222,8 @@ test("Bénéficiaires et Historique : mêmes mots de nature que la liste déroul
   await expect(page.getByText(/Exonération partielle|Montant unique/)).toHaveCount(0);
 });
 
-test("à 320 px, un long motif et un long responsable passent à la ligne : rien de caché, rien qui déborde", async ({ page }) => {
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
+test("à 320 px, un long motif passe à la ligne : rien de caché, rien qui déborde", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto(origin);
   await page.getByRole("tab", { name: "Nouveau" }).click();
@@ -231,7 +231,7 @@ test("à 320 px, un long motif et un long responsable passent à la ligne : rien
   await page.getByRole("option", { name: /ECP-0142/ }).click();
   await page.getByLabel("Motif de l’avantage *").selectOption("other");
   const long = "Enfant orphelin pris en charge par la paroisse Saint-Joseph de Limete et par une organisation d'entraide";
-  for (const label of ["Précisez le motif *", "Responsable (personne ou organisme qui prend l’enfant en charge) *"]) {
+  for (const label of ["Précisez le motif *"]) {
     const field = page.getByLabel(label);
     await field.fill(long + "\nsuite");
     await expect(field).toHaveValue(long + " suite");
@@ -244,12 +244,17 @@ test("à 320 px, un long motif et un long responsable passent à la ligne : rien
 
 // 01/12/2026 (essai sur le site d'essai) : l'onglet « Nouveau » est construit caché ; la case « Responsable »
 // était écrasée (8 px) en arrivant sur l'onglet. Elle doit avoir au moins la hauteur de la liste « Motif ».
+// 01/12/2026 (accord de Pacifique, avant le changement) : case Responsable, « Indiquer le responsable » et motif unique retirés.
+// La case « Responsable » n'existe plus : le même contrôle porte sur la case « Précisez le motif ».
 for (const width of [320, 1440]) {
-  test(`à ${width} px, la case « Responsable » n'est pas écrasée en ouvrant l'onglet Nouveau`, async ({ page }) => {
+  test(`à ${width} px, la case « Précisez le motif » n'est pas écrasée dans l'onglet Nouveau`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(origin);
     await page.getByRole("tab", { name: "Nouveau" }).click();
-    const field = page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *");
+    await page.getByRole("combobox", { name: "Rechercher un élève" }).fill("KABONGO");
+    await page.getByRole("option", { name: /ECP-0142/ }).click();
+    await page.getByLabel("Motif de l’avantage *").selectOption("other");
+    const field = page.getByLabel("Précisez le motif *");
     await expect(field).toBeVisible();
     const fieldHeight = await field.evaluate((el) => el.getBoundingClientRect().height);
     const selectHeight = await page.getByLabel("Motif de l’avantage *").evaluate((el) => el.getBoundingClientRect().height);

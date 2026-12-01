@@ -3,6 +3,15 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.50.2] — 2026-12-01 — Correction
+- Règle permanente : deux sous-sessions à la fois, remplacement automatique
+
+## [1.50.1] — 2026-12-01 — Correction
+- Types de frais de la Coordination : le Payé compte toute l'année, pas seulement le jour
+
+## [1.50.0] — 2026-12-01 — Fonctionnalité
+- Cas sociaux : motif choisi pour chaque élève, responsable calculé (section ou personnel), PDF avec Motif
+
 ## [1.49.2] — 2026-12-01 — Correction
 - PDF du Dashboard (école et Coordination) identique à l'écran : mêmes blocs, noms, ordre et chiffres ; phrase « anciens élèves » écrite une seule fois (écran et PDF), montant inchangé
 
