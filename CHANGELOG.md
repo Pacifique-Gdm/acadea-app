@@ -4,7 +4,10 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.51.0] — 2026-12-01 — Fonctionnalité
-- Historiques lisibles : Cas sociaux en français (opérations, rôles, heure sans secondes, plus de numéro technique), vraie fonction de la Direction des études partout, « Directeur de discipline », fonction obligatoire à la création
+- Historique des Cas sociaux lisible
+
+## [1.50.2] — 2026-12-01 — Correction
+- Règle permanente : deux sous-sessions à la fois, remplacement automatique
 
 ## [1.50.1] — 2026-12-01 — Correction
 - Types de frais de la Coordination : le Payé compte toute l'année, pas seulement le jour
