@@ -274,9 +274,12 @@ try {
           await page.getByLabel(`Motif de l’avantage — ${m.names.mbuyi}`).selectOption('personnel');
           await page.getByLabel(`Personnel concerné — ${m.names.mbuyi}`).selectOption(m.users.find((u) => u.role === 'cashier').uid);
           await page.getByLabel(`Motif de l’avantage — ${m.names.kabongo}`).selectOption('other');
-          const autoResponsible = space((await page.getByTestId('support-auto-responsible').allInnerTexts()).join(' | '));
-          ok(`Nouveau ${width} : responsable de ${m.names.mbuyi} = le caissier fictif`, autoResponsible.includes(`${m.names.mbuyi} — Responsable : Personnel de l’école : enfant de Compte fictif cashier, Caissier`), autoResponsible);
-          ok(`Nouveau ${width} : responsable de ${m.names.kabongo} = sa section`, autoResponsible.includes(`${m.names.kabongo} — Responsable : Section secondaire - Humanité (automatique, selon la classe)`), autoResponsible);
+          // Le responsable s'affiche dans la carte de chaque élève (le nom est en tête de la carte).
+          const autoResponsibleOf = async (key) => space(await page.getByTestId('support-pupil-motif').filter({ hasText: m.names[key] }).getByTestId('support-auto-responsible').innerText());
+          const mbuyiResponsible = await autoResponsibleOf('mbuyi');
+          const kabongoResponsible = await autoResponsibleOf('kabongo');
+          ok(`Nouveau ${width} : responsable de ${m.names.mbuyi} = le caissier fictif`, mbuyiResponsible === 'Responsable : Personnel de l’école : enfant de Compte fictif cashier, Caissier', mbuyiResponsible);
+          ok(`Nouveau ${width} : responsable de ${m.names.kabongo} = sa section`, kabongoResponsible === 'Responsable : Section secondaire - Humanité (automatique, selon la classe)', kabongoResponsible);
           ok(`Nouveau ${width} : bouton grisé et ligne « quoi compléter » visible`, (await page.getByRole('button', { name: 'Confirmer la prise en charge' }).isDisabled()) && await page.getByTestId('support-missing').isVisible());
           ok(`Nouveau ${width} : la ligne demande de préciser le motif de ${m.names.kabongo}`, space(await page.getByTestId('support-missing').innerText()).includes(`Précisez le motif (${m.names.kabongo})`));
           await page.waitForTimeout(1000);
