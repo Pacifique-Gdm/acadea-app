@@ -66,6 +66,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   tabRef.current = tab;
   // Un onglet caché garde ses valeurs : il ne se recharge qu’en redevenant visible.
   const studentsToken = useFrozenWhileHidden(tab === "students", refreshToken + dataVersion);
+  // Lot lectures 2 : la liste des élèves ne dépend pas des paiements ; elle suit seulement la flèche de l'en-tête.
+  const studentsManualToken = useFrozenWhileHidden(tab === "students", refreshToken);
   const controlToken = useFrozenWhileHidden(tab === "control", refreshToken + dataVersion);
   // Lot lectures 3 : le Contrôle (Historique et grille) ne se relit plus en entier à chaque
   // paiement. Seule la flèche de l’en-tête le relit ; la grille reçoit le journal des changements.
@@ -311,7 +313,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
       {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} /></KeptTab>}
       {coordination && <KeptTab id="students" active={tab} visited={visitedTabs}>
-        <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={studentsToken} active={tab === "students"}/>
+        <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} manualRefreshToken={studentsManualToken} refreshToken={studentsToken} active={tab === "students"}/>
       </KeptTab>}
       {coordination && <KeptTab id="control" active={tab} visited={visitedTabs}>
         <CoordinationControl user={user} coordination={coordination} schools={controlSchools} selectedSchoolId={controlSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={controlToken} active={tab === "control"} manualRefreshToken={controlManualToken} controlChanges={controlChangesShown}/>
@@ -332,7 +334,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         />
       )}
     </section>
-    {notificationsOpen && activeSchools[0] && <MessagingDrawerShell onClose={() => setNotificationsOpen(false)}><MessageDrawerContent user={user} data={{ users: [] }} yearData={{ auditLogs: [], messages: inbox.messages, notifications: inbox.notifications, parents: [], students: [], users: [] }} school={activeSchools[0]} notifications={inbox.notifications} realtimeMessages={inbox.messages} roleLabels={{ super_admin: "Super Administrateur", coordination_admin: "Coordinateur", sub_coordination_admin: "Sous-coordinateur", school_admin: "Administrateur", cashier: "Caissier", discipline_director: "Directeur de Discipline", study_director: "Directeur des études", secretary: "Secrétaire", teacher: "Enseignant", parent: "Parent", pedagogical_advisor: "Conseiller pédagogique", orientation_advisor: "Conseiller d'orientation" }}/></MessagingDrawerShell>}
+    {notificationsOpen && activeSchools[0] && <MessagingDrawerShell onClose={() => setNotificationsOpen(false)}><MessageDrawerContent user={user} data={{ users: [] }} yearData={{ auditLogs: [], messages: inbox.messages, notifications: inbox.notifications, parents: [], students: [], users: [] }} school={activeSchools[0]} notifications={inbox.notifications} realtimeMessages={inbox.messages} roleLabels={{ super_admin: "Super Administrateur", coordination_admin: "Coordinateur", sub_coordination_admin: "Sous-coordinateur", school_admin: "Administrateur", cashier: "Caissier", discipline_director: "Directeur de discipline", study_director: "Directeur des études", secretary: "Secrétaire", teacher: "Enseignant", parent: "Parent", pedagogical_advisor: "Conseiller pédagogique", orientation_advisor: "Conseiller d'orientation" }}/></MessagingDrawerShell>}
     <MobileBottomNavigation ariaLabel="Navigation Coordination" items={tabs} activeId={tab} onSelect={setTab} maxWidthClass="max-w-4xl" />
   </main>;
 }

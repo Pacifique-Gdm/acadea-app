@@ -180,6 +180,8 @@ describe("API de provisionnement Acadéa", () => {
       await provisionSchoolAccount(request({
         role, schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test",
         email: `${role}@example.invalid`, password: "0991234567", phone: "0991234567",
+        // 01/12/2026 (accord de Pacifique) : fonction obligatoire à la création pour la Direction des études.
+        ...(role === "study_director" ? { studyFunction: "director_of_studies" } : {}),
       }), res);
 
       expect(res.statusCode).toBe(200);
@@ -621,7 +623,7 @@ describe("API de provisionnement Acadéa", () => {
     const res = response();
 
     await provisionSchoolAccount(request({
-      role: "study_director", schoolId: "school-1", schoolYearId: "year-1",
+      role: "study_director", studyFunction: "director_of_studies", schoolId: "school-1", schoolYearId: "year-1",
       name: "Direction CTEB", email: "direction-cteb@example.invalid",
       password: "test-password", sectionIds: ["cteb"],
     }), res);

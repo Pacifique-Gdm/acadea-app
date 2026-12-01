@@ -12,11 +12,13 @@ import {
 import { toMoneyMinor, fromMoneyMinor } from "../../utils/money";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { userFacingError } from "../../utils/userFacingError";
-import { personnelRoleLabels } from "../../services/personnel";
-import { supportNatures, supportReasons } from "./socialSupportRows";
+import { supportNatures, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
+import { supportPersonFonction, toSupportPeople } from "./supportPersonnel";
 
 type Person = { id: string; name: string; role?: string; kind?: "service"; jobTitle?: string };
 type Nature = "full" | "percent" | "fixed";
+type Motif = { reason: string; otherReasonText: string; personnelId: string };
+const emptyMotif: Motif = { reason: "", otherReasonText: "", personnelId: "" };
 
 const pupilName = (s: Student) => [s.nom, s.postnom, s.prenom].filter(Boolean).join(" ");
 
@@ -27,7 +29,7 @@ function fitWrapText(el: HTMLTextAreaElement) {
   if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight + 2}px`;
 }
 
-function WrapText({ value, onChange, className, disabled, placeholder }: { value: string; onChange: (value: string) => void; className: string; disabled: boolean; placeholder?: string }) {
+function WrapText({ value, onChange, className, disabled, placeholder, ariaLabel }: { value: string; onChange: (value: string) => void; className: string; disabled: boolean; placeholder?: string; ariaLabel?: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     if (ref.current) fitWrapText(ref.current);
@@ -46,13 +48,14 @@ function WrapText({ value, onChange, className, disabled, placeholder }: { value
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  return <textarea ref={ref} rows={1} className={`${className} resize-none overflow-hidden break-words`} maxLength={160} value={value} disabled={disabled} placeholder={placeholder}
+  return <textarea ref={ref} rows={1} aria-label={ariaLabel} className={`${className} resize-none overflow-hidden break-words`} maxLength={160} value={value} disabled={disabled} placeholder={placeholder}
     onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))} />;
 }
 
 /**
- * Onglet « Nouveau » (30/11/2026) : plusieurs élèves en liste, nature par élève, responsable
- * (le même pour tous par défaut, modifiable par élève), « Autre motif » écrit.
+ * Onglet « Nouveau » (30/11/2026) : plusieurs élèves en liste, nature par élève, « Autre motif » écrit.
+ * 01/12/2026 (décision de Pacifique) : motif par élève (le même pour tous par défaut) ; plus de case « Responsable » :
+ * le responsable est calculé (membre du personnel choisi, sinon section de l'enfant) et n'est jamais envoyé.
  * Nature : liste déroulante de la 1.46.4 pour chaque élève (« Réduction en montant fixe » par défaut).
  * Bouton grisé tant qu'il manque quelque chose ; la ligne rouge dessous dit quoi compléter ;
  * il s'active tout seul dès que tout est rempli (changement du 30/11, même règle que le Modèle ECP).
@@ -89,14 +92,12 @@ export function SocialSupportCreateForm({
   const [checkedFees, setCheckedFees] = useState<string[]>([]);
   const [natureById, setNatureById] = useState<Record<string, Nature>>({});
   const [valuesById, setValuesById] = useState<Record<string, Record<string, string>>>({});
-  const [reason, setReason] = useState("");
-  const [otherReasonText, setOtherReasonText] = useState("");
-  const [personnelId, setPersonnelId] = useState("");
+  const [sameMotif, setSameMotif] = useState(true);
+  const [motif, setMotif] = useState<Motif>(emptyMotif);
+  const [motifById, setMotifById] = useState<Record<string, Motif>>({});
   const [observation, setObservation] = useState("");
-  const [sameResponsible, setSameResponsible] = useState(true);
-  const [responsible, setResponsible] = useState("");
-  const [responsibleById, setResponsibleById] = useState<Record<string, string>>({});
   const [attempted, setAttempted] = useState(false);
+  const people = toSupportPeople(personnel);
 
   const selected = selectedIds.map((id) => students.find((s) => s.id === id)).filter((s): s is Student => !!s);
   const applicableById: Record<string, FeeType[]> = Object.fromEntries(selected.map((pupil) => [pupil.id, getApplicableFeeTypes(pupil, feeTypes)]));
@@ -134,7 +135,15 @@ export function SocialSupportCreateForm({
     });
     return { pupil, nature, lines };
   });
-  const responsibleOf = (id: string) => (sameResponsible ? responsible : responsibleById[id] ?? "").trim();
+  // Un seul élève : un seul motif, sans case à cocher.
+  const same = sameMotif || selected.length <= 1;
+  const motifOf = (id: string): Motif => (same ? motif : motifById[id] ?? emptyMotif);
+  const changeMotif = (id: string | null, patch: Partial<Motif>) => {
+    // Changer de motif efface le texte précisé et le personnel choisi (comme avant).
+    const next = (old: Motif): Motif => ("reason" in patch ? { ...emptyMotif, ...patch } : { ...old, ...patch });
+    if (id === null) setMotif(next);
+    else setMotifById((old) => ({ ...old, [id]: next(old[id] ?? emptyMotif) }));
+  };
 
   function missingItem() {
     if (!contextReady) return "Chargement en cours, patientez.";
@@ -147,11 +156,14 @@ export function SocialSupportCreateForm({
       return `Saisissez ${what} (${empty.length} élève${empty.length > 1 ? "s" : ""}).`;
     }
     if (plans.some((plan) => plan.lines.some((line) => line.error))) return "Corrigez les montants en rouge.";
-    if (!reason) return "Choisissez le motif.";
-    if (reason === "other" && !otherReasonText.trim()) return "Précisez le motif.";
-    if (reason === "personnel" && !personnelId) return "Choisissez le personnel concerné.";
-    if (selected.some((pupil) => !responsibleOf(pupil.id))) return "Indiquez le responsable.";
-    if (otherReasonText.trim().length > 160 || selected.some((pupil) => responsibleOf(pupil.id).length > 160)) return "160 caractères au plus pour le motif et le responsable.";
+    for (const pupil of selected) {
+      const m = motifOf(pupil.id);
+      const who = same ? "" : ` (${pupilName(pupil)})`;
+      if (!m.reason) return `Choisissez le motif${who}.`;
+      if (m.reason === "other" && !m.otherReasonText.trim()) return `Précisez le motif${who}.`;
+      if (m.reason === "personnel" && !m.personnelId) return `Choisissez le personnel concerné${who}.`;
+      if (m.otherReasonText.trim().length > 160) return `160 caractères au plus pour le motif${who}.`;
+    }
     return "";
   }
 
@@ -159,25 +171,27 @@ export function SocialSupportCreateForm({
     if (busy) return;
     setAttempted(true);
     if (missingItem()) return;
-    const requests = plans.map((plan) => ({
-      action: "save-social-support",
-      studentId: plan.pupil.id,
-      schoolYearId: yearId,
-      nature: plan.nature,
-      reason,
-      personnelId,
-      observation,
-      ...(reason === "other" ? { otherReasonText: otherReasonText.trim() } : {}),
-      responsibleName: responsibleOf(plan.pupil.id),
-      lines: plan.lines.map((line) => ({ feeTypeId: line.fee!.id, value: Number(line.raw) })),
-    }));
+    // Aucun responsable envoyé : il est calculé à l'affichage (01/12/2026).
+    const requests = plans.map((plan) => {
+      const m = motifOf(plan.pupil.id);
+      return {
+        action: "save-social-support",
+        studentId: plan.pupil.id,
+        schoolYearId: yearId,
+        nature: plan.nature,
+        reason: m.reason,
+        personnelId: m.reason === "personnel" ? m.personnelId : "",
+        observation,
+        ...(m.reason === "other" ? { otherReasonText: m.otherReasonText.trim() } : {}),
+        lines: plan.lines.map((line) => ({ feeTypeId: line.fee!.id, value: Number(line.raw) })),
+      };
+    });
     await onConfirm(requests);
   }
 
   function reset() {
     setQuery(""); setSelectedIds([]); setCheckedFees([]); setNatureById({}); setValuesById({});
-    setReason(""); setOtherReasonText(""); setPersonnelId(""); setObservation("");
-    setSameResponsible(true); setResponsible(""); setResponsibleById({}); setAttempted(false);
+    setSameMotif(true); setMotif(emptyMotif); setMotifById({}); setObservation(""); setAttempted(false);
   }
 
   // Toujours calculé : la ligne est visible sans cliquer, et le bouton reste grisé tant qu'elle existe.
@@ -188,6 +202,51 @@ export function SocialSupportCreateForm({
     paid: sum.paid + plan.lines.reduce((s, l) => s + toMoneyMinor(l.paid), 0),
     remaining: sum.remaining + plan.lines.reduce((s, l) => s + toMoneyMinor(l.remaining), 0),
   }), { amount: 0, paid: 0, remaining: 0 });
+
+  /** Motif, texte précisé et personnel concerné ; suffix = « — Nom de l'élève » quand chaque élève a le sien. */
+  function renderMotifFields(id: string | null, m: Motif, suffix: string) {
+    return (
+      <>
+        <label className="grid gap-1 text-sm">
+          <span>Motif de l’avantage *</span>
+          <select aria-label={suffix ? `Motif de l’avantage${suffix}` : undefined} className={`input${bad(!m.reason)}`} value={m.reason} disabled={busy}
+            onChange={(event) => changeMotif(id, { reason: event.target.value })}>
+            <option value="">Sélectionner un motif</option>
+            {Object.entries(supportReasons).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        {m.reason === "other" && (
+          <label className="grid gap-1 text-sm">
+            <span>Précisez le motif *</span>
+            <WrapText ariaLabel={suffix ? `Précisez le motif${suffix}` : undefined} className={`input${bad(!m.otherReasonText.trim())}`} value={m.otherReasonText} disabled={busy}
+              placeholder="Ex. : enfant orphelin" onChange={(value) => changeMotif(id, { otherReasonText: value })} />
+          </label>
+        )}
+        {m.reason === "personnel" && (
+          <label className="grid gap-1 text-sm">
+            <span>Personnel concerné *</span>
+            <select aria-label={suffix ? `Personnel concerné${suffix}` : undefined} className={`input${bad(!m.personnelId)}`} value={m.personnelId} disabled={busy}
+              onChange={(event) => changeMotif(id, { personnelId: event.target.value })}>
+              <option value="">Sélectionner un personnel</option>
+              {personnel.map((p) => <option key={p.id} value={p.id}>{p.name} — {supportPersonFonction(p)}</option>)}
+            </select>
+          </label>
+        )}
+      </>
+    );
+  }
+
+  /** Responsable calculé, affiché seulement (jamais envoyé) dès que le motif est complet. */
+  function renderResponsible(pupil: Student, m: Motif, withName: boolean) {
+    if (!m.reason || (m.reason === "personnel" && !m.personnelId)) return null;
+    const label = supportResponsibleLabel({ reason: m.reason, personnelId: m.personnelId, className: pupil.className }, people);
+    return (
+      <p key={`responsible-${pupil.id}`} className="min-w-0 break-words rounded bg-teal-50 px-2 py-1 text-sm" data-testid="support-auto-responsible">
+        {withName && `${pupilName(pupil)} — `}Responsable : <b>{label}</b>
+        {m.reason !== "personnel" && <span className="text-xs text-slate-500"> (automatique, selon la classe)</span>}
+      </p>
+    );
+  }
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -251,57 +310,33 @@ export function SocialSupportCreateForm({
         </section>
       )}
       <section className="grid min-w-0 gap-2">
-        <h3 className="font-bold">4. Motif et décision administrative</h3>
-        <label className="grid gap-1 text-sm">
-          <span>Motif de l’avantage *</span>
-          <select className={`input${bad(!reason)}`} value={reason} disabled={busy} onChange={(event) => { setReason(event.target.value); setPersonnelId(""); }}>
-            <option value="">Sélectionner un motif</option>
-            {Object.entries(supportReasons).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
-        {reason === "other" && (
-          <label className="grid gap-1 text-sm">
-            <span>Précisez le motif *</span>
-            <WrapText className={`input${bad(!otherReasonText.trim())}`} value={otherReasonText} disabled={busy}
-              placeholder="Ex. : enfant orphelin" onChange={setOtherReasonText} />
-          </label>
-        )}
-        {reason === "personnel" && (
-          <label className="grid gap-1 text-sm">
-            <span>Personnel concerné *</span>
-            <select className={`input${bad(!personnelId)}`} value={personnelId} disabled={busy} onChange={(event) => setPersonnelId(event.target.value)}>
-              <option value="">Sélectionner un personnel</option>
-              {personnel.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} — {p.kind === "service" ? p.jobTitle : (personnelRoleLabels[p.role as keyof typeof personnelRoleLabels] ?? p.role)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="grid gap-1 text-sm">
-          <span>Responsable (personne ou organisme qui prend l’enfant en charge) *</span>
-          <WrapText className={`input${bad(sameResponsible && !responsible.trim())}`} value={responsible} disabled={busy || !sameResponsible}
-            onChange={setResponsible} />
-        </label>
+        <h3 className="font-bold">4. Motif de l’avantage, pour chaque élève</h3>
         {selected.length > 1 && (
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={sameResponsible} disabled={busy}
+            <input type="checkbox" className="mt-1" checked={sameMotif} disabled={busy}
               onChange={(event) => {
-                const same = event.target.checked;
-                setSameResponsible(same);
-                if (!same) setResponsibleById((old) => Object.fromEntries(selected.map((pupil) => [pupil.id, old[pupil.id] ?? responsible])));
+                const keep = event.target.checked;
+                setSameMotif(keep);
+                if (!keep) setMotifById((old) => Object.fromEntries(selected.map((pupil) => [pupil.id, old[pupil.id] ?? motif])));
               }} />
-            <span>Le même responsable pour les {selected.length} élèves</span>
+            <span>Le même motif pour les {selected.length} élèves</span>
           </label>
         )}
-        {selected.length > 1 && !sameResponsible && selected.map((pupil) => (
-          <label key={pupil.id} className="grid gap-1 text-sm">
-            <span className="break-words">{pupilName(pupil)} — responsable *</span>
-            <WrapText className={`input${bad(!(responsibleById[pupil.id] ?? "").trim())}`} value={responsibleById[pupil.id] ?? ""} disabled={busy}
-              onChange={(value) => setResponsibleById((old) => ({ ...old, [pupil.id]: value }))} />
-          </label>
-        ))}
+        {same ? (
+          <>
+            {renderMotifFields(null, motif, "")}
+            {selected.map((pupil) => renderResponsible(pupil, motif, selected.length > 1))}
+          </>
+        ) : selected.map((pupil) => {
+          const name = pupilName(pupil);
+          return (
+            <div key={pupil.id} className="grid min-w-0 gap-2 rounded border border-l-4 border-l-teal-600 p-3" data-testid="support-pupil-motif">
+              <p className="min-w-0 break-words font-bold text-ink">{name}</p>
+              {renderMotifFields(pupil.id, motifOf(pupil.id), ` — ${name}`)}
+              {renderResponsible(pupil, motifOf(pupil.id), false)}
+            </div>
+          );
+        })}
         <label className="grid gap-1 text-sm">
           <span>Observation administrative</span>
           <textarea className="input" maxLength={2000} value={observation} disabled={busy} onChange={(event) => setObservation(event.target.value)} />

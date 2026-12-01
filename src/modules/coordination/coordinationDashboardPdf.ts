@@ -87,7 +87,7 @@ export async function exportCoordinationDashboardPdf({
         { label: "Nombre total de parents", value: formatCount(stats.totalParents) },
         { label: "Administrateurs", value: formatCount(stats.administrators) },
         { label: "Caissiers", value: formatCount(stats.cashiers) },
-        { label: "Directeurs de Discipline", value: formatCount(stats.disciplineDirectors) },
+        { label: "Directeurs de discipline", value: formatCount(stats.disciplineDirectors) },
       ], { columns: 3 })),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés, hors recouvrement de l'année courante", arrearsCollections))] : []),
       ...stats.financialGroups.flatMap((group) => {

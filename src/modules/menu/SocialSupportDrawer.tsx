@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
-import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleName } from "./socialSupportRows";
+import { beneficiariesPdfHeading, beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
+import { supportHistoryActionLabel, toSupportPeople } from "./supportPersonnel";
+import { SupportDetailGuard, SupportHistoryDetail } from "./supportHistoryDetail";
+import { supportStatusLabel } from "./supportHistoryDetailView";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -16,8 +19,8 @@ import {
 import {
   subscribeToSchoolPersonnel,
   subscribeToServicePersonnel,
-  personnelRoleLabels,
 } from "../../services/personnel";
+import { formatDateAtHour, personFunctionLabel, roleLabel } from "../../utils/roleLabels";
 import { getApplicableFeeTypes } from "../../utils/stats";
 import {
   supportAmount,
@@ -81,23 +84,22 @@ export function SocialSupportDrawer({
     [error, setError] = useState(""),
     [success, setSuccess] = useState(""),
     [busy, setBusy] = useState(false);
-  const [accounts, setAccounts] = useState<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>>([]),
-    [staff, setStaff] = useState<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>>([]);
+  const [accounts, setAccounts] = useState<Array<{ id: string; name: string; role?: string; studyFunction?: string; kind?: "service"; jobTitle?: string }>>([]),
+    [staff, setStaff] = useState<Array<{ id: string; name: string; role?: string; studyFunction?: string; kind?: "service"; jobTitle?: string }>>([]);
   const [studentId] = useState(editingDecision?.studentId ?? ""),
     [nature, setNature] = useState(editingDecision?.nature ?? "fixed"),
     [reason, setReason] = useState(editingDecision?.reason ?? ""),
     [personnelId, setPersonnelId] = useState(editingDecision?.personnelId ?? ""),
     [observation, setObservation] = useState(editingDecision?.observation ?? ""),
     [otherReasonText, setOtherReasonText] = useState(editingDecision?.otherReasonText ?? ""),
-    [responsibleName, setResponsibleName] = useState(editingDecision?.responsibleName ?? ""),
     [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(editingDecision?.lines ?? {}).map(([id, line]) => [id, String(line.value)]))),
     [editing, setEditing] = useState<SupportDecision | null>(editingDecision ?? null);
   const [editTarget, setEditTarget] = useState<SupportDecision | null>(null);
   const [editDirty, setEditDirty] = useState(false);
-  const initialEditFingerprint = useRef(JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText, responsibleName]));
+  const initialEditFingerprint = useRef(JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText]));
   useLayoutEffect(() => {
-    onDirtyChange?.(busy || initialEditFingerprint.current !== JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText, responsibleName]));
-  }, [busy, nature, reason, personnelId, observation, values, otherReasonText, responsibleName, onDirtyChange]);
+    onDirtyChange?.(busy || initialEditFingerprint.current !== JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText]));
+  }, [busy, nature, reason, personnelId, observation, values, otherReasonText, onDirtyChange]);
   const [search, setSearch] = useState(""),
     [filterSchool, setFilterSchool] = useState(""),
     // 30/11/2026 : « Bénéficiaires » = toujours l'année active ; « Historique » = toutes les années
@@ -108,7 +110,8 @@ export function SocialSupportDrawer({
     [filterReason, setFilterReason] = useState(""),
     [filterStatus, setFilterStatus] = useState(""),
     [filterAction, setFilterAction] = useState("");
-  const [detail, setDetail] = useState<SupportDecision | null>(null);
+  // 01/12/2026 (1.52.1) : instantané de l'historique tel qu'enregistré, lu prudemment (champs parfois absents).
+  const [detail, setDetail] = useState<{ snapshot: unknown; decision: SupportDecision; key: string } | null>(null);
   const request = useRef({ fingerprint: "", id: "" });
   const [editConfirmation, setEditConfirmation] = useState("");
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
@@ -116,9 +119,10 @@ export function SocialSupportDrawer({
   const batchRequests = useRef(new Map<string, string>());
   const savingRef = useRef(false);
   const [createFormKey, setCreateFormKey] = useState(0);
-  const [responsibleTarget, setResponsibleTarget] = useState<SupportDecision | null>(null);
-  const [responsibleDraft, setResponsibleDraft] = useState("");
-  const responsibleRequest = useRef({ fingerprint: "", id: "" });
+  // 01/12/2026 : la liste du personnel sert aussi à écrire le responsable calculé (« enfant de [nom], [fonction] »).
+  // null tant qu'elle n'est pas connue (ou jamais pour la Coordination) : on écrit alors seulement « Personnel de l'école ».
+  const [accountsReady, setAccountsReady] = useState(false),
+    [staffReady, setStaffReady] = useState(false);
   useEffect(() => {
     if (readOnly) return;
     void reconcileSupport().catch((e) =>
@@ -136,29 +140,30 @@ export function SocialSupportDrawer({
     return () => stops.forEach((stop) => stop());
   }, [scopeKey]);
   useEffect(() => {
-    if (readOnly) return;
+    // Caissier, Secrétaire : liste lue par le serveur (sans montant), seulement pour écrire le responsable.
     if (user.role === "cashier" || user.role === "secretary") {
-      void loadSupportPersonnel().then(setAccounts).catch((cause) => setError(userFacingError(cause, "Personnel indisponible.")));
+      void loadSupportPersonnel().then((list) => { setAccounts(list); setAccountsReady(true); setStaffReady(true); }).catch(() => undefined);
       return;
     }
     const onError = (e: Error) => setError(userFacingError(e, "Chargement impossible. Veuillez réessayer."));
     const a = subscribeToSchoolPersonnel({
       user,
       schoolId: school.id,
-      onData: setAccounts,
+      onData: (list) => { setAccounts(list); setAccountsReady(true); },
       onError,
     });
     const b = subscribeToServicePersonnel({
       user,
       schoolId: school.id,
-      onData: setStaff,
+      onData: (list) => { setStaff(list); setStaffReady(true); },
       onError,
     });
     return () => {
       a();
       b();
     };
-  }, [user, school.id, readOnly]);
+  }, [user, school.id]);
+  const people = useMemo(() => (accountsReady && staffReady ? toSupportPeople([...accounts, ...staff]) : null), [accountsReady, staffReady, accounts, staff]);
   useEffect(() => { if (readOnly) setData(initialData); }, [initialData, readOnly]);
   useEffect(() => {
     if (readOnly) { setContextReady(true); return; }
@@ -265,22 +270,15 @@ export function SocialSupportDrawer({
     (reason !== "personnel" || personnelId) &&
     (reason !== "other" || otherReasonText.trim()) &&
     !busy;
-  const status = (d: SupportDecision) =>
-    d.status === "cancelled"
-      ? "Annulée"
-      : d.status === "expired"
-        ? "Expirée"
-        : years.find((y) => y.id === d.schoolYearId)?.status === "archived" ||
-            Date.parse(`${d.validUntil.slice(0, 10)}T23:59:59Z`) < Date.now()
-          ? "Expirée"
-          : "Active";
+  // 01/12/2026 (1.52.1) : même règle qu'avant, sans erreur quand la date de fin manque.
+  const status = (d: SupportDecision) => supportStatusLabel(d, years);
   const filtered = decisions.filter((d) => {
     const text = [
       d.studentName,
       d.matricule,
       d.className,
       supportReasonLabel(d),
-      supportResponsibleName(d),
+      supportResponsibleLabel(d, people),
       ...Object.keys(d.lines).map(
         (id) => data.feeTypes.find((f) => f.id === id)?.name ?? id,
       ),
@@ -300,9 +298,9 @@ export function SocialSupportDrawer({
   });
   const feeRowsOf = (d: SupportDecision) => supportFeeRows(d, data);
   const history = filtered
-    .flatMap((d) => d.history.map((event) => ({ decision: d, event })))
+    .flatMap((d) => (Array.isArray(d.history) ? d.history : []).map((event) => ({ decision: d, event })))
     .filter((row) => !filterAction || row.event.action === filterAction)
-    .sort((a, b) => b.event.at.localeCompare(a.event.at));
+    .sort((a, b) => String(b.event.at ?? "").localeCompare(String(a.event.at ?? "")));
   function reset() {
     setConfirmEditOpen(false);
     setEditConfirmation("");
@@ -312,7 +310,6 @@ export function SocialSupportDrawer({
     setPersonnelId("");
     setObservation("");
     setOtherReasonText("");
-    setResponsibleName("");
     setNature("fixed");
   }
   async function mutate(input: Record<string, unknown>) {
@@ -379,49 +376,38 @@ export function SocialSupportDrawer({
     savingRef.current = false;
     return !failures.length;
   }
-  /** « Indiquer le responsable » : n'écrit que le nom ; aucun montant n'est envoyé ni recalculé. */
-  async function saveResponsible() {
-    const target = responsibleTarget;
-    const name = responsibleDraft.trim();
-    if (!target || readOnly || busy || savingRef.current) return;
-    if (!name || name.length > 160) { setError("Indiquez le responsable (160 caractères au plus)."); return; }
-    savingRef.current = true;
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    const input = { action: "set-social-support-responsible", decisionId: target.id, expectedVersion: target.version, responsibleName: name };
-    const fingerprint = JSON.stringify(input);
-    if (responsibleRequest.current.fingerprint !== fingerprint) responsibleRequest.current = { fingerprint, id: crypto.randomUUID() };
-    try {
-      const decision = await saveSupport({ ...input, clientRequestId: responsibleRequest.current.id });
-      setDecisions((rows) => rows.map((row) => (row.id === decision.id ? decision : row)));
-      setSuccess("Responsable enregistré. Les montants n'ont pas changé.");
-      setResponsibleTarget(null);
-      setResponsibleDraft("");
-    } catch (cause) {
-      setError(userFacingError(cause, "Enregistrement impossible."));
-    } finally {
-      setBusy(false);
-      savingRef.current = false;
-    }
-  }
   async function exportPdf() {
     setBusy(true);
     setError("");
-    const title =
-      tab === "Historique"
-        ? "Historique des prises en charge"
-        : "Liste des bénéficiaires";
     const pdfSchool = scopedSchools.length > 1
       ? { ...school, name: "Établissements de la coordination", address: "", phone: "", email: "", logoUrl: undefined, logoVersion: undefined }
       : school;
+    // 01/12/2026 (décision de Pacifique, 1.52.2) : Bénéficiaires = « Liste des cas sociaux et prises en charge »,
+    // année scolaire en cours sous le titre, seulement les filtres choisis, date sans les secondes.
+    const heading = beneficiariesPdfHeading({
+      schoolName: pdfSchool.name,
+      yearNames: scopedSchools
+        .filter((item) => !filterSchool || item.id === filterSchool)
+        .map((item) => years.find((y) => y.id === activeYearOf(item.id))?.name ?? ""),
+      filters: [
+        { label: "Établissement", value: scopedSchools.length > 1 ? scopedSchools.find((item) => item.id === filterSchool)?.name : "" },
+        { label: "Recherche", value: search },
+        { label: "Classe", value: filterClass },
+        { label: "Frais", value: filterFee ? data.feeTypes.find((item) => item.id === filterFee)?.name ?? filterFee : "" },
+        { label: "Motif", value: supportReasons[filterReason] },
+        { label: "Statut", value: filterStatus },
+      ],
+    });
     try {
       await renderAcadPdfPreview({
-        filename: `prises-en-charge-${tab}.pdf`,
-        title,
+        filename: tab === "Historique" ? `prises-en-charge-${tab}.pdf` : heading.filename,
+        title: tab === "Historique" ? "Historique des prises en charge" : heading.title,
         school: pdfSchool,
         year: years.find((y) => y.id === (tab === "Historique" ? filterYear : activeYearOf(filterSchool || school.id))),
-        subtitle: `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"}${tab === "Historique" ? ` · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction || "Toutes"}` : ""}`,
+        subtitle: tab === "Historique"
+          ? `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"} · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction ? supportHistoryActionLabel(filterAction) : "Toutes"}`
+          : heading.subtitle,
+        ...(tab === "Historique" ? {} : { generatedAtLabel: formatDateAtHour(new Date()) }),
         throwOnError: true,
         orientation: "landscape",
         sections: [
@@ -434,21 +420,23 @@ export function SocialSupportDrawer({
                     render: (r) =>
                       r.decision.studentName,
                   },
-                  { header: "Opération", render: (r) => r.event.action },
+                  { header: "Opération", render: (r) => supportHistoryActionLabel(r.event.action) },
                   {
                     header: "Date",
-                    render: (r) => new Date(r.event.at).toLocaleString("fr"),
+                    render: (r) => formatDateAtHour(r.event.at),
                   },
-                  { header: "Auteur", render: (r) => `${r.event.actorName} (${r.event.actorRole ?? "rôle historique inconnu"})` },
+                  { header: "Auteur", render: (r) => `${r.event.actorName} (${roleLabel(r.event.actorRole, "rôle historique inconnu")})` },
                   {
                     header: "Montants (unités monétaires)",
                     render: (r) =>
-                      Object.values(r.event.after.lines)
-                        .map(
-                          (l) =>
-                            `${formatCurrencyMoney(l.reductionMinor / 100, r.decision.currency)} de réduction`,
+                      // 01/12/2026 (1.52.1) : ancienne ligne sans frais lisibles → texte clair, jamais d'erreur.
+                      Object.values(r.event.after?.lines ?? {})
+                        .map((l) =>
+                          typeof l?.reductionMinor === "number" && Number.isFinite(l.reductionMinor)
+                            ? `${formatCurrencyMoney(l.reductionMinor / 100, r.decision.currency)} de réduction`
+                            : "Montant non renseigné",
                         )
-                        .join("; "),
+                        .join("; ") || "Non renseigné",
                   },
                   { header: "Devise", render: (r) => r.decision.currency },
                   { header: "Statut", render: (r) => status(r.decision) },
@@ -460,6 +448,7 @@ export function SocialSupportDrawer({
                 filtered,
                 data,
                 scopedSchools.length > 1 ? (d) => scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId : undefined,
+                people,
               ),
         ],
       });
@@ -637,19 +626,12 @@ export function SocialSupportDrawer({
                   {[...accounts, ...staff].map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} —{" "}
-                      {p.kind === "service"
-                        ? p.jobTitle
-                        : (personnelRoleLabels[
-                            p.role as keyof typeof personnelRoleLabels
-                          ] ?? p.role)}
+                      {p.kind === "service" ? p.jobTitle : personFunctionLabel(p)}
                     </option>
                   ))}
                 </select>
               </Field>
             )}
-            <Field label="Responsable (personne ou organisme qui prend l’enfant en charge)">
-              <input className="input" maxLength={160} value={responsibleName} onChange={(e) => setResponsibleName(e.target.value)} />
-            </Field>
             <Field label="Observation administrative">
               <textarea
                 className="input"
@@ -726,7 +708,6 @@ export function SocialSupportDrawer({
                 personnelId,
                 observation,
                 ...(reason === "other" ? { otherReasonText: otherReasonText.trim() } : {}),
-                ...(responsibleName.trim() ? { responsibleName: responsibleName.trim() } : {}),
                 lines: preview.map((p) => ({
                   feeTypeId: p.fee.id,
                   value: Number(values[p.fee.id]),
@@ -758,9 +739,10 @@ export function SocialSupportDrawer({
               PDF
             </button>
             <select aria-label="Filtres" className="input order-3 min-w-0 !px-1 text-xs sm:order-2" value={filterCriterion} onChange={(event) => setFilterCriterion(event.target.value)}>
-              {tab === "Historique" && <option value="year">Année scolaire</option>}<option value="class">Classe</option><option value="fee">Frais</option><option value="reason">Motif</option><option value="status">Statut</option>
-              {scopedSchools.length > 1 && <option value="school">Établissement</option>}
-              {tab === "Historique" && <option value="action">Opération</option>}
+              {/* 01/12/2026 (maquette validée par Pacifique) : « Par classe »… pour qu'on comprenne que cette liste choisit le type de filtre. */}
+              {tab === "Historique" && <option value="year">Par année scolaire</option>}<option value="class">Par classe</option><option value="fee">Par frais</option><option value="reason">Par motif</option><option value="status">Par statut</option>
+              {scopedSchools.length > 1 && <option value="school">Par établissement</option>}
+              {tab === "Historique" && <option value="action">Par opération</option>}
             </select>
             {scopedSchools.length > 1 && <select hidden={filterCriterion !== "school"} aria-label="Établissement" title="Choix" className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1" value={filterSchool} onChange={(event) => setFilterSchool(event.target.value)}><option value="">Tous les établissements</option>{scopedSchools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
             {tab === "Historique" && <select
@@ -848,12 +830,9 @@ export function SocialSupportDrawer({
                 onChange={(e) => setFilterAction(e.target.value)}
               >
                 <option value="">Toutes les opérations</option>
-                <option value="create">Création</option>
-                <option value="update">Modification</option>
-                <option value="cancel">Annulation</option>
-                <option value="expire">Expiration</option>
-                <option value="validity-update">Clôture modifiée</option>
-                <option value="responsible">Responsable indiqué</option>
+                {(["create", "update", "cancel", "expire", "validity-update", "responsible"] as const).map((action) => (
+                  <option key={action} value={action}>{supportHistoryActionLabel(action)}</option>
+                ))}
               </select>
             )}
           </div>
@@ -870,7 +849,7 @@ export function SocialSupportDrawer({
               { value: filterFee, label: data.feeTypes.find((item) => item.id === filterFee)?.name, clear: () => setFilterFee("") },
               { value: filterReason, label: supportReasons[filterReason], clear: () => setFilterReason("") },
               { value: filterStatus, label: filterStatus, clear: () => setFilterStatus("") },
-              { value: tab === "Historique" ? filterAction : "", label: filterAction, clear: () => setFilterAction("") },
+              { value: tab === "Historique" ? filterAction : "", label: filterAction ? supportHistoryActionLabel(filterAction) : "", clear: () => setFilterAction("") },
             ].map((item, index) => item.value && <button key={index} className="rounded bg-slate-100 px-2 py-1" onClick={item.clear} aria-label={`Retirer le filtre ${item.label}`}>{item.label || "Filtre actif"} ×</button>)}
           </div>
           {loading ? (
@@ -879,32 +858,33 @@ export function SocialSupportDrawer({
             history.map(({ decision, event }) => (
               <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">
                 <strong className="min-w-0 break-words">
-                  {decision.studentName} — {event.action} · {years.find((y) => y.id === decision.schoolYearId)?.name ?? decision.schoolYearId}
+                  {decision.studentName} — {supportHistoryActionLabel(event.action)} · {years.find((y) => y.id === decision.schoolYearId)?.name ?? "Année inconnue"}
                 </strong>
+                {/* 01/12/2026 (maquette validée par Pacifique) : heure sans secondes, rôle en français, plus de numéro technique support_…. */}
                 <p className="min-w-0 break-words">
-                  {new Date(event.at).toLocaleString("fr")} · {event.actorName} ({event.actorRole ?? "rôle historique inconnu"}){" "}
-                  {/* 01/12 : l'identifiant (long mot sans espace) passe à la ligne au lieu d'élargir le tiroir à 320. */}
-                  · <span className="break-all">{decision.id}</span>
+                  {formatDateAtHour(event.at)} · {event.actorName} ({roleLabel(event.actorRole, "rôle historique inconnu")})
                 </p>
-                <button
-                  className="secondary-button"
-                  onClick={() => setDetail(event.after)}
-                >
-                  Consulter les nouvelles valeurs
-                </button>
-                {event.before && (
+                {/* 01/12/2026 : petit espace entre les deux boutons, à toutes les largeurs. */}
+                <div className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
                   <button
                     className="secondary-button"
-                    onClick={() => setDetail(event.before)}
+                    onClick={() => setDetail({ snapshot: event.after, decision, key: `${event.id}:after` })}
                   >
-                    Anciennes valeurs
+                    Voir le détail
                   </button>
-                )}
+                  {event.before && (
+                    <button
+                      className="secondary-button"
+                      onClick={() => setDetail({ snapshot: event.before, decision, key: `${event.id}:before` })}
+                    >
+                      Anciennes valeurs
+                    </button>
+                  )}
+                </div>
               </article>
             ))
           ) : (
             filtered.map((d) => {
-              const responsible = supportResponsibleName(d);
               const rows = feeRowsOf(d);
               const fmt = (n: number | null) => (n === null ? "—" : formatCurrencyMoney(n, d.currency));
               return (
@@ -917,26 +897,10 @@ export function SocialSupportDrawer({
                   <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportNatureLabel(d)}</span>
                   <span className="rounded-full bg-slate-100 px-2 py-0.5">{status(d)}</span>
                 </div>
+                {/* 01/12/2026 : responsable calculé (personnel choisi ou section de l'enfant), jamais écrit ; plus de bouton. */}
                 <p className="min-w-0 break-words text-sm" data-testid="support-responsible">
-                  Responsable : {responsible ? <b>{responsible}</b> : <span className="italic text-slate-500">Non renseigné</span>}
+                  Responsable : <b>{supportResponsibleLabel(d, people)}</b>
                 </p>
-                {!readOnly && !responsible && d.schoolId === school.id && responsibleTarget?.id !== d.id && (
-                  <button type="button" className="secondary-button w-full" disabled={busy} onClick={() => { setResponsibleTarget(d); setResponsibleDraft(""); }}>
-                    Indiquer le responsable
-                  </button>
-                )}
-                {responsibleTarget?.id === d.id && !readOnly && (
-                  <div className="grid min-w-0 gap-2 rounded border border-dashed p-2">
-                    <Field label="Responsable (personne ou organisme qui prend l’enfant en charge) *">
-                      <input className="input" maxLength={160} value={responsibleDraft} disabled={busy} onChange={(event) => setResponsibleDraft(event.target.value)} />
-                    </Field>
-                    <p className="text-xs text-slate-600">Seul le responsable est enregistré ; les montants ne changent pas.</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button type="button" className="secondary-button min-w-0" disabled={busy} onClick={() => { setResponsibleTarget(null); setResponsibleDraft(""); }}>Annuler</button>
-                      <button type="button" className="primary-button min-w-0" disabled={busy} onClick={() => void saveResponsible()}>Enregistrer</button>
-                    </div>
-                  </div>
-                )}
                 <div className="grid min-w-0 text-sm" data-testid="support-fee-rows">
                   <div className="hidden grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))] gap-2 border-b py-1 text-xs font-bold uppercase text-slate-500 sm:grid">
                     <span>Frais</span><span className="text-right">Officiel</span><span className="text-right">Réduction</span><span className="text-right">Encaissé</span><span className="text-right">Solde</span>
@@ -978,29 +942,19 @@ export function SocialSupportDrawer({
         <SocialSupportDrawer key={`${editTarget.id}:${editTarget.version}`} user={user} school={school} years={years} data={data}
           editingDecision={editTarget} onDirtyChange={setEditDirty} onEdited={(decision) => {
             setDecisions((rows) => rows.map((row) => row.id === decision.id ? decision : row));
-            setDetail((current) => current?.id === decision.id ? decision : current);
+            setDetail((current) => current?.decision.id === decision.id ? { snapshot: decision, decision, key: "edited:" + decision.id } : current);
             setSuccess("Modification confirmée par le serveur."); setEditTarget(null);
           }} />
       </AdminDrawer>}
+      {/* 01/12/2026 (1.52.1) : détail protégé ; une ligne ancienne incomplète affiche un message clair, jamais une page blanche. */}
       {detail && (
-        <section className="rounded border p-4">
-          <h3 className="font-bold">{detail.studentName} — {detail.className}</h3>
-          <p>{scopedSchools.find((item) => item.id === detail.schoolId)?.name} · {years.find((item) => item.id === detail.schoolYearId)?.name}</p>
-          <p>
-            {supportReasonLabel(detail)} · {supportNatureLabel(detail)}
-          </p>
-          <p>Responsable : {supportResponsibleName(detail) || "Non renseigné"}</p>
-          <p>{status(detail)}</p>
-          {detail.observation && <p className="whitespace-pre-wrap">{detail.observation}</p>}
-          {Object.entries(detail.lines).map(([id, l]) => (
-            <p key={id}>
-              {data.feeTypes.find((fee) => fee.id === id)?.name ?? l.feeName ?? "Frais historique"} : réduction {formatCurrencyMoney(l.reductionMinor / 100, detail.currency)}
-            </p>
-          ))}
-          <button className="secondary-button" onClick={() => setDetail(null)}>
-            Fermer les détails
-          </button>
-        </section>
+        <SupportDetailGuard key={detail.key} onClose={() => setDetail(null)}>
+          <SupportHistoryDetail
+            snapshot={detail.snapshot}
+            ctx={{ schools: scopedSchools, years, feeTypes: data.feeTypes, people, fallbackCurrency: detail.decision.currency }}
+            onClose={() => setDetail(null)}
+          />
+        </SupportDetailGuard>
       )}
     </div>
   );

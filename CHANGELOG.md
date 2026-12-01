@@ -3,6 +3,30 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.52.3] — 2026-12-01 — Correction
+- PDF des Cas sociaux lisible
+
+## [1.52.2] — 2026-12-01 — Correction
+- Sécurité : faille websocket-driver corrigée (bibliothèque de Firebase côté serveur, 0.7.5 → 0.8.1), fichiers de verrouillage seulement
+
+## [1.52.1] — 2026-12-01 — Correction
+- Cas sociaux : « Voir le détail » marche aussi pour les anciennes lignes d'historique
+
+## [1.52.0] — 2026-12-01 — Fonctionnalité
+- Lot lectures 2 : moins de lectures, sans changement d'argent
+
+## [1.51.0] — 2026-12-01 — Fonctionnalité
+- Historique des Cas sociaux lisible
+
+## [1.50.2] — 2026-12-01 — Correction
+- Règle permanente : deux sous-sessions à la fois, remplacement automatique
+
+## [1.50.1] — 2026-12-01 — Correction
+- Types de frais de la Coordination : le Payé compte toute l'année, pas seulement le jour
+
+## [1.50.0] — 2026-12-01 — Fonctionnalité
+- Cas sociaux : motif choisi pour chaque élève, responsable calculé (section ou personnel), PDF avec Motif
+
 ## [1.49.2] — 2026-12-01 — Correction
 - PDF du Dashboard (école et Coordination) identique à l'écran : mêmes blocs, noms, ordre et chiffres ; phrase « anciens élèves » écrite une seule fois (écran et PDF), montant inchangé
 

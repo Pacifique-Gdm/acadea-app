@@ -185,7 +185,7 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
   const cancellations: Array<() => void> = [];
   const school: [string, unknown][] = [["schoolId", user.schoolId]];
   const annual: [string, unknown][] = [...school, ["schoolYearId", schoolYearId]];
-  const group = (section: SchoolRefreshSection, entries: Array<{ name: string; key: keyof FirestoreYearData; filters: [string, unknown][] }>) => {
+  const group = (section: SchoolRefreshSection, entries: Array<{ name: string; key: keyof FirestoreYearData; filters: [string, unknown][]; load?: () => Promise<Array<{ id: string }>> }>) => {
     const started = Date.now();
     const pending = new Set(entries.map((entry, index) => `${entry.name}:${index}`));
     let settle!: () => void;
@@ -200,7 +200,7 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
     cancellations.push(() => { globalThis.clearTimeout(timer); settle(); });
     Promise.all(entries.map(async (entry, index) => {
       try {
-        const rows = await loadCollection<{ id: string }>(entry.name, entry.filters, true, false);
+        const rows = entry.load ? await entry.load() : await loadCollection<{ id: string }>(entry.name, entry.filters, true, false);
         return { key: entry.key, rows };
       } finally { pending.delete(`${entry.name}:${index}`); }
     })).then(results => {
@@ -241,7 +241,8 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
   if (!options.realtimeCovered) groups.push(group("valves", [{ key: "valves", name: "valves", filters: annual }]));
   groups.push(group("auditLogs", [{ key: "auditLogs", name: "auditLogs", filters: user.role === "cashier" ? [...school, ["actorId", user.id]] : school }]));
   if (user.role === "school_admin") groups.push(group("attendance", [
-    { key: "attendance", name: "attendance", filters: annual },
+    // Lot lectures 2 : fenêtre de 31 jours (l'Administrateur n'a pas d'écran de présences ; notifications récentes).
+    { key: "attendance", name: "attendance", filters: annual, load: () => loadAttendanceWindow(annual, true, false) },
     { key: "attendanceSettings", name: "attendanceSettings", filters: annual },
   ]));
   return { done: Promise.all(groups).then(() => undefined), stop: () => { active = false; cancellations.forEach(cancel => cancel()); } };
@@ -287,9 +288,77 @@ function normalizeSchoolDomainDocument(collectionName: string, value: Record<str
   return value;
 }
 
+/*
+ * Lot lectures 2 : les présences de TOUTE l'année étaient lues à chaque ouverture (Directeur de discipline,
+ * Administrateur, mode hors ligne), soit jusqu'à une fiche par élève et par jour. On ne lit plus au départ que
+ * la fenêtre utile : les 31 derniers jours (aujourd'hui compris) et les 7 prochains (semaine en cours). Une
+ * semaine plus ancienne est lue à la demande par l'écran « Présence ».
+ */
+export const ATTENDANCE_WINDOW_PAST_DAYS = 31;
+export const ATTENDANCE_WINDOW_FUTURE_DAYS = 7;
+const FIRESTORE_IN_LIMIT = 30;
+
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** Dates (AAAA-MM-JJ, heure locale) des présences lues au départ. */
+export function attendanceWindowDates(today = new Date()) {
+  const dates: string[] = [];
+  for (let offset = -(ATTENDANCE_WINDOW_PAST_DAYS - 1); offset <= ATTENDANCE_WINDOW_FUTURE_DAYS; offset += 1) {
+    dates.push(localDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset)));
+  }
+  return dates;
+}
+
+export function attendanceDateInWindow(dateKey: string, today = new Date()) {
+  return attendanceWindowDates(today).includes(dateKey);
+}
+
+/** Présences de dates précises : `attendanceDate in [...]`, au plus 30 dates par requête (limite de Firestore). */
+async function loadAttendanceForDates(filters: [string, unknown][], dates: readonly string[], serverOnly = false, deadline = true) {
+  if (!db || dates.length === 0) return [];
+  const batches: string[][] = [];
+  for (let index = 0; index < dates.length; index += FIRESTORE_IN_LIMIT) batches.push(dates.slice(index, index + FIRESTORE_IN_LIMIT));
+  const rows = await Promise.all(batches.map(async (batch) => {
+    const constraints = [...filters.map(([field, value]) => where(field, "==", value)), where("attendanceDate", "in", batch)];
+    const operation = getDocs(query(collection(db!, "attendance"), ...constraints));
+    const snapshot = await (deadline ? withFirestoreTimeout(operation, "attendance") : operation).catch((error) => {
+      throw describeFirestoreError("attendance", error);
+    });
+    if (serverOnly && (snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites)) throw describeFirestoreError("attendance", { code: "unavailable", message: "Réponse non confirmée par le serveur." });
+    return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as AppData["attendance"][number]);
+  }));
+  return [...new Map(rows.flat().map((record) => [record.id, record])).values()];
+}
+
+/** Présences de la fenêtre de départ (31 jours passés et 7 à venir). */
+export function loadAttendanceWindow(filters: [string, unknown][], serverOnly = false, deadline = true) {
+  return loadAttendanceForDates(filters, attendanceWindowDates(), serverOnly, deadline);
+}
+
+/** Écran « Présence » : une semaine hors de la fenêtre, lue à la demande. */
+export async function loadAttendanceDates(schoolId: string, schoolYearId: string, dates: readonly string[]) {
+  if (!canUseFirestoreData()) return [];
+  return loadAttendanceForDates([["schoolId", schoolId], ["schoolYearId", schoolYearId]], dates);
+}
+
+/** Identifiants de fiches de présence qui existent déjà (lecture une par une : peu de fiches à la fois). */
+export async function existingAttendanceRecordIds(ids: readonly string[]) {
+  const existing = new Set<string>();
+  if (!db || !canUseFirestoreData()) return existing;
+  await Promise.all([...new Set(ids)].map(async (id) => {
+    const snapshot = await withFirestoreTimeout(getDoc(doc(db!, "attendance", id)), "attendance").catch((error) => {
+      throw describeFirestoreError("attendance", error);
+    });
+    if (snapshot.exists()) existing.add(id);
+  }));
+  return existing;
+}
+
 async function loadAttendanceCollection(filters: [string, unknown][]) {
   try {
-    return await loadCollection<AppData["attendance"][number]>("attendance", filters);
+    return await loadAttendanceWindow(filters);
   } catch (error) {
     console.warn("Chargement des présences impossible. Vérifiez le déploiement des règles Firestore attendance.", error);
     return [];
@@ -509,7 +578,7 @@ export async function loadFirestoreData(
         }), options.onSecondaryResult),
         user.role === "school_admin" ? readSecondarySchoolData("attendance", async () => {
           const [attendance, attendanceSettings] = await Promise.all([
-            loadCollection<AppData["attendance"][number]>("attendance", annualFilter, true),
+            loadAttendanceWindow(annualFilter, true),
             loadCollection<AppData["attendanceSettings"][number]>("attendanceSettings", annualFilter, true),
           ]);
           return { attendance, attendanceSettings };
@@ -572,6 +641,24 @@ export async function loadDisciplineYearData(user: AppUser, schoolYearId: string
     attendanceSettings: user.role === "discipline_director" && assignedSections.length === 0 && hasDeclaredSections(user) ? [] : loadedAttendanceSettings,
     valves: loadedValves,
   };
+}
+
+/**
+ * Lot lectures 2 : le mode hors ligne du Directeur de discipline relisait TOUT `loadDisciplineYearData` (parents,
+ * messages, notifications, sanctions, valves). Il n'a besoin que des élèves et des présences récentes.
+ */
+export async function loadDisciplineOfflineData(user: AppUser, schoolYearId: string) {
+  if (!canUseFirestoreData() || !db) return null;
+  if (!user.schoolId) throw new Error("Chargement Firestore impossible : schoolId manquant dans les Custom Claims.");
+  if (!schoolYearId) throw new Error("Chargement Firestore impossible : schoolYearId manquant.");
+  const annualFilter: [string, unknown][] = [["schoolId", user.schoolId], ["schoolYearId", schoolYearId]];
+  const assignedSections = userSectionIds(user);
+  const [loadedStudents, loadedAttendance] = await Promise.all([
+    assignedSections.length ? loadCollectionInSections<AppData["students"][number]>("students", annualFilter, assignedSections) : hasDeclaredSections(user) ? Promise.resolve([]) : loadCollection<AppData["students"][number]>("students", annualFilter),
+    loadAttendanceCollection(annualFilter),
+  ]);
+  const students = disciplineStudentScope(user, loadedStudents);
+  return { students, attendance: disciplineAttendanceScope(user, loadedAttendance, students) };
 }
 
 export async function loadParentPortalData(user: AppUser) {
@@ -646,7 +733,7 @@ export async function loadFirestoreYearData(user: AppUser, schoolYearId: string,
     secondary("valves", async () => ({ valves: user.role === "parent" ? await loadParentValves(annualFilter, user.parentId ?? "") : await loadCollection<AppData["valves"][number]>("valves", annualFilter, true) })),
     secondary("attendance", async () => {
       const [attendance, attendanceSettings] = await Promise.all([
-        loadCollection<AppData["attendance"][number]>("attendance", annualFilter, true),
+        loadAttendanceWindow(annualFilter, true),
         loadCollection<AppData["attendanceSettings"][number]>("attendanceSettings", annualFilter, true),
       ]);
       return { attendance, attendanceSettings };

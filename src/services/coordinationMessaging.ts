@@ -11,8 +11,12 @@ async function authenticatedRequest(path: string, init: RequestInit = {}) {
   return payload;
 }
 
-export async function loadCoordinationRecipients(schoolId = "") {
-  const suffix = schoolId ? `?schoolId=${encodeURIComponent(schoolId)}` : "";
+/** Lot lectures 2 : « staff » = personnel seulement, « parents » = parents seulement (lus seulement si ce groupe est choisi). */
+export type CoordinationRecipientGroup = "staff" | "parents";
+
+export async function loadCoordinationRecipients(schoolId = "", group?: CoordinationRecipientGroup) {
+  const params = new URLSearchParams({ ...(schoolId ? { schoolId } : {}), ...(group ? { group } : {}) }).toString();
+  const suffix = params ? `?${params}` : "";
   const payload = await authenticatedRequest(`/api/coordination-message-recipients${suffix}`);
   return Array.isArray(payload.recipients) ? payload.recipients as CoordinationRecipient[] : [];
 }

@@ -17,7 +17,7 @@ import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentS
 
 const emptyPage: CoordinationStudentPage = { students: [], fetchedDocuments: 0, queryCount: 0 };
 
-export function CoordinationStudents({ user, coordination, schools, selectedSchoolId, onSchoolChange, refreshToken, active = true }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; refreshToken: number; active?: boolean }) {
+export function CoordinationStudents({ user, coordination, schools, selectedSchoolId, onSchoolChange, manualRefreshToken, refreshToken, active = true }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; manualRefreshToken: number; refreshToken: number; active?: boolean }) {
   const returnCount = useReturnCount(active);
   const [years, setYears] = useState<SchoolYear[]>([]);
   const [classRecords, setClassRecords] = useState<SchoolClassRecord[]>([]);
@@ -42,7 +42,9 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
   const [exportError, setExportError] = useState("");
   const schoolIdsKey = schools.map((school) => school.id).sort().join("|");
   const activeYearKey = schools.map((school) => `${school.id}:${school.activeSchoolYearId ?? ""}`).sort().join("|");
-  const classContextKey = `${schoolIdsKey}:${activeYearKey}:${refreshToken}`;
+  // Lot lectures 2 : années, classes, pages et comptages ne sont plus relus à chaque paiement (`refreshToken`
+  // augmente aussi avec la version des données) ; ils suivent la flèche de l'en-tête (`manualRefreshToken`).
+  const classContextKey = `${schoolIdsKey}:${activeYearKey}:${manualRefreshToken}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +54,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       .catch(() => { if (!cancelled) setYearsError("Impossible de charger les années scolaires."); })
       .finally(() => { if (!cancelled) setYearsLoading(false); });
     return () => { cancelled = true; };
-  }, [schoolIdsKey, activeYearKey, refreshToken, user.role]);
+  }, [schoolIdsKey, activeYearKey, manualRefreshToken, user.role]);
   useEffect(() => {
     let cancelled = false;
     setClassRecords([]); setClassMetadataKey(""); setClassMetadataError("");
@@ -76,9 +78,10 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
   const classFilterReady = classFilterReadyForPage(classKey, optionKey, classChoicesReady, Boolean(classChoice), Boolean(optionChoice));
   const filters = useMemo<CoordinationStudentFilters>(() => ({ schools, years, selectedSchoolId, selectedYearId, filterSchoolId: classChoice?.schoolId || "", search, status, className: classChoice?.name ?? "", classBranchesBySource: classChoice?.branchesBySource, option: optionChoice?.name ?? "", allowedSections }), [allowedSections, classChoice?.name, classChoice?.schoolId, classChoice?.branchesBySource, optionChoice?.name, schools, years, selectedSchoolId, selectedYearId, search, status]);
   // Lot 19 : au retour sur l’onglet, la page n’est rechargée que pour une année passée
-  // (non couverte par l’écoute en temps réel) ; l’année active suit la version des données.
+  // (non couverte par l’écoute en temps réel). Lot lectures 2 : l’année active suit la flèche de l’en-tête,
+  // plus chaque paiement (la liste des élèves ne dépend pas des paiements).
   const pastYearReturn = selectedYearId === COORDINATION_ACTIVE_YEAR ? 0 : returnCount;
-  const filterKey = JSON.stringify({ schools: schoolIdsKey, activeYearKey, years: years.map((year) => year.id).sort(), selectedSchoolId, selectedYearId, search, status, classKey, optionKey, allowedSections, refreshToken, pastYearReturn });
+  const filterKey = JSON.stringify({ schools: schoolIdsKey, activeYearKey, years: years.map((year) => year.id).sort(), selectedSchoolId, selectedYearId, search, status, classKey, optionKey, allowedSections, refreshToken: manualRefreshToken, pastYearReturn });
   // Nombre d'élèves pour chaque choix du statut ; recalculé seulement si un AUTRE filtre change.
   const countKey = classFilterReady && !yearsLoading ? filterKey.replace(`"status":"${status}"`, '"status":""') : "";
   const statusCounts = useStudentStatusCounts(countKey, () => countKey ? countCoordinationStudentStatuses(filters) : Promise.reject(new Error("Filtres en préparation.")));
@@ -129,7 +132,9 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
     finally { setExporting(false); }
   }
 
-  if (selectedStudent && selectedStudentScope === filterKey) return <CoordinationStudentRecord student={selectedStudent} user={user} coordination={coordination} schools={schools} years={years} onBack={() => setSelectedStudent(null)}/>;
+  // La fiche ouverte affiche des montants : comme avant, un paiement (ou la flèche) la referme, pour la relire à jour.
+  const recordScope = `${filterKey}|${refreshToken}`;
+  if (selectedStudent && selectedStudentScope === recordScope) return <CoordinationStudentRecord student={selectedStudent} user={user} coordination={coordination} schools={schools} years={years} onBack={() => setSelectedStudent(null)}/>;
   return <section className="grid min-w-0 gap-4">
     <div className="grid min-w-0 grid-cols-2 gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm sm:p-4">
       <label className="grid min-w-0 gap-1"><span className="font-bold">École</span><select className="input min-w-0 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => { setClassKey(""); setOptionKey(""); onSchoolChange(event.target.value); }}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({schools.length})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
@@ -148,7 +153,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
     {missingSexNotice(statusCounts) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{missingSexNotice(statusCounts)}</p>}
     {(yearsLoading || loading || (!classMetadataError && !classFilterReady)) && <p role="status" className="rounded bg-blue-50 p-3 text-sm text-blue-700">Chargement des élèves…</p>}
     {(yearsError || classMetadataError || loadError || exportError) && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{yearsError || classMetadataError || loadError || exportError}</p>}
-    {!yearsLoading && !loading && classFilterReady && !yearsError && !loadError && <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white"><table className="w-full min-w-[780px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Matricule</th><th className="p-3">Nom complet</th><th className="p-3">École</th><th className="p-3">Statut</th><th className="p-3">Sexe</th><th className="p-3">Classe</th></tr></thead><tbody>{students.map((student) => <tr key={student.id} className="border-t"><td className="p-3 font-semibold">{student.matricule}</td><td className="p-3"><button type="button" className="text-left font-semibold text-blue-700 hover:underline" onClick={() => { setSelectedStudent(student); setSelectedStudentScope(filterKey); }}>{student.nom} {student.postnom} {student.prenom}</button></td><td className="p-3">{schools.find((school) => school.id === student.schoolId)?.name ?? student.schoolId}</td><td className="p-3">{isArchivedStudent(student) ? "Archivé" : "Actif"}</td><td className="p-3">{student.sexe}</td><td className="p-3">{formatStudentClassName(student)}</td></tr>)}</tbody></table>{students.length === 0 && <p className="p-5 text-sm text-slate-500">Aucun élève dans le périmètre sélectionné.</p>}</div>}
+    {!yearsLoading && !loading && classFilterReady && !yearsError && !loadError && <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white"><table className="w-full min-w-[780px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Matricule</th><th className="p-3">Nom complet</th><th className="p-3">École</th><th className="p-3">Statut</th><th className="p-3">Sexe</th><th className="p-3">Classe</th></tr></thead><tbody>{students.map((student) => <tr key={student.id} className="border-t"><td className="p-3 font-semibold">{student.matricule}</td><td className="p-3"><button type="button" className="text-left font-semibold text-blue-700 hover:underline" onClick={() => { setSelectedStudent(student); setSelectedStudentScope(recordScope); }}>{student.nom} {student.postnom} {student.prenom}</button></td><td className="p-3">{schools.find((school) => school.id === student.schoolId)?.name ?? student.schoolId}</td><td className="p-3">{isArchivedStudent(student) ? "Archivé" : "Actif"}</td><td className="p-3">{student.sexe}</td><td className="p-3">{formatStudentClassName(student)}</td></tr>)}</tbody></table>{students.length === 0 && <p className="p-5 text-sm text-slate-500">Aucun élève dans le périmètre sélectionné.</p>}</div>}
     <nav aria-label="Pagination des élèves" className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Page {pageIndex + 1} · {COORDINATION_STUDENT_PAGE_SIZE} élèves maximum par page</span><div className="flex gap-2"><button type="button" className="rounded border px-3 py-2 disabled:opacity-50" disabled={pageIndex === 0 || loading} onClick={() => setPageIndex((value) => value - 1)}>Précédente</button><button type="button" className="rounded border px-3 py-2 disabled:opacity-50" disabled={!page.nextCursor || pageKey !== currentPageKey || loading} onClick={() => { if (!page.nextCursor) return; setCursors((value) => [...value.slice(0, pageIndex + 1), page.nextCursor]); setPageIndex((value) => value + 1); }}>Suivante</button></div></nav>
   </section>;
 }

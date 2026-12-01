@@ -60,7 +60,7 @@ export async function syncOfflineAttendance({ db, caller, body }) {
     // Règle unique des sections (lot B) : sans section, ou sections couvrant toute l'école = toute l'école.
     const assignedSections = authoritySections(user.data(), school.data());
     if (assignedSections.length && !assignedSections.includes(comparableSection(student.data()?.section))) {
-      throw new OfflineAttendanceError(403, "permission-denied", "Section de l'élève hors du périmètre du Directeur de Discipline.");
+      throw new OfflineAttendanceError(403, "permission-denied", "Section de l'élève hors du périmètre du Directeur de discipline.");
     }
     if (version(prior) !== expectedAttendanceVersion) {
       throw new OfflineAttendanceError(409, "offline-conflict", "La présence a changé. Vérifiez la version serveur avant de résoudre ce conflit.");

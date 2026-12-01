@@ -4,6 +4,7 @@ import { MoneyInput } from "../ui";
 import { listPayrollHistoryPage, updatePersonnelPayment, type PayrollHistoryCursor, type PayrollHistoryEntry } from "../../services/personnelPayroll";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
+import { payrollJobTitleText } from "../../utils/roleLabels";
 import type { School } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -124,7 +125,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
     </article>)}
     {editTarget && <div className="grid min-w-0 gap-3 rounded border border-slate-300 bg-white p-3 text-sm">
       <strong>Modifier {editTarget.kind === "salary" ? "le salaire" : "la prime"} — {editTarget.reference}</strong>
-      <span>Bénéficiaire : {editTarget.beneficiaryName} · Fonction : {editTarget.beneficiaryJobTitle} · École : {schools.find((item) => item.id === editTarget.schoolId)?.name}</span>
+      <span>Bénéficiaire : {editTarget.beneficiaryName} · Fonction : {payrollJobTitleText(editTarget.beneficiaryJobTitle, editTarget.beneficiaryHasAccount)} · École : {schools.find((item) => item.id === editTarget.schoolId)?.name}</span>
       <span>Nature : {editTarget.kind === "salary" ? "Salaire" : "Prime"} · Référence : {editTarget.reference} · Devise : {editTarget.currency}</span>
       <div className="grid grid-cols-2 gap-2"><label className="grid gap-1">Mois concerné<select className="input min-w-0" value={periodMonth} onChange={(event) => setPeriodMonth(Number(event.target.value))}>{months.map((month, index) => <option key={month} value={index + 1}>{month}</option>)}</select></label><label className="grid gap-1">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>
       <label className="grid gap-1">Date réelle du paiement<input className="input" type="date" value={paidAt} onChange={(event) => setPaidAt(event.target.value)} /></label>

@@ -21,6 +21,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { studyFunctionLabel } from "../../utils/studyFunction";
+import { personFunctionLabel } from "../../utils/roleLabels";
 import { SectionSettingsManagerField } from "../../components/personnel/SectionSettingsManagerField";
 
 type ProfileForm = Partial<Omit<PersonnelProfile, "id" | "schoolId" | "personnelId" | "matricule" | "createdAt" | "createdBy" | "updatedAt" | "updatedBy">>;
@@ -110,7 +111,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     setPhone(item.phone ?? "");
     setEmail(isServicePersonnel(item) ? "" : item.email);
     setSections(isServicePersonnel(item) ? item.sectionIds ?? [] : userSectionIds(item));
-    setProfileForm({ ...profile, ...identity, jobTitle: profile?.jobTitle ?? (isServicePersonnel(item) ? item.jobTitle : personnelRoleLabels[item.role as keyof typeof personnelRoleLabels] ?? item.role) });
+    setProfileForm({ ...profile, ...identity, jobTitle: profile?.jobTitle ?? (isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item)) });
     setPhotoFile(undefined);
     clearFeedback();
     setEditing(true);

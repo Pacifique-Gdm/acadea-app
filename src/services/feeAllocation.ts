@@ -1,5 +1,6 @@
 import { resolveApiUrl } from "../config/apiUrl";
 import { getCurrentFirebaseIdToken } from "./auth";
+import { personFunctionLabel } from "../utils/roleLabels";
 import type { FeeAllocationConfig, FeeAllocationRubric, FeeAllocationSocialVersion, FeeAllocationVersion } from "../types/feeAllocation";
 
 export type AllocationFee = { id: string; name: string; className: string; classOptionKey: string | null; amount: number };
@@ -178,7 +179,7 @@ export async function publishSocialParts(request: PublishSocialParts) {
 
 /** Lot « Deux onglets et partage des rubriques ». */
 export type ShareRule = { all: boolean; userIds?: string[]; exceptUserIds?: string[] };
-export type ShareStaff = { id: string; name: string; role: "discipline_director" | "study_director" | "secretary" | "teacher" };
+export type ShareStaff = { id: string; name: string; role: "discipline_director" | "study_director" | "secretary" | "teacher"; studyFunction?: string };
 export type AllocationShares = { schoolId: string; schoolYearId: string; revision: string | null; rubrics: Record<string, ShareRule>; staff: ShareStaff[] };
 const shareRequestId = () => crypto.randomUUID().replaceAll("-", "");
 export const loadAllocationShares = (schoolId: string) => allocationRequest<AllocationShares>("get-shares", { schoolId });
@@ -188,6 +189,8 @@ export const revokeShare = (schoolId: string, expectedRevision: string | null, t
   allocationRequest<{ revision: string; rubrics: Record<string, ShareRule> }>("revoke-share", { schoolId, requestId: shareRequestId(), expectedRevision, target, rubricIds });
 export const loadMySharedRubrics = () => allocationRequest<{ schoolId: string; rubricIds: string[] }>("get-my-shares", {});
 export const staffRoleLabel = (role: ShareStaff["role"]) => ({ discipline_director: "Directeur de discipline", study_director: "Directeur des études", secretary: "Secrétaire", teacher: "Enseignant" })[role] ?? "Personnel";
+/** 01/12/2026 (maquette validée par Pacifique) : vraie fonction pour la Direction des études. */
+export const staffPersonLabel = (person: Pick<ShareStaff, "role" | "studyFunction">) => person.role === "study_director" ? personFunctionLabel(person) : staffRoleLabel(person.role);
 /** Ce que voit une personne : rubriques partagées avec elle (tout le personnel sauf exception, ou choisie). */
 export function rubricsSharedWith(rubrics: Record<string, ShareRule>, userId: string) {
   return Object.entries(rubrics).filter(([, rule]) => rule.all ? !(rule.exceptUserIds ?? []).includes(userId) : (rule.userIds ?? []).includes(userId)).map(([id]) => id);

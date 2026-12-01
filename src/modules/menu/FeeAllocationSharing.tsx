@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AdminDrawer } from "../../components/ui";
-import { AllocationApiError, revokeShare, setRubricShare, staffRoleLabel, type AllocationShares } from "../../services/feeAllocation";
+import { AllocationApiError, revokeShare, setRubricShare, staffPersonLabel, type AllocationShares } from "../../services/feeAllocation";
 import { allocationViewers, type Viewer } from "./feeAllocationSharingState";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -79,7 +79,7 @@ export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { sch
       {mode === "some" && <fieldset className="ml-6 grid gap-1" aria-label="Personnes au choix">
         {shares.staff.map((person) => <label key={person.id} className="flex items-start gap-2 py-0.5">
           <input type="checkbox" checked={chosen.includes(person.id)} onChange={(event) => setChosen((items) => event.target.checked ? [...items, person.id] : items.filter((id) => id !== person.id))} />
-          <span>{person.name} — {staffRoleLabel(person.role)}</span></label>)}
+          <span>{person.name} — {staffPersonLabel(person)}</span></label>)}
         {!shares.staff.length && <p className="text-slate-600">Aucun membre du personnel n'a encore d'espace Acadéa.</p>}
       </fieldset>}
       <p className="mt-2 text-xs text-slate-600">Seul le personnel qui a un espace Acadéa est proposé. Ne rien cocher retire le partage de cette rubrique.</p>

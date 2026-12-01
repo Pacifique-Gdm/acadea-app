@@ -123,7 +123,7 @@ const roleLabels: Record<AppUser["role"], string> = {
   sub_coordination_admin: "Sous-coordinateur",
   school_admin: "Administrateur d'école",
   cashier: "Caissier",
-  discipline_director: "Directeur de Discipline",
+  discipline_director: "Directeur de discipline",
   study_director: "Directeur des études",
   secretary: "Secrétaire",
   teacher: "Enseignant",
