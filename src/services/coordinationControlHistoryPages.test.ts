@@ -181,6 +181,14 @@ describe("Lot lectures 3 — Historique du Contrôle paginé", () => {
     expect(control).not.toContain("loadCoordinationControlHistory(");
   });
 
+  it("déclare les 3 index validés par Pacifique (école, puis date décroissante)", () => {
+    const indexes = (JSON.parse(readFileSync(new URL("../../firestore.indexes.json", import.meta.url), "utf8")) as { indexes: { collectionGroup: string; queryScope: string; fields: { fieldPath: string; order?: string }[] }[] }).indexes;
+    for (const [group, field] of [["payments", "paidAt"], ["expenses", "spentAt"], ["cashInflows", "entryDate"]]) {
+      expect(indexes.filter((index) => index.collectionGroup === group && index.queryScope === "COLLECTION"
+        && JSON.stringify(index.fields) === JSON.stringify([{ fieldPath: "schoolId", order: "ASCENDING" }, { fieldPath: field, order: "DESCENDING" }]))).toHaveLength(1);
+    }
+  });
+
   it("garde les autres entrées et les dépenses sans élève, typées comme avant", async () => {
     const page = await loadCoordinationControlHistoryPage(request("cashInflows", "2026-10-12", "2026-10-12"));
     expect((page.operations as CashInflow[]).every((inflow) => inflow.entryDate === "2026-10-12" && inflow.source === "Don")).toBe(true);
