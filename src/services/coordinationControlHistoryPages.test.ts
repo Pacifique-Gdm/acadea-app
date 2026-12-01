@@ -171,9 +171,9 @@ describe("Lot lectures 3 — Historique du Contrôle paginé", () => {
   it("un paiement (dataVersion) ne relit plus l'historique : seul le jeton sans dataVersion le relit", () => {
     const portal = readFileSync(new URL("../modules/coordination/CoordinationPortal.tsx", import.meta.url), "utf8");
     const control = readFileSync(new URL("../modules/coordination/CoordinationControl.tsx", import.meta.url), "utf8");
-    expect(portal).toContain('const controlHistoryToken = useFrozenWhileHidden(tab === "control", refreshToken);');
-    expect(portal).toContain("historyRefreshToken={controlHistoryToken}");
-    expect(control).toContain("const historyToken = historyRefreshToken ?? refreshToken;");
+    expect(portal).toContain('const controlManualToken = useFrozenWhileHidden(tab === "control", refreshToken);');
+    expect(portal).toContain("manualRefreshToken={controlManualToken}");
+    expect(control).toContain("const historyToken = manualRefreshToken ?? refreshToken;");
     const effect = control.slice(control.indexOf("loadCoordinationControlHistoryPage(historyRequest(historyKind))"));
     const deps = effect.slice(effect.indexOf("}, ["), effect.indexOf("]);"));
     expect(deps).toContain("historyToken");

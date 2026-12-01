@@ -76,6 +76,25 @@ export function controlRowMatches(row: ControlRow, filter: ControlAmountFilter) 
   return match[2] === "gte" ? paidMinor >= thresholdMinor : paidMinor < thresholdMinor;
 }
 
+// Calcul d'une ligne de la grille (solde d'un élève). Partagé par le chargement d'une page et
+// par la mise à jour d'une seule école (lot lectures 3, étape 3) : mêmes montants au centime.
+export function buildControlRow(student: Student, fees: FeeType[], payments: Payment[]): ControlRow {
+  // The shared fee helper expects a single school/year scope.
+  const scopedFees = fees.filter((fee) => fee.schoolId === student.schoolId && fee.schoolYearId === student.schoolYearId);
+  const feeSummaries = getStudentFeeSummaries(student, scopedFees, payments);
+  const balance = feeSummaries.reduce((total, item) => ({ expected: sumMoney([total.expected, item.expected]), paid: sumMoney([total.paid, item.paid]), remaining: sumMoney([total.remaining, item.remaining]) }), { expected: 0, paid: 0, remaining: 0 });
+  return { student, feeSummaries, balance, progress: balance.expected ? Math.min(100, Math.round(balance.paid / balance.expected * 100)) : 0 };
+}
+
+// Lot lectures 3, étape 3 : après un paiement dans une école, relit SEULEMENT les paiements des
+// élèves déjà affichés de cette école, et recalcule leur solde avec le même calcul.
+export async function refreshControlRowsForSchools(rows: readonly ControlRow[], fees: FeeType[], schoolIds: ReadonlySet<string>): Promise<ControlRow[]> {
+  const touched = rows.filter((row) => schoolIds.has(row.student.schoolId));
+  if (!touched.length) return [...rows];
+  const payments = await loadControlPagePayments(touched.map((row) => row.student));
+  return rows.map((row) => schoolIds.has(row.student.schoolId) ? buildControlRow(row.student, fees, payments) : row);
+}
+
 export async function loadCoordinationControlPage(filters: CoordinationStudentFilters, fees: FeeType[], amountFilter: ControlAmountFilter, cursor?: CoordinationControlCursor, arrearsFilter: ArrearsFilter = emptyArrearsFilter): Promise<CoordinationControlPage> {
   const rows: ControlRow[] = [];
   const pending = [...(cursor?.pending ?? [])];
@@ -91,11 +110,7 @@ export async function loadCoordinationControlPage(filters: CoordinationStudentFi
       arrearsFilterActive(arrearsFilter) && page.students.length ? loadCoordinationStudentArrearsBatch(page.students.map((student) => student.id)) : Promise.resolve<ArrearsTotals>({}),
     ]);
     for (const student of page.students) {
-      // The shared fee helper expects a single school/year scope.
-      const scopedFees = fees.filter((fee) => fee.schoolId === student.schoolId && fee.schoolYearId === student.schoolYearId);
-      const feeSummaries = getStudentFeeSummaries(student, scopedFees, payments);
-      const balance = feeSummaries.reduce((total, item) => ({ expected: sumMoney([total.expected, item.expected]), paid: sumMoney([total.paid, item.paid]), remaining: sumMoney([total.remaining, item.remaining]) }), { expected: 0, paid: 0, remaining: 0 });
-      const row = { student, feeSummaries, balance, progress: balance.expected ? Math.min(100, Math.round(balance.paid / balance.expected * 100)) : 0 };
+      const row = buildControlRow(student, fees, payments);
       const school = filters.schools.find((item) => item.id === student.schoolId);
       if (school && controlRowMatches(row, amountFilter) && matchesArrearsFilter(arrears[student.id], arrearsFilter, school)) pending.push(row);
     }

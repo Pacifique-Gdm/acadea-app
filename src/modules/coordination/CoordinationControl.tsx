@@ -13,6 +13,7 @@ import { formatStudentClassName } from "../../utils/studentClasses";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 import { CoordinationStudentRecord } from "./CoordinationStudentRecord";
 import { useCoordinationControlPage } from "./useCoordinationControlPage";
+import type { ControlChange } from "./coordinationControlChanges";
 import { buildCoordinationAmountOptions, collectControlHistoryForExport, loadCoordinationControlHistoryPage, loadCoordinationControlPage, type ControlHistoryCursor, type ControlHistoryKind, type ControlHistoryOperation, type CoordinationControlCursor, type ControlRow } from "../../services/coordinationControlPagination";
 import { controlHistoryCurrency, defaultControlHistoryDate, matchesControlHistory, sortControlHistory } from "../../utils/coordinationControlHistory";
 import { formatCurrencyMoney, resolveSchoolCurrency, resolveSchoolYearCurrency } from "../../utils/currency";
@@ -37,7 +38,7 @@ function appendHistory(current: HistoryData, kind: ControlHistoryKind, operation
   return { ...current, students: merge(current.students, students), [kind]: merge(current[kind] as ControlHistoryOperation[], operations) };
 }
 
-export function CoordinationControl({ user, coordination, schools, selectedSchoolId, onSchoolChange, refreshToken, active = true, historyRefreshToken }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; refreshToken: number; active?: boolean; historyRefreshToken?: number }) {
+export function CoordinationControl({ user, coordination, schools, selectedSchoolId, onSchoolChange, refreshToken, active = true, manualRefreshToken, controlChanges }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; refreshToken: number; active?: boolean; manualRefreshToken?: number; controlChanges?: ControlChange[] }) {
   const returnCount = useReturnCount(active);
   const [classKey, setClassKey] = useState("");
   const [amountComparator, setAmountComparator] = useState("");
@@ -54,7 +55,9 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   const documentErrorLoadRetry = useLoadRetry(Boolean(documentErrorLoad), () => setDocumentErrorLoad(""));
   const [pdfExporting, setPdfExporting] = useState(false);
   const pdfExportingRef = useRef(false);
-  const page = useCoordinationControlPage(user, schools, selectedSchoolId, refreshToken, classKey, amountComparator, amountThreshold, arrearsFilter, returnCount);
+  // Lot lectures 3 : avec le journal des changements, la grille ne se recharge en entier qu'à la
+  // flèche de l'en-tête (ou au moindre doute) ; sans lui, comme avant.
+  const page = useCoordinationControlPage(user, schools, selectedSchoolId, controlChanges ? manualRefreshToken ?? refreshToken : refreshToken, classKey, amountComparator, amountThreshold, arrearsFilter, returnCount, controlChanges);
   const { rows, loading, error: loadError, classChoices } = page;
   const resultsRef = useRef<HTMLDivElement>(null);
   const [resultsHeight, setResultsHeight] = useState(0);
@@ -74,7 +77,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   const historyScope = schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id).sort().join("|");
   const historyOpen = Boolean(historyKind);
   // Un paiement ne relit plus l'historique : seule la flèche de l'en-tête le relit.
-  const historyToken = historyRefreshToken ?? refreshToken;
+  const historyToken = manualRefreshToken ?? refreshToken;
   const historyRequest = (kind: ControlHistoryKind) => {
     const scope = historyScope ? historyScope.split("|") : [];
     return { kind, schoolIds: historySchoolId && scope.includes(historySchoolId) ? [historySchoolId] : scope, isDelegate: user.role === "sub_coordination_admin", startDate: historyStart, endDate: historyEnd };

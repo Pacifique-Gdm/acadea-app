@@ -1,17 +1,18 @@
 import { useLoadRetry } from "../../hooks/useLoadRetry";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppUser, FeeType, School, SchoolClassRecord, SchoolYear } from "../../types";
 import { COORDINATION_ACTIVE_YEAR, coordinationYearChoices, loadCoordinationStudentYears, type CoordinationStudentFilters } from "../../services/coordinationStudentPagination";
-import { loadCoordinationControlFees, loadCoordinationControlPage, type CoordinationControlCursor, type CoordinationControlPage } from "../../services/coordinationControlPagination";
+import { loadCoordinationControlFees, loadCoordinationControlPage, refreshControlRowsForSchools, type CoordinationControlCursor, type CoordinationControlPage } from "../../services/coordinationControlPagination";
+import { planControlChanges, type ControlChange } from "./coordinationControlChanges";
 import { loadCoordinationClassFilterChoices } from "../../services/coordinationService";
 import { coordinationFilterChoices } from "./coordinationFilterChoices";
 import { classFilterReadyForPage } from "./classFilterReadiness";
 import { useSilentClassRefresh } from "./coordinationTabReturn";
 import type { CoordinationStudentStatus } from "../../utils/coordinationSupervision";
-import type { ArrearsFilter } from "../../utils/arrearsFilter";
+import { arrearsFilterActive, type ArrearsFilter } from "../../utils/arrearsFilter";
 
 const emptyPage: CoordinationControlPage = { rows: [], fetchedStudents: 0 };
-export function useCoordinationControlPage(user: AppUser, schools: School[], selectedSchoolId: string, refreshToken: number, classKey: string, amountComparator: string, amountThreshold: string, arrearsFilter: ArrearsFilter, returnCount = 0) {
+export function useCoordinationControlPage(user: AppUser, schools: School[], selectedSchoolId: string, refreshToken: number, classKey: string, amountComparator: string, amountThreshold: string, arrearsFilter: ArrearsFilter, returnCount = 0, changes?: readonly ControlChange[]) {
   const [years, setYears] = useState<SchoolYear[]>([]);
   const [fees, setFees] = useState<FeeType[]>([]);
   const [classes, setClasses] = useState<SchoolClassRecord[]>([]);
@@ -32,7 +33,9 @@ export function useCoordinationControlPage(user: AppUser, schools: School[], sel
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(error || metadataError || classMetadataError));
   const schoolKey = schools.map((school) => school.id).sort().join("|");
   const activeYearKey = schools.map((school) => `${school.id}:${school.activeSchoolYearId ?? ""}`).sort().join("|");
-  const contextKey = `${schoolKey}:${activeYearKey}:${refreshToken}`;
+  // Lot lectures 3 : « changeReload » = relecture complète demandée par un changement (au moindre doute).
+  const [changeReload, setChangeReload] = useState(0);
+  const contextKey = `${schoolKey}:${activeYearKey}:${refreshToken}:${changeReload}`;
   useEffect(() => {
     let cancelled = false;
     setMetadataKey(""); setMetadataError("");
@@ -73,12 +76,43 @@ export function useCoordinationControlPage(user: AppUser, schools: School[], sel
     if (metadataKey !== contextKey || !classFilterReady || pageIndex >= cursors.length) return;
     let cancelled = false;
     setLoading(true); setError(""); setErrorKey("");
-    loadCoordinationControlPage(filters, fees, amountFilter, cursors[pageIndex], arrearsFilter)
+    const cursor = cursors[pageIndex];
+    // Une page déjà vue garde des lignes calculées d'avance : celles d'une école qui a reçu un
+    // paiement depuis sont recalculées (même calcul) avant d'être réaffichées.
+    const stale = staleSchoolsRef.current;
+    (cursor?.pending.some((row) => stale.has(row.student.schoolId))
+      ? refreshControlRowsForSchools(cursor.pending, fees, stale).then((pending) => loadCoordinationControlPage(filters, fees, amountFilter, { ...cursor, pending }, arrearsFilter))
+      : loadCoordinationControlPage(filters, fees, amountFilter, cursor, arrearsFilter))
       .then((result) => { if (!cancelled) { setPage(result); setPageKey(currentPageKey); } })
       .catch(() => { if (!cancelled) { setError("Impossible de charger la page du contrôle."); setErrorKey(currentPageKey); } })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [metadataKey, contextKey, classFilterReady, pageIndex, cursors, currentPageKey, filters, fees, amountFilter, arrearsFilter, loadRetryToken]);
+  // Lot lectures 3, étape 3 : un paiement dans une école ne relit plus années, frais et classes,
+  // et ne ramène plus à la page 1. Seuls les paiements des élèves affichés de cette école sont
+  // relus, et leur solde recalculé avec le même calcul. Au moindre doute : relecture complète.
+  const seenChangeRef = useRef(changes?.at(-1)?.seq ?? 0);
+  const staleSchoolsRef = useRef(new Set<string>());
+  const liveRef = useRef({ page, pageKey, currentPageKey, fees });
+  liveRef.current = { page, pageKey, currentPageKey, fees };
+  useEffect(() => { staleSchoolsRef.current = new Set(); }, [filterKey]);
+  useEffect(() => {
+    if (!changes) return;
+    const plan = planControlChanges(changes, seenChangeRef.current, Boolean(amountComparator && amountThreshold) || arrearsFilterActive(arrearsFilter));
+    seenChangeRef.current = changes.at(-1)?.seq ?? seenChangeRef.current;
+    if (plan.kind === "none") return;
+    if (plan.kind === "full") { setChangeReload((value) => value + 1); return; }
+    const live = liveRef.current;
+    // Page encore en chargement : sa lecture a pu précéder le paiement, on relit tout.
+    if (live.pageKey !== live.currentPageKey) { setChangeReload((value) => value + 1); return; }
+    const schoolIds = new Set(plan.schoolIds);
+    schoolIds.forEach((schoolId) => staleSchoolsRef.current.add(schoolId));
+    const shown = live.page, pending = shown.nextCursor?.pending ?? [];
+    refreshControlRowsForSchools([...shown.rows, ...pending], live.fees, schoolIds).then((rows) => {
+      if (liveRef.current.page !== shown || liveRef.current.pageKey !== live.currentPageKey) return;
+      setPage({ ...shown, rows: rows.slice(0, shown.rows.length), nextCursor: shown.nextCursor && { ...shown.nextCursor, pending: rows.slice(shown.rows.length) } });
+    }).catch(() => setChangeReload((value) => value + 1));
+  }, [changes, amountComparator, amountThreshold, arrearsFilter]);
   // Contrôle est un écran financier : jamais « Toutes les années » (montants de plusieurs années mélangés).
   useEffect(() => { if (!selectedYearId) setSelectedYearId(COORDINATION_ACTIVE_YEAR); }, [selectedYearId]);
   useEffect(() => { if (metadataKey === contextKey && selectedYearId && selectedYearId !== COORDINATION_ACTIVE_YEAR && !coordinationYearChoices(years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId)).some((year) => year.value === selectedYearId)) setSelectedYearId(COORDINATION_ACTIVE_YEAR); }, [contextKey, metadataKey, schools, selectedSchoolId, selectedYearId, years]);

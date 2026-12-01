@@ -20,6 +20,7 @@ import { MessageDrawerContent } from "../../components/messages/MessageDrawerCon
 import { runRefreshTask } from "../../utils/refreshTask";
 import { coordinationSchoolBatches } from "../../services/coordinationSchoolBatches";
 import { subscribeCoordinationDashboardUpdates } from "../../services/coordinationDashboardUpdates";
+import { appendControlChange, type ControlChange } from "./coordinationControlChanges";
 import { KeptTab } from "../../components/layout/KeptTab";
 import { usePrefetchAllocation } from "../../services/feeAllocationStore";
 import { useFrozenWhileHidden, useVisitedTabs } from "../../components/layout/keptTabState";
@@ -66,8 +67,11 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   // Un onglet caché garde ses valeurs : il ne se recharge qu’en redevenant visible.
   const studentsToken = useFrozenWhileHidden(tab === "students", refreshToken + dataVersion);
   const controlToken = useFrozenWhileHidden(tab === "control", refreshToken + dataVersion);
-  // Lot lectures 3 : l’Historique du Contrôle ne se relit plus à chaque paiement.
-  const controlHistoryToken = useFrozenWhileHidden(tab === "control", refreshToken);
+  // Lot lectures 3 : le Contrôle (Historique et grille) ne se relit plus en entier à chaque
+  // paiement. Seule la flèche de l’en-tête le relit ; la grille reçoit le journal des changements.
+  const controlManualToken = useFrozenWhileHidden(tab === "control", refreshToken);
+  const [controlChanges, setControlChanges] = useState<ControlChange[]>([]);
+  const controlChangesShown = useFrozenWhileHidden(tab === "control", controlChanges);
   const messagesToken = useFrozenWhileHidden(tab === "messages", refreshToken);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlightRef = useRef(false);
@@ -197,15 +201,20 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       // changement et ne relit plus rien (le chargement attend cette réponse, voir plus bas).
       if (!hadRealChange) return;
       setDataVersion((value) => value + 1);
+      setControlChanges((log) => appendControlChange(log, {}));
       if (tabRef.current === "dashboard") await loadSupervision();
       else setLoadedSupervisionScope("");
     };
     // Solution 1 : même chose, mais le Dashboard affiché ne relit que les écoles qui ont changé.
+    let lastDetail: { schoolIds: string[]; collections: string[] } | undefined;
     const reload = Object.assign(onChange, { forSchools: async (changedSchoolIds: string[]) => {
       setDataVersion((value) => value + 1);
+      const detail = lastDetail; lastDetail = undefined;
+      const known = detail && detail.schoolIds.length === changedSchoolIds.length && changedSchoolIds.every((schoolId) => detail.schoolIds.includes(schoolId));
+      setControlChanges((log) => appendControlChange(log, known ? { schoolIds: changedSchoolIds, collections: detail.collections } : {}));
       if (tabRef.current === "dashboard") await reloadChangedSchoolsRef.current(changedSchoolIds);
       else setLoadedSupervisionScope("");
-    } });
+    }, changeDetail: (detail: { schoolIds: string[]; collections: string[] }) => { lastDetail = detail; } });
     const listenKey = `${supervisionScope}#${JSON.stringify(activeYears)}`;
     const onReady = () => {
       // Écoute relancée alors que le modèle de ces écoles est déjà affiché : un changement a pu
@@ -305,7 +314,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={studentsToken} active={tab === "students"}/>
       </KeptTab>}
       {coordination && <KeptTab id="control" active={tab} visited={visitedTabs}>
-        <CoordinationControl user={user} coordination={coordination} schools={controlSchools} selectedSchoolId={controlSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={controlToken} active={tab === "control"} historyRefreshToken={controlHistoryToken}/>
+        <CoordinationControl user={user} coordination={coordination} schools={controlSchools} selectedSchoolId={controlSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={controlToken} active={tab === "control"} manualRefreshToken={controlManualToken} controlChanges={controlChangesShown}/>
       </KeptTab>}
       <KeptTab id="messages" active={tab} visited={visitedTabs}><CoordinationMessage schools={activeSchools} schoolId={messagesSchoolId} refreshToken={messagesToken}/></KeptTab>
       {tab === "menu" && <PushNotificationSettings user={user} />}
