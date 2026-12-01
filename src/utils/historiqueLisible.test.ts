@@ -9,6 +9,8 @@ import { administrativeRecipientLabel } from "../modules/messages/administrative
 import { staffPersonLabel } from "../services/feeAllocation";
 import type { AppUser, Message } from "../types";
 
+const NBSP = String.fromCharCode(0xa0); // espace insécable
+
 // 01/12/2026 (maquette validée par Pacifique) : Historique des Cas sociaux lisible, vraie fonction de la
 // Direction des études partout, « Directeur de discipline » avec un d minuscule. Affichage seulement.
 
@@ -34,9 +36,9 @@ describe("Historique des Cas sociaux en français", () => {
 
   it("heure sans les secondes : « 29/11/2026 à 14 h 09 »", () => {
     // Espaces insécables dans « à 14 h 09 » : l'heure n'est jamais coupée sur deux lignes (écran et PDF).
-    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9, 37))).toBe("29/11/2026 à 14 h 09");
-    expect(formatDateAtHour(new Date(2026, 8, 1, 0, 0, 12))).toBe("01/09/2026 à 00 h 00");
-    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9)).replace(/ /g, " ")).toBe("29/11/2026 à 14 h 09");
+    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9, 37))).toBe(`29/11/2026 à${NBSP}14${NBSP}h${NBSP}09`);
+    expect(formatDateAtHour(new Date(2026, 8, 1, 0, 0, 12))).toBe(`01/09/2026 à${NBSP}00${NBSP}h${NBSP}00`);
+    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9)).replace(new RegExp(NBSP, "g"), " ")).toBe("29/11/2026 à 14 h 09");
     expect(formatDateAtHour("pas une date")).toBe("Date inconnue");
     expect(formatDateAtHour(undefined)).toBe("Date inconnue");
   });
