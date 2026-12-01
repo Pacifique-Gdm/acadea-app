@@ -851,20 +851,23 @@ export function SocialSupportDrawer({
                 <p className="min-w-0 break-words">
                   {formatDateAtHour(event.at)} · {event.actorName} ({roleLabel(event.actorRole, "rôle historique inconnu")})
                 </p>
-                <button
-                  className="secondary-button"
-                  onClick={() => setDetail(event.after)}
-                >
-                  Voir le détail
-                </button>
-                {event.before && (
+                {/* 01/12/2026 : petit espace entre les deux boutons, à toutes les largeurs. */}
+                <div className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
                   <button
                     className="secondary-button"
-                    onClick={() => setDetail(event.before)}
+                    onClick={() => setDetail(event.after)}
                   >
-                    Anciennes valeurs
+                    Voir le détail
                   </button>
-                )}
+                  {event.before && (
+                    <button
+                      className="secondary-button"
+                      onClick={() => setDetail(event.before)}
+                    >
+                      Anciennes valeurs
+                    </button>
+                  )}
+                </div>
               </article>
             ))
           ) : (

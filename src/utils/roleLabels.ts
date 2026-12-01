@@ -36,12 +36,13 @@ export function personFunctionLabel(person: { role?: string | null; studyFunctio
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
-/** Date et heure sans les secondes : « 29/11/2026 à 14 h 09 » (heure locale). */
+/** Date et heure sans les secondes : « 29/11/2026 à 14 h 09 » (heure locale).
+ * Espaces insécables dans « à 14 h 09 » : l'heure reste sur une seule ligne (écran et PDF). */
 export function formatDateAtHour(value: string | number | Date | undefined | null): string {
   if (value === undefined || value === null || value === "") return "Date inconnue";
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return "Date inconnue";
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} à ${pad(date.getHours())} h ${pad(date.getMinutes())}`;
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} à ${pad(date.getHours())} h ${pad(date.getMinutes())}`;
 }
 
 /**

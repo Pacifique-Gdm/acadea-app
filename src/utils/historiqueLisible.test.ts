@@ -33,8 +33,10 @@ describe("Historique des Cas sociaux en français", () => {
   });
 
   it("heure sans les secondes : « 29/11/2026 à 14 h 09 »", () => {
-    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9, 37))).toBe("29/11/2026 à 14 h 09");
-    expect(formatDateAtHour(new Date(2026, 8, 1, 0, 0, 12))).toBe("01/09/2026 à 00 h 00");
+    // Espaces insécables dans « à 14 h 09 » : l'heure n'est jamais coupée sur deux lignes (écran et PDF).
+    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9, 37))).toBe("29/11/2026 à 14 h 09");
+    expect(formatDateAtHour(new Date(2026, 8, 1, 0, 0, 12))).toBe("01/09/2026 à 00 h 00");
+    expect(formatDateAtHour(new Date(2026, 10, 29, 14, 9)).replace(/ /g, " ")).toBe("29/11/2026 à 14 h 09");
     expect(formatDateAtHour("pas une date")).toBe("Date inconnue");
     expect(formatDateAtHour(undefined)).toBe("Date inconnue");
   });
@@ -50,6 +52,13 @@ describe("Historique des Cas sociaux en français", () => {
     expect(source).not.toContain('event.actorRole ?? "rôle historique inconnu"');
     expect(source).toContain('supportHistoryActionLabel(r.event.action)');
     expect(source).toContain("formatDateAtHour(r.event.at)");
+  });
+
+  it("« Voir le détail » et « Anciennes valeurs » ne se touchent pas : rangée avec un espace entre les boutons", () => {
+    const source = readFileSync("src/modules/menu/SocialSupportDrawer.tsx", "utf8");
+    const row = source.slice(source.indexOf('data-testid="support-history-actions"') - 60, source.indexOf("Anciennes valeurs"));
+    expect(row).toContain('className="mt-2 flex flex-wrap gap-2"');
+    expect(row).toContain("Voir le détail");
   });
 
   it("point 5 : la première liste dit « Par classe », « Par frais »… ; la seconde garde « Toutes les classes »", () => {
