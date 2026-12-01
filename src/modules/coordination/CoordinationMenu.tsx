@@ -89,6 +89,9 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     // « Modèles de répartition » n'affiche aucune donnée d'école : rien à lire. Avant, chaque changement
     // dans une école relançait cette lecture et « Chargement… » faisait sauter le formulaire.
     if (drawer === "templates") return undefined;
+    // Lot lectures 2 : « Paramètres » n'affiche que la coordination et le nombre d'écoles, et « Sous-coordinations »
+    // lit ses propres données. Ils lançaient la lecture complète du modèle (≈ 19 700 lectures pour 20 écoles) sans s'en servir.
+    if (drawer === "settings" || drawer === "subCoordinations") { setLoading(false); setErrorLoad(""); return undefined; }
     let cancelled = false; setLoading(true); setErrorLoad("");
     loadCoordinationReadModel(coordination.id, allSchoolIds, user.subCoordinationId).then((result) => { if (!cancelled) { setModel(result); setLoadedModelScope(modelScope); } }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
