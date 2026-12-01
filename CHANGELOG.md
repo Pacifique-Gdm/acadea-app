@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.51.0] — 2026-12-01 — Fonctionnalité
+- Lot lectures 2 : moins de lectures, sans changement d'argent
+
 ## [1.50.2] — 2026-12-01 — Correction
 - Règle permanente : deux sous-sessions à la fois, remplacement automatique
 
