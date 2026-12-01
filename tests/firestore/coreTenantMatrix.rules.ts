@@ -131,7 +131,9 @@ describe("SEC-015 — matrice centrale d'isolation tenant", () => {
     await assertFails(deleteDoc(doc(admin, "students", "students-a")));
     for (const name of ["parents", "teachers", "classes", "feeTypes"]) {
       await assertSucceeds(updateDoc(doc(admin, name, `${name}-a`), { label: "Mise à jour" }));
-      await assertSucceeds(deleteDoc(doc(admin, name, `${name}-a`)));
+      // Lot « Frais jamais baissés » (accord de Pacifique, 1/12/2026) : un frais se supprime seulement par le serveur.
+      if (name === "feeTypes") await assertFails(deleteDoc(doc(admin, name, `${name}-a`)));
+      else await assertSucceeds(deleteDoc(doc(admin, name, `${name}-a`)));
     }
     await assertFails(updateDoc(doc(auth("cashier-a", "cashier"), "classes", "classes-a"), { label: "Interdit" }));
     await assertFails(deleteDoc(doc(auth("secretary-a", "secretary"), "parents", "parents-a")));
