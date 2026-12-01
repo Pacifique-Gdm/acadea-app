@@ -7,6 +7,15 @@ import { mapCoordinationSchoolBatches } from "./coordinationSchoolBatches";
 export type CoordinationReadModel = { students: Student[]; feeTypes: FeeType[]; payments: Payment[]; expenses: Expense[]; cashInflows?: CashInflow[]; personnel: AppUser[]; schoolYears: SchoolYear[]; auditLogs: AuditLog[] };
 export type CoordinationDashboardReadModel = { students: Student[]; feeTypes: FeeType[]; payments: Payment[]; expenses: Expense[]; cashInflows?: CashInflow[]; personnel: AppUser[]; schoolYears: SchoolYear[] };
 const emptyModel = (): CoordinationReadModel => ({ students: [], feeTypes: [], payments: [], expenses: [], cashInflows: [], personnel: [], schoolYears: [], auditLogs: [] });
+/** Lot lectures 3, étape 2 : parties du modèle qu'un tiroir du Menu Coordination affiche vraiment. */
+export type CoordinationReadPart = "students" | "feeTypes" | "payments" | "expenses" | "cashInflows" | "personnel" | "schoolYears" | "auditLogs";
+export const ALL_COORDINATION_READ_PARTS: readonly CoordinationReadPart[] = ["students", "feeTypes", "payments", "expenses", "cashInflows", "personnel", "schoolYears", "auditLogs"];
+const MONEY_PARTS: readonly CoordinationReadPart[] = ["students", "feeTypes", "payments", "expenses", "cashInflows"];
+const DRAWER_READ_PARTS: Readonly<Record<string, readonly CoordinationReadPart[]>> = {
+  fees: MONEY_PARTS, finance: MONEY_PARTS, personnel: ["personnel"], history: ["auditLogs"], socialSupport: ["students", "feeTypes", "payments", "schoolYears"],
+};
+/** Tiroir inconnu : tout, comme avant (aucun écran ne perd de données). */
+export const coordinationDrawerReadParts = (drawer: string): readonly CoordinationReadPart[] => DRAWER_READ_PARTS[drawer] ?? ALL_COORDINATION_READ_PARTS;
 const emptyDashboardModel = (): CoordinationDashboardReadModel => ({ students: [], feeTypes: [], payments: [], expenses: [], cashInflows: [], personnel: [], schoolYears: [] });
 
 async function loadBySchools<T>(name: string, schoolIds: string[], isDelegate: boolean) {
@@ -40,16 +49,20 @@ async function loadPersonnelBySchools(schoolIds: string[]) {
   return perSchool.flat().filter(isInternalPersonnel);
 }
 
-export async function loadCoordinationReadModel(coordinationId: string, schoolIds: string[], subCoordinationId?: string): Promise<CoordinationReadModel> {
+export async function loadCoordinationReadModel(coordinationId: string, schoolIds: string[], subCoordinationId?: string, parts: readonly CoordinationReadPart[] = ALL_COORDINATION_READ_PARTS): Promise<CoordinationReadModel> {
   if (!db || !coordinationId) return emptyModel();
   const database = db as unknown as Firestore;
   const isDelegate = Boolean(subCoordinationId);
+  // Mêmes requêtes qu'avant pour chaque partie lue ; une partie non demandée n'est pas lue (liste vide).
+  const wanted = new Set(parts);
+  const when = <T,>(part: CoordinationReadPart, load: () => Promise<T[]>) => wanted.has(part) ? load() : Promise.resolve([] as T[]);
   const [students, feeTypes, payments, expenses, cashInflows, personnel, schoolYears, schoolAudit, coordinationAudit] = await Promise.all([
-    loadBySchools<Student>("students", schoolIds, isDelegate), loadBySchools<FeeType>("feeTypes", schoolIds, isDelegate), loadBySchools<Payment>("payments", schoolIds, isDelegate), loadBySchools<Expense>("expenses", schoolIds, isDelegate), loadBySchools<CashInflow>("cashInflows", schoolIds, isDelegate), loadPersonnelBySchools(schoolIds), loadBySchools<SchoolYear>("schoolYears", schoolIds, isDelegate), loadBySchools<AuditLog>("auditLogs", schoolIds, isDelegate), getDocs(query(collection(database, "auditLogs"), where(subCoordinationId ? "subCoordinationId" : "coordinationId", "==", subCoordinationId ?? coordinationId))),
+    when("students", () => loadBySchools<Student>("students", schoolIds, isDelegate)), when("feeTypes", () => loadBySchools<FeeType>("feeTypes", schoolIds, isDelegate)), when("payments", () => loadBySchools<Payment>("payments", schoolIds, isDelegate)), when("expenses", () => loadBySchools<Expense>("expenses", schoolIds, isDelegate)), when("cashInflows", () => loadBySchools<CashInflow>("cashInflows", schoolIds, isDelegate)), when("personnel", () => loadPersonnelBySchools(schoolIds)), when("schoolYears", () => loadBySchools<SchoolYear>("schoolYears", schoolIds, isDelegate)), when("auditLogs", () => loadBySchools<AuditLog>("auditLogs", schoolIds, isDelegate)),
+    wanted.has("auditLogs") ? getDocs(query(collection(database, "auditLogs"), where(subCoordinationId ? "subCoordinationId" : "coordinationId", "==", subCoordinationId ?? coordinationId))) : undefined,
   ]);
   const audit = new Map<string, AuditLog>();
   schoolAudit.forEach((item) => audit.set(item.id, item));
-  coordinationAudit.docs.forEach((item) => audit.set(item.id, { id: item.id, ...item.data() } as AuditLog));
+  coordinationAudit?.docs.forEach((item) => audit.set(item.id, { id: item.id, ...item.data() } as AuditLog));
   return { students, feeTypes, payments, expenses, cashInflows, personnel, schoolYears, auditLogs: [...audit.values()] };
 }
 

@@ -5,7 +5,8 @@ import { ArrowRightLeft, BookOpen, CalendarRange, FileClock, HeartPulse, Landmar
 import { AdminDrawer, ImageUploadField, LogoutButton } from "../../components/ui";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { AppUser, Coordination, CoordinationYearGovernance, PersonnelProfile, School, SubCoordination } from "../../types";
-import { loadCoordinationReadModel, type CoordinationReadModel } from "../../services/coordinationReadModel";
+import { coordinationDrawerReadParts, loadCoordinationReadModel, type CoordinationReadModel } from "../../services/coordinationReadModel";
+import { coordinationMenuMissingParts, emptyCoordinationMenuModelCache, mergeCoordinationMenuParts } from "./coordinationMenuModelCache";
 import { closeCoordinationSchoolYears, coordinationYearStatusCache, coordinationYearStatusKey, loadCoordinationSchoolYearStatus, openCoordinationSchoolYears, reactivateCoordinationSchoolYears, YEAR_CONFIRMATIONS, type CoordinationSchoolYearRow, type CoordinationSchoolYearStatus } from "../../services/coordinationSchoolYears";
 import { loadCoordinationPersonnelProfile, transferCoordinationPersonnel, updateCoordinationSettings } from "../../services/coordinationService";
 import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
@@ -77,7 +78,9 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   const [transferMessage, setTransferMessage] = useState("");
   const allSchoolIds = useMemo(() => schools.map((item) => item.id), [schools]);
   const schoolIds = useMemo(() => drawerSchoolId ? [drawerSchoolId] : allSchoolIds, [allSchoolIds, drawerSchoolId]);
-  const modelScope = `${coordination.id}:${allSchoolIds.join("|")}:${user.subCoordinationId ?? ""}:${refreshToken}:${drawer ?? ""}`;
+  const baseModelScope = `${coordination.id}:${allSchoolIds.join("|")}:${user.subCoordinationId ?? ""}:${refreshToken}`;
+  const modelScope = `${baseModelScope}:${drawer ?? ""}`;
+  const modelCache = useRef(emptyCoordinationMenuModelCache(emptyModel));
   const financialVerificationReady = loadedModelScope === modelScope && !loading && !error && expenseResolution.status === "ready";
 
   useEffect(() => { setSettingsForm({ name: coordination.name, code: coordination.code ?? "", phone: coordination.phone ?? "", email: coordination.email ?? "", address: coordination.address ?? "", logoUrl: coordination.logoUrl ?? "" }); }, [coordination]);
@@ -94,10 +97,14 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     // Lot lectures 2 : « Paramètres » n'affiche que la coordination et le nombre d'écoles, et « Sous-coordinations »
     // lit ses propres données. Ils lançaient la lecture complète du modèle (≈ 19 700 lectures pour 20 écoles) sans s'en servir.
     if (drawer === "settings" || drawer === "subCoordinations") { setLoading(false); setErrorLoad(""); return undefined; }
+    // Lot lectures 3, étape 2 : chaque tiroir lit seulement ce qu'il affiche (mêmes requêtes), et ce qui a déjà
+    // été lu avec la même clé (même actualisation) reste en mémoire : rouvrir un tiroir ne relit rien.
+    const { base, missing } = coordinationMenuMissingParts(modelCache.current, baseModelScope, coordinationDrawerReadParts(drawer), emptyModel);
+    if (!missing.length) { modelCache.current = base; setModel(base.model); setLoadedModelScope(modelScope); setLoading(false); setErrorLoad(""); return undefined; }
     let cancelled = false; setLoading(true); setErrorLoad("");
-    loadCoordinationReadModel(coordination.id, allSchoolIds, user.subCoordinationId).then((result) => { if (!cancelled) { setModel(result); setLoadedModelScope(modelScope); } }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setLoading(false); });
+    loadCoordinationReadModel(coordination.id, allSchoolIds, user.subCoordinationId, missing).then((result) => { if (!cancelled) { const next = mergeCoordinationMenuParts(base, result, missing); modelCache.current = next; setModel(next.model); setLoadedModelScope(modelScope); } }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [allSchoolIds, coordination.id, drawer, modelScope, refreshToken, user.subCoordinationId, errorLoadRetry.token]);
+  }, [allSchoolIds, baseModelScope, coordination.id, drawer, modelScope, refreshToken, user.subCoordinationId, errorLoadRetry.token]);
   useEffect(() => {
     if (drawer !== "years") return undefined;
     // Déjà chargé pendant la session (même clé) : affiché tout de suite, aucun nouvel appel.
@@ -204,7 +211,9 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     setTransferBusy(true); setTransferError("");
     try {
       const result = await transferCoordinationPersonnel({ personnelId: selectedPersonnel.id, sourceSchoolId: selectedPersonnel.schoolId, ...transferForm });
-      setModel((current) => ({ ...current, personnel: current.personnel.map((item) => item.id === result.user.id ? result.user : item) }));
+      const movedPersonnel = (rows: AppUser[]) => rows.map((item) => item.id === result.user.id ? result.user : item);
+      modelCache.current = { ...modelCache.current, model: { ...modelCache.current.model, personnel: movedPersonnel(modelCache.current.model.personnel) } };
+      setModel((current) => ({ ...current, personnel: movedPersonnel(current.personnel) }));
       setSelectedPersonnel(result.user);
       setSelectedPersonnelProfile(result.profile ?? undefined);
       setTransferMessage(`Personnel muté vers ${schoolName(result.destinationSchoolId)} avec succès.`);
