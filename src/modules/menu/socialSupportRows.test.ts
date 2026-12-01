@@ -24,10 +24,11 @@ const decision = {
 const data = { students: [josue], feeTypes: [minerval, fonctionnement, autreClasse], payments };
 
 describe("libellés des prises en charge", () => {
-  it("nomme les natures comme la liste déroulante de la 1.46.4 (décision du 30/11), sans changer les valeurs enregistrées", () => {
+  // 01/12/2026 (accord de Pacifique, 1.52.2) : mots affichés décidés le 01/12 ; la liste déroulante garde les siens.
+  it("nomme les natures avec les mots affichés décidés le 01/12, sans changer les valeurs enregistrées", () => {
     expect(supportNatureLabel({ nature: "full", lines: {} })).toBe("Exonération totale");
-    expect(supportNatureLabel({ nature: "percent", lines: { a: { ...josueLines.min, value: 50 } } })).toBe("Réduction en pourcentage (50 %)");
-    expect(supportNatureLabel({ nature: "fixed", lines: josueLines })).toBe("Réduction en montant fixe");
+    expect(supportNatureLabel({ nature: "percent", lines: { a: { ...josueLines.min, value: 50 } } }).replaceAll(String.fromCharCode(0xa0), " ")).toBe("Exonération partielle (50 %)");
+    expect(supportNatureLabel({ nature: "fixed", lines: josueLines })).toBe("Montant unique");
     expect(supportNatureLabel({ nature: "", lines: {} } as unknown as SupportDecision)).toBe("Non renseignée");
   });
   // 01/12/2026 (accord de Pacifique) : plus de « Non renseigné » ; un responsable écrit à la main n'est plus affiché.
@@ -63,7 +64,7 @@ describe("PDF « Liste des bénéficiaires »", () => {
   it("a les colonnes revues : Motif ajouté ; plus d'Année, de Statut, de Devise ni de Frais / officiel / réduction", () => {
     const headers = [...html.matchAll(/<th><span class="cell-inner">([^<]*)<\/span><\/th>/g)].map((match) => match[1]);
     expect(headers).toEqual(["Élève / classe", "Motif", "Nature de l’avantage", "Responsable", "Encaissé et soldes"]);
-    expect(html).toContain("Réduction en montant fixe");
+    expect(html).toContain("Montant unique");
     expect(html).toContain("Cas social");
     expect(html).not.toContain("Non renseigné");
     expect(html).not.toContain("Paroisse Saint-Joseph");

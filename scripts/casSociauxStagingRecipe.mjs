@@ -240,7 +240,8 @@ try {
           ok(`PDF ${width} : chaque mot collé à son montant`, pdf.glued.length === 0, pdf.glued.join(' | '));
           ok(`PDF ${width} : montants séparés les uns des autres (8 px au moins)`, pdf.gaps.length > 0 && Math.min(...pdf.gaps) >= 8, JSON.stringify(pdf.gaps.slice(0, 10)));
           ok(`PDF ${width} : motif « Autre motif : Enfant orphelin (fictif) »`, space(pdf.text).includes('Autre motif : Enfant orphelin (fictif)'));
-          for (const label of Object.values(expectedResponsible)) ok(`PDF ${width} : responsable « ${label} »`, space(pdf.text).includes(label));
+          // 01/12/2026 (accord de Pacifique, 1.52.2) : dans le PDF, le responsable du personnel est « NOM, Fonction ».
+          for (const label of Object.values({ ...expectedResponsible, kabongo: 'Compte fictif cashier, Caissier' })) ok(`PDF ${width} : responsable « ${label} »`, space(pdf.text).includes(label));
           ok(`PDF ${width} : responsable écrit à la main absent, plus de « Non renseigné »`, !pdf.text.includes('Paroisse fictive') && !pdf.text.includes('Non renseigné'));
         }
         if (await page.locator('[data-pdf-close]').count()) await page.locator('[data-pdf-close]').first().click();

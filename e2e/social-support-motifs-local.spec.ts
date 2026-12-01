@@ -225,7 +225,8 @@ for (const width of [320, 1440]) {
     const pdf = await page.evaluate(() => (window as unknown as { __pdf: { text: string; gaps: number[]; glued: string[]; headers: string[] }[] }).__pdf.at(-1)!);
     expect(pdf.headers.map((h) => h.trim())).toEqual(["Élève / classe", "Motif", "Nature de l’avantage", "Responsable", "Encaissé et soldes"]);
     const text = pdf.text.replace(/\s+/g, " ");
-    for (const expected of ["Personnel de l’école : enfant de KALALA MUJINGA Thérèse, Enseignant", "Section primaire", "Section secondaire - CTEB", "Section secondaire - Humanité",
+    // 01/12/2026 (accord de Pacifique, 1.52.2) : dans le PDF, le responsable du personnel est « NOM, Fonction ».
+    for (const expected of ["KALALA MUJINGA Thérèse, Enseignant", "Section primaire", "Section secondaire - CTEB", "Section secondaire - Humanité",
       "Section non déterminée", "Personnel de l’école (membre introuvable)", "Autre motif : Enfant orphelin", "Officiel 150 000,00 FC", "Réduction 75 000,00 FC", "Encaissé 40 000,00 FC", "Solde 35 000,00 FC"]) {
       expect(text).toContain(expected.replace(/\s+/g, " "));
     }
