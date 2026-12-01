@@ -1,8 +1,9 @@
 import type { PersonnelProfile, School } from "../types";
-import { isArchivedPersonnel, isServicePersonnel, personnelIdentity, personnelRoleLabels } from "../services/personnel";
+import { isArchivedPersonnel, isServicePersonnel, personnelIdentity } from "../services/personnel";
 import type { PersonnelRecord } from "../services/personnel";
 import { schoolSectionLabels } from "./schoolConfig";
 import { userSectionIds } from "./userSections";
+import { personFunctionLabel } from "./roleLabels";
 import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
 
 function personnelDate(value: unknown) {
@@ -42,7 +43,7 @@ export async function printPersonnelListPdf(school: School, personnel: Personnel
     filename: `liste-personnel-${archived ? "archive" : "actif"}.pdf`, title: `Liste du personnel ${archived ? "archivé" : "actif"}`, school, generatedAt: printedAt,
     sections: [pdfTable([
       { header: "Nom", render: (item) => item.name },
-      { header: "Fonction", render: (item) => isServicePersonnel(item) ? item.jobTitle : personnelRoleLabels[item.role as keyof typeof personnelRoleLabels] ?? item.role },
+      { header: "Fonction", render: (item) => isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item) },
       { header: "Sections", render: (item) => (isServicePersonnel(item) ? item.sectionIds ?? [] : userSectionIds(item)).map((section) => schoolSectionLabels[section]).join(", ") || "Non renseignées" },
       { header: "Téléphone", render: (item) => item.phone || "Non renseigné" },
       { header: "E-mail", render: (item) => isServicePersonnel(item) ? "Sans compte Acadéa" : item.email || "Non renseigné" },
@@ -55,7 +56,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
   const profile = profileOrPrintedAt instanceof Date ? undefined : profileOrPrintedAt;
   const printedAt = profileOrPrintedAt instanceof Date ? profileOrPrintedAt : requestedPrintedAt;
   const identity = personnelIdentity(personnel, profile);
-  const role = isServicePersonnel(personnel) ? personnel.jobTitle : personnelRoleLabels[personnel.role as keyof typeof personnelRoleLabels] ?? personnel.role;
+  const role = isServicePersonnel(personnel) ? personnel.jobTitle : personFunctionLabel(personnel);
   const sections = (isServicePersonnel(personnel) ? personnel.sectionIds ?? [] : userSectionIds(personnel)).map((section) => schoolSectionLabels[section]).join(", ") || "-";
   const birthDateAndPlace = [personnelDate(profile?.birthDate), value(profile?.birthPlace)].filter((item) => item !== "-").join(" à ") || "-";
   const photo = profile?.photoUrl
@@ -84,7 +85,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
         { label: "Adresse", value: profile?.address ?? (isServicePersonnel(personnel) ? undefined : personnel.address) },
       ]), { className: "personnel-coordinates" }),
       pdfSection("SITUATION PROFESSIONNELLE", lines([
-        { label: "Fonction", value: profile?.jobTitle || role },
+        { label: "Fonction", value: !isServicePersonnel(personnel) && personnel.role === "study_director" ? role : profile?.jobTitle || role },
         ...(context?.personnelSchoolName ? [{ label: "École", value: context.personnelSchoolName }] : []),
         { label: "Date d’engagement", value: personnelDate(profile?.engagementDate) },
         { label: "Type de contrat", value: profile?.contractType },

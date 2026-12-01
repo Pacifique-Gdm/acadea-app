@@ -760,6 +760,16 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
     const profile = normalizePersonnelProfile(body.profile);
     if (!name || !phone || !email) throw Object.assign(new Error("Nom, telephone et email sont requis."), { statusCode: 400, code: "invalid-argument" });
     if (ADVISOR_ACCOUNT_ROLES.includes(target.role) && !sectionIds.length) throw Object.assign(new Error("La section est obligatoire pour un conseiller."), { statusCode: 400, code: "invalid-argument" });
+    // 01/12/2026 (maquette validée par Pacifique) : fonction obligatoire pour la Direction des études.
+    // Seul l'Administrateur de l'école la choisit ou la corrige (elle donne des droits, ex. Préfet d'études) ; changement journalisé.
+    const requestedStudyFunction = target.role === "study_director" && body.studyFunction !== undefined ? normalizeText(body.studyFunction) : "";
+    if (target.role !== "study_director" && body.studyFunction !== undefined) throw Object.assign(new Error("Fonction réservée à la Direction des études."), { statusCode: 400, code: "invalid-argument" });
+    if (requestedStudyFunction && !STUDY_FUNCTIONS.has(requestedStudyFunction)) throw Object.assign(new Error("Fonction de la direction des études invalide."), { statusCode: 400, code: "invalid-argument" });
+    const previousStudyFunction = STUDY_FUNCTIONS.has(target.studyFunction) ? target.studyFunction : "";
+    const studyFunction = target.role === "study_director" ? (requestedStudyFunction || previousStudyFunction) : "";
+    if (target.role === "study_director" && !studyFunction) throw Object.assign(new Error("La fonction est obligatoire pour la Direction des études."), { statusCode: 400, code: "invalid-argument" });
+    const studyFunctionChanged = target.role === "study_director" && studyFunction !== (typeof target.studyFunction === "string" ? target.studyFunction : "");
+    if (studyFunctionChanged && caller.role !== "school_admin") throw Object.assign(new Error("Seul l'Administrateur de l'école choisit la fonction."), { statusCode: 403, code: "permission-denied" });
     const schoolSnapshot = await db.doc(`schools/${schoolId}`).get();
     assertSectionsBelongToSchool(sectionIds, schoolSnapshot.data());
     if (caller.role === "study_director") assertStudyDirectorSections(callerProfile, sectionIds, Array.isArray(target.sectionIds) && target.sectionIds.length ? target.sectionIds : (target.section ? [target.section] : []));
@@ -776,7 +786,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
         let matricule = existing?.matricule;
         const counterSnapshot = matricule ? null : await transaction.get(counterRef);
         // Lot R6 : une désignation « responsable des réglages » devenue invalide est retirée.
-        const managerCleanup = target.role === "study_director" ? await prepareManagerCleanup({ reader: transaction, db, schoolId, changedUser: { ...target, id: personnelId, section: sectionIds[0] ?? null, sectionIds } }) : null;
+        const managerCleanup = target.role === "study_director" ? await prepareManagerCleanup({ reader: transaction, db, schoolId, changedUser: { ...target, id: personnelId, section: sectionIds[0] ?? null, sectionIds, ...(studyFunction ? { studyFunction } : {}) } }) : null;
         if (!matricule) {
           const next = Number(counterSnapshot.data()?.lastNumber ?? 0) + 1;
           matricule = `PER-${String(next).padStart(6, "0")}`;
@@ -784,9 +794,9 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
         }
         managerCleanup?.(transaction, now, caller.uid);
         const administrativeProfile = { id: personnelId, schoolId, personnelId, matricule, ...profile, createdAt: existing?.createdAt ?? now, createdBy: existing?.createdBy ?? caller.uid, updatedAt: now, updatedBy: caller.uid };
-        transaction.update(targetRef, { name, phone, email, section: sectionIds[0] ?? null, sectionIds, updatedAt: now, updatedBy: caller.uid });
+        transaction.update(targetRef, { name, phone, email, section: sectionIds[0] ?? null, sectionIds, ...(studyFunctionChanged ? { studyFunction } : {}), updatedAt: now, updatedBy: caller.uid });
         transaction.set(profileRef, administrativeProfile);
-        transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.USER_UPDATED, actor: caller, schoolId, resourceType: "user", resourceId: personnelId, metadata: { role: target.role } }));
+        transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.USER_UPDATED, actor: caller, schoolId, resourceType: "user", resourceId: personnelId, metadata: { role: target.role, ...(studyFunctionChanged ? { previousStudyFunction: previousStudyFunction || null, studyFunction } : {}) } }));
         return administrativeProfile;
       });
     } catch (error) {
@@ -796,7 +806,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
       await auth.updateUser(personnelId, rollback).catch(() => undefined);
       throw error;
     }
-    return { user: { ...target, id: personnelId, name, phone, email, section: sectionIds[0], sectionIds, updatedAt: now, updatedBy: caller.uid }, profile: savedProfile };
+    return { user: { ...target, id: personnelId, name, phone, email, section: sectionIds[0], sectionIds, ...(studyFunction ? { studyFunction } : {}), updatedAt: now, updatedBy: caller.uid }, profile: savedProfile };
   }
   const archive = action === "archive-personnel";
   const userAlreadyInactive = target.status === "inactive" || target.active === false;
@@ -1060,6 +1070,11 @@ export default async function handler(req, res) {
     assertSectionsBelongToSchool(sectionIds, schoolSnapshot.data());
     if (directorProfile) assertStudyDirectorSections(directorProfile, sectionIds);
     const studyFunction = role === "study_director" ? normalizeText(body.studyFunction) : "";
+    // 01/12/2026 (maquette validée par Pacifique) : la fonction est obligatoire pour la Direction des études.
+    if (role === "study_director" && !studyFunction) {
+      sendJson(res, 400, { error: "La fonction est obligatoire pour la Direction des études.", code: "invalid-argument" });
+      return;
+    }
     if (studyFunction && !STUDY_FUNCTIONS.has(studyFunction)) {
       sendJson(res, 400, { error: "Fonction de la direction des études invalide.", code: "invalid-argument" });
       return;

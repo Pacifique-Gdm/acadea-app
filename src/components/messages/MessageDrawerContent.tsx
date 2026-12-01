@@ -94,7 +94,7 @@ export function MessageDrawerContent({
     if (isParentDisciplineMessage(message)) {
       return {
         type: "school" as const,
-        name: "Directeur de Discipline",
+        name: "Directeur de discipline",
         role: "École",
         children: [],
       };
@@ -216,7 +216,7 @@ export function MessageDrawerContent({
 
   function cleanMessageSubject(subject?: string) {
     const trimmed = (subject ?? "").trim();
-    const recipientLabelsToHide = ["Administrateur uniquement", "Caissier uniquement", "Administrateur et Caissier", "Directeur de Discipline"];
+    const recipientLabelsToHide = ["Administrateur uniquement", "Caissier uniquement", "Administrateur et Caissier", "Directeur de discipline"];
     const hiddenLabel = recipientLabelsToHide.find((label) => trimmed.toLowerCase().startsWith(label.toLowerCase()));
     if (!hiddenLabel) return trimmed;
     let cleaned = trimmed.slice(hiddenLabel.length).trimStart();

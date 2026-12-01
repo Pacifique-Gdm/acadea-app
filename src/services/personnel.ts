@@ -16,7 +16,7 @@ export const isServicePersonnel = (personnel: PersonnelRecord): personnel is Ser
 export const personnelRoleLabels: Record<InternalPersonnelRole | typeof ADVISOR_PERSONNEL_ROLES[number], string> = {
   school_admin: "Administrateur",
   cashier: "Caissier",
-  discipline_director: "Directeur de Discipline",
+  discipline_director: "Directeur de discipline",
   study_director: "Directeur des études",
   secretary: "Secrétaire",
   teacher: "Enseignant",
@@ -151,7 +151,7 @@ async function requestPersonnelAction(input: { action: PersonnelAction; schoolId
   return payload;
 }
 
-export function updatePersonnel(input: { schoolId: string; personnelId: string; name: string; phone: string; email: string; section?: SchoolSection | null; sectionIds?: SchoolSection[]; profile?: Partial<PersonnelProfile> }) {
+export function updatePersonnel(input: { schoolId: string; personnelId: string; name: string; phone: string; email: string; section?: SchoolSection | null; sectionIds?: SchoolSection[]; profile?: Partial<PersonnelProfile>; studyFunction?: string }) {
   return requestPersonnelAction({ action: "update-personnel", ...input });
 }
 

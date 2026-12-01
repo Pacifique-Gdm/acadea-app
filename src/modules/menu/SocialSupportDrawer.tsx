@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
 import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
-import { toSupportPeople } from "./supportPersonnel";
+import { supportHistoryActionLabel, toSupportPeople } from "./supportPersonnel";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -17,8 +17,8 @@ import {
 import {
   subscribeToSchoolPersonnel,
   subscribeToServicePersonnel,
-  personnelRoleLabels,
 } from "../../services/personnel";
+import { formatDateAtHour, personFunctionLabel, roleLabel } from "../../utils/roleLabels";
 import { getApplicableFeeTypes } from "../../utils/stats";
 import {
   supportAmount,
@@ -82,8 +82,8 @@ export function SocialSupportDrawer({
     [error, setError] = useState(""),
     [success, setSuccess] = useState(""),
     [busy, setBusy] = useState(false);
-  const [accounts, setAccounts] = useState<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>>([]),
-    [staff, setStaff] = useState<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>>([]);
+  const [accounts, setAccounts] = useState<Array<{ id: string; name: string; role?: string; studyFunction?: string; kind?: "service"; jobTitle?: string }>>([]),
+    [staff, setStaff] = useState<Array<{ id: string; name: string; role?: string; studyFunction?: string; kind?: "service"; jobTitle?: string }>>([]);
   const [studentId] = useState(editingDecision?.studentId ?? ""),
     [nature, setNature] = useState(editingDecision?.nature ?? "fixed"),
     [reason, setReason] = useState(editingDecision?.reason ?? ""),
@@ -396,7 +396,7 @@ export function SocialSupportDrawer({
         title,
         school: pdfSchool,
         year: years.find((y) => y.id === (tab === "Historique" ? filterYear : activeYearOf(filterSchool || school.id))),
-        subtitle: `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"}${tab === "Historique" ? ` · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction || "Toutes"}` : ""}`,
+        subtitle: `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"}${tab === "Historique" ? ` · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction ? supportHistoryActionLabel(filterAction) : "Toutes"}` : ""}`,
         throwOnError: true,
         orientation: "landscape",
         sections: [
@@ -409,12 +409,12 @@ export function SocialSupportDrawer({
                     render: (r) =>
                       r.decision.studentName,
                   },
-                  { header: "Opération", render: (r) => r.event.action },
+                  { header: "Opération", render: (r) => supportHistoryActionLabel(r.event.action) },
                   {
                     header: "Date",
-                    render: (r) => new Date(r.event.at).toLocaleString("fr"),
+                    render: (r) => formatDateAtHour(r.event.at),
                   },
-                  { header: "Auteur", render: (r) => `${r.event.actorName} (${r.event.actorRole ?? "rôle historique inconnu"})` },
+                  { header: "Auteur", render: (r) => `${r.event.actorName} (${roleLabel(r.event.actorRole, "rôle historique inconnu")})` },
                   {
                     header: "Montants (unités monétaires)",
                     render: (r) =>
@@ -613,11 +613,7 @@ export function SocialSupportDrawer({
                   {[...accounts, ...staff].map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} —{" "}
-                      {p.kind === "service"
-                        ? p.jobTitle
-                        : (personnelRoleLabels[
-                            p.role as keyof typeof personnelRoleLabels
-                          ] ?? p.role)}
+                      {p.kind === "service" ? p.jobTitle : personFunctionLabel(p)}
                     </option>
                   ))}
                 </select>
@@ -730,9 +726,10 @@ export function SocialSupportDrawer({
               PDF
             </button>
             <select aria-label="Filtres" className="input order-3 min-w-0 !px-1 text-xs sm:order-2" value={filterCriterion} onChange={(event) => setFilterCriterion(event.target.value)}>
-              {tab === "Historique" && <option value="year">Année scolaire</option>}<option value="class">Classe</option><option value="fee">Frais</option><option value="reason">Motif</option><option value="status">Statut</option>
-              {scopedSchools.length > 1 && <option value="school">Établissement</option>}
-              {tab === "Historique" && <option value="action">Opération</option>}
+              {/* 01/12/2026 (maquette validée par Pacifique) : « Par classe »… pour qu'on comprenne que cette liste choisit le type de filtre. */}
+              {tab === "Historique" && <option value="year">Par année scolaire</option>}<option value="class">Par classe</option><option value="fee">Par frais</option><option value="reason">Par motif</option><option value="status">Par statut</option>
+              {scopedSchools.length > 1 && <option value="school">Par établissement</option>}
+              {tab === "Historique" && <option value="action">Par opération</option>}
             </select>
             {scopedSchools.length > 1 && <select hidden={filterCriterion !== "school"} aria-label="Établissement" title="Choix" className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1" value={filterSchool} onChange={(event) => setFilterSchool(event.target.value)}><option value="">Tous les établissements</option>{scopedSchools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
             {tab === "Historique" && <select
@@ -820,12 +817,9 @@ export function SocialSupportDrawer({
                 onChange={(e) => setFilterAction(e.target.value)}
               >
                 <option value="">Toutes les opérations</option>
-                <option value="create">Création</option>
-                <option value="update">Modification</option>
-                <option value="cancel">Annulation</option>
-                <option value="expire">Expiration</option>
-                <option value="validity-update">Clôture modifiée</option>
-                <option value="responsible">Responsable indiqué</option>
+                {(["create", "update", "cancel", "expire", "validity-update", "responsible"] as const).map((action) => (
+                  <option key={action} value={action}>{supportHistoryActionLabel(action)}</option>
+                ))}
               </select>
             )}
           </div>
@@ -842,7 +836,7 @@ export function SocialSupportDrawer({
               { value: filterFee, label: data.feeTypes.find((item) => item.id === filterFee)?.name, clear: () => setFilterFee("") },
               { value: filterReason, label: supportReasons[filterReason], clear: () => setFilterReason("") },
               { value: filterStatus, label: filterStatus, clear: () => setFilterStatus("") },
-              { value: tab === "Historique" ? filterAction : "", label: filterAction, clear: () => setFilterAction("") },
+              { value: tab === "Historique" ? filterAction : "", label: filterAction ? supportHistoryActionLabel(filterAction) : "", clear: () => setFilterAction("") },
             ].map((item, index) => item.value && <button key={index} className="rounded bg-slate-100 px-2 py-1" onClick={item.clear} aria-label={`Retirer le filtre ${item.label}`}>{item.label || "Filtre actif"} ×</button>)}
           </div>
           {loading ? (
@@ -851,18 +845,17 @@ export function SocialSupportDrawer({
             history.map(({ decision, event }) => (
               <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">
                 <strong className="min-w-0 break-words">
-                  {decision.studentName} — {event.action} · {years.find((y) => y.id === decision.schoolYearId)?.name ?? decision.schoolYearId}
+                  {decision.studentName} — {supportHistoryActionLabel(event.action)} · {years.find((y) => y.id === decision.schoolYearId)?.name ?? "Année inconnue"}
                 </strong>
+                {/* 01/12/2026 (maquette validée par Pacifique) : heure sans secondes, rôle en français, plus de numéro technique support_…. */}
                 <p className="min-w-0 break-words">
-                  {new Date(event.at).toLocaleString("fr")} · {event.actorName} ({event.actorRole ?? "rôle historique inconnu"}){" "}
-                  {/* 01/12 : l'identifiant (long mot sans espace) passe à la ligne au lieu d'élargir le tiroir à 320. */}
-                  · <span className="break-all">{decision.id}</span>
+                  {formatDateAtHour(event.at)} · {event.actorName} ({roleLabel(event.actorRole, "rôle historique inconnu")})
                 </p>
                 <button
                   className="secondary-button"
                   onClick={() => setDetail(event.after)}
                 >
-                  Consulter les nouvelles valeurs
+                  Voir le détail
                 </button>
                 {event.before && (
                   <button

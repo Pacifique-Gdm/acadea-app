@@ -5,7 +5,7 @@ import type { Message } from "../types";
 import type { PendingMessageAttachment } from "./messageStorage";
 
 export type SchoolMessageRecipientRole = "school_admin" | "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "parent" | "coordination_admin" | "sub_coordination_admin" | "pedagogical_advisor" | "orientation_advisor";
-export type SchoolMessageRecipient = { uid: string; name: string; role: SchoolMessageRecipientRole };
+export type SchoolMessageRecipient = { uid: string; name: string; role: SchoolMessageRecipientRole; studyFunction?: string };
 
 async function authenticatedRequest(path: string, init: RequestInit) {
   const currentUser = auth?.currentUser;

@@ -1,10 +1,11 @@
 import type { SchoolMessageRecipient } from "../../services/schoolMessaging";
+import { personFunctionLabel } from "../../utils/roleLabels";
 
 const administrativeRoleLabels: Record<Exclude<SchoolMessageRecipient["role"], "parent">, string> = {
   school_admin: "Administrateur",
   cashier: "Caissier",
   secretary: "Secrétaire",
-  discipline_director: "Directeur de Discipline",
+  discipline_director: "Directeur de discipline",
   study_director: "Directeur des études",
   teacher: "Enseignant",
   coordination_admin: "Coordinateur",
@@ -50,6 +51,11 @@ export function administrativeRoleLabel(role: SchoolMessageRecipient["role"]) {
   return role === "parent" ? "Parent" : administrativeRoleLabels[role];
 }
 
+/** 01/12/2026 (maquette validée par Pacifique) : rôle d'un destinataire, avec la vraie fonction de la Direction des études. */
+export function administrativeRecipientLabel(recipient: Pick<SchoolMessageRecipient, "role" | "studyFunction">) {
+  return recipient.role === "study_director" ? personFunctionLabel(recipient) : administrativeRoleLabel(recipient.role);
+}
+
 function normalizeSearch(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("fr").trim();
 }
@@ -57,7 +63,7 @@ function normalizeSearch(value: string) {
 export function filterAdministrativeRecipients(recipients: SchoolMessageRecipient[], search: string) {
   const normalizedSearch = normalizeSearch(search);
   if (!normalizedSearch) return [];
-  return recipients.filter((recipient) => normalizeSearch(`${recipient.name} ${administrativeRoleLabel(recipient.role)}`).includes(normalizedSearch));
+  return recipients.filter((recipient) => normalizeSearch(`${recipient.name} ${administrativeRecipientLabel(recipient)}`).includes(normalizedSearch));
 }
 
 export function toggleAdministrativeRecipient(ids: string[], uid: string) {
