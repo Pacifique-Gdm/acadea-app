@@ -160,9 +160,9 @@ test("validation des motifs, montants et changement de motif sans Firebase", asy
   await page.getByLabel("Motif de l’avantage *").selectOption("personnel");
   await expect(confirm).toBeDisabled();
   await expect(page.getByTestId("support-missing")).toHaveText("Choisissez le personnel concerné.");
+  // 01/12/2026 (accord de Pacifique, avant le changement) : plus de case Responsable ; le responsable est calculé et jamais envoyé.
   await page.getByLabel("Personnel concerné *").selectOption("staff");
-  await expect(page.getByTestId("support-missing")).toHaveText("Indiquez le responsable.");
-  await page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("Paroisse locale");
+  await expect(page.getByTestId("support-auto-responsible")).toHaveText("Responsable : Personnel de l’école : enfant de Personnel test, Enseignant");
   await expect(page.getByTestId("support-missing")).toHaveCount(0);
   await expect(page.getByLabel("Motif de l’avantage *").locator('option[value="third-party"]')).toHaveCount(0);
   await page.getByLabel("Motif de l’avantage *").selectOption("direction");
@@ -184,10 +184,10 @@ test("validation des motifs, montants et changement de motif sans Firebase", asy
   await confirm.click();
   await expect(page.getByRole("status").filter({ hasText: "confirmée" })).toBeVisible();
   const submitted = await page.evaluate(
-    () => (window as unknown as { __submitted: { personnelId: string; responsibleName: string; nature: string } }).__submitted,
+    () => (window as unknown as { __submitted: { personnelId: string; nature: string } }).__submitted,
   );
   expect(submitted.personnelId).toBe("");
-  expect(submitted.responsibleName).toBe("Paroisse locale");
+  expect(submitted).not.toHaveProperty("responsibleName");
   expect(submitted.nature).toBe("percent");
 });
 for (const tab of ["Bénéficiaires", "Historique"])
@@ -297,8 +297,9 @@ test("création groupée : échec individuel visible et clés de réessai conser
     await page.getByLabel(`Nature de l’avantage — ${name}`).selectOption({ label: "Réduction en montant fixe" });
     await page.getByLabel(`${name} — Minerval — Montant`).fill("100");
   }
+  // 01/12/2026 (accord de Pacifique, avant le changement) : plus de case Responsable ; le responsable est calculé et jamais envoyé.
+  await expect(page.getByRole("checkbox", { name: "Le même motif pour les 2 élèves" })).toBeChecked();
   await page.getByLabel("Motif de l’avantage *").selectOption("social");
-  await page.getByLabel("Responsable (personne ou organisme qui prend l’enfant en charge) *").fill("Paroisse locale");
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
   await expect(page.getByRole("alert")).toContainText("Refus fictif individuel");
   await expect(page.getByText("1 décision(s) confirmée(s) par le serveur.")).toBeVisible();
