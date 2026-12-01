@@ -1,18 +1,27 @@
 import type { Coordination, School } from "../../types";
 import type { CoordinationDashboardStats, DashboardCurrency } from "../../utils/coordinationDashboardStats";
-import { formatCurrencyMoney } from "../../utils/currency";
-import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
-import { dashboardPdfFeeShareChart, dashboardPdfTransactionChart, type DashboardPdfChartRow } from "../../utils/dashboardPdf";
+import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
+import { formatCount } from "../../utils/numberFormat";
+import {
+  dashboardPdfArrearsBand, dashboardPdfBlock, dashboardPdfClassTable, dashboardPdfFeeShareChart, dashboardPdfFeeTable, dashboardPdfKpi,
+  dashboardPdfStyles, dashboardPdfTransactionChart, dashboardPdfTransactionsTable, type DashboardPdfChartRow,
+} from "../../utils/dashboardPdf";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 
 type DashboardPdfTransaction = { id: string; type: string; label: string; amount: number; currency?: DashboardCurrency; date: string };
+/** Écoles non comptées, nommées comme à l'écran (YearExclusionNotice). */
+export type CoordinationPdfExclusion = { schoolId: string; schoolName: string; activeYearName: string | null; reason: "not-aligned" | "year-unreadable" };
 
-/** Lot 27c-2 : mention des paiements d'anciens élèves (déjà inclus dans le prévu et l'encaissé). */
-function formerNote(group: { formerPaid?: number; currency: DashboardCurrency }) {
-  return (group.formerPaid ?? 0) > 0 ? ` (dont anciens élèves : ${amount(group.formerPaid ?? 0, group.currency)})` : "";
-}
-function amount(value: number, currency: DashboardCurrency) {
-  return formatCurrencyMoney(value, currency);
+function exclusionsHtml(exclusions: CoordinationPdfExclusion[], referenceYear?: string) {
+  const misaligned = exclusions.filter((item) => item.reason === "not-aligned");
+  const unreadable = exclusions.filter((item) => item.reason === "year-unreadable");
+  return `<div class="dp-exclusions">
+    <p><b>${escapePdfHtml(`Les chiffres ci-dessous ne comptent pas ${exclusions.length === 1 ? "l'école suivante" : `les ${exclusions.length} écoles suivantes`}.`)}</b></p>
+    ${misaligned.length ? `<p>Année de référence de la Coordination : <b>${escapePdfHtml(referenceYear ?? "non définie")}</b>. ${misaligned.length === 1 ? "Cette école est" : "Ces écoles sont"} sur une autre année active :</p>
+      ${misaligned.map((item) => `<p>• <b>${escapePdfHtml(item.schoolName)}</b> : année active « ${escapePdfHtml(item.activeYearName ?? "")} »</p>`).join("")}` : ""}
+    ${unreadable.length ? `<p>L'année active de ${unreadable.length === 1 ? "cette école" : "ces écoles"} n'a pas pu être lue :</p>
+      ${unreadable.map((item) => `<p>• <b>${escapePdfHtml(item.schoolName)}</b></p>`).join("")}` : ""}
+  </div>`;
 }
 
 export async function exportCoordinationDashboardPdf({
@@ -21,8 +30,11 @@ export async function exportCoordinationDashboardPdf({
   selectedSchoolId,
   stats,
   arrearsCollections = [],
+  exclusions = [],
+  schoolsLabel,
   sectionLabel,
   dateLabel,
+  transactionsDateLabel,
   transactions,
   chartGroups,
   transactionPeriodLabel,
@@ -33,8 +45,14 @@ export async function exportCoordinationDashboardPdf({
   selectedSchoolId: string;
   stats: CoordinationDashboardStats;
   arrearsCollections?: { currency: DashboardCurrency; amount: number }[];
+  /** Écoles exclues, avec la raison, comme à l'écran. */
+  exclusions?: CoordinationPdfExclusion[];
+  /** Choix « École » de l'écran : « Toutes les écoles (N) », « Toutes mes écoles (N) » ou le nom de l'école. */
+  schoolsLabel?: string;
   sectionLabel: string;
   dateLabel: string;
+  /** Jour (ou période) des « Transactions du jour », tel que filtré à l'écran. */
+  transactionsDateLabel?: string;
   transactions: DashboardPdfTransaction[];
   chartGroups: { currency: DashboardCurrency; rows: DashboardPdfChartRow[] }[];
   transactionPeriodLabel: string;
@@ -45,63 +63,51 @@ export async function exportCoordinationDashboardPdf({
   if (transactions.some((transaction) => !transaction.currency) || stats.financialGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0)) {
     throw new Error("Export bloqué : devise historique inconnue.");
   }
-  const context = selectedSchoolId ? contextSchool.name : "Toutes les écoles";
+  const context = schoolsLabel ?? (selectedSchoolId ? contextSchool.name : `Toutes les écoles (${formatCount(schools.length)})`);
+  const multiCurrency = stats.financialGroups.length > 1;
+  const filters = [
+    `Écoles : ${context}`, `Année de référence : ${coordination.referenceSchoolYear ?? "Non définie"}`, `Section : ${sectionLabel}`,
+    `Dates : ${dateLabel}`, ...(transactionsDateLabel ? [`Transactions du jour : ${transactionsDateLabel}`] : []), `Graphique : ${transactionPeriodLabel}`,
+  ];
+  const excludedHtml = exclusions.length
+    ? exclusionsHtml(exclusions, coordination.referenceSchoolYear)
+    : stats.excludedSchoolIds.length ? `<div class="dp-exclusions"><p>${stats.excludedSchoolIds.length} école(s) non alignée(s) sur l'année de référence sont exclues des statistiques.</p></div>` : "";
   await renderAcadPdfPreview({
     filename: `coordination-dashboard-${selectedSchoolId || "toutes"}.pdf`,
     title: "Dashboard — Coordination",
     school: coordinationPdfInstitution(coordination, contextSchool),
-    subtitle: `Périmètre : ${context} | Année de référence : ${coordination.referenceSchoolYear ?? "Non définie"} | Section : ${sectionLabel} | Tranche de date : ${dateLabel}`,
+    subtitle: filters.join(" | "),
     throwOnError: true,
     sections: [
-      ...(stats.excludedSchoolIds.length ? [pdfSection("Écoles non alignées", `<p>${stats.excludedSchoolIds.length} école(s) non alignée(s) sur l'année de référence sont exclues des statistiques.</p>`)] : []),
-      pdfSection("Indicateurs", pdfInfoGrid([
-        { label: "Nombre total d'élèves", value: stats.totalStudents },
-        { label: "Nombre de classes", value: stats.totalClasses },
-        { label: "Nombre total de parents", value: stats.totalParents },
-        { label: "Administrateurs", value: stats.administrators },
-        { label: "Caissiers", value: stats.cashiers },
-        { label: "Directeurs de Discipline", value: stats.disciplineDirectors },
+      dashboardPdfStyles,
+      ...(excludedHtml ? [dashboardPdfBlock("", excludedHtml)] : []),
+      dashboardPdfBlock("Indicateurs", pdfInfoGrid([
+        { label: "Nombre total d'élèves", value: formatCount(stats.totalStudents) },
+        { label: "Nombre de classes", value: formatCount(stats.totalClasses) },
+        { label: "Nombre total de parents", value: formatCount(stats.totalParents) },
+        { label: "Administrateurs", value: formatCount(stats.administrators) },
+        { label: "Caissiers", value: formatCount(stats.cashiers) },
+        { label: "Directeurs de Discipline", value: formatCount(stats.disciplineDirectors) },
       ], { columns: 3 })),
-      ...stats.financialGroups.flatMap((group) => [
-        pdfSection(`Synthèse financière — ${group.currency}`, pdfInfoGrid([
-          { label: "Recouvrement", value: `${group.recoveryRate}%` },
-          { label: "Montant officiel", value: amount(group.official, group.currency) },
-          { label: "Réductions et exonérations", value: amount(group.reduction, group.currency) },
-          { label: "Net exigible", value: amount(group.expected, group.currency) + formerNote(group) },
-          { label: "Frais de l'année encaissés", value: amount(group.paid, group.currency) + formerNote(group) },
-          { label: "Autres entrées de caisse", value: amount(group.cashInflows, group.currency) },
-          ...arrearsCollections.filter((item) => item.currency === group.currency).map((item) => ({ label: "Arriérés encaissés (hors recouvrement)", value: amount(item.amount, item.currency) })),
-          { label: "Dépenses", value: amount(group.expenses, group.currency) },
-          { label: "Reste", value: amount(group.remaining, group.currency) },
-        ])),
-        pdfSection(`Types de frais — ${group.currency}`, pdfTable([
-          { header: "Type", render: (row) => row.name },
-          { header: "Officiel", render: (row) => amount(row.official ?? row.expected, group.currency), align: "right" },
-          { header: "Réductions", render: (row) => amount(row.reduction ?? 0, group.currency), align: "right" },
-          { header: "Net exigible", render: (row) => amount(row.expected, group.currency), align: "right" },
-          { header: "Payé", render: (row) => amount(row.paid, group.currency), align: "right" },
-          { header: "Solde", render: (row) => amount(row.remaining, group.currency), align: "right" },
-          { header: "%", render: (row) => `${row.rate}%`, align: "right" },
-        ], group.feeProgressRows, "Aucun frais applicable."), { pageBreakBefore: true }),
-        pdfSection(`Répartition des montants — ${group.currency}`, dashboardPdfFeeShareChart(group.feeShares, group.currency)),
-        ...(showTransactionCharts ? [pdfSection(`Graphique des transactions — ${group.currency}`,
-          dashboardPdfTransactionChart(chartGroups.find((chart) => chart.currency === group.currency)?.rows ?? [], group.currency, transactionPeriodLabel), { pageBreakBefore: true })] : []),
-      ]),
-      ...(!showTransactionCharts ? [pdfSection("Graphique des transactions indisponible",
-        "<p>Les graphiques par école sont masqués car des opérations historiques portent une autre devise que la devise actuelle de leur école.</p>")] : []),
-      pdfSection("Transactions du jour", pdfTable([
-        { header: "Date", render: (transaction) => transaction.date.slice(0, 10) },
-        { header: "Type", render: (transaction) => transaction.type },
-        { header: "École / libellé", render: (transaction) => transaction.label },
-        { header: "Montant", render: (transaction) => `${transaction.amount >= 0 ? "+" : "-"}${amount(Math.abs(transaction.amount), transaction.currency!)}`, align: "right" },
-      ], transactions, "Aucune transaction pour cette période.")),
-      pdfSection("Élèves par classe", pdfTable([
-        ...(schools.length > 1 ? [{ header: "École", render: (row: CoordinationDashboardStats["classRows"][number]) => row.schoolName }] : []),
-        { header: "Classe", render: (row) => row.className },
-        { header: "Filles", render: (row) => row.girls, align: "center" as const },
-        { header: "Garçons", render: (row) => row.boys, align: "center" as const },
-        { header: "Total", render: (row) => row.total, align: "center" as const },
-      ], stats.classRows, "Aucune classe à afficher.", { footerHtml: `<tr>${schools.length > 1 ? "<td></td>" : ""}<td>Totaux</td><td class="align-center">${stats.totalGirls}</td><td class="align-center">${stats.totalBoys}</td><td class="align-center">${stats.totalStudents}</td></tr>` }), { pageBreakBefore: true }),
+      ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés, hors recouvrement de l'année courante", arrearsCollections))] : []),
+      ...stats.financialGroups.flatMap((group) => {
+        const title = multiCurrency ? `KPI financier · ${group.currency}` : "KPI financier";
+        return [
+          dashboardPdfBlock(title, dashboardPdfKpi({
+            title, recoveryRate: group.recoveryRate, currency: group.currency, official: group.official, reduction: group.reduction,
+            expected: group.expected, paid: group.paid, expenses: group.expenses, remaining: group.remaining,
+            formerPaid: group.formerPaid ?? 0, overpaid: group.overpaid ?? 0, cashInflows: group.cashInflows,
+          })),
+          dashboardPdfBlock("", dashboardPdfFeeTable(group.feeProgressRows, group.currency, multiCurrency ? `Frais · ${group.currency}` : "Frais")),
+          dashboardPdfBlock("", dashboardPdfFeeShareChart(group.feeShares, group.currency)),
+        ];
+      }),
+      ...(!stats.financialGroups.length ? [dashboardPdfBlock("KPI financier", "<p>Aucune donnée financière pour le périmètre sélectionné.</p>")] : []),
+      dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions, "École / libellé")),
+      ...(showTransactionCharts
+        ? stats.financialGroups.map((group) => dashboardPdfBlock("", `<div class="dp-chart"><h3>${escapePdfHtml(multiCurrency ? `Mouvement des transactions par jour · ${group.currency}` : "Mouvement des transactions par jour")}</h3>${dashboardPdfTransactionChart(chartGroups.find((chart) => chart.currency === group.currency)?.rows ?? [], group.currency, transactionPeriodLabel)}</div>`))
+        : [dashboardPdfBlock("", "<p>Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</p>")]),
+      pdfSection("Élèves par classe", dashboardPdfClassTable(stats.classRows, { girls: stats.totalGirls, boys: stats.totalBoys, students: stats.totalStudents }, schools.length > 1), { className: "dashboard-pdf" }),
     ],
   });
 }

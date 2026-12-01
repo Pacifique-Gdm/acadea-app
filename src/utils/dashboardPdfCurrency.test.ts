@@ -13,6 +13,7 @@ vi.mock("./pdf", () => ({
 }));
 
 import { dashboardPdfTransactionChart, exportDashboardReportPdf } from "./dashboardPdf";
+import { formatCurrencyMoney } from "./currency";
 
 const school = { id: "school-a", name: "École fictive", currency: "USD" } as School;
 const year = { id: "year-a", name: "2026-2027", schoolId: "school-a", currency: "CDF" } as SchoolYear;
@@ -49,13 +50,17 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(pdf.throwOnError).toBe(true);
     expect(sections).toContain("Nombre total d'élèves:3");
     expect(sections).toContain("Nombre total de parents:2");
-    expect(sections).toContain("Montant officiel:6 000,00 FC");
-    expect(sections).toContain("Réductions et exonérations:1 000,00 FC");
+    // 30/11/2026 (accord de l'utilisateur) : le PDF reprend les noms du KPI financier de l'écran.
+    expect(sections).toContain(`Officiel</span><strong class="dp-nowrap">${formatCurrencyMoney(6000, "CDF")}`);
+    expect(sections).toContain(`Réductions</span><strong class="dp-nowrap">${formatCurrencyMoney(1000, "CDF")}`);
+    expect(sections).not.toContain("Montant officiel");
+    expect(sections).not.toContain("Réductions et exonérations");
     expect(sections).not.toContain("Dettes historiques");
     expect(sections).not.toContain("Arriérés des années antérieures");
-    expect(sections).toContain("Arriérés encaissés (USD):$12,00");
+    expect(sections).toContain("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année");
+    expect(sections).toContain("$12,00");
     expect(sections).toContain("Minerval");
-    expect(sections).toContain("Graphique des transactions");
+    expect(sections).toContain("Mouvement des transactions par jour");
     expect(sections).toContain("Répartition des montants");
     expect(sections).toContain("1ère Humanité Sciences");
     expect(sections).not.toContain("$1 000,00");
@@ -76,10 +81,12 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(pdf.sections.join(" ")).not.toContain("Arriérés encaissés pendant la période");
   });
 
-  it("n'ajoute pas une page blanche avant le graphique après un tableau déjà paginé", async () => {
+  // 30/11/2026 (accord de l'utilisateur) : plus aucun saut de page forcé, donc plus de page presque vide.
+  it("n'ajoute aucun saut de page forcé", async () => {
     await exportDashboardReportPdf(options);
     const sections: string[] = render.mock.calls[0]?.[0].sections ?? [];
-    expect(sections.find((section) => section.includes("Graphique des transactions"))).not.toContain("[PAGE_BREAK]");
-    expect(sections.find((section) => section.includes("Élèves par classe"))).toContain("[PAGE_BREAK]");
+    expect(sections.some((section) => section.includes("Mouvement des transactions par jour"))).toBe(true);
+    expect(sections.some((section) => section.includes("Élèves par classe"))).toBe(true);
+    expect(sections.join(" ")).not.toContain("[PAGE_BREAK]");
   });
 });
