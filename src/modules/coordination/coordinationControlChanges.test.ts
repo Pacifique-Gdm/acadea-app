@@ -96,7 +96,7 @@ describe("écoute : le genre du changement est transmis, l'appel habituel est in
 describe("montants : la ligne mise à jour est identique, au centime, à un rechargement complet", () => {
   const school = (id: string) => ({ id, name: id, currency: "USD" } as School);
   const filters: CoordinationStudentFilters = { schools: [school("a"), school("b")], years: [], selectedSchoolId: "", selectedYearId: "", filterSchoolId: "", search: "", status: "all", className: "", option: "", allowedSections: [] };
-  const students: Student[] = ["a", "b"].flatMap((schoolId) => [1, 2, 3].map((n) => ({ id: `${schoolId}-s${n}`, schoolId, schoolYearId: `y-${schoolId}`, className: "1ère", nom: `N${n}`, prenom: "P" } as Student)));
+  const students: Student[] = ["a", "b"].flatMap((schoolId) => [1, 2, 3].map((n) => ({ id: `${schoolId}-s${n}`, schoolId, schoolYearId: `y-${schoolId}`, className: "1ère", nom: `N${n}`, prenom: "P" } as unknown as Student)));
   const fees: FeeType[] = ["a", "b"].flatMap((schoolId) => [
     { id: `${schoolId}-min`, schoolId, schoolYearId: `y-${schoolId}`, name: "Minerval", amount: 123.45 },
     { id: `${schoolId}-lab`, schoolId, schoolYearId: `y-${schoolId}`, name: "Laboratoire", amount: 10.1 },
