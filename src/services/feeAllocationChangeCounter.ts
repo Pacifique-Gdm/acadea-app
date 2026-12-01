@@ -16,8 +16,15 @@ export function counterChanged(seen: Map<string, number>, key: string, count: nu
   return previous !== undefined && previous !== count;
 }
 
-/** Écoute les compteurs des écoles affichées ; `onChange` n'est appelé que lorsqu'un compteur bouge. */
-export function useAllocationChangeCounters(scopes: CounterScope[], onChange: () => void, database: unknown = db) {
+/** Lot lectures 3, étape 5 : retrouve l'école et l'année d'un compteur (`école__année`). */
+export function counterScopeOf(id: string): CounterScope | undefined {
+  const index = id.indexOf("__");
+  return index > 0 && index < id.length - 2 ? { schoolId: id.slice(0, index), schoolYearId: id.slice(index + 2) } : undefined;
+}
+
+/** Écoute les compteurs des écoles affichées ; `onChange` n'est appelé que lorsqu'un compteur bouge,
+ * avec l'école et l'année de ce compteur. */
+export function useAllocationChangeCounters(scopes: CounterScope[], onChange: (scope?: CounterScope) => void, database: unknown = db) {
   const callback = useRef(onChange);
   callback.current = onChange;
   const key = scopes.map((s) => `${s.schoolId}__${s.schoolYearId}`).sort().join("|");
@@ -27,7 +34,7 @@ export function useAllocationChangeCounters(scopes: CounterScope[], onChange: ()
     const store = database as unknown as Firestore;
     const stops = key.split("|").map((id) => onSnapshot(doc(store, "feeAllocationChangeCounters", id), (snapshot) => {
       const count = Number(snapshot.data()?.count ?? 0);
-      if (counterChanged(seen, id, count)) callback.current();
+      if (counterChanged(seen, id, count)) callback.current(counterScopeOf(id));
     }, () => { /* Compteur indisponible : le drawer garde ses montants et l'actualisation manuelle reste possible. */ }));
     return () => stops.forEach((stop) => stop());
   }, [key, database]);

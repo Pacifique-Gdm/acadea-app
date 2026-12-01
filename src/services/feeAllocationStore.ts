@@ -57,7 +57,27 @@ export function loadAllocationSnapshot(userId: string, schoolIds: string[], forc
   return pending;
 }
 
-export const peekAllocationSnapshot = (userId: string, schoolIds: string[]) => store.get(allocationStoreKey(userId, schoolIds))?.snapshot ?? null;
+/** Lot lectures 3, étape 5 : le compteur d'UNE école a bougé. On recharge seulement cette école
+ * (empreinte d'abord, données ensuite, comme le chargement complet) et on la remplace dans la copie
+ * gardée. Au moindre doute (rien de gardé, chargement complet en cours, école inconnue) : chargement
+ * complet, comme avant. Les montants restent calculés par le serveur. */
+export async function reloadAllocationSchool(userId: string, schoolIds: string[], schoolId: string): Promise<AllocationSnapshot> {
+  const key = allocationStoreKey(userId, schoolIds);
+  const entry = store.get(key);
+  if (!entry?.snapshot || entry.pending || !schoolIds.includes(schoolId) || !entry.snapshot.workspaces.some((w) => w.school.id === schoolId)) return loadAllocationSnapshot(userId, schoolIds, true);
+  const started = ++sequence;
+  const shared = sharedUsers.has(userId);
+  const tokens = await readAllocationTokens([schoolId], undefined, shared);
+  const workspace = await loadAllocationWorkspace(schoolId, undefined, { shared });
+  const current = store.get(key);
+  // Un chargement complet plus récent a déjà été gardé : il l'emporte.
+  if (!current?.snapshot || (current.started ?? 0) > started) return current?.snapshot ?? loadAllocationSnapshot(userId, schoolIds, true);
+  const snapshot = { workspaces: current.snapshot.workspaces.map((w) => w.school.id === schoolId ? workspace : w), tokens: { ...current.snapshot.tokens, ...tokens }, loadedAt: Date.now() };
+  store.set(key, { ...current, snapshot, started });
+  return snapshot;
+}
+
+export const peekAllocationSnapshot =(userId: string, schoolIds: string[]) => store.get(allocationStoreKey(userId, schoolIds))?.snapshot ?? null;
 export const pendingAllocationSnapshot = (userId: string, schoolIds: string[]) => store.get(allocationStoreKey(userId, schoolIds))?.pending ?? null;
 
 /** Vrai seulement si l'empreinte de chaque école est identique à celle des données gardées. */

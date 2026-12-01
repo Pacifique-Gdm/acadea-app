@@ -8,7 +8,7 @@ import { RubricCatalogPanel } from "./RubricCatalogPanel";
 import { RubricSubRubricsAccess } from "./SubRubricsPanel";
 import { SubRubricDetail } from "./SubRubricDetail";
 import { BUTTON_ROW } from "./FeeAllocationSharing";
-import { allocationSnapshotIsCurrent, loadAllocationSnapshot, markAllocationAccess, peekAllocationSnapshot, pendingAllocationSnapshot, rememberAllocationUse } from "../../services/feeAllocationStore";
+import { allocationSnapshotIsCurrent, loadAllocationSnapshot, markAllocationAccess, peekAllocationSnapshot, pendingAllocationSnapshot, reloadAllocationSchool, rememberAllocationUse } from "../../services/feeAllocationStore";
 import { SharingTab } from "./FeeAllocationSharing";
 import { useAllocationShares } from "./feeAllocationSharingState";
 import { loadMySharedRubrics } from "../../services/feeAllocation";
@@ -95,14 +95,16 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   const [socialPart, setSocialPart] = useState<FeeAllocationConfig | null>(null);
   const versionRequests = useRef(new Map<string, string>());
   const generation = useRef(0), busy = useRef(false);
-  const refresh = useCallback(async (mode: "verify" | "reload") => {
+  // Lot lectures 3, étape 5 : { schoolId } = recharger seulement l'école dont le compteur a bougé.
+  const refresh = useCallback(async (mode: "verify" | "reload" | { schoolId: string }) => {
     const run = ++generation.current;
     const shown = peekAllocationSnapshot(user.id, schoolIds);
     busy.current = true;
     if (shown) setChecking(true); else setLoading(true);
     try {
       let snapshot = shown;
-      if (mode === "reload" || !shown || !await allocationSnapshotIsCurrent(shown)) {
+      if (typeof mode === "object") snapshot = await reloadAllocationSchool(user.id, schoolIds, mode.schoolId);
+      else if (mode === "reload" || !shown || !await allocationSnapshotIsCurrent(shown)) {
         const preparing = mode === "verify" && !shown ? pendingAllocationSnapshot(user.id, schoolIds) : null;
         snapshot = await (preparing ?? loadAllocationSnapshot(user.id, schoolIds, mode === "reload"));
       }
@@ -124,14 +126,18 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   }, [refresh, user.id]);
   useEffect(() => {
     // Un changement fait sur cet appareil (paiement, dépense…) : rechargement immédiat en arrière-plan.
-    const changed = () => void refresh("reload");
+    // Lot lectures 3 : si l'évènement dit quelle école a changé, seulement elle ; sinon toutes.
+    const changed = (event: Event) => {
+      const schoolId = (event as CustomEvent<{ schoolId?: string } | undefined>).detail?.schoolId;
+      void refresh(schoolId ? { schoolId } : "reload");
+    };
     window.addEventListener("acadea:financial-projection-changed", changed);
     return () => window.removeEventListener("acadea:financial-projection-changed", changed);
   }, [refresh]);
   // Version 1.15.2 : plus de vérification en boucle (minuterie, retour en ligne, retour sur l'onglet).
   // Le serveur tient un compteur de changements par école et par année ; on recharge seulement quand il bouge.
   const counterScopes = useMemo(() => workspaces.map((w) => ({ schoolId: w.school.id, schoolYearId: w.year.id })), [workspaces]);
-  useAllocationChangeCounters(counterScopes, () => void refresh("reload"));
+  useAllocationChangeCounters(counterScopes, (scope) => void refresh(scope ? { schoolId: scope.schoolId } : "reload"));
   // Aucun message pour une mise à jour normale : il n'apparaît que si elle dure plus de 2 secondes.
   const [slowCheck, setSlowCheck] = useState(false);
   useEffect(() => {
