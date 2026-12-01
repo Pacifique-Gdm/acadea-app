@@ -13,15 +13,18 @@ function database(profiles: Record<string, Record<string, unknown>>) {
       exists: Boolean(profiles[reference.id]),
       data: () => profiles[reference.id],
     }))),
-    collection: vi.fn(() => ({
-      where: vi.fn((_field: string, _operator: string, schoolId: string) => ({
+    // Lot lectures 2 : accepte plusieurs `where` à la suite et l'opérateur `in` (comme `memoryDb` de prefectMessages.test.js).
+    collection: vi.fn(() => {
+      const query = (filters: Array<[string, string, unknown]>) => ({
+        where: vi.fn((field: string, operator: string, value: unknown) => query([...filters, [field, operator, value]])),
         get: vi.fn(async () => ({
           docs: Object.entries(profiles)
-            .filter(([, profile]) => profile.schoolId === schoolId)
+            .filter(([, profile]) => filters.every(([field, operator, value]) => operator === "in" ? (value as unknown[]).includes(profile[field]) : profile[field] === value))
             .map(([id, profile]) => ({ id, data: () => profile })),
         })),
-      })),
-    })),
+      });
+      return query([]);
+    }),
   };
 }
 

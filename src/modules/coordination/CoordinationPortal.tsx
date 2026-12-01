@@ -65,6 +65,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   tabRef.current = tab;
   // Un onglet caché garde ses valeurs : il ne se recharge qu’en redevenant visible.
   const studentsToken = useFrozenWhileHidden(tab === "students", refreshToken + dataVersion);
+  // Lot lectures 2 : la liste des élèves ne dépend pas des paiements ; elle suit seulement la flèche de l'en-tête.
+  const studentsManualToken = useFrozenWhileHidden(tab === "students", refreshToken);
   const controlToken = useFrozenWhileHidden(tab === "control", refreshToken + dataVersion);
   const messagesToken = useFrozenWhileHidden(tab === "messages", refreshToken);
   const [refreshing, setRefreshing] = useState(false);
@@ -300,7 +302,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
       {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} /></KeptTab>}
       {coordination && <KeptTab id="students" active={tab} visited={visitedTabs}>
-        <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={studentsToken} active={tab === "students"}/>
+        <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} manualRefreshToken={studentsManualToken} refreshToken={studentsToken} active={tab === "students"}/>
       </KeptTab>}
       {coordination && <KeptTab id="control" active={tab} visited={visitedTabs}>
         <CoordinationControl user={user} coordination={coordination} schools={controlSchools} selectedSchoolId={controlSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={controlToken} active={tab === "control"}/>

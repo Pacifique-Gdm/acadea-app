@@ -16,7 +16,8 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { completeDisciplineSanction, createDisciplineSanction, saveDisciplineAuditLog } from "../../services/discipline";
 import { markConversationUnreadCountRead, persistMessageWithConversation } from "../../services/conversations";
-import { canUseFirestoreData, persistFirestorePatch } from "../../services/firestoreData";
+import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
+import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
 import { attendanceRecordId, attendanceStatusText, resolveAttendanceStatusForArrival } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
@@ -149,6 +150,14 @@ export function DisciplinePortal({
   type SaveManualAttendance = (inputs: { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string }[]) => Promise<{ created: number; existing: number; failed: number }>;
   const saveManualAttendanceRef = useRef<SaveManualAttendance>(async () => ({ created: 0, existing: 0, failed: 0 }));
   const stableSaveManualAttendance = useCallback((inputs: { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string }[]) => saveManualAttendanceRef.current(inputs), []);
+  // Lot lectures 2 : seules les présences récentes sont chargées au départ ; une semaine plus ancienne est lue
+  // à la demande (une fois, puis gardée jusqu'à la prochaine actualisation par la flèche de l'en-tête).
+  const attendanceWeekRequests = useRef(new Map<string, Promise<AttendanceRecord[]>>());
+  const latestAttendance = useRef(data.attendance);
+  useEffect(() => { latestAttendance.current = data.attendance; }, [data.attendance]);
+  useEffect(() => { if (!isRefreshing) attendanceWeekRequests.current.clear(); }, [isRefreshing]);
+  const loadAttendanceWeekRef = useRef<(dates: string[]) => Promise<AttendanceRecord[]>>(async () => []);
+  const stableLoadAttendanceWeek = useCallback((dates: string[]) => loadAttendanceWeekRef.current(dates), []);
   const [classRecords, setClassRecords] = useState<SchoolClassRecord[]>([]);
   const [classesError, setClassesError] = useState("");
   useEffect(() => {
@@ -479,11 +488,37 @@ export function DisciplinePortal({
     }
   }
 
+  loadAttendanceWeekRef.current = loadAttendanceWeek;
+  function loadAttendanceWeek(dates: string[]) {
+    const missing = dates.filter((date) => !attendanceDateInWindow(date));
+    if (!missing.length || !canUseFirestoreData()) return Promise.resolve<AttendanceRecord[]>([]);
+    const key = `${school.id}|${year.id}|${missing.join(",")}`;
+    const known = attendanceWeekRequests.current.get(key);
+    if (known) return known;
+    const request = loadAttendanceDates(school.id, year.id, missing).then((rows) => {
+      const scoped = disciplineAttendanceScope(user, rows, yearData.students);
+      if (scoped.length) {
+        const loadedIds = new Set(scoped.map((record) => record.id));
+        updateData({ attendance: [...latestAttendance.current.filter((record) => !loadedIds.has(record.id)), ...scoped] }, { persist: false });
+      }
+      return scoped;
+    });
+    attendanceWeekRequests.current.set(key, request);
+    request.catch(() => { if (attendanceWeekRequests.current.get(key) === request) attendanceWeekRequests.current.delete(key); });
+    return request;
+  }
+
   saveManualAttendanceRef.current = saveManualAttendance;
   async function saveManualAttendance(inputs: { studentId: string; attendanceDate: string; status: AttendanceStatus; manualReason: string }[]) {
     const now = new Date().toISOString();
     const recordedAt = new Date(now);
     const existingAttendanceIds = new Set(data.attendance.map((item) => item.id));
+    // Lot lectures 2 : une fiche plus ancienne que la fenêtre chargée n'est pas en mémoire. On vérifie son existence
+    // par son identifiant avant de créer : une fiche existante n'est jamais écrasée.
+    const unknownOldIds = inputs.filter((input) => !attendanceDateInWindow(input.attendanceDate))
+      .map((input) => attendanceRecordId(school.id, year.id, input.studentId, input.attendanceDate))
+      .filter((id) => !existingAttendanceIds.has(id));
+    if (unknownOldIds.length && canUseFirestoreData()) (await existingAttendanceRecordIds(unknownOldIds)).forEach((id) => existingAttendanceIds.add(id));
     const existingNotificationIds = new Set(data.notifications.map((item) => item.id));
     const records: AttendanceRecord[] = [];
     const notifications: AppNotification[] = [];
@@ -742,6 +777,7 @@ export function DisciplinePortal({
             school={school}
             year={year}
             onSaveManualAttendance={stableSaveManualAttendance}
+            onShowWeek={stableLoadAttendanceWeek}
           />
           </div>
         )}

@@ -10,7 +10,7 @@ describe("Actualisation des élèves de la fiche", () => {
     expect(drawer).toContain("useTeacherGradingRoster(assignment, school.id, year.id)");
     expect(studentsDrawer).toContain("useTeacherGradingRoster(current, school.id, year.id)");
     expect(rosterHook).toContain("loadTeacherGradingRoster({ schoolId, schoolYearId, assignmentId: assignment.id, classId: assignment.classId, subjectId: assignment.subjectId })");
-    expect(rosterHook).toContain("window.setInterval(() => void refreshRoster(), 30_000)");
+    expect(rosterHook).toContain("window.setInterval(() => void refreshRoster(), TEACHER_ROSTER_REFRESH_MS)");
     expect(rosterHook).toContain('document.addEventListener("visibilitychange", onVisibilityChange)');
     expect(rosterHook).toContain("window.clearInterval(interval)");
     expect(drawer).toContain("roster?.assignmentId === assignment.id ? roster.students : data.students");
