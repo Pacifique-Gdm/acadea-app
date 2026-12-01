@@ -281,7 +281,9 @@ try {
           ok(`Nouveau ${width} : responsable de ${m.names.mbuyi} = le caissier fictif`, mbuyiResponsible === 'Responsable : Personnel de l’école : enfant de Compte fictif cashier, Caissier', mbuyiResponsible);
           ok(`Nouveau ${width} : responsable de ${m.names.kabongo} = sa section`, kabongoResponsible === 'Responsable : Section secondaire - Humanité (automatique, selon la classe)', kabongoResponsible);
           ok(`Nouveau ${width} : bouton grisé et ligne « quoi compléter » visible`, (await page.getByRole('button', { name: 'Confirmer la prise en charge' }).isDisabled()) && await page.getByTestId('support-missing').isVisible());
-          ok(`Nouveau ${width} : la ligne demande de préciser le motif de ${m.names.kabongo}`, space(await page.getByTestId('support-missing').innerText()).includes(`Précisez le motif (${m.names.kabongo})`));
+          // La ligne rouge montre le PREMIER manque : ici les montants (non saisis exprès), avant le motif.
+          // On vérifie donc que la case « Précisez le motif » de Kabongo est demandée dans sa carte.
+          ok(`Nouveau ${width} : la case « Précisez le motif » de ${m.names.kabongo} est demandée`, await page.getByLabel(`Précisez le motif — ${m.names.kabongo}`).isVisible(), space(await page.getByTestId('support-missing').innerText()));
           await page.waitForTimeout(1000);
           const overflowN = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           ok(`Nouveau ${width} : rien ne déborde`, overflowN <= 0, `${overflowN}px`);
