@@ -5,7 +5,6 @@ import { AdminDrawer, Metric, MoneyInput, SectionTitle } from "../../components/
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
 import type { AppUser, CashInflow, Coordination, Expense, Payment, School, Student } from "../../types";
 import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
-import { activityTimestamp } from "../../utils/activityHistory";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { resolveExpenseCashierName, resolvePaymentCashierName } from "../../utils/finance";
 import { MISSING_FINANCIAL_OPERATION_SCHOOL_ERROR, resolveFinancialOperationSchool } from "../../utils/financialOperationSchool";
@@ -14,8 +13,8 @@ import { formatStudentClassName } from "../../utils/studentClasses";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 import { CoordinationStudentRecord } from "./CoordinationStudentRecord";
 import { useCoordinationControlPage } from "./useCoordinationControlPage";
-import { buildCoordinationAmountOptions, loadCoordinationControlHistory, loadCoordinationControlPage, type CoordinationControlCursor, type ControlRow } from "../../services/coordinationControlPagination";
-import { controlHistoryCurrency, defaultControlHistoryDate, matchesControlHistory } from "../../utils/coordinationControlHistory";
+import { buildCoordinationAmountOptions, collectControlHistoryForExport, loadCoordinationControlHistoryPage, loadCoordinationControlPage, type ControlHistoryCursor, type ControlHistoryKind, type ControlHistoryOperation, type CoordinationControlCursor, type ControlRow } from "../../services/coordinationControlPagination";
+import { controlHistoryCurrency, defaultControlHistoryDate, matchesControlHistory, sortControlHistory } from "../../utils/coordinationControlHistory";
 import { formatCurrencyMoney, resolveSchoolCurrency, resolveSchoolYearCurrency } from "../../utils/currency";
 import { formatCount } from "../../utils/numberFormat";
 import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
@@ -29,9 +28,16 @@ import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
-type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
+type HistoryKind = ControlHistoryKind | "payroll";
+type HistoryData = { students: Student[]; payments: Payment[]; expenses: Expense[]; cashInflows: CashInflow[] };
+const emptyHistory: HistoryData = { students: [], payments: [], expenses: [], cashInflows: [] };
 
-export function CoordinationControl({ user, coordination, schools, selectedSchoolId, onSchoolChange, refreshToken, active = true }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; refreshToken: number; active?: boolean }) {
+function appendHistory(current: HistoryData, kind: ControlHistoryKind, operations: ControlHistoryOperation[], students: Student[]): HistoryData {
+  const merge = <T extends { id: string }>(items: T[], added: T[]) => [...items, ...added.filter((item) => !items.some((existing) => existing.id === item.id))];
+  return { ...current, students: merge(current.students, students), [kind]: merge(current[kind] as ControlHistoryOperation[], operations) };
+}
+
+export function CoordinationControl({ user, coordination, schools, selectedSchoolId, onSchoolChange, refreshToken, active = true, historyRefreshToken }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; refreshToken: number; active?: boolean; historyRefreshToken?: number }) {
   const returnCount = useReturnCount(active);
   const [classKey, setClassKey] = useState("");
   const [amountComparator, setAmountComparator] = useState("");
@@ -59,20 +65,41 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     observer.observe(element);
     return () => observer.disconnect();
   }, [loading, selectedStudentId]);
-  const [history, setHistory] = useState<{ students: Student[]; payments: Payment[]; expenses: Expense[]; cashInflows: CashInflow[] }>({ students: [], payments: [], expenses: [], cashInflows: [] });
+  const [history, setHistory] = useState<HistoryData>(emptyHistory);
   const [historyLoading, setHistoryLoading] = useState(false);
+  // Lot lectures 3 : l'historique se lit par pages de 50, période filtrée par la base.
+  const [historyCursor, setHistoryCursor] = useState<ControlHistoryCursor>();
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const historyRequestId = useRef(0);
   const historyScope = schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id).sort().join("|");
   const historyOpen = Boolean(historyKind);
+  // Un paiement ne relit plus l'historique : seule la flèche de l'en-tête le relit.
+  const historyToken = historyRefreshToken ?? refreshToken;
+  const historyRequest = (kind: ControlHistoryKind) => {
+    const scope = historyScope ? historyScope.split("|") : [];
+    return { kind, schoolIds: historySchoolId && scope.includes(historySchoolId) ? [historySchoolId] : scope, isDelegate: user.role === "sub_coordination_admin", startDate: historyStart, endDate: historyEnd };
+  };
   useEffect(() => {
     if (!historyKind || historyKind === "payroll") return;
-    let cancelled = false;
-    setHistory({ students: [], payments: [], expenses: [], cashInflows: [] }); setHistoryLoading(true); setDocumentErrorLoad("");
-    loadCoordinationControlHistory(historyScope ? historyScope.split("|") : [], user.role === "sub_coordination_admin", historyKind)
-      .then((value) => { if (!cancelled) setHistory(value); })
-      .catch(() => { if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle."); })
-      .finally(() => { if (!cancelled) setHistoryLoading(false); });
-    return () => { cancelled = true; };
-  }, [historyKind, historyOpen, historyScope, refreshToken, user.role, documentErrorLoadRetry.token]);
+    const id = ++historyRequestId.current;
+    setHistory(emptyHistory); setHistoryCursor(undefined); setHistoryLoading(true); setDocumentErrorLoad("");
+    loadCoordinationControlHistoryPage(historyRequest(historyKind))
+      .then((page) => { if (historyRequestId.current === id) { setHistory(appendHistory(emptyHistory, historyKind, page.operations, page.students)); setHistoryCursor(page.nextCursor); } })
+      .catch(() => { if (historyRequestId.current === id) setDocumentErrorLoad("Impossible de charger l'historique du contrôle."); })
+      .finally(() => { if (historyRequestId.current === id) setHistoryLoading(false); });
+    return () => { historyRequestId.current = id + 1; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- historyRequest ne dépend que des valeurs listées.
+  }, [historyKind, historyOpen, historyScope, historySchoolId, historyStart, historyEnd, historyToken, user.role, documentErrorLoadRetry.token]);
+  async function loadMoreHistory() {
+    if (!historyKind || historyKind === "payroll" || !historyCursor || historyLoadingMore) return;
+    const id = historyRequestId.current;
+    setHistoryLoadingMore(true); setDocumentError("");
+    try {
+      const page = await loadCoordinationControlHistoryPage(historyRequest(historyKind), historyCursor, new Set(history.students.map((student) => student.id)));
+      if (historyRequestId.current === id) { setHistory((current) => appendHistory(current, historyKind, page.operations, page.students)); setHistoryCursor(page.nextCursor); }
+    } catch { if (historyRequestId.current === id) setDocumentError("Chargement impossible."); }
+    finally { if (historyRequestId.current === id) setHistoryLoadingMore(false); }
+  }
   useEffect(() => { setSelectedStudentId(""); }, [page.filterKey]);
   const schoolsById = useMemo(() => new Map(schools.map((school) => [school.id, school])), [schools]);
   const studentsById = useMemo(() => new Map(history.students.map((student) => [student.id, student])), [history.students]);
@@ -91,9 +118,9 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   const selectedStudent = rows.find((row) => row.student.id === selectedStudentId)?.student;
   const schoolName = (schoolId: string) => schools.find((school) => school.id === schoolId)?.name ?? schoolId;
   const historyFilters = useMemo(() => ({ schoolId: historySchoolId, startDate: historyStart, endDate: historyEnd }), [historySchoolId, historyStart, historyEnd]);
-  const historyPayments = useMemo(() => history.payments.filter((payment) => matchesControlHistory(payment, historyFilters)).sort((first, second) => activityTimestamp(second.createdAt ?? second.paidAt) - activityTimestamp(first.createdAt ?? first.paidAt)), [history.payments, historyFilters]);
-  const historyExpenses = useMemo(() => history.expenses.filter((expense) => matchesControlHistory(expense, historyFilters)).sort((first, second) => activityTimestamp(second.createdAt ?? second.spentAt) - activityTimestamp(first.createdAt ?? first.spentAt)), [history.expenses, historyFilters]);
-  const historyCashInflows = useMemo(() => history.cashInflows.filter((inflow) => matchesControlHistory(inflow, historyFilters)).sort((first, second) => activityTimestamp(second.createdAt ?? second.entryDate) - activityTimestamp(first.createdAt ?? first.entryDate)), [history.cashInflows, historyFilters]);
+  const historyPayments = useMemo(() => sortControlHistory(history.payments.filter((payment) => matchesControlHistory(payment, historyFilters)), (payment) => payment.paidAt), [history.payments, historyFilters]);
+  const historyExpenses = useMemo(() => sortControlHistory(history.expenses.filter((expense) => matchesControlHistory(expense, historyFilters)), (expense) => expense.spentAt), [history.expenses, historyFilters]);
+  const historyCashInflows = useMemo(() => sortControlHistory(history.cashInflows.filter((inflow) => matchesControlHistory(inflow, historyFilters)), (inflow) => inflow.entryDate), [history.cashInflows, historyFilters]);
   const historyMoney = (operation: Payment | Expense | CashInflow) => {
     const currency = controlHistoryCurrency(operation);
     return currency ? formatCurrencyMoney(operation.amount, currency) : "Devise historique inconnue";
@@ -116,13 +143,20 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
 
   async function exportHistory() {
     const contextSchool = schools.find((school) => school.id === (historySchoolId || selectedSchoolId)) ?? schools[0];
-    if (!contextSchool || historyLoading || historyKind === "payroll") return;
+    if (!contextSchool || historyLoading || !historyKind || historyKind === "payroll") return;
     const title = historyKind === "payments" ? "Paiements" : historyKind === "expenses" ? "Dépenses" : "Autres entrées";
-    const reportRows = historyKind === "payments" ? historyPayments.map((payment) => {
-      const student = studentsById.get(payment.studentId);
+    // Toute la période (jusqu'à 500 opérations), pas seulement les pages affichées.
+    const collected = await collectControlHistoryForExport(historyRequest(historyKind));
+    const all = appendHistory(emptyHistory, historyKind, collected.operations, collected.students);
+    const exportStudentsById = new Map(all.students.map((student) => [student.id, student]));
+    const exportPayments = sortControlHistory(all.payments.filter((payment) => matchesControlHistory(payment, historyFilters)), (payment) => payment.paidAt);
+    const exportExpenses = sortControlHistory(all.expenses.filter((expense) => matchesControlHistory(expense, historyFilters)), (expense) => expense.spentAt);
+    const exportCashInflows = sortControlHistory(all.cashInflows.filter((inflow) => matchesControlHistory(inflow, historyFilters)), (inflow) => inflow.entryDate);
+    const reportRows = historyKind === "payments" ? exportPayments.map((payment) => {
+      const student = exportStudentsById.get(payment.studentId);
       return { school: schoolName(payment.schoolId), date: payment.paidAt.slice(0, 10), label: `${student ? `${student.nom} ${student.prenom}` : payment.studentId} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
-    }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: expense.spentAt.slice(0, 10), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
-      : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: inflow.entryDate.slice(0, 10), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
+    }) : historyKind === "expenses" ? exportExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: expense.spentAt.slice(0, 10), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
+      : exportCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: inflow.entryDate.slice(0, 10), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
       await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyStart || "Début"} au ${historyEnd || "Fin"}`, sections: [pdfSection(title, pdfTable([
         { header: "École", render: (row) => escapePdfHtml(row.school) }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => escapePdfHtml(row.label) }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
@@ -234,7 +268,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       </div>
       {historyLoading && <p role="status">Chargement de l’historique…</p>}
       <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} /><ErrorNotice error={documentError} />
-      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = studentsById.get(payment.studentId); return [student ? `${student.nom} ${student.prenom}` : payment.studentId, schoolName(payment.schoolId), historyMoney(payment), payment.paidAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? payment.id}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), inflow.entryDate, cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), expense.spentAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? expense.id}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
+      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = studentsById.get(payment.studentId); return [student ? `${student.nom} ${student.prenom}` : payment.studentId, schoolName(payment.schoolId), historyMoney(payment), payment.paidAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? payment.id}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), inflow.entryDate, cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), expense.spentAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? expense.id}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}
+      {historyKind !== "payroll" && !historyLoading && historyCursor && <button type="button" className="secondary-button mt-3 w-full justify-center" disabled={historyLoadingMore} onClick={() => void loadMoreHistory()}>{historyLoadingMore ? "Chargement…" : "Charger plus"}</button>}</AdminDrawer>}
   </section>;
 }
 

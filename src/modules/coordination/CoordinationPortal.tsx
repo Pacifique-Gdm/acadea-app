@@ -66,6 +66,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   // Un onglet caché garde ses valeurs : il ne se recharge qu’en redevenant visible.
   const studentsToken = useFrozenWhileHidden(tab === "students", refreshToken + dataVersion);
   const controlToken = useFrozenWhileHidden(tab === "control", refreshToken + dataVersion);
+  // Lot lectures 3 : l’Historique du Contrôle ne se relit plus à chaque paiement.
+  const controlHistoryToken = useFrozenWhileHidden(tab === "control", refreshToken);
   const messagesToken = useFrozenWhileHidden(tab === "messages", refreshToken);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlightRef = useRef(false);
@@ -303,7 +305,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={studentsToken} active={tab === "students"}/>
       </KeptTab>}
       {coordination && <KeptTab id="control" active={tab} visited={visitedTabs}>
-        <CoordinationControl user={user} coordination={coordination} schools={controlSchools} selectedSchoolId={controlSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={controlToken} active={tab === "control"}/>
+        <CoordinationControl user={user} coordination={coordination} schools={controlSchools} selectedSchoolId={controlSchoolId} onSchoolChange={setSelectedSchoolId} refreshToken={controlToken} active={tab === "control"} historyRefreshToken={controlHistoryToken}/>
       </KeptTab>}
       <KeptTab id="messages" active={tab} visited={visitedTabs}><CoordinationMessage schools={activeSchools} schoolId={messagesSchoolId} refreshToken={messagesToken}/></KeptTab>
       {tab === "menu" && <PushNotificationSettings user={user} />}
