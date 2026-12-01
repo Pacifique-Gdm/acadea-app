@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.49.0] — 2026-11-30 — Fonctionnalité
+- Cas sociaux : plusieurs élèves, nature par élève (liste de la 1.46.4), responsable obligatoire, « Autre motif » écrit, bouton « Confirmer » grisé avec la ligne « quoi compléter », Bénéficiaires = année active et Historique = toutes les années, chiffres écrits une fois, PDF sans montant coupé
+
 ## [1.48.0] — 2026-11-30 — Fonctionnalité
 - Modèle ECP : répartition sur 3 niveaux (rubrique, sous-rubrique, sous-sous-rubrique), en pourcentage ou montant fixe, avec catégories d'écoles, fusion de lignes et « Tout ce qui reste »
 - Modèle ECP : le 3e niveau suit les paiements, dépenses, salaires, l'ouverture, « Répartir le Reste », les tableaux et le PDF ; anciens modèles à 2 niveaux inchangés

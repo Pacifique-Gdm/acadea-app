@@ -538,3 +538,89 @@ it('ne place aucun motif, observation ou nom du tiers dans la projection financi
  expect(projection).not.toContain('Organisme privé');
  expect(projection).not.toContain('third-party');
 });
+
+// 30/11/2026 (accord de l'utilisateur) : responsable, motif écrit, « Indiquer le responsable ».
+describe("responsable et motif écrit des prises en charge", () => {
+  const responsible = (f: ReturnType<typeof fixture>, overrides: Record<string, unknown>) =>
+    manageSocialSupport({ db: f.db, caller: f.caller, body: { action: "set-social-support-responsible", clientRequestId: "responsible-00001", ...overrides } }) as Promise<{ decision: Record<string, unknown> & { version: number; history: Array<{ action: string }> } }>;
+  function money(f: ReturnType<typeof fixture>, decisionId: string) {
+    const student = f.values.get("students/p") as unknown as Student;
+    const payments = [...f.values].filter(([path]) => path.startsWith("payments/")).map(([, value]) => value) as unknown as Payment[];
+    return {
+      lines: JSON.stringify(f.values.get(`socialSupportDecisions/${decisionId}`)?.lines),
+      projection: JSON.stringify(student.financialSupport),
+      balances: ["f", "g"].map((id) => supportBalance(student, f.values.get(`feeTypes/${id}`) as unknown as FeeType, payments)),
+      payments: JSON.stringify(payments),
+      fees: JSON.stringify([f.values.get("feeTypes/f"), f.values.get("feeTypes/g")]),
+    };
+  }
+
+  it("« Indiquer le responsable » n'écrit que le nom : montants identiques au centime avant/après", async () => {
+    const f = fixture();
+    const { decision } = await save(f, { nature: "percent", lines: [{ feeTypeId: "f", value: 33 }, { feeTypeId: "g", value: 50 }] });
+    // Un paiement arrivé après la décision : un recalcul changerait le plafond ; ici, rien ne doit bouger.
+    f.values.set("payments/later", { id: "later", schoolId: "s", schoolYearId: "y", studentId: "p", feeTypeId: "f", amount: 150.5 });
+    const before = money(f, decision.id);
+    expect(before.balances[0]).toMatchObject({ official: 300, reduction: 99, paid: 150.5, remaining: 50.5 });
+    const { decision: after } = await responsible(f, { decisionId: decision.id, expectedVersion: decision.version, responsibleName: "  Paroisse Saint-Joseph  " });
+    expect(after.responsibleName).toBe("Paroisse Saint-Joseph");
+    expect(after.version).toBe(decision.version + 1);
+    expect(after.history.at(-1)?.action).toBe("responsible");
+    expect(money(f, decision.id)).toEqual(before);
+    expect(f.values.get(`socialSupportDecisions/${decision.id}`)?.nature).toBe("percent");
+  });
+
+  it("une ancienne décision sans responsable ni nature garde ses montants au centime", async () => {
+    const f = fixture();
+    const legacy = { id: "legacy-matata", schoolId: "s", schoolYearId: "y", studentId: "p", status: "active", version: 3, reason: "social", history: [],
+      lines: { f: { feeName: "Minerval", officialMinor: 30000, value: 100, reductionMinor: 12345, commitmentMinor: 0 } } };
+    f.values.set(`socialSupportDecisions/${legacy.id}`, legacy);
+    f.values.set("students/p", { ...f.values.get("students/p"), financialSupport: { [legacy.id]: { id: legacy.id, schoolYearId: "y", lines: legacy.lines } } });
+    const before = money(f, legacy.id);
+    expect(before.balances[0]).toMatchObject({ reduction: 123.45, remaining: 176.55 });
+    await responsible(f, { decisionId: legacy.id, expectedVersion: 3, responsibleName: "ONG Espoir" });
+    expect(money(f, legacy.id)).toEqual(before);
+    const stored = f.values.get(`socialSupportDecisions/${legacy.id}`)!;
+    expect(stored).toMatchObject({ responsibleName: "ONG Espoir", version: 4, reason: "social" });
+    expect(stored.nature).toBeUndefined();
+  });
+
+  it("refuse sans rien écrire : nom vide, version dépassée, Caissier, décision d'une autre école ; rejoue sans doublon", async () => {
+    const f = fixture();
+    const { decision } = await save(f);
+    const snapshot = () => JSON.stringify([...f.values]);
+    const start = snapshot();
+    await expect(responsible(f, { decisionId: decision.id, expectedVersion: decision.version, responsibleName: "   " })).rejects.toThrow("Indiquez le responsable");
+    await expect(responsible(f, { decisionId: decision.id, expectedVersion: decision.version, responsibleName: "x".repeat(161) })).rejects.toThrow("Indiquez le responsable");
+    await expect(responsible(f, { decisionId: decision.id, expectedVersion: decision.version + 5, responsibleName: "Paroisse" })).rejects.toThrow("La décision a changé");
+    await expect(manageSocialSupport({ db: f.db, caller: { uid: "c", schoolId: "s", role: "cashier" }, body: { action: "set-social-support-responsible", clientRequestId: "responsible-00002", decisionId: decision.id, expectedVersion: decision.version, responsibleName: "Paroisse" } })).rejects.toThrow("Seul l'Administrateur");
+    f.values.set("socialSupportDecisions/foreign", { schoolId: "other", version: 1, lines: {} });
+    const withForeign = snapshot();
+    await expect(responsible(f, { decisionId: "foreign", expectedVersion: 1, responsibleName: "Paroisse" })).rejects.toThrow("Décision inaccessible");
+    expect(snapshot()).toBe(withForeign);
+    f.values.delete("socialSupportDecisions/foreign");
+    expect(snapshot()).toBe(start);
+    const first = await responsible(f, { decisionId: decision.id, expectedVersion: decision.version, responsibleName: "Paroisse" });
+    const replay = await responsible(f, { decisionId: decision.id, expectedVersion: decision.version, responsibleName: "Paroisse" });
+    expect(replay.decision.version).toBe(first.decision.version);
+    expect(f.values.get(`socialSupportDecisions/${decision.id}`)?.version).toBe(decision.version + 1);
+  });
+
+  it("enregistre le responsable et le motif écrit ; « Autre motif » sans texte est refusé sans écriture", async () => {
+    const f = fixture();
+    await expect(save(f, { reason: "other", responsibleName: "Paroisse" })).rejects.toThrow("Précisez le motif");
+    await expect(save(f, { reason: "other", otherReasonText: "   ", responsibleName: "Paroisse" })).rejects.toThrow("Précisez le motif");
+    expect(f.values.get("students/p")?.financialSupport).toBeUndefined();
+    const { decision } = await save(f, { reason: "other", otherReasonText: " Enfant orphelin ", responsibleName: " Paroisse " });
+    expect(decision).toMatchObject({ reason: "other", otherReasonText: "Enfant orphelin", responsibleName: "Paroisse" });
+    const social = await save(fixture(), { responsibleName: "Tante" });
+    expect((social.decision as unknown as { otherReasonText?: string }).otherReasonText).toBeUndefined();
+  });
+
+  it("une modification sans responsable garde celui déjà enregistré", async () => {
+    const f = fixture();
+    const { decision } = await save(f, { responsibleName: "Paroisse" });
+    const { decision: updated } = await save(f, { clientRequestId: "request-0000002", decisionId: decision.id, expectedVersion: decision.version, confirmation: "JE CONFIRME LA MODIFICATION", lines: [{ feeTypeId: "f", value: 90 }] });
+    expect((updated as unknown as { responsibleName?: string }).responsibleName).toBe("Paroisse");
+  });
+});

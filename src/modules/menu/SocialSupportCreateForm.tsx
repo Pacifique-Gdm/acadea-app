@@ -1,0 +1,346 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { FeeType, Payment, Student } from "../../types";
+import { MoneyInput } from "../../components/ui";
+import { SupportStudentPicker } from "./SupportStudentPicker";
+import { getApplicableFeeTypes } from "../../utils/stats";
+import {
+  supportAmount,
+  supportBalance,
+  supportReductionCeiling,
+  supportCeilingMessage,
+} from "../../../api/_lib/socialSupportMath.js";
+import { toMoneyMinor, fromMoneyMinor } from "../../utils/money";
+import { formatCurrencyMoney } from "../../utils/currency";
+import { userFacingError } from "../../utils/userFacingError";
+import { personnelRoleLabels } from "../../services/personnel";
+import { supportNatures, supportReasons } from "./socialSupportRows";
+
+type Person = { id: string; name: string; role?: string; kind?: "service"; jobTitle?: string };
+type Nature = "full" | "percent" | "fixed";
+
+const pupilName = (s: Student) => [s.nom, s.postnom, s.prenom].filter(Boolean).join(" ");
+
+/** Champ d'une ligne qui grandit : le texte passe à la ligne, rien n'est caché (320 px compris). */
+/** Hauteur du champ = son texte ; rien n'est fixé tant que le champ est caché (hauteur mesurée 0). */
+function fitWrapText(el: HTMLTextAreaElement) {
+  el.style.height = "auto";
+  if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight + 2}px`;
+}
+
+function WrapText({ value, onChange, className, disabled, placeholder }: { value: string; onChange: (value: string) => void; className: string; disabled: boolean; placeholder?: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) fitWrapText(ref.current);
+  }, [value]);
+  // L'onglet « Nouveau » est construit caché (le tiroir s'ouvre sur « Bénéficiaires ») : la hauteur mesurée
+  // y vaut 0. On la recalcule dès que le champ devient visible ou change de largeur (essai du 01/12).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitWrapText(el);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return <textarea ref={ref} rows={1} className={`${className} resize-none overflow-hidden break-words`} maxLength={160} value={value} disabled={disabled} placeholder={placeholder}
+    onChange={(event) => onChange(event.target.value.replace(/[\r\n]+/g, " "))} />;
+}
+
+/**
+ * Onglet « Nouveau » (30/11/2026) : plusieurs élèves en liste, nature par élève, responsable
+ * (le même pour tous par défaut, modifiable par élève), « Autre motif » écrit.
+ * Nature : liste déroulante de la 1.46.4 pour chaque élève (« Réduction en montant fixe » par défaut).
+ * Bouton grisé tant qu'il manque quelque chose ; la ligne rouge dessous dit quoi compléter ;
+ * il s'active tout seul dès que tout est rempli (changement du 30/11, même règle que le Modèle ECP).
+ * Chaque élève reste une décision séparée, contrôlée par le serveur (montants, plafond, année).
+ */
+export function SocialSupportCreateForm({
+  students,
+  feeTypes,
+  payments,
+  currency,
+  yearId,
+  yearName,
+  yearValid,
+  contextReady,
+  busy,
+  personnel,
+  onConfirm,
+}: {
+  students: Student[];
+  feeTypes: FeeType[];
+  payments: Payment[];
+  currency: "USD" | "CDF";
+  yearId?: string;
+  yearName?: string;
+  yearValid: boolean;
+  contextReady: boolean;
+  busy: boolean;
+  personnel: Person[];
+  onConfirm: (requests: Array<Record<string, unknown> & { studentId: string }>) => Promise<boolean>;
+}) {
+  const money = (value: number) => formatCurrencyMoney(value, currency);
+  const [query, setQuery] = useState("");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [checkedFees, setCheckedFees] = useState<string[]>([]);
+  const [natureById, setNatureById] = useState<Record<string, Nature>>({});
+  const [valuesById, setValuesById] = useState<Record<string, Record<string, string>>>({});
+  const [reason, setReason] = useState("");
+  const [otherReasonText, setOtherReasonText] = useState("");
+  const [personnelId, setPersonnelId] = useState("");
+  const [observation, setObservation] = useState("");
+  const [sameResponsible, setSameResponsible] = useState(true);
+  const [responsible, setResponsible] = useState("");
+  const [responsibleById, setResponsibleById] = useState<Record<string, string>>({});
+  const [attempted, setAttempted] = useState(false);
+
+  const selected = selectedIds.map((id) => students.find((s) => s.id === id)).filter((s): s is Student => !!s);
+  const applicableById: Record<string, FeeType[]> = Object.fromEntries(selected.map((pupil) => [pupil.id, getApplicableFeeTypes(pupil, feeTypes)]));
+  // Frais proposés : ceux des élèves choisis, reconnus par leur nom (comme la création groupée d'avant).
+  const feeChoices = (() => {
+    const byName = new Map<string, number[]>();
+    for (const pupil of selected) for (const fee of applicableById[pupil.id] ?? []) {
+      byName.set(fee.name, [...(byName.get(fee.name) ?? []), fee.amount]);
+    }
+    return [...byName.entries()].map(([name, amounts]) => ({ name, amounts: [...new Set(amounts)] }));
+  })();
+  const checked = checkedFees.filter((name) => feeChoices.some((choice) => choice.name === name));
+
+  const plans = selected.map((pupil) => {
+    const nature: Nature = natureById[pupil.id] ?? "fixed";
+    const values = valuesById[pupil.id] ?? {};
+    const lines = checked.map((name) => {
+      const matches = (applicableById[pupil.id] ?? []).filter((fee) => fee.name === name);
+      if (matches.length !== 1) return { name, fee: undefined, error: `Frais ${name} absent ou ambigu pour cet élève.`, amount: 0, paid: 0, remaining: 0, ceiling: 0, raw: "" };
+      const fee = matches[0];
+      const balance = supportBalance(pupil, fee, payments);
+      const ceiling = supportReductionCeiling(balance);
+      const raw = values[name] ?? "";
+      try {
+        if (!nature) throw new Error("");
+        if (nature !== "full" && (!raw.trim() || !/^\d+(?:\.\d{1,2})?$/.test(raw))) throw new Error("Saisir un nombre valide.");
+        const basis = toMoneyMinor(Math.max(0, balance.net - balance.commitment));
+        const amountMinor = supportAmount(nature, Number(raw), basis);
+        if (amountMinor > ceiling) throw new Error(supportCeilingMessage(ceiling, currency));
+        const amount = fromMoneyMinor(amountMinor);
+        return { name, fee, error: "", amount, paid: balance.paid, remaining: Math.max(0, balance.net - amount - balance.paid), ceiling, raw };
+      } catch (cause) {
+        return { name, fee, error: nature ? userFacingError(cause, "Valeur invalide.") : "", amount: 0, paid: balance.paid, remaining: balance.remaining, ceiling, raw };
+      }
+    });
+    return { pupil, nature, lines };
+  });
+  const responsibleOf = (id: string) => (sameResponsible ? responsible : responsibleById[id] ?? "").trim();
+
+  function missingItem() {
+    if (!contextReady) return "Chargement en cours, patientez.";
+    if (!yearValid) return "Année clôturée ou sans date de clôture : confirmation impossible.";
+    if (!selected.length) return "Choisissez au moins un élève.";
+    if (!checked.length) return "Cochez au moins un frais.";
+    const empty = plans.filter((plan) => plan.nature !== "full" && plan.lines.some((line) => line.fee && !line.raw.trim()));
+    if (empty.length) {
+      const what = empty.every((plan) => plan.nature === "percent") ? "le pourcentage" : empty.every((plan) => plan.nature === "fixed") ? "le montant" : "le montant ou le pourcentage";
+      return `Saisissez ${what} (${empty.length} élève${empty.length > 1 ? "s" : ""}).`;
+    }
+    if (plans.some((plan) => plan.lines.some((line) => line.error))) return "Corrigez les montants en rouge.";
+    if (!reason) return "Choisissez le motif.";
+    if (reason === "other" && !otherReasonText.trim()) return "Précisez le motif.";
+    if (reason === "personnel" && !personnelId) return "Choisissez le personnel concerné.";
+    if (selected.some((pupil) => !responsibleOf(pupil.id))) return "Indiquez le responsable.";
+    if (otherReasonText.trim().length > 160 || selected.some((pupil) => responsibleOf(pupil.id).length > 160)) return "160 caractères au plus pour le motif et le responsable.";
+    return "";
+  }
+
+  async function confirm() {
+    if (busy) return;
+    setAttempted(true);
+    if (missingItem()) return;
+    const requests = plans.map((plan) => ({
+      action: "save-social-support",
+      studentId: plan.pupil.id,
+      schoolYearId: yearId,
+      nature: plan.nature,
+      reason,
+      personnelId,
+      observation,
+      ...(reason === "other" ? { otherReasonText: otherReasonText.trim() } : {}),
+      responsibleName: responsibleOf(plan.pupil.id),
+      lines: plan.lines.map((line) => ({ feeTypeId: line.fee!.id, value: Number(line.raw) })),
+    }));
+    await onConfirm(requests);
+  }
+
+  function reset() {
+    setQuery(""); setSelectedIds([]); setCheckedFees([]); setNatureById({}); setValuesById({});
+    setReason(""); setOtherReasonText(""); setPersonnelId(""); setObservation("");
+    setSameResponsible(true); setResponsible(""); setResponsibleById({}); setAttempted(false);
+  }
+
+  // Toujours calculé : la ligne est visible sans cliquer, et le bouton reste grisé tant qu'elle existe.
+  const missing = missingItem();
+  const bad = (flag: boolean) => (attempted && flag ? " !border-2 !border-red-700" : "");
+  const totals = plans.reduce((sum, plan) => ({
+    amount: sum.amount + plan.lines.reduce((s, l) => s + toMoneyMinor(l.amount), 0),
+    paid: sum.paid + plan.lines.reduce((s, l) => s + toMoneyMinor(l.paid), 0),
+    remaining: sum.remaining + plan.lines.reduce((s, l) => s + toMoneyMinor(l.remaining), 0),
+  }), { amount: 0, paid: 0, remaining: 0 });
+
+  return (
+    <div className="grid min-w-0 gap-4">
+      <section className="grid min-w-0 gap-2">
+        <h3 className="font-bold">1. Élèves bénéficiaires</h3>
+        <SupportStudentPicker students={students} selectedIds={selectedIds} query={query} onQuery={setQuery}
+          loading={!contextReady} disabled={busy} onChange={setSelectedIds} />
+      </section>
+      {selected.length > 0 && (
+        <section className="grid min-w-0 gap-2">
+          <h3 className="font-bold">2. Frais concernés</h3>
+          {feeChoices.map((choice) => (
+            <label key={choice.name} className="flex min-w-0 items-start gap-2">
+              <input type="checkbox" className="mt-1" checked={checked.includes(choice.name)} disabled={busy}
+                onChange={(event) => setCheckedFees((old) => event.target.checked ? [...old, choice.name] : old.filter((name) => name !== choice.name))} />
+              <span className="min-w-0 break-words">
+                <b>{choice.name}</b>{" "}
+                <span className="text-xs text-slate-500">· officiel {choice.amounts.length === 1 ? money(choice.amounts[0]) : "selon la classe"}</span>
+              </span>
+            </label>
+          ))}
+          {!feeChoices.length && <p>Aucun frais applicable.</p>}
+        </section>
+      )}
+      {selected.length > 0 && (
+        <section className="grid min-w-0 gap-2">
+          <h3 className="font-bold">3. Nature de l’avantage, pour chaque élève</h3>
+          {plans.map((plan) => {
+            const name = pupilName(plan.pupil);
+            return (
+              <div key={plan.pupil.id} className="grid min-w-0 gap-2 rounded border border-l-4 border-l-teal-600 p-3" data-testid="support-pupil-nature">
+                <p className="min-w-0 break-words font-bold text-ink">{name}</p>
+                <select aria-label={`Nature de l’avantage — ${name}`} className="input" value={plan.nature} disabled={busy}
+                  onChange={(event) => { const id = event.target.value as Nature; setNatureById((old) => ({ ...old, [plan.pupil.id]: id })); setValuesById((old) => ({ ...old, [plan.pupil.id]: {} })); }}>
+                  {(["fixed", "percent", "full"] as const).map((id) => <option key={id} value={id}>{supportNatures[id]}</option>)}
+                </select>
+                {plan.lines.map((line) => (
+                  <div key={line.name} className="grid min-w-0 gap-1">
+                    {plan.nature && plan.nature !== "full" && line.fee && (
+                      <label className="grid min-w-0 gap-1 text-sm">
+                        <span className="break-words">{line.name} — {plan.nature === "percent" ? "Pourcentage entier" : "Montant"}</span>
+                        {plan.nature === "percent" ? (
+                          <span className="flex items-center gap-2">
+                            <input className={`input text-right${bad(!!line.error)}`} inputMode="numeric" aria-label={`${name} — ${line.name} — Pourcentage`} value={line.raw} disabled={busy}
+                              onChange={(event) => { if (/^\d{0,3}$/.test(event.target.value) && Number(event.target.value) <= 100) setValuesById((old) => ({ ...old, [plan.pupil.id]: { ...old[plan.pupil.id], [line.name]: event.target.value } })); }} />
+                            <span className="text-xs text-slate-600">%</span>
+                          </span>
+                        ) : (
+                          <MoneyInput className={`input text-right${bad(!!line.error)}`} ariaLabel={`${name} — ${line.name} — Montant`} value={line.raw} disabled={busy}
+                            onChange={(value) => { const normalized = value.replace(",", "."); if (!normalized || /^\d*(?:\.\d{0,2})?$/.test(normalized)) setValuesById((old) => ({ ...old, [plan.pupil.id]: { ...old[plan.pupil.id], [line.name]: normalized } })); }} />
+                        )}
+                      </label>
+                    )}
+                    {line.fee && <p className="break-words text-xs text-slate-600">{line.name} — Montant maximal de réduction : {money(fromMoneyMinor(line.ceiling))}{line.paid > 0 ? ` (${money(line.paid)} déjà payés)` : ""}</p>}
+                    {line.error && (plan.nature !== "full" ? line.raw.trim() || attempted : true) && <p role="alert" className="break-words text-sm text-red-700">{line.error}</p>}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </section>
+      )}
+      <section className="grid min-w-0 gap-2">
+        <h3 className="font-bold">4. Motif et décision administrative</h3>
+        <label className="grid gap-1 text-sm">
+          <span>Motif de l’avantage *</span>
+          <select className={`input${bad(!reason)}`} value={reason} disabled={busy} onChange={(event) => { setReason(event.target.value); setPersonnelId(""); }}>
+            <option value="">Sélectionner un motif</option>
+            {Object.entries(supportReasons).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        {reason === "other" && (
+          <label className="grid gap-1 text-sm">
+            <span>Précisez le motif *</span>
+            <WrapText className={`input${bad(!otherReasonText.trim())}`} value={otherReasonText} disabled={busy}
+              placeholder="Ex. : enfant orphelin" onChange={setOtherReasonText} />
+          </label>
+        )}
+        {reason === "personnel" && (
+          <label className="grid gap-1 text-sm">
+            <span>Personnel concerné *</span>
+            <select className={`input${bad(!personnelId)}`} value={personnelId} disabled={busy} onChange={(event) => setPersonnelId(event.target.value)}>
+              <option value="">Sélectionner un personnel</option>
+              {personnel.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} — {p.kind === "service" ? p.jobTitle : (personnelRoleLabels[p.role as keyof typeof personnelRoleLabels] ?? p.role)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="grid gap-1 text-sm">
+          <span>Responsable (personne ou organisme qui prend l’enfant en charge) *</span>
+          <WrapText className={`input${bad(sameResponsible && !responsible.trim())}`} value={responsible} disabled={busy || !sameResponsible}
+            onChange={setResponsible} />
+        </label>
+        {selected.length > 1 && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={sameResponsible} disabled={busy}
+              onChange={(event) => {
+                const same = event.target.checked;
+                setSameResponsible(same);
+                if (!same) setResponsibleById((old) => Object.fromEntries(selected.map((pupil) => [pupil.id, old[pupil.id] ?? responsible])));
+              }} />
+            <span>Le même responsable pour les {selected.length} élèves</span>
+          </label>
+        )}
+        {selected.length > 1 && !sameResponsible && selected.map((pupil) => (
+          <label key={pupil.id} className="grid gap-1 text-sm">
+            <span className="break-words">{pupilName(pupil)} — responsable *</span>
+            <WrapText className={`input${bad(!(responsibleById[pupil.id] ?? "").trim())}`} value={responsibleById[pupil.id] ?? ""} disabled={busy}
+              onChange={(value) => setResponsibleById((old) => ({ ...old, [pupil.id]: value }))} />
+          </label>
+        ))}
+        <label className="grid gap-1 text-sm">
+          <span>Observation administrative</span>
+          <textarea className="input" maxLength={2000} value={observation} disabled={busy} onChange={(event) => setObservation(event.target.value)} />
+        </label>
+      </section>
+      <section className="grid min-w-0 gap-2">
+        <h3 className="font-bold">5. Validité et récapitulatif</h3>
+        <p>Année scolaire : {yearName ?? "Aucune année active"}</p>
+        <p>Valable jusqu’au : Clôture de l'année active</p>
+        {plans.length > 0 && checked.length > 0 && (
+          <div className="grid min-w-0 rounded border text-sm" data-testid="support-recap">
+            {plans.map((plan) => (
+              <div key={plan.pupil.id} className="grid min-w-0 grid-cols-2 gap-x-2 border-b px-3 py-2 sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
+                <span className="col-span-2 break-words font-bold sm:col-span-1">{pupilName(plan.pupil)}</span>
+                <span className="min-w-0"><span className="block text-xs text-slate-500">Réduction</span>{money(fromMoneyMinor(plan.lines.reduce((s, l) => s + toMoneyMinor(l.amount), 0)))}</span>
+                <span className="min-w-0"><span className="block text-xs text-slate-500">Encaissé</span>{money(fromMoneyMinor(plan.lines.reduce((s, l) => s + toMoneyMinor(l.paid), 0)))}</span>
+                <span className="min-w-0"><span className="block text-xs text-slate-500">Reste à payer</span>{money(fromMoneyMinor(plan.lines.reduce((s, l) => s + toMoneyMinor(l.remaining), 0)))}</span>
+              </div>
+            ))}
+            {plans.length > 1 && (
+              <div className="grid min-w-0 grid-cols-2 gap-x-2 bg-slate-50 px-3 py-2 font-bold sm:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]">
+                <span className="col-span-2 sm:col-span-1">Total ({plans.length} élèves)</span>
+                <span className="min-w-0"><span className="block text-xs font-normal text-slate-500">Réduction</span>{money(fromMoneyMinor(totals.amount))}</span>
+                <span className="min-w-0"><span className="block text-xs font-normal text-slate-500">Encaissé</span>{money(fromMoneyMinor(totals.paid))}</span>
+                <span className="min-w-0"><span className="block text-xs font-normal text-slate-500">Reste à payer</span>{money(fromMoneyMinor(totals.remaining))}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+      <div className="grid gap-1">
+        <button type="button" className="primary-button w-full" aria-busy={busy} disabled={busy || !!missing} onClick={() => void confirm()}>
+          {busy ? "Enregistrement…" : "Confirmer la prise en charge"}
+        </button>
+        {missing && <p role="status" aria-live="polite" data-testid="support-missing" className="break-words text-sm font-semibold text-red-700">{missing}</p>}
+      </div>
+      <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
+        Réinitialiser le formulaire
+      </button>
+    </div>
+  );
+}

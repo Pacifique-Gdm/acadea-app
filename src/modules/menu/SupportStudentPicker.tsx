@@ -19,14 +19,22 @@ export function SupportStudentPicker({ students, selectedIds, onChange, query, o
         if (event.key === "Escape") onQuery("");
       }} />
     <p role="status">{selectedIds.length} élève(s) sélectionné(s)</p>
-    <div className="flex flex-wrap gap-2">
+    {/* 30/11/2026 : tous les élèves choisis en liste, chacun avec sa croix pour le retirer. */}
+    {selectedIds.length > 0 && <ul aria-label="Élèves sélectionnés" className="grid min-w-0 rounded border">
       {selectedIds.map((id) => {
         const student = students.find((item) => item.id === id);
-        return <button type="button" key={id} disabled={disabled} className="rounded border px-2 py-1 text-sm" onClick={() => onChange(selectedIds.filter((item) => item !== id))}>
-          {student ? `${student.nom} ${student.prenom} — ${student.className}` : "Élève indisponible"} ×
-        </button>;
+        const name = student ? [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ") : "Élève indisponible";
+        return <li key={id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center gap-2 border-b px-3 py-2 last:border-b-0">
+          <span className="min-w-0 break-words">
+            <b className="text-ink">{name}</b>
+            {student && <span className="block text-xs text-slate-500">{student.className} · {student.matricule}</span>}
+          </span>
+          <button type="button" disabled={disabled} aria-label={`Retirer ${name}`} title="Retirer"
+            className="flex h-8 w-8 items-center justify-center rounded border border-red-200 bg-red-50 font-bold text-red-700"
+            onClick={() => onChange(selectedIds.filter((item) => item !== id))}>✕</button>
+        </li>;
       })}
-    </div>
+    </ul>}
     <div id="support-student-results" role="listbox" aria-label="Résultats élèves" aria-multiselectable="true" ref={resultsRef} className="max-h-64 overflow-y-auto">
       {pending ? <p role="status">Recherche…</p> : query.trim() && !results.length ? <p>Aucun élève trouvé.</p> : !pending && results.map((student) => <button
         type="button" role="option" aria-selected={selectedIds.includes(student.id)} key={student.id} disabled={disabled}
