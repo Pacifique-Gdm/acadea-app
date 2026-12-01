@@ -20,11 +20,17 @@ describe("Cas sociaux : année active par défaut", () => {
     expect(supportDecisionMatchesYear({ schoolId: "a", schoolYearId: "a-2025" }, "a-2025", schools)).toBe(true);
     expect(supportDecisionMatchesYear({ schoolId: "a", schoolYearId: "a-2026" }, "a-2025", schools)).toBe(false);
   });
-  it("le tiroir s'ouvre sur l'année active, garde « Toutes les années » et ne répète pas l'année active", () => {
-    expect(drawer).toContain("useState(SUPPORT_ACTIVE_YEAR)");
-    const list = drawer.slice(drawer.indexOf('aria-label="Année scolaire"'), drawer.indexOf('aria-label="Classe"'));
-    expect(list.indexOf("SUPPORT_ACTIVE_YEAR")).toBeLessThan(list.indexOf("Toutes les années"));
-    expect(list).toContain("y.id !== activeYearOf(y.schoolId)");
+  // 30/11/2026 (accord de l'utilisateur) : « Bénéficiaires » = toujours l'année active, sans choix ;
+  // « Historique » = toutes les années par défaut, avec le filtre « Année scolaire » à cet endroit seulement.
+  it("Bénéficiaires reste sur l'année active ; le choix d'année n'existe que dans Historique, « Toutes les années » par défaut", () => {
+    expect(drawer).toContain('supportDecisionMatchesYear(d, tab === "Historique" ? filterYear : SUPPORT_ACTIVE_YEAR, scopedSchools)');
+    expect(drawer).toContain('[filterYear, setFilterYear] = useState("")');
+    expect(drawer).toContain('{tab === "Historique" && <option value="year">Année scolaire</option>}');
+    const start = drawer.indexOf('aria-label="Année scolaire"');
+    expect(drawer.slice(start - 120, start)).toContain('{tab === "Historique" && <select');
+    const list = drawer.slice(start, drawer.indexOf('aria-label="Classe"'));
+    expect(list).toContain('<option value="">Toutes les années</option>');
+    expect(list).not.toContain("SUPPORT_ACTIVE_YEAR");
   });
 });
 

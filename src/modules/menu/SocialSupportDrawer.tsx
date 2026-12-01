@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { SupportStudentPicker } from "./SupportStudentPicker";
+import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
+import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleName } from "./socialSupportRows";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -43,18 +44,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const supportReasons: Record<string, string> = {
-  social: "Cas social",
-  scholarship: "Bourse scolaire",
-  direction: "Décision de la direction",
-  personnel: "Personnel de l’école",
-  other: "Autre motif",
-};
-const natures: Record<string, string> = {
-  fixed: "Réduction en montant fixe",
-  percent: "Réduction en pourcentage",
-  full: "Exonération totale",
-};
+// 30/11/2026 : mêmes mots que la liste déroulante de la 1.46.4 (« Réduction en montant fixe », « Réduction en pourcentage », « Exonération totale »).
+const natures: Record<string, string> = supportNatures;
 export function SocialSupportDrawer({
   user,
   school,
@@ -92,24 +83,26 @@ export function SocialSupportDrawer({
     [busy, setBusy] = useState(false);
   const [accounts, setAccounts] = useState<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>>([]),
     [staff, setStaff] = useState<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>>([]);
-  const [studentId, setStudentId] = useState(editingDecision?.studentId ?? ""),
-    [studentQuery, setStudentQuery] = useState(""),
+  const [studentId] = useState(editingDecision?.studentId ?? ""),
     [nature, setNature] = useState(editingDecision?.nature ?? "fixed"),
     [reason, setReason] = useState(editingDecision?.reason ?? ""),
     [personnelId, setPersonnelId] = useState(editingDecision?.personnelId ?? ""),
     [observation, setObservation] = useState(editingDecision?.observation ?? ""),
+    [otherReasonText, setOtherReasonText] = useState(editingDecision?.otherReasonText ?? ""),
+    [responsibleName, setResponsibleName] = useState(editingDecision?.responsibleName ?? ""),
     [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(editingDecision?.lines ?? {}).map(([id, line]) => [id, String(line.value)]))),
     [editing, setEditing] = useState<SupportDecision | null>(editingDecision ?? null);
   const [editTarget, setEditTarget] = useState<SupportDecision | null>(null);
   const [editDirty, setEditDirty] = useState(false);
-  const initialEditFingerprint = useRef(JSON.stringify([nature, reason, personnelId, observation, values]));
+  const initialEditFingerprint = useRef(JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText, responsibleName]));
   useLayoutEffect(() => {
-    onDirtyChange?.(busy || initialEditFingerprint.current !== JSON.stringify([nature, reason, personnelId, observation, values]));
-  }, [busy, nature, reason, personnelId, observation, values, onDirtyChange]);
+    onDirtyChange?.(busy || initialEditFingerprint.current !== JSON.stringify([nature, reason, personnelId, observation, values, otherReasonText, responsibleName]));
+  }, [busy, nature, reason, personnelId, observation, values, otherReasonText, responsibleName, onDirtyChange]);
   const [search, setSearch] = useState(""),
     [filterSchool, setFilterSchool] = useState(""),
-    // Année active choisie par défaut ; « Toutes les années » reste possible pour l'historique.
-    [filterYear, setFilterYear] = useState(SUPPORT_ACTIVE_YEAR),
+    // 30/11/2026 : « Bénéficiaires » = toujours l'année active ; « Historique » = toutes les années
+    // par défaut, avec le filtre « Année scolaire » à cet endroit seulement.
+    [filterYear, setFilterYear] = useState(""),
     [filterClass, setFilterClass] = useState(""),
     [filterFee, setFilterFee] = useState(""),
     [filterReason, setFilterReason] = useState(""),
@@ -119,10 +112,13 @@ export function SocialSupportDrawer({
   const request = useRef({ fingerprint: "", id: "" });
   const [editConfirmation, setEditConfirmation] = useState("");
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
-  const [filterCriterion, setFilterCriterion] = useState("year");
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(editingDecision ? [editingDecision.studentId] : []);
+  const [filterCriterion, setFilterCriterion] = useState("class");
   const batchRequests = useRef(new Map<string, string>());
   const savingRef = useRef(false);
+  const [createFormKey, setCreateFormKey] = useState(0);
+  const [responsibleTarget, setResponsibleTarget] = useState<SupportDecision | null>(null);
+  const [responsibleDraft, setResponsibleDraft] = useState("");
+  const responsibleRequest = useRef({ fingerprint: "", id: "" });
   useEffect(() => {
     if (readOnly) return;
     void reconcileSupport().catch((e) =>
@@ -267,6 +263,7 @@ export function SocialSupportDrawer({
     preview.every((p) => !p.error) &&
     yearValid &&
     (reason !== "personnel" || personnelId) &&
+    (reason !== "other" || otherReasonText.trim()) &&
     !busy;
   const status = (d: SupportDecision) =>
     d.status === "cancelled"
@@ -282,7 +279,8 @@ export function SocialSupportDrawer({
       d.studentName,
       d.matricule,
       d.className,
-      supportReasons[d.reason],
+      supportReasonLabel(d),
+      supportResponsibleName(d),
       ...Object.keys(d.lines).map(
         (id) => data.feeTypes.find((f) => f.id === id)?.name ?? id,
       ),
@@ -292,7 +290,7 @@ export function SocialSupportDrawer({
     return (
       scopeIds.includes(d.schoolId) &&
       (!filterSchool || d.schoolId === filterSchool) &&
-      supportDecisionMatchesYear(d, filterYear, scopedSchools) &&
+      supportDecisionMatchesYear(d, tab === "Historique" ? filterYear : SUPPORT_ACTIVE_YEAR, scopedSchools) &&
       (!filterClass || d.className === filterClass) &&
       (!filterFee || d.lines[filterFee]) &&
       (!filterReason || d.reason === filterReason) &&
@@ -300,28 +298,7 @@ export function SocialSupportDrawer({
       text.includes(search.toLocaleLowerCase("fr"))
     );
   });
-  function decisionFinances(d: SupportDecision) {
-    const pupil = data.students.find(
-      (s) => s.id === d.studentId && s.schoolId === d.schoolId,
-    );
-    if (!pupil) return "Données financières indisponibles";
-    return Object.entries(d.lines)
-      .map(([id, line]) => {
-        const fee = data.feeTypes.find(
-          (f) => f.id === id && f.schoolId === d.schoolId,
-        ) ?? {
-          id,
-          schoolId: d.schoolId,
-          schoolYearId: d.schoolYearId,
-          name: line.feeName,
-          amount: line.officialMinor / 100,
-        };
-        const b = supportBalance(pupil, fee, data.payments);
-        const fmt = (n: number) => formatCurrencyMoney(n, d.currency);
-        return `${line.feeName ?? "Frais historique"} : officiel ${fmt(b.official)} ; réductions ${fmt(b.reduction)} ; encaissé ${fmt(b.paid)} ; solde ${fmt(b.remaining)}`;
-      })
-      .join(" | ");
-  }
+  const feeRowsOf = (d: SupportDecision) => supportFeeRows(d, data);
   const history = filtered
     .flatMap((d) => d.history.map((event) => ({ decision: d, event })))
     .filter((row) => !filterAction || row.event.action === filterAction)
@@ -329,58 +306,18 @@ export function SocialSupportDrawer({
   function reset() {
     setConfirmEditOpen(false);
     setEditConfirmation("");
-    setSelectedStudentIds([]);
     setEditing(null);
-    setStudentId("");
     setValues({});
     setReason("");
     setPersonnelId("");
     setObservation("");
+    setOtherReasonText("");
+    setResponsibleName("");
     setNature("fixed");
   }
   async function mutate(input: Record<string, unknown>) {
     if (readOnly || busy || savingRef.current) return;
     savingRef.current = true;
-    if (!editing && selectedStudentIds.length > 1) {
-      setBusy(true);
-      setError("");
-      setSuccess("");
-      const failures: string[] = [];
-      const failedIds: string[] = [];
-      let completed = 0;
-      for (const id of [...new Set(selectedStudentIds)]) {
-        const pupil = students.find((item) => item.id === id);
-        try {
-          if (!pupil) throw new Error("Élève indisponible dans le périmètre autorisé.");
-          const applicable = getApplicableFeeTypes(pupil, data.feeTypes.filter((fee) => fee.schoolId === school.id && fee.schoolYearId === year?.id));
-          const lines = preview.map(({ fee }) => {
-            const matches = applicable.filter((candidate) => candidate.name === fee.name);
-            if (matches.length !== 1) throw new Error(`Frais ${fee.name} absent ou ambigu pour cet élève.`);
-            return { feeTypeId: matches[0].id, value: Number(values[fee.id]) };
-          });
-          const payload = { ...input, studentId: id, lines };
-          const fingerprint = JSON.stringify(payload);
-          let key = batchRequests.current.get(fingerprint);
-          if (!key) { key = crypto.randomUUID(); batchRequests.current.set(fingerprint, key); }
-          // The server checks this student's eligibility, remaining balance,
-          // scope and fee locks in its own transaction; never reuse a decision.
-          const decision = await saveSupport({ ...payload, clientRequestId: key });
-          setDecisions((rows) => [...rows.filter((item) => item.id !== decision.id), decision]);
-          completed++;
-        } catch (cause) {
-          failedIds.push(id);
-          failures.push(`${pupil ? `${pupil.nom} ${pupil.prenom}` : "Élève indisponible"} : ${userFacingError(cause, "Confirmation indisponible")}`);
-        }
-      }
-      setSuccess(`${completed} décision(s) confirmée(s) par le serveur.`);
-      setError(failures.join("\n"));
-      // Keep the selection and per-student request keys on partial failure:
-      // a retry replays confirmed transactions instead of duplicating them.
-      if (!failedIds.length) { reset(); setTab("Bénéficiaires"); }
-      setBusy(false);
-      savingRef.current = false;
-      return;
-    }
     setBusy(true);
     setError("");
     setSuccess("");
@@ -411,6 +348,63 @@ export function SocialSupportDrawer({
       savingRef.current = false;
     }
   }
+  /** Onglet « Nouveau » : une décision par élève, confirmée par le serveur. Les clés de requête
+   * sont gardées en cas d'échec partiel : un nouvel essai rejoue sans doublon. */
+  async function createBatch(requests: Array<Record<string, unknown> & { studentId: string }>) {
+    if (readOnly || busy || savingRef.current) return false;
+    savingRef.current = true;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    const failures: string[] = [];
+    let completed = 0;
+    for (const payload of requests) {
+      const pupil = students.find((item) => item.id === payload.studentId);
+      try {
+        if (!pupil) throw new Error("Élève indisponible dans le périmètre autorisé.");
+        const fingerprint = JSON.stringify(payload);
+        let key = batchRequests.current.get(fingerprint);
+        if (!key) { key = crypto.randomUUID(); batchRequests.current.set(fingerprint, key); }
+        const decision = await saveSupport({ ...payload, clientRequestId: key });
+        setDecisions((rows) => [...rows.filter((item) => item.id !== decision.id), decision]);
+        completed++;
+      } catch (cause) {
+        failures.push(`${pupil ? `${pupil.nom} ${pupil.prenom}` : "Élève indisponible"} : ${userFacingError(cause, "Confirmation indisponible")}`);
+      }
+    }
+    setSuccess(requests.length === 1 && completed === 1 ? "Prise en charge confirmée par le serveur." : `${completed} décision(s) confirmée(s) par le serveur.`);
+    setError(failures.join("\n"));
+    if (!failures.length) { setCreateFormKey((key) => key + 1); setTab("Bénéficiaires"); }
+    setBusy(false);
+    savingRef.current = false;
+    return !failures.length;
+  }
+  /** « Indiquer le responsable » : n'écrit que le nom ; aucun montant n'est envoyé ni recalculé. */
+  async function saveResponsible() {
+    const target = responsibleTarget;
+    const name = responsibleDraft.trim();
+    if (!target || readOnly || busy || savingRef.current) return;
+    if (!name || name.length > 160) { setError("Indiquez le responsable (160 caractères au plus)."); return; }
+    savingRef.current = true;
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    const input = { action: "set-social-support-responsible", decisionId: target.id, expectedVersion: target.version, responsibleName: name };
+    const fingerprint = JSON.stringify(input);
+    if (responsibleRequest.current.fingerprint !== fingerprint) responsibleRequest.current = { fingerprint, id: crypto.randomUUID() };
+    try {
+      const decision = await saveSupport({ ...input, clientRequestId: responsibleRequest.current.id });
+      setDecisions((rows) => rows.map((row) => (row.id === decision.id ? decision : row)));
+      setSuccess("Responsable enregistré. Les montants n'ont pas changé.");
+      setResponsibleTarget(null);
+      setResponsibleDraft("");
+    } catch (cause) {
+      setError(userFacingError(cause, "Enregistrement impossible."));
+    } finally {
+      setBusy(false);
+      savingRef.current = false;
+    }
+  }
   async function exportPdf() {
     setBusy(true);
     setError("");
@@ -426,8 +420,8 @@ export function SocialSupportDrawer({
         filename: `prises-en-charge-${tab}.pdf`,
         title,
         school: pdfSchool,
-        year: years.find((y) => y.id === (filterYear === SUPPORT_ACTIVE_YEAR ? activeYearOf(filterSchool || school.id) : filterYear)),
-        subtitle: `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"} · Opération : ${filterAction || "Toutes"}`,
+        year: years.find((y) => y.id === (tab === "Historique" ? filterYear : activeYearOf(filterSchool || school.id))),
+        subtitle: `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"}${tab === "Historique" ? ` · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction || "Toutes"}` : ""}`,
         throwOnError: true,
         orientation: "landscape",
         sections: [
@@ -462,38 +456,10 @@ export function SocialSupportDrawer({
                 history,
                 "Aucune opération.",
               )
-            : pdfTable(
-                [
-                  ...(scopedSchools.length > 1 ? [{ header: "Établissement", render: (d: SupportDecision) => scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId }] : []),
-                  {
-                    header: "Élève / classe",
-                    render: (d) => `${d.studentName} / ${d.className}`,
-                  },
-                  {
-                    header: "Année",
-                    render: (d) =>
-                      years.find((y) => y.id === d.schoolYearId)?.name ??
-                      d.schoolYearId,
-                  },
-                  {
-                    header: "Frais / officiel / réduction",
-                    render: (d) =>
-                      Object.entries(d.lines)
-                        .map(
-                          ([id, l]) =>
-                            `${data.feeTypes.find((f) => f.id === id)?.name ?? l.feeName ?? "Frais historique"}: ${formatCurrencyMoney(l.officialMinor / 100, d.currency)} / ${formatCurrencyMoney(l.reductionMinor / 100, d.currency)}`,
-                        )
-                        .join("; "),
-                  },
-                  {
-                    header: "Encaissé et soldes",
-                    render: (d) => decisionFinances(d),
-                  },
-                  { header: "Devise", render: (d) => d.currency },
-                  { header: "Statut", render: (d) => status(d) },
-                ],
+            : beneficiariesPdfTable(
                 filtered,
-                "Aucun bénéficiaire.",
+                data,
+                scopedSchools.length > 1 ? (d) => scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId : undefined,
               ),
         ],
       });
@@ -518,7 +484,7 @@ export function SocialSupportDrawer({
               role="tab"
               aria-selected={tab === t}
               className={`${tab === t ? "primary-button" : "secondary-button"} min-w-0 !px-1 text-xs sm:text-sm`}
-              onClick={() => { setTab(t); if (t !== "Historique" && filterCriterion === "action") setFilterCriterion("year"); }}
+              onClick={() => { setTab(t); if (t !== "Historique" && (filterCriterion === "action" || filterCriterion === "year")) setFilterCriterion("class"); }}
             >
               {t}
             </button>
@@ -535,28 +501,22 @@ export function SocialSupportDrawer({
           {success}
         </p>
       )}
-      {(tab === "Nouveau" || editingDecision) && !readOnly ? (
+      {!readOnly && !editingDecision && (
+        <div hidden={tab !== "Nouveau"} className="min-w-0">
+          <SocialSupportCreateForm key={createFormKey} students={students}
+            feeTypes={data.feeTypes.filter((fee) => fee.schoolId === school.id && fee.schoolYearId === year?.id)}
+            payments={data.payments} currency={currency} yearId={year?.id} yearName={year?.name} yearValid={!!yearValid}
+            contextReady={contextReady} busy={busy} personnel={[...accounts, ...staff]} onConfirm={createBatch} />
+        </div>
+      )}
+      {editingDecision && !readOnly ? (
         <>
           <section className="grid gap-2">
             <h3 className="font-bold">1. Élève bénéficiaire</h3>
-            {editing ? (
+            {editing && (
               <p className="min-w-0 break-words font-semibold text-ink" data-testid="social-support-beneficiary">
                 {socialBeneficiaryLabel(student, editing)}
               </p>
-            ) : (
-              <>
-                <SupportStudentPicker students={students} selectedIds={selectedStudentIds} query={studentQuery} onQuery={setStudentQuery}
-                  loading={!contextReady} disabled={busy} onChange={(ids) => {
-                    setSelectedStudentIds(ids);
-                    if ((ids[0] ?? "") !== studentId) { setStudentId(ids[0] ?? ""); setValues({}); }
-                  }} />
-                {student && (
-                  <p>
-                    {student.nom} {student.postnom} {student.prenom} ·{" "}
-                    {student.matricule} · {student.className}
-                  </p>
-                )}
-              </>
             )}
           </section>
           <section className="grid gap-2">
@@ -650,6 +610,7 @@ export function SocialSupportDrawer({
                 onChange={(e) => {
                   setReason(e.target.value);
                   setPersonnelId("");
+                  if (e.target.value !== "other") setOtherReasonText("");
                 }}
               >
                 <option value="">Sélectionner un motif</option>
@@ -660,6 +621,11 @@ export function SocialSupportDrawer({
                 ))}
               </select>
             </Field>
+            {reason === "other" && (
+              <Field label="Précisez le motif *">
+                <input className="input" maxLength={160} value={otherReasonText} onChange={(e) => setOtherReasonText(e.target.value)} />
+              </Field>
+            )}
             {reason === "personnel" && (
               <Field label="Personnel concerné *">
                 <select
@@ -681,6 +647,9 @@ export function SocialSupportDrawer({
                 </select>
               </Field>
             )}
+            <Field label="Responsable (personne ou organisme qui prend l’enfant en charge)">
+              <input className="input" maxLength={160} value={responsibleName} onChange={(e) => setResponsibleName(e.target.value)} />
+            </Field>
             <Field label="Observation administrative">
               <textarea
                 className="input"
@@ -756,6 +725,8 @@ export function SocialSupportDrawer({
                 reason,
                 personnelId,
                 observation,
+                ...(reason === "other" ? { otherReasonText: otherReasonText.trim() } : {}),
+                ...(responsibleName.trim() ? { responsibleName: responsibleName.trim() } : {}),
                 lines: preview.map((p) => ({
                   feeTypeId: p.fee.id,
                   value: Number(values[p.fee.id]),
@@ -768,56 +739,52 @@ export function SocialSupportDrawer({
           >
             {busy ? "Enregistrement…" : editing ? (confirmEditOpen ? "Confirmer la modification" : "Modifier") : "Confirmer la prise en charge"}
           </button>
-          {!editingDecision && <button className="secondary-button" disabled={busy} onClick={reset}>
-            Réinitialiser le formulaire
-          </button>}
         </>
-      ) : (
+      ) : tab !== "Nouveau" || readOnly ? (
         <>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-1">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input
               aria-label="Rechercher les décisions"
-              className="input min-w-0 flex-1"
+              className="input col-span-2 min-w-0 flex-1 sm:col-span-1"
               placeholder="Recherche"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <button
-              className="secondary-button order-4 !px-2"
+              className="secondary-button order-2 !px-2 sm:order-4"
               disabled={loading || busy || !contextReady}
               onClick={() => void exportPdf()}
             >
               PDF
             </button>
-            <select aria-label="Filtres" className="input order-2 min-w-0 !px-1 text-xs" value={filterCriterion} onChange={(event) => setFilterCriterion(event.target.value)}>
-              <option value="year">Année scolaire</option><option value="class">Classe</option><option value="fee">Frais</option><option value="reason">Motif</option><option value="status">Statut</option>
+            <select aria-label="Filtres" className="input order-3 min-w-0 !px-1 text-xs sm:order-2" value={filterCriterion} onChange={(event) => setFilterCriterion(event.target.value)}>
+              {tab === "Historique" && <option value="year">Année scolaire</option>}<option value="class">Classe</option><option value="fee">Frais</option><option value="reason">Motif</option><option value="status">Statut</option>
               {scopedSchools.length > 1 && <option value="school">Établissement</option>}
               {tab === "Historique" && <option value="action">Opération</option>}
             </select>
-            {scopedSchools.length > 1 && <select hidden={filterCriterion !== "school"} aria-label="Établissement" title="Choix" className="input order-3 min-w-0 !px-1 text-xs" value={filterSchool} onChange={(event) => setFilterSchool(event.target.value)}><option value="">Tous les établissements</option>{scopedSchools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
-            <select
+            {scopedSchools.length > 1 && <select hidden={filterCriterion !== "school"} aria-label="Établissement" title="Choix" className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1" value={filterSchool} onChange={(event) => setFilterSchool(event.target.value)}><option value="">Tous les établissements</option>{scopedSchools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
+            {tab === "Historique" && <select
               hidden={filterCriterion !== "year"}
               aria-label="Année scolaire"
               title="Choix"
-              className="input order-3 min-w-0 !px-1 text-xs"
+              className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1"
               value={filterYear}
               onChange={(e) => setFilterYear(e.target.value)}
             >
-              <option value={SUPPORT_ACTIVE_YEAR}>{coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}</option>
               <option value="">Toutes les années</option>
               {years
-                .filter((y) => scopeIds.includes(y.schoolId) && (!filterSchool || y.schoolId === filterSchool) && y.id !== activeYearOf(y.schoolId))
+                .filter((y) => scopeIds.includes(y.schoolId) && (!filterSchool || y.schoolId === filterSchool))
                 .map((y) => (
                   <option key={y.id} value={y.id}>
-                    {y.name}
+                    {y.name}{y.id === activeYearOf(y.schoolId) ? " (année active)" : ""}
                   </option>
                 ))}
-            </select>
+            </select>}
             <select
               hidden={filterCriterion !== "class"}
               aria-label="Classe"
               title="Choix"
-              className="input order-3 min-w-0 !px-1 text-xs"
+              className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1"
               value={filterClass}
               onChange={(e) => setFilterClass(e.target.value)}
             >
@@ -830,7 +797,7 @@ export function SocialSupportDrawer({
               hidden={filterCriterion !== "fee"}
               aria-label="Frais"
               title="Choix"
-              className="input order-3 min-w-0 !px-1 text-xs"
+              className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1"
               value={filterFee}
               onChange={(e) => setFilterFee(e.target.value)}
             >
@@ -847,7 +814,7 @@ export function SocialSupportDrawer({
               hidden={filterCriterion !== "reason"}
               aria-label="Motif"
               title="Choix"
-              className="input order-3 min-w-0 !px-1 text-xs"
+              className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1"
               value={filterReason}
               onChange={(e) => setFilterReason(e.target.value)}
             >
@@ -862,7 +829,7 @@ export function SocialSupportDrawer({
               hidden={filterCriterion !== "status"}
               aria-label="Statut"
               title="Choix"
-              className="input order-3 min-w-0 !px-1 text-xs"
+              className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1"
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
             >
@@ -876,7 +843,7 @@ export function SocialSupportDrawer({
                 hidden={filterCriterion !== "action"}
                 aria-label="Opération"
                 title="Choix"
-                className="input order-3 min-w-0 !px-1 text-xs"
+                className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1"
                 value={filterAction}
                 onChange={(e) => setFilterAction(e.target.value)}
               >
@@ -886,13 +853,19 @@ export function SocialSupportDrawer({
                 <option value="cancel">Annulation</option>
                 <option value="expire">Expiration</option>
                 <option value="validity-update">Clôture modifiée</option>
+                <option value="responsible">Responsable indiqué</option>
               </select>
             )}
           </div>
+          {tab !== "Historique" && (
+            <p className="min-w-0 break-words rounded bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="support-active-year">
+              Année scolaire {coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}. Les années passées sont dans l’onglet « Historique ».
+            </p>
+          )}
           <div className="flex flex-wrap gap-2 text-xs" aria-label="Filtres actifs">
             {[
               { value: filterSchool, label: scopedSchools.find((item) => item.id === filterSchool)?.name, clear: () => setFilterSchool("") },
-              { value: filterYear, label: filterYear === SUPPORT_ACTIVE_YEAR ? coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool)) : years.find((item) => item.id === filterYear)?.name, clear: () => setFilterYear("") },
+              { value: tab === "Historique" ? filterYear : "", label: years.find((item) => item.id === filterYear)?.name, clear: () => setFilterYear("") },
               { value: filterClass, label: filterClass, clear: () => setFilterClass("") },
               { value: filterFee, label: data.feeTypes.find((item) => item.id === filterFee)?.name, clear: () => setFilterFee("") },
               { value: filterReason, label: supportReasons[filterReason], clear: () => setFilterReason("") },
@@ -904,13 +877,14 @@ export function SocialSupportDrawer({
             <p>Chargement…</p>
           ) : tab === "Historique" ? (
             history.map(({ decision, event }) => (
-              <article className="rounded border p-3" key={event.id}>
-                <strong>
-                  {decision.studentName} — {event.action}
+              <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">
+                <strong className="min-w-0 break-words">
+                  {decision.studentName} — {event.action} · {years.find((y) => y.id === decision.schoolYearId)?.name ?? decision.schoolYearId}
                 </strong>
-                <p>
+                <p className="min-w-0 break-words">
                   {new Date(event.at).toLocaleString("fr")} · {event.actorName} ({event.actorRole ?? "rôle historique inconnu"}){" "}
-                  · {decision.id}
+                  {/* 01/12 : l'identifiant (long mot sans espace) passe à la ligne au lieu d'élargir le tiroir à 320. */}
+                  · <span className="break-all">{decision.id}</span>
                 </p>
                 <button
                   className="secondary-button"
@@ -929,26 +903,53 @@ export function SocialSupportDrawer({
               </article>
             ))
           ) : (
-            filtered.map((d) => (
-              <article className="grid gap-2 rounded border p-3" key={d.id}>
-                <strong>
+            filtered.map((d) => {
+              const responsible = supportResponsibleName(d);
+              const rows = feeRowsOf(d);
+              const fmt = (n: number | null) => (n === null ? "—" : formatCurrencyMoney(n, d.currency));
+              return (
+              <article className="grid min-w-0 gap-2 rounded border p-3" key={d.id}>
+                <strong className="min-w-0 break-words">
                   {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — {d.matricule} — {d.className}
                 </strong>
-                <p>
-                  {years.find((y) => y.id === d.schoolYearId)?.name} ·{" "}
-                  {supportReasons[d.reason]} · {status(d)} · Clôture de l’année
-                  active
+                <div className="flex min-w-0 flex-wrap gap-1 text-xs font-semibold">
+                  <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportReasonLabel(d)}</span>
+                  <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportNatureLabel(d)}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5">{status(d)}</span>
+                </div>
+                <p className="min-w-0 break-words text-sm" data-testid="support-responsible">
+                  Responsable : {responsible ? <b>{responsible}</b> : <span className="italic text-slate-500">Non renseigné</span>}
                 </p>
-                {Object.entries(d.lines).map(([id, l]) => (
-                  <p key={id}>
-                    {data.feeTypes.find((f) => f.id === id)?.name ?? id} :
-                    officiel{" "}
-                    {formatCurrencyMoney(l.officialMinor / 100, d.currency)} ·
-                    réduction{" "}
-                    {formatCurrencyMoney(l.reductionMinor / 100, d.currency)}
-                  </p>
-                ))}
-                <p>{decisionFinances(d)}</p>
+                {!readOnly && !responsible && d.schoolId === school.id && responsibleTarget?.id !== d.id && (
+                  <button type="button" className="secondary-button w-full" disabled={busy} onClick={() => { setResponsibleTarget(d); setResponsibleDraft(""); }}>
+                    Indiquer le responsable
+                  </button>
+                )}
+                {responsibleTarget?.id === d.id && !readOnly && (
+                  <div className="grid min-w-0 gap-2 rounded border border-dashed p-2">
+                    <Field label="Responsable (personne ou organisme qui prend l’enfant en charge) *">
+                      <input className="input" maxLength={160} value={responsibleDraft} disabled={busy} onChange={(event) => setResponsibleDraft(event.target.value)} />
+                    </Field>
+                    <p className="text-xs text-slate-600">Seul le responsable est enregistré ; les montants ne changent pas.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" className="secondary-button min-w-0" disabled={busy} onClick={() => { setResponsibleTarget(null); setResponsibleDraft(""); }}>Annuler</button>
+                      <button type="button" className="primary-button min-w-0" disabled={busy} onClick={() => void saveResponsible()}>Enregistrer</button>
+                    </div>
+                  </div>
+                )}
+                <div className="grid min-w-0 text-sm" data-testid="support-fee-rows">
+                  <div className="hidden grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))] gap-2 border-b py-1 text-xs font-bold uppercase text-slate-500 sm:grid">
+                    <span>Frais</span><span className="text-right">Officiel</span><span className="text-right">Réduction</span><span className="text-right">Encaissé</span><span className="text-right">Solde</span>
+                  </div>
+                  {rows.map((row) => (
+                    <div key={row.id} className="grid min-w-0 grid-cols-2 gap-x-2 border-b py-2 sm:grid-cols-[minmax(0,1.3fr)_repeat(4,minmax(0,1fr))] sm:py-1">
+                      <span className="col-span-2 min-w-0 break-words font-bold sm:col-span-1 sm:font-normal">{row.name}</span>
+                      {([["Officiel", row.official], ["Réduction", row.reduction], ["Encaissé", row.paid], ["Solde", row.remaining]] as const).map(([label, value]) => (
+                        <span key={label} className="min-w-0 break-words sm:text-right"><span className="block text-xs text-slate-500 sm:hidden">{label}</span>{fmt(value)}</span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
                 <div className="grid gap-2">
                   {!readOnly && <button
                     className="secondary-button w-full"
@@ -963,14 +964,15 @@ export function SocialSupportDrawer({
                   </button>}
                 </div>
               </article>
-            ))
+              );
+            })
           )}
           {!loading &&
             (tab === "Historique" ? history.length : filtered.length) === 0 && (
               <p>Aucun résultat.</p>
             )}
         </>
-      )}
+      ) : null}
       {editTarget && !readOnly && <AdminDrawer title="Modifier la décision sociale" closeLabel="Fermer la modification sociale"
         onClose={() => { if (!editDirty || window.confirm("Abandonner les modifications non enregistrées ?")) setEditTarget(null); }}>
         <SocialSupportDrawer key={`${editTarget.id}:${editTarget.version}`} user={user} school={school} years={years} data={data}
@@ -985,8 +987,9 @@ export function SocialSupportDrawer({
           <h3 className="font-bold">{detail.studentName} — {detail.className}</h3>
           <p>{scopedSchools.find((item) => item.id === detail.schoolId)?.name} · {years.find((item) => item.id === detail.schoolYearId)?.name}</p>
           <p>
-            {supportReasons[detail.reason]} · {natures[detail.nature]}
+            {supportReasonLabel(detail)} · {supportNatureLabel(detail)}
           </p>
+          <p>Responsable : {supportResponsibleName(detail) || "Non renseigné"}</p>
           <p>{status(detail)}</p>
           {detail.observation && <p className="whitespace-pre-wrap">{detail.observation}</p>}
           {Object.entries(detail.lines).map(([id, l]) => (

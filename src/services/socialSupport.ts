@@ -23,6 +23,10 @@ export type SupportDecision = {
   nature: string;
   personnelId: string | null;
   thirdPartyName: string;
+  /** 30/11/2026 : motif écrit quand le motif est « Autre motif ». Absent sur les anciennes décisions. */
+  otherReasonText?: string;
+  /** 30/11/2026 : personne ou organisme qui prend l'enfant en charge. Absent sur les anciennes décisions. */
+  responsibleName?: string;
   observation: string;
   lines: Record<string, SupportLine>;
   status: "active" | "cancelled" | "expired";
