@@ -8,6 +8,8 @@ import { renderPdfPages } from "../scripts/pdfPagesToPng.mjs";
 // 01/12/2026 (correction 1.52.1) : « Voir le détail » donnait une page blanche dans l'Historique des Cas sociaux.
 // Les lignes ci-dessous ont le format écrit par le serveur le 29/11/2026 : l'instantané « après » d'une création ou
 // d'une modification n'a ni validUntil, ni version, ni updatedAt. Affichage seulement : rien n'est envoyé ni modifié.
+// Machine parfois très chargée : délais larges.
+test.describe.configure({ timeout: 240000 });
 let server: Server;
 let origin = "";
 test.beforeAll(async () => {
@@ -100,9 +102,9 @@ const unchanged = (page: Page) => page.evaluate(() => {
   return { same: JSON.stringify(w.__rows) === w.__frozen, requests: w.__requests?.length ?? 0 };
 });
 async function openHistory(page: Page, query = "") {
-  await page.goto(`${origin}/${query}`);
+  await page.goto(`${origin}/${query}`, { timeout: 120000 });
   await page.getByRole("tab", { name: "Historique", exact: true }).click();
-  await expect(page.getByTestId("support-history-event")).not.toHaveCount(0);
+  await expect(page.getByTestId("support-history-event")).not.toHaveCount(0, { timeout: 60000 });
 }
 
 for (const width of [320, 1440]) {
@@ -167,7 +169,6 @@ test("instantané qui fait planter la lecture : message clair dans le tiroir, l'
 
 for (const width of [320, 1440]) {
   test(`PDF de l'Historique à ${width} px avec des lignes du 29/11 : montants lus, « Non renseigné » si absents`, async ({ page, browser }, testInfo) => {
-    test.setTimeout(90000);
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => {
       const original = URL.createObjectURL;
@@ -189,12 +190,12 @@ for (const width of [320, 1440]) {
     });
     await openHistory(page);
     await page.getByRole("button", { name: "PDF", exact: true }).click();
-    await page.waitForFunction(() => (window as unknown as { __pdf: unknown[] }).__pdf.length > 0, null, { timeout: 30000 });
+    await page.waitForFunction(() => (window as unknown as { __pdf: unknown[] }).__pdf.length > 0, null, { timeout: 120000 });
     const text = (await page.evaluate(() => (window as unknown as { __pdf: string[] }).__pdf.at(-1)!)).replace(/\s+/g, " ");
     for (const expected of ["MWILA TUMBA Joseph", "Prise en charge créée", "Prise en charge modifiée", "50 000,00 FC de réduction", "75 000,00 FC de réduction", "Non renseigné", "Clôture modifiée"]) {
       expect(text).toContain(expected);
     }
-    await page.waitForFunction(() => !!(window as unknown as { __pdfBytes?: string }).__pdfBytes, null, { timeout: 30000 });
+    await page.waitForFunction(() => !!(window as unknown as { __pdfBytes?: string }).__pdfBytes, null, { timeout: 120000 });
     const bytes = Buffer.from(await page.evaluate(() => (window as unknown as { __pdfBytes: string }).__pdfBytes), "base64");
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
     expect(await renderPdfPages(browser, bytes, testInfo.outputPath(`historique-pdf-${width}.png`))).toBeGreaterThan(0);

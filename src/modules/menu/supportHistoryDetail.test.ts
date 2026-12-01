@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { SUPPORT_DETAIL_UNREADABLE, supportHistoryDetailView, supportStatusLabel } from "./supportHistoryDetail";
+import { SUPPORT_DETAIL_UNREADABLE, supportHistoryDetailView, supportStatusLabel } from "./supportHistoryDetailView";
 
 // 01/12/2026 (correction 1.52.1) : « Voir le détail » donnait une page blanche sur les lignes de l'Historique des
 // Cas sociaux. Les lignes ci-dessous ont EXACTEMENT le format écrit par le serveur le 29/11/2026 (code du 25/11,
 // api/_lib/socialSupport.js) : l'instantané « après » est enregistré avant l'ajout de validUntil, version et updatedAt.
+
+/** Espaces des montants (insécables) écrites comme des espaces ordinaires, pour comparer. */
+const plain = <T,>(value: T): T => JSON.parse(JSON.stringify(value).replace(/[\u00a0\u202f]/g, " "));
 
 const years = [
   { id: "y", name: "2026-2027", status: "active" as const },
@@ -44,7 +47,7 @@ const before29 = { ...after29, version: 1, updatedAt: "2026-11-29T13:09:00.000Z"
 
 describe("Historique des Cas sociaux : « Voir le détail » sur les lignes du 29/11", () => {
   it("ancienne création (sans date de fin) : détail lisible, statut « Active », montant au centime", () => {
-    const view = supportHistoryDetailView(after29, ctx);
+    const view = plain(supportHistoryDetailView(after29, ctx));
     expect(view).toEqual({
       readable: true,
       title: "MWILA TUMBA Joseph — 5ème Primaire",
@@ -58,7 +61,7 @@ describe("Historique des Cas sociaux : « Voir le détail » sur les lignes du 2
   });
 
   it("« Anciennes valeurs » (décision complète d'avant) : même lecture", () => {
-    const view = supportHistoryDetailView(before29, ctx);
+    const view = plain(supportHistoryDetailView(before29, ctx));
     expect(view.readable && view.status).toBe("Active");
     expect(view.readable && view.fees).toEqual(["Minerval annuel : réduction 50 000,00 FC"]);
   });
@@ -83,10 +86,10 @@ describe("Historique des Cas sociaux : « Voir le détail » sur les lignes du 2
       observation: "",
       fees: ["Frais historique : réduction montant non renseigné"],
     });
-    const noLines = supportHistoryDetailView({ ...after29, lines: undefined, currency: undefined }, ctx);
+    const noLines = plain(supportHistoryDetailView({ ...after29, lines: undefined, currency: undefined }, ctx));
     expect(noLines.readable && noLines.fees).toEqual(["Aucun frais enregistré dans cette ligne."]);
     // Devise absente de l'instantané : celle de la décision actuelle.
-    const noCurrency = supportHistoryDetailView({ ...after29, currency: undefined }, ctx);
+    const noCurrency = plain(supportHistoryDetailView({ ...after29, currency: undefined }, ctx));
     expect(noCurrency.readable && noCurrency.fees).toEqual(["Minerval annuel : réduction 50 000,00 FC"]);
   });
 

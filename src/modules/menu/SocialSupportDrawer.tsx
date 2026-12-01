@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
 import { beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
 import { supportHistoryActionLabel, toSupportPeople } from "./supportPersonnel";
-import { SupportDetailGuard, SupportHistoryDetail, supportStatusLabel } from "./supportHistoryDetail";
+import { SupportDetailGuard, SupportHistoryDetail } from "./supportHistoryDetail";
+import { supportStatusLabel } from "./supportHistoryDetailView";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -926,7 +927,7 @@ export function SocialSupportDrawer({
         <SocialSupportDrawer key={`${editTarget.id}:${editTarget.version}`} user={user} school={school} years={years} data={data}
           editingDecision={editTarget} onDirtyChange={setEditDirty} onEdited={(decision) => {
             setDecisions((rows) => rows.map((row) => row.id === decision.id ? decision : row));
-            setDetail((current) => current?.decision.id === decision.id ? { snapshot: decision, decision, key: `${decision.id}:edited` } : current);
+            setDetail((current) => current?.decision.id === decision.id ? { snapshot: decision, decision, key: "edited:" + decision.id } : current);
             setSuccess("Modification confirmée par le serveur."); setEditTarget(null);
           }} />
       </AdminDrawer>}
