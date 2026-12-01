@@ -125,7 +125,7 @@ for (const width of [320, 1440]) {
     await expect(page.getByRole("tab", { name: "Historique", exact: true })).toBeVisible();
     await detail(page).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`detail-ancienne-ligne-${width}.png`), fullPage: true });
-    await detail(page).getByRole("button", { name: "Fermer les détails" }).click();
+    await page.getByRole("button", { name: "Fermer le détail de l’historique" }).click();
     await expect(detail(page)).toHaveCount(0);
 
     // Nouvelle ligne (modification du 01/12) : détail et anciennes valeurs.
@@ -135,14 +135,17 @@ for (const width of [320, 1440]) {
     await expect(detail(page)).toContainText("Montant revu");
     await detail(page).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`detail-nouvelle-ligne-${width}.png`), fullPage: true });
+    await page.getByRole("button", { name: "Fermer le détail de l’historique" }).click();
     await recent.getByRole("button", { name: "Anciennes valeurs" }).click();
     await expect(detail(page)).toContainText("Minerval annuel : réduction 50 000,00 FC");
     await expect(detail(page)).toContainText("Active");
 
     // Lignes anciennes incomplètes : textes clairs.
+    await page.getByRole("button", { name: "Fermer le détail de l’historique" }).click();
     await line(page, /KAPINGA NTUMBA Esther — Prise en charge créée/).getByRole("button", { name: "Voir le détail" }).click();
     await expect(detail(page)).toContainText("Élève non renseigné — Classe non renseignée");
     await expect(detail(page)).toContainText("Aucun frais enregistré dans cette ligne.");
+    await page.getByRole("button", { name: "Fermer le détail de l’historique" }).click();
     await line(page, /KAPINGA NTUMBA Esther — Clôture modifiée/).getByRole("button", { name: "Voir le détail" }).click();
     await expect(detail(page)).toContainText("Le détail de cette ligne ancienne ne peut pas être affiché.");
 
@@ -161,9 +164,10 @@ test("instantané qui fait planter la lecture : message clair dans le tiroir, l'
   await expect(page.getByTestId("support-history-event")).toHaveCount(5);
   await page.screenshot({ path: testInfo.outputPath("detail-protege.png"), fullPage: true });
   // Une autre ligne s'ouvre ensuite normalement.
+  await page.getByRole("button", { name: "Fermer le détail de l’historique" }).click();
   await line(page, /MWILA TUMBA Joseph — Prise en charge créée/).getByRole("button", { name: "Voir le détail" }).click();
   await expect(detail(page)).toContainText("Minerval annuel : réduction 50 000,00 FC");
-  await detail(page).getByRole("button", { name: "Fermer les détails" }).click();
+  await page.getByRole("button", { name: "Fermer le détail de l’historique" }).click();
   await expect(detail(page)).toHaveCount(0);
 });
 
