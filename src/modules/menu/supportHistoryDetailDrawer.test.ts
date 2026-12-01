@@ -16,7 +16,7 @@ import { SUPPORT_DETAIL_UNREADABLE } from "./supportHistoryDetailView";
 // drawer superposé, fermé par sa croix (ou Échap). Plus de bouton « Fermer les détails » (doublon de la croix).
 // La protection de la 1.52.1 reste : une ancienne ligne (format du 29/11, sans validUntil) ne donne jamais de page blanche.
 
-const plain = (html: string) => html.replace(/[  ]/g, " ");
+const plain = (html: string) => html.replace(new RegExp(`[${String.fromCharCode(0xa0, 0x202f)}]`, "g"), " ");
 const ctx = {
   schools: [{ id: "s", name: "Complexe scolaire FICTIF" }],
   years: [{ id: "y", name: "2026-2027", status: "active" as const }],
@@ -36,8 +36,10 @@ const recent = { ...old29, version: 2, updatedAt: "2026-12-01T09:30:00.000Z", va
   lines: { min: { feeName: "Minerval annuel", reductionMinor: 7500000 } } };
 
 const drawer = (title: string, snapshot: unknown) => plain(renderToStaticMarkup(
-  createElement(AdminDrawer, { title, closeLabel: SUPPORT_DETAIL_CLOSE_LABEL, onClose: () => undefined },
-    createElement(SupportDetailGuard, null, createElement(SupportHistoryDetail, { snapshot, ctx }))),
+  createElement(AdminDrawer, {
+    title, closeLabel: SUPPORT_DETAIL_CLOSE_LABEL, onClose: () => undefined,
+    children: createElement(SupportDetailGuard, null, createElement(SupportHistoryDetail, { snapshot, ctx })),
+  }),
 ));
 
 describe("Historique des Cas sociaux : « Voir le détail » dans un drawer", () => {
