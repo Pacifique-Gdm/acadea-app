@@ -5,7 +5,6 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.52.2] — 2026-12-01 — Correction
 - PDF des Cas sociaux lisible
-- Faille websocket-driver corrigée
 
 ## [1.52.1] — 2026-12-01 — Correction
 - Cas sociaux : « Voir le détail » marche aussi pour les anciennes lignes d'historique
