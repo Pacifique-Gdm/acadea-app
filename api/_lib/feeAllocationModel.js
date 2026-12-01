@@ -27,7 +27,8 @@ const fail = (status, code, message) => { throw new FeeAllocationError(status, c
 const isAdmin = (role) => role === "school_admin" || role === "admin";
 const plain = (value) => value && typeof value === "object" && !Array.isArray(value);
 const CATALOG_ID = /^[a-f0-9]{32}$/;
-const snapshotOf = (template) => ({ rubrics: template.rubrics ?? [], feeTypes: template.feeTypes ?? [], defaultAllocations: template.defaultAllocations ?? [] });
+// Modèle ECP : les catégories sont copiées seulement si le modèle en a (les anciennes copies gardent la même forme).
+const snapshotOf = (template) => ({ rubrics: template.rubrics ?? [], feeTypes: template.feeTypes ?? [], defaultAllocations: template.defaultAllocations ?? [], ...(template.categories ? { categories: template.categories } : {}) });
 const draftKey = (rubrics) => JSON.stringify((rubrics ?? []).map((r) => [r.id, r.mode, r.basisPoints ?? null, r.fixedMinor ?? null]).sort());
 
 /** Modèle visible par cette école : rattachement actif à une coordination active qui a publié. Sinon `null`. */
@@ -66,7 +67,7 @@ async function readSchoolSide(db, get, { schoolId, yearId, currency, template, c
     if (!(amountMinor > 0)) continue;
     feeData.set(doc.id, { fee, config });
     fees.push({ id: doc.id, name: fee.name, label: fee.name, className: fee.className, classOptionKey: fee.classOptionKey ?? null,
-      amountMinor, draftRevision: config?.draftRevision ?? 0, typeId: proposedFeeTypeId(template, fee.name, copy?.feeTypeChoices?.[doc.id]), rubrics: config?.draft?.rubrics ?? [] });
+      amountMinor, draftRevision: config?.draftRevision ?? 0, typeId: proposedFeeTypeId(template, fee.name, copy?.feeTypeChoices?.[doc.id], fee.className), rubrics: config?.draft?.rubrics ?? [] });
   }
   fees.sort((a, b) => a.name.localeCompare(b.name, "fr") || a.className.localeCompare(b.className, "fr") || a.id.localeCompare(b.id));
   // Anciennes écoles sans liste de rubriques : les rubriques des brouillons sont reprises avec leur identifiant (aucun doublon).
@@ -82,7 +83,9 @@ async function readSchoolSide(db, get, { schoolId, yearId, currency, template, c
 
 /** Copie de cette année, seulement si elle vient de la coordination actuelle de l'école. */
 const copyOf = (data, coordinationId) => data && data.coordinationId === coordinationId ? data : null;
-const publicCopy = (copy) => copy && copy.version ? { version: copy.version, snapshot: copy.snapshot, dismissedVersion: copy.dismissedVersion ?? 0, pendingSubRubrics: copy.pendingSubRubrics === true }
+const publicCopy = (copy) => copy && copy.version ? { version: copy.version, snapshot: copy.snapshot, dismissedVersion: copy.dismissedVersion ?? 0, pendingSubRubrics: copy.pendingSubRubrics === true,
+  // Modèle ECP : catégories choisies par l'école pour les classes « À choisir » (retenues pour la prochaine fois).
+  ...(copy.classCategoryChoices ? { classCategories: copy.classCategoryChoices } : {}) }
   : copy ? { version: 0, snapshot: null, dismissedVersion: copy.dismissedVersion ?? 0, pendingSubRubrics: false } : null;
 
 export async function manageFeeAllocationModel({ db, caller, body, now = new Date().toISOString() }) {
@@ -109,10 +112,12 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
   if (!Number.isSafeInteger(body.version) || body.version < 1 || body.schoolYearId !== yearId) fail(409, "conflict", "Le modèle ou l'année a changé : fermez et rouvrez la répartition.");
   const allowed = ["action", "requestId", "version", "schoolYearId", "schoolId", ...(body.action === "apply-model" ? ["choices", "revisions", "confirmation"] : [])];
   if (Object.keys(body).some((key) => !allowed.includes(key))) fail(400, "invalid-argument", "Champs de répartition non autorisés.");
-  const choices = { feeTypes: body.choices?.feeTypes ?? {}, takeModel: body.choices?.takeModel ?? {}, kept: body.choices?.kept ?? {} };
+  const choices = { feeTypes: body.choices?.feeTypes ?? {}, takeModel: body.choices?.takeModel ?? {}, kept: body.choices?.kept ?? {}, ...(body.choices?.classCategories !== undefined ? { classCategories: body.choices.classCategories } : {}) };
   if (body.action === "apply-model" && (!plain(body.revisions) || !plain(choices.feeTypes) || !plain(choices.takeModel) || !plain(choices.kept)
     || Object.values(choices.takeModel).some((v) => typeof v !== "boolean") || Object.values(choices.feeTypes).some((v) => !id(v))
-    || Object.values(choices.kept).some((v) => typeof v !== "string" || v.length > 10))) fail(400, "invalid-argument", "Choix invalides.");
+    || Object.values(choices.kept).some((v) => typeof v !== "string" || v.length > 10)
+    || (choices.classCategories !== undefined && (!plain(choices.classCategories) || Object.keys(choices.classCategories).length > 200
+      || Object.entries(choices.classCategories).some(([key, v]) => key.length > 200 || !id(v)))))) fail(400, "invalid-argument", "Choix invalides.");
   const fingerprint = hash(body);
   const receiptRef = db.doc(`feeAllocationRequests/model_${hash([caller.uid, schoolId, body.requestId])}`);
 
@@ -147,7 +152,7 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
     if (Object.keys(body.revisions).length !== side.fees.length || side.fees.some((fee) => body.revisions[fee.id] !== fee.draftRevision)) {
       fail(409, "conflict", "Un brouillon ou un frais a changé : fermez et rouvrez la répartition.");
     }
-    const feeTypes = Object.fromEntries(side.fees.map((fee) => [fee.id, proposedFeeTypeId(template, fee.name, choices.feeTypes[fee.id] ?? fee.typeId)]));
+    const feeTypes = Object.fromEntries(side.fees.map((fee) => [fee.id, proposedFeeTypeId(template, fee.name, choices.feeTypes[fee.id] ?? fee.typeId, fee.className)]));
     const plan = buildModelPlan({ template, previous: copy?.snapshot ?? null, catalog: side.entries, fees: side.fees, choices: { ...choices, feeTypes }, currency });
     if (plan.errors.length) fail(400, "invalid-argument", plan.errors[0]);
     const subChanges = plan.subRubrics.filter((sub) => sub.changed);
@@ -220,7 +225,10 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
       if (exists) transaction.update(ref, data); else transaction.create(ref, data);
     }
     if (configs.length && !side.stateExists) transaction.create(db.doc(`feeAllocationStates/${allocationStateId(schoolId, yearId, currency)}`), { schoolId, schoolYearId: yearId, currency, status: "EN_PREPARATION", createdAt: now, updatedAt: now });
-    transaction.set(copyRef, { ...base, version: template.version, snapshot: snapshotOf(template), dismissedVersion: 0, feeTypeChoices: feeTypes, pendingSubRubrics: result.pendingSubRubrics, copiedAt: now });
+    // Modèle ECP : seuls les choix de catégorie valables (classes « À choisir » de cette école) sont retenus.
+    const classCategoryChoices = Object.fromEntries((plan.classes ?? []).filter((item) => item.status === "chosen").map((item) => [item.key, item.categoryId]));
+    transaction.set(copyRef, { ...base, version: template.version, snapshot: snapshotOf(template), dismissedVersion: 0, feeTypeChoices: feeTypes, pendingSubRubrics: result.pendingSubRubrics, copiedAt: now,
+      ...(Object.keys(classCategoryChoices).length ? { classCategoryChoices } : {}) });
     const auditId = `audit_allocation_${hash([caller.uid, schoolId, "model", body.requestId]).slice(0, 32)}`;
     transaction.create(db.doc(`auditLogs/${auditId}`), buildServerAudit({ id: auditId, eventType: AUDIT_EVENT_TYPES.FINANCE_ALLOCATION_DRAFT_SAVED, actor: caller, schoolId, schoolYearId: yearId,
       resourceType: "feeAllocation", resourceId: copyRef.path.split("/").at(-1), metadata: { source: "coordination-model", modelVersion: template.version, targetCount: configs.length, operational: false } }));

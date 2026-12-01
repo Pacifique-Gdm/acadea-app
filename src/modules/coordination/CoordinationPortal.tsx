@@ -13,7 +13,7 @@ import { CoordinationMessage } from "./CoordinationMessage";
 import { CoordinationMenu } from "./CoordinationMenu";
 import { CoordinationStudents } from "./CoordinationStudents";
 import { CoordinationControl } from "./CoordinationControl";
-import { loadCoordinationDashboardReadModel, type CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
+import { loadCoordinationDashboardReadModel, loadCoordinationChangedSchoolRows, mergeCoordinationChangedSchoolRows, type CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
 import { useCoordinationInbox } from "../../hooks/useCoordinationInbox";
 import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerShell";
 import { MessageDrawerContent } from "../../components/messages/MessageDrawerContent";
@@ -51,6 +51,11 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   const [supervisionLoading, setSupervisionLoading] = useState(false);
   const [supervisionError, setSupervisionError] = useState("");
   const [loadedSupervisionScope, setLoadedSupervisionScope] = useState("");
+  // Lot « lectures » (solution 3) : écoles + années du modèle chargé, et de l'écoute prête.
+  const [loadedSupervisionKey, setLoadedSupervisionKey] = useState("");
+  const loadedSupervisionKeyRef = useRef("");
+  loadedSupervisionKeyRef.current = loadedSupervisionKey;
+  const [listenersReadyKey, setListenersReadyKey] = useState("");
   const [refreshToken, setRefreshToken] = useState(0);
   // Lot 19 : version des données, augmentée à chaque vrai changement (y compris par un autre
   // utilisateur) reçu par l'écoute en temps réel, gardée active pendant toute la session.
@@ -115,8 +120,10 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   }, [refreshToken, user.coordinationId, user.role, user.subCoordinationId, errorRetry.token]);
 
   const activeSchools = useMemo(() => schools.filter((school) => school.status === "active" && relations.some((relation) => relation.schoolId === school.id)), [relations, schools]);
-  // Lot « répartition rapide » : « Répartition des frais » préparée dès la connexion (mêmes écoles que le menu).
-  usePrefetchAllocation(user, activeSchools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id));
+  // Lot « répartition rapide » : « Répartition des frais » préparée (mêmes écoles que le menu).
+  // Lot « lectures » (solution 5) : seulement après l'ouverture du Menu, plus à l'ouverture du Dashboard.
+  const menuOpened = visitedTabs.includes("menu");
+  usePrefetchAllocation(user, menuOpened ? activeSchools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id) : []);
   // Onglets cachés : écoles et école choisie figées (un changement fait ailleurs ne les recharge
   // pas en arrière-plan ; il est pris en compte à leur réouverture).
   const dashboardSchools = useFrozenWhileHidden(tab === "dashboard", activeSchools);
@@ -130,9 +137,14 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   // Année active de chaque école : clé stable, pour ne relancer l'écoute qu'en cas de vrai changement d'année.
   const activeYearsKey = useMemo(() => JSON.stringify(activeYearsBySchool(activeSchools)), [activeSchools]);
   const activeYears = useMemo(() => JSON.parse(activeYearsKey) as Record<string, string>, [activeYearsKey]);
+  const supervisionKey = `${supervisionScope}#${activeYearsKey}`;
   const supervisionRequestRef = useRef(0);
   const supervisionScopeRef = useRef(supervisionScope);
   supervisionScopeRef.current = supervisionScope;
+  // Ordre des écoles gardé à jour sans recréer le chargement (ni relancer l'écoute) quand une
+  // fiche d'école change sans changer la liste des écoles ni leurs années.
+  const activeSchoolsRef = useRef(activeSchools);
+  activeSchoolsRef.current = activeSchools;
   const inbox = useCoordinationInbox(user, activeSchools, refreshToken);
   useEffect(() => { syncAppBadge(inbox.unreadCount); }, [inbox.unreadCount]);
 
@@ -143,15 +155,35 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     const requestId = ++supervisionRequestRef.current;
     setSupervisionLoading(true); setSupervisionError("");
     try {
-      const model = await loadCoordinationDashboardReadModel(activeSchools.map((school) => school.id), user.role === "sub_coordination_admin", activeYears);
+      const model = await loadCoordinationDashboardReadModel(activeSchoolsRef.current.map((school) => school.id), user.role === "sub_coordination_admin", activeYears);
       if (requestId === supervisionRequestRef.current && supervisionScopeRef.current === supervisionScope) {
-        setSupervisionModel(model); setLoadedSupervisionScope(supervisionScope);
+        setSupervisionModel(model); setLoadedSupervisionScope(supervisionScope); setLoadedSupervisionKey(`${supervisionScope}#${JSON.stringify(activeYears)}`);
       }
     } catch {
       if (requestId === supervisionRequestRef.current && supervisionScopeRef.current === supervisionScope) setSupervisionError("Impossible de charger les données de supervision.");
       throw new Error("Chargement de la supervision impossible.");
     } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
-  }, [activeSchools, activeYears, supervisionScope, user.role]);
+  }, [activeYears, supervisionScope, user.role]);
+
+  // Solution 1 (lot « lectures ») : un vrai changement dans une école ne relit que CETTE école.
+  // Garde-fou : modèle affiché d'une autre liste d'écoles ou d'années, école inconnue, erreur de
+  // lecture → relecture complète, comme avant. Gardé dans une référence : l'écoute n'est pas relancée.
+  const reloadChangedSchoolsRef = useRef<(schoolIds: string[]) => Promise<void>>(async () => undefined);
+  reloadChangedSchoolsRef.current = async (schoolIds: string[]) => {
+    const key = `${supervisionScope}#${JSON.stringify(activeYears)}`;
+    const scope = supervisionScope.split("|");
+    if (loadedSupervisionKeyRef.current !== key || !schoolIds.every((schoolId) => scope.includes(schoolId))) { await loadSupervision(); return; }
+    const requestId = ++supervisionRequestRef.current;
+    setSupervisionLoading(true); setSupervisionError("");
+    try {
+      const fresh = await loadCoordinationChangedSchoolRows(schoolIds, activeYears);
+      if (requestId !== supervisionRequestRef.current || supervisionScopeRef.current !== supervisionScope || loadedSupervisionKeyRef.current !== key) return;
+      const order = activeSchoolsRef.current.map((school) => school.id);
+      setSupervisionModel((model) => mergeCoordinationChangedSchoolRows(model, fresh, order, activeYears));
+    } catch {
+      if (requestId === supervisionRequestRef.current) await loadSupervision();
+    } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
+  };
 
   useEffect(() => {
     if (!db || !supervisionScope) return;
@@ -159,15 +191,30 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     // Élèves et Contrôle se rechargent alors) ; le Dashboard se recharge tout de suite s'il est
     // affiché, sinon à son prochain affichage.
     const onChange = async (hadRealChange: boolean) => {
-      // La première réponse de l’écoute (données déjà présentes) n’est pas un changement.
-      if (hadRealChange) setDataVersion((value) => value + 1);
+      // Solution 3 : la première réponse de l’écoute (données déjà présentes) n’est pas un
+      // changement et ne relit plus rien (le chargement attend cette réponse, voir plus bas).
+      if (!hadRealChange) return;
+      setDataVersion((value) => value + 1);
       if (tabRef.current === "dashboard") await loadSupervision();
-      else if (hadRealChange) setLoadedSupervisionScope("");
+      else setLoadedSupervisionScope("");
+    };
+    // Solution 1 : même chose, mais le Dashboard affiché ne relit que les écoles qui ont changé.
+    const reload = Object.assign(onChange, { forSchools: async (changedSchoolIds: string[]) => {
+      setDataVersion((value) => value + 1);
+      if (tabRef.current === "dashboard") await reloadChangedSchoolsRef.current(changedSchoolIds);
+      else setLoadedSupervisionScope("");
+    } });
+    const listenKey = `${supervisionScope}#${JSON.stringify(activeYears)}`;
+    const onReady = () => {
+      // Écoute relancée alors que le modèle de ces écoles est déjà affiché : un changement a pu
+      // passer entre l'ancienne et la nouvelle écoute, on relit (au moindre doute, tout).
+      if (loadedSupervisionKeyRef.current === listenKey) void onChange(true).catch(() => undefined);
+      setListenersReadyKey(listenKey);
     };
     return subscribeCoordinationDashboardUpdates(db as unknown as Firestore, supervisionScope.split("|"),
-      user.role === "sub_coordination_admin", onChange,
+      user.role === "sub_coordination_admin", reload,
       () => setSupervisionError("Actualisation automatique indisponible. Utilisez Actualiser ou vérifiez votre connexion et vos droits."),
-      activeYears);
+      activeYears, onReady);
   }, [activeYears, loadSupervision, supervisionScope, user.role]);
 
   useEffect(() => {
@@ -175,13 +222,17 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     supervisionRequestRef.current++;
     setSupervisionModel(emptySupervisionModel);
     setLoadedSupervisionScope("");
+    setLoadedSupervisionKey("");
     setSupervisionLoading(false);
   }, [supervisionScope]);
 
   useEffect(() => {
-    if (tab !== "dashboard" || !supervisionScope || loadedSupervisionScope === supervisionScope) return;
+    if (tab !== "dashboard" || !supervisionScope || (loadedSupervisionScope === supervisionScope && loadedSupervisionKey === supervisionKey)) return;
+    // Solution 3 : on lit seulement quand l'écoute a reçu ses premières réponses ; ainsi rien
+    // de ce qui arrive entre la lecture et l'écoute n'est perdu, sans lire deux fois.
+    if (db && listenersReadyKey !== supervisionKey) return;
     void loadSupervision().catch(() => undefined);
-  }, [loadSupervision, loadedSupervisionScope, supervisionScope, tab, supervisionRetry.token]);
+  }, [listenersReadyKey, loadSupervision, loadedSupervisionKey, loadedSupervisionScope, supervisionKey, supervisionScope, tab, supervisionRetry.token]);
 
   async function refreshCoordination() {
     setRefreshError("");

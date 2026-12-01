@@ -8,6 +8,14 @@ import { SUB_UNALLOCATED, isSubRubricId, readKeptForecastRows, subRubricBalanceV
 const digest = e => hash([e.id, e.schoolId, e.schoolYearId, e.currency, e.amount, e.createdAt, e.updatedAt, e.allocationRubricId ?? null, e.personnelPaymentId ?? null,
   ...(e.allocationSubRubricId !== undefined ? [e.allocationSubRubricId] : [])]);
 
+/** Solde d'une sous-rubrique après une dépense ; ses sous-sous-rubriques (Modèle ECP, version 3) seulement si elles existent. */
+function spentSub(own, delta, childId) {
+  const next = { receivedMinor: own?.receivedMinor ?? 0, spentMinor: (own?.spentMinor ?? 0) + delta };
+  if (!own?.children && !childId) return next;
+  const child = own?.children?.[childId] ?? {};
+  return { ...next, children: { ...(own?.children ?? {}), ...(childId ? { [childId]: { receivedMinor: child.receivedMinor ?? 0, spentMinor: (child.spentMinor ?? 0) + delta } } : {}) } };
+}
+
 /** Reads only; its closure must run after the existing cash check, in the SAME transaction. */
 export async function prepareFeeAllocationExpense({ db, transaction, caller, expense, previous = null, requestId, now }) {
   const source = expense ?? previous;
@@ -38,10 +46,21 @@ export async function prepareFeeAllocationExpense({ db, transaction, caller, exp
   // une modification ou une annulation reprend celle d'origine (une ancienne dépense sans sous-rubrique compte dans « Non affecté (rubrique) »).
   const subRubrics = Array.isArray(catalogEntry?.subRubrics) && catalogEntry.subRubrics.length
     ? validateSubRubrics(catalogEntry.subRubrics, { newId: () => fail("Sous-rubrique enregistrée sans identifiant.") }) : [];
-  const chosenSub = previous ? previous.allocationSubRubricId : expense?.allocationSubRubricId;
+  // Modèle ECP, version 3 : « sous-rubrique/sous-sous-rubrique » quand la sous-rubrique a des sous-sous-rubriques.
+  const chosenRaw = previous ? previous.allocationSubRubricId : expense?.allocationSubRubricId;
+  const chosenParts = typeof chosenRaw === "string" && chosenRaw.includes("/") ? chosenRaw.split("/") : null;
+  if (chosenParts && chosenParts.length !== 2) fail("Sous-sous-rubrique inconnue pour cette sous-rubrique.");
+  const chosenSub = chosenParts ? chosenParts[0] : chosenRaw, chosenChild = chosenParts ? chosenParts[1] : undefined;
   if (chosenSub !== undefined && (!subRubrics.length || (chosenSub !== SUB_UNALLOCATED && !(isSubRubricId(chosenSub) && subRubrics.some(s => s.id === chosenSub))))) fail("Sous-rubrique inconnue pour cette rubrique.");
   if (!previous && subRubrics.length && chosenSub === undefined) fail("Choisissez la sous-rubrique.");
   const subId = subRubrics.length ? chosenSub ?? SUB_UNALLOCATED : null;
+  // Modèle ECP, version 3 : 3e choix obligatoire seulement si la sous-rubrique a des sous-sous-rubriques ; une ancienne
+  // dépense sans ce choix compte dans « Reste (sous-rubrique) ».
+  const children = (subId && subId !== SUB_UNALLOCATED ? subRubrics.find(s => s.id === subId)?.children : null) ?? [];
+  if (chosenChild !== undefined && (!children.length || (chosenChild !== SUB_UNALLOCATED && !(isSubRubricId(chosenChild) && children.some(c => c.id === chosenChild))))) fail("Sous-sous-rubrique inconnue pour cette sous-rubrique.");
+  if (!previous && children.length && chosenChild === undefined) fail("Choisissez la sous-sous-rubrique.");
+  const childId = children.length ? chosenChild ?? SUB_UNALLOCATED : null;
+  const realChild = childId && childId !== SUB_UNALLOCATED ? childId : null;
   const sourceRef = db.doc(`feeAllocationRequests/expense_${hash([source.schoolId, source.id])}`);
   const balanceRef = db.doc(`feeAllocationBalances/${allocationBalanceId(source.schoolId, source.schoolYearId, source.currency, rubricId)}`);
   const movementId = `expense_${hash([source.schoolId, source.id, requestId])}`;
@@ -69,18 +88,22 @@ export async function prepareFeeAllocationExpense({ db, transaction, caller, exp
     const row = after.find(r => r.id === subId);
     if (row.availableMinor < 0) // Au niveau sous-rubrique, le reste s'appelle « Reste ».
     if (row.availableMinor < 0) fail(`Solde insuffisant sur « ${row.id === SUB_UNALLOCATED ? `Reste (${catalogEntry.name})` : row.name} » : disponible ${((row.availableMinor + delta) / 100).toFixed(2).replace(".", ",")} ${source.currency}. Rien n'a été enregistré.`, "allocation-insufficient-funds");
+    // Modèle ECP, version 3 : le solde est vérifié au niveau le plus bas (sous-sous-rubrique, ou « Reste (sous-rubrique) »).
+    const childRow = childId ? row.children?.find(c => c.id === childId) : null;
+    const childAfter = childRow ? childRow.availableMinor - (realChild ? delta : 0) : 0;
+    if (childRow && childAfter < 0) fail(`Solde insuffisant sur « ${childRow.name} » : disponible ${((childAfter + delta) / 100).toFixed(2).replace(".", ",")} ${source.currency}. Rien n'a été enregistré.`, "allocation-insufficient-funds");
   }
   const movement = assertFeeAllocationMovement({ id: movementId, schoolId: source.schoolId, originSchoolYearId: source.schoolYearId,
     collectionSchoolYearId: source.schoolYearId, currency: source.currency, sourceType: "expense", sourceId: source.id,
     sourceRevision: requestId, configVersionId: null, amountMinor: -delta, lines: [{ rubricId, amountMinor: -delta }],
     postedAt: now, collectedAt: source.createdAt, actorId: caller.uid, type: previous ? expense ? "correction" : "reversal" : "expense",
-    reversesMovementId: prior?.lastMovementId ?? null, ...(subId ? { subLines: [{ rubricId, subRubricId: subId, amountMinor: -delta }] } : {}),
+    reversesMovementId: prior?.lastMovementId ?? null, ...(subId ? { subLines: [{ rubricId, subRubricId: subId, amountMinor: -delta, ...(realChild ? { children: [{ childId: realChild, amountMinor: -delta }] } : {}) }] } : {}),
     sourceSnapshot: { ...source }, testOnly: state.testOnly });
   return () => {
     transaction.create(movementRef, movement);
     transaction.set(sourceRef, { schoolId: source.schoolId, sourceId: source.id, sourceDigest: expense ? digest(expense) : null,
       lastMovementId: movementId, deleted: !expense, updatedAt: now });
     transaction.update(balanceRef, { spentMinor, availableMinor, updatedAt: now,
-      ...(subId && subId !== SUB_UNALLOCATED ? { subBalances: { ...(balance.subBalances ?? {}), [subId]: { receivedMinor: balance.subBalances?.[subId]?.receivedMinor ?? 0, spentMinor: (balance.subBalances?.[subId]?.spentMinor ?? 0) + delta } } } : {}) });
+      ...(subId && subId !== SUB_UNALLOCATED ? { subBalances: { ...(balance.subBalances ?? {}), [subId]: spentSub(balance.subBalances?.[subId], delta, realChild) } } : {}) });
   };
 }

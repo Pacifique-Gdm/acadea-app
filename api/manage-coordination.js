@@ -397,7 +397,7 @@ export default async function handler(req, res) {
     // Lot 7 : modèle commun de répartition, lu et publié par le Coordinateur seulement (serveur uniquement).
     if (action === "allocation-template-read" || action === "allocation-template-publish" || action === "allocation-template-draft-save" || action === "allocation-template-draft-discard") {
       const caller = await requireActiveCoordinator(auth, db, token);
-      if (action === "allocation-template-read") return sendJson(res, 200, { ...await readAllocationTemplate({ db, caller }), ...await readAllocationEditorState({ db, caller }) });
+      if (action === "allocation-template-read") return sendJson(res, 200, { ...await readAllocationTemplate({ db, caller }), ...await readAllocationEditorState({ db, caller, withSchools: true }) });
       if (action !== "allocation-template-publish") {
         // Enregistrement automatique du brouillon : 30 par minute au plus (un toutes les 2 secondes).
         await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.allocation_template_draft", ...API_RATE_LIMITS.SCHOOL_MESSAGE });

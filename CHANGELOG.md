@@ -3,6 +3,14 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.48.0] — 2026-11-30 — Fonctionnalité
+- Modèle ECP : répartition sur 3 niveaux (rubrique, sous-rubrique, sous-sous-rubrique), en pourcentage ou montant fixe, avec catégories d'écoles, fusion de lignes et « Tout ce qui reste »
+- Modèle ECP : le 3e niveau suit les paiements, dépenses, salaires, l'ouverture, « Répartir le Reste », les tableaux et le PDF ; anciens modèles à 2 niveaux inchangés
+
+## [1.47.1] — 2026-11-30 — Correction
+- Dashboard Coordination : un paiement ne relit plus que l'école concernée (environ 20 lectures au lieu de plus de 10 000)
+- Dashboard Coordination : seul le personnel est lu, plus les comptes parents ; la Répartition des frais n'est préparée qu'à l'ouverture du Menu
+
 ## [1.47.0] — 2026-11-30 — Fonctionnalité
 - Dashboard : retrait des 6 cartes financières en double (et Arriérés), le calcul des arriérés ne se lance plus à l'ouverture ni pour le PDF
 

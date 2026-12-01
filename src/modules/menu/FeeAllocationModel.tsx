@@ -10,6 +10,7 @@ import { allocationClassLabel } from "../../utils/feeAllocationView";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { ModelClassesTable, ModelExample } from "./FeeAllocationModelClasses";
 
 const message = (cause: unknown) => userFacingError(cause, "Modèle de la coordination indisponible.");
 const newId = () => crypto.randomUUID().replaceAll("-", "");
@@ -73,7 +74,10 @@ const feeLabel = (fee: ModelFee) => `${fee.name} ${allocationClassLabel(fee.clas
 
 /** Confirmation dans le même panneau : rien n'est écrit avant « Créer le brouillon » (ou « Ajouter les sous-rubriques »). */
 export function AllocationModelScreen({ model, onClose, onSaved }: { model: SchoolAllocationModel; onClose: () => void; onSaved: (notice: string) => void }) {
-  const [choices, setChoices] = useState<Required<ModelChoices>>(() => ({ feeTypes: Object.fromEntries(model.fees.map((fee) => [fee.id, fee.typeId ?? "default"])), takeModel: {}, kept: {} }));
+  // Modèle ECP : catégories des classes « À choisir » (seulement si le modèle a des catégories : les anciens envois ne changent pas).
+  const ecp = Boolean(model.template.categories?.length);
+  const [choices, setChoices] = useState<Required<Omit<ModelChoices, "classCategories">> & Pick<ModelChoices, "classCategories">>(() => ({ feeTypes: Object.fromEntries(model.fees.map((fee) => [fee.id, fee.typeId ?? "default"])), takeModel: {}, kept: {},
+    ...(ecp ? { classCategories: { ...model.copy?.classCategories } } : {}) }));
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false), [uncertain, setUncertain] = useState(false), [error, setError] = useState("");
   const request = useRef<ApplyModelRequest | null>(null);
@@ -93,7 +97,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   // Tous les frais sont déjà en service : aucun brouillon à créer, seules les sous-rubriques sont ajoutées (décision de l'utilisateur, 28/11).
   const saveLabel = model.lockedCount > 0 && !model.fees.length ? "Ajouter les sous-rubriques" : "Créer le brouillon";
 
-  const change = (next: Partial<Required<ModelChoices>>) => { request.current = null; setError(""); setChoices((current) => ({ ...current, ...next })); };
+  const change = (next: Partial<ModelChoices>) => { request.current = null; setError(""); setChoices((current) => ({ ...current, ...next })); };
   async function save() {
     if (locked.current || (!request.current && !ready)) return;
     locked.current = true; setBusy(true); setError("");
@@ -123,6 +127,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const head = <thead><tr className="text-xs text-slate-600"><th className={`${cell} text-left`}>Rubrique</th><th className={numberCell}>Modèle</th><th className={numberCell}>Votre école</th><th className={cell}><span className="sr-only">État</span></th></tr></thead>;
   const groupTable = (group: ModelGroup) => {
     const over = group.totalBasisPoints > 10000;
+    if (group.choose) return null;
     if (group.skipped) return <p key={group.key} role="status" className="text-[13px] font-semibold text-red-700" data-model-skipped>{group.skippedText}</p>;
     const withAmount = group.rows.some((row) => row.modelFixedMinor !== null);
     return <div key={group.key} className="min-w-0" data-model-group>
@@ -159,13 +164,16 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   return <div className="grid min-w-0 gap-3 text-left" data-allocation-model="screen">
     <div><h3 className="text-[15px] font-bold text-ink">Utiliser le modèle (version {model.template.version})</h3>
       <p className="text-xs text-slate-500">{`Rien n'est enregistré avant « ${saveLabel} ».`}</p></div>
+    {ecp && plan.classes && <ModelClassesTable classes={plan.classes} template={model.template} currency={model.currency} value={choices.classCategories ?? {}} disabled={busy || uncertain}
+      onChoose={(key, categoryId) => { const next = { ...choices.classCategories }; if (categoryId) next[key] = categoryId; else delete next[key]; change({ classCategories: next }); }} />}
     {plan.groups.map(groupTable)}
+    {ecp && plan.groups.some((group) => group.skipped && !group.choose) && <p className="text-[11px] text-slate-600" data-model-skipped-note>Ce frais ne peut pas être validé ; les autres continuent. Les montants fixes ne sont jamais réduits.</p>}
     {!plan.groups.length && <p className="text-sm text-slate-600">Aucun frais à préparer pour le moment.</p>}
     {model.lockedCount > 0 && <p className="text-[13px] font-semibold text-slate-700" data-model-locked>{lockedFeesText(model.lockedCount)}</p>}
     {otherSubs.length > 0 && <div className="min-w-0"><table className="acadea-model-table w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>{otherSubs.flatMap((sub) => [<tr key={sub.key}><td className={cell} colSpan={4}>{sub.name}</td></tr>, ...subRows(sub)])}</tbody></table></div>}
     {hasBox && <p className="text-[11px] text-slate-600">Une rubrique « gardée » (absente du modèle) a une case : vous pouvez changer son % ici.</p>}
     {modelMissingAmounts(model.template, model.currency).map((text) => <p key={text} className="text-[13px] font-semibold text-amber-800" data-model-missing>{text}</p>)}
-    {plan.errors.map((text) => <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}
+    {!ecp && plan.errors.map((text) => <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}
     {plan.rubricDiffs.map((diff) => diffBox(diff.key, diff.label, diff.values.join(" ou "), diff.modelValues.join(" ou "), diff.take))}
     {subDiffs.map((diff) => diffBox(diff.key, diff.label, schoolSub(diff.mine), schoolSub(diff.model), diff.take))}
     {model.fees.length > 0 && <div className="min-w-0"><h4 className="mb-1 text-[13px] font-bold">Vos frais et leur type</h4>
@@ -179,9 +187,13 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
         })}</tbody></table></div>}
     <p className="rounded bg-slate-100 p-2.5 text-xs text-slate-700">« Non affecté » et « ↳ Reste » se calculent tout seuls. Rien n'est recréé en double. Vaut pour les paiements suivants seulement.
       {!model.active && subChanges && " Les sous-rubriques seront proposées après l'activation."}</p>
+    {ecp && <ModelExample groups={plan.groups} template={model.template} currency={model.currency} label={(group) => group.fees.map(feeLabel).join(", ")} />}
     {phraseNeeded && <HandTypedPhraseField phrase={SUB_RUBRICS_PHRASE} value={typed} onChange={(value) => { request.current = null; setTyped(value); }} />}
     <ErrorNotice error={error} />
     {uncertain && <p className="text-sm">L'enregistrement a peut-être abouti. La vérification renvoie exactement la même demande.</p>}
+    {/* Modèle ECP : la ligne « quoi compléter », juste au-dessus des boutons ; « Créer le brouillon » reste grisé. */}
+    {ecp && !uncertain && !ready && <div className="grid gap-1" data-model-todo>{(plan.errors.length ? plan.errors : [`Tapez « ${SUB_RUBRICS_PHRASE} » pour continuer.`]).map((text) =>
+      <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}</div>}
     <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions
       style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
       <button type="button" className="secondary-button w-full justify-center whitespace-nowrap px-2 max-[359px]:text-xs" disabled={busy} onClick={onClose}>Annuler</button>
