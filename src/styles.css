@@ -157,31 +157,8 @@ textarea {
   table.acadea-model-table span { font-size: 10px; }
 }
 
-/* Lot « Arbre complet » : sur téléphone (moins de 640 px), aucune colonne coupée. Chaque ligne de l'arbre devient
-   un bloc : le nom en haut, puis les montants dessous avec leur titre. Sur ordinateur, le tableau ne change pas. */
-@media (max-width: 639px) {
-  /* Le tableau entier passe en blocs : plus de calcul de colonnes, chaque ligne prend la largeur de l'écran. */
-  table[data-allocation-tree], table[data-allocation-tree] tbody, table[data-allocation-tree] tfoot { display: block; width: 100%; min-width: 0 !important; }
-  table[data-allocation-tree] thead { display: none; }
-  table[data-allocation-tree] tr { display: block; border-bottom: 1px solid #e2e8f0; padding: 6px 0; }
-  table[data-allocation-tree] td { display: flex; justify-content: space-between; gap: 12px; min-width: 0; border: 0; padding: 1px 8px; white-space: normal; text-align: right; }
-  table[data-allocation-tree] td:first-child { display: block; padding-top: 4px; padding-bottom: 4px; text-align: left; }
-  table[data-allocation-tree] tr[data-child-rubric-row] td:first-child { padding-left: 2.5rem; }
-  table[data-allocation-tree] tr[data-sub-rubric-row]:not([data-child-rubric-row]) td:first-child { padding-left: 1.5rem; }
-  table[data-allocation-tree] td:empty { display: none; }
-  table[data-allocation-tree] td::before { color: #475569; font-weight: 400; text-align: left; }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(2)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(3)::before { content: "%"; }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(3)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(4)::before { content: "Prévu total de l’année"; }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(4)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(5)::before { content: var(--tree-received, "Encaissé"); }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(5)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(6)::before { content: "Ouverture"; }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(6)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(7)::before { content: "Encaissements cumulés"; }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(7)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(8)::before { content: "Dépenses nettes cumulées"; }
-  table[data-allocation-tree] tr:not([data-child-rubric-row]) > td:nth-child(8)::before,
-  table[data-allocation-tree] tr[data-child-rubric-row] > td:nth-child(9)::before { content: "Solde disponible"; }
-}
+/* Petit lot d'affichage 1.53.2 (« Répartition des frais », décision de Pacifique) : même tableau en colonnes sur téléphone
+   et sur ordinateur, qui défile de côté avec une barre fixée en bas du drawer (StickyScrollTable). La colonne « Rubrique »
+   est plus large pour que les noms tiennent sur une ligne quand c'est possible ; les noms sont alignés à gauche. */
+[data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
+[data-allocation-table] [data-scroll-table] table td:first-child { min-width: 18rem; text-align: left; }

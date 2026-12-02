@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.53.2] — 2026-12-02 — Correction
+- Répartition des frais : tableau en colonnes partout, barre de défilement fixée en bas, colonne Rubrique plus large, montants lisibles
+
 ## [1.53.1] — 2026-12-02 — Correction
 - Vue du personnel et fenêtre « Partager » : flèches ↳ nettes et noms non étirés
 
