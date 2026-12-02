@@ -8,6 +8,7 @@ import { manageCoordinationAdministrator } from "./_lib/coordinationAdministrato
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import coordinationSchoolYearsHandler, { COORDINATION_SCHOOL_YEARS_ROUTE } from "./_lib/coordinationSchoolYearsHandler.js";
 import { publishAllocationTemplate, readAllocationEditorState, readAllocationTemplate, saveAllocationDraft } from "./_lib/coordinationAllocationTemplate.js";
+import { readCoordinationModelStatus } from "./_lib/feeAllocationModelLink.js";
 
 export const maxDuration = 300;
 
@@ -394,6 +395,13 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { profile: safeProfile });
     }
     if (SUB_COORDINATION_ACTIONS.has(action)) return await manageSubCoordination({ res, auth, db, token, input, action });
+    // Lot « Arbre complet » : écoles qui ont appliqué le modèle et sous-rubriques en attente (lecture seule, aucun montant).
+    if (action === "allocation-model-status") {
+      const caller = await requireActiveCoordinator(auth, db, token);
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.allocation-model-status", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
+      const schoolIds = Array.isArray(input.schoolIds) ? input.schoolIds.filter((value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(value)).slice(0, 60) : [];
+      return sendJson(res, 200, await readCoordinationModelStatus({ db, coordinationId: caller.coordinationId, schoolIds }));
+    }
     // Lot 7 : modèle commun de répartition, lu et publié par le Coordinateur seulement (serveur uniquement).
     if (action === "allocation-template-read" || action === "allocation-template-publish" || action === "allocation-template-draft-save" || action === "allocation-template-draft-discard") {
       const caller = await requireActiveCoordinator(auth, db, token);

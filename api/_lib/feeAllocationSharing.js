@@ -23,26 +23,70 @@ const isAdmin = (role) => role === "school_admin" || role === "admin";
 export const sharesId = (schoolId, yearId) => `${schoolId}__${yearId}`;
 const allowed = (body, keys) => { if (Object.keys(body).some((k) => !keys.includes(k))) fail(400, "invalid-argument", "Champs de partage non autorisés."); };
 
+const matches = (rule, uid) => rule && (rule.all === true ? !(rule.exceptUserIds ?? []).includes(uid) : (rule.userIds ?? []).includes(uid));
 /** Rubriques partagées avec une personne donnée (identifiant et rôle déjà vérifiés). */
 export function sharedRubricIds(shares, uid) {
-  return Object.entries(shares?.rubrics ?? {}).filter(([, rule]) => rule && (rule.all === true
-    ? !(rule.exceptUserIds ?? []).includes(uid) : (rule.userIds ?? []).includes(uid))).map(([rubricId]) => rubricId).sort();
+  return Object.entries(shares?.rubrics ?? {}).filter(([, rule]) => matches(rule, uid)).map(([rubricId]) => rubricId).sort();
+}
+/** Lot « Arbre complet » : une ligne partagée seule — « rubrique:sous-rubrique » ou « rubrique:sous-rubrique:sous-sous-rubrique ». */
+const LINE_KEY = /^[a-f0-9]{32}:[a-f0-9]{16}(?::[a-f0-9]{16})?$/;
+export const isShareLineKey = (value) => typeof value === "string" && LINE_KEY.test(value);
+export function sharedLineKeys(shares, uid) {
+  return Object.entries(shares?.lines ?? {}).filter(([key, rule]) => isShareLineKey(key) && matches(rule, uid)).map(([key]) => key).sort();
 }
 
-/** Garde seulement ce que la personne a le droit de voir : rubriques partagées, sans élève ni cas social. */
-export function filterWorkspaceForStaff(workspace, rubricIds) {
+/** Ligne partagée seule : elle devient une « rubrique » à part dans ce que reçoit la personne, avec SES seuls montants
+ * (solde, mouvements, prévu) et, pour une sous-rubrique, ses sous-sous-rubriques. Rien de la rubrique ni des lignes sœurs. */
+function sharedLine(workspace, key) {
+  const [rubricId, subId, childId] = key.split(":");
+  const balance = workspace.ledger?.balances.find((b) => b.rubricId === rubricId);
+  const sub = balance?.subView?.find((line) => line.id === subId && line.id !== "UNALLOCATED");
+  const line = childId ? sub?.children?.find((child) => child.id === childId && child.id !== "UNALLOCATED") : sub;
+  if (!line) return null;
+  const rubricName = workspace.rubricCatalog?.find((r) => r.id === rubricId)?.name ?? workspace.ledger.rubrics.find((r) => r.id === rubricId)?.name ?? "Rubrique";
+  const name = `${rubricName} ↳ ${sub.name}${childId ? ` ↳↳ ${line.name}` : ""}`;
+  const children = !childId && sub.children?.length ? sub.children : null;
+  const amountOf = (subLine) => childId ? (subLine.children ?? []).filter((c) => c.childId === childId).reduce((n, c) => n + c.amountMinor, 0) : subLine.amountMinor;
+  const own = (m) => (Array.isArray(m.subLines) ? m.subLines : []).filter((l) => l.rubricId === rubricId && l.subRubricId === subId);
+  return {
+    key, rubricId, name,
+    rubric: { id: key, name },
+    balance: { rubricId: key, currency: balance.currency, openingMinor: line.openingMinor ?? 0, receivedMinor: line.receivedMinor, spentMinor: line.spentMinor, reservedMinor: 0,
+      availableMinor: line.availableMinor, ...(children ? { subView: children } : {}) },
+    movement: (m) => {
+      const parts = own(m);
+      if (!parts.length) return null;
+      const amountMinor = m.sourceType === "transfer" ? 0 : parts.reduce((n, l) => n + amountOf(l), 0);
+      const subLines = children ? parts.flatMap((l) => (l.children ?? []).map((c) => ({ rubricId: key, subRubricId: c.childId, amountMinor: c.amountMinor }))) : [];
+      return { line: { rubricId: key, amountMinor }, subLines };
+    },
+    // Prévu de la ligne, par frais et classe (calculé par le serveur pour la sous-rubrique ou la sous-sous-rubrique).
+    forecast: (rows) => rows.filter((r) => r.rubricId === rubricId && !r.arrearsYearName).flatMap((r) => {
+      const amountMinor = (line.plannedMinor ?? []).filter((d) => d.feeTypeId === r.feeTypeId && d.classKey === (r.classOptionKey || r.className) && d.table === (r.table ?? 1)).reduce((n, d) => n + d.amountMinor, 0);
+      return amountMinor ? [{ feeTypeId: r.feeTypeId, className: r.className, classOptionKey: r.classOptionKey ?? null, table: 1, rubricId: key, rubricName: name, amountMinor,
+        studentsCount: r.studentsCount, rubricShare: 0, tariffMinor: r.tariffMinor, rubricMode: null, basisPoints: null }] : [];
+    }),
+  };
+}
+
+/** Garde seulement ce que la personne a le droit de voir : rubriques partagées (et lignes partagées seules), sans élève ni cas social. */
+export function filterWorkspaceForStaff(workspace, rubricIds, lineKeys = []) {
   const keep = new Set(rubricIds);
+  // Une ligne dont la rubrique entière est déjà partagée n'est pas reprise une seconde fois.
+  const lines = [...new Set(lineKeys)].filter((key) => isShareLineKey(key) && !keep.has(key.split(":")[0])).map((key) => sharedLine(workspace, key)).filter(Boolean);
   const ledger = workspace.ledger ? {
     ...workspace.ledger,
-    rubrics: workspace.ledger.rubrics.filter((r) => keep.has(r.id)),
-    balances: workspace.ledger.balances.filter((b) => keep.has(b.rubricId)),
+    rubrics: [...workspace.ledger.rubrics.filter((r) => keep.has(r.id)), ...lines.map((line) => line.rubric)],
+    balances: [...workspace.ledger.balances.filter((b) => keep.has(b.rubricId)), ...lines.map((line) => line.balance)],
     movements: workspace.ledger.movements.map((m) => {
-      const lines = m.lines.filter((l) => keep.has(l.rubricId));
-      return { id: m.id, sourceType: m.sourceType, type: m.type, amountMinor: lines.reduce((n, l) => n + l.amountMinor, 0), lines,
+      const extra = lines.map((line) => line.movement(m)).filter(Boolean);
+      const lineRows = [...m.lines.filter((l) => keep.has(l.rubricId)), ...extra.map((item) => item.line)];
+      const subLines = [...(Array.isArray(m.subLines) ? m.subLines.filter((l) => keep.has(l.rubricId)) : []), ...extra.flatMap((item) => item.subLines)];
+      return { id: m.id, sourceType: m.sourceType, type: m.type, amountMinor: lineRows.reduce((n, l) => n + l.amountMinor, 0), lines: lineRows,
         feeTypeId: m.feeTypeId ?? null, className: m.className ?? null, classOptionKey: m.classOptionKey ?? null,
         originSchoolYearId: m.originSchoolYearId, postedAt: m.postedAt,
         // F2 : parts des sous-rubriques des seules rubriques partagées.
-        ...(Array.isArray(m.subLines) && m.subLines.some((l) => keep.has(l.rubricId)) ? { subLines: m.subLines.filter((l) => keep.has(l.rubricId)) } : {}) };
+        ...(subLines.length ? { subLines } : {}) };
     }).filter((m) => m.lines.length > 0),
   } : workspace.ledger;
   return {
@@ -52,11 +96,12 @@ export function filterWorkspaceForStaff(workspace, rubricIds) {
     configs: workspace.configs.map((c) => ({ id: c.id, schoolId: c.schoolId, schoolYearId: c.schoolYearId, feeTypeId: c.feeTypeId,
       className: c.className, ...(c.classOptionKey ? { classOptionKey: c.classOptionKey } : {}), currency: c.currency, draftRevision: c.draftRevision ?? 0 })),
     // Le personnel ne voit jamais le nombre de cas sociaux.
-    ...(workspace.forecast ? { forecast: { ...workspace.forecast, socialStudentCount: undefined, rows: workspace.forecast.rows.filter((r) => keep.has(r.rubricId))
-      .map(({ socialVersionId: _s, ...row }) => ({ ...row, table: 1 })) } } : {}),
-    ...(workspace.rubricCatalog ? { rubricCatalog: workspace.rubricCatalog.filter((r) => keep.has(r.id)) } : {}),
+    ...(workspace.forecast ? { forecast: { ...workspace.forecast, socialStudentCount: undefined, rows: [...workspace.forecast.rows.filter((r) => keep.has(r.rubricId))
+      .map(({ socialVersionId: _s, ...row }) => ({ ...row, table: 1 })), ...lines.flatMap((line) => line.forecast(workspace.forecast.rows))] } } : {}),
+    ...(workspace.rubricCatalog ? { rubricCatalog: [...workspace.rubricCatalog.filter((r) => keep.has(r.id)), ...lines.map((line) => ({ id: line.key, name: line.name, hidden: false }))] } : {}),
     ledger,
     sharedRubricIds: [...keep],
+    ...(lines.length ? { sharedLineKeys: lines.map((line) => line.key) } : {}),
   };
 }
 
@@ -84,13 +129,14 @@ export async function manageFeeAllocationSharing({ db, caller, body, now = new D
     if (body.schoolId !== undefined && body.schoolId !== schoolId) fail(403, "permission-denied", "École hors périmètre.");
     const { yearId } = await readFeeAllocationYear(db, schoolId, school, undefined, false);
     const sharesSnap = await db.doc(`feeAllocationShares/${sharesId(schoolId, yearId)}`).get();
-    const rubricIds = sharedRubricIds(sharesSnap.data(), caller.uid);
-    if (body.action === "get-my-shares") return { operational: false, schoolId, rubricIds };
-    if (!rubricIds.length) fail(403, "permission-denied", "Aucune rubrique n'est partagée avec ce compte.");
-    if (body.action === "get-shared-revision") return readAllocationToken({ db, school, schoolId, extra: ["partage", rubricIds, sharesSnap.data()?.revision ?? null] });
+    const rubricIds = sharedRubricIds(sharesSnap.data(), caller.uid), lineKeys = sharedLineKeys(sharesSnap.data(), caller.uid);
+    // Le drawer s'affiche pour une rubrique ou une seule ligne partagée ; « rubricIds » reste la liste des rubriques entières.
+    if (body.action === "get-my-shares") return { operational: false, schoolId, rubricIds, ...(lineKeys.length ? { lineKeys } : {}) };
+    if (!rubricIds.length && !lineKeys.length) fail(403, "permission-denied", "Aucune rubrique n'est partagée avec ce compte.");
+    if (body.action === "get-shared-revision") return readAllocationToken({ db, school, schoolId, extra: ["partage", rubricIds, ...(lineKeys.length ? [lineKeys] : []), sharesSnap.data()?.revision ?? null] });
     if (body.fresh !== undefined && body.fresh !== true) fail(400, "invalid-argument", "Option de relecture invalide.");
     const workspace = await buildAllocationWorkspace({ db, caller, school, schoolId, body, retryPending: false });
-    return filterWorkspaceForStaff(workspace, rubricIds);
+    return filterWorkspaceForStaff(workspace, rubricIds, lineKeys);
   }
   // ----- Administrateur : liste, partage et retrait.
   const { school, schoolId } = await readFeeAllocationScope(db, caller, body.schoolId ?? caller.schoolId);
@@ -100,9 +146,9 @@ export async function manageFeeAllocationSharing({ db, caller, body, now = new D
   if (body.action === "get-shares") {
     allowed(body, ["action", "schoolId"]);
     const [snap, staff] = await Promise.all([ref.get(), eligibleStaff(db, schoolId)]);
-    return { operational: false, schoolId, schoolYearId: yearId, revision: snap.data()?.revision ?? null, rubrics: snap.data()?.rubrics ?? {}, staff };
+    return { operational: false, schoolId, schoolYearId: yearId, revision: snap.data()?.revision ?? null, rubrics: snap.data()?.rubrics ?? {}, ...(snap.data()?.lines ? { lines: snap.data().lines } : {}), staff };
   }
-  allowed(body, ["action", "schoolId", "requestId", "expectedRevision", "rubricId", "rubricIds", "all", "userIds", "target"]);
+  allowed(body, ["action", "schoolId", "requestId", "expectedRevision", "rubricId", "rubricIds", "all", "userIds", "target", "line", "lineKeys"]);
   if (!id(body.requestId) || body.requestId.length < 12 || !(body.expectedRevision === null || typeof body.expectedRevision === "string")) fail(400, "invalid-argument", "Demande de partage invalide.");
   const fingerprint = hash(body);
   const receiptRef = db.doc(`feeAllocationRequests/share_${hash([caller.uid, schoolId, body.requestId])}`);
@@ -120,30 +166,44 @@ export async function manageFeeAllocationSharing({ db, caller, body, now = new D
     const catalog = await readRubricCatalog(db, schoolId, yearId, tx);
     const rubricExists = (rid) => catalog.rubrics.some((r) => r.id === rid);
     const rubrics = structuredClone(current.rubrics ?? {});
+    const lines = structuredClone(current.lines ?? {});
+    // Lot « Arbre complet » : la ligne doit exister dans les sous-rubriques (ou sous-sous-rubriques) de la rubrique.
+    const lineExists = (key) => {
+      if (!isShareLineKey(key)) return false;
+      const [rubricId, subId, childId] = key.split(":");
+      const sub = (catalog.rubrics.find((r) => r.id === rubricId)?.subRubrics ?? []).find((item) => item.id === subId);
+      return !!sub && (!childId || (sub.children ?? []).some((child) => child.id === childId));
+    };
     if (body.action === "set-rubric-share") {
       if (!id(body.rubricId) || !rubricExists(body.rubricId) || typeof body.all !== "boolean") fail(400, "invalid-argument", "Rubrique ou choix invalide.");
+      if (body.line !== undefined && (!lineExists(body.line) || body.line.split(":")[0] !== body.rubricId)) fail(400, "invalid-argument", "Ligne de la rubrique invalide.");
       const userIds = [...new Set(Array.isArray(body.userIds) ? body.userIds : [])];
       if (userIds.length > 500 || userIds.some((u) => !id(u) || !staffIds.has(u))) fail(400, "invalid-argument", "Choisissez seulement du personnel qui a un espace Acadéa.");
-      if (body.all) rubrics[body.rubricId] = { all: true, userIds: [], exceptUserIds: [] };
-      else if (userIds.length) rubrics[body.rubricId] = { all: false, userIds: userIds.sort(), exceptUserIds: [] };
-      else delete rubrics[body.rubricId];
+      const target = body.line === undefined ? rubrics : lines, key = body.line ?? body.rubricId;
+      if (body.all) target[key] = { all: true, userIds: [], exceptUserIds: [] };
+      else if (userIds.length) target[key] = { all: false, userIds: userIds.sort(), exceptUserIds: [] };
+      else delete target[key];
     } else {
       // Retrait : `target` = "all" (tout le personnel) ou un identifiant ; `rubricIds` = null pour tout le drawer.
       const target = body.target;
       if (!(target === "all" || (id(target) && staffIds.has(target)))) fail(400, "invalid-argument", "Personne invalide.");
       const list = body.rubricIds === null ? Object.keys(rubrics) : Array.isArray(body.rubricIds) ? body.rubricIds : fail(400, "invalid-argument", "Rubriques invalides.");
-      for (const rid of list) {
-        const rule = rubrics[rid];
-        if (!rule) continue;
-        if (target === "all") { delete rubrics[rid]; continue; }
+      // Lignes partagées seules : toutes avec « tout le drawer », sinon celles choisies (aucune si non précisé).
+      const lineList = body.rubricIds === null ? Object.keys(lines) : body.lineKeys === undefined ? [] : Array.isArray(body.lineKeys) && body.lineKeys.every((key) => typeof key === "string") ? body.lineKeys : fail(400, "invalid-argument", "Lignes invalides.");
+      const revoke = (map, key) => {
+        const rule = map[key];
+        if (!rule) return;
+        if (target === "all") { delete map[key]; return; }
         if (rule.all) rule.exceptUserIds = [...new Set([...(rule.exceptUserIds ?? []), target])].sort();
-        else { rule.userIds = (rule.userIds ?? []).filter((u) => u !== target); if (!rule.userIds.length) delete rubrics[rid]; }
-      }
+        else { rule.userIds = (rule.userIds ?? []).filter((u) => u !== target); if (!rule.userIds.length) delete map[key]; }
+      };
+      for (const rid of list) revoke(rubrics, rid);
+      for (const key of lineList) revoke(lines, key);
     }
     const revision = hash([fingerprint, now]);
-    const next = { schoolId, schoolYearId: yearId, rubrics, revision, updatedAt: now, updatedBy: caller.uid };
+    const next = { schoolId, schoolYearId: yearId, rubrics, ...(Object.keys(lines).length || current.lines ? { lines } : {}), revision, updatedAt: now, updatedBy: caller.uid };
     tx.set(ref, next);
-    const result = { operational: false, schoolId, schoolYearId: yearId, revision, rubrics };
+    const result = { operational: false, schoolId, schoolYearId: yearId, revision, rubrics, ...(next.lines ? { lines } : {}) };
     tx.create(receiptRef, { schoolId, schoolYearId: yearId, userId: caller.uid, fingerprint, result, createdAt: now });
     return { ...result, idempotent: false };
   });
