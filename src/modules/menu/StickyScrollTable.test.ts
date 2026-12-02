@@ -29,6 +29,12 @@ describe("Répartition des frais 1.53.2", () => {
     expect(styles).toContain("[data-allocation-table] [data-scroll-table] table td:first-child { min-width: 18rem; text-align: left; }");
     expect(drawer).toContain('<h3 className="text-left text-sm font-bold text-ink">{title}</h3>');
   });
+  it("sur ordinateur (1280 px et plus) : colonnes de montants resserrées pour tenir sans barre, « Rubrique » toujours large", () => {
+    const desktop = styles.slice(styles.indexOf("@media (min-width: 1280px)"));
+    expect(desktop).toContain("table td { padding-left: 4px; padding-right: 4px; }");
+    expect(desktop).toContain("table thead th { font-size: 11px; line-height: 1.25; }");
+    expect(desktop).toContain("table td:first-child { min-width: 16rem; }");
+  });
   it("montants avec l'espace des milliers visible, et plus de « CDF », « v0 », « Frais du périmètre » sous le nom", () => {
     expect(drawer).toContain('const wideSpaces = (text: string) => text.replace(/\\u202f/g, "\\u00a0");');
     expect("889\u202f497,00 FC".replace(/\u202f/g, "\u00a0")).toBe("889\u00a0497,00 FC");

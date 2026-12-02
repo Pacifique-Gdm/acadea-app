@@ -162,3 +162,12 @@ textarea {
    est plus large pour que les noms tiennent sur une ligne quand c'est possible ; les noms sont alignés à gauche. */
 [data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
 [data-allocation-table] [data-scroll-table] table td:first-child { min-width: 18rem; text-align: left; }
+/* Sur ordinateur (1280 px et plus) : le tableau tient dans le drawer, sans barre. Les colonnes de montants sont resserrées
+   (marges des cellules plus petites, en-têtes un peu plus petits sur deux lignes) ; « Rubrique » reste large, montants entiers. */
+@media (min-width: 1280px) {
+  [data-allocation-table] [data-scroll-table] table th,
+  [data-allocation-table] [data-scroll-table] table td { padding-left: 4px; padding-right: 4px; }
+  [data-allocation-table] [data-scroll-table] table thead th { font-size: 11px; line-height: 1.25; }
+  [data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
+  [data-allocation-table] [data-scroll-table] table td:first-child { min-width: 16rem; }
+}
