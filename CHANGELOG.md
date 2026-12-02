@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.52.4] — 2026-12-01 — Correction
+- Cas sociaux : « Voir le détail » s'ouvre dans un drawer
+
 ## [1.52.3] — 2026-12-01 — Correction
 - PDF des Cas sociaux lisible
 

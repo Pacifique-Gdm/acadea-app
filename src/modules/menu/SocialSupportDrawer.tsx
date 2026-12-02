@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
 import { beneficiariesPdfHeading, beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
 import { supportHistoryActionLabel, toSupportPeople } from "./supportPersonnel";
-import { SupportDetailGuard, SupportHistoryDetail } from "./supportHistoryDetail";
+import { SUPPORT_BEFORE_TITLE, SUPPORT_DETAIL_CLOSE_LABEL, SUPPORT_DETAIL_TITLE, SupportDetailGuard, SupportHistoryDetail } from "./supportHistoryDetail";
 import { supportStatusLabel } from "./supportHistoryDetailView";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -111,7 +111,7 @@ export function SocialSupportDrawer({
     [filterStatus, setFilterStatus] = useState(""),
     [filterAction, setFilterAction] = useState("");
   // 01/12/2026 (1.52.1) : instantané de l'historique tel qu'enregistré, lu prudemment (champs parfois absents).
-  const [detail, setDetail] = useState<{ snapshot: unknown; decision: SupportDecision; key: string } | null>(null);
+  const [detail, setDetail] = useState<{ snapshot: unknown; decision: SupportDecision; key: string; title: string } | null>(null);
   const request = useRef({ fingerprint: "", id: "" });
   const [editConfirmation, setEditConfirmation] = useState("");
   const [confirmEditOpen, setConfirmEditOpen] = useState(false);
@@ -868,14 +868,14 @@ export function SocialSupportDrawer({
                 <div className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
                   <button
                     className="secondary-button"
-                    onClick={() => setDetail({ snapshot: event.after, decision, key: `${event.id}:after` })}
+                    onClick={() => setDetail({ snapshot: event.after, decision, key: `${event.id}:after`, title: SUPPORT_DETAIL_TITLE })}
                   >
                     Voir le détail
                   </button>
                   {event.before && (
                     <button
                       className="secondary-button"
-                      onClick={() => setDetail({ snapshot: event.before, decision, key: `${event.id}:before` })}
+                      onClick={() => setDetail({ snapshot: event.before, decision, key: `${event.id}:before`, title: SUPPORT_BEFORE_TITLE })}
                     >
                       Anciennes valeurs
                     </button>
@@ -942,19 +942,21 @@ export function SocialSupportDrawer({
         <SocialSupportDrawer key={`${editTarget.id}:${editTarget.version}`} user={user} school={school} years={years} data={data}
           editingDecision={editTarget} onDirtyChange={setEditDirty} onEdited={(decision) => {
             setDecisions((rows) => rows.map((row) => row.id === decision.id ? decision : row));
-            setDetail((current) => current?.decision.id === decision.id ? { snapshot: decision, decision, key: "edited:" + decision.id } : current);
+            setDetail((current) => current?.decision.id === decision.id ? { snapshot: decision, decision, key: "edited:" + decision.id, title: SUPPORT_DETAIL_TITLE } : current);
             setSuccess("Modification confirmée par le serveur."); setEditTarget(null);
           }} />
       </AdminDrawer>}
-      {/* 01/12/2026 (1.52.1) : détail protégé ; une ligne ancienne incomplète affiche un message clair, jamais une page blanche. */}
+      {/* 01/12/2026 (1.52.1) : détail protégé ; une ligne ancienne incomplète affiche un message clair, jamais une page blanche.
+          01/12/2026 (maquette validée par Pacifique) : le détail s'ouvre dans un drawer superposé, fermé par sa croix ou Échap. */}
       {detail && (
-        <SupportDetailGuard key={detail.key} onClose={() => setDetail(null)}>
-          <SupportHistoryDetail
-            snapshot={detail.snapshot}
-            ctx={{ schools: scopedSchools, years, feeTypes: data.feeTypes, people, fallbackCurrency: detail.decision.currency }}
-            onClose={() => setDetail(null)}
-          />
-        </SupportDetailGuard>
+        <AdminDrawer title={detail.title} closeLabel={SUPPORT_DETAIL_CLOSE_LABEL} onClose={() => setDetail(null)}>
+          <SupportDetailGuard key={detail.key}>
+            <SupportHistoryDetail
+              snapshot={detail.snapshot}
+              ctx={{ schools: scopedSchools, years, feeTypes: data.feeTypes, people, fallbackCurrency: detail.decision.currency }}
+            />
+          </SupportDetailGuard>
+        </AdminDrawer>
       )}
     </div>
   );
