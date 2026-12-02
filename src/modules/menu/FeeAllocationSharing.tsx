@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { TreeArrowName } from "./TreeArrowName";
 import { AdminDrawer } from "../../components/ui";
 import { AllocationApiError, revokeShare, setRubricShare, staffPersonLabel, type AllocationShares } from "../../services/feeAllocation";
 import { allocationViewers, shareRuleLabel, shareTreeLines, type Viewer } from "./feeAllocationSharingState";
@@ -85,7 +86,7 @@ export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { sch
         <fieldset className="mb-3 grid gap-1" aria-label="Que partager ?">
           {[{ key: "", depth: 0, name: "" }, ...tree].map((line) => <label key={line.key || "toute"} className={`flex items-start gap-2 rounded border p-2 ${line.depth === 1 ? "ml-4 bg-slate-50" : line.depth === 2 ? "ml-8 bg-slate-50 text-xs" : ""} ${target === line.key ? "border-ink" : "border-slate-200"}`}>
             <input type="radio" name={`quoi-${rubric.id}`} checked={target === line.key} onChange={() => pick(line.key)} />
-            <span className="min-w-0 break-words">{line.depth === 0 ? <><b>Toute la rubrique</b> (avec toutes ses sous-lignes)</> : `${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`}
+            <span className="min-w-0 break-words text-left">{line.depth === 0 ? <><b>Toute la rubrique</b> (avec toutes ses sous-lignes)</> : <TreeArrowName text={`${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`} />}
               {shareRuleLabel(ruleOf(line.key)) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareRuleLabel(ruleOf(line.key))}</span>}</span></label>)}
         </fieldset></>}
       <p className="mb-2 font-semibold">{tree.length > 0 ? `2. Avec qui partager « ${targetName} » ?` : "Avec qui partager cette rubrique ?"}</p>
