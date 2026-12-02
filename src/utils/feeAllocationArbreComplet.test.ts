@@ -1,7 +1,10 @@
 // Lot « Arbre complet » (maquette v2 validée) : arbre du tableau et du PDF, PDF avec les noms du catalogue, partage d'une ligne.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { allocationSubLines, allocationTreeView, withCatalogNames, type AllocationRow } from "./feeAllocationView";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MODEL_PENDING_LINE, allocationSubLines, allocationTreeView, withCatalogNames, withModelStatus, type AllocationRow } from "./feeAllocationView";
+import { CoordinationModelBanner } from "../modules/menu/CoordinationModelBanner";
 import { feeAllocationPdfSections } from "./feeAllocationPdf";
 import { allocationViewers, shareLineNames, shareTreeLines } from "../modules/menu/feeAllocationSharingState";
 import type { AllocationShares, AllocationWorkspace } from "../services/feeAllocation";
@@ -39,22 +42,20 @@ describe("arbre complet : lignes de l'arbre", () => {
 describe("arbre complet : PDF", () => {
   const lines = allocationSubLines(balance, "CDF")!;
   const pdf = (rows: AllocationRow[]) => feeAllocationPdfSections(rows, "Frais : Tous les frais", "École · 2026-2027").join("");
-  it("colonne « % », « Total FC », « regroupe : … » sous le nom, et les 13 lignes « ↳↳ » en entier, dans l'ordre", () => {
+  it("« Total FC », « regroupe : … » sous le nom (pourcentage dans le nom), et les 13 lignes « ↳↳ » en entier, dans l'ordre", () => {
     const html = pdf([row({ subLines: lines.flatMap((line) => [line, ...(line.children ?? []).map((kid) => ({ ...kid, level: 3 as const, parentId: line.id }))]) })]);
-    expect(html).toMatch(/>%</);
     expect(html).toContain("Total FC : prévu");
     expect(html).not.toContain("Total CDF");
     expect(html).toContain("<br><span style=\"color: #64748b; font-size: 0.85em\" data-merged-lines>regroupe : Hiérarchie 40 % · Coordination provinciale 10 % · Association des parents 1 %</span>");
-    const positions = KIDS.map((name) => html.indexOf(`↳↳ ${name}<`));
+    const positions = KIDS.map((name, i) => html.indexOf(`↳↳ ${name} (${SHARES[i]} %)`));
     expect(positions.every((at) => at > 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(html).toContain("↳ Enseignants debout<");
+    expect(html).toContain("↳ Enseignants debout (93 %)");
     expect(html).not.toMatch(/[⁡⁢⁤]/);
   });
-  it("avant l'activation (aucune ligne « ↳ ») : ni colonne « % », ni « Total FC »", () => {
+  it("avant l'activation (aucune ligne « ↳ ») : pas de « Total FC », rien ne change", () => {
     const html = pdf([row()]);
     expect(html).toContain("Total CDF : prévu");
-    expect(html).not.toMatch(/>%</);
   });
   it("le PDF prend le nouveau nom d'une rubrique renommée (noms du catalogue, comme l'écran)", () => {
     const workspace = { rubricCatalog: [{ id: "r", name: "Frais de l'ECC", hidden: false }],
@@ -82,5 +83,37 @@ describe("arbre complet : partage d'une seule ligne", () => {
     const viewers = allocationViewers(shares, new Map([["f", "Frais de fonctionnement"], ...shareLineNames([rubric])]));
     expect(viewers.map((v) => [v.label, v.rubricIds, v.lineKeys])).toEqual([
       ["Tout le personnel", ["f"], [hierarchie]], ["MBUYI Jean", ["f"], [debout]], ["NSIMBA Paul", ["f"], [hierarchie]]]);
+  });
+});
+
+describe("arbre complet : Coordination (bandeau, ligne grise, « (modèle : …) »)", () => {
+  const lines = allocationSubLines(balance, "CDF")!;
+  const schools = { s: { rubrics: { r: { modelName: "Appui (modèle)", subModelNames: { [hex(1)]: "Enseignants debout (modèle)" } }, p: { pendingSubs: true } } } };
+  it("noms du modèle et attente des sous-rubriques, sans changer aucun montant", () => {
+    const rows = [row({ subLines: lines }), row({ key: "s/y/3/p", rubricId: "p", rubricName: "20 000 FC" })];
+    const marked = withModelStatus(rows, schools);
+    expect(marked[0].modelName).toBe("Appui (modèle)");
+    expect(marked[0].subLines![0].tree!.modelName).toBe("Enseignants debout (modèle)");
+    expect(marked[1].modelPending).toBe(true);
+    const money = (items: AllocationRow[]) => JSON.stringify(items.map((item) => [item.amountMinor, item.financial, item.subLines?.map((line) => [line.cumulativeReceivedMinor, line.availableMinor])]));
+    expect(money(marked)).toBe(money(rows));
+    expect(withModelStatus(rows, undefined)).toBe(rows);
+  });
+  it("PDF : ligne grise en italique sous la rubrique en attente, et « (modèle : …) »", () => {
+    const html = feeAllocationPdfSections(withModelStatus([row({ subLines: lines }), row({ key: "s/y/3/p", rubricId: "p", rubricName: "20 000 FC" })], schools), "Frais", "École").join("");
+    const pending = MODEL_PENDING_LINE.split("'")[0];
+    expect(html).toContain(pending);
+    expect(html).toContain('<td style="color: #64748b; font-style: italic" data-model-pending-pdf-row class=');
+    expect(html.indexOf("20 000 FC")).toBeLessThan(html.indexOf(pending));
+    expect(html).toContain("Appui aux besoins des enseignants (modèle : Appui (modèle))");
+    expect(html).toContain("↳ Enseignants debout (93 %) (modèle : Enseignants debout (modèle))");
+    expect(html).not.toMatch(/\u206f/);
+  });
+  it("bandeau : version, X écoles sur Y, et les écoles qui ne l'ont pas appliqué", () => {
+    const html = renderToStaticMarkup(createElement(CoordinationModelBanner, { status: { version: 1, total: 19, applied: 1, notApplied: ["INSTITUT KINGU / CBCO", "INSTITUT MFUTA", "C", "D"] } }));
+    expect(html).toContain("Modèle de la coordination (version 1) appliqué par 1 école sur 19");
+    expect(html).toContain("Écoles qui ne l&#x27;ont pas encore appliqué : INSTITUT KINGU / CBCO, INSTITUT MFUTA, … (2 autres).");
+    expect(html).toContain("Voir la liste");
+    expect(renderToStaticMarkup(createElement(CoordinationModelBanner, { status: { version: 0 } }))).toBe("");
   });
 });

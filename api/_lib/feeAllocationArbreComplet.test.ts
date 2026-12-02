@@ -51,7 +51,8 @@ function attach(db: Db, { name = "20 000 FC", extra = true } = {}) {
 }
 /** Copie du modèle faite AVANT l'activation (cas BUMBU) : snapshot sans numéro de version, sous-rubriques en attente. */
 function pendingCopy(db: Db) {
-  const { coordinationId: _c, name: _n, version: _v, ...snapshot } = template(1);
+  const snapshot: Record<string, unknown> = { ...template(1) };
+  for (const key of ["coordinationId", "name", "version"]) delete snapshot[key];
   db.records.set("feeAllocationModelCopies/school__year", { schoolId: "school", schoolYearId: "year", coordinationId: "co", version: 1, snapshot, dismissedVersion: 0, feeTypeChoices: {}, pendingSubRubrics: true, copiedAt: at });
 }
 async function activate(db: Db, openingMinor = 2500) {

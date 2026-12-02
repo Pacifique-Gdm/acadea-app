@@ -18,7 +18,10 @@ export type AllocationRow = { key: string; schoolId: string; schoolName: string;
   /** Lignes « ↳ » : solde global de chaque sous-rubrique, puis « Non affecté (rubrique) ». Jamais comptées dans les totaux. */
   subLines?: AllocationSubLine[];
   /** F2 (28/11/2026) : lignes « ↳ » du tableau 3 (tableaux 1 et 2 additionnés), calculées avec la rubrique. */
-  subLinesTotal?: AllocationSubLine[] };
+  subLinesTotal?: AllocationSubLine[];
+  /** Lot « Arbre complet » (Coordination) : nom de la ligne dans le modèle quand l'école l'a renommée, et sous-rubriques du
+   * modèle en attente (l'école n'a pas encore appliqué le modèle). */
+  modelName?: string; modelPending?: boolean };
 /** Une ligne « ↳ » (null = « — », donnée absente). F2 (28/11/2026) : prévu, encaissé selon le filtre et ouverture
  * remplis avec le pourcentage de la sous-rubrique (montant fixe converti en %) ; « Reste » = rubrique moins le reste. */
 export type AllocationSubLine = { id: string; name: string; openingMinor: number | null; cumulativeReceivedMinor: number; cumulativeSpentMinor: number; availableMinor: number;
@@ -31,7 +34,7 @@ export type AllocationSubLine = { id: string; name: string; openingMinor: number
   children?: AllocationSubLine[]; restName?: string;
   /** Lot « Arbre complet » : nom sans le pourcentage, pourcentage (colonne « % ») et lignes regroupées (« regroupe : … »). */
   tree?: AllocationTreeInfo };
-export type AllocationTreeInfo = { label: string; share: string; merged?: string };
+export type AllocationTreeInfo = { label: string; share: string; merged?: string; modelName?: string };
 const shareText = (line: { mode?: "percent" | "fixed"; basisPoints?: number; fixedMinor?: number }, currency: "USD" | "CDF") =>
   line.mode === "fixed" ? perStudentLabel(line.fixedMinor ?? 0, currency) : `${((line.basisPoints ?? 0) / 100).toLocaleString("fr-FR")} %`;
 /** Lot « Arbre complet » : « regroupe : Synode national 5 % · BCC 25 % » sous une ligne qui regroupe des lignes du modèle. */
@@ -140,6 +143,23 @@ export function allocationPeriod(value: string, from: string, to: string, now = 
     return { from, to };
   }
   return { from: "", to: "" };
+}
+/** Lot « Arbre complet » : ligne grise, à l'écran et dans le PDF de la Coordination. */
+export const MODEL_PENDING_LINE = "Sous-rubriques du modèle en attente : l'école doit appliquer le modèle";
+type ModelSchools = Record<string, { rubrics: Record<string, { modelName?: string; pendingSubs?: boolean; subModelNames?: Record<string, string> }> }>;
+/** Lot « Arbre complet » (Coordination) : ajoute aux lignes le nom du modèle (« (modèle : …) ») et l'attente des sous-rubriques.
+ * Aucun montant ne change. */
+export function withModelStatus(rows: AllocationRow[], schools?: ModelSchools): AllocationRow[] {
+  if (!schools) return rows;
+  return rows.map((row) => {
+    const info = schools[row.schoolId]?.rubrics?.[row.rubricId ?? ""];
+    if (!info) return row;
+    const names = info.subModelNames ?? {};
+    const mark = (line: AllocationSubLine): AllocationSubLine => ({ ...line, ...(line.tree && names[line.id] ? { tree: { ...line.tree, modelName: names[line.id] } } : {}),
+      ...(line.children ? { children: line.children.map(mark) } : {}) });
+    return { ...row, ...(info.modelName ? { modelName: info.modelName } : {}), ...(info.pendingSubs ? { modelPending: true } : {}),
+      ...(row.subLines ? { subLines: row.subLines.map(mark) } : {}), ...(row.subLinesTotal ? { subLinesTotal: row.subLinesTotal.map(mark) } : {}) };
+  });
 }
 /** Lot 27b : les noms viennent du catalogue des rubriques (un renommage s'applique partout).
  * Lot « Arbre complet » : utilisé par l'écran ET par le PDF, qui prend donc lui aussi le nouveau nom. */

@@ -7,6 +7,10 @@ export type SchoolAllocationModel = {
   template: ModelSnapshot & { version: number; name: string };
   copy: null | { version: number; snapshot: ModelSnapshot | null; dismissedVersion: number; pendingSubRubrics: boolean; classCategories?: Record<string, string> };
   active: boolean; lockedCount: number; catalog: ModelCatalogEntry[]; fees: ModelFee[];
+  /** Lot « Arbre complet » : lignes que la nouvelle version renomme (l'école n'avait pas changé leur nom). */
+  renames?: { from: string; to: string }[];
+  /** Cas BUMBU : sous-rubriques en attente ajoutées sans phrase (aucune rubrique n'a encore de sous-rubrique). */
+  subRubricsWithoutPhrase?: boolean;
 };
 
 /** `null` : aucun modèle pour cette école (rien n'est affiché). */
@@ -19,7 +23,7 @@ export async function loadSchoolAllocationModel(schoolId: string): Promise<Schoo
 
 export type ApplyModelRequest = { requestId: string; version: number; schoolYearId: string; choices: ModelChoices; revisions: Record<string, number>; confirmation?: string };
 export const applyAllocationModel = (request: ApplyModelRequest) =>
-  allocationRequest<{ version: number; draftCount: number; createdRubrics: string[]; subRubricsUpdated: number; pendingSubRubrics: boolean; skippedCount?: number }>("apply-model", request);
+  allocationRequest<{ version: number; draftCount: number; createdRubrics: string[]; subRubricsUpdated: number; pendingSubRubrics: boolean; skippedCount?: number; renamedRubrics?: number }>("apply-model", request);
 export const keepAllocationModelVersion = (request: { requestId: string; version: number; schoolYearId: string }) =>
   allocationRequest<{ dismissedVersion: number }>("keep-model-version", request);
 

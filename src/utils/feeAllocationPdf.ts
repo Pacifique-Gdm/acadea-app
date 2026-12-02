@@ -1,5 +1,5 @@
 import type { AllocationRow, AllocationFinancialField, AllocationSubLine } from "./feeAllocationView";
-import { CHILD_LINES_LEGEND, SUB_LINES_LEGEND, allocationTreeView, treeCurrencyLabel, allocationTotals, allocationFinancialTotals, buildAllocationTables, noAllocationConfigured, unavailableAllocation, unbreakableMoney } from "./feeAllocationView";
+import { CHILD_LINES_LEGEND, MODEL_PENDING_LINE, SUB_LINES_LEGEND, allocationTreeView, treeCurrencyLabel, allocationTotals, allocationFinancialTotals, buildAllocationTables, noAllocationConfigured, unavailableAllocation, unbreakableMoney } from "./feeAllocationView";
 import { escapePdfHtml, pdfSection, pdfTable } from "./pdf";
 
 /** Version 1.20.1 : PDF réduit au titre, à l'école, à l'année, à la date (en-tête), aux tableaux et à leurs totaux.
@@ -25,7 +25,11 @@ const childRows = (html: string) => !html.includes(CHILD_MARK) && !html.includes
  * une fois le tableau construit (le texte des cellules est échappé). */
 const MERGED_MARK = "\u2061";
 const mergedLines = (html: string) => !html.includes(MERGED_MARK) ? html : html.replace(/\u2061([^<]*)/g, '<br><span style="color: #64748b; font-size: 0.85em" data-merged-lines>$1</span>');
-export const FEE_ALLOCATION_PDF_WEIGHTS = { operational: [22, 12, 16, 12, 12, 12, 14], preparatory: [52, 22, 26], tree: [21, 6, 11, 15, 11, 11, 11, 14] } as const;
+/** Lot « Arbre complet » (Coordination) : ligne grise en italique « Sous-rubriques du modèle en attente… ». */
+const PENDING_MARK = "\u206f";
+const pendingRows = (html: string) => !html.includes(PENDING_MARK) ? html : html.split("<tr>").map((part) => !part.includes(`<span class="cell-inner">${PENDING_MARK}`) ? part
+  : part.replace(PENDING_MARK, "").replaceAll("<td class=", '<td style="color: #64748b; font-style: italic" data-model-pending-pdf-row class=')).join("<tr>");
+export const FEE_ALLOCATION_PDF_WEIGHTS = { operational: [22, 12, 16, 12, 12, 12, 14], preparatory: [52, 22, 26] } as const;
 
 export function feeAllocationPdfSections(rows: AllocationRow[], filterLabel: string, context: string, periodSelected = false, options: { onlyTableThree?: boolean; configured?: boolean; canAdd?: boolean; filtered?: boolean } = {}) {
   const operational = rows.some(r => r.financial);
@@ -35,25 +39,26 @@ export function feeAllocationPdfSections(rows: AllocationRow[], filterLabel: str
   // F2 (28/11/2026) : montants insécables, jamais coupés sur deux lignes.
   // 1.43.0 : un montant négatif s'écrit « −$16,67 » / « −16 670,00 FC » partout dans le PDF (lignes de rubrique et totaux aussi).
   const money = (minor: number, currency: "CDF" | "USD") => minor < 0 ? `−${unbreakableMoney(-minor, currency)}` : unbreakableMoney(minor, currency);
-  const name = (row: AllocationRow) => `${row.rubricName}${row.percentLabel ? ` (${row.percentLabel})` : ""}${multipleSchools ? ` · ${row.schoolName}` : ""}${row.percentDetail ? ` — ${row.percentDetail}` : ""}${row.financial ? "" : ` · ${row.feeName} · ${row.classLabel}`}${row.stale ? " · tarif à revérifier" : ""}`;
+  const name = (row: AllocationRow) => `${row.rubricName}${row.percentLabel ? ` (${row.percentLabel})` : ""}${row.modelName ? ` (modèle : ${row.modelName})` : ""}${multipleSchools ? ` · ${row.schoolName}` : ""}${row.percentDetail ? ` — ${row.percentDetail}` : ""}${row.financial ? "" : ` · ${row.feeName} · ${row.classLabel}`}${row.stale ? " · tarif à revérifier" : ""}`;
   const globalFields = ["openingMinor", "cumulativeReceivedMinor", "cumulativeSpentMinor", "availableMinor"] as const;
   const globalLabels = ["Ouverture", "Encaissé (cumul)", "Dépensé (cumul)", "Disponible"];
-  // Lot « Arbre complet » : après l'activation, avec des lignes « ↳ », le PDF montre le même arbre que l'écran (colonne « % »).
+  // Lot « Arbre complet » : après l'activation, avec des lignes « ↳ », le PDF montre le même arbre que l'écran. Le pourcentage
+  // reste dans le nom (« ↳ Hiérarchie (51 %) », lu par les anciens tests) ; « regroupe : … » dessous ; « Total FC ».
   const tree = operational && allocationTreeView(rows);
-  const weights = FEE_ALLOCATION_PDF_WEIGHTS[tree ? "tree" : operational ? "operational" : "preparatory"];
-  const shift = tree ? 1 : 0;
-  const subName = (sub: AllocationSubLine) => tree && sub.tree ? `${sub.tree.label}${sub.tree.merged ? `${MERGED_MARK}regroupe : ${sub.tree.merged}` : ""}` : sub.name;
+  const weights = FEE_ALLOCATION_PDF_WEIGHTS[operational ? "operational" : "preparatory"];
+  const subName = (sub: AllocationSubLine) => tree && sub.tree ? `${sub.name}${sub.tree.modelName ? ` (modèle : ${sub.tree.modelName})` : ""}${sub.tree.merged ? `${MERGED_MARK}regroupe : ${sub.tree.merged}` : ""}` : sub.name;
+  const pendingOf = (row: AllocationRow) => (row as AllocationRow & { pendingLine?: boolean }).pendingLine === true;
   // Lignes « ↳ » des sous-rubriques (F2 : toutes les colonnes remplies ; « — » seulement si une donnée manque).
   const subOf = (row: AllocationRow) => (row as AllocationRow & { subLine?: AllocationSubLine }).subLine;
   const subMoney: Record<AllocationFinancialField, (line: AllocationSubLine) => number | null> = { openingMinor: (l) => l.openingMinor, cumulativeReceivedMinor: (l) => l.cumulativeReceivedMinor,
     cumulativeSpentMinor: (l) => l.cumulativeSpentMinor, availableMinor: (l) => l.availableMinor, receivedMinor: (l) => l.receivedMinor ?? null, spentMinor: () => null, arrearsMinor: () => null, formerMinor: () => null };
   const columns = [
     // Modèle ECP, version 3 : « ↳↳ » pour une sous-sous-rubrique (comptée dans sa sous-rubrique), décalée vers la droite.
-    { header: "Rubrique", render: (row: AllocationRow) => subOf(row) ? (subOf(row)!.level === 3 ? `${subOf(row)!.id.endsWith("/UNALLOCATED") ? CHILD_REST_MARK : CHILD_MARK}\u00a0\u00a0↳↳ ${subName(subOf(row)!)}` : `↳ ${subName(subOf(row)!)}`) : name(row), weight: weights[0] },
-    ...(tree ? [{ header: "%", render: (row: AllocationRow) => subOf(row)?.tree?.share ?? "", weight: weights[1] }] : []),
-    { header: "Prévu de l’année", render: (row: AllocationRow) => { const sub = subOf(row); return sub ? (sub.plannedMinor === null || sub.plannedMinor === undefined ? "—" : money(sub.plannedMinor, row.currency)) : money(row.amountMinor, row.currency); }, align: "right" as const, weight: weights[1 + shift] },
-    { header: receivedLabel, weight: weights[2 + shift], render: (row: AllocationRow) => subOf(row) ? (subMoney.receivedMinor(subOf(row)!) === null ? "—" : money(subMoney.receivedMinor(subOf(row)!)!, row.currency)) : row.financial ? `${money(row.financial.receivedMinor, row.currency)} (dont arriérés : ${money(row.financial.arrearsMinor, row.currency)}${row.financial.formerMinor ? ` ; dont anciens élèves : ${money(row.financial.formerMinor, row.currency)}` : ""})` : "Non disponible" },
-    ...(operational ? globalFields.map((field: AllocationFinancialField, i) => ({ header: globalLabels[i], weight: weights[3 + shift + i], render: (row: AllocationRow) => {
+    { header: "Rubrique", render: (row: AllocationRow) => pendingOf(row) ? `${PENDING_MARK}${MODEL_PENDING_LINE}` : subOf(row) ? (subOf(row)!.level === 3 ? `${subOf(row)!.id.endsWith("/UNALLOCATED") ? CHILD_REST_MARK : CHILD_MARK}\u00a0\u00a0↳↳ ${subName(subOf(row)!)}` : `↳ ${subName(subOf(row)!)}`) : name(row), weight: weights[0] },
+    { header: "Prévu de l’année", render: (row: AllocationRow) => { if (pendingOf(row)) return ""; const sub = subOf(row); return sub ? (sub.plannedMinor === null || sub.plannedMinor === undefined ? "—" : money(sub.plannedMinor, row.currency)) : money(row.amountMinor, row.currency); }, align: "right" as const, weight: weights[1] },
+    { header: receivedLabel, weight: weights[2], render: (row: AllocationRow) => pendingOf(row) ? "" : subOf(row) ? (subMoney.receivedMinor(subOf(row)!) === null ? "—" : money(subMoney.receivedMinor(subOf(row)!)!, row.currency)) : row.financial ? `${money(row.financial.receivedMinor, row.currency)} (dont arriérés : ${money(row.financial.arrearsMinor, row.currency)}${row.financial.formerMinor ? ` ; dont anciens élèves : ${money(row.financial.formerMinor, row.currency)}` : ""})` : "Non disponible" },
+    ...(operational ? globalFields.map((field: AllocationFinancialField, i) => ({ header: globalLabels[i], weight: weights[3 + i], render: (row: AllocationRow) => {
+      if (pendingOf(row)) return "";
       const sub = subOf(row);
       if (sub) { const value = subMoney[field](sub); return value === null ? "—" : field === "availableMinor" && value < 0 ? `${NEGATIVE_MARK}−${money(-value, row.currency)}` : money(value, row.currency); }
       return row.financial ? money(row.financial[field], row.currency) : "Non disponible"; } })) : []),
@@ -62,12 +67,13 @@ export function feeAllocationPdfSections(rows: AllocationRow[], filterLabel: str
     const value = allocationFinancialTotals(table, globalFields[i]).find(t => t.currency === total.currency)?.value;
     return `${label.toLowerCase()} ${value === null || value === undefined ? unavailableAllocation : money(value, total.currency)}`; }).join(" · ")}` : ""}`).join(" ; ");
   const tables = buildAllocationTables(rows);
-  const withSubs = (table: AllocationRow[]) => table.flatMap((row) => [row, ...(row.financial ? row.subLines ?? [] : []).map((subLine) => ({ ...row, key: `${row.key}/${subLine.id}`, subLine }))]);
+  const withSubs = (table: AllocationRow[]) => table.flatMap((row) => [row, ...(row.modelPending ? [{ ...row, key: `${row.key}/modele`, pendingLine: true }] : []),
+    ...(row.financial ? row.subLines ?? [] : []).map((subLine) => ({ ...row, key: `${row.key}/${subLine.id}`, subLine }))]);
   // Lot 27c-3a : rubriques de l'année, puis une partie « Arriérés AAAA-AAAA » par année d'origine (mêmes colonnes).
   const parts = (table: AllocationRow[]) => {
     const current = table.filter((row) => !row.arrearsYearName);
     const years = [...new Set(table.filter((row) => row.arrearsYearName).map((row) => row.arrearsYearName!))];
-    return `${current.length ? mergedLines(childRows(redNegatives(pdfTable<AllocationRow>(columns, withSubs(current), "Aucun montant dans ce tableau.")))) : ""}${years.map((year) =>
+    return `${current.length ? pendingRows(mergedLines(childRows(redNegatives(pdfTable<AllocationRow>(columns, withSubs(current), "Aucun montant dans ce tableau."))))) : ""}${years.map((year) =>
       `<h3 style="margin: 10px 0 4px; font-size: 9pt">Arriérés ${escapePdfHtml(year)}</h3>${pdfTable<AllocationRow>(columns, table.filter((row) => row.arrearsYearName === year), "Aucun montant.")}`).join("")}`;
   };
   // Le premier tableau suit l'en-tête ; chacun des suivants commence sur une nouvelle page.

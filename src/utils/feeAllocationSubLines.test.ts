@@ -30,7 +30,7 @@ describe("lignes « ↳ » des sous-rubriques", () => {
   it("PDF : lignes « ↳ » sous la rubrique, « — » pour le prévu et l'encaissé selon le filtre, totaux inchangés", () => {
     const html = feeAllocationPdfSections([row(1, { subLines: lines }), row(2, { subLines: lines })], "Frais : Tous les frais", "École · 2026-2027").join("");
     const plain = feeAllocationPdfSections([row(1), row(2)], "Frais : Tous les frais", "École · 2026-2027").join("");
-    expect(html).toMatch(/↳ Craies[\s\S]*?30 %/);
+    expect(html).toContain("↳ Craies (30 %)");
     expect(html).toContain("↳ Non affecté (Fonctionnement)");
     expect(html).toContain("—");
     expect((html.match(/Total USD : prévu[^<]*/g) ?? [])).toEqual(plain.match(/Total USD : prévu[^<]*/g));
