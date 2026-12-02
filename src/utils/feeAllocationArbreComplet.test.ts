@@ -42,21 +42,25 @@ describe("arbre complet : lignes de l'arbre", () => {
 describe("arbre complet : PDF", () => {
   const lines = allocationSubLines(balance, "CDF")!;
   const pdf = (rows: AllocationRow[]) => feeAllocationPdfSections(rows, "Frais : Tous les frais", "École · 2026-2027").join("");
-  it("« Total FC », « regroupe : … » sous le nom (pourcentage dans le nom), et les 13 lignes « ↳↳ » en entier, dans l'ordre", () => {
+  it("colonne « % » à part, nom sans « (x %) », « Total FC », « regroupe : … » sous le nom, et les 13 lignes « ↳↳ » en entier, dans l'ordre", () => {
     const html = pdf([row({ subLines: lines.flatMap((line) => [line, ...(line.children ?? []).map((kid) => ({ ...kid, level: 3 as const, parentId: line.id }))]) })]);
     expect(html).toContain("Total FC : prévu");
     expect(html).not.toContain("Total CDF");
+    expect(html).toMatch(/<span class="cell-inner">%<\/span>/);
+    expect(html).not.toContain("(93 %)");
+    expect(html).toMatch(/↳ Enseignants debout<\/span><\/td><td[^>]*><span class="cell-inner">93 %</);
     // Sous le nom (et non à côté) : le nom et le texte gris sont dans un même bloc.
-    expect(html).toContain("<span class=\"cell-inner\"><span style=\"display: block\">  ↳↳ Hiérarchie (51 %)<span style=\"display: block; color: #64748b; font-size: 0.85em\" data-merged-lines>regroupe : Hiérarchie 40 % · Coordination provinciale 10 % · Association des parents 1 %</span></span></span>");
-    const positions = KIDS.map((name, i) => html.indexOf(`↳↳ ${name} (${SHARES[i]} %)`));
+    expect(html).toContain("<span class=\"cell-inner\"><span style=\"display: block\">  ↳↳ Hiérarchie<span style=\"display: block; color: #64748b; font-size: 0.85em\" data-merged-lines>regroupe : Hiérarchie 40 % · Coordination provinciale 10 % · Association des parents 1 %</span></span></span>");
+    const positions = KIDS.map((name) => html.indexOf(`↳↳ ${name}<`));
     expect(positions.every((at) => at > 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(html).toContain("↳ Enseignants debout (93 %)");
+    expect(positions).toHaveLength(13);
     expect(html).not.toMatch(/[⁡⁢⁤]/);
   });
-  it("avant l'activation (aucune ligne « ↳ ») : pas de « Total FC », rien ne change", () => {
+  it("sans ligne « ↳ » : pas de colonne « % », mais « Total FC » partout (correction 3 de Pacifique)", () => {
     const html = pdf([row()]);
-    expect(html).toContain("Total CDF : prévu");
+    expect(html).toContain("Total FC : prévu");
+    expect(html).not.toMatch(/<span class="cell-inner">%<\/span>/);
   });
   it("le PDF prend le nouveau nom d'une rubrique renommée (noms du catalogue, comme l'écran)", () => {
     const workspace = { rubricCatalog: [{ id: "r", name: "Frais de l'ECC", hidden: false }],
@@ -107,7 +111,7 @@ describe("arbre complet : Coordination (bandeau, ligne grise, « (modèle : …)
     expect(html).toContain('<td style="color: #64748b; font-style: italic" data-model-pending-pdf-row class=');
     expect(html.indexOf("20 000 FC")).toBeLessThan(html.indexOf(pending));
     expect(html).toContain("Appui aux besoins des enseignants (modèle : Appui (modèle))");
-    expect(html).toContain("↳ Enseignants debout (93 %) (modèle : Enseignants debout (modèle))");
+    expect(html).toContain("↳ Enseignants debout (modèle : Enseignants debout (modèle))");
     expect(html).not.toMatch(/\u206f/);
   });
   it("bandeau : version, X écoles sur Y, et les écoles qui ne l'ont pas appliqué", () => {

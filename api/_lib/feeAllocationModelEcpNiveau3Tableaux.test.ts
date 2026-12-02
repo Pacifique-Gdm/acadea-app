@@ -142,7 +142,7 @@ describe("3e niveau : tableaux 1, 2, 3 et PDF de bout en bout", () => {
     expect(old).not.toContain("↳↳");
     expect(old).not.toContain(CHILD_LINES_LEGEND);
     // PDF : lignes « ↳↳ » décalées et légende, seulement quand le 3e niveau existe.
-    expect(now).toContain("  ↳↳ Hiérarchie (40 %)");
+    expect(now).toMatch(/\u00a0\u00a0↳↳ Hiérarchie<\/span><\/td><td[^>]*><span class="cell-inner">40 %</);
     expect(now).toContain("↳↳ Reste (Assis)");
     expect(now).toContain(CHILD_LINES_LEGEND);
   });
