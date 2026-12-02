@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.53.1] — 2026-12-02 — Correction
+- Vue du personnel et fenêtre « Partager » : flèches ↳ nettes et noms non étirés
+
 ## [1.53.0] — 2026-12-02 — Fonctionnalité
 - Arbre complet du modèle dans les écoles de la coordination : arbre avec %, partage d'une seule ligne, état du modèle pour la Coordination
 
