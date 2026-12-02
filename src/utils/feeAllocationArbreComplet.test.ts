@@ -46,7 +46,8 @@ describe("arbre complet : PDF", () => {
     const html = pdf([row({ subLines: lines.flatMap((line) => [line, ...(line.children ?? []).map((kid) => ({ ...kid, level: 3 as const, parentId: line.id }))]) })]);
     expect(html).toContain("Total FC : prévu");
     expect(html).not.toContain("Total CDF");
-    expect(html).toContain("<br><span style=\"color: #64748b; font-size: 0.85em\" data-merged-lines>regroupe : Hiérarchie 40 % · Coordination provinciale 10 % · Association des parents 1 %</span>");
+    // Sous le nom (et non à côté) : le nom et le texte gris sont dans un même bloc.
+    expect(html).toContain("<span class=\"cell-inner\"><span style=\"display: block\">  ↳↳ Hiérarchie (51 %)<span style=\"display: block; color: #64748b; font-size: 0.85em\" data-merged-lines>regroupe : Hiérarchie 40 % · Coordination provinciale 10 % · Association des parents 1 %</span></span></span>");
     const positions = KIDS.map((name, i) => html.indexOf(`↳↳ ${name} (${SHARES[i]} %)`));
     expect(positions.every((at) => at > 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);

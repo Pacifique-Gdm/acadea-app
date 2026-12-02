@@ -24,7 +24,9 @@ const childRows = (html: string) => !html.includes(CHILD_MARK) && !html.includes
 /** Lot « Arbre complet » : texte gris « regroupe : … » sous le nom d'une ligne. Une marque invisible le place sous le nom
  * une fois le tableau construit (le texte des cellules est échappé). */
 const MERGED_MARK = "\u2061";
-const mergedLines = (html: string) => !html.includes(MERGED_MARK) ? html : html.replace(/\u2061([^<]*)/g, '<br><span style="color: #64748b; font-size: 0.85em" data-merged-lines>$1</span>');
+// La cellule est en \u00ab flex \u00bb : le nom et \u00ab regroupe : \u2026 \u00bb vont dans un m\u00eame bloc, pour que le texte gris passe DESSOUS.
+const mergedLines = (html: string) => !html.includes(MERGED_MARK) ? html : html.replace(/<span class="cell-inner">([^<\u2061]*)\u2061([^<]*)/g,
+  '<span class="cell-inner"><span style="display: block">$1<span style="display: block; color: #64748b; font-size: 0.85em" data-merged-lines>$2</span></span>');
 /** Lot « Arbre complet » (Coordination) : ligne grise en italique « Sous-rubriques du modèle en attente… ». */
 const PENDING_MARK = "\u206f";
 const pendingRows = (html: string) => !html.includes(PENDING_MARK) ? html : html.split("<tr>").map((part) => !part.includes(`<span class="cell-inner">${PENDING_MARK}`) ? part
