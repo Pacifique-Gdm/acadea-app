@@ -54,6 +54,8 @@ function sharedLine(workspace, key) {
     balance: { rubricId: key, currency: balance.currency, openingMinor: line.openingMinor ?? 0, receivedMinor: line.receivedMinor, spentMinor: line.spentMinor, reservedMinor: 0,
       availableMinor: line.availableMinor, ...(children ? { subView: children } : {}) },
     movement: (m) => {
+      // Ouverture : la part de la ligne (calculée par le serveur), jamais celle de la rubrique.
+      if (m.sourceType === "opening") return m.lines.some((l) => l.rubricId === rubricId) ? { line: { rubricId: key, amountMinor: line.openingMinor ?? 0 }, subLines: [] } : null;
       const parts = own(m);
       if (!parts.length) return null;
       const amountMinor = m.sourceType === "transfer" ? 0 : parts.reduce((n, l) => n + amountOf(l), 0);
