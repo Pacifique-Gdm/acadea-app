@@ -35,11 +35,12 @@ describe("correctifs transitifs de sécurité Vercel", () => {
     expect(v6.pathToRegexp("/api/:resource/:id").test("/api/messages/42")).toBe(true);
   });
 
+  // Test lourd : 60 s au lieu de 5 s, il échouait seulement par lenteur quand le PC est chargé (accord de Pacifique, 2/12/2026).
   it("valide toujours une configuration Serverless standard avec Ajv corrigé", () => {
     const validationPath = require.resolve("@vercel/static-config").replace(/index\.js$/, "validation.js");
     const { validate } = require(validationPath) as { validate: (schema: object, value: unknown) => unknown };
     expect(validate({ type: "object", required: ["runtime"], properties: { runtime: { type: "string" } } }, { runtime: "nodejs22.x" })).toEqual({ runtime: "nodejs22.x" });
-  });
+  }, 60_000);
 
   it("déduplique le tsx Vercel corrigé sans conserver esbuild 0.27.7", () => {
     expect(version("node_modules/tsx")).toBe("4.22.4");

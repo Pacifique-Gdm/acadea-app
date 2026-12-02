@@ -129,8 +129,9 @@ describe("« Directeur de discipline » avec un d minuscule partout", () => {
       return /\.(ts|tsx|js)$/.test(name) && !/\.(test|spec)\./.test(name) ? [path] : [];
     });
   }
+  // Test lourd : 60 s au lieu de 5 s, il échouait seulement par lenteur quand le PC est chargé (accord de Pacifique, 2/12/2026).
   it("aucun fichier de l'application ni du serveur n'écrit « Directeur de Discipline »", () => {
     const offenders = [...sourceFiles("src"), ...sourceFiles("api")].filter((path) => /Directeurs? de Discipline/.test(readFileSync(path, "utf8")));
     expect(offenders).toEqual([]);
-  });
+  }, 60_000);
 });
