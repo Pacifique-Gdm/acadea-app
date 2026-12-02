@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const styles = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
 const sticky = readFileSync(new URL("./StickyScrollTable.tsx", import.meta.url), "utf8");
+const drawer = readFileSync(new URL("./FeeAllocationDrawer.tsx", import.meta.url), "utf8");
 
 describe("Répartition des frais 1.53.3", () => {
   it("téléphone : « Rubrique » de largeur fixe, noms sur plusieurs lignes, tableau à la largeur de ses colonnes", () => {
@@ -22,5 +23,9 @@ describe("Répartition des frais 1.53.3", () => {
   });
   it("légende « ↳ / ↳↳ » alignée à gauche", () => {
     expect(styles).toContain("[data-allocation-table] [data-sub-lines-legend],\n[data-allocation-table] [data-child-lines-legend] { text-align: left; }");
+  });
+  it("arbre de l'école : flèches « ↳ » et « ↳↳ » dessinées nettes (comme la vue du personnel et « Partager »)", () => {
+    expect(drawer).toContain('<td className="border-b p-2 pl-6"><TreeArrowName text="↳" /> {treeLabel(sub, rows)}');
+    expect(drawer).toContain('pl-10"><TreeArrowName text="↳↳" /> {treeLabel(sub, rows)}');
   });
 });
