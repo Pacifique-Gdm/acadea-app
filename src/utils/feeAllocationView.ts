@@ -59,6 +59,8 @@ export const CHILD_LINES_LEGEND = "↳↳ = détail de la sous-rubrique (déjà 
 export const allocationTreeView = (rows: AllocationRow[]) => rows.some((row) => row.financial && row.subLines?.length);
 /** « Total FC » dans l'arbre (« Total CDF » ailleurs, comme avant). */
 export const treeCurrencyLabel = (currency: "USD" | "CDF") => currency === "CDF" ? "FC" : currency;
+/** Colonne « % » de l'arbre : vide pour une ligne partagée seule (« Rubrique ↳ Ligne »), dont le pourcentage n'a pas de sens pour le personnel. */
+export const treePercent = (row: AllocationRow) => row.rubricName.includes("↳") ? "" : row.percentLabel ?? "";
 
 /** Lignes « ↳ » d'une rubrique à partir de son solde (situation globale, commune aux tableaux 1, 2 et 3). */
 export function allocationSubLines(balance: { openingMinor: number; subView?: NonNullable<AllocationWorkspace["ledger"]>["balances"][number]["subView"] } | undefined, currency: "USD" | "CDF"): AllocationSubLine[] | undefined {

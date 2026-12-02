@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MODEL_PENDING_LINE, allocationSubLines, allocationTreeView, withCatalogNames, withModelStatus, type AllocationRow } from "./feeAllocationView";
+import { MODEL_PENDING_LINE, allocationSubLines, allocationTreeView, treePercent, withCatalogNames, withModelStatus, type AllocationRow } from "./feeAllocationView";
 import { CoordinationModelBanner } from "../modules/menu/CoordinationModelBanner";
 import { feeAllocationPdfSections } from "./feeAllocationPdf";
 import { allocationViewers, shareLineNames, shareTreeLines } from "../modules/menu/feeAllocationSharingState";
@@ -31,6 +31,10 @@ describe("arbre complet : lignes de l'arbre", () => {
     expect(kids.map((kid) => kid.tree!.label)).toEqual(KIDS);
     expect(kids[0].tree).toEqual({ label: "Hiérarchie", share: "51 %", merged: "Hiérarchie 40 % · Coordination provinciale 10 % · Association des parents 1 %" });
     expect(kids.slice(1).every((kid) => !kid.tree!.merged)).toBe(true);
+  });
+  it("vue du personnel : case « % » vide pour une ligne partagée seule (pas de « 0 % »)", () => {
+    expect(treePercent(row({ rubricName: "Frais de l'ECC ↳ Coordination Communautaire ↳↳ Hiérarchie", percentLabel: "0 %" }))).toBe("");
+    expect(treePercent(row({ percentLabel: "65 %" }))).toBe("65 %");
   });
   it("arbre seulement après l'activation et avec des lignes « ↳ » ; avant, rien ne change", () => {
     expect(allocationTreeView([row({ subLines: lines })])).toBe(true);
