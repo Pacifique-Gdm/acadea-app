@@ -40,9 +40,21 @@ Ces règles s'appliquent à **tout agent** qui travaille sur Acadéa. Claude Cod
 - Si `ship-lot.sh` s'arrête après la fusion (coupure réseau, par exemple), la mise en ligne n'est pas faite. On la reprend à l'étape 4 du script : construction, 9 vérifications, mise en ligne, 9 vérifications.
 
 ## Sous-sessions (règle permanente de Pacifique, 1/12/2026)
-- **Deux sous-sessions actives à la fois, jamais plus.**
+- **Deux sous-sessions actives à la fois au plus ; une seule quand le PC a moins de 1 Go libre (2/12/2026).**
 - Quand une sous-session a fini son travail et que la session mère l'a mis en ligne (ou mis en attente de la décision de Pacifique), la session mère la remplace automatiquement par la sous-session suivante, dans l'ordre des chantiers de Pacifique, sans lui redemander.
 - Toutes les autres règles restent : une seule mise en ligne à la fois, par la session mère (`ship-lot.sh`) ; un seul essai à la fois sur le site d'essai ; arrêt propre à 90 % de la limite d'utilisation.
+
+## Vitesse (règles permanentes de Pacifique, 2/12/2026, pour tous les comptes et toutes les sessions)
+Objectif : aller beaucoup plus vite, sans perdre la sécurité.
+1. Lot d'affichage (aucun montant, aucune règle de la base) : sur le PC, lancer seulement les tests liés au changement ; la suite complète est faite par les contrôles GitHub. Jamais deux fois la suite complète pour un même lot.
+2. Regrouper 2 ou 3 petits lots dans une seule mise en ligne.
+3. Essais sur le site d'essai courts : seulement l'écran changé. EXCEPTION : les lots qui touchent l'argent gardent l'essai complet, montants au centime.
+4. Une seule sous-session quand le PC est chargé (moins de 1 Go libre) ; deux au maximum sinon.
+5. Moins de surveillance : la session mère n'attend que les fins de tâches.
+6. Un test qui dépasse le temps parce que le PC est lent ne bloque pas un lot si GitHub le passe au vert.
+7. Rapports courts : seulement ce qui change, la version vérifiée et la commande de retour arrière.
+
+Ce qui NE change PAS : `ship-lot.sh` refuse toute mise en ligne si un contrôle GitHub est rouge ; aucun ancien test modifié sans l'accord de Pacifique donné avant ; son oui en 3 lignes pour les règles de la base et les vraies données ; une seule mise en ligne à la fois.
 
 ## Sécurité et données
 - Ne jamais ouvrir `.env*` ni `service-account.json`.
