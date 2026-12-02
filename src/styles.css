@@ -171,3 +171,13 @@ textarea {
   [data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
   [data-allocation-table] [data-scroll-table] table td:first-child { min-width: 16rem; }
 }
+/* Petit lot 1.53.3 : sur téléphone, la colonne « Rubrique » ne s'allonge plus : largeur fixe, les noms longs (↳↳, « regroupe : … »)
+   passent sur plusieurs lignes, alignés à gauche ; elle défile avec le tableau. Le tableau prend juste la largeur de ses colonnes. */
+@media (max-width: 639px) {
+  [data-allocation-table] [data-scroll-table] table { width: max-content; min-width: 0 !important; }
+  [data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
+  [data-allocation-table] [data-scroll-table] table td:first-child { width: 11rem; min-width: 11rem; max-width: 11rem; white-space: normal; overflow-wrap: anywhere; }
+}
+/* Légende « ↳ / ↳↳ » sous le tableau : alignée à gauche, non étirée. */
+[data-allocation-table] [data-sub-lines-legend],
+[data-allocation-table] [data-child-lines-legend] { text-align: left; }

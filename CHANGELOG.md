@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.53.3] — 2026-12-02 — Correction
+- Répartition des frais : colonne Rubrique fixe sur téléphone, une seule barre en bas du drawer, légende à gauche
+
 ## [1.53.2] — 2026-12-02 — Correction
 - Répartition des frais : tableau en colonnes partout, barre de défilement fixée en bas, colonne Rubrique plus large, montants lisibles
 
