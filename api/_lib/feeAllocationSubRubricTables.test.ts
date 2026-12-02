@@ -136,7 +136,7 @@ describe("F2 — lignes « ↳ » propres à chaque tableau (vrais mouvements)",
     expect(three.subLines![1].openingMinor).toBeGreaterThan(0);
     const pdf = feeAllocationPdfSections(rows, "Frais : Tous les frais", "", false)[2];
     for (const line of three.subLines!) {
-      expect(pdf).toContain(`↳ ${line.name}`);
+      expect(pdf).toContain(`↳ ${line.tree?.label ?? line.name}`);
       expect(pdf).toContain(unbreakableMoney(line.availableMinor, "USD"));
     }
     // Une dépense au-delà de ce disponible est refusée ; jusqu'au disponible, elle passe (même chiffre que l'écran).
@@ -154,7 +154,7 @@ describe("F2 — lignes « ↳ » propres à chaque tableau (vrais mouvements)",
     const tables = buildAllocationTables(rows);
     [tables.one, tables.two, tables.three].forEach((table, index) => {
       for (const line of personnel(table).subLines!) {
-        expect(html[index]).toContain(`↳ ${line.name}`);
+        expect(html[index]).toContain(`↳ ${line.tree?.label ?? line.name}`);
         for (const value of [line.plannedMinor!, line.receivedMinor!, line.openingMinor!, line.availableMinor]) expect(html[index]).toContain(unbreakableMoney(value, "USD"));
       }
     });

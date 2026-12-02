@@ -33,7 +33,9 @@ export type AllocationWorkspace = {
         openingMinor?: number; plannedMinor?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[];
         /** Modèle ECP, version 3 : sous-sous-rubriques avec leurs soldes, puis « Reste (sous-rubrique) » (id UNALLOCATED). */
         children?: { id: string; name: string; mode?: "percent" | "fixed"; basisPoints?: number; fixedMinor?: number; receivedMinor: number; spentMinor: number; availableMinor: number;
-          openingMinor?: number; plannedMinor?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[] }[] }[] }[] };
+          openingMinor?: number; plannedMinor?: { table: 1 | 2; feeTypeId: string; classKey: string; amountMinor: number }[]; mergedFrom?: { name: string; basisPoints: number }[] }[];
+        /** Lot « Arbre complet » : lignes du modèle regroupées dans cette ligne (affichage « regroupe : … »). */
+        mergedFrom?: { name: string; basisPoints: number }[] }[] }[] };
 };
 export type SaveAllocationDrafts = { schoolYearId: string; baseFeeTypeId: string; requestId: string;
   targets: Array<{ feeTypeId: string; expectedRevision: number }>; rubrics: FeeAllocationRubric[];
@@ -140,7 +142,9 @@ export async function loadAllocationVersions(config: FeeAllocationConfig) {
 }
 
 /** Lot 27b : catalogue des rubriques de l'école et de l'année. */
-export type AllocationCatalogRubric = { id: string; name: string; hidden: boolean; used?: boolean };
+export type AllocationCatalogRubric = { id: string; name: string; hidden: boolean; used?: boolean;
+  /** Lot « Arbre complet » : sous-rubriques et sous-sous-rubriques (partage d'une seule ligne). */
+  subRubrics?: { id: string; name: string; children?: { id: string; name: string }[] }[] };
 export async function loadRubricCatalog(schoolId: string, signal?: AbortSignal) {
   const result = await allocationRequest<{ enabled: boolean; rubrics: AllocationCatalogRubric[]; schoolYearId: string; currency?: string }>("list-rubrics", { schoolId }, signal);
   if (!Array.isArray(result.rubrics)) throw new AllocationApiError("Liste des rubriques incomplète.");
@@ -180,14 +184,15 @@ export async function publishSocialParts(request: PublishSocialParts) {
 /** Lot « Deux onglets et partage des rubriques ». */
 export type ShareRule = { all: boolean; userIds?: string[]; exceptUserIds?: string[] };
 export type ShareStaff = { id: string; name: string; role: "discipline_director" | "study_director" | "secretary" | "teacher"; studyFunction?: string };
-export type AllocationShares = { schoolId: string; schoolYearId: string; revision: string | null; rubrics: Record<string, ShareRule>; staff: ShareStaff[] };
+/** Lot « Arbre complet » : `lines` = une seule ligne partagée (« rubrique:sous-rubrique » ou « rubrique:sous:sous-sous »). */
+export type AllocationShares = { schoolId: string; schoolYearId: string; revision: string | null; rubrics: Record<string, ShareRule>; lines?: Record<string, ShareRule>; staff: ShareStaff[] };
 const shareRequestId = () => crypto.randomUUID().replaceAll("-", "");
 export const loadAllocationShares = (schoolId: string) => allocationRequest<AllocationShares>("get-shares", { schoolId });
-export const setRubricShare = (schoolId: string, expectedRevision: string | null, rubricId: string, all: boolean, userIds: string[]) =>
-  allocationRequest<{ revision: string; rubrics: Record<string, ShareRule> }>("set-rubric-share", { schoolId, requestId: shareRequestId(), expectedRevision, rubricId, all, userIds });
-export const revokeShare = (schoolId: string, expectedRevision: string | null, target: string, rubricIds: string[] | null) =>
-  allocationRequest<{ revision: string; rubrics: Record<string, ShareRule> }>("revoke-share", { schoolId, requestId: shareRequestId(), expectedRevision, target, rubricIds });
-export const loadMySharedRubrics = () => allocationRequest<{ schoolId: string; rubricIds: string[] }>("get-my-shares", {});
+export const setRubricShare = (schoolId: string, expectedRevision: string | null, rubricId: string, all: boolean, userIds: string[], line?: string) =>
+  allocationRequest<{ revision: string; rubrics: Record<string, ShareRule>; lines?: Record<string, ShareRule> }>("set-rubric-share", { schoolId, requestId: shareRequestId(), expectedRevision, rubricId, all, userIds, ...(line ? { line } : {}) });
+export const revokeShare = (schoolId: string, expectedRevision: string | null, target: string, rubricIds: string[] | null, lineKeys?: string[]) =>
+  allocationRequest<{ revision: string; rubrics: Record<string, ShareRule>; lines?: Record<string, ShareRule> }>("revoke-share", { schoolId, requestId: shareRequestId(), expectedRevision, target, rubricIds, ...(lineKeys ? { lineKeys } : {}) });
+export const loadMySharedRubrics = () => allocationRequest<{ schoolId: string; rubricIds: string[]; lineKeys?: string[] }>("get-my-shares", {});
 export const staffRoleLabel = (role: ShareStaff["role"]) => ({ discipline_director: "Directeur de discipline", study_director: "Directeur des études", secretary: "Secrétaire", teacher: "Enseignant" })[role] ?? "Personnel";
 /** 01/12/2026 (maquette validée par Pacifique) : vraie fonction pour la Direction des études. */
 export const staffPersonLabel = (person: Pick<ShareStaff, "role" | "studyFunction">) => person.role === "study_director" ? personFunctionLabel(person) : staffRoleLabel(person.role);

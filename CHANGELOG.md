@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.53.0] — 2026-12-02 — Fonctionnalité
+- Arbre complet du modèle dans les écoles de la coordination : arbre avec %, partage d'une seule ligne, état du modèle pour la Coordination
+
 ## [1.52.5] — 2026-12-02 — Correction
 - Trois anciens tests lourds ont 60 s au lieu de 5 s (accord de Pacifique) ; règles de vitesse dans AGENTS.md et CLAUDE.md
 

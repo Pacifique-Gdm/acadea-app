@@ -88,7 +88,8 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const money = (minor: number) => formatCurrencyMoney(minor / 100, model.currency);
   const types = modelFeeTypes(model.template);
   const subChanges = plan.subRubrics.some((sub) => sub.changed);
-  const phraseNeeded = model.active && subChanges;
+  // Lot « Arbre complet » (cas BUMBU) : sous-rubriques en attente sur des rubriques qui n'en ont aucune → pas de phrase (le serveur décide).
+  const phraseNeeded = model.active && subChanges && model.subRubricsWithoutPhrase !== true;
   const ready = !plan.errors.length && (!phraseNeeded || typed === SUB_RUBRICS_PHRASE);
   const shownSubs = new Set(plan.groups.filter((group) => !group.skipped).flatMap((group) => group.rows.map((row) => row.key)));
   const otherSubs = plan.subRubrics.filter((sub) => !shownSubs.has(sub.key));
@@ -185,6 +186,9 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
               onChange={(event) => change({ feeTypes: { ...choices.feeTypes, [fee.id]: event.target.value } })}>{types.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}</select>
           </td></tr>;
         })}</tbody></table></div>}
+    {model.renames?.length ? <div className="rounded border border-slate-200 p-2.5 text-xs text-slate-700" data-model-renames>
+      <p className="font-semibold">Noms mis à jour par la version {model.template.version} (aucun montant ne change) :</p>
+      <ul className="mt-1 grid gap-0.5">{model.renames.map((rename) => <li key={`${rename.from}→${rename.to}`}>« {rename.from} » devient « {rename.to} »</li>)}</ul></div> : null}
     <p className="rounded bg-slate-100 p-2.5 text-xs text-slate-700">« Non affecté » et « ↳ Reste » se calculent tout seuls. Rien n'est recréé en double. Vaut pour les paiements suivants seulement.
       {!model.active && subChanges && " Les sous-rubriques seront proposées après l'activation."}</p>
     {ecp && <ModelExample groups={plan.groups} template={model.template} currency={model.currency} label={(group) => group.fees.map(feeLabel).join(", ")} />}

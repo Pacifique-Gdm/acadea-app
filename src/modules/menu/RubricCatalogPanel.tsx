@@ -33,7 +33,9 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
   const sorted = [...(rubrics ?? [])].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name, "fr"));
   const shareLabel = (id: string) => {
     const rule = shares?.rubrics[id];
-    if (!rule) return "";
+    // Lot « Arbre complet » : lignes de la rubrique partagées seules (« 2 lignes partagées »).
+    const lineCount = Object.keys(shares?.lines ?? {}).filter((key) => key.startsWith(`${id}:`)).length;
+    if (!rule) return lineCount ? `${lineCount} ligne${lineCount > 1 ? "s" : ""} partagée${lineCount > 1 ? "s" : ""}` : "";
     if (rule.all) return "partagée : tout le personnel";
     const n = rule.userIds?.length ?? 0;
     return n ? `partagée : ${n} personne${n > 1 ? "s" : ""}` : "";

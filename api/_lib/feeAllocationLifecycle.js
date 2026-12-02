@@ -7,6 +7,7 @@ import { toMoneyMinor } from "./money.js";
 import { allocationRunRef, evidenceRevisionRef } from './feeAllocationRevision.js';
 import { readRunFreshness } from './feeAllocationSetupPayments.js';
 import { settlePendingFeeAllocations } from './feeAllocationPending.js';
+import { readPendingModelSubRubrics, writePendingModelSubRubrics } from './feeAllocationModelLink.js';
 import { allocationHash as hash, allocationStateId, allocationBalanceId, allocationFail as fail,
   allocationIdentifier as id, allocationMinor as minor, readAllocationEligibility, readOperationalAllocation } from "./feeAllocationRuntime.js";
 
@@ -153,6 +154,9 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
         }));
         const movementId = `opening_${hash([schoolId, yearId, currency])}`;
         if ((await tx.get(db.doc(`feeAllocationMovements/${movementId}`))).exists) fail("Ouverture déjà comptabilisée.");
+        // Lot « Arbre complet » (cas BUMBU) : modèle appliqué avant l'activation, sous-rubriques en attente. Elles sont ajoutées
+        // dans la même transaction aux rubriques qui n'en ont aucune ; le reste de l'activation ne change pas.
+        const pendingModel = await readPendingModelSubRubrics({ db, reader: tx, schoolId, yearId, currency, coordinationId: scope.school.activeCoordinationId });
         // Toutes les lectures sont faites : les écritures peuvent commencer.
         if (createOpening) tx.create(openingRef, proposal);
         const lines = balanceRows.filter(r => r.amount !== 0 || proposal.lines.some(l => l.rubricId === r.rubricId)).map(r => ({ rubricId: r.rubricId, amountMinor: r.amount }));
@@ -167,6 +171,8 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
         tx.set(stateRef, { schoolId, schoolYearId: yearId, currency, status: "ACTIVE", fixtureId: scope.fixtureId,
           openingId: proposal.id, cutoffAt, activatedAt: now, activatedBy: caller.uid, rubrics: [...rubrics.values()], configurationFingerprint });
         tx.update(openingRef, { status: "activated", activatedAt: now, setupPaymentCount: fresh.setupCount, setupReceivedMinor: fresh.setupReceivedMinor });
+        const modelSubs = writePendingModelSubRubrics(tx, db, pendingModel, { now, uid: caller.uid, revision: hash([fingerprint, now, "modele"]) });
+        if (modelSubs) result.modelSubRubricsAdded = modelSubs;
         result.settleAfter = fresh.setupCount > 0;
       };
       if (body.action === "activate-without-history") {
