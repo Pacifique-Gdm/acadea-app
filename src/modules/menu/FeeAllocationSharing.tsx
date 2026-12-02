@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { TreeArrowName } from "./TreeArrowName";
 import { AdminDrawer } from "../../components/ui";
-import { AllocationApiError, revokeShare, setRubricShare, staffPersonLabel, type AllocationShares } from "../../services/feeAllocation";
+import { AllocationApiError, revokeShare, setRubricShare, setRubricShares, staffPersonLabel, type AllocationShares } from "../../services/feeAllocation";
 import { allocationViewers, shareRuleLabel, shareTreeLines, type Viewer } from "./feeAllocationSharingState";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -55,41 +55,57 @@ export function SidePopover({ title, onClose, children }: { title: string; onClo
 
 type ShareTreeRubric = { id: string; name: string; subRubrics?: { id: string; name: string; children?: { id: string; name: string }[] }[] };
 /** Bouton « Partager » d'une rubrique : tout le personnel, ou des personnes au choix (avec espace Acadéa).
- * Lot « Arbre complet » : s'il y a des sous-rubriques, on choisit d'abord quoi partager (toute la rubrique, un ↳ ou un ↳↳). */
-export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { schoolId: string; rubric: ShareTreeRubric; shares: AllocationShares; onChanged: (next: AllocationShares) => void }) {
-  const tree = shareTreeLines(rubric);
-  const [target, setTarget] = useState("");
-  const ruleOf = (key: string) => key ? shares.lines?.[key] : shares.rubrics[rubric.id];
-  const rule = ruleOf(target);
-  const targetName = tree.find((line) => line.key === target)?.name ?? rubric.name;
+ * Lot « Arbre complet » : s'il y a des sous-rubriques, on choisit d'abord quoi partager.
+ * Petit lot 1.53.4 : cases à cocher : plusieurs rubriques, sous-rubriques et sous-sous-rubriques à la fois (toutes les
+ * rubriques de l'année), puis « Avec qui ». Le serveur vérifie chaque ligne ; la personne ne voit que les lignes partagées. */
+export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged }: { schoolId: string; rubric: ShareTreeRubric; rubrics?: ShareTreeRubric[]; shares: AllocationShares; onChanged: (next: AllocationShares) => void }) {
+  const all = rubrics?.length ? rubrics : [rubric];
+  const groups = all.map((item) => ({ rubric: item, tree: shareTreeLines(item) }));
+  const tree = groups.flatMap((group) => group.tree);
+  const ruleOf = (key: string) => key.includes(":") ? shares.lines?.[key] : shares.rubrics[key];
+  const nameOf = (key: string) => groups.find((group) => group.rubric.id === key)?.rubric.name ?? tree.find((line) => line.key === key)?.name ?? rubric.name;
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<"all" | "some">(rule?.all ? "all" : "some");
-  const [chosen, setChosen] = useState<string[]>(rule?.all ? [] : rule?.userIds ?? []);
+  const [selected, setSelected] = useState<string[]>([rubric.id]);
+  const first = ruleOf(rubric.id);
+  const [mode, setMode] = useState<"all" | "some">(first?.all ? "all" : "some");
+  const [chosen, setChosen] = useState<string[]>(first?.all ? [] : first?.userIds ?? []);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [typed, setTyped] = useState("");
-  const pick = (key: string) => { const next = ruleOf(key); setTarget(key); setMode(next?.all ? "all" : "some"); setChosen(next?.all ? [] : next?.userIds ?? []); };
-  const begin = () => { pick(""); setError(""); setTyped(""); setOpen(true); };
+  const targetName = selected.length === 1 ? nameOf(selected[0]) : `${selected.length} lignes cochées`;
+  const toggle = (key: string, checked: boolean) => {
+    const next = checked ? [...selected.filter((item) => item !== key), key] : selected.filter((item) => item !== key);
+    setSelected(next);
+    // Un seul choix : on reprend le partage déjà en place pour cette ligne.
+    if (next.length === 1) { const rule = ruleOf(next[0]); setMode(rule?.all ? "all" : "some"); setChosen(rule?.all ? [] : rule?.userIds ?? []); }
+  };
+  const begin = () => { const rule = ruleOf(rubric.id); setSelected([rubric.id]); setMode(rule?.all ? "all" : "some"); setChosen(rule?.all ? [] : rule?.userIds ?? []); setError(""); setTyped(""); setOpen(true); };
   async function save() {
     if (busy || typed !== SHARE_PHRASE) return;
+    if (!selected.length) { setError("Cochez au moins une rubrique ou une ligne à partager."); return; }
     setBusy(true); setError("");
     try {
-      const next = await setRubricShare(schoolId, shares.revision, rubric.id, mode === "all", mode === "all" ? [] : chosen, target || undefined);
+      const targets = selected.map((key) => key.includes(":") ? { rubricId: key.split(":")[0], line: key } : { rubricId: key });
+      const next = targets.length === 1 ? await setRubricShare(schoolId, shares.revision, targets[0].rubricId, mode === "all", mode === "all" ? [] : chosen, targets[0].line)
+        : await setRubricShares(schoolId, shares.revision, targets, mode === "all", mode === "all" ? [] : chosen);
       onChanged({ ...shares, revision: next.revision, rubrics: next.rubrics, ...(next.lines ? { lines: next.lines } : {}) }); setOpen(false);
     } catch (cause) { setError(cause instanceof AllocationApiError && cause.status === 409 ? "Le partage a changé entre-temps. Fermez puis rouvrez pour voir la dernière version." : message(cause)); }
     finally { setBusy(false); }
   }
+  const pick = (key: string, depth: number, label: ReactNode) => <label key={key} className={`flex items-start gap-2 rounded border p-2 ${depth === 1 ? "ml-4 bg-slate-50" : depth === 2 ? "ml-8 bg-slate-50 text-xs" : ""} ${selected.includes(key) ? "border-ink" : "border-slate-200"}`} data-share-pick={key}>
+    <input type="checkbox" checked={selected.includes(key)} onChange={(event) => toggle(key, event.target.checked)} />
+    <span className="min-w-0 break-words text-left">{label}
+      {shareRuleLabel(ruleOf(key)) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareRuleLabel(ruleOf(key))}</span>}</span></label>;
+  const several = tree.length > 0 || groups.length > 1;
   // Version 1.15.2 : le partage se fait dans un drawer à part, avec la croix pour revenir.
   return <span className="relative block min-w-0">
     <button type="button" className="secondary-button w-full justify-center" aria-expanded={open} onClick={() => open ? setOpen(false) : begin()}>Partager</button>
     {open && <AdminDrawer title={`Partager « ${rubric.name} »`} closeLabel="Fermer le partage" onClose={() => { if (!busy) setOpen(false); }}>
       <div className="grid gap-1 text-justify text-sm">
-      {tree.length > 0 && <><p className="mb-2 font-semibold">1. Que partager ?</p>
+      {several && <><p className="mb-2 text-left font-semibold">1. Que partager ? <span className="font-normal text-slate-600">(cochez une ou plusieurs lignes)</span></p>
         <fieldset className="mb-3 grid gap-1" aria-label="Que partager ?">
-          {[{ key: "", depth: 0, name: "" }, ...tree].map((line) => <label key={line.key || "toute"} className={`flex items-start gap-2 rounded border p-2 ${line.depth === 1 ? "ml-4 bg-slate-50" : line.depth === 2 ? "ml-8 bg-slate-50 text-xs" : ""} ${target === line.key ? "border-ink" : "border-slate-200"}`}>
-            <input type="radio" name={`quoi-${rubric.id}`} checked={target === line.key} onChange={() => pick(line.key)} />
-            <span className="min-w-0 break-words text-left">{line.depth === 0 ? <><b>Toute la rubrique</b> (avec toutes ses sous-lignes)</> : <TreeArrowName text={`${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`} />}
-              {shareRuleLabel(ruleOf(line.key)) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareRuleLabel(ruleOf(line.key))}</span>}</span></label>)}
+          {groups.flatMap((group) => [pick(group.rubric.id, 0, group.tree.length ? <><b>{group.rubric.name}</b> (toute la rubrique, avec toutes ses sous-lignes)</> : <b>{group.rubric.name}</b>),
+            ...group.tree.map((line) => pick(line.key, line.depth, <TreeArrowName text={`${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`} />))])}
         </fieldset></>}
-      <p className="mb-2 font-semibold">{tree.length > 0 ? `2. Avec qui partager « ${targetName} » ?` : "Avec qui partager cette rubrique ?"}</p>
+      <p className="mb-2 text-left font-semibold">{several ? `2. Avec qui partager « ${targetName} » ?` : "Avec qui partager cette rubrique ?"}</p>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "all"} onChange={() => setMode("all")} />Tout le personnel (y compris celui ajouté plus tard)</label>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "some"} onChange={() => setMode("some")} />Des personnes au choix :</label>
       {mode === "some" && <fieldset className="ml-6 grid gap-1" aria-label="Personnes au choix">
@@ -98,7 +114,7 @@ export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { sch
           <span>{person.name} — {staffPersonLabel(person)}</span></label>)}
         {!shares.staff.length && <p className="text-slate-600">Aucun membre du personnel n'a encore d'espace Acadéa.</p>}
       </fieldset>}
-      <p className="mt-2 text-xs text-slate-600">Seul le personnel qui a un espace Acadéa est proposé. Ne rien cocher retire le partage {target ? "de cette ligne" : "de cette rubrique"}.</p>
+      <p className="mt-2 text-xs text-slate-600">Seul le personnel qui a un espace Acadéa est proposé. La personne ne voit que les lignes cochées. Ne rien cocher retire le partage {selected.length > 1 ? "de ces lignes" : selected[0]?.includes(":") ? "de cette ligne" : "de cette rubrique"}.</p>
       <PhraseField phrase={SHARE_PHRASE} value={typed} onChange={setTyped} />
       <ErrorNotice error={error} onRetry={() => void save()} />
       <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setOpen(false)}>Annuler</button>

@@ -54,7 +54,7 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
         : <><span className="font-semibold">{rubric.name}{shareLabel(rubric.id) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareLabel(rubric.id)}</span>}</span>
           <span className={BUTTON_ROW}>
             <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => { setEditing({ id: rubric.id, name: rubric.name }); setRenameTyped(""); }}>Renommer</button>
-            {shares && onSharesChanged && <ShareRubricButton schoolId={schoolId} rubric={rubric} shares={shares} onChanged={onSharesChanged} />}
+            {shares && onSharesChanged && <ShareRubricButton schoolId={schoolId} rubric={rubric} rubrics={sorted} shares={shares} onChanged={onSharesChanged} />}
             {rubric.used === false && <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => void run(`delete-${rubric.id}`, () => deleteRubric(schoolId, rubric.id))}>Supprimer</button>}
           </span></>}
     </li>)}</ul>

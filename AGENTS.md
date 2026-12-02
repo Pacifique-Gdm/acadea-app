@@ -56,6 +56,17 @@ Objectif : aller beaucoup plus vite, sans perdre la sécurité.
 
 Ce qui NE change PAS : `ship-lot.sh` refuse toute mise en ligne si un contrôle GitHub est rouge ; aucun ancien test modifié sans l'accord de Pacifique donné avant ; son oui en 3 lignes pour les règles de la base et les vraies données ; une seule mise en ligne à la fois.
 
+## Méthode du petit lot d'affichage (validée par Pacifique le 2/12/2026, lot 1.53.3 ; à appliquer d'office)
+Pour tout petit lot d'affichage (aucun montant, aucune règle de la base) :
+1. Pacifique liste les points ; pas de maquette.
+2. Une sous-session fait le lot : nouvelle branche depuis `origin/main` à jour, version « correction », tests liés seulement.
+3. Ancien test à changer : la sous-session demande ; la session mère transmet à Pacifique et renvoie son accord mot pour mot, AVANT toute modification.
+4. Essai COURT sur l'écran changé, captures à 320 et 1440 px des points demandés, données de l'essai effacées, adresse du site d'essai remise.
+5. La session mère vérifie les contrôles GitHub verts et regarde elle-même les captures, point par point.
+6. Si c'est bon : `ship-lot.sh` tout de suite, sans nouvel essai ni nouvelle question.
+7. Tout AUTRE petit défaut vu : noté dans la PASSATION (« Petit lot groupé — défauts en attente ») pour le lot suivant, pas corrigé ; mise en ligne quand même. Seules exceptions qui bloquent : un montant faux, ou une donnée visible par quelqu'un qui ne devrait pas la voir.
+8. Rapport court : ce qui change, version vérifiée, commande de retour arrière ; PASSATION mise à jour aux deux endroits.
+
 ## Sécurité et données
 - Ne jamais ouvrir `.env*` ni `service-account.json`.
 - Ne jamais modifier une donnée de production sans l'accord explicite du propriétaire.

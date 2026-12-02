@@ -150,7 +150,7 @@ export async function manageFeeAllocationSharing({ db, caller, body, now = new D
     const [snap, staff] = await Promise.all([ref.get(), eligibleStaff(db, schoolId)]);
     return { operational: false, schoolId, schoolYearId: yearId, revision: snap.data()?.revision ?? null, rubrics: snap.data()?.rubrics ?? {}, ...(snap.data()?.lines ? { lines: snap.data().lines } : {}), staff };
   }
-  allowed(body, ["action", "schoolId", "requestId", "expectedRevision", "rubricId", "rubricIds", "all", "userIds", "target", "line", "lineKeys"]);
+  allowed(body, ["action", "schoolId", "requestId", "expectedRevision", "rubricId", "rubricIds", "all", "userIds", "target", "line", "lineKeys", "targets"]);
   if (!id(body.requestId) || body.requestId.length < 12 || !(body.expectedRevision === null || typeof body.expectedRevision === "string")) fail(400, "invalid-argument", "Demande de partage invalide.");
   const fingerprint = hash(body);
   const receiptRef = db.doc(`feeAllocationRequests/share_${hash([caller.uid, schoolId, body.requestId])}`);
@@ -177,14 +177,23 @@ export async function manageFeeAllocationSharing({ db, caller, body, now = new D
       return !!sub && (!childId || (sub.children ?? []).some((child) => child.id === childId));
     };
     if (body.action === "set-rubric-share") {
-      if (!id(body.rubricId) || !rubricExists(body.rubricId) || typeof body.all !== "boolean") fail(400, "invalid-argument", "Rubrique ou choix invalide.");
-      if (body.line !== undefined && (!lineExists(body.line) || body.line.split(":")[0] !== body.rubricId)) fail(400, "invalid-argument", "Ligne de la rubrique invalide.");
+      // Petit lot 1.53.4 : plusieurs rubriques, sous-rubriques et sous-sous-rubriques cochées à la fois (`targets`),
+      // toutes vérifiées puis enregistrées dans la même transaction, avec le même choix de personnes.
+      if (body.targets !== undefined && (!Array.isArray(body.targets) || !body.targets.length || body.targets.length > 300)) fail(400, "invalid-argument", "Lignes à partager invalides.");
+      const targets = body.targets ?? [{ rubricId: body.rubricId, ...(body.line !== undefined ? { line: body.line } : {}) }];
+      if (typeof body.all !== "boolean") fail(400, "invalid-argument", "Rubrique ou choix invalide.");
+      for (const item of targets) {
+        if (!item || typeof item !== "object" || !id(item.rubricId) || !rubricExists(item.rubricId)) fail(400, "invalid-argument", "Rubrique ou choix invalide.");
+        if (item.line !== undefined && (!lineExists(item.line) || item.line.split(":")[0] !== item.rubricId)) fail(400, "invalid-argument", "Ligne de la rubrique invalide.");
+      }
       const userIds = [...new Set(Array.isArray(body.userIds) ? body.userIds : [])];
       if (userIds.length > 500 || userIds.some((u) => !id(u) || !staffIds.has(u))) fail(400, "invalid-argument", "Choisissez seulement du personnel qui a un espace Acadéa.");
-      const target = body.line === undefined ? rubrics : lines, key = body.line ?? body.rubricId;
-      if (body.all) target[key] = { all: true, userIds: [], exceptUserIds: [] };
-      else if (userIds.length) target[key] = { all: false, userIds: userIds.sort(), exceptUserIds: [] };
-      else delete target[key];
+      for (const item of targets) {
+        const target = item.line === undefined ? rubrics : lines, key = item.line ?? item.rubricId;
+        if (body.all) target[key] = { all: true, userIds: [], exceptUserIds: [] };
+        else if (userIds.length) target[key] = { all: false, userIds: [...userIds].sort(), exceptUserIds: [] };
+        else delete target[key];
+      }
     } else {
       // Retrait : `target` = "all" (tout le personnel) ou un identifiant ; `rubricIds` = null pour tout le drawer.
       const target = body.target;
