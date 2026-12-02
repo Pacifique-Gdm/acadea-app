@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.52.5] — 2026-12-02 — Correction
+- Trois anciens tests lourds ont 60 s au lieu de 5 s (accord de Pacifique) ; règles de vitesse dans AGENTS.md et CLAUDE.md
+
 ## [1.52.4] — 2026-12-01 — Correction
 - Cas sociaux : « Voir le détail » s'ouvre dans un drawer
 
