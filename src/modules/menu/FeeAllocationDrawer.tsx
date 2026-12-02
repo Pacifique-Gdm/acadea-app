@@ -61,11 +61,12 @@ function useHasSharedRubrics(user: AppUser) {
 }
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 /** Lot « Arbre complet » : dans l'arbre, le nom de la ligne sans son pourcentage (il est dans la colonne « % »). */
-const treeLabel = (sub: AllocationSubLine, rows: AllocationRow[]) => allocationTreeView(rows) && sub.tree ? sub.tree.label : sub.name;
+// Petit lot 1.53.4 : le nom est dans son propre élément, seul souligné (pas l'espace après la flèche ; voir styles.css).
+const treeLabel = (sub: AllocationSubLine, rows: AllocationRow[]) => <span data-tree-name>{allocationTreeView(rows) && sub.tree ? sub.tree.label : sub.name}</span>;
 /** Texte gris simple sous une ligne qui regroupe des lignes du modèle. */
 const mergedNote = (sub: AllocationSubLine, rows: AllocationRow[]) => !allocationTreeView(rows) || !sub.tree ? null : <>
   {sub.tree.modelName && <span className="ml-1 inline-block text-xs text-slate-500" data-model-name>(modèle : {sub.tree.modelName})</span>}
-  {sub.tree.merged && <span className="block text-[11px] text-slate-500" data-merged-lines><span className="inline-block">regroupe : {sub.tree.merged}</span></span>}</>;
+  {sub.tree.merged && <span className="block text-[11px] text-slate-500" data-merged-lines><span className="inline-block">regroupe : {sub.tree.merged.replace(/ %/g, "\u00a0%")}</span></span>}</>;
 const message = (cause: unknown) => userFacingError(cause, "Répartition indisponible.");
 type Props = { user: AppUser; schools: School[]; selectedSchoolId?: string; onSchoolChange?: (id: string) => void; institution?: School };
 export function FeeAllocationEntry({ user, schools, selectedSchoolId = "", onSchoolChange, institution }: Props) {

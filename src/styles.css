@@ -181,3 +181,6 @@ textarea {
 /* Légende « ↳ / ↳↳ » sous le tableau : alignée à gauche, non étirée. */
 [data-allocation-table] [data-sub-lines-legend],
 [data-allocation-table] [data-child-lines-legend] { text-align: left; }
+/* Petit lot 1.53.4 : dans l'arbre, seul le nom est souligné (pas l'espace entre la flèche et le nom). */
+[data-allocation-table] tr[data-sub-rubric-row] > td:first-child { text-decoration-line: none; }
+[data-allocation-table] tr[data-sub-rubric-row][role="button"] [data-tree-name] { text-decoration-line: underline; }

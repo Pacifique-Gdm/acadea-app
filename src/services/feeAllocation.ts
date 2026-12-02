@@ -190,6 +190,10 @@ const shareRequestId = () => crypto.randomUUID().replaceAll("-", "");
 export const loadAllocationShares = (schoolId: string) => allocationRequest<AllocationShares>("get-shares", { schoolId });
 export const setRubricShare = (schoolId: string, expectedRevision: string | null, rubricId: string, all: boolean, userIds: string[], line?: string) =>
   allocationRequest<{ revision: string; rubrics: Record<string, ShareRule>; lines?: Record<string, ShareRule> }>("set-rubric-share", { schoolId, requestId: shareRequestId(), expectedRevision, rubricId, all, userIds, ...(line ? { line } : {}) });
+/** Petit lot 1.53.4 : plusieurs rubriques et lignes cochées à la fois (même choix de personnes, une seule demande). */
+export type ShareTarget = { rubricId: string; line?: string };
+export const setRubricShares = (schoolId: string, expectedRevision: string | null, targets: ShareTarget[], all: boolean, userIds: string[]) =>
+  allocationRequest<{ revision: string; rubrics: Record<string, ShareRule>; lines?: Record<string, ShareRule> }>("set-rubric-share", { schoolId, requestId: shareRequestId(), expectedRevision, rubricId: targets[0]?.rubricId, all, userIds, targets });
 export const revokeShare = (schoolId: string, expectedRevision: string | null, target: string, rubricIds: string[] | null, lineKeys?: string[]) =>
   allocationRequest<{ revision: string; rubrics: Record<string, ShareRule>; lines?: Record<string, ShareRule> }>("revoke-share", { schoolId, requestId: shareRequestId(), expectedRevision, target, rubricIds, ...(lineKeys ? { lineKeys } : {}) });
 export const loadMySharedRubrics = () => allocationRequest<{ schoolId: string; rubricIds: string[]; lineKeys?: string[] }>("get-my-shares", {});
