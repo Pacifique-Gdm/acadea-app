@@ -37,7 +37,7 @@ describe("F2 — affichage des soldes des sous-rubriques", () => {
     expect(html.split(SUB_LINES_LEGEND)).toHaveLength(4); // tableaux 1, 2 et 3
     expect(pdf("USD", 1, false)).not.toContain(SUB_LINES_LEGEND);
     expect(html).not.toMatch(/ne s'ajoutent pas au total|ne sont pas cliquables|Leur somme est toujours/);
-    expect(drawer).toContain("{rows.some((row) => row.financial && row.subLines?.length) && <p className=\"text-xs text-slate-500\" data-sub-lines-legend>{SUB_LINES_LEGEND}</p>}");
+    expect(drawer).toContain("{rows.some((row) => row.financial && row.subLines?.length) && <p className=\"text-xs text-slate-500\" data-sub-lines-legend><TreeArrowName text={SUB_LINES_LEGEND} /></p>}");
     expect(drawer).not.toMatch(/ne s'ajoutent pas au total|Leur somme est toujours/);
   });
 

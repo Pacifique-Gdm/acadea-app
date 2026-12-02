@@ -10,6 +10,7 @@ const sharing = read("./FeeAllocationSharing.tsx");
 const catalog = read("./RubricCatalogPanel.tsx");
 const service = read("../../services/feeAllocation.ts");
 const justifications = read("../../components/AllocationJustifications.tsx");
+const activation = read("./FeeAllocationActivation.tsx");
 
 describe("Répartition des frais 1.53.4", () => {
   it("« Voir les justifications » : rien du tout s'il n'y a aucune photo", () => {
@@ -35,5 +36,11 @@ describe("Répartition des frais 1.53.4", () => {
   });
   it("« regroupe : … » : espace insécable avant « % »", () => {
     expect(drawer).toContain('sub.tree.merged.replace(/ %/g, "\\u00a0%")');
+  });
+  it("légende sous le tableau : flèches dessinées ; plus de bouton rond « Actualiser » à côté de « Active »", () => {
+    expect(drawer).toContain("<TreeArrowName text={SUB_LINES_LEGEND} />");
+    expect(drawer).toContain("<TreeArrowName text={CHILD_LINES_LEGEND} />");
+    expect(activation).not.toContain("RefreshCw");
+    expect(activation).not.toContain('title="Actualiser"');
   });
 });

@@ -73,9 +73,9 @@ describe("3 à 11. présentation", () => {
   });
   it("9. « Actualiser » : bouton icône, à droite de la ligne du statut (21/11)", () => {
     expect(activation).not.toContain(">Actualiser</Action>");
-    expect(activation).toContain("<RefreshCw aria-hidden");
-    expect(activation).toContain("<span className=\"sr-only\">Actualiser</span>");
-    expect(activation).toContain("</h3>{view && refreshButton}</div>");
+    expect(activation).not.toContain("<RefreshCw aria-hidden");
+    expect(activation).not.toContain("<span className=\"sr-only\">Actualiser</span>");
+    expect(activation).not.toContain("refreshButton");
   });
   it("10. « Annuler » et « Enregistrer la répartition » moitié-moitié", () => {
     expect(drawer).toContain("<div className=\"mt-4 grid w-full grid-cols-2 gap-2\" data-editor-actions>");
