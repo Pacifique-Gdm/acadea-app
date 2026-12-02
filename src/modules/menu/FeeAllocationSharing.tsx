@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AdminDrawer } from "../../components/ui";
 import { AllocationApiError, revokeShare, setRubricShare, staffPersonLabel, type AllocationShares } from "../../services/feeAllocation";
-import { allocationViewers, type Viewer } from "./feeAllocationSharingState";
+import { allocationViewers, shareRuleLabel, shareTreeLines, type Viewer } from "./feeAllocationSharingState";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 
@@ -52,20 +52,27 @@ export function SidePopover({ title, onClose, children }: { title: string; onClo
   </>;
 }
 
-/** Bouton « Partager » d'une rubrique : tout le personnel, ou des personnes au choix (avec espace Acadéa). */
-export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { schoolId: string; rubric: { id: string; name: string }; shares: AllocationShares; onChanged: (next: AllocationShares) => void }) {
-  const rule = shares.rubrics[rubric.id];
+type ShareTreeRubric = { id: string; name: string; subRubrics?: { id: string; name: string; children?: { id: string; name: string }[] }[] };
+/** Bouton « Partager » d'une rubrique : tout le personnel, ou des personnes au choix (avec espace Acadéa).
+ * Lot « Arbre complet » : s'il y a des sous-rubriques, on choisit d'abord quoi partager (toute la rubrique, un ↳ ou un ↳↳). */
+export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { schoolId: string; rubric: ShareTreeRubric; shares: AllocationShares; onChanged: (next: AllocationShares) => void }) {
+  const tree = shareTreeLines(rubric);
+  const [target, setTarget] = useState("");
+  const ruleOf = (key: string) => key ? shares.lines?.[key] : shares.rubrics[rubric.id];
+  const rule = ruleOf(target);
+  const targetName = tree.find((line) => line.key === target)?.name ?? rubric.name;
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"all" | "some">(rule?.all ? "all" : "some");
   const [chosen, setChosen] = useState<string[]>(rule?.all ? [] : rule?.userIds ?? []);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [typed, setTyped] = useState("");
-  const begin = () => { setMode(rule?.all ? "all" : "some"); setChosen(rule?.all ? [] : rule?.userIds ?? []); setError(""); setTyped(""); setOpen(true); };
+  const pick = (key: string) => { const next = ruleOf(key); setTarget(key); setMode(next?.all ? "all" : "some"); setChosen(next?.all ? [] : next?.userIds ?? []); };
+  const begin = () => { pick(""); setError(""); setTyped(""); setOpen(true); };
   async function save() {
     if (busy || typed !== SHARE_PHRASE) return;
     setBusy(true); setError("");
     try {
-      const next = await setRubricShare(schoolId, shares.revision, rubric.id, mode === "all", mode === "all" ? [] : chosen);
-      onChanged({ ...shares, revision: next.revision, rubrics: next.rubrics }); setOpen(false);
+      const next = await setRubricShare(schoolId, shares.revision, rubric.id, mode === "all", mode === "all" ? [] : chosen, target || undefined);
+      onChanged({ ...shares, revision: next.revision, rubrics: next.rubrics, ...(next.lines ? { lines: next.lines } : {}) }); setOpen(false);
     } catch (cause) { setError(cause instanceof AllocationApiError && cause.status === 409 ? "Le partage a changé entre-temps. Fermez puis rouvrez pour voir la dernière version." : message(cause)); }
     finally { setBusy(false); }
   }
@@ -73,7 +80,15 @@ export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { sch
   return <span className="relative block min-w-0">
     <button type="button" className="secondary-button w-full justify-center" aria-expanded={open} onClick={() => open ? setOpen(false) : begin()}>Partager</button>
     {open && <AdminDrawer title={`Partager « ${rubric.name} »`} closeLabel="Fermer le partage" onClose={() => { if (!busy) setOpen(false); }}>
-      <div className="grid gap-1 text-justify text-sm"><p className="mb-2 font-semibold">Avec qui partager cette rubrique ?</p>
+      <div className="grid gap-1 text-justify text-sm">
+      {tree.length > 0 && <><p className="mb-2 font-semibold">1. Que partager ?</p>
+        <fieldset className="mb-3 grid gap-1" aria-label="Que partager ?">
+          {[{ key: "", depth: 0, name: "" }, ...tree].map((line) => <label key={line.key || "toute"} className={`flex items-start gap-2 rounded border p-2 ${line.depth === 1 ? "ml-4 bg-slate-50" : line.depth === 2 ? "ml-8 bg-slate-50 text-xs" : ""} ${target === line.key ? "border-ink" : "border-slate-200"}`}>
+            <input type="radio" name={`quoi-${rubric.id}`} checked={target === line.key} onChange={() => pick(line.key)} />
+            <span className="min-w-0 break-words">{line.depth === 0 ? <><b>Toute la rubrique</b> (avec toutes ses sous-lignes)</> : `${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`}
+              {shareRuleLabel(ruleOf(line.key)) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareRuleLabel(ruleOf(line.key))}</span>}</span></label>)}
+        </fieldset></>}
+      <p className="mb-2 font-semibold">{tree.length > 0 ? `2. Avec qui partager « ${targetName} » ?` : "Avec qui partager cette rubrique ?"}</p>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "all"} onChange={() => setMode("all")} />Tout le personnel (y compris celui ajouté plus tard)</label>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "some"} onChange={() => setMode("some")} />Des personnes au choix :</label>
       {mode === "some" && <fieldset className="ml-6 grid gap-1" aria-label="Personnes au choix">
@@ -82,7 +97,7 @@ export function ShareRubricButton({ schoolId, rubric, shares, onChanged }: { sch
           <span>{person.name} — {staffPersonLabel(person)}</span></label>)}
         {!shares.staff.length && <p className="text-slate-600">Aucun membre du personnel n'a encore d'espace Acadéa.</p>}
       </fieldset>}
-      <p className="mt-2 text-xs text-slate-600">Seul le personnel qui a un espace Acadéa est proposé. Ne rien cocher retire le partage de cette rubrique.</p>
+      <p className="mt-2 text-xs text-slate-600">Seul le personnel qui a un espace Acadéa est proposé. Ne rien cocher retire le partage {target ? "de cette ligne" : "de cette rubrique"}.</p>
       <PhraseField phrase={SHARE_PHRASE} value={typed} onChange={setTyped} />
       <ErrorNotice error={error} onRetry={() => void save()} />
       <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setOpen(false)}>Annuler</button>
@@ -104,20 +119,21 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
     if (busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE) return;
     setBusy(true); setFailure("");
     try {
-      const next = await revokeShare(schoolId, shares!.revision, viewer.id, whole ? null : picked);
-      onChanged({ ...shares!, revision: next.revision, rubrics: next.rubrics }); setRevoking(null);
+      // Lot « Arbre complet » : les cases cochées mêlent rubriques et lignes (« rubrique:sous-rubrique… »).
+      const next = await revokeShare(schoolId, shares!.revision, viewer.id, whole ? null : picked.filter((id) => !id.includes(":")), whole ? undefined : picked.filter((id) => id.includes(":")));
+      onChanged({ ...shares!, revision: next.revision, rubrics: next.rubrics, ...(next.lines ? { lines: next.lines } : {}) }); setRevoking(null);
     } catch (cause) { setFailure(message(cause)); } finally { setBusy(false); }
   }
   return <div className="grid gap-2 text-sm">
     {!viewers.length && <p role="status" className="text-slate-600">Aucune rubrique n'est partagée. Utilisez « Partager » dans « Rubriques de l'année ».</p>}
     {viewers.map((viewer) => <div key={viewer.id} className="relative grid gap-2 rounded border p-3">
-      <span><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{viewer.rubricIds.map((id) => names.get(id) ?? "Rubrique").join(", ")}</span></span>
+      <span><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")).join(viewer.lineKeys.length ? " ; " : ", ")}</span></span>
       <span className="relative block"><button type="button" className="secondary-button w-full justify-center" aria-expanded={revoking === viewer.id} onClick={() => { setRevoking(revoking === viewer.id ? null : viewer.id); setWhole(true); setPicked([]); setFailure(""); setTyped(""); }}>Retirer…</button>
         {revoking === viewer.id && <SidePopover title={`Retirer à ${viewer.label}`} onClose={() => setRevoking(null)}>
           <label className="flex items-start gap-2 py-1"><input type="radio" name={`retrait-${viewer.id}`} checked={whole} onChange={() => setWhole(true)} />Tout le drawer</label>
-          <label className="flex items-start gap-2 py-1"><input type="radio" name={`retrait-${viewer.id}`} checked={!whole} onChange={() => setWhole(false)} />Des rubriques au choix :</label>
-          {!whole && <fieldset className="ml-6 grid gap-1" aria-label="Rubriques à retirer">{viewer.rubricIds.map((id) => <label key={id} className="flex items-start gap-2">
-            <input type="checkbox" checked={picked.includes(id)} onChange={(event) => setPicked((items) => event.target.checked ? [...items, id] : items.filter((x) => x !== id))} />{names.get(id) ?? "Rubrique"}</label>)}</fieldset>}
+          <label className="flex items-start gap-2 py-1"><input type="radio" name={`retrait-${viewer.id}`} checked={!whole} onChange={() => setWhole(false)} />{viewer.lineKeys.length ? "Des lignes au choix :" : "Des rubriques au choix :"}</label>
+          {!whole && <fieldset className="ml-6 grid gap-1" aria-label="Rubriques à retirer">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => <label key={id} className="flex items-start gap-2">
+            <input type="checkbox" checked={picked.includes(id)} onChange={(event) => setPicked((items) => event.target.checked ? [...items, id] : items.filter((x) => x !== id))} />{names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")}</label>)}</fieldset>}
           <PhraseField phrase={REVOKE_PHRASE} value={typed} onChange={setTyped} />
           <ErrorNotice error={failure} />
           <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setRevoking(null)}>Annuler</button>

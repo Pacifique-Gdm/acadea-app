@@ -10,7 +10,7 @@ import { SubRubricDetail } from "./SubRubricDetail";
 import { BUTTON_ROW } from "./FeeAllocationSharing";
 import { allocationSnapshotIsCurrent, loadAllocationSnapshot, markAllocationAccess, peekAllocationSnapshot, pendingAllocationSnapshot, rememberAllocationUse } from "../../services/feeAllocationStore";
 import { SharingTab } from "./FeeAllocationSharing";
-import { useAllocationShares } from "./feeAllocationSharingState";
+import { shareLineNames, useAllocationShares } from "./feeAllocationSharingState";
 import { loadMySharedRubrics } from "../../services/feeAllocation";
 import { validateFeeAllocationRubrics } from "../../../api/_lib/feeAllocationMath.js";
 import { CHILD_LINES_LEGEND, SUB_LINES_LEGEND, allocationClassLabel, allocationConfigured, noAllocationConfigured, allocationFilterChoices, allocationTotals, allocationFinancialTotals, buildAllocationTables, projectAllocations, unavailableAllocation, type AllocationFilter, type AllocationRow, type AllocationSubLine } from "../../utils/feeAllocationView";
@@ -42,7 +42,8 @@ function useHasSharedRubrics(user: AppUser) {
     if (!staff) return;
     let alive = true;
     // Vérifié à chaque affichage du Menu : un partage retiré fait disparaître le drawer.
-    const pending = loadMySharedRubrics().then((r) => r.rubricIds).catch(() => [] as string[]);
+    // Lot « Arbre complet » : une seule ligne partagée suffit pour voir le drawer.
+    const pending = loadMySharedRubrics().then((r) => [...r.rubricIds, ...(r.lineKeys ?? [])]).catch(() => [] as string[]);
     myShares.set(user.id, pending);
     void pending.then((ids) => { if (alive) setShared(ids.length > 0); });
     return () => { alive = false; };
@@ -167,6 +168,9 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   const { model, reload: reloadModel } = useAllocationModel(configurable ? workspaces[0].school.id : "");
   const [useModel, setUseModel] = useState(false);
   const rubricNames = useMemo(() => new Map((workspaces[0]?.rubricCatalog ?? []).map((r) => [r.id, r.name] as const)), [workspaces]);
+  // Lot « Arbre complet » : noms complets des lignes partagées seules (« R ↳ S ↳↳ C ») pour l'onglet « Partage répartition ».
+  const shareNames = useMemo(() => new Map([...rubricNames, ...shareLineNames((workspaces[0]?.ledger?.balances ?? []).map((balance) =>
+    ({ id: balance.rubricId, name: rubricNames.get(balance.rubricId) ?? "Rubrique", subRubrics: balance.subView })))]), [rubricNames, workspaces]);
   const rubricOrder = useMemo(() => [...new Set(tables.three.map((row) => row.rubricId ?? ""))].filter(Boolean), [tables]);
   const multipleSchools = workspaces.length > 1;
   // Lot du 21/11 : tant qu'aucune répartition n'est configurée, ni tableaux ni « Non affecté » (écran et PDF).
@@ -225,7 +229,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
       {([["annual", "Répartition annuelle"], ["sharing", "Partage répartition"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
         className={`min-w-0 px-2 py-2 text-center text-sm ${tab === key ? "border-b-2 border-ink font-semibold text-ink" : "text-slate-600"}`} onClick={() => setTab(key)}>{label}</button>)}
     </div>}
-    {configurable && tab === "sharing" && <SharingTab schoolId={workspaces[0].school.id} shares={sharing.shares} error={sharing.error} names={rubricNames} onChanged={sharing.setShares} />}
+    {configurable && tab === "sharing" && <SharingTab schoolId={workspaces[0].school.id} shares={sharing.shares} error={sharing.error} names={shareNames} onChanged={sharing.setShares} />}
     {!(configurable && tab === "sharing") && <>
     {ready && user.role !== 'school_admin' && <p className="text-sm" role="status">{workspaces.map(w => `${multipleSchools ? w.school.name + ' : ' : ''}${w.ledger?.status === 'ACTIVE' ? 'Active' : 'En préparation'}`).join(' · ')}</p>}
     {/* Version 1.15.2 : l'état d'activation reste affiché pendant une mise à jour ou après une erreur passagère (plus de rechargement sans fin). */}
