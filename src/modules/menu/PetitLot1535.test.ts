@@ -124,3 +124,10 @@ describe("Répartition des frais 1.53.5 : lignes à 0 cachées (affichage seul)"
     expect(drawer).toContain("withHiddenZeroLines(buildAllocationTables(projection.rows))");
   });
 });
+
+describe("Répartition des frais 1.53.6 : retraits sur ordinateur", () => {
+  it("les marges de 4 px des colonnes (1280 px et plus) n'annulent plus le retrait des lignes « ↳ » et « ↳↳ »", () => {
+    expect(styles).toContain("[data-allocation-table] tbody tr[data-sub-rubric-row] > td:first-child { padding-left: 1.5rem; }");
+    expect(styles).toContain("[data-allocation-table] tbody tr[data-child-rubric-row] > td:first-child { padding-left: 2.5rem; }");
+  });
+});
