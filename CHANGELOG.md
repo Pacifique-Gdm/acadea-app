@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.54.0] — 2026-12-04 — Fonctionnalité
+- Frais jamais baissés : un frais peut seulement être augmenté ; un frais déjà payé ne peut être ni supprimé ni changé de classe
+
 ## [1.53.5] — 2026-12-04 — Correction
 - Sécurité : websocket-driver 0.8.2 et dompurify 3.5.1 (deux failles graves publiées le 4/12)
 
