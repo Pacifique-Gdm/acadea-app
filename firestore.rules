@@ -1335,11 +1335,17 @@ service cloud.firestore {
       allow update: if schoolAdmin() && activeTenantYearUpdate()
         && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId))
         && (!exists(/databases/$(database)/documents/socialSupportFeeLocks/$(feeTypeId))
-          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["amount", "className", "classOptionKey"]));
-      allow delete: if schoolAdmin() && sameTenantResource()
-        && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId))
-        && !exists(/databases/$(database)/documents/socialSupportFeeLocks/$(feeTypeId))
-        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["amount", "className", "classOptionKey"]))
+        // Lot « Frais jamais baissés » (oui de Pacifique, 1/12/2026) : un frais peut
+        // seulement être augmenté ; la classe d'un frais (peut-être payé) se change
+        // uniquement par le serveur, qui compte les paiements.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["amount"])
+          || (request.resource.data.get("amount", null) is number
+            && (!(resource.data.get("amount", null) is number) || request.resource.data.amount >= resource.data.amount)))
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["className", "classOptionKey"]);
+      // Suppression uniquement par le serveur (action delete-fee-type) : les règles
+      // ne peuvent pas compter les paiements, et un frais payé ne se supprime jamais.
+      allow delete: if false;
     }
 
     // Phase 1 is server-only. The Admin SDK checks stored profiles, scope and

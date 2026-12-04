@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.53.8] — 2026-12-04 — Correction
+## [1.54.1] — 2026-12-04 — Correction
 - Chargement : silhouettes grises avec reflet à la place de « Chargement… », et écran Acadéa (double anneau, ACADÉA lettre par lettre, slogan) au démarrage et pendant les grands chargements
+
+## [1.54.0] — 2026-12-04 — Fonctionnalité
+- Frais jamais baissés : un frais peut être augmenté ; dès le premier paiement reçu, il ne peut plus être baissé, ni supprimé, ni changé de classe (sans paiement, une erreur de frappe reste corrigeable par le serveur)
 
 ## [1.53.7] — 2026-12-04 — Correction
 - Boutons « Actualiser » retirés : la flèche ronde de l'en-tête recharge tout

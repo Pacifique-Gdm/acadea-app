@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { toMoneyMinor } from "./money.js";
 import { CLASSES } from "../../src/utils/studentYearTransition.js";
+import { FEE_ONLY_INCREASE_MESSAGE, FEE_PAID_CLASS_MESSAGE, FEE_PAID_DELETE_MESSAGE } from "../../src/utils/feeIncreaseOnly.js";
+
+export { FEE_ONLY_INCREASE_MESSAGE, FEE_PAID_CLASS_MESSAGE, FEE_PAID_DELETE_MESSAGE };
 
 export class FeeTypeError extends Error {
   constructor(status, code, message) {
@@ -17,6 +20,20 @@ const keyPart = (value) => String(value ?? "").normalize("NFKC").trim().replace(
 const businessKey = (fee) => JSON.stringify([keyPart(fee.schoolId), keyPart(fee.schoolYearId), keyPart(fee.name), keyPart(fee.classOptionKey || fee.className)]);
 const validId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,120}$/.test(value);
 const classes = new Set(CLASSES);
+
+const minorOrNull = (value) => { try { return typeof value === "number" ? toMoneyMinor(value) : null; } catch { return null; } };
+// Un ancien frais sans montant lisible ne bloque pas : on compare seulement deux montants valides.
+export function isLowerAmount(previousAmount, nextAmount) {
+  const before = minorOrNull(previousAmount);
+  const after = minorOrNull(nextAmount);
+  return before !== null && after !== null && after < before;
+}
+const classChanged = (previous, next) => (previous.className ?? "") !== (next.className ?? "") || (previous.classOptionKey ?? "") !== (next.classOptionKey ?? "");
+// 1 lecture au plus. Tout document de paiement compte, même annulé (les reçus restent liés au frais).
+async function feeHasPayment(db, transaction, feeTypeId) {
+  const snapshot = await transaction.get(db.collection("payments").where("feeTypeId", "==", feeTypeId).limit(1));
+  return !snapshot.empty;
+}
 
 function assertProfile(profile, caller) {
   if (!profile.exists || profile.data()?.schoolId !== caller.schoolId || !["admin", "school_admin"].includes(profile.data()?.role) || profile.data()?.status === "inactive" || profile.data()?.active === false) fail(403, "permission-denied", "Compte administrateur inactif ou invalide.");
@@ -107,6 +124,15 @@ export async function saveFeeTypes({ db, caller, body }) {
       if (supportLock.exists && ["amount", "className", "classOptionKey"].some(key => (previous[key] ?? "") !== (normalized[0][key] ?? ""))) {
         fail(409, "failed-precondition", "Ce frais est lié à une décision sociale. Son montant et sa classe ne peuvent plus être modifiés.");
       }
+      // Lot « Frais jamais baissés » (décisions de Pacifique, 1/12 et 4/12/2026) :
+      // dès le premier paiement (même annulé), plus aucune baisse ni changement de
+      // classe ; sans aucun paiement, une baisse (erreur de frappe) reste permise.
+      // Une seule lecture des paiements, seulement si le montant baisse ou si la classe change.
+      const lower = isLowerAmount(previous.amount, normalized[0].amount);
+      const moved = classChanged(previous, normalized[0]);
+      if ((lower || moved) && await feeHasPayment(db, transaction, editingFeeId)) {
+        fail(409, "failed-precondition", lower ? FEE_ONLY_INCREASE_MESSAGE : FEE_PAID_CLASS_MESSAGE);
+      }
     }
     // Historical labels offered by the real form are preserved, not renamed.
     // Accept them only when backed by students in this exact tenant/year, or by
@@ -141,5 +167,48 @@ export async function saveFeeTypes({ db, caller, body }) {
     const responseAudit = { ...audit, createdAt: new Date().toISOString() };
     transaction.create(receiptRef, { schoolId: caller.schoolId, schoolYearId, userId: caller.uid, fingerprint, fees: normalized, audit: responseAudit, createdAt: new Date() });
     return { fees: normalized, audit: responseAudit, idempotent: false };
+  });
+}
+
+// Lot « Frais jamais baissés » : la suppression passe uniquement par le serveur, car
+// les règles de la base ne peuvent pas compter les paiements. Un frais payé reste.
+export async function deleteFeeType({ db, caller, body }) {
+  if (!caller?.uid || !caller?.schoolId || !["admin", "school_admin"].includes(caller.role)) fail(403, "permission-denied", "Gestion des frais non autorisée.");
+  if (!body || Object.keys(body).some((key) => !["action", "schoolYearId", "requestId", "feeTypeId"].includes(key)) || (body.action && body.action !== "delete-fee-type")) fail(400, "invalid-argument", "Requête de suppression de frais invalide.");
+  const { schoolYearId, requestId, feeTypeId } = body;
+  if (!validId(requestId) || requestId.length < 12 || !validId(schoolYearId) || !validId(feeTypeId)) fail(400, "invalid-argument", "Identifiants de suppression invalides.");
+  const fingerprint = hash(JSON.stringify({ action: "delete-fee-type", schoolYearId, feeTypeId }));
+  const receiptRef = db.doc(`feeTypeRequests/${hash(`${caller.uid}:${caller.schoolId}:${requestId}`)}`);
+  const feeRef = db.doc(`feeTypes/${feeTypeId}`);
+  return db.runTransaction(async (transaction) => {
+    const [receipt, school, year, profile, fee] = await Promise.all([
+      transaction.get(receiptRef), transaction.get(db.doc(`schools/${caller.schoolId}`)), transaction.get(db.doc(`schoolYears/${schoolYearId}`)),
+      transaction.get(db.doc(`users/${caller.uid}`)), transaction.get(feeRef),
+    ]);
+    assertProfile(profile, caller);
+    if (receipt.exists) {
+      if (receipt.data()?.fingerprint !== fingerprint) fail(409, "conflict", "Cette demande a déjà servi pour une autre opération sur les frais.");
+      return { feeTypeId, audit: receipt.data().audit, idempotent: true };
+    }
+    assertActiveYear(school, year, caller, schoolYearId);
+    if (!fee.exists || fee.data()?.schoolId !== caller.schoolId || fee.data()?.schoolYearId !== schoolYearId) fail(409, "conflict", "Le type de frais à supprimer a changé ou n'existe plus.");
+    const [supportLock, allocationGuard] = await Promise.all([
+      transaction.get(db.doc(`socialSupportFeeLocks/${feeTypeId}`)),
+      transaction.get(db.doc(`feeAllocationFeeGuards/${feeTypeId}`)),
+    ]);
+    if (allocationGuard.exists) fail(409, "failed-precondition", "Ce frais possède une répartition publiée. Il ne peut pas être supprimé.");
+    if (supportLock.exists) fail(409, "failed-precondition", "Ce frais est lié à une décision sociale. Il ne peut pas être supprimé.");
+    if (await feeHasPayment(db, transaction, feeTypeId)) fail(409, "failed-precondition", FEE_PAID_DELETE_MESSAGE);
+    const keyRef = db.doc(`feeTypeKeys/${hash(businessKey({ id: feeTypeId, ...fee.data() }))}`);
+    const key = await transaction.get(keyRef);
+    transaction.delete(feeRef);
+    if (key.exists && key.data()?.feeId === feeTypeId) transaction.delete(keyRef);
+    const auditId = `fee-delete-${hash(`${caller.uid}:${caller.schoolId}:${requestId}`).slice(0, 32)}`;
+    const audit = buildServerAudit({ id: auditId, eventType: AUDIT_EVENT_TYPES.FINANCE_FEE_TYPE_DELETED, actor: caller, schoolId: caller.schoolId, schoolYearId,
+      resourceType: "feeType", resourceId: feeTypeId, metadata: { name: String(fee.data()?.name ?? ""), className: String(fee.data()?.className ?? "") } });
+    transaction.create(db.doc(`auditLogs/${auditId}`), audit);
+    const responseAudit = { ...audit, createdAt: new Date().toISOString() };
+    transaction.create(receiptRef, { schoolId: caller.schoolId, schoolYearId, userId: caller.uid, fingerprint, deletedFeeTypeId: feeTypeId, audit: responseAudit, createdAt: new Date() });
+    return { feeTypeId, audit: responseAudit, idempotent: false };
   });
 }
