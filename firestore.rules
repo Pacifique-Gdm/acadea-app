@@ -1163,6 +1163,22 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Lot A (oui de Pacifique du 4/12/2026, étape 4) : résumés financiers pré-calculés par le serveur.
+    // Lus seulement par l'école (administrateur, caissier) et par ses Coordinations / Sous-coordinations ;
+    // JAMAIS par le Super admin (décision du 30/11 : aucune donnée financière). Personne n'écrit, sauf le serveur.
+    // Les lignes internes (summaryStudentLines, summaryOperationLines) n'ont aucune règle : illisibles par tous.
+    match /schoolSummaries/{summaryId} {
+      allow read: if !superAdmin() && (coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier"] && sameTenantResource()));
+      allow create, update, delete: if false;
+    }
+
+    match /schoolDaySummaries/{summaryId} {
+      allow read: if !superAdmin() && (coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier"] && sameTenantResource()));
+      allow create, update, delete: if false;
+    }
+
     match /cashInflows/{inflowId} {
       allow read: if superAdmin() || coordinatorSchool(resource.data.schoolId)
         || (role() in ["school_admin", "cashier"] && sameTenantResource());
