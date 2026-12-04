@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, query, updateDoc, where, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../../firebase";
 import { clearPlatformRecipientCache, searchPlatformRecipients, sendPlatformMessage, type PlatformRecipient, type PlatformRecipientPage, type PlatformRecipientRole } from "../../services/schoolMessaging";
+import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { administrativeSenderDetails } from "../../utils/administrativeSender";
 import { activityTimestamp } from "../../utils/activityHistory";
 import type { AppNotification, AppUser, Message } from "../../types";
@@ -54,6 +55,15 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
+  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste
+  // (signal commun de la flèche, envoyé aussi par l'en-tête de la Plateforme).
+  const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
+  const refreshSeen = useRef(refreshToken);
+  useEffect(() => {
+    if (refreshSeen.current === refreshToken) return;
+    refreshSeen.current = refreshToken;
+    clearPlatformRecipientCache(); setWanted({ key, page: 0 }); setRound((value) => value + 1);
+  }, [key, refreshToken]);
   useEffect(() => {
     if (!enabled) return undefined;
     let active = true;
@@ -77,7 +87,6 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
     hasMore: Boolean(last) && (last.page + 1) * last.pageSize < last.total,
     loading, error,
     loadMore: () => setWanted({ key, page: pages.length }),
-    refresh: () => { clearPlatformRecipientCache(); setWanted({ key, page: 0 }); setRound((value) => value + 1); },
   };
 }
 
@@ -143,7 +152,6 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         <legend className="px-1 text-sm font-semibold">Destinataires</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{found.loaded ? foundLabel : "Chargement…"}{selected.length > 0 ? ` · ${selected.length} choisi(s)` : ""}</span>
-          <button type="button" className="font-semibold text-blue-700" onClick={found.refresh}>Actualiser la liste</button>
         </div>
         {found.recipients.map((recipient) => <label key={recipient.uid} className="flex min-w-0 items-center gap-2 text-sm">
           <input type="checkbox" checked={selectedIds.includes(recipient.uid)} disabled={!selectedIds.includes(recipient.uid) && selected.length >= MAX_PLATFORM_RECIPIENTS} onChange={() => toggle(recipient)} />

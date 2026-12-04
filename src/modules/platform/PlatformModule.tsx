@@ -18,6 +18,7 @@ import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
 import { reconcileRealtimeSchoolUsers, useRealtimeSchoolUsers } from "../../hooks/useRealtimeSchoolUsers";
 import { savePlatformSettings } from "../../services/firestoreData";
+import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
 import { loadAllPlatformSchools, loadPlatformSchoolWithYears } from "../../services/superAdminData";
 import { appendSchoolHistoryPage, loadSchoolDrawerDetail, loadSchoolHistoryPage } from "../../services/schoolDrawerSummary";
@@ -1170,11 +1171,17 @@ export function PlatformModule({
     loadSchoolDrawerData(drawerSchool.id, schoolYearId);
   }
 
-  /** Bouton « Actualiser » du drawer : relecture complète de l'école affichée. */
-  function refreshSchoolDrawer() {
-    if (!drawerSchool || !drawerYear || schoolDetailLoading) return;
-    loadSchoolDrawerData(drawerSchool.id, drawerYear.id, { force: true });
-  }
+  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser les données de l'école » dans le drawer ;
+  // la flèche ronde de l'en-tête oublie les écoles gardées en mémoire et relit celle qui est affichée.
+  const drawerRefreshSeen = useRef(headerRefreshToken);
+  useEffect(() => {
+    if (drawerRefreshSeen.current === headerRefreshToken) return;
+    drawerRefreshSeen.current = headerRefreshToken;
+    requestStaffChildrenRefresh(); // même signal que la flèche de l'école : « Nouveau message » relit sa liste.
+    schoolDrawerCache.current.clear();
+    if (drawerSchool && drawerYear) loadSchoolDrawerData(drawerSchool.id, drawerYear.id, { force: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headerRefreshToken]);
 
   function closeSchoolDrawer() {
     schoolDetailRequestRef.current += 1;
@@ -1565,7 +1572,6 @@ export function PlatformModule({
                   <StatusBadge status={drawerSchool.status} />
                 </div>
               </div>
-              <button type="button" onClick={refreshSchoolDrawer} disabled={schoolDetailLoading} data-school-drawer-refresh className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink disabled:opacity-50" title="Actualiser les données de l'école" aria-label="Actualiser les données de l'école"><RefreshCw className={`h-4 w-4${schoolDetailLoading ? " animate-spin" : ""}`} /></button>
             </div>
             <label className="grid gap-1 rounded border border-slate-200 bg-white p-3 text-sm font-semibold">
               Année scolaire consultée

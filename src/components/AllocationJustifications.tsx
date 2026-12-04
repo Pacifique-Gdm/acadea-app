@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../services/staffChildren";
 import { formatCurrencyMoney } from "../utils/currency";
 import { userFacingError } from "../utils/userFacingError";
 import { ErrorNotice } from "./ui/ErrorNotice";
@@ -20,7 +21,7 @@ export function parseJustifications(value: unknown): AllocationJustificationsRes
 
 const day = (value: string | null) => (value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleDateString("fr-FR") : "date inconnue");
 
-export function AllocationJustifications({ load }: { load: () => Promise<AllocationJustificationsResult> }) {
+export function AllocationJustifications({ load, refreshToken = 0 }: { load: () => Promise<AllocationJustificationsResult>; refreshToken?: number }) {
   const [result, setResult] = useState<AllocationJustificationsResult | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function refresh() {
@@ -29,8 +30,11 @@ export function AllocationJustifications({ load }: { load: () => Promise<Allocat
   }
   // Petit lot 1.53.4 : la liste est lue dès l'ouverture de l'écran ; sans AUCUNE photo de justification, rien n'est affiché
   // (ni le bloc, ni la phrase sur le lien des photos, ni le bouton). Chaque ouverture du bloc redemande des liens neufs.
+  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste
+  // (signal de l'en-tête de l'école, ou refreshToken donné par le portail Coordination).
+  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => { void refresh(); }, [headerRefresh, refreshToken]);
   if (!result || !result.rows.some((row) => row.hasPhoto)) return null;
   return <details className="text-sm" data-justifications onToggle={(event) => { if ((event.target as HTMLDetailsElement).open && !busy) void refresh(); }}>
     <summary className="cursor-pointer">Voir les justifications</summary>
@@ -47,7 +51,6 @@ export function AllocationJustifications({ load }: { load: () => Promise<Allocat
           : row.hasPhoto ? <p>Photo jointe, momentanément indisponible : actualisez.</p> : null}
       </article>)}
       {result && <p className="text-xs text-slate-600">Le lien de chaque photo est valable {result.photoUrlMinutes} minutes ; rouvrez la liste pour en obtenir un nouveau.{result.truncated ? " Seules les 200 plus récentes sont affichées." : ""}</p>}
-      {result && <button type="button" className="secondary-button justify-self-start" disabled={busy} onClick={() => void refresh()}>Actualiser la liste</button>}
     </div>
   </details>;
 }
