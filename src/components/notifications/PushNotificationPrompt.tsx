@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppUser } from "../../types";
-import { enablePushNotifications, getPushNotificationStatus, type PushNotificationStatus } from "../../services/pushNotifications";
+import { enablePushNotifications, getWatchedPushNotificationStatus, retainPushTokenWatch, type PushNotificationStatus } from "../../services/pushNotifications";
 import { ANDROID_BLOCKED_STEPS, detectPushDevice, IOS_BLOCKED_STEPS, IOS_INSTALL_STEPS, needsIosInstall, PUSH_PROMPT_SNOOZE_KEY, PUSH_STATUS_RECHECK_MS, pushPromptDue, pushPromptVisible, pushSettingsVisible } from "../../utils/pushPrompt";
 import { ErrorNotice } from "../ui/ErrorNotice";
 
@@ -20,11 +20,17 @@ export function usePushNotificationState(user: AppUser) {
   const [status, setStatus] = useState<PushNotificationStatus | "loading">("loading");
   const [error, setError] = useState("");
   const refresh = useCallback(() => {
-    void getPushNotificationStatus(user).then(setStatus).catch(() => setStatus("unsupported"));
+    void getWatchedPushNotificationStatus(user).then(setStatus).catch(() => setStatus("unsupported"));
   }, [user]);
+  // Lot lectures 2 : une seule écoute du document de cet appareil, partagée par le bandeau et le Menu.
+  // Un retrait par le serveur fait revenir le bandeau en quelques secondes, sans relire la base chaque minute.
+  const latestRefresh = useRef(refresh);
+  useEffect(() => { latestRefresh.current = refresh; }, [refresh]);
+  useEffect(() => retainPushTokenWatch(user.id, () => latestRefresh.current()), [user.id]);
   useEffect(() => {
     refresh();
-    // Lot 26 : revérifie au retour sur l'application, quand l'autorisation du téléphone change, et chaque minute.
+    // Lot 26 : revérifie au retour sur l'application, quand l'autorisation du téléphone change, et chaque minute
+    // (lot lectures 2 : cette vérification compare au dernier document reçu par l'écoute, sans lire la base).
     const onVisible = () => { if (document.visibilityState === "visible") refresh(); };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", onVisible);

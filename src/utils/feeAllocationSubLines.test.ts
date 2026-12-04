@@ -30,7 +30,7 @@ describe("lignes « ↳ » des sous-rubriques", () => {
   it("PDF : lignes « ↳ » sous la rubrique, « — » pour le prévu et l'encaissé selon le filtre, totaux inchangés", () => {
     const html = feeAllocationPdfSections([row(1, { subLines: lines }), row(2, { subLines: lines })], "Frais : Tous les frais", "École · 2026-2027").join("");
     const plain = feeAllocationPdfSections([row(1), row(2)], "Frais : Tous les frais", "École · 2026-2027").join("");
-    expect(html).toContain("↳ Craies (30 %)");
+    expect(html).toMatch(/↳ Craies<\/span><\/td><td[^>]*><span class="cell-inner">30 %</);
     expect(html).toContain("↳ Non affecté (Fonctionnement)");
     expect(html).toContain("—");
     expect((html.match(/Total USD : prévu[^<]*/g) ?? [])).toEqual(plain.match(/Total USD : prévu[^<]*/g));
@@ -39,6 +39,6 @@ describe("lignes « ↳ » des sous-rubriques", () => {
   it("tableaux du drawer (et vue partagée, même tableau) : lignes « ↳ » non cliquables, situation globale seulement", () => {
     const drawer = readFileSync(new URL("../modules/menu/FeeAllocationDrawer.tsx", import.meta.url), "utf8");
     expect(drawer).toContain("...(row.financial ? row.subLines ?? [] : []).map((sub) => <tr key={`${row.key}/${sub.id}`} data-sub-rubric-row");
-    expect(drawer).toContain('<td className="border-b p-2 pl-6">↳ {sub.name}</td>{([sub.plannedMinor, sub.receivedMinor]).map((value, i) => <td key={`p${i}`} className="border-b p-2 whitespace-nowrap">{value === null || value === undefined ? "—" : formatCurrencyMoney(value / 100, row.currency)}</td>)}');
+    expect(drawer).toContain('<td className="border-b p-2 pl-6"><TreeArrowName text="↳" /> {treeLabel(sub, rows)}{mergedNote(sub, rows)}</td>{operational && allocationTreeView(rows) && <td className="border-b p-2 whitespace-nowrap">{sub.tree?.share ?? ""}</td>}{([sub.plannedMinor, sub.receivedMinor]).map((value, i) => <td key={`p${i}`} className="border-b p-2 whitespace-nowrap">{value === null || value === undefined ? "—" : formatCurrencyMoney(value / 100, row.currency)}</td>)}');
   });
 });

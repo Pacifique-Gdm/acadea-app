@@ -343,6 +343,10 @@ async function call<T>(input: Record<string, unknown>): Promise<T> {
 /** Sections et options réelles des écoles de la coordination (nombre d'écoles par option). */
 export type TemplateSchools = { sections: Array<TemplateSection | "Primaire">; options: Array<{ name: string; schools: number }>; schoolCount?: number; sectionSchools?: Partial<Record<TemplateSection | "Primaire", number>> };
 export type AllocationEditorState = { template: AllocationTemplate | null; draft?: { form: TemplateForm; updatedAt: string } | null; draftRevision?: number; currencies?: TemplateCurrency[]; schools?: TemplateSchools };
+/** Lot « Arbre complet » : état du modèle chez les écoles (Coordination), lu par le serveur. */
+export type CoordinationModelSchools = Record<string, { rubrics: Record<string, { modelName?: string; pendingSubs?: boolean; subModelNames?: Record<string, string> }> }>;
+export type CoordinationModelStatus = { version: number; total?: number; applied?: number; notApplied?: string[]; schools?: CoordinationModelSchools };
+export const loadCoordinationModelStatus = (schoolIds: string[]) => call<CoordinationModelStatus>({ action: "allocation-model-status", schoolIds });
 export const loadAllocationTemplate = () => call<AllocationEditorState>({ action: "allocation-template-read" });
 export const publishAllocationTemplate = (form: TemplateForm, expectedVersion: number) => call<{ template: AllocationTemplate; draftRevision?: number }>({ action: "allocation-template-publish", expectedVersion, ...formToTemplateInput(form) });
 export const saveAllocationTemplateDraft = (form: TemplateForm, revision: number) => call<{ revision: number; updatedAt: string }>({ action: "allocation-template-draft-save", form, revision });

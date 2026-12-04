@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
 import { AllocationApiError, allocationRequest, loadAllocationActivation, type AllocationActivationView, type AllocationWorkspace, type AllocationEvidence, type AllocationProof } from "../../services/feeAllocation";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { AllocationActionButton as Action } from "./AllocationActionButton";
@@ -265,12 +264,12 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, checkEligible, uncertain, busy]);
   // Version 1.15.2 : « Actualiser » devient un bouton icône, à droite de l'action principale, sur la même ligne.
-  const refreshButton = <button type="button" className="secondary-button inline-flex h-11 w-11 shrink-0 items-center justify-center p-0" disabled={fieldsLocked} aria-busy={busy && actionBusy === 'refresh'} title="Actualiser" onClick={() => void refresh()}><RefreshCw aria-hidden className={`h-5 w-5 ${busy && actionBusy === 'refresh' ? 'animate-spin' : ''}`} /><span className="sr-only">Actualiser</span></button>;
+  // Petit lot 1.53.4 : plus de bouton rond « Actualiser » à côté de « Active » : la flèche ronde de l'en-tête recharge.
   // Lot du 21/11 : l'icône « Actualiser » passe à l'extrémité droite de la ligne du statut.
   const actionRow = (node: ReactNode) => <div className="flex min-w-0 flex-wrap items-center gap-2" data-allocation-action-row>{node}</div>;
   const primary = (key: string, text: string, click: () => void, disabled = false) => <Action busy={busy && actionBusy === key} disabled={fieldsLocked || disabled} className="primary-button justify-self-start" onClick={click}>{text}</Action>;
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
-    <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? view.status === 'ACTIVE' ? 'Active' : view.status === 'PAUSED' ? 'Active' : 'En préparation' : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3>{view && refreshButton}</div>
+    <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? view.status === 'ACTIVE' ? 'Active' : view.status === 'PAUSED' ? 'Active' : 'En préparation' : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
     {!view && actionBusy === 'initial' && <p role="status">Chargement...</p>}
     {!view && actionBusy !== 'initial' && <div role="alert" className="grid gap-2 rounded border border-red-200 p-3 text-justify text-sm"><p>L'état de la répartition n'a pas pu être chargé.{error ? ` ${error}` : ''}</p><button type="button" className="secondary-button justify-self-start" onClick={() => setInitialRound(n => n + 1)}>Réessayer</button></div>}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />

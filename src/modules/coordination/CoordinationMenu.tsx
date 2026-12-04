@@ -10,6 +10,7 @@ import { closeCoordinationSchoolYears, coordinationYearStatusCache, coordination
 import { loadCoordinationPersonnelProfile, transferCoordinationPersonnel, updateCoordinationSettings } from "../../services/coordinationService";
 import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { activityTimestamp, formatActivityDateTime, isSuperAdministratorAuditLog } from "../../utils/activityHistory";
+import { personFunctionLabel } from "../../utils/roleLabels";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 import { FeeAllocationEntry } from "../menu/FeeAllocationDrawer";
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
@@ -20,6 +21,7 @@ import { INTERNAL_PERSONNEL_ROLES, isInternalPersonnel, personnelRoleLabels } fr
 import { PersonnelProfileReadOnly } from "../../components/personnel/PersonnelProfileReadOnly";
 import { printPersonnelProfilePdf } from "../../utils/personnelPdf";
 import { groupCoordinationFinancialsByCurrency } from "../../utils/coordinationFinancialsByCurrency";
+import { coordinationMenuFinancialInputs } from "./coordinationMenuFinancials";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { financialDateRangeError, localDateInputValue, schoolYearDatesFromName } from "../../utils/coordinationDates";
 import { SocialSupportDrawer } from "../menu/SocialSupportDrawer";
@@ -89,6 +91,9 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     // « Modèles de répartition » n'affiche aucune donnée d'école : rien à lire. Avant, chaque changement
     // dans une école relançait cette lecture et « Chargement… » faisait sauter le formulaire.
     if (drawer === "templates") return undefined;
+    // Lot lectures 2 : « Paramètres » n'affiche que la coordination et le nombre d'écoles, et « Sous-coordinations »
+    // lit ses propres données. Ils lançaient la lecture complète du modèle (≈ 19 700 lectures pour 20 écoles) sans s'en servir.
+    if (drawer === "settings" || drawer === "subCoordinations") { setLoading(false); setErrorLoad(""); return undefined; }
     let cancelled = false; setLoading(true); setErrorLoad("");
     loadCoordinationReadModel(coordination.id, allSchoolIds, user.subCoordinationId).then((result) => { if (!cancelled) { setModel(result); setLoadedModelScope(modelScope); } }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -116,25 +121,19 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   const inActiveSchoolYear = (item: { schoolId: string; schoolYearId: string }) => activeYearBySchool.get(item.schoolId) === item.schoolYearId;
   const students = model.students.filter((item) => inActiveSchoolYear(item) && (item.status ?? "ACTIVE") === "ACTIVE");
   const fees = model.feeTypes.filter(inActiveSchoolYear);
-  const payments = model.payments.filter((item) => inActiveSchoolYear(item) && (!from || item.paidAt >= from) && (!to || item.paidAt <= to));
-  // Lot 21 : les paiements des anciens élèves ont leur propre ligne, hors « Arriérés encaissés ».
-  const collectedPayments = model.payments.filter((item) => item.collectionSchoolYearId && activeYearBySchool.get(item.schoolId) === item.collectionSchoolYearId && (!from || item.paidAt >= from) && (!to || item.paidAt <= to));
-  const formerStudentPayments = collectedPayments.filter((item) => item.formerStudent === true);
-  const arrearsPayments = model.payments.filter((item) => item.formerStudent !== true && item.collectionSchoolYearId && activeYearBySchool.get(item.schoolId) === item.collectionSchoolYearId && (!from || item.paidAt >= from) && (!to || item.paidAt <= to));
-  const expenses = resolvedExpenses.filter((item) => inActiveSchoolYear(item) && (!from || item.spentAt >= from) && (!to || item.spentAt <= to));
-  const cashInflows = (model.cashInflows ?? []).filter((item) => inActiveSchoolYear(item) && (!from || item.entryDate >= from) && (!to || item.entryDate <= to));
+  const financeInputs = coordinationMenuFinancialInputs({ schools: scopedSchools, students, feeTypes: fees, payments: model.payments, expenses: resolvedExpenses, cashInflows: model.cashInflows ?? [], from, to });
+  const { formerStudentPayments, arrearsPayments } = financeInputs;
   const personnel = model.personnel.filter((item) => { const inactive = item.active === false || item.status === "inactive"; return isInternalPersonnel(item) && typeof item.schoolId === "string" && schoolIds.includes(item.schoolId) && (!personnelRole || item.role === personnelRole) && (!personnelStatus || (personnelStatus === "inactive" ? inactive : !inactive)) && `${item.name} ${item.email ?? ""} ${item.role}`.toLowerCase().includes(search.toLowerCase()); });
   const logs = model.auditLogs.filter((item) => { const authorized = user.role === "coordination_admin" ? (item.coordinationId === coordination.id || Boolean(item.schoolId && allSchoolIds.includes(item.schoolId))) : (item.subCoordinationId === user.subCoordinationId || Boolean(item.schoolId && allSchoolIds.includes(item.schoolId))); return authorized && !isSuperAdministratorAuditLog(item) && (!drawerSchoolId || item.schoolId === drawerSchoolId) && `${item.action} ${item.actorName ?? ""} ${item.details ?? ""}`.toLowerCase().includes(search.toLowerCase()); }).sort((a, b) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt));
   const visibleYearRows = yearRows.filter((row) => schoolIds.includes(row.schoolId));
-  // Lot 27c-2 : paiements d'anciens élèves comptés à la fois dans le prévu et dans l'encaissé.
-  const countedStudents = new Set(students.map((item) => `${item.schoolId}:${item.id}`));
-  const formerCounted = model.payments.filter((item) => item.formerStudent === true && activeYearBySchool.get(item.schoolId) === (item.collectionSchoolYearId ?? item.schoolYearId)
-    && !countedStudents.has(`${item.schoolId}:${item.studentId}`) && (!from || item.paidAt >= from) && (!to || item.paidAt <= to));
-  const financialGroups = groupCoordinationFinancialsByCurrency({ schools: scopedSchools, students, feeTypes: fees, payments, expenses, cashInflows, formerPayments: formerCounted });
+  const financialGroups = groupCoordinationFinancialsByCurrency(financeInputs.input);
+  // « Types de frais » n'a pas de dates : il compte toute l'année active (mêmes règles, sans les dates du « Rapport financier »).
+  const feeYearInputs = coordinationMenuFinancialInputs({ schools: scopedSchools, students, feeTypes: fees, payments: model.payments, expenses: resolvedExpenses, cashInflows: model.cashInflows ?? [] });
+  const feeGroups = groupCoordinationFinancialsByCurrency(feeYearInputs.input);
   const withFormer = (amount: number, group: { formerPaid?: number; currency: "USD" | "CDF" }) => `${formatCurrencyMoney(amount, group.currency)}${(group.formerPaid ?? 0) > 0 ? ` (dont anciens élèves : ${formatCurrencyMoney(group.formerPaid ?? 0, group.currency)})` : ""}`;
-  const hasUnknownFinancialCurrency = financialGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0)
-    || collectedPayments.some((payment) => payment.currency !== "CDF" && payment.currency !== "USD");
-  const financialExportBlocked = !financialVerificationReady || hasUnknownFinancialCurrency;
+  const hasUnknownFinanceCurrency = financialGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0) || financeInputs.unknownCollectedCurrency;
+  const hasUnknownFeeCurrency = feeGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0) || feeYearInputs.unknownCollectedCurrency;
+  const hasUnknownFinancialCurrency = drawer === "fees" ? hasUnknownFeeCurrency : hasUnknownFinanceCurrency;
 
   function updateFinancialDate(boundary: "from" | "to", value: string) {
     const nextFrom = boundary === "from" ? value : from;
@@ -145,7 +144,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   }
 
   async function exportPdf(kind: Exclude<Drawer, "settings" | "subCoordinations" | "socialSupport" | "templates">) {
-    if ((kind === "finance" || kind === "fees") && financialExportBlocked) return;
+    if ((kind === "finance" || kind === "fees") && (!financialVerificationReady || (kind === "fees" ? hasUnknownFeeCurrency : hasUnknownFinanceCurrency))) return;
     if (kind === "finance") {
       const dateError = financialDateRangeError(from, to);
       setFinancialDateError(dateError);
@@ -153,9 +152,9 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     }
     const contextSchool = schools.find((item) => item.id === drawerSchoolId) ?? schools[0]; if (!contextSchool) return;
     const context = drawerSchoolId ? contextSchool.name : "Toutes les écoles";
-    const sections = kind === "fees" ? financialGroups.map((group) => pdfSection(`Types de frais — ${group.currency}`, pdfTable([{ header: "Type", render: (item) => item.name }, { header: "Officiel", render: (item) => formatCurrencyMoney(item.official ?? item.expected, group.currency) }, { header: "Réductions", render: (item) => formatCurrencyMoney(item.reduction ?? 0, group.currency) }, { header: "Net exigible", render: (item) => formatCurrencyMoney(item.expected, group.currency) }, { header: "Payé", render: (item) => formatCurrencyMoney(item.paid, group.currency) }, { header: "Solde", render: (item) => formatCurrencyMoney(item.remaining, group.currency) }, { header: "%", render: (item) => `${item.rate}%` }], group.feeProgressRows, "Aucun type de frais applicable.")))
+    const sections = kind === "fees" ? feeGroups.map((group) => pdfSection(`Types de frais — ${group.currency}`, pdfTable([{ header: "Type", render: (item) => item.name }, { header: "Officiel", render: (item) => formatCurrencyMoney(item.official ?? item.expected, group.currency) }, { header: "Réductions", render: (item) => formatCurrencyMoney(item.reduction ?? 0, group.currency) }, { header: "Net exigible", render: (item) => formatCurrencyMoney(item.expected, group.currency) }, { header: "Payé", render: (item) => formatCurrencyMoney(item.paid, group.currency) }, { header: "Solde", render: (item) => formatCurrencyMoney(item.remaining, group.currency) }, { header: "%", render: (item) => `${item.rate}%` }], group.feeProgressRows, "Aucun type de frais applicable.")))
       : kind === "finance" ? [...financialGroups.flatMap((group) => [pdfSection(`Synthèse financière — ${group.currency}`, pdfTable([{ header: "Indicateur", render: (item) => item.label }, { header: "Montant", render: (item) => item.former ? withFormer(item.value, group) : formatCurrencyMoney(item.value, group.currency) }], [{ label: "Officiel", value: group.official }, { label: "Réductions", value: group.reduction }, { label: "Net exigible", value: group.expected, former: true }, { label: "Encaissé frais de l'année", value: group.paid, former: true }, { label: "Dépenses", value: group.expenses }, { label: "Reste", value: group.remaining }, ...(group.overpaid > 0 ? [{ label: "Trop-perçu des élèves", value: group.overpaid }] : [])], "Aucune opération.")), pdfSection(`Paiements — ${group.currency}`, pdfTable([{ header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Date", render: (item) => item.paidAt }, { header: "Montant", render: (item) => formatCurrencyMoney(item.amount, group.currency) }], group.payments, "Aucun paiement.")), pdfSection(`Dépenses — ${group.currency}`, pdfTable([{ header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Date", render: (item) => item.spentAt }, { header: "Montant", render: (item) => formatCurrencyMoney(item.amount, group.currency) }], group.expenseRows, "Aucune dépense."))]), ...(["USD", "CDF"] as const).filter((currency) => arrearsPayments.some((payment) => payment.currency === currency)).map((currency) => pdfSection(`Arriérés encaissés — ${currency} (hors recouvrement courant)`, pdfTable([{ header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Date", render: (item) => item.paidAt }, { header: "Année d'origine", render: (item) => item.debtSchoolYearName ?? item.schoolYearId }, { header: "Frais", render: (item) => item.feeName ?? item.feeTypeId }, { header: "Montant", render: (item) => formatCurrencyMoney(item.amount, currency) }], arrearsPayments.filter((payment) => payment.currency === currency), "Aucun arriéré."))), ...(["USD", "CDF"] as const).filter((currency) => formerStudentPayments.some((payment) => payment.currency === currency)).map((currency) => pdfSection(`Paiements anciens élèves — ${currency}`, pdfTable([{ header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Date", render: (item) => item.paidAt }, { header: "Année d'origine", render: (item) => item.debtSchoolYearName ?? item.schoolYearId }, { header: "Frais", render: (item) => item.feeName ?? item.feeTypeId }, { header: "Montant", render: (item) => formatCurrencyMoney(item.amount, currency) }], formerStudentPayments.filter((payment) => payment.currency === currency), "Aucun paiement.")))]
-      : kind === "personnel" ? [pdfSection("Personnels", pdfTable([{ header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Nom", render: (item) => item.name }, { header: "Fonction", render: (item) => roleLabel[item.role] ?? item.role }, { header: "Statut", render: (item) => item.active === false || item.status === "inactive" ? "Inactif" : "Actif" }], personnel, "Aucun personnel."))]
+      : kind === "personnel" ? [pdfSection("Personnels", pdfTable([{ header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Nom", render: (item) => item.name }, { header: "Fonction", render: (item) => personFunctionLabel(item) }, { header: "Statut", render: (item) => item.active === false || item.status === "inactive" ? "Inactif" : "Actif" }], personnel, "Aucun personnel."))]
       : kind === "years" ? [pdfSection("Années scolaires", pdfTable([{ header: "École", render: (item) => item.schoolName }, { header: "Année active", render: (item) => item.activeYear?.name ?? "Aucune" }, { header: "Alignement", render: (item) => !referenceYear || item.activeYear?.name === referenceYear ? "Alignée" : "Année scolaire non alignée" }], visibleYearRows, "Aucune école."))]
       : [pdfSection("Historique", pdfTable([{ header: "Date", render: (item) => formatActivityDateTime(item.createdAt) }, { header: "École", render: (item) => schoolName(item.schoolId) }, { header: "Action", render: (item) => escapePdfHtml(item.action) }, { header: "Acteur", render: (item) => item.actorName ?? "—" }], logs, "Aucune activité."))];
     if (kind === "finance") sections.push(...financialGroups.map((group) => pdfSection(
@@ -231,7 +230,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
       ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>
       : <p role="status" className="rounded border bg-white p-3 text-sm text-slate-500">Vérification des données et devises historiques en cours…</p>;
     if ((drawer === "fees" || drawer === "finance") && hasUnknownFinancialCurrency) return <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Synthèse et export indisponibles : des opérations historiques sans devise exigent une réconciliation.</p>;
-    if (drawer === "fees") return <>{financialGroups.map((group) => <section key={group.currency} className="grid gap-2 rounded border border-slate-200 p-3"><h3 className="font-bold text-ink">Types de frais — {group.currency}</h3><ReadTable headers={["Type", "Officiel", "Réductions", "Net exigible", "Payé", "Solde", "%"]} rows={group.feeProgressRows.map((item) => [item.name, formatCurrencyMoney(item.official ?? item.expected, group.currency), formatCurrencyMoney(item.reduction ?? 0, group.currency), formatCurrencyMoney(item.expected, group.currency), formatCurrencyMoney(item.paid, group.currency), formatCurrencyMoney(item.remaining, group.currency), `${item.rate}%`])} /></section>)}</>;
+    if (drawer === "fees") return <>{feeGroups.map((group) => <section key={group.currency} className="grid gap-2 rounded border border-slate-200 p-3"><h3 className="font-bold text-ink">Types de frais — {group.currency}</h3><ReadTable headers={["Type", "Officiel", "Réductions", "Net exigible", "Payé", "Solde", "%"]} rows={group.feeProgressRows.map((item) => [item.name, formatCurrencyMoney(item.official ?? item.expected, group.currency), formatCurrencyMoney(item.reduction ?? 0, group.currency), formatCurrencyMoney(item.expected, group.currency), formatCurrencyMoney(item.paid, group.currency), formatCurrencyMoney(item.remaining, group.currency), `${item.rate}%`])} /></section>)}</>;
     if (drawer === "finance") return <>
       <ErrorNotice error={financialDateError} />
       {financialGroups.map((group) => <section key={group.currency} className="grid gap-3 rounded border border-slate-200 p-3">
@@ -254,7 +253,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
         <ReadTable headers={["École", "Date", "Année d'origine", "Frais", "Montant"]} rows={formerStudentPayments.filter((payment) => payment.currency === currency).map((payment) => [schoolName(payment.schoolId), payment.paidAt, payment.debtSchoolYearName ?? payment.schoolYearId, payment.feeName ?? payment.feeTypeId, formatCurrencyMoney(payment.amount, currency)])} />
       </section>)}
     </>;
-    if (drawer === "personnel") return <ReadTable headers={["École", "Nom", "Fonction", "Statut"]} rows={personnel.map((item) => [schoolName(item.schoolId), <button type="button" className="text-left font-semibold text-blue-700 hover:underline" onClick={() => setSelectedPersonnel(item)}>{item.name}</button>, roleLabel[item.role] ?? item.role, item.active === false || item.status === "inactive" ? "Inactif" : "Actif"])} />;
+    if (drawer === "personnel") return <ReadTable headers={["École", "Nom", "Fonction", "Statut"]} rows={personnel.map((item) => [schoolName(item.schoolId), <button type="button" className="text-left font-semibold text-blue-700 hover:underline" onClick={() => setSelectedPersonnel(item)}>{item.name}</button>, personFunctionLabel(item), item.active === false || item.status === "inactive" ? "Inactif" : "Actif"])} />;
     if (drawer === "years") return <><ReadTable headers={["École", "Année active", "Alignement"]} rows={visibleYearRows.map((item) => [item.schoolName, item.activeYear?.name ?? "Aucune", !referenceYear || item.activeYear?.name === referenceYear ? "Alignée" : "Année non alignée"])} />{yearResults.length > 0 && <ReadTable headers={["École", "Résultat", "Motif"]} rows={yearResults.map((item) => [schoolName(item.schoolId), item.status, item.reason ?? "—"])} />}{user.role === "coordination_admin" ? <div className="grid min-w-0 gap-2 rounded border p-3"><label className="grid gap-1 text-sm font-semibold">Nouvelle année scolaire<input className="input min-w-0 w-full" placeholder="2027-2028" value={yearName} onChange={(event) => setYearName(event.target.value)} /></label><p className="text-xs text-slate-500">La période est calculée automatiquement du 1er septembre au 31 juillet.</p></div> : <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm">Consultation uniquement. L’ouverture et la clôture restent réservées au Coordinateur principal.</p>}</>;
     if (drawer === "settings") return <div className="grid gap-3 text-sm">{settingsContent()}</div>;
     if (drawer === "history") return <>
@@ -303,7 +302,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
       <div className="grid min-w-0 gap-3 text-sm">
         <ErrorNotice error={transferError} onRetry={() => void submitPersonnelTransfer()} />
         <label className="grid min-w-0 gap-1 font-semibold">Personnel<input className="input min-w-0 w-full" value={selectedPersonnel.name} disabled /></label>
-        <label className="grid min-w-0 gap-1 font-semibold">Fonction actuelle<input className="input min-w-0 w-full" value={roleLabel[selectedPersonnel.role] ?? selectedPersonnel.role} disabled /></label>
+        <label className="grid min-w-0 gap-1 font-semibold">Fonction actuelle<input className="input min-w-0 w-full" value={personFunctionLabel(selectedPersonnel)} disabled /></label>
         <label className="grid min-w-0 gap-1 font-semibold">École actuelle<input className="input min-w-0 w-full" value={schoolName(selectedPersonnel.schoolId)} disabled /></label>
         <label className="grid min-w-0 gap-1 font-semibold">École de destination<select className="input min-w-0 w-full" value={transferForm.destinationSchoolId} onChange={(event) => setTransferForm({ ...transferForm, destinationSchoolId: event.target.value, confirmation: "" })} disabled={transferBusy}><option value="">Sélectionner une école</option>{transferDestinations.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
         {transferForm.destinationSchoolId && <p className="rounded border border-blue-100 bg-blue-50 p-3 text-center font-semibold text-blue-900">{schoolName(selectedPersonnel.schoolId)} → {schoolName(transferForm.destinationSchoolId)}</p>}

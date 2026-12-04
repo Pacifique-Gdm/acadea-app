@@ -156,3 +156,31 @@ textarea {
   table.acadea-model-table td { padding-left: 1px; padding-right: 1px; }
   table.acadea-model-table span { font-size: 10px; }
 }
+
+/* Petit lot d'affichage 1.53.2 (« Répartition des frais », décision de Pacifique) : même tableau en colonnes sur téléphone
+   et sur ordinateur, qui défile de côté avec une barre fixée en bas du drawer (StickyScrollTable). La colonne « Rubrique »
+   est plus large pour que les noms tiennent sur une ligne quand c'est possible ; les noms sont alignés à gauche. */
+[data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
+[data-allocation-table] [data-scroll-table] table td:first-child { min-width: 18rem; text-align: left; }
+/* Sur ordinateur (1280 px et plus) : le tableau tient dans le drawer, sans barre. Les colonnes de montants sont resserrées
+   (marges des cellules plus petites, en-têtes un peu plus petits sur deux lignes) ; « Rubrique » reste large, montants entiers. */
+@media (min-width: 1280px) {
+  [data-allocation-table] [data-scroll-table] table th,
+  [data-allocation-table] [data-scroll-table] table td { padding-left: 4px; padding-right: 4px; }
+  [data-allocation-table] [data-scroll-table] table thead th { font-size: 11px; line-height: 1.25; }
+  [data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
+  [data-allocation-table] [data-scroll-table] table td:first-child { min-width: 16rem; }
+}
+/* Petit lot 1.53.3 : sur téléphone, la colonne « Rubrique » ne s'allonge plus : largeur fixe, les noms longs (↳↳, « regroupe : … »)
+   passent sur plusieurs lignes, alignés à gauche ; elle défile avec le tableau. Le tableau prend juste la largeur de ses colonnes. */
+@media (max-width: 639px) {
+  [data-allocation-table] [data-scroll-table] table { width: max-content; min-width: 0 !important; }
+  [data-allocation-table] [data-scroll-table] table thead tr:first-child th:first-child,
+  [data-allocation-table] [data-scroll-table] table td:first-child { width: 11rem; min-width: 11rem; max-width: 11rem; white-space: normal; overflow-wrap: anywhere; }
+}
+/* Légende « ↳ / ↳↳ » sous le tableau : alignée à gauche, non étirée. */
+[data-allocation-table] [data-sub-lines-legend],
+[data-allocation-table] [data-child-lines-legend] { text-align: left; }
+/* Petit lot 1.53.4 : dans l'arbre, seul le nom est souligné (pas l'espace entre la flèche et le nom). */
+[data-allocation-table] tr[data-sub-rubric-row] > td:first-child { text-decoration-line: none; }
+[data-allocation-table] tr[data-sub-rubric-row][role="button"] [data-tree-name] { text-decoration-line: underline; }

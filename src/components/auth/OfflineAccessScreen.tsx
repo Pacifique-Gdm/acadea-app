@@ -3,7 +3,7 @@ import type { OfflineAccess } from "../../services/offlineAccess";
 import { OfflineQueuePanel } from "../offline/OfflineQueuePanel";
 
 const roleLabels: Record<OfflineAccess["role"], string> = {
-  teacher: "Enseignant", discipline_director: "Directeur de Discipline", school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier",
+  teacher: "Enseignant", discipline_director: "Directeur de discipline", school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier",
 };
 
 export function OfflineAccessScreen({ access, onLogout }: {

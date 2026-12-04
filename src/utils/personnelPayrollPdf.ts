@@ -2,6 +2,7 @@ import type { PersonnelPayment, School } from "../types";
 import { formatCurrencyMoney } from "./currency";
 import { remainingMoney } from "./money";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
+import { payrollJobTitleText } from "./roleLabels";
 
 const dateFr = (iso: string) => {
   const [year, month, day] = iso.split("-");
@@ -13,7 +14,7 @@ const deductionAmount = (value: number, currency: PersonnelPayment["currency"]) 
 export function personnelPaymentPdfSections(payment: PersonnelPayment) {
   const common = pdfInfoGrid([
     { label: "Bénéficiaire", value: payment.beneficiaryName },
-    { label: "Fonction", value: payment.beneficiaryJobTitle },
+    { label: "Fonction", value: payrollJobTitleText(payment.beneficiaryJobTitle, payment.beneficiaryHasAccount) },
     { label: "Référence", value: payment.reference },
     { label: "Date réelle du paiement", value: dateFr(payment.paidAt) },
     { label: "Devise", value: payment.currency === "CDF" ? "FC" : "USD" },
@@ -27,7 +28,7 @@ export function personnelPaymentPdfSections(payment: PersonnelPayment) {
   return [
     pdfSection("PAIEMENT", pdfInfoGrid([
       { label: "Bénéficiaire", value: payment.beneficiaryName },
-      { label: "Fonction", value: payment.beneficiaryJobTitle },
+      { label: "Fonction", value: payrollJobTitleText(payment.beneficiaryJobTitle, payment.beneficiaryHasAccount) },
       { label: "Référence", value: payment.reference },
       { label: "Date réelle du paiement", value: dateFr(payment.paidAt) },
       { label: "Devise", value: payment.currency === "CDF" ? "FC" : "USD" },

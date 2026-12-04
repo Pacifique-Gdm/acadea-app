@@ -17,7 +17,16 @@ export const SUB_RUBRIC_FUNCTIONS = ["school_admin", "cashier", "discipline_dire
 const SUB_ID = /^[a-f0-9]{16}$/;
 const CATALOG_RUBRIC_ID = /^[a-f0-9]{32}$/;
 const MAX_SUB_RUBRICS = 20;
-const KEYS = ["id", "name", "mode", "basisPoints", "fixedMinor", "functions", "children"];
+const KEYS = ["id", "name", "mode", "basisPoints", "fixedMinor", "functions", "children", "modelId", "mergedFrom"];
+/** Lot « Arbre complet » : lien caché avec la ligne du modèle de la coordination, et lignes regroupées du modèle (affichage). */
+const MODEL_ID = /^[A-Za-z0-9_-]{8,40}$/;
+function modelExtras(item) {
+  if (item.modelId !== undefined && (typeof item.modelId !== "string" || !MODEL_ID.test(item.modelId))) invalid("Lien avec le modèle invalide.");
+  if (item.mergedFrom !== undefined && (!Array.isArray(item.mergedFrom) || item.mergedFrom.length < 2 || item.mergedFrom.length > 20
+    || item.mergedFrom.some((part) => !part || typeof part !== "object" || Array.isArray(part) || Object.keys(part).some((key) => !["name", "basisPoints"].includes(key))
+      || typeof part.name !== "string" || !part.name.trim() || part.name.length > 80 || !Number.isInteger(part.basisPoints) || part.basisPoints < 1 || part.basisPoints > 10000))) invalid("Lignes regroupées invalides.");
+  return { ...(item.modelId !== undefined ? { modelId: item.modelId } : {}), ...(item.mergedFrom !== undefined ? { mergedFrom: item.mergedFrom.map((part) => ({ name: part.name, basisPoints: part.basisPoints })) } : {}) };
+}
 const invalid = (message) => { throw new FeeAllocationError(400, "invalid-argument", message); };
 const reconcile = (message) => { throw new FeeAllocationError(409, "allocation-reconciliation-required", message); };
 const safe = (n) => Number.isSafeInteger(n) && n >= 0;
@@ -45,7 +54,7 @@ export function validateSubRubrics(input, { newId = () => randomBytes(8).toStrin
     ids.add(id); names.add(nameKey(name));
     // Modèle ECP, version 3 : sous-sous-rubriques (3e niveau) d'une sous-rubrique, seulement si elles existent.
     const children = item.children === undefined ? null : validateChildRubrics(item.children, newId);
-    const own = children?.length ? { children } : {};
+    const own = { ...modelExtras(item), ...(children?.length ? { children } : {}) };
     if (item.mode === "percent") {
       if (!Number.isInteger(item.basisPoints) || item.basisPoints < 1 || item.basisPoints > 10000 || item.fixedMinor !== undefined) invalid("Pourcentage de sous-rubrique invalide.");
       basisPoints += item.basisPoints;
@@ -63,10 +72,12 @@ export function validateSubRubrics(input, { newId = () => randomBytes(8).toStrin
 /** Modèle ECP, version 3 — une sous-rubrique envoyée sans « children » (écran des sous-rubriques) garde ses
  * sous-sous-rubriques enregistrées. Sans sous-sous-rubriques enregistrées, la liste est rendue telle quelle. */
 export function withSavedChildren(list, input, saved) {
-  if (!(saved ?? []).some((old) => old.children?.length)) return list;
+  if (!(saved ?? []).some((old) => old.children?.length || old.modelId || old.mergedFrom)) return list;
   return list.map((sub) => {
     const sent = (input ?? []).find((item) => item?.id === sub.id), old = saved.find((item) => item.id === sub.id);
-    return sent && sent.children === undefined && old?.children?.length ? { ...sub, children: old.children } : sub;
+    // Lot « Arbre complet » : une ligne enregistrée depuis l'écran garde son lien caché avec le modèle et ses lignes regroupées.
+    const kept = sent && old ? { ...(sent.modelId === undefined && old.modelId ? { modelId: old.modelId } : {}), ...(sent.mergedFrom === undefined && old.mergedFrom ? { mergedFrom: old.mergedFrom } : {}) } : {};
+    return sent && sent.children === undefined && old?.children?.length ? { ...sub, ...kept, children: old.children } : { ...sub, ...kept };
   });
 }
 
@@ -274,6 +285,7 @@ export function subRubricBalanceView(balance, subs, rubricName = "", { openingSh
     return { id: sub.id, name: sub.name, mode: sub.mode, ...(sub.mode === "fixed" ? { fixedMinor: sub.fixedMinor } : { basisPoints: sub.basisPoints }),
       functions: sub.functions ?? [], receivedMinor, spentMinor, availableMinor: openingMinor + receivedMinor - spentMinor,
       ...(planned || openingMinor ? { openingMinor } : {}), ...(planned ? { plannedMinor: planned.detail.get(sub.id) ?? [] } : {}),
+      ...(sub.mergedFrom ? { mergedFrom: sub.mergedFrom } : {}),
       ...(sub.children?.length ? { children: childBalanceRows(sub, own, openingMinor + receivedMinor, spentMinor, { openingShares, planned }) } : {}) };
   });
   const receivedMinor = rubricReceived - rows.reduce((n, r) => n + r.receivedMinor + (r.openingMinor ?? 0), 0);
@@ -288,7 +300,8 @@ function childBalanceRows(sub, own, subReceivedMinor, subSpentMinor, { openingSh
     const receivedMinor = mine.receivedMinor ?? 0, spentMinor = mine.spentMinor ?? 0, openingMinor = openingShares[child.id] ?? 0;
     return { id: child.id, name: child.name, mode: child.mode, ...(child.mode === "fixed" ? { fixedMinor: child.fixedMinor } : { basisPoints: child.basisPoints }),
       functions: child.functions ?? [], receivedMinor, spentMinor, availableMinor: openingMinor + receivedMinor - spentMinor,
-      ...(planned || openingMinor ? { openingMinor } : {}), ...(planned ? { plannedMinor: planned.detail.get(child.id) ?? [] } : {}) };
+      ...(planned || openingMinor ? { openingMinor } : {}), ...(planned ? { plannedMinor: planned.detail.get(child.id) ?? [] } : {}),
+      ...(child.mergedFrom ? { mergedFrom: child.mergedFrom } : {}) };
   });
   const receivedMinor = subReceivedMinor - rows.reduce((n, r) => n + r.receivedMinor + (r.openingMinor ?? 0), 0), spentMinor = subSpentMinor - rows.reduce((n, r) => n + r.spentMinor, 0);
   return [...rows, { id: SUB_UNALLOCATED, name: `Reste (${sub.name})`, functions: [], receivedMinor, spentMinor, availableMinor: receivedMinor - spentMinor }];

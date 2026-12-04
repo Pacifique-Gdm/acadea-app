@@ -16,7 +16,7 @@ export const isServicePersonnel = (personnel: PersonnelRecord): personnel is Ser
 export const personnelRoleLabels: Record<InternalPersonnelRole | typeof ADVISOR_PERSONNEL_ROLES[number], string> = {
   school_admin: "Administrateur",
   cashier: "Caissier",
-  discipline_director: "Directeur de Discipline",
+  discipline_director: "Directeur de discipline",
   study_director: "Directeur des études",
   secretary: "Secrétaire",
   teacher: "Enseignant",

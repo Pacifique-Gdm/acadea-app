@@ -95,3 +95,30 @@ if [ -n "${ACADEA_JOURNAL:-}" ]; then
     echo "- En ligne : $URL ($SHA) ; retour arrière : vercel promote $PREV --scope pacifique-gdms-projects --yes"; } >> "$ACADEA_JOURNAL"
   echo "  journal : version $NEWV notée"
 fi
+
+# 7. PASSATION.md (fichier local, non versionné) mis à jour automatiquement, puis copié à l'identique dans la sauvegarde.
+#    Le bloc est placé juste avant le premier titre « ## ÉTAT AU » (sinon après la première ligne). Un échec ici
+#    n'annule rien (la version est déjà en ligne) : un message demande la mise à jour à la main.
+PASS="${ACADEA_PASSATION:-C:/Users/Pacifique BILOMBI/Documents/AC/PASSATION.md}"
+PASS_SAVE="${ACADEA_PASSATION_SAUVEGARDE:-C:/Users/Pacifique BILOMBI/Documents/AC-sauvegardes-donnees/PASSATION.md}"
+if [ -f "$PASS" ]; then
+  TITLE=$(gh pr view "$PR" --repo "$REPO" --json title --jq .title 2>/dev/null)
+  BLOCK=$({ echo "## MISE EN LIGNE $NEWV — $(date '+%d/%m/%Y %H:%M') (automatique, ship-lot.sh) — PR #$PR"
+    echo "- $TITLE"
+    git -C "$DEPLOY" show "$SHA:CHANGELOG.md" | awk -v v="## [$NEWV]" 'index($0,v)==1{f=1;next} /^## \[/{f=0} f && /^- /{print "  " $0}'
+    echo "- En ligne : $URL (fusion $SHA), 9 vérifications avant et 9 après OK."
+    echo "- Retour arrière : \`vercel promote $PREV --scope pacifique-gdms-projects --yes\`"; echo; })
+  if printf '%s\n' "$BLOCK" | node -e '
+    const fs = require("fs"); const f = process.argv[1]; let b = "";
+    process.stdin.on("data", (c) => b += c).on("end", () => {
+      const lines = fs.readFileSync(f, "utf8").split("\n");
+      let i = lines.findIndex((l) => l.startsWith("## ÉTAT AU")); if (i < 0) i = 1;
+      lines.splice(i, 0, ...b.replace(/\n+$/, "\n").split("\n"));
+      fs.writeFileSync(f, lines.join("\n")); });' "$PASS" && cp "$PASS" "$PASS_SAVE" && cmp -s "$PASS" "$PASS_SAVE"; then
+    echo "  PASSATION : version $NEWV notée (et copie de sauvegarde identique)"
+  else
+    echo "  ATTENTION : PASSATION non mise à jour automatiquement : la mettre à jour à la main (version $NEWV, retour arrière vers $PREV)"
+  fi
+else
+  echo "  ATTENTION : PASSATION introuvable ($PASS) : la mettre à jour à la main"
+fi

@@ -29,6 +29,8 @@ type AcadPdfOptions = {
   subtitle?: string;
   studentCount?: number;
   generatedAt?: Date;
+  /** Date de génération déjà écrite (ex. « 01/12/2026 à 18 h 54 ») ; sinon la date complète habituelle. */
+  generatedAtLabel?: string;
   showGeneratedAt?: boolean;
   showDocumentTitle?: boolean;
   centerDocumentTitle?: boolean;
@@ -160,7 +162,7 @@ export function pdfSection(title: string, bodyHtml: string, options: { pageBreak
   `;
 }
 
-export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false }: AcadPdfOptions) {
+export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false }: AcadPdfOptions) {
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
@@ -171,7 +173,7 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   const resourcesReadyAt = performance.now();
   const element = document.createElement("div");
   element.className = "acadea-pdf";
-  const htmlOptions = { title, school, year, subtitle, studentCount, generatedAt, showGeneratedAt, logoDataUrl, showDocumentTitle, centerDocumentTitle, sections, pdfSettings: layout.settings, renderWidth: layout.windowWidth };
+  const htmlOptions = { title, school, year, subtitle, studentCount, generatedAt, generatedAtLabel, showGeneratedAt, logoDataUrl, showDocumentTitle, centerDocumentTitle, sections, pdfSettings: layout.settings, renderWidth: layout.windowWidth };
   element.innerHTML = copyLabels
     ? buildTwoCopyPdfHtml({ ...htmlOptions, copyLabels, renderHeight: layout.contentHeight * (layout.windowWidth / layout.contentWidth) })
     : buildPdfHtml(htmlOptions);
@@ -198,7 +200,7 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   try {
     if (singlePageFit) await renderPdfCanvasSinglePage(doc, element, layout);
     else await renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
-    if (!copyLabels) addPdfFooters(doc, generatedAt, showGeneratedAt);
+    if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"), showGeneratedAt);
     const blob = doc.output("blob") as Blob;
     const blobReadyAt = performance.now();
     const url = URL.createObjectURL(blob);
@@ -341,6 +343,8 @@ function collectPdfProtectedRanges(element: HTMLElement, renderScale: number, pa
     ".outgoing-correspondence-paragraph",
     ".outgoing-signature-row",
     ".report-section",
+    // Dashboard : un titre et son contenu restent sur la même page.
+    ".pdf-keep-together",
     ".report-signatures-block",
     ".personnel-identification",
     ".personnel-line",
@@ -592,6 +596,7 @@ type PdfHtmlOptions = {
   subtitle?: string;
   studentCount?: number;
   generatedAt: Date;
+  generatedAtLabel?: string;
   showGeneratedAt?: boolean;
   logoDataUrl: string;
   showDocumentTitle: boolean;
@@ -738,6 +743,7 @@ function buildPdfContentHtml({
   subtitle,
   studentCount,
   generatedAt,
+  generatedAtLabel,
   showGeneratedAt,
   logoDataUrl,
   showDocumentTitle,
@@ -766,7 +772,7 @@ function buildPdfContentHtml({
       <p>Acadéa</p>
       <h2>${escapePdfHtml(title)}</h2>
       ${subtitle ? `<span>${escapePdfHtml(subtitle)}</span>` : ""}
-      ${showGeneratedAt !== false ? `<small>Date de génération : ${escapePdfHtml(generatedAt.toLocaleString("fr-FR"))}</small>` : ""}
+      ${showGeneratedAt !== false ? `<small>Date de génération : ${escapePdfHtml(generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"))}</small>` : ""}
       ${studentCount !== undefined ? `<small>Nombre d'élèves : ${escapePdfHtml(studentCount)}</small>` : ""}
     </div>` : ""}
     ${sections.join("")}
@@ -1461,7 +1467,7 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
   `;
 }
 
-function addPdfFooters(doc: PdfDoc, generatedAt: Date, showGeneratedAt = true) {
+function addPdfFooters(doc: PdfDoc, generatedAtText: string, showGeneratedAt = true) {
   const pages = doc.getNumberOfPages();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight?.() ?? 297;
@@ -1473,7 +1479,7 @@ function addPdfFooters(doc: PdfDoc, generatedAt: Date, showGeneratedAt = true) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    if (showGeneratedAt) doc.text(`Généré par Acadéa | ${generatedAt.toLocaleString("fr-FR")}`, 16, pageHeight - 8);
+    if (showGeneratedAt) doc.text(`Généré par Acadéa | ${generatedAtText}`, 16, pageHeight - 8);
     doc.text(`Page ${page} / ${pages}`, pageWidth - 38, pageHeight - 8);
   }
 }

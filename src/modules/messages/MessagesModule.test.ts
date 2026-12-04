@@ -30,7 +30,8 @@ describe("messagerie des modules administratifs", () => {
     expect(source).toContain("showRecipientsWithoutSearch={isSchoolAdmin}");
     expect(selectorSource).toContain("showRecipientsWithoutSearch && !search.trim()");
     expect(selectorSource).toContain("Recherchez un administratif par nom ou fonction.");
-    expect(selectorSource).toContain("{recipient.name} — {administrativeRoleLabel(recipient.role)}");
+    // 01/12/2026 (accord de Pacifique) : le libellé écrit la vraie fonction de la Direction des études.
+    expect(selectorSource).toContain("{recipient.name} — {administrativeRecipientLabel(recipient)}");
     expect(selectorSource).toContain('aria-label={`Retirer ${recipient.name}`}');
   });
 

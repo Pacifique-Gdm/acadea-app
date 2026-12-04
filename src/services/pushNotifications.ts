@@ -1,4 +1,4 @@
-import { deleteDoc, doc, getDoc, setDoc } from "@firebase/firestore";
+import { deleteDoc, doc, getDoc, onSnapshot, setDoc } from "@firebase/firestore";
 import type { Firestore } from "@firebase/firestore";
 import { app, auth, db, firebaseReady } from "../firebase";
 import { getServiceWorkerRegistration } from "../pwa";
@@ -116,7 +116,95 @@ async function reportPushDeviceOwner(deviceId: string, token: string) {
   if (!response.ok) throw new Error("Enregistrement de l'appareil de notifications refusé.");
 }
 
-export async function getPushNotificationStatus(user: AppUser): Promise<PushNotificationStatus> {
+/** Ce qu'il faut savoir du document `users/{uid}/pushTokens/{appareil}` pour calculer l'état. */
+type StoredPushToken = { exists: boolean; active: unknown; token: unknown };
+
+function storedPushToken(snapshot: { exists: () => boolean; data: () => Record<string, unknown> | undefined }): StoredPushToken {
+  const data = snapshot.data();
+  return { exists: snapshot.exists(), active: data?.active, token: data?.token };
+}
+
+/** État des notifications avec une lecture directe du document de l'appareil (activation, vérification ponctuelle). */
+export function getPushNotificationStatus(user: AppUser): Promise<PushNotificationStatus> {
+  return resolvePushNotificationStatus(user, async (userId, deviceId) => storedPushToken(await getDoc(tokenDocument(userId, deviceId))));
+}
+
+/*
+ * Lot lectures 2 : le bandeau et le réglage du Menu relisaient ce document chaque minute (60 à 120 lectures
+ * par heure et par appareil). Une seule ÉCOUTE par compte, partagée entre eux, le remplace : 1 lecture à
+ * l'ouverture, puis 1 seulement quand le document change (activation, retrait par le serveur). La
+ * vérification de chaque minute reste, mais elle compare au dernier document reçu, sans lire la base.
+ */
+type PushTokenWatch = {
+  deviceId: string | null | undefined;
+  stop: (() => void) | null;
+  latest: StoredPushToken | null;
+  waiting: Array<{ resolve: (value: StoredPushToken) => void; reject: (error: unknown) => void }>;
+  listeners: Set<() => void>;
+};
+const pushTokenWatches = new Map<string, PushTokenWatch>();
+
+function syncPushTokenWatch(userId: string, watch: PushTokenWatch) {
+  const deviceId = readStorage(DEVICE_ID_KEY);
+  if (deviceId === watch.deviceId) return;
+  watch.stop?.();
+  watch.stop = null;
+  watch.latest = null;
+  watch.deviceId = deviceId;
+  if (!deviceId || !db) return;
+  watch.stop = onSnapshot(tokenDocument(userId, deviceId), (snapshot) => {
+    if (watch.deviceId !== deviceId) return;
+    const latest = storedPushToken(snapshot);
+    watch.latest = latest;
+    watch.waiting.splice(0).forEach(({ resolve }) => resolve(latest));
+    watch.listeners.forEach((listener) => listener());
+  }, (error) => {
+    if (watch.deviceId !== deviceId) return;
+    // Écoute refusée ou coupée : elle sera rouverte à la prochaine vérification.
+    watch.stop = null;
+    watch.latest = null;
+    watch.deviceId = undefined;
+    watch.waiting.splice(0).forEach(({ reject }) => reject(error));
+  });
+}
+
+/**
+ * Ouvre (ou rejoint) l'écoute du document de cet appareil pour ce compte. `onChange` est appelé à chaque
+ * document reçu. Renvoie la fonction qui relâche l'écoute ; elle se ferme quand plus personne ne s'en sert.
+ */
+export function retainPushTokenWatch(userId: string, onChange: () => void): () => void {
+  let watch = pushTokenWatches.get(userId);
+  if (!watch) {
+    watch = { deviceId: undefined, stop: null, latest: null, waiting: [], listeners: new Set() };
+    pushTokenWatches.set(userId, watch);
+  }
+  const current = watch;
+  current.listeners.add(onChange);
+  return () => {
+    current.listeners.delete(onChange);
+    if (current.listeners.size > 0 || pushTokenWatches.get(userId) !== current) return;
+    current.stop?.();
+    current.stop = null;
+    pushTokenWatches.delete(userId);
+    current.waiting.splice(0).forEach(({ reject }) => reject(new Error("Écoute des notifications fermée.")));
+  };
+}
+
+async function readWatchedPushToken(userId: string, deviceId: string): Promise<StoredPushToken> {
+  const watch = pushTokenWatches.get(userId);
+  if (watch) syncPushTokenWatch(userId, watch);
+  // Sans écoute ouverte pour cet appareil : simple lecture, comme avant.
+  if (!watch || watch.deviceId !== deviceId || !watch.stop) return storedPushToken(await getDoc(tokenDocument(userId, deviceId)));
+  if (watch.latest) return watch.latest;
+  return new Promise((resolve, reject) => { watch.waiting.push({ resolve, reject }); });
+}
+
+/** Même état que `getPushNotificationStatus`, mais à partir de l'écoute partagée (aucune lecture répétée). */
+export function getWatchedPushNotificationStatus(user: AppUser): Promise<PushNotificationStatus> {
+  return resolvePushNotificationStatus(user, readWatchedPushToken);
+}
+
+async function resolvePushNotificationStatus(user: AppUser, readStoredToken: (userId: string, deviceId: string) => Promise<StoredPushToken>): Promise<PushNotificationStatus> {
   if (!isAuthorizedParent(user)) return "unauthorized";
   const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY?.trim();
   if (!firebaseReady || !app || !db || !vapidKey) return "not_configured";
@@ -132,9 +220,9 @@ export async function getPushNotificationStatus(user: AppUser): Promise<PushNoti
   const registration = await getServiceWorkerRegistration();
   if (!registration) return "unsupported";
 
-  const tokenSnapshot = await getDoc(tokenDocument(user.id, deviceId));
-  const storedToken = tokenSnapshot.data()?.token;
-  if (!tokenSnapshot.exists() || tokenSnapshot.data()?.active !== true || typeof storedToken !== "string" || !storedToken) return "available";
+  const stored = await readStoredToken(user.id, deviceId);
+  const storedToken = stored.token;
+  if (!stored.exists || stored.active !== true || typeof storedToken !== "string" || !storedToken) return "available";
 
   const currentToken = await messagingModule.getToken(messagingModule.getMessaging(app), { vapidKey, serviceWorkerRegistration: registration });
   return currentToken && currentToken === storedToken ? "enabled" : "available";

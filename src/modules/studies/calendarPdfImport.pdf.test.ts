@@ -7,6 +7,7 @@ const year = { id: "year-a", schoolId: "school-a", name: "2026-2027", startsAt: 
 const file = (pdf: jsPDF) => new File([pdf.output("arraybuffer")], "calendrier.pdf", { type: "application/pdf" });
 
 describe("extraction depuis de vrais octets PDF", () => {
+  // Test lourd : 60 s au lieu de 5 s, il échouait seulement par lenteur quand le PC est chargé (accord de Pacifique, 2/12/2026).
   it("extrait un tableau texte réparti sur deux pages", async () => {
     const pdf = new jsPDF();
     pdf.text("CALENDRIER MATERNELLE", 10, 20);
@@ -20,7 +21,7 @@ describe("extraction depuis de vrais octets PDF", () => {
       { kind: "vacation", educationLevel: "Maternelle", sourcePage: 1 },
       { kind: "exam", educationLevel: "Secondaire et Technique", sourcePage: 2 },
     ]);
-  });
+  }, 60_000);
   it("refuse un PDF sans texte exploitable sans inventer d'événements", async () => {
     await expect(analyzeCalendarPdf(file(new jsPDF()), year, () => undefined)).rejects.toThrow("PDF sans texte exploitable");
   });

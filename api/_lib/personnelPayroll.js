@@ -74,7 +74,7 @@ export async function listPayroll({ db, caller, body }) {
       db.collection("personnelProfiles").where("schoolId", "==", caller.schoolId).get(),
     ]);
     return { personnel: [
-      ...users.docs.filter((item) => STAFF_ROLES.has(item.data().role) && eligibleForOrdinaryPayment(item.data())).map((item) => ({ id: item.id, name: field(item.data().name, 200), jobTitle: item.data().role, hasAccount: true })),
+      ...users.docs.filter((item) => STAFF_ROLES.has(item.data().role) && eligibleForOrdinaryPayment(item.data())).map((item) => ({ id: item.id, name: field(item.data().name, 200), jobTitle: item.data().role, hasAccount: true, ...(item.data().role === "study_director" ? { studyFunction: typeof item.data().studyFunction === "string" ? item.data().studyFunction : "" } : {}) })),
       ...service.docs.filter((item) => item.data().kind === "service" && eligibleForOrdinaryPayment(item.data())).map((item) => ({ id: item.id, name: field(item.data().name, 200), jobTitle: field(item.data().jobTitle, 100), hasAccount: false })),
     ].sort((a, b) => a.name.localeCompare(b.name, "fr")) };
   }

@@ -48,7 +48,8 @@ export async function manageSocialSupport({ db, caller, body }) {
     return { personnel: [
       ...users.docs.map((document) => ({ id: document.id, ...document.data() }))
         .filter((person) => ["school_admin", "cashier", "secretary", "teacher", "study_director", "discipline_director"].includes(person.role))
-        .map((person) => ({ id: person.id, name: person.name ?? "", role: person.role })),
+        // 01/12/2026 : la fonction de la Direction des études est renvoyée (lecture seule) pour l'afficher.
+        .map((person) => ({ id: person.id, name: person.name ?? "", role: person.role, ...(person.role === "study_director" && typeof person.studyFunction === "string" ? { studyFunction: person.studyFunction } : {}) })),
       ...profiles.docs.map((document) => ({ id: document.id, ...document.data() }))
         .filter((person) => person.kind === "service")
         .map((person) => ({ id: person.id, name: person.name ?? "", kind: "service", jobTitle: person.jobTitle ?? "" })),
@@ -134,6 +135,8 @@ export async function manageSocialSupport({ db, caller, body }) {
   const fingerprint = createHash("sha256")
     .update(JSON.stringify(body))
     .digest("hex");
+  if (body.action === "set-social-support-responsible")
+    return setSupportResponsible({ db, caller, body, schoolId, hash, fingerprint });
   return db.runTransaction(async (tx) => {
     const requestRef = db.doc(`socialSupportRequests/${hash}`);
     const request = await tx.get(requestRef);
@@ -284,6 +287,15 @@ export async function manageSocialSupport({ db, caller, body }) {
         body.observation.length > 2000
       )
         fail("Observation invalide.");
+      // 30/11/2026 : « Autre motif » exige le motif écrit ; le responsable est seulement un nom (aucun montant).
+      const otherReasonText = body.reason === "other" ? textField(body.otherReasonText) : "";
+      if (body.reason === "other" && !otherReasonText)
+        fail("Précisez le motif (160 caractères maximum).");
+      const responsibleName = body.responsibleName === undefined
+        ? (typeof old?.responsibleName === "string" ? old.responsibleName : "")
+        : textField(body.responsibleName);
+      if (body.responsibleName !== undefined && typeof body.responsibleName === "string" && body.responsibleName.trim() && !responsibleName)
+        fail("Responsable invalide (160 caractères maximum).");
       const lines = {};
       for (const line of body.lines) {
         const feeId = id(line.feeTypeId),
@@ -350,6 +362,8 @@ export async function manageSocialSupport({ db, caller, body }) {
         nature: body.nature,
         personnelId,
         thirdPartyName,
+        ...(otherReasonText ? { otherReasonText } : {}),
+        ...(responsibleName ? { responsibleName } : {}),
         observation: body.observation.trim(),
         lines,
         status: "active",
@@ -416,6 +430,80 @@ export async function manageSocialSupport({ db, caller, body }) {
         read: false,
       });
     }
+    const result = { decision: next };
+    tx.set(requestRef, { fingerprint, result, schoolId });
+    return result;
+  });
+}
+
+/** Texte court (motif précis, responsable) : rogné, 1 à 160 caractères, sinon "". */
+function textField(value) {
+  if (typeof value !== "string") return "";
+  const text = value.trim();
+  return text.length > 0 && text.length <= 160 ? text : "";
+}
+
+/**
+ * 30/11/2026 : « Indiquer le responsable » d'une décision déjà enregistrée.
+ * Écrit SEULEMENT le nom du responsable (et la trace dans l'historique) :
+ * aucune ligne, aucun montant, aucune projection de l'élève n'est relue ni réécrite.
+ */
+async function setSupportResponsible({ db, caller, body, schoolId, hash, fingerprint }) {
+  const decisionId = id(body.decisionId);
+  const responsibleName = textField(body.responsibleName);
+  if (!responsibleName) fail("Indiquez le responsable (160 caractères maximum).");
+  return db.runTransaction(async (tx) => {
+    const requestRef = db.doc(`socialSupportRequests/${hash}`);
+    const request = await tx.get(requestRef);
+    if (request.exists) {
+      if (request.data().fingerprint !== fingerprint)
+        fail("Requête déjà utilisée avec un contenu différent.", 409);
+      return request.data().result;
+    }
+    const ref = db.doc(`socialSupportDecisions/${decisionId}`);
+    const [snapshot, actorSnap] = await Promise.all([
+      tx.get(ref),
+      tx.get(db.doc(`users/${caller.uid}`)),
+    ]);
+    const old = snapshot.exists ? snapshot.data() : null;
+    const actor = actorSnap.data();
+    if (!old) fail("Décision introuvable.");
+    if (old.schoolId !== schoolId) fail("Décision inaccessible.", 403);
+    if (
+      !actor ||
+      actor.schoolId !== schoolId ||
+      !writingRoles.includes(actor.role) ||
+      normalizedRole(actor.role) !== normalizedRole(caller.role) ||
+      actor.active === false ||
+      actor.status === "inactive"
+    )
+      fail("Utilisateur inactif ou non autorisé.", 403);
+    if (body.expectedVersion !== old.version) fail("La décision a changé. Actualisez.", 409);
+    const now = new Date().toISOString();
+    const after = { ...old, responsibleName, history: undefined };
+    const event = {
+      id: hash,
+      action: "responsible",
+      at: now,
+      actorId: caller.uid,
+      actorName: actor.name ?? "",
+      actorRole: actor.role,
+      before: { ...old, history: undefined },
+      after,
+    };
+    const safeEvent = JSON.parse(JSON.stringify(event));
+    const history = [...(old.history ?? []), safeEvent];
+    if (history.length > 150)
+      fail("Limite de révisions atteinte. Une nouvelle décision est nécessaire.");
+    const next = { ...old, responsibleName, version: old.version + 1, updatedAt: now, history };
+    tx.set(ref, next);
+    tx.set(db.doc(`socialSupportAudit/${hash}`), {
+      ...safeEvent,
+      schoolId,
+      schoolYearId: old.schoolYearId,
+      studentId: old.studentId,
+      decisionId,
+    });
     const result = { decision: next };
     tx.set(requestRef, { fingerprint, result, schoolId });
     return result;

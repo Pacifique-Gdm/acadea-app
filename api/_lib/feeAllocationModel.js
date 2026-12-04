@@ -9,6 +9,7 @@ import { allocationStateId } from "./feeAllocationRuntime.js";
 import { evidenceRevisionRef } from "./feeAllocationRevision.js";
 import { forecastSignalId } from "./feeAllocationForecast.js";
 import { toMoneyMinor } from "./money.js";
+import { linkSchoolToModel, withModelLinks } from "./feeAllocationModelLink.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 /** Lot 8 — « Utiliser le modèle » de la coordination, côté école (Administrateur seulement, serveur uniquement :
@@ -81,6 +82,22 @@ async function readSchoolSide(db, get, { schoolId, yearId, currency, template, c
   return { catalog, entries, legacy, fees, feeData, active, stateExists: stateSnapshot.exists, lockedCount };
 }
 
+/** Lot « Arbre complet » : lignes que la nouvelle version renomme chez l'école (affichées dans la carte du modèle). */
+function renamesOf(before, after) {
+  return after.flatMap((entry) => {
+    const old = before.find((item) => item.id === entry.id);
+    if (!old) return [];
+    const subs = (entry.subRubrics ?? []).flatMap((sub) => {
+      const oldSub = (old.subRubrics ?? []).find((item) => item.id === sub.id);
+      const kids = (sub.children ?? []).flatMap((child) => { const oldChild = (oldSub?.children ?? []).find((item) => item.id === child.id); return oldChild && oldChild.name !== child.name ? [{ from: `↳↳ ${oldChild.name}`, to: child.name }] : []; });
+      return [...(oldSub && oldSub.name !== sub.name ? [{ from: `↳ ${oldSub.name}`, to: sub.name }] : []), ...kids];
+    });
+    return [...(old.name !== entry.name ? [{ from: old.name, to: entry.name }] : []), ...subs];
+  });
+}
+/** Cas BUMBU : répartition active, sous-rubriques du modèle en attente et aucune sous-rubrique encore enregistrée. */
+const subsWithoutPhrase = (copy, side) => side.active && copy?.pendingSubRubrics === true && side.entries.every((entry) => !(entry.subRubrics ?? []).length);
+
 /** Copie de cette année, seulement si elle vient de la coordination actuelle de l'école. */
 const copyOf = (data, coordinationId) => data && data.coordinationId === coordinationId ? data : null;
 const publicCopy = (copy) => copy && copy.version ? { version: copy.version, snapshot: copy.snapshot, dismissedVersion: copy.dismissedVersion ?? 0, pendingSubRubrics: copy.pendingSubRubrics === true,
@@ -103,9 +120,15 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
     const { coordinationId, coordinationName, template } = published;
     const copy = copyOf((await copyRef.get()).data(), coordinationId);
     const side = await readSchoolSide(db, direct, { schoolId, yearId, currency, template, copy });
+    // Lot « Arbre complet » : le modèle est écrit avec les noms de l'école (lien caché), comme au serveur à l'enregistrement.
+    const link = linkSchoolToModel({ catalog: side.entries, template, previous: copy?.snapshot ?? null });
+    const renames = renamesOf(side.entries, link.entries);
     return { operational: false, available: true, schoolId, schoolYearId: yearId, currency, coordinationName,
-      template: { version: template.version, name: template.name, ...snapshotOf(template) }, copy: publicCopy(copy),
-      active: side.active, lockedCount: side.lockedCount, catalog: side.entries.map(({ socialSubRubrics: _social, ...entry }) => entry), fees: side.fees };
+      template: { version: template.version, name: template.name, ...snapshotOf(link.template) }, copy: publicCopy(copy ? { ...copy, snapshot: link.previous } : copy),
+      active: side.active, lockedCount: side.lockedCount, catalog: link.entries.map(({ socialSubRubrics: _social, ...entry }) => entry), fees: side.fees,
+      ...(renames.length ? { renames } : {}),
+      // Sous-rubriques en attente ajoutées sans phrase (rubriques qui n'en ont encore aucune).
+      ...(subsWithoutPhrase(copy, side) ? { subRubricsWithoutPhrase: true } : {}) };
   }
 
   if (!id(body.requestId) || body.requestId.length < 12) fail(400, "invalid-argument", "Clé de requête invalide.");
@@ -153,26 +176,43 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
       fail(409, "conflict", "Un brouillon ou un frais a changé : fermez et rouvrez la répartition.");
     }
     const feeTypes = Object.fromEntries(side.fees.map((fee) => [fee.id, proposedFeeTypeId(template, fee.name, choices.feeTypes[fee.id] ?? fee.typeId, fee.className)]));
-    const plan = buildModelPlan({ template, previous: copy?.snapshot ?? null, catalog: side.entries, fees: side.fees, choices: { ...choices, feeTypes }, currency });
+    // Lot « Arbre complet » : lignes liées au modèle par leur identifiant caché (puis par leur nom) ; noms à jour.
+    const link = linkSchoolToModel({ catalog: side.entries, template, previous: copy?.snapshot ?? null });
+    const plan = buildModelPlan({ template: link.template, previous: link.previous, catalog: link.entries, fees: side.fees, choices: { ...choices, feeTypes }, currency });
     if (plan.errors.length) fail(400, "invalid-argument", plan.errors[0]);
     const subChanges = plan.subRubrics.filter((sub) => sub.changed);
-    if (side.active && subChanges.length && body.confirmation !== SUB_RUBRICS_PHRASE) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour ajouter ou changer des sous-rubriques.`);
+    // Sous-rubriques en attente (cas BUMBU) sur des rubriques qui n'en ont encore aucune : pas de phrase. Sinon, phrase.
+    const linkedByKey = new Map(link.entries.map((entry) => [modelNameKey(entry.name), entry]));
+    const needsPhrase = subChanges.some((sub) => !(copy?.pendingSubRubrics === true && !(linkedByKey.get(sub.key)?.subRubrics ?? []).length));
+    if (side.active && needsPhrase && body.confirmation !== SUB_RUBRICS_PHRASE) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour ajouter ou changer des sous-rubriques.`);
 
-    // Rubriques : les existantes sont reprises par leur nom ; seules les manquantes sont créées.
-    const rubricIds = new Map(side.entries.map((entry) => [modelNameKey(entry.name), entry.id]));
+    // Rubriques : les existantes sont reprises par leur lien ou leur nom ; seules les manquantes sont créées (avec leur lien).
+    const rubricIds = new Map(link.entries.map((entry) => [modelNameKey(entry.name), entry.id]));
+    const modelRubricOf = (key) => (link.template.rubrics ?? []).find((rubric) => modelNameKey(rubric.name) === key);
     const created = plan.newRubrics.map((rubric) => {
       const rubricId = randomBytes(16).toString("hex");
       rubricIds.set(rubric.key, rubricId);
-      return { id: rubricId, name: rubric.name };
+      return { id: rubricId, name: rubric.name, ...(modelRubricOf(rubric.key) ? { modelRubricId: modelRubricOf(rubric.key).id } : {}) };
     });
-    const subWrites = new Map(!side.active ? [] : subChanges.map((sub) => {
-      const rubricId = rubricIds.get(sub.key);
-      const entry = side.entries.find((item) => item.id === rubricId);
-      const subRubrics = validateSubRubrics(sub.final);
-      const social = keptSocialSubOverrides(entry?.socialSubRubrics, subRubrics);
-      const changed = subRubricAmountsKey(entry?.subRubrics) !== subRubricAmountsKey(subRubrics);
-      return [rubricId, changed ? { subRubrics, ...(social ? { socialSubRubrics: social } : {}) } : null];
-    }).filter(([, value]) => value));
+    const finals = new Map(!side.active ? [] : subChanges.map((sub) => [rubricIds.get(sub.key), sub.final]));
+    const describe = (subs) => JSON.stringify((subs ?? []).map((sub) => [sub.id, sub.name, sub.modelId ?? null, sub.mergedFrom ?? null, (sub.children ?? []).map((child) => [child.id, child.name, child.modelId ?? null, child.mergedFrom ?? null])]));
+    // Rubriques liées : sous-rubriques du calcul (s'il y en a), sinon les leurs ; nom, lien et lignes regroupées à jour.
+    const subWrites = new Map(link.entries.flatMap((entry) => {
+      const before = side.entries.find((item) => item.id === entry.id);
+      const base = finals.get(entry.id) ?? (entry.modelRubricId ? entry.subRubrics : null);
+      if (!base?.length) return [];
+      const subRubrics = validateSubRubrics(withModelLinks(base, (link.template.rubrics ?? []).find((rubric) => rubric.id === entry.modelRubricId)));
+      if (subRubricAmountsKey(before?.subRubrics) === subRubricAmountsKey(subRubrics) && describe(before?.subRubrics) === describe(subRubrics)) return [];
+      const social = keptSocialSubOverrides(before?.socialSubRubrics, subRubrics);
+      return [[entry.id, { subRubrics, ...(social ? { socialSubRubrics: social } : {}) }]];
+    }));
+    // Nom et lien caché des rubriques existantes (aucun montant).
+    const nameWrites = new Map(link.entries.flatMap((entry) => {
+      const before = side.entries.find((item) => item.id === entry.id);
+      if (!before || !entry.modelRubricId) return [];
+      const changes = { ...(before.name !== entry.name ? { name: entry.name } : {}), ...(before.modelRubricId !== entry.modelRubricId ? { modelRubricId: entry.modelRubricId } : {}) };
+      return Object.keys(changes).length ? [[entry.id, changes]] : [];
+    }));
 
     // Brouillons : mêmes champs que « + Ajouter » ; un frais déjà identique n'est pas réécrit.
     const configs = plan.groups.filter((group) => !group.skipped).flatMap((group) => {
@@ -196,7 +236,8 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
       });
     });
     const result = { version: template.version, draftCount: configs.length, createdRubrics: created.map((r) => r.name),
-      subRubricsUpdated: subWrites.size, pendingSubRubrics: !side.active && subChanges.length > 0,
+      subRubricsUpdated: [...subWrites.keys()].filter((rubricId) => finals.has(rubricId)).length,
+      ...([...nameWrites.values()].some((changes) => changes.name) ? { renamedRubrics: [...nameWrites.values()].filter((changes) => changes.name).length } : {}), pendingSubRubrics: !side.active && subChanges.length > 0,
       // Frais plus petits que les montants fixes du modèle : laissés à régler à la main.
       ...(plan.groups.some((group) => group.skipped) ? { skippedCount: plan.groups.filter((group) => group.skipped).reduce((total, group) => total + group.fees.length, 0) } : {}) };
     if (Buffer.byteLength(JSON.stringify(configs), "utf8") > 750_000 || configs.length > 200) fail(400, "invalid-argument", "Trop de frais à préparer en une fois.");
@@ -204,17 +245,20 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
     // Écritures (toutes les lectures sont faites).
     const used = new Set(configs.flatMap(({ data }) => data.draft.rubrics.map((rubric) => rubric.id)));
     const writtenSubs = new Set();
+    const legacyIds = new Set(side.legacy.map((rubric) => rubric.id));
     for (const rubric of [...created, ...side.legacy]) {
-      const subs = subWrites.get(rubric.id);
+      const subs = subWrites.get(rubric.id), own = nameWrites.get(rubric.id) ?? {};
       if (subs) writtenSubs.add(rubric.id);
-      transaction.create(db.doc(`feeAllocationRubrics/${rubric.id}`), { id: rubric.id, schoolId, schoolYearId: yearId, name: rubric.name, hidden: false, ...(subs ?? {}), createdAt: now, updatedAt: now, createdBy: caller.uid });
+      transaction.create(db.doc(`feeAllocationRubrics/${rubric.id}`), { id: rubric.id, schoolId, schoolYearId: yearId, name: own.name ?? rubric.name, hidden: false,
+        ...(rubric.modelRubricId ? { modelRubricId: rubric.modelRubricId } : {}), ...(own.modelRubricId ? { modelRubricId: own.modelRubricId } : {}), ...(subs ?? {}), createdAt: now, updatedAt: now, createdBy: caller.uid });
     }
     for (const entry of side.catalog.rubrics) {
-      const subs = subWrites.get(entry.id), unhide = entry.hidden === true && used.has(entry.id);
-      if ((!subs || writtenSubs.has(entry.id)) && !unhide) continue;
-      transaction.update(db.doc(`feeAllocationRubrics/${entry.id}`), { ...(subs ?? {}), ...(unhide ? { hidden: false } : {}), updatedAt: now, updatedBy: caller.uid });
+      if (legacyIds.has(entry.id)) continue;
+      const subs = writtenSubs.has(entry.id) ? null : subWrites.get(entry.id), own = nameWrites.get(entry.id), unhide = entry.hidden === true && used.has(entry.id);
+      if (!subs && !own && !unhide) continue;
+      transaction.update(db.doc(`feeAllocationRubrics/${entry.id}`), { ...(subs ?? {}), ...(own ?? {}), ...(unhide ? { hidden: false } : {}), updatedAt: now, updatedBy: caller.uid });
     }
-    if (configs.length || created.length || subWrites.size) {
+    if (configs.length || created.length || subWrites.size || nameWrites.size) {
       const markerRef = db.doc(`feeAllocationRubricCatalogs/${rubricCatalogId(schoolId, yearId)}`);
       transaction.set(markerRef, { schoolId, schoolYearId: yearId, ...(side.catalog.enabled ? {} : { enabledAt: now, enabledBy: caller.uid }), revision: hash([fingerprint, now]) }, { merge: true });
       transaction.set(evidenceRevisionRef(db, schoolId, yearId), { schoolId, schoolYearId: yearId, revision: fingerprint });

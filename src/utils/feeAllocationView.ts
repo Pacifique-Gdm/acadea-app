@@ -18,7 +18,10 @@ export type AllocationRow = { key: string; schoolId: string; schoolName: string;
   /** Lignes « ↳ » : solde global de chaque sous-rubrique, puis « Non affecté (rubrique) ». Jamais comptées dans les totaux. */
   subLines?: AllocationSubLine[];
   /** F2 (28/11/2026) : lignes « ↳ » du tableau 3 (tableaux 1 et 2 additionnés), calculées avec la rubrique. */
-  subLinesTotal?: AllocationSubLine[] };
+  subLinesTotal?: AllocationSubLine[];
+  /** Lot « Arbre complet » (Coordination) : nom de la ligne dans le modèle quand l'école l'a renommée, et sous-rubriques du
+   * modèle en attente (l'école n'a pas encore appliqué le modèle). */
+  modelName?: string; modelPending?: boolean };
 /** Une ligne « ↳ » (null = « — », donnée absente). F2 (28/11/2026) : prévu, encaissé selon le filtre et ouverture
  * remplis avec le pourcentage de la sous-rubrique (montant fixe converti en %) ; « Reste » = rubrique moins le reste. */
 export type AllocationSubLine = { id: string; name: string; openingMinor: number | null; cumulativeReceivedMinor: number; cumulativeSpentMinor: number; availableMinor: number;
@@ -28,7 +31,16 @@ export type AllocationSubLine = { id: string; name: string; openingMinor: number
   /** Modèle ECP, version 3 : ligne « ↳↳ » d'une sous-sous-rubrique (comptée DANS sa sous-rubrique `parentId`). */
   level?: 3; parentId?: string;
   /** Sous-rubrique qui a des sous-sous-rubriques : leurs lignes globales et le nom de leur « Reste ». */
-  children?: AllocationSubLine[]; restName?: string };
+  children?: AllocationSubLine[]; restName?: string;
+  /** Lot « Arbre complet » : nom sans le pourcentage, pourcentage (colonne « % ») et lignes regroupées (« regroupe : … »). */
+  tree?: AllocationTreeInfo };
+export type AllocationTreeInfo = { label: string; share: string; merged?: string; modelName?: string };
+const shareText = (line: { mode?: "percent" | "fixed"; basisPoints?: number; fixedMinor?: number }, currency: "USD" | "CDF") =>
+  line.mode === "fixed" ? perStudentLabel(line.fixedMinor ?? 0, currency) : `${((line.basisPoints ?? 0) / 100).toLocaleString("fr-FR")} %`;
+/** Lot « Arbre complet » : « regroupe : Synode national 5 % · BCC 25 % » sous une ligne qui regroupe des lignes du modèle. */
+const treeInfo = (line: { name: string; mode?: "percent" | "fixed"; basisPoints?: number; fixedMinor?: number; mergedFrom?: { name: string; basisPoints: number }[] }, currency: "USD" | "CDF"): AllocationTreeInfo => ({
+  label: line.name, share: shareText(line, currency),
+  ...(line.mergedFrom?.length ? { merged: line.mergedFrom.map((part) => `${part.name} ${(part.basisPoints / 100).toLocaleString("fr-FR")} %`).join(" · ") } : {}) });
 /** F2 (décision du 28/11/2026) : nom de la ligne « ↳ » du reste, pour ne pas la confondre avec une rubrique « Non affecté ». */
 export const SUB_REST_NAME = "Reste";
 
@@ -42,6 +54,14 @@ export const SUB_LINES_LEGEND = "↳ = détail de la rubrique";
 /** Modèle ECP, version 3 : légende des lignes « ↳↳ », seulement sous un tableau qui en contient. */
 export const CHILD_LINES_LEGEND = "↳↳ = détail de la sous-rubrique (déjà compté dedans)";
 
+/** Lot « Arbre complet » : un tableau devient un arbre (colonne « % », « Total FC ») seulement après l'activation
+ * et quand il a des lignes « ↳ ». Sinon, rien ne change. */
+export const allocationTreeView = (rows: AllocationRow[]) => rows.some((row) => row.financial && row.subLines?.length);
+/** « Total FC » dans l'arbre (« Total CDF » ailleurs, comme avant). */
+export const treeCurrencyLabel = (currency: "USD" | "CDF") => currency === "CDF" ? "FC" : currency;
+/** Colonne « % » de l'arbre : vide pour une ligne partagée seule (« Rubrique ↳ Ligne »), dont le pourcentage n'a pas de sens pour le personnel. */
+export const treePercent = (row: AllocationRow) => row.rubricName.includes("↳") ? "" : row.percentLabel ?? "";
+
 /** Lignes « ↳ » d'une rubrique à partir de son solde (situation globale, commune aux tableaux 1, 2 et 3). */
 export function allocationSubLines(balance: { openingMinor: number; subView?: NonNullable<AllocationWorkspace["ledger"]>["balances"][number]["subView"] } | undefined, currency: "USD" | "CDF"): AllocationSubLine[] | undefined {
   if (!balance?.subView?.length) return undefined;
@@ -51,12 +71,12 @@ export function allocationSubLines(balance: { openingMinor: number; subView?: No
     ? { id: sub.id, name: sub.name, openingMinor: restOpening, cumulativeReceivedMinor: sub.receivedMinor - restOpening, cumulativeSpentMinor: sub.spentMinor, availableMinor: sub.availableMinor }
     : { id: sub.id, name: `${sub.name} (${sub.mode === "fixed" ? perStudentLabel(sub.fixedMinor ?? 0, currency) : `${((sub.basisPoints ?? 0) / 100).toLocaleString("fr-FR")} %`})`,
       openingMinor: sub.openingMinor ?? null, cumulativeReceivedMinor: sub.receivedMinor, cumulativeSpentMinor: sub.spentMinor, availableMinor: sub.availableMinor,
-      ...(sub.plannedMinor ? { plannedDetail: sub.plannedMinor } : {}),
+      ...(sub.plannedMinor ? { plannedDetail: sub.plannedMinor } : {}), tree: treeInfo(sub, currency),
       // Modèle ECP, version 3 : sous-sous-rubriques (seulement si elles existent).
       ...(sub.children?.length ? { restName: `Reste (${sub.name})`, children: sub.children.filter((child) => child.id !== "UNALLOCATED").map((child) => ({ id: child.id,
         name: `${child.name} (${child.mode === "fixed" ? perStudentLabel(child.fixedMinor ?? 0, currency) : `${((child.basisPoints ?? 0) / 100).toLocaleString("fr-FR")} %`})`,
         openingMinor: child.openingMinor ?? null, cumulativeReceivedMinor: child.receivedMinor, cumulativeSpentMinor: child.spentMinor, availableMinor: child.availableMinor,
-        ...(child.plannedMinor ? { plannedDetail: child.plannedMinor } : {}) })) } : {}) });
+        ...(child.plannedMinor ? { plannedDetail: child.plannedMinor } : {}), tree: treeInfo(child, currency) })) } : {}) });
 }
 
 /** Modèle ECP, version 3 : après chaque ligne « ↳ » qui a des sous-sous-rubriques, ses lignes « ↳↳ » puis « Reste (sous-rubrique) »,
@@ -84,7 +104,8 @@ export function tableSubLines(global: AllocationSubLine[], rubric: { plannedMino
     const cumulativeReceivedMinor = received.get(line.id) ?? 0, cumulativeSpentMinor = spent.get(line.id) ?? 0;
     const openingMinor = line.openingMinor === null ? null : extra.opening?.get(line.id) ?? 0;
     return { id: line.id, name: line.name, openingMinor, cumulativeReceivedMinor, cumulativeSpentMinor, availableMinor: (openingMinor ?? 0) + cumulativeReceivedMinor - cumulativeSpentMinor,
-      plannedMinor: line.plannedDetail && extra.planned ? extra.planned.get(line.id) ?? 0 : null, receivedMinor: extra.filtered ? extra.filtered.get(line.id) ?? 0 : null };
+      plannedMinor: line.plannedDetail && extra.planned ? extra.planned.get(line.id) ?? 0 : null, receivedMinor: extra.filtered ? extra.filtered.get(line.id) ?? 0 : null,
+      ...(line.tree ? { tree: line.tree } : {}) };
   });
   const sum = (field: "openingMinor" | "plannedMinor" | "receivedMinor" | "cumulativeReceivedMinor" | "cumulativeSpentMinor" | "availableMinor") => own.reduce((n, line) => n + (line[field] ?? 0), 0);
   return [...own, { id: "UNALLOCATED", name: SUB_REST_NAME, openingMinor: rubric.openingMinor - sum("openingMinor"),
@@ -124,6 +145,34 @@ export function allocationPeriod(value: string, from: string, to: string, now = 
     return { from, to };
   }
   return { from: "", to: "" };
+}
+/** Lot « Arbre complet » : ligne grise, à l'écran et dans le PDF de la Coordination. */
+export const MODEL_PENDING_LINE = "Sous-rubriques du modèle en attente : l'école doit appliquer le modèle";
+type ModelSchools = Record<string, { rubrics: Record<string, { modelName?: string; pendingSubs?: boolean; subModelNames?: Record<string, string> }> }>;
+/** Lot « Arbre complet » (Coordination) : ajoute aux lignes le nom du modèle (« (modèle : …) ») et l'attente des sous-rubriques.
+ * Aucun montant ne change. */
+export function withModelStatus(rows: AllocationRow[], schools?: ModelSchools): AllocationRow[] {
+  if (!schools) return rows;
+  return rows.map((row) => {
+    const info = schools[row.schoolId]?.rubrics?.[row.rubricId ?? ""];
+    if (!info) return row;
+    const names = info.subModelNames ?? {};
+    const mark = (line: AllocationSubLine): AllocationSubLine => ({ ...line, ...(line.tree && names[line.id] ? { tree: { ...line.tree, modelName: names[line.id] } } : {}),
+      ...(line.children ? { children: line.children.map(mark) } : {}) });
+    return { ...row, ...(info.modelName ? { modelName: info.modelName } : {}), ...(info.pendingSubs ? { modelPending: true } : {}),
+      ...(row.subLines ? { subLines: row.subLines.map(mark) } : {}), ...(row.subLinesTotal ? { subLinesTotal: row.subLinesTotal.map(mark) } : {}) };
+  });
+}
+/** Lot 27b : les noms viennent du catalogue des rubriques (un renommage s'applique partout).
+ * Lot « Arbre complet » : utilisé par l'écran ET par le PDF, qui prend donc lui aussi le nouveau nom. */
+export function withCatalogNames(workspaces: AllocationWorkspace[]): AllocationWorkspace[] {
+  return workspaces.map((w) => {
+    const names = new Map((w.rubricCatalog ?? []).map((r) => [r.id, r.name]));
+    if (!names.size) return w;
+    return { ...w,
+      ...(w.forecast ? { forecast: { ...w.forecast, rows: w.forecast.rows.map((row) => names.has(row.rubricId) ? { ...row, rubricName: names.get(row.rubricId)! } : row) } } : {}),
+      ...(w.ledger ? { ledger: { ...w.ledger, rubrics: w.ledger.rubrics.map((r) => names.has(r.id) ? { ...r, name: names.get(r.id)! } : r) } } : {}) };
+  });
 }
 export function projectAllocations(workspaces: AllocationWorkspace[], filter: AllocationFilter, now = new Date()): AllocationRow[] {
   const period = filter.kind === "period" ? allocationPeriod(filter.value, filter.from, filter.to, now) : null;

@@ -6,7 +6,7 @@ describe("fonctions du personnel dans le paiement", () => {
     ["teacher", "Enseignant"], ["school_admin", "Administrateur scolaire"],
     ["cashier", "Caissier"], ["secretary", "Secrétaire"],
     ["study_director", "Directeur des études"], ["director_of_studies", "Directeur des études"],
-    ["discipline_director", "Directeur de Discipline"],
+    ["discipline_director", "Directeur de discipline"],
   ])("traduit %s", (role, expected) => expect(personnelJobTitleLabel(role, true)).toBe(expected));
 
   it("ne traduit pas un métier libre du personnel de service", () => {

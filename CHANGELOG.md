@@ -3,6 +3,60 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.53.4] — 2026-12-02 — Correction
+- Justifications cachées sans photo, partage de plusieurs lignes à la fois par cases à cocher (le serveur vérifie chaque ligne), seul le nom souligné dans l'arbre, « 1 % » jamais coupé
+
+## [1.53.3] — 2026-12-02 — Correction
+- Répartition des frais : colonne Rubrique fixe sur téléphone, une seule barre en bas du drawer, légende à gauche
+
+## [1.53.2] — 2026-12-02 — Correction
+- Répartition des frais : tableau en colonnes partout, barre de défilement fixée en bas, colonne Rubrique plus large, montants lisibles
+
+## [1.53.1] — 2026-12-02 — Correction
+- Vue du personnel et fenêtre « Partager » : flèches ↳ nettes et noms non étirés
+
+## [1.53.0] — 2026-12-02 — Fonctionnalité
+- Arbre complet du modèle dans les écoles de la coordination : arbre avec %, partage d'une seule ligne, état du modèle pour la Coordination
+
+## [1.52.5] — 2026-12-02 — Correction
+- Trois anciens tests lourds ont 60 s au lieu de 5 s (accord de Pacifique) ; règles de vitesse dans AGENTS.md et CLAUDE.md
+
+## [1.52.4] — 2026-12-01 — Correction
+- Cas sociaux : « Voir le détail » s'ouvre dans un drawer
+
+## [1.52.3] — 2026-12-01 — Correction
+- PDF des Cas sociaux lisible
+
+## [1.52.2] — 2026-12-01 — Correction
+- Sécurité : faille websocket-driver corrigée (bibliothèque de Firebase côté serveur, 0.7.5 → 0.8.1), fichiers de verrouillage seulement
+
+## [1.52.1] — 2026-12-01 — Correction
+- Cas sociaux : « Voir le détail » marche aussi pour les anciennes lignes d'historique
+
+## [1.52.0] — 2026-12-01 — Fonctionnalité
+- Lot lectures 2 : moins de lectures, sans changement d'argent
+
+## [1.51.0] — 2026-12-01 — Fonctionnalité
+- Historique des Cas sociaux lisible
+
+## [1.50.2] — 2026-12-01 — Correction
+- Règle permanente : deux sous-sessions à la fois, remplacement automatique
+
+## [1.50.1] — 2026-12-01 — Correction
+- Types de frais de la Coordination : le Payé compte toute l'année, pas seulement le jour
+
+## [1.50.0] — 2026-12-01 — Fonctionnalité
+- Cas sociaux : motif choisi pour chaque élève, responsable calculé (section ou personnel), PDF avec Motif
+
+## [1.49.2] — 2026-12-01 — Correction
+- PDF du Dashboard (école et Coordination) identique à l'écran : mêmes blocs, noms, ordre et chiffres ; phrase « anciens élèves » écrite une seule fois (écran et PDF), montant inchangé
+
+## [1.49.1] — 2026-12-01 — Correction
+- Mise en production : ship-lot.sh met aussi PASSATION.md à jour (version, contenu, retour arrière) et sa copie de sauvegarde
+
+## [1.49.0] — 2026-11-30 — Fonctionnalité
+- Cas sociaux : plusieurs élèves, nature par élève (liste de la 1.46.4), responsable obligatoire, « Autre motif » écrit, bouton « Confirmer » grisé avec la ligne « quoi compléter », Bénéficiaires = année active et Historique = toutes les années, chiffres écrits une fois, PDF sans montant coupé
+
 ## [1.48.0] — 2026-11-30 — Fonctionnalité
 - Modèle ECP : répartition sur 3 niveaux (rubrique, sous-rubrique, sous-sous-rubrique), en pourcentage ou montant fixe, avec catégories d'écoles, fusion de lignes et « Tout ce qui reste »
 - Modèle ECP : le 3e niveau suit les paiements, dépenses, salaires, l'ouverture, « Répartir le Reste », les tableaux et le PDF ; anciens modèles à 2 niveaux inchangés

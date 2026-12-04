@@ -3,18 +3,21 @@ import { describe, expect, it } from "vitest";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 
 const source = readFileSync(new URL("./SocialSupportDrawer.tsx", import.meta.url), "utf8");
+const createSource = readFileSync(new URL("./SocialSupportCreateForm.tsx", import.meta.url), "utf8");
 
 describe("bénéficiaire d'une décision sociale", () => {
   it("montre le nom et la classe en modification sans retirer la sélection du formulaire de création", () => {
+    // 30/11/2026 (accord de Pacifique) : la création est dans SocialSupportCreateForm.tsx ; on lit les deux fichiers.
     const section = source.slice(source.indexOf("<h3 className=\"font-bold\">1. Élève bénéficiaire</h3>"), source.indexOf("<h3 className=\"font-bold\">2. Frais concernés</h3>"));
-    expect(section).toContain("{editing ? (");
+    expect(section).toContain("{editing && (");
     expect(section).toContain('data-testid="social-support-beneficiary"');
     expect(section).toContain("socialBeneficiaryLabel(student, editing)");
     expect(section).toContain("break-words");
-    expect(section).toContain(") : (");
-    expect(section).toContain("<SupportStudentPicker");
-    expect(section.slice(section.indexOf("{editing ? ("), section.indexOf(") : ("))).not.toContain("SupportStudentPicker");
+    expect(section).not.toContain("SupportStudentPicker");
     expect(section).not.toContain("disabled={!!editing");
+    const createSection = createSource.slice(createSource.indexOf("<h3 className=\"font-bold\">1. Élèves bénéficiaires</h3>"), createSource.indexOf("<h3 className=\"font-bold\">2. Frais concernés</h3>"));
+    expect(createSection).toContain("<SupportStudentPicker");
+    expect(createSection).not.toContain("disabled={!!editing");
   });
   it("utilise la classe actuelle de l'élève autorisé, puis le contexte historique de la décision", () => {
     const decision = { studentName: "Jean Mbuyi", className: "4e Primaire" };

@@ -23,6 +23,10 @@ export type SupportDecision = {
   nature: string;
   personnelId: string | null;
   thirdPartyName: string;
+  /** 30/11/2026 : motif écrit quand le motif est « Autre motif ». Absent sur les anciennes décisions. */
+  otherReasonText?: string;
+  /** 30/11/2026 : personne ou organisme qui prend l'enfant en charge. Absent sur les anciennes décisions. */
+  responsibleName?: string;
   observation: string;
   lines: Record<string, SupportLine>;
   status: "active" | "cancelled" | "expired";
@@ -127,7 +131,7 @@ export async function reconcileSupport() {
   }
 }
 
-export async function loadSupportPersonnel(): Promise<Array<{ id: string; name: string; role?: string; kind?: "service"; jobTitle?: string }>> {
+export async function loadSupportPersonnel(): Promise<Array<{ id: string; name: string; role?: string; studyFunction?: string; kind?: "service"; jobTitle?: string }>> {
   const token = await getCurrentFirebaseIdToken();
   const response = await fetch(resolveApiUrl("/api/manage-financial-transaction"), {
     method: "POST",

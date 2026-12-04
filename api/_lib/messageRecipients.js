@@ -150,13 +150,39 @@ export async function requireMessagingCaller(auth, db, token) {
   return { uid: decoded.uid, schoolId: decoded.schoolId, role, profile };
 }
 
+/*
+ * Lot lectures 2 : chaque ouverture de Messages lisait TOUS les comptes de l'école, parents compris (≈ 200 par école).
+ * Le personnel est maintenant lu par une requête limitée aux rôles autorisés, et les comptes « parent » seulement pour
+ * les rôles dont l'écran Messages se sert de cette liste : Secrétaire, Caissier, Directeur de discipline et Directeur
+ * des études. L'Administrateur et l'Enseignant écrivent aux parents à partir des données de l'année ; le Parent et les
+ * conseillers n'écrivent jamais aux parents. Les règles « qui peut écrire à qui » ne changent pas.
+ */
+const ROLES_USING_PARENT_DIRECTORY = new Set(["secretary", "cashier", "discipline_director", "study_director"]);
+
+function staffQueryRoles(allowed) {
+  const roles = [...allowed].filter((role) => role !== "parent");
+  // Ancien nom du rôle d'Administrateur d'école, toujours présent sur certains comptes.
+  if (allowed.has("school_admin")) roles.push("admin");
+  return roles;
+}
+
+async function loadSchoolRecipientProfiles(db, caller, allowed) {
+  const staffRoles = staffQueryRoles(allowed);
+  const withParents = allowed.has("parent") && ROLES_USING_PARENT_DIRECTORY.has(normalizedMessagingRole(caller.role));
+  const [staffSnapshot, parentSnapshot] = await Promise.all([
+    staffRoles.length ? db.collection("users").where("schoolId", "==", caller.schoolId).where("role", "in", staffRoles).get() : { docs: [] },
+    withParents ? db.collection("users").where("schoolId", "==", caller.schoolId).where("role", "==", "parent").get() : { docs: [] },
+  ]);
+  return [...staffSnapshot.docs, ...parentSnapshot.docs].map((document) => ({ id: document.id, ...document.data() }));
+}
+
 export async function listAllowedMessageRecipients(db, caller, schoolYearId = "") {
   const allowed = allowedRecipientRoles(caller.role);
   if (allowed.size === 0) throw Object.assign(new Error("Action non autorisee."), { statusCode: 403, code: "not-authorized" });
-  const snapshot = await db.collection("users").where("schoolId", "==", caller.schoolId).get();
+  const schoolProfiles = await loadSchoolRecipientProfiles(db, caller, allowed);
   const relatedRecipients = await relatedCoordinationRecipients(db, caller);
   const allowedParentIds = await scopedParentIds(db, caller, schoolYearId);
-  const recipients = [...snapshot.docs.map((document) => ({ id: document.id, ...document.data() })), ...relatedRecipients];
+  const recipients = [...schoolProfiles, ...relatedRecipients];
   return [...new Map(recipients.map((profile) => [profile.id, profile])).values()]
     .filter((profile) => profile.id !== caller.uid && profile.active !== false && profile.status !== "inactive" && allowed.has(normalizedMessagingRole(profile.role))
       && (normalizedMessagingRole(profile.role) !== "parent" || allowedParentIds === null || allowedParentIds.has(profile.parentId)))
@@ -164,6 +190,8 @@ export async function listAllowedMessageRecipients(db, caller, schoolYearId = ""
       uid: profile.id,
       name: String(profile.displayName ?? profile.name ?? "Utilisateur").trim() || "Utilisateur",
       role: normalizedMessagingRole(profile.role),
+      // 01/12/2026 : fonction de la Direction des études (lecture seule), pour écrire la vraie fonction à l'écran.
+      ...(profile.role === "study_director" && typeof profile.studyFunction === "string" ? { studyFunction: profile.studyFunction } : {}),
     }))
     .sort((first, second) => first.name.localeCompare(second.name, "fr"));
 }

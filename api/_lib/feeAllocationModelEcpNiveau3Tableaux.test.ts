@@ -142,7 +142,7 @@ describe("3e niveau : tableaux 1, 2, 3 et PDF de bout en bout", () => {
     expect(old).not.toContain("↳↳");
     expect(old).not.toContain(CHILD_LINES_LEGEND);
     // PDF : lignes « ↳↳ » décalées et légende, seulement quand le 3e niveau existe.
-    expect(now).toContain("  ↳↳ Hiérarchie (40 %)");
+    expect(now).toMatch(/\u00a0\u00a0↳↳ Hiérarchie<\/span><\/td><td[^>]*><span class="cell-inner">40 %</);
     expect(now).toContain("↳↳ Reste (Assis)");
     expect(now).toContain(CHILD_LINES_LEGEND);
   });
@@ -165,10 +165,10 @@ describe("3e niveau : tableaux 1, 2, 3 et PDF de bout en bout", () => {
 
   it("drawer et détail : lignes « ↳↳ » plus à droite, légende à part, titre « ↳↳ » ; les lignes lues par les anciens tests restent", () => {
     const drawer = readFileSync(new URL("../../src/modules/menu/FeeAllocationDrawer.tsx", import.meta.url), "utf8");
-    expect(drawer).toContain('{sub.level === 3 && <td className="border-b border-l-[3px] border-l-indigo-300 p-2 pl-10">↳↳ {sub.name}</td>}');
-    expect(drawer).toContain('<td className="border-b p-2 pl-6">↳ {sub.name}</td>');
+    expect(drawer).toContain('{sub.level === 3 && <td className="border-b border-l-[3px] border-l-indigo-300 p-2 pl-10"><TreeArrowName text="↳↳" /> {treeLabel(sub, rows)}{mergedNote(sub, rows)}</td>}');
+    expect(drawer).toContain('<td className="border-b p-2 pl-6"><TreeArrowName text="↳" /> {treeLabel(sub, rows)}{mergedNote(sub, rows)}</td>');
     expect(drawer).toContain("[&>td:nth-child(2)]:hidden");
-    expect(drawer).toContain("data-child-lines-legend>{CHILD_LINES_LEGEND}</p>}");
+    expect(drawer).toContain("data-child-lines-legend><TreeArrowName text={CHILD_LINES_LEGEND} /></p>}");
     // Tableau 3 sur ordinateur (1440 px) : plus de largeur minimale, colonnes resserrées, tout est visible.
     expect(drawer).toContain("xl:min-w-0 xl:text-xs");
     const detail = readFileSync(new URL("../../src/modules/menu/SubRubricDetail.tsx", import.meta.url), "utf8");

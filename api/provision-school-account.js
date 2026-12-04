@@ -1060,6 +1060,12 @@ export default async function handler(req, res) {
     assertSectionsBelongToSchool(sectionIds, schoolSnapshot.data());
     if (directorProfile) assertStudyDirectorSections(directorProfile, sectionIds);
     const studyFunction = role === "study_director" ? normalizeText(body.studyFunction) : "";
+    // 01/12/2026 (maquette validée par Pacifique) : fonction obligatoire à la création d'un compte de la Direction
+    // des études. Les comptes existants, « Modifier » et les droits de chaque fonction ne changent pas.
+    if (role === "study_director" && !studyFunction) {
+      sendJson(res, 400, { error: "La fonction est obligatoire pour la Direction des études.", code: "invalid-argument" });
+      return;
+    }
     if (studyFunction && !STUDY_FUNCTIONS.has(studyFunction)) {
       sendJson(res, 400, { error: "Fonction de la direction des études invalide.", code: "invalid-argument" });
       return;

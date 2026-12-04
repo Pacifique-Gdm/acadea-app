@@ -3,7 +3,7 @@ import { getCurrentFirebaseIdToken } from "./auth";
 import { apiErrorMessage } from "../utils/rateLimitErrors";
 import type { PersonnelPayment } from "../types";
 
-export type PayrollBeneficiary = { id: string; name: string; jobTitle: string; hasAccount: boolean };
+export type PayrollBeneficiary = { id: string; name: string; jobTitle: string; hasAccount: boolean; studyFunction?: string };
 export type PayrollHistoryCursor = { paidAt: string; id: string };
 export type PayrollHistoryEntry = PersonnelPayment & { updatedAt?: string };
 export type PayrollCashBalance = { schoolId: string; schoolYearId: string; currency: "CDF" | "USD"; availableCents: number; receivedCents: number; spentCents: number };

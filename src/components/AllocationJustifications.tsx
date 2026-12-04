@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatCurrencyMoney } from "../utils/currency";
 import { userFacingError } from "../utils/userFacingError";
 import { ErrorNotice } from "./ui/ErrorNotice";
@@ -27,7 +27,12 @@ export function AllocationJustifications({ load }: { load: () => Promise<Allocat
     setBusy(true); setError("");
     try { setResult(await load()); } catch (cause) { setError(userFacingError(cause, "Justifications indisponibles.")); } finally { setBusy(false); }
   }
-  return <details className="text-sm" data-justifications onToggle={(event) => { if ((event.target as HTMLDetailsElement).open && !result && !busy) void refresh(); }}>
+  // Petit lot 1.53.4 : la liste est lue dès l'ouverture de l'écran ; sans AUCUNE photo de justification, rien n'est affiché
+  // (ni le bloc, ni la phrase sur le lien des photos, ni le bouton). Chaque ouverture du bloc redemande des liens neufs.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void refresh(); }, []);
+  if (!result || !result.rows.some((row) => row.hasPhoto)) return null;
+  return <details className="text-sm" data-justifications onToggle={(event) => { if ((event.target as HTMLDetailsElement).open && !busy) void refresh(); }}>
     <summary className="cursor-pointer">Voir les justifications</summary>
     <div className="mt-2 grid gap-2 text-justify">
       {busy && <p role="status">Chargement...</p>}

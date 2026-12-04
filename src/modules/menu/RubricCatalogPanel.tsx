@@ -33,7 +33,9 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
   const sorted = [...(rubrics ?? [])].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name, "fr"));
   const shareLabel = (id: string) => {
     const rule = shares?.rubrics[id];
-    if (!rule) return "";
+    // Lot « Arbre complet » : lignes de la rubrique partagées seules (« 2 lignes partagées »).
+    const lineCount = Object.keys(shares?.lines ?? {}).filter((key) => key.startsWith(`${id}:`)).length;
+    if (!rule) return lineCount ? `${lineCount} ligne${lineCount > 1 ? "s" : ""} partagée${lineCount > 1 ? "s" : ""}` : "";
     if (rule.all) return "partagée : tout le personnel";
     const n = rule.userIds?.length ?? 0;
     return n ? `partagée : ${n} personne${n > 1 ? "s" : ""}` : "";
@@ -52,7 +54,7 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
         : <><span className="font-semibold">{rubric.name}{shareLabel(rubric.id) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareLabel(rubric.id)}</span>}</span>
           <span className={BUTTON_ROW}>
             <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => { setEditing({ id: rubric.id, name: rubric.name }); setRenameTyped(""); }}>Renommer</button>
-            {shares && onSharesChanged && <ShareRubricButton schoolId={schoolId} rubric={rubric} shares={shares} onChanged={onSharesChanged} />}
+            {shares && onSharesChanged && <ShareRubricButton schoolId={schoolId} rubric={rubric} rubrics={sorted} shares={shares} onChanged={onSharesChanged} />}
             {rubric.used === false && <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => void run(`delete-${rubric.id}`, () => deleteRubric(schoolId, rubric.id))}>Supprimer</button>}
           </span></>}
     </li>)}</ul>
