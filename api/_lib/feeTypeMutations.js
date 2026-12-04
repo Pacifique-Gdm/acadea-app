@@ -124,11 +124,15 @@ export async function saveFeeTypes({ db, caller, body }) {
       if (supportLock.exists && ["amount", "className", "classOptionKey"].some(key => (previous[key] ?? "") !== (normalized[0][key] ?? ""))) {
         fail(409, "failed-precondition", "Ce frais est lié à une décision sociale. Son montant et sa classe ne peuvent plus être modifiés.");
       }
-      // Lot « Frais jamais baissés » (décision de Pacifique, 1/12/2026) : un frais
-      // peut être majoré, jamais baissé, même avant tout paiement.
-      if (isLowerAmount(previous.amount, normalized[0].amount)) fail(409, "failed-precondition", FEE_ONLY_INCREASE_MESSAGE);
-      // Changer la classe d'un frais déjà payé créerait un trop-perçu : refusé.
-      if (classChanged(previous, normalized[0]) && await feeHasPayment(db, transaction, editingFeeId)) fail(409, "failed-precondition", FEE_PAID_CLASS_MESSAGE);
+      // Lot « Frais jamais baissés » (décisions de Pacifique, 1/12 et 4/12/2026) :
+      // dès le premier paiement (même annulé), plus aucune baisse ni changement de
+      // classe ; sans aucun paiement, une baisse (erreur de frappe) reste permise.
+      // Une seule lecture des paiements, seulement si le montant baisse ou si la classe change.
+      const lower = isLowerAmount(previous.amount, normalized[0].amount);
+      const moved = classChanged(previous, normalized[0]);
+      if ((lower || moved) && await feeHasPayment(db, transaction, editingFeeId)) {
+        fail(409, "failed-precondition", lower ? FEE_ONLY_INCREASE_MESSAGE : FEE_PAID_CLASS_MESSAGE);
+      }
     }
     // Historical labels offered by the real form are preserved, not renamed.
     // Accept them only when backed by students in this exact tenant/year, or by

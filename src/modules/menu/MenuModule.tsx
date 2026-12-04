@@ -229,6 +229,7 @@ export function MenuModule({
   const feeAmount = feeAmountDraft ?? defaultFeeAmount(feeCurrency);
   const feeCurrencySymbol = schoolCurrencySymbol({ currency: feeCurrency });
   const editingFee = editingFeeId ? data.feeTypes.find((fee) => fee.id === editingFeeId) : undefined;
+  const editingFeePaid = Boolean(editingFee && data.payments.some((payment) => payment.feeTypeId === editingFee.id));
   const newFeeFormRef = useRef<HTMLDivElement>(null);
   const feeEditorRef = useRef<HTMLDivElement>(null);
   const feeNameSelectRef = useRef<HTMLSelectElement>(null);
@@ -611,9 +612,10 @@ export function MenuModule({
       }
       const selectedClasses = Array.from(new Set(feeClassNames));
       // Lot « Frais jamais baissés » : refus avant la confirmation, mêmes phrases que le serveur.
+      // Sans paiement connu, la baisse part au serveur, qui revérifie qu'aucun paiement n'existe.
       const editedFee = editingFee;
-      if (editedFee && isLowerFeeAmount(editedFee.amount, amount)) { setFeeSaveError(FEE_ONLY_INCREASE_MESSAGE); return; }
-      if (editedFee && selectedClasses[0] !== (editedFee.classOptionKey ?? editedFee.className) && data.payments.some((payment) => payment.feeTypeId === editedFee.id)) {
+      if (editedFee && editingFeePaid && isLowerFeeAmount(editedFee.amount, amount)) { setFeeSaveError(FEE_ONLY_INCREASE_MESSAGE); return; }
+      if (editedFee && editingFeePaid && selectedClasses[0] !== (editedFee.classOptionKey ?? editedFee.className)) {
         setFeeSaveError(FEE_PAID_CLASS_MESSAGE);
         return;
       }
@@ -1240,7 +1242,7 @@ export function MenuModule({
               <MoneyInput value={feeAmount} onChange={setFeeAmount} disabled={feePendingConfirmation} className="input min-w-0 w-full pr-12" ariaLabel={`Montant (${feeCurrencySymbol})`} />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-slate-500" aria-hidden="true">{feeCurrencySymbol}</span>
               </span>
-              {editingFee && <span className="text-xs font-normal text-slate-500" data-testid="fee-current-amount">Montant actuel : {formatCurrencyMoney(editingFee.amount, feeCurrency)} ; il peut seulement être augmenté.</span>}
+              {editingFee && <span className="text-xs font-normal text-slate-500" data-testid="fee-current-amount">Montant actuel : {formatCurrencyMoney(editingFee.amount, feeCurrency)}{editingFeePaid ? " ; frais déjà payé : il peut seulement être augmenté." : " ; aucun paiement reçu : il peut encore être corrigé."}</span>}
             </label>
             <div className={editingFeeId ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"} data-testid="fee-editor-actions">
               {editingFeeId && <button onClick={cancelFeeEdit} disabled={feeSubmitting || feePendingConfirmation} className="secondary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">Annuler</button>}

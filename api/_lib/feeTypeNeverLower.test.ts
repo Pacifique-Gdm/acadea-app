@@ -63,13 +63,24 @@ describe("frais jamais baissés : serveur", () => {
     expect(isLowerAmount(undefined, 50)).toBe(false);
   });
 
-  it("refuse toute baisse, même avant le moindre paiement, sans rien écrire", async () => {
+  // Décision de Pacifique du 4/12 : erreur de frappe corrigeable tant qu'aucun paiement n'a été reçu.
+  it("accepte et enregistre la baisse d'un frais sans aucun paiement, avec son journal", async () => {
     const db = await seeded();
-    await expect(saveFeeTypes({ db, caller, body: edit("lower-1234567890", { amount: 50 }) })).rejects.toMatchObject({ status: 409, message: FEE_ONLY_INCREASE_MESSAGE });
+    await expect(saveFeeTypes({ db, caller, body: edit("lower-1234567890", { amount: 50 }) })).resolves.toMatchObject({ idempotent: false });
+    expect(db.records.get(`feeTypes/${feeId}`)?.amount).toBe(50);
+    expect([...db.records.keys()].filter((path) => path.startsWith("auditLogs/"))).toHaveLength(2);
+    expect(db.queries.filter((item) => item.collection === "payments" && item.max === 1)).toHaveLength(1);
+  });
+
+  it("refuse la baisse d'un frais qui a reçu un paiement (même annulé), sans rien écrire", async () => {
+    const db = await seeded();
     pay(db);
     await expect(saveFeeTypes({ db, caller, body: edit("lower-2234567890", { amount: 99.99 }) })).rejects.toMatchObject({ status: 409, message: FEE_ONLY_INCREASE_MESSAGE });
-    expect(db.records.get(`feeTypes/${feeId}`)?.amount).toBe(100);
+    db.records.set("payments/pay-1", { ...db.records.get("payments/pay-1"), status: "cancelled" });
+    await expect(saveFeeTypes({ db, caller, body: edit("lower-3234567890", { amount: 50, className: "5ème Primaire" }) })).rejects.toMatchObject({ status: 409, message: FEE_ONLY_INCREASE_MESSAGE });
+    expect(db.records.get(`feeTypes/${feeId}`)).toMatchObject({ amount: 100, className: "6ème Primaire" });
     expect([...db.records.keys()].filter((path) => path.startsWith("auditLogs/"))).toHaveLength(1);
+    expect(FEE_ONLY_INCREASE_MESSAGE).toContain("déjà été payé");
   });
 
   it("accepte le même montant (nom corrigé) et la hausse, sans lire les paiements", async () => {
