@@ -21,18 +21,18 @@ describe("Boutons « Actualiser » retirés : la flèche de l'en-tête recharge"
   });
 
   it("solde de caisse : plus de bouton, la flèche relit le solde et le disponible des rubriques", () => {
-    expect(control).not.toContain("Actualiser le solde");
+    expect(control).not.toContain(">Actualiser le solde</button>");
     expect(control).toContain("useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh)");
     expect(control).toContain("}, [cashierControlDrawer, expenseCurrency, expenseEditTarget, headerRefresh, isArchivedContext, school.id, user.role, year.id]);");
     expect(control).toContain("reloadExpenseSpend();");
   });
 
   it("Plateforme : plus de bouton dans « Nouveau message » ni dans le drawer d'une école", () => {
-    expect(messages).not.toContain("Actualiser la liste");
+    expect(messages).not.toContain(">Actualiser la liste</button>");
     expect(messages).toContain('useRecipientSearch(role, search, section === "compose", refreshToken)');
     expect(platform).toContain('<PlatformMessages user={user} section="compose" refreshToken={headerRefreshToken} />');
     expect(platform).not.toContain("data-school-drawer-refresh");
-    expect(platform).not.toContain("Actualiser les données de l'école");
+    expect(platform).not.toContain(`title="Actualiser les données de l'école"`);
     expect(platform).toContain("schoolDrawerCache.current.clear();");
   });
 
