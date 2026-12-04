@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.53.7] — 2026-12-04 — Correction
+- Boutons « Actualiser » retirés : la flèche ronde de l'en-tête recharge tout
+
 ## [1.53.6] — 2026-12-04 — Correction
 - Répartition des frais lisible : hiérarchie, barre toujours visible, lignes colorées au clic, lignes à 0 et « Reste » à 0 % cachés
 
