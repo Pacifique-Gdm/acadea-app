@@ -32,7 +32,9 @@ describe("frais jamais baissés : écran Menu > Frais", () => {
   it("affiche le montant actuel sous le champ pendant une modification", () => {
     expect(source).toContain('data-testid="fee-current-amount"');
     expect(source).toContain("frais déjà payé : il peut seulement être augmenté.");
-    expect(source).toContain("aucun paiement reçu : il peut encore être corrigé.");
+    // Les paiements arrivent parfois après l'ouverture de l'écran : jamais affirmer « aucun paiement ».
+    expect(source).toContain("dès le premier paiement reçu, il pourra seulement être augmenté.");
+    expect(source).not.toContain("aucun paiement reçu");
   });
 
   it("laisse partir au serveur la baisse d'un frais sans paiement connu (aucune écriture directe)", () => {

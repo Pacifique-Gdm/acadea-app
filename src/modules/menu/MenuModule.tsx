@@ -1242,7 +1242,7 @@ export function MenuModule({
               <MoneyInput value={feeAmount} onChange={setFeeAmount} disabled={feePendingConfirmation} className="input min-w-0 w-full pr-12" ariaLabel={`Montant (${feeCurrencySymbol})`} />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-slate-500" aria-hidden="true">{feeCurrencySymbol}</span>
               </span>
-              {editingFee && <span className="text-xs font-normal text-slate-500" data-testid="fee-current-amount">Montant actuel : {formatCurrencyMoney(editingFee.amount, feeCurrency)}{editingFeePaid ? " ; frais déjà payé : il peut seulement être augmenté." : " ; aucun paiement reçu : il peut encore être corrigé."}</span>}
+              {editingFee && <span className="text-xs font-normal text-slate-500" data-testid="fee-current-amount">Montant actuel : {formatCurrencyMoney(editingFee.amount, feeCurrency)}{editingFeePaid ? " ; frais déjà payé : il peut seulement être augmenté." : " ; dès le premier paiement reçu, il pourra seulement être augmenté."}</span>}
             </label>
             <div className={editingFeeId ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"} data-testid="fee-editor-actions">
               {editingFeeId && <button onClick={cancelFeeEdit} disabled={feeSubmitting || feePendingConfirmation} className="secondary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">Annuler</button>}
