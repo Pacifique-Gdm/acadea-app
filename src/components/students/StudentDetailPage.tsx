@@ -1,7 +1,7 @@
 import { useAdSuppression } from "../../services/adSuppression";
 import { useMemo, useState, type ReactNode } from "react";
 import { Download, Plus, Search, UserMinus } from "lucide-react";
-import { ActionSnackbar, AdminDrawer, FormPanel, Metric } from "../ui";
+import { ActionSnackbar, AdminDrawer, FormPanel, LoadingSkeleton, Metric } from "../ui";
 import { linkParentToStudent, unlinkParentFromStudent } from "../../services/provisioning";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
 import { resolvePaymentCashierName } from "../../utils/finance";
@@ -250,7 +250,7 @@ export function StudentDetailPage({
           <Metric label="Sexe" value={student.sexe} />
           <Metric label="Date de naissance" value={student.birthDate} />
           <Metric label="Adresse" value={student.address} />
-          {parentLoading ? <p role="status">Chargement du parent…</p> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
+          {parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
             <div className="min-w-0 rounded border border-slate-100 p-3">
               <p className="text-xs uppercase tracking-wide text-slate-400">Parent</p>
               <div className="mt-1 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

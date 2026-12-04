@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ErrorNotice } from "../../components/ui";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { cachedPrefectStaff, loadPrefectStaff, prefectStaffNeedsLoad, type PrefectStaff, type PrefectStaffAbsence } from "./prefectStaff";
 
@@ -36,7 +36,7 @@ export function PrefectStaffContent({ uid, schoolId, schoolYearId }: { uid: stri
       <p className="text-xs text-slate-500">Lecture seule · présence = absences approuvées (pas de pointage des enseignants)</p>
     </div>
     <ErrorNotice error={error} fallback="Personnel de mes sections indisponible." onRetry={() => setRetry((value) => value + 1)} />
-    {!staff && loading && <p className="text-sm text-slate-500">Chargement du personnel de mes sections…</p>}
+    {!staff && loading && <LoadingSkeleton label="Chargement du personnel de mes sections…" shape="rows" />}
     {staff && staff.teachers.length === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun enseignant dans vos sections.</p>}
     {staff && staff.teachers.length > 0 && <>
       <p className="text-sm text-slate-700">{staff.teachers.length} enseignant{staff.teachers.length > 1 ? "s" : ""} · {absentToday} absent{absentToday > 1 ? "s" : ""} aujourd'hui</p>

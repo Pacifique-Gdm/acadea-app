@@ -2,7 +2,7 @@ import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
-import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle } from "../../components/ui";
+import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../../components/AllocationSubRubricSelect";
@@ -525,7 +525,7 @@ export function ControlModule({
         <p>Disponible après opération : <strong>{rubricMoney(rubric.availableMinor - debit)}</strong></p>
         {rubric.over && <p role="alert" className="rounded bg-red-50 p-2 font-semibold text-red-700">Montant supérieur au disponible de la rubrique : {rubricMoney(rubric.availableMinor)}</p>}
         {balance && debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}.</p>}
-      </> : expenseCashLoading ? <p role="status">Chargement du solde disponible…</p> : expenseCashError ? <ErrorNotice error={expenseCashError} /> : balance ? <>
+      </> : expenseCashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : expenseCashError ? <ErrorNotice error={expenseCashError} /> : balance ? <>
         <p>Solde disponible : <strong>{format(balance.availableCents)}</strong></p>
         <p>{label} : <strong>{format(Math.max(0, debitCents))}</strong></p>
         <p>Solde après opération : <strong>{format(balance.availableCents - Math.max(0, debitCents))}</strong></p>
@@ -1248,7 +1248,7 @@ export function ControlModule({
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Recherche appliquée aux paiements déjà chargés. Utilisez Charger plus pour afficher les pages suivantes.
         </p>
-        {paymentHistory.isInitialLoading && <p className="rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">Chargement de l'historique...</p>}
+        {paymentHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
         <ErrorNotice error={paymentHistory.loadError} onRetry={() => void paymentHistory.loadFirstPage()} />
         {paymentHistory.hasMore && (
           <button
@@ -1274,7 +1274,7 @@ export function ControlModule({
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Historique chargé par pages de 50 éléments, du plus récent au plus ancien.
         </p>
-        {expenseHistory.isInitialLoading && <p className="rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">Chargement de l'historique...</p>}
+        {expenseHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
         <ErrorNotice error={expenseHistory.loadError} onRetry={() => void expenseHistory.loadFirstPage()} />
         {sortedExpenses.length === 0 && !expenseHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{normalizedExpenseQuery ? "Aucune dépense trouvée." : "Aucune dépense enregistrée."}</p>}
         {sortedExpenses.map((expense) => {
@@ -1367,7 +1367,7 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
           <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
-          {historyArrearsLoading && <p role="status" className="mt-2 text-sm text-slate-600">Chargement des dettes des années antérieures…</p>}
+          {historyArrearsLoading && <LoadingSkeleton label="Chargement des dettes des années antérieures…" shape="rows" count={2} className="mt-2" />}
           {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
           <div className="mt-2 grid gap-2">
@@ -1871,7 +1871,7 @@ export function ControlModule({
           </>}
           {historyKind === "expenses" && renderExpenseHistoryContent()}
           {historyKind === "cashInflows" && <div className="grid gap-2">
-            {cashInflowHistory.isInitialLoading && <p>Chargement des entrées de caisse…</p>}
+            {cashInflowHistory.isInitialLoading && <LoadingSkeleton label="Chargement des entrées de caisse…" shape="rows" />}
             <ErrorNotice error={cashInflowHistory.loadError} onRetry={() => void cashInflowHistory.loadFirstPage()} />
             {cashInflowHistory.items.map((inflow) => <article key={inflow.id} className="rounded border border-slate-200 p-3 text-sm">
               <p className="font-semibold text-ink">Autres entrées de caisse · {cashInflowNatureLabel(inflow)}</p>

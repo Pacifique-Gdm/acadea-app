@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AdminDrawer } from "../ui";
+import { AdminDrawer, LoadingSkeleton } from "../ui";
 import { listPersonnelPayments } from "../../services/personnelPayroll";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney } from "../../utils/currency";
@@ -19,7 +19,7 @@ export function PersonnelPaymentHistory({ beneficiaryId, school, onClose }: { be
     return () => { active = false; };
   }, [beneficiaryId, errorRetry.token]);
   return <AdminDrawer title="Paiements du personnel" closeLabel="Fermer l'historique de paie" onClose={onClose}>
-    {loading && <p role="status">Chargement…</p>}
+    {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
     <ErrorNotice error={error} onRetry={errorRetry.retry} />
     {!loading && !error && payments.length === 0 && <p>Aucun paiement personnel enregistré.</p>}
     <div className="grid gap-2">{payments.map((payment) => <article key={payment.id} className="grid gap-2 rounded border border-slate-200 p-3 text-sm">

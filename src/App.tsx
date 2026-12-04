@@ -44,7 +44,7 @@ import { Dashboard } from "./modules/dashboard/Dashboard";
 import { MenuModule } from "./modules/menu/MenuModule";
 import { ReportsModule } from "./modules/reports/ReportsModule";
 import { FinancialReportPage } from "./modules/reports/FinancialReportPage";
-import { AdminDrawer } from "./components/ui";
+import { AcadeaSplash, AdminDrawer, LoadingSkeleton } from "./components/ui";
 import { useBillingControls } from "./hooks/useBillingControls";
 import { reconcileRealtimeValves, useRealtimeValves } from "./hooks/useRealtimeValves";
 import { reconcileRealtimeFeeTypes, useRealtimeFeeTypes } from "./hooks/useRealtimeFeeTypes";
@@ -112,7 +112,7 @@ const BiometricStudentsPage = lazy(loadScreen(() => import("./modules/biometrics
 // onglets du secrétariat) attend sur place : sans cela, toute l'application était
 // masquée le temps du chargement et le panneau ouvert se refermait.
 const NestedScreen = ({ children }: { children: ReactNode }) => (
-  <Suspense fallback={<p role="status" className="p-6 text-center text-sm text-slate-500">Chargement…</p>}>{children}</Suspense>
+  <Suspense fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}>{children}</Suspense>
 );
 
 type Tab = "dashboard" | "students" | "parents" | "control" | "reports" | "messages" | "children" | "menu";
@@ -1086,14 +1086,8 @@ export default function App() {
   }, []);
 
   if (!authReady) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
-        <div>
-          <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
-          <p className="font-semibold text-ink">Préparation de votre espace Acadéa...</p>
-        </div>
-      </main>
-    );
+    // Esthétique, point 2 : même écran de chargement qu'avant le code (index.html), sans saut.
+    return <main><AcadeaSplash label="Préparation de votre espace Acadéa..." /></main>;
   }
 
   if (loggingOut) {
@@ -1160,14 +1154,7 @@ export default function App() {
   }
 
   if (dataLoading) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
-        <div>
-          <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
-          <p className="font-semibold text-ink">Bienvenue, préparation de votre espace sécurisé...</p>
-        </div>
-      </main>
-    );
+    return <main><AcadeaSplash label="Bienvenue, préparation de votre espace sécurisé..." /></main>;
   }
 
   if (bootstrapError) {
