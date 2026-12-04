@@ -89,7 +89,7 @@ function GroupScrollBar({ group }: { group: ScrollGroup }) {
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", stop); window.addEventListener("pointercancel", stop);
   };
   if (!overflow) return null;
-  // Toujours visible : collée en bas du drawer pendant tout le défilement (plus de « invisible »).
+  // Toujours visible : collée en bas du drawer pendant tout le défilement (jamais cachée).
   return <div className="sticky bottom-0 z-10 -mx-1 bg-white/95 px-1 py-1.5 shadow-[0_-1px_0_rgb(226_232_240)]" data-group-scrollbar data-sticky-scrollbar>
     <div ref={track} role="scrollbar" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100}
       aria-valuenow={Math.round(100 * size.left / maxScroll)} aria-label="Faire glisser les tableaux" tabIndex={0}

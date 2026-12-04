@@ -39,8 +39,8 @@ describe("Répartition des frais 1.53.5", () => {
   });
 
   it("une seule barre pour tous les tableaux, placée à la fin du drawer et toujours visible (plus de « invisible »)", () => {
-    expect(drawer).toContain("projection.rows.length > 0 && <StickyScrollGroup>{(staffView ?");
-    expect(drawer).toContain("</section>)}</StickyScrollGroup>}");
+    expect(drawer).toContain("<StickyScrollGroup>{ready && hasConfiguration && projection.rows.length > 0 && (staffView ?");
+    expect(drawer).toContain("</section>)}</StickyScrollGroup>");
     const bar = sticky.slice(sticky.indexOf("function GroupScrollBar"), sticky.indexOf("function SingleStickyScrollTable"));
     expect(bar).toContain('className="sticky bottom-0 z-10 -mx-1 bg-white/95');
     expect(bar).not.toContain("invisible");
