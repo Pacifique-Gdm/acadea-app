@@ -272,4 +272,9 @@ textarea {
     border-width: 0 0 0 1px;
     border-radius: 0;
   }
+  /* Plus d'espace vide en bas de page : la marge prévue pour la barre du bas (pb-28 / sm:pb-32 / pb-24) est remplacée
+     par une marge normale. Sur téléphone et tablette étroite, la marge reste (la barre du bas est toujours là). */
+  body:has(.mobile-bottom-navigation) main.pb-28,
+  body:has(.mobile-bottom-navigation) main.pb-24,
+  body:has(.mobile-bottom-navigation) div.min-h-screen.pb-24 { padding-bottom: 1.25rem; }
 }

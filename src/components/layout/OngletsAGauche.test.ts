@@ -39,4 +39,26 @@ describe("onglets à gauche sur ordinateur", () => {
     expect(banner).toContain("data-environment-banner");
     expect(desktop).toContain("body:has([data-environment-banner]) .mobile-bottom-navigation { top: 2.5rem; }");
   });
+
+  it("plus d'espace vide en bas de page sur ordinateur ; la marge reste sur téléphone", () => {
+    const pages = [
+      "../../App.tsx",
+      "../../modules/advisors/OrientationAdvisorPortal.tsx",
+      "../../modules/advisors/PedagogicalAdvisorPortal.tsx",
+      "../../modules/discipline/DisciplinePortal.tsx",
+      "../../modules/parent/ParentPortal.tsx",
+      "../../modules/secretary/SecretaryPortal.tsx",
+      "../../modules/studies/StudyDirectorPortal.tsx",
+      "../../modules/teacher/TeacherPortal.tsx",
+    ].map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
+    // Chaque page garde sa marge du bas (téléphone) sur la balise <main> visée par la règle d'ordinateur.
+    for (const page of pages) expect(page).toMatch(/<main className=[^>]*pb-28 sm:px-6 sm:pb-32/);
+    expect(readFileSync(new URL("../../modules/coordination/CoordinationPortal.tsx", import.meta.url), "utf8")).toMatch(/<main className="h-screen[^"]*pb-24/);
+    expect(readFileSync(new URL("../../modules/platform/PlatformModule.tsx", import.meta.url), "utf8")).toMatch(/<div className="min-h-screen[^"]*pb-24/);
+    expect(desktop).toContain("body:has(.mobile-bottom-navigation) main.pb-28,");
+    expect(desktop).toContain("body:has(.mobile-bottom-navigation) main.pb-24,");
+    expect(desktop).toContain("body:has(.mobile-bottom-navigation) div.min-h-screen.pb-24 { padding-bottom: 1.25rem; }");
+    // La règle est seulement dans la partie ordinateur (1024 px et plus).
+    expect(styles.indexOf("main.pb-28")).toBeGreaterThan(styles.indexOf("@media screen and (min-width: 1024px)"));
+  });
 });
