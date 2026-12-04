@@ -4,7 +4,13 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.54.0] — 2026-12-04 — Fonctionnalité
-- Frais jamais baissés : un frais peut seulement être augmenté ; un frais déjà payé ne peut être ni supprimé ni changé de classe
+- Frais jamais baissés : un frais peut être augmenté ; dès le premier paiement reçu, il ne peut plus être baissé, ni supprimé, ni changé de classe (sans paiement, une erreur de frappe reste corrigeable par le serveur)
+
+## [1.53.7] — 2026-12-04 — Correction
+- Boutons « Actualiser » retirés : la flèche ronde de l'en-tête recharge tout
+
+## [1.53.6] — 2026-12-04 — Correction
+- Répartition des frais lisible : hiérarchie, barre toujours visible, lignes colorées au clic, lignes à 0 et « Reste » à 0 % cachés
 
 ## [1.53.5] — 2026-12-04 — Correction
 - Sécurité : websocket-driver 0.8.2 et dompurify 3.5.1 (deux failles graves publiées le 4/12)
