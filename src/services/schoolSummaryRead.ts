@@ -1,4 +1,4 @@
-import { doc, getDoc, type Firestore } from "@firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where, type Firestore } from "@firebase/firestore";
 import { db } from "../firebase";
 import type { SchoolSection } from "../types";
 import { getClassSection } from "../utils/studentClasses";
@@ -63,8 +63,10 @@ export async function loadSummaryView(scopes: SummaryScope[], filters: { section
   try {
     const summaries = await Promise.all(scopes.map(async (scope) => (await getDoc(doc(store, "schoolSummaries", `${scope.schoolId}__${scope.schoolYearId}`))).data() as SummaryDoc | undefined));
     if (summaries.some((summary, index) => !summaryUsable(scopes[index]!, summary))) return null;
-    const dayDocs = filters.dateFilterActive ? await Promise.all(scopes.map((scope) => Promise.all(days.map(async (day) =>
-      (await getDoc(doc(store, "schoolDaySummaries", `${scope.schoolId}__${scope.schoolYearId}__${day}`))).data() as SummaryDoc | undefined)))) : undefined;
+    // Seulement les jours qui existent : lire la fiche d'un jour sans opération serait refusé par la règle de lecture.
+    const dayDocs = filters.dateFilterActive ? await Promise.all(scopes.map(async (scope) => (await getDocs(query(collection(store, "schoolDaySummaries"),
+      where("schoolId", "==", scope.schoolId), where("schoolYearId", "==", scope.schoolYearId), where("day", ">=", days[0]!), where("day", "<=", days.at(-1)!))))
+      .docs.map((item) => item.data() as SummaryDoc))) : undefined;
     return viewFromSummaries(scopes, summaries, dayDocs, filters);
   } catch {
     return null; // réseau, droit de lecture absent : calcul actuel
