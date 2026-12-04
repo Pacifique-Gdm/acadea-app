@@ -43,6 +43,8 @@ export function MobileBottomNavigation<T extends string>({
 
   return (
     <nav aria-label={ariaLabel} className="mobile-bottom-navigation">
+      {/* Sur ordinateur (1024 px et plus), la barre devient une colonne à gauche, avec « Acadéa » en haut (styles.css). */}
+      <p className="mobile-bottom-navigation__brand" data-nav-brand>Acadéa</p>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}
         style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}

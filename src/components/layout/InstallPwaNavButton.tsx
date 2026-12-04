@@ -5,6 +5,7 @@ export function InstallPwaNavButton({ onInstall }: { onInstall: () => void }) {
       className="mobile-bottom-navigation__item text-mint hover:bg-mint/10 hover:text-mint"
       type="button"
       aria-label="Installer Acadéa"
+      data-install-pwa
     >
       <span className="text-lg leading-none" aria-hidden="true">📲</span>
       {/* « Installer Acadéa » quand il tient ; sinon « Acadéa » passe à la ligne, entièrement masquée : jamais de texte coupé ni sur deux lignes. */}
