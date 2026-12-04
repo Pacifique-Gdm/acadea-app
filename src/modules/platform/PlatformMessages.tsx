@@ -57,7 +57,7 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
   const [round, setRound] = useState(0);
   // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste
   // (signal commun de la flèche, envoyé aussi par l'en-tête de la Plateforme).
-  const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
+  const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
   const refreshSeen = useRef(refreshToken);
   useEffect(() => {
     if (refreshSeen.current === refreshToken) return;

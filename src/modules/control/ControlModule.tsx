@@ -264,7 +264,7 @@ export function ControlModule({
   const expenseCurrency = resolveSchoolYearCurrency(year, school);
   // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser le solde » ; la flèche ronde de l'en-tête relit
   // le solde de caisse et le disponible des rubriques (drawer de dépense ou de correction ouvert).
-  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
+  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
   const headerRefreshSeen = useRef(headerRefresh);
   const reloadExpenseSpend = expenseSpend.reload;
   useEffect(() => {

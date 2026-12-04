@@ -15,21 +15,21 @@ const header = read("./layout/Header.tsx");
 describe("Boutons « Actualiser » retirés : la flèche de l'en-tête recharge", () => {
   it("justifications : plus de bouton, relecture au signal de l'en-tête de l'école ou du portail Coordination", () => {
     expect(justifications).not.toContain("Actualiser la liste</button>");
-    expect(justifications).toContain("useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh)");
+    expect(justifications).toContain("useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh)");
     expect(justifications).toContain("useEffect(() => { void refresh(); }, [headerRefresh, refreshToken]);");
     expect(coordinationMenu).toContain("<AllocationJustifications key={drawerSchoolId} refreshToken={refreshToken}");
   });
 
   it("solde de caisse : plus de bouton, la flèche relit le solde et le disponible des rubriques", () => {
     expect(control).not.toContain(">Actualiser le solde</button>");
-    expect(control).toContain("useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh)");
+    expect(control).toContain("useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh)");
     expect(control).toContain("}, [cashierControlDrawer, expenseCurrency, expenseEditTarget, headerRefresh, isArchivedContext, school.id, user.role, year.id]);");
     expect(control).toContain("reloadExpenseSpend();");
   });
 
   it("Plateforme : plus de bouton dans « Nouveau message » ni dans le drawer d'une école", () => {
     expect(messages).not.toContain(">Actualiser la liste</button>");
-    expect(messages).toContain("const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);");
+    expect(messages).toContain("const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);");
     expect(platform).toContain("requestStaffChildrenRefresh(); // même signal que la flèche de l'école");
     expect(platform).not.toContain("data-school-drawer-refresh");
     expect(platform).not.toContain(`title="Actualiser les données de l'école"`);

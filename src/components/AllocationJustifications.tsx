@@ -32,7 +32,7 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
   // (ni le bloc, ni la phrase sur le lien des photos, ni le bouton). Chaque ouverture du bloc redemande des liens neufs.
   // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste
   // (signal de l'en-tête de l'école, ou refreshToken donné par le portail Coordination).
-  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
+  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { void refresh(); }, [headerRefresh, refreshToken]);
   if (!result || !result.rows.some((row) => row.hasPhoto)) return null;
