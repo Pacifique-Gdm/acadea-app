@@ -184,3 +184,6 @@ textarea {
 /* Petit lot 1.53.4 : dans l'arbre, seul le nom est souligné (pas l'espace entre la flèche et le nom). */
 [data-allocation-table] tr[data-sub-rubric-row] > td:first-child { text-decoration-line: none; }
 [data-allocation-table] tr[data-sub-rubric-row][role="button"] [data-tree-name] { text-decoration-line: underline; }
+/* Petit lot 1.53.5 : ligne colorée au clic, d'un bout à l'autre (toutes les cellules), au-dessus du fond de la hiérarchie. */
+[data-allocation-table] tbody tr[data-row-key] > td { cursor: pointer; }
+[data-allocation-table] tbody tr[data-row-marked] > td { background-color: #fef08a; }
