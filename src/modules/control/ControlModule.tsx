@@ -1,6 +1,6 @@
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
@@ -10,6 +10,7 @@ import { OtherCashInflowForm } from "../../components/finance/OtherCashInflowFor
 import { FormerStudentPaymentForm } from "../../components/finance/FormerStudentPaymentForm";
 import { isArchivedStudent } from "../../utils/formerStudents";
 import { loadExpenseCashBalance, type PayrollCashBalance } from "../../services/personnelPayroll";
+import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { usePaginatedControlHistory } from "../../hooks/usePaginatedControlHistory";
@@ -261,6 +262,16 @@ export function ControlModule({
   const canCorrectPayments = user.role === "school_admin" && !isArchivedContext;
   const canManageExpenses = user.role === "school_admin" && !isArchivedContext;
   const expenseCurrency = resolveSchoolYearCurrency(year, school);
+  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser le solde » ; la flèche ronde de l'en-tête relit
+  // le solde de caisse et le disponible des rubriques (drawer de dépense ou de correction ouvert).
+  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
+  const headerRefreshSeen = useRef(headerRefresh);
+  const reloadExpenseSpend = expenseSpend.reload;
+  useEffect(() => {
+    if (headerRefreshSeen.current === headerRefresh) return;
+    headerRefreshSeen.current = headerRefresh;
+    reloadExpenseSpend();
+  }, [headerRefresh, reloadExpenseSpend]);
   useEffect(() => {
     if (isArchivedContext || user.role === "cashier" && cashierControlDrawer !== "expense"
       || user.role === "school_admin" && !expenseEditTarget || !["school_admin", "cashier"].includes(user.role)) return;
@@ -273,7 +284,7 @@ export function ControlModule({
     }).catch((cause) => { if (active) setExpenseCashError(userFacingError(cause, "Solde de caisse indisponible.")); })
       .finally(() => { if (active) setExpenseCashLoading(false); });
     return () => { active = false; };
-  }, [cashierControlDrawer, expenseCurrency, expenseEditTarget, isArchivedContext, school.id, user.role, year.id]);
+  }, [cashierControlDrawer, expenseCurrency, expenseEditTarget, headerRefresh, isArchivedContext, school.id, user.role, year.id]);
   // Lot 22 : un élève archivé n'est jamais proposé ni gardé sélectionné ici (écoute en temps réel).
   const selectedPaymentStudentRecord = controlIndexes.studentsById.get(studentId);
   const selectedPaymentStudent = selectedPaymentStudentRecord && !isArchivedStudent(selectedPaymentStudentRecord) ? selectedPaymentStudentRecord : undefined;
@@ -520,7 +531,6 @@ export function ControlModule({
         <p>Solde après opération : <strong>{format(balance.availableCents - Math.max(0, debitCents))}</strong></p>
         {debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}. Montant demandé : {format(debitCents)}. Montant manquant : {format(Math.max(0, debitCents - balance.availableCents))}.</p>}
       </> : <p role="alert" className="text-red-700">Solde de caisse indisponible : dépense bloquée.</p>}
-      <button type="button" className="secondary-button justify-center" disabled={expenseCashLoading} onClick={() => { if (rubric) expenseSpend.reload(); void refreshExpenseCashBalance().catch(() => {}); }}>Actualiser le solde</button>
     </section>;
   }
 

@@ -52,11 +52,11 @@ describe("drawer d'une école gardé en mémoire", () => {
     expect(rows[1].action).toBe("Création");
   });
 
-  it("le drawer utilise la mémoire avant de lire le serveur, et a un bouton « Actualiser »", () => {
+  it("le drawer utilise la mémoire avant de lire le serveur, et la flèche ronde de l'en-tête relit l'école affichée", () => {
     expect(loader).toContain("if (cached && !needsSchoolDrawerLoad(schoolDrawerCache.current, key, options.force)) {");
     expect(loader.indexOf("needsSchoolDrawerLoad")).toBeLessThan(loader.indexOf("loadSchoolDrawerDetail(schoolId, schoolYearId)"));
     expect(loader.indexOf("needsSchoolDrawerLoad")).toBeLessThan(loader.indexOf("void refreshSchoolQuota(schoolId, requestId);"));
     expect(platform).toContain("useSchoolChangeCounter(drawerKey,");
-    expect(platform).toContain("onClick={refreshSchoolDrawer}");
+    expect(platform).toContain("schoolDrawerCache.current.clear();");
   });
 });

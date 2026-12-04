@@ -261,7 +261,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
       {/* Lot « 3 étapes » : justifications de la répartition, seulement pour une école supervisée (le serveur le vérifie). */}
       <section aria-label="Justifications de la répartition des frais" className="mt-3 grid gap-1 rounded border p-3" data-coordination-justifications>
         <h3 className="text-sm font-semibold">Répartition des frais : justifications des écritures</h3>
-        {drawerSchoolId ? <AllocationJustifications key={drawerSchoolId} load={async () => parseJustifications(await allocationRequest<unknown>("get-justifications", { schoolId: drawerSchoolId }))} />
+        {drawerSchoolId ? <AllocationJustifications key={drawerSchoolId} refreshToken={refreshToken} load={async () => parseJustifications(await allocationRequest<unknown>("get-justifications", { schoolId: drawerSchoolId }))} />
           : <p className="text-justify text-sm">Choisissez une école pour voir les justifications de sa répartition des frais.</p>}
       </section>
     </>;

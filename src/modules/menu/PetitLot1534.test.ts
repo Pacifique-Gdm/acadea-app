@@ -14,7 +14,7 @@ const activation = read("./FeeAllocationActivation.tsx");
 
 describe("Répartition des frais 1.53.4", () => {
   it("« Voir les justifications » : rien du tout s'il n'y a aucune photo", () => {
-    expect(justifications).toContain("useEffect(() => { void refresh(); }, []);");
+    expect(justifications).toContain("useEffect(() => { void refresh(); }, [headerRefresh, refreshToken]);");
     expect(justifications).toContain("if (!result || !result.rows.some((row) => row.hasPhoto)) return null;");
   });
   it("Partager : cases à cocher sur toutes les rubriques de l'année, plusieurs lignes envoyées en une fois", () => {
