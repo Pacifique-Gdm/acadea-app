@@ -1,7 +1,9 @@
 import { FieldValue, getFirestore, type DocumentData, type Firestore, type Transaction } from "firebase-admin/firestore";
 import { logger } from "firebase-functions";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import { SUMMARY_CALC_VERSION, isEmptyLine, lineDelta, operationLine, studentLine, type Counters, type LineContribution } from "./summaryMath.js";
+import { SUMMARY_PATHS, lineWrites, operationLine, studentLine, type LineContribution, type SummaryWrite } from "./summaryMath.js";
+
+export { SUMMARY_PATHS, lineWrites, type SummaryWrite };
 
 /**
  * Lot A, étape 2 — résumés de l'école tenus à jour par le serveur (MODE OBSERVATION).
@@ -13,12 +15,6 @@ import { SUMMARY_CALC_VERSION, isEmptyLine, lineDelta, operationLine, studentLin
  */
 const REGION = "europe-west1";
 const SAFE_ID = /^[A-Za-z0-9_-]{1,160}$/;
-export const SUMMARY_PATHS = {
-  studentLines: "summaryStudentLines",
-  operationLines: "summaryOperationLines",
-  school: "schoolSummaries",
-  day: "schoolDaySummaries",
-} as const;
 
 type Data = Record<string, unknown> | undefined;
 export type StudentLineScope = { schoolId: string; schoolYearId: string; studentId: string };
@@ -76,32 +72,6 @@ export function operationScopes(kind: "expense" | "cashInflow", before: Data, af
   if (!changed(before, after, kind === "expense" ? EXPENSE_FIELDS : INFLOW_FIELDS)) return [];
   return unique([before, after].flatMap((data) => data && safe(data.schoolId, data.schoolYearId)
     ? [{ schoolId: data.schoolId as string, schoolYearId: data.schoolYearId as string }] : []));
-}
-
-export type SummaryWrite =
-  | { kind: "set"; path: string; data: Record<string, unknown> }
-  | { kind: "delete"; path: string }
-  | { kind: "increment"; path: string; fields: Record<string, unknown>; increments: Counters };
-
-/**
- * Écritures à faire pour remplacer une ligne : la ligne elle-même, puis la différence sur le résumé de
- * l'école et sur chaque jour touché. Rien si la ligne ne change pas (aucune écriture inutile).
- */
-export function lineWrites(linePath: string, scope: YearScope, extra: Record<string, unknown>, old: LineContribution | undefined, next: LineContribution, now: string): SummaryWrite[] {
-  const delta = lineDelta(old, next);
-  const namesChanged = JSON.stringify(old?.names ?? {}) !== JSON.stringify(next.names);
-  if (!Object.keys(delta.c).length && !Object.keys(delta.d).length && !namesChanged) return [];
-  const writes: SummaryWrite[] = [isEmptyLine(next)
-    ? { kind: "delete", path: linePath }
-    : { kind: "set", path: linePath, data: { ...extra, ...scope, calcVersion: SUMMARY_CALC_VERSION, c: next.c, d: next.d, names: next.names, updatedAt: now } }];
-  const base = `${scope.schoolId}__${scope.schoolYearId}`;
-  if (Object.keys(delta.c).length || (namesChanged && Object.keys(next.names).length)) {
-    writes.push({ kind: "increment", path: `${SUMMARY_PATHS.school}/${base}`, fields: { ...scope, calcVersion: SUMMARY_CALC_VERSION, updatedAt: now, names: next.names }, increments: delta.c });
-  }
-  for (const [day, increments] of Object.entries(delta.d)) {
-    writes.push({ kind: "increment", path: `${SUMMARY_PATHS.day}/${base}__${day}`, fields: { ...scope, day, calcVersion: SUMMARY_CALC_VERSION, updatedAt: now }, increments });
-  }
-  return writes;
 }
 
 function applyWrites(db: Firestore, tx: Transaction, writes: SummaryWrite[]) {

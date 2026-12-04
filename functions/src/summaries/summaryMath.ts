@@ -401,3 +401,41 @@ export function summaryView(schools: SchoolSummaryInput[], options: {
     financialGroups,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Écritures d'une ligne (sans Firestore) : partagées par la fonction serveur et le script de remplissage.
+// ---------------------------------------------------------------------------------------------
+
+export const SUMMARY_PATHS = {
+  studentLines: "summaryStudentLines",
+  operationLines: "summaryOperationLines",
+  school: "schoolSummaries",
+  day: "schoolDaySummaries",
+} as const;
+
+export type SummaryWrite =
+  | { kind: "set"; path: string; data: Record<string, unknown> }
+  | { kind: "delete"; path: string }
+  | { kind: "increment"; path: string; fields: Record<string, unknown>; increments: Counters };
+
+/**
+ * Écritures à faire pour remplacer une ligne : la ligne elle-même, puis la différence sur le résumé de
+ * l'école et sur chaque jour touché. Rien si la ligne ne change pas (aucune écriture inutile).
+ */
+export function lineWrites(linePath: string, scope: { schoolId: string; schoolYearId: string }, extra: Record<string, unknown>, old: LineContribution | undefined, next: LineContribution, now: string): SummaryWrite[] {
+  const delta = lineDelta(old, next);
+  const namesChanged = JSON.stringify(old?.names ?? {}) !== JSON.stringify(next.names);
+  if (!Object.keys(delta.c).length && !Object.keys(delta.d).length && !namesChanged) return [];
+  const writes: SummaryWrite[] = [isEmptyLine(next)
+    ? { kind: "delete", path: linePath }
+    : { kind: "set", path: linePath, data: { ...extra, ...scope, calcVersion: SUMMARY_CALC_VERSION, c: next.c, d: next.d, names: next.names, updatedAt: now } }];
+  const base = `${scope.schoolId}__${scope.schoolYearId}`;
+  if (Object.keys(delta.c).length || (namesChanged && Object.keys(next.names).length)) {
+    writes.push({ kind: "increment", path: `${SUMMARY_PATHS.school}/${base}`, fields: { ...scope, calcVersion: SUMMARY_CALC_VERSION, updatedAt: now, names: next.names }, increments: delta.c });
+  }
+  for (const [day, increments] of Object.entries(delta.d)) {
+    writes.push({ kind: "increment", path: `${SUMMARY_PATHS.day}/${base}__${day}`, fields: { ...scope, day, calcVersion: SUMMARY_CALC_VERSION, updatedAt: now }, increments });
+  }
+  return writes;
+}
+
