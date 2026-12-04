@@ -18,7 +18,7 @@ const allZero = (line: AllocationSubLine) => [line.plannedMinor ?? 0, line.recei
 
 /** Pourcentage d'une ligne en points de base (« 65 % » → 6500), ou null si ce n'est pas un pourcentage (montant fixe). */
 export function shareBasisPoints(share: string | undefined): number | null {
-  const match = share?.replace(/[\s  ]/g, "").match(/^(\d+(?:,\d+)?)%$/);
+  const match = share?.replace(/[\s\u00a0\u202f]/g, "").match(/^(\d+(?:,\d+)?)%$/);
   return match ? Math.round(Number(match[1].replace(",", ".")) * 100) : null;
 }
 
