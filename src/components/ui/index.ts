@@ -11,7 +11,7 @@ export { MultiSelectDropdown } from "./MultiSelectDropdown";
 export { LogoutButton, logoutButtonClassName } from "./LogoutButton";
 export { PasswordField } from "./PasswordField";
 export { SectionTitle } from "./SectionTitle";
-export { ACADEA_SPLASH_SLOGAN, AcadeaSplash } from "./AcadeaSplash";
+export { AcadeaSplash } from "./AcadeaSplash";
 export { BlockSkeleton, FinancialKpiSkeleton, LoadingSkeleton, ValueSkeleton } from "./Skeleton";
 export { ErrorNotice } from "./ErrorNotice";
 export { RECONNECT_EVENT, requestReconnect } from "./reconnect";

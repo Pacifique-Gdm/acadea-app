@@ -1367,7 +1367,7 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
           <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
-          {historyArrearsLoading && <LoadingSkeleton label="Chargement des dettes des années antérieures…" shape="rows" count={2} className="mt-2" />}
+          {historyArrearsLoading && <p role="status" className="mt-2 text-sm text-slate-600">Chargement des dettes des années antérieures…</p>}
           {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
           <div className="mt-2 grid gap-2">

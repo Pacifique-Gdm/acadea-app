@@ -7,7 +7,7 @@ import type { CSSProperties } from "react";
  * animations coupées si l'appareil demande de les réduire.
  * Réservé au démarrage et aux grands chargements d'écran : dans les drawers et
  * les cartes, ce sont les silhouettes grises (LoadingSkeleton). */
-export const ACADEA_SPLASH_SLOGAN = "La gestion scolaire dans ma poche";
+const ACADEA_SPLASH_SLOGAN = "La gestion scolaire dans ma poche";
 const LETTERS = ["A", "C", "A", "D", "É", "A"];
 
 export function AcadeaSplash({ label = "Chargement d’Acadéa…", fullScreen = true }: { label?: string; fullScreen?: boolean }) {
