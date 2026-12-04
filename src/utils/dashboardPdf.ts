@@ -4,6 +4,7 @@ import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
 import { formatCount } from "./numberFormat";
 import { sumMoney } from "./money";
+import { formatPercentFr } from "./percentFr";
 
 type DashboardTransaction = { id: string; type: string; label: string; amount: number; currency: SchoolCurrency; date: string };
 export type DashboardPdfChartRow = { date: string; label: string; payments: number; expenses: number };
@@ -89,7 +90,7 @@ export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduc
     ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste", remaining],
   ] as const;
   return `<div class="dp-kpi">
-    <div class="dp-kpi-head"><div><strong>${escapePdfHtml(title)}</strong><p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${recoveryRate}% recouvré`)}</span></div>
+    <div class="dp-kpi-head"><div><strong>${escapePdfHtml(title)}</strong><p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
     <div class="dp-bar"><i style="width:${Math.max(0, Math.min(100, recoveryRate))}%;background:${colors.bar}"></i></div>
     <div class="dp-metrics">${metrics.map(([label, value]) => `<div class="dp-metric"><span>${escapePdfHtml(label)}</span><strong class="dp-nowrap">${escapePdfHtml(amount(value))}</strong></div>`).join("")}</div>
     ${formerPaid > 0 ? `<div class="dp-note former">${escapePdfHtml(formerStudentsNote(amount(formerPaid)))}</div>` : ""}
@@ -105,7 +106,7 @@ export function dashboardPdfFeeTable(rows: DashboardFeeProgressRow[], currency: 
     <colgroup><col style="width:25%"><col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:11%"></colgroup>
     <thead><tr><th>${escapePdfHtml(firstHeader)}</th>${head.map((label) => `<th class="dp-right dp-nowrap">${label}</th>`).join("")}</tr></thead>
     <tbody>${rows.length ? rows.map((row) => `<tr><td>${escapePdfHtml(row.name)}</td>${[row.official ?? row.expected, row.reduction ?? 0, row.expected, row.paid, row.remaining]
-      .map((value) => `<td class="dp-right dp-nowrap">${amount(value)}</td>`).join("")}<td class="dp-right dp-nowrap">${escapePdfHtml(`${row.rate}%`)}</td></tr>`).join("")
+      .map((value) => `<td class="dp-right dp-nowrap">${amount(value)}</td>`).join("")}<td class="dp-right dp-nowrap">${escapePdfHtml(formatPercentFr(row.rate))}</td></tr>`).join("")
       : `<tr><td colspan="7">Aucun frais applicable pour les filtres sélectionnés.</td></tr>`}</tbody>
   </table>`;
 }
@@ -125,7 +126,7 @@ export function dashboardPdfFeeShareChart(rows: DashboardFeeShare[], currency: S
   }).join("");
   return `<div class="dp-share" aria-label="Répartition des montants">
     <svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#e2e8f0" stroke-width="12"/>${arcs}<text x="60" y="56" text-anchor="middle" font-size="9" fill="#64748b">Total</text><text x="60" y="69" text-anchor="middle" font-size="7.2" font-weight="700" fill="#14213d">${escapePdfHtml(formatCurrencyMoney(total, currency))}</text></svg>
-    <ul>${rows.map((row, index) => `<li><span><span class="dp-dot" style="background:${color(row, index)}"></span>${escapePdfHtml(row.name)}</span><strong class="dp-nowrap">${escapePdfHtml(`${formatCurrencyMoney(row.amount, currency)} · ${row.percentage.toFixed(1)}%`)}</strong></li>`).join("")}</ul>
+    <ul>${rows.map((row, index) => `<li><span><span class="dp-dot" style="background:${color(row, index)}"></span>${escapePdfHtml(row.name)}</span><strong class="dp-nowrap">${escapePdfHtml(`${formatCurrencyMoney(row.amount, currency)} · ${formatPercentFr(row.percentage, 1)}`)}</strong></li>`).join("")}</ul>
   </div>`;
 }
 

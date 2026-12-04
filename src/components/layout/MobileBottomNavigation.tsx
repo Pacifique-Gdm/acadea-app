@@ -4,6 +4,7 @@ import { InstallPwaNavButton } from "./InstallPwaNavButton";
 import { NavItemLabel } from "./NavItemLabel";
 import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
+import { leaveDrawersThen } from "../ui/drawerNavigation";
 import type { LucideIcon } from "lucide-react";
 
 export type MobileBottomNavigationItem<T extends string> = {
@@ -43,6 +44,8 @@ export function MobileBottomNavigation<T extends string>({
 
   return (
     <nav aria-label={ariaLabel} className="mobile-bottom-navigation">
+      {/* Sur ordinateur (1024 px et plus), la barre devient une colonne à gauche, avec « Acadéa » en haut (styles.css). */}
+      <p className="mobile-bottom-navigation__brand" data-nav-brand>Acadéa</p>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}
         style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
@@ -54,7 +57,7 @@ export function MobileBottomNavigation<T extends string>({
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelect(item.id)}
+              onClick={() => leaveDrawersThen(() => onSelect(item.id))}
               aria-label={shortNavLabel(item.label) ? item.label : undefined}
               aria-current={active ? "page" : undefined}
               className={`mobile-bottom-navigation__item ${active ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}
