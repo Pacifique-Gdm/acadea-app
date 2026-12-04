@@ -27,6 +27,7 @@ import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppUser, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { formatPercentFr } from "../../utils/percentFr";
 
 type DashboardData = {
   students: Student[];
@@ -88,7 +89,7 @@ export function FinancialFeeShareChart({ rows, formatAmount = money, totalAriaLa
             {rows.map((row, index) => (
               <li key={row.name} className="flex min-w-0 items-center justify-between gap-3 rounded bg-white px-3 py-2 text-sm">
                 <span className="flex min-w-0 items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: row.color ?? feeShareColors[index % feeShareColors.length] }} /><span className="truncate">{row.name}</span></span>
-                <strong className="shrink-0 text-ink">{formatAmount(row.amount)} · {row.percentage.toFixed(1)}%</strong>
+                <strong className="shrink-0 text-ink">{formatAmount(row.amount)} · {formatPercentFr(row.percentage, 1)}</strong>
               </li>
             ))}
           </ul>
@@ -683,7 +684,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
             <h2 className="font-bold text-ink">KPI financier</h2>
             <p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p>
           </div>
-          <span className={"rounded px-3 py-2 text-sm font-bold " + recoveryTone}>{recoveryRate}{"% recouvr\u00e9"}</span>
+          <span className={"rounded px-3 py-2 text-sm font-bold " + recoveryTone}>{formatPercentFr(recoveryRate)}{" recouvr\u00e9"}</span>
         </div>
         <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
           <div className={`h-full rounded ${progressBarTone(recoveryRate)}`} style={{ width: Math.min(100, recoveryRate) + "%" }} />
@@ -706,7 +707,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
                   <p className="break-words text-sm font-bold text-ink">{row.name}</p>
                   <p className="break-words text-xs text-slate-500">Toutes les classes confondues</p>
                 </div>
-                <span className="shrink-0 rounded bg-white px-2.5 py-1 text-xs font-bold text-mint">{row.rate}%</span>
+                <span className="shrink-0 rounded bg-white px-2.5 py-1 text-xs font-bold text-mint">{formatPercentFr(row.rate)}</span>
               </div>
               <div className="mt-3 h-2.5 overflow-hidden rounded bg-white">
                 <div className={`h-full rounded ${progressBarTone(row.rate)}`} style={{ width: Math.min(100, row.rate) + "%" }} />

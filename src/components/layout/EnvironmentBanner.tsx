@@ -8,7 +8,7 @@ export function EnvironmentBanner() {
 
   return (
     <>
-      <div className="fixed inset-x-0 top-0 z-[70] bg-amber-500 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wide text-ink shadow-sm sm:text-sm">
+      <div data-environment-banner className="fixed inset-x-0 top-0 z-[70] bg-amber-500 px-3 py-2 text-center text-xs font-extrabold uppercase tracking-wide text-ink shadow-sm sm:text-sm">
         {stagingLabel}
       </div>
       <div className="h-9 sm:h-10" />

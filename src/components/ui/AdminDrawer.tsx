@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
+import { registerOpenDrawer } from "./drawerNavigation";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
@@ -54,9 +55,18 @@ export function AdminDrawer({
     else action();
   }
   const requestCloseRef = useRef(onClose);
+  // Clic sur un onglet de la colonne de gauche (ordinateur) : ferme ce drawer, après « Abandonner la saisie ? » si besoin.
+  const navigationRef = useRef({ dirty: false, blocked: false, leave });
   useLayoutEffect(() => {
     requestCloseRef.current = onClose;
+    navigationRef.current = { dirty, blocked, leave };
   });
+  useEffect(() => registerOpenDrawer({
+    isDirty: () => navigationRef.current.dirty || Array.from(levels).some((level) => level.current.dirty),
+    isBlocked: () => navigationRef.current.blocked,
+    leave: () => navigationRef.current.leave(),
+    confirm: (proceed) => setPendingClose(() => proceed),
+  }), [levels]);
 
   useEffect(() => {
     const token = Symbol("drawer");
@@ -105,11 +115,12 @@ export function AdminDrawer({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm" onMouseDown={onClose} role="presentation">
+    <div className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm" onMouseDown={onClose} role="presentation" data-drawer-overlay>
       <div
         ref={drawerRef}
         className={`box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${width === "wide" ? "sm:max-w-3xl xl:max-w-4xl" : "sm:max-w-xl"}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" : ""}`}
         onMouseDown={(event) => event.stopPropagation()}
+        data-drawer-panel
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

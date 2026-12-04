@@ -7,6 +7,7 @@ import { expenseCategoryLabel } from "./expenseCategory";
 import { cashInflowNatureLabel } from "./cashInflowCategory";
 import { formatOperationalStudentClassName } from "../services/schoolSubclasses";
 import { schoolOptionDisplayName } from "./schoolOptions";
+import { formatPercentFr } from "./percentFr";
 
 /** Données pour la colonne « Classe » : classes (sous-classes) des années concernées
  * et fiches des anciens élèves qui ne sont pas dans la liste de l'année. */
@@ -108,7 +109,7 @@ export async function exportReportPdf(
           { label: "Autres entrées de caisse", value: formatRecordedTotals(inflowTotals, defaultCurrency) },
           { label: "Dépenses", value: formatRecordedTotals(spent, defaultCurrency) },
           { label: "Solde", value: formatRecordedTotals({ CDF: sumMoney([paid.CDF, -former.CDF, inflowTotals.CDF, -spent.CDF]), USD: sumMoney([paid.USD, -former.USD, inflowTotals.USD, -spent.USD]), unknownCount: 0 }, defaultCurrency) },
-          { label: "Recouvrement", value: recovery === null ? "Non calculable" : `${recovery}%` },
+          { label: "Recouvrement", value: recovery === null ? "Non calculable" : formatPercentFr(recovery) },
           ...(showGlobalExpenseNote
             ? [{ label: "Note caisse", value: "Les dépenses et autres entrées de caisse sont globales pour l'école, car elles ne sont pas rattachées à une section." }]
             : []),
