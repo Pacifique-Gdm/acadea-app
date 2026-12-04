@@ -84,3 +84,43 @@ describe("Répartition des frais 1.53.5", () => {
     expect(markedRowKey(null)).toBeNull();
   });
 });
+
+// Décision de Pacifique (4/12/2026) : lignes toutes à 0 cachées ; « Reste » à 0 % toujours caché ; affichage seul.
+import { shareBasisPoints, visibleTreeLines, withHiddenZeroLines } from "./allocationHiddenLines";
+import type { AllocationRow, AllocationSubLine } from "../../utils/feeAllocationView";
+
+const line = (id: string, share: string | null, money: Partial<AllocationSubLine> = {}): AllocationSubLine => ({ id, name: id, openingMinor: 0, cumulativeReceivedMinor: 0,
+  cumulativeSpentMinor: 0, availableMinor: 0, plannedMinor: 0, receivedMinor: 0, ...(share ? { tree: { label: id, share } } : {}), ...money });
+const got = (money: number) => ({ cumulativeReceivedMinor: money, availableMinor: money, receivedMinor: money });
+
+describe("Répartition des frais 1.53.5 : lignes à 0 cachées (affichage seul)", () => {
+  it("exemple réel : 123,45 FC → Debout 93 % 114,80 + Assis 7 % 8,64 ; « Reste » 0,01 FC à 0 % caché ; la rubrique garde 123,45", () => {
+    const lines = [line("debout", "93 %", { plannedMinor: 93000, ...got(11480) }), line("assis", "7 %", { plannedMinor: 7000, ...got(864) }), line("UNALLOCATED", null, got(1))];
+    expect(visibleTreeLines(lines, 100000).map((l) => l.id)).toEqual(["debout", "assis"]);
+    const row = { key: "r", amountMinor: 100000, financial: { receivedMinor: 12345 }, subLines: lines } as unknown as AllocationRow;
+    const shown = withHiddenZeroLines({ three: [row] }).three[0];
+    expect(shown.financial!.receivedMinor).toBe(12345);
+    expect(shown.amountMinor).toBe(100000);
+    expect(row.subLines).toHaveLength(3);
+  });
+  it("une ligne avec un prévu mais sans argent reste ; une ligne toute à 0 est cachée", () => {
+    const lines = [line("a", "60 %", { plannedMinor: 600 }), line("b", "40 %"), line("UNALLOCATED", null, { plannedMinor: 400, ...got(5) })];
+    // Groupe à 100 % (60 + 40), mais « Reste » a un vrai prévu (40 % du prévu) : il reste visible.
+    expect(visibleTreeLines(lines, 1000).map((l) => l.id)).toEqual(["a", "UNALLOCATED"]);
+  });
+  it("groupe à moins de 100 % ou montant fixe : « Reste » n'est pas à 0 % et reste visible s'il a de l'argent", () => {
+    expect(visibleTreeLines([line("a", "95 %", got(950)), line("UNALLOCATED", null, got(50))], 1000).map((l) => l.id)).toEqual(["a", "UNALLOCATED"]);
+    expect(visibleTreeLines([line("a", "$2/élève", got(950)), line("UNALLOCATED", null, got(50))], 1000).map((l) => l.id)).toEqual(["a", "UNALLOCATED"]);
+    expect(visibleTreeLines([line("a", "95 %", got(950)), line("UNALLOCATED", null)], 1000).map((l) => l.id)).toEqual(["a"]);
+  });
+  it("niveau 3 : « Reste (sous-rubrique) » à 0 % caché, sous-sous-rubrique à 0 cachée", () => {
+    const lines = [line("s", "30 %", { plannedMinor: 3000, ...got(3000) }), { ...line("h", "51 %", { plannedMinor: 1530, ...got(1530) }), level: 3 as const, parentId: "s" },
+      { ...line("p", "49 %", { plannedMinor: 1470, ...got(1469) }), level: 3 as const, parentId: "s" }, { ...line("s/UNALLOCATED", null, got(1)), level: 3 as const, parentId: "s" },
+      { ...line("x", "0 %"), level: 3 as const, parentId: "s" }, line("UNALLOCATED", null, { plannedMinor: 7000, ...got(7000) })];
+    expect(visibleTreeLines(lines, 10000).map((l) => l.id)).toEqual(["s", "h", "p", "UNALLOCATED"]);
+  });
+  it("lecture des pourcentages affichés", () => {
+    expect([shareBasisPoints("65 %"), shareBasisPoints("6,5 %"), shareBasisPoints("$2/élève"), shareBasisPoints(undefined)]).toEqual([6500, 650, null, null]);
+    expect(drawer).toContain("withHiddenZeroLines(buildAllocationTables(projection.rows))");
+  });
+});

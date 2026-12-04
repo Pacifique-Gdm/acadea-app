@@ -18,6 +18,7 @@ import { CHILD_LINES_LEGEND, SUB_LINES_LEGEND, allocationTreeView, treeCurrencyL
 import { formatCurrencyMoney as currencyMoney, formatSignedCurrencyMoney as signedCurrencyMoney, type SchoolCurrency } from "../../utils/currency";
 import { StickyScrollGroup, StickyScrollTable } from "./StickyScrollTable";
 import { markedRowKey, toggleMarkedRow } from "./allocationRowMark";
+import { withHiddenZeroLines } from "./allocationHiddenLines";
 
 // Petit lot d'affichage 1.53.2 : à l'écran, l'espace des milliers reste visible (« 889 497,00 » et non « 889497,00 ») :
 // l'espace fine du format français est remplacée par une espace insécable normale. Le PDF ne change pas.
@@ -168,7 +169,8 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     catch (cause) { return { rows: [], totals: [], error: message(cause) }; }
   }, [named, filter, modelStatus]);
   // Lot 27c-1 : trois tableaux sur le même modèle (1 = élèves normaux, 2 = cas sociaux, 3 = ensemble).
-  const tables = useMemo(() => buildAllocationTables(projection.rows), [projection.rows]);
+  // Petit lot 1.53.5 (décision de Pacifique) : lignes « ↳ » / « ↳↳ » toutes à 0 et « Reste » à 0 % cachées, à l'écran seulement.
+  const tables = useMemo(() => withHiddenZeroLines(buildAllocationTables(projection.rows)), [projection.rows]);
   const ready = !loading && !error && !projection.error && workspaces.length > 0;
   // Tant que la vérification n'a pas confirmé les données affichées : pas d'export ni de modification.
   const current = ready && !checking;
