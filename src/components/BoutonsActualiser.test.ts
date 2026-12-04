@@ -29,8 +29,8 @@ describe("Boutons « Actualiser » retirés : la flèche de l'en-tête recharge"
 
   it("Plateforme : plus de bouton dans « Nouveau message » ni dans le drawer d'une école", () => {
     expect(messages).not.toContain(">Actualiser la liste</button>");
-    expect(messages).toContain('useRecipientSearch(role, search, section === "compose", refreshToken)');
-    expect(platform).toContain('<PlatformMessages user={user} section="compose" refreshToken={headerRefreshToken} />');
+    expect(messages).toContain("const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);");
+    expect(platform).toContain("requestStaffChildrenRefresh(); // même signal que la flèche de l'école");
     expect(platform).not.toContain("data-school-drawer-refresh");
     expect(platform).not.toContain(`title="Actualiser les données de l'école"`);
     expect(platform).toContain("schoolDrawerCache.current.clear();");

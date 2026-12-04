@@ -18,6 +18,7 @@ import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
 import { reconcileRealtimeSchoolUsers, useRealtimeSchoolUsers } from "../../hooks/useRealtimeSchoolUsers";
 import { savePlatformSettings } from "../../services/firestoreData";
+import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
 import { loadAllPlatformSchools, loadPlatformSchoolWithYears } from "../../services/superAdminData";
 import { appendSchoolHistoryPage, loadSchoolDrawerDetail, loadSchoolHistoryPage } from "../../services/schoolDrawerSummary";
@@ -1176,6 +1177,7 @@ export function PlatformModule({
   useEffect(() => {
     if (drawerRefreshSeen.current === headerRefreshToken) return;
     drawerRefreshSeen.current = headerRefreshToken;
+    requestStaffChildrenRefresh(); // même signal que la flèche de l'école : « Nouveau message » relit sa liste.
     schoolDrawerCache.current.clear();
     if (drawerSchool && drawerYear) loadSchoolDrawerData(drawerSchool.id, drawerYear.id, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1440,7 +1442,7 @@ export function PlatformModule({
           </KeptTab>
 
           <KeptTab id="messages" active={platformView} visited={visitedViews}>
-            <PlatformMessages user={user} section="compose" refreshToken={headerRefreshToken} />
+            <PlatformMessages user={user} section="compose" />
           </KeptTab>
 
           <KeptTab id="menu" active={platformView} visited={visitedViews}>

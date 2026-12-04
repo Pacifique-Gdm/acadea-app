@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, query, updateDoc, where, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../../firebase";
 import { clearPlatformRecipientCache, searchPlatformRecipients, sendPlatformMessage, type PlatformRecipient, type PlatformRecipientPage, type PlatformRecipientRole } from "../../services/schoolMessaging";
+import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { administrativeSenderDetails } from "../../utils/administrativeSender";
 import { activityTimestamp } from "../../utils/activityHistory";
 import type { AppNotification, AppUser, Message } from "../../types";
@@ -45,7 +46,7 @@ export function usePlatformInbox(userId: string): PlatformInbox {
 }
 
 /** Lot SA-6 : destinataires cherchés par le serveur, 25 par page avec « Voir plus ». */
-function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: boolean, refreshToken = 0) {
+function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: boolean) {
   const key = `${role}|${text}`;
   const [result, setResult] = useState<{ key: string; pages: PlatformRecipientPage[] }>({ key: "", pages: [] });
   // Page demandée pour CETTE recherche : une nouvelle recherche repart toujours de la première page.
@@ -54,7 +55,9 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
-  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste.
+  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste
+  // (signal commun de la flèche, envoyé aussi par l'en-tête de la Plateforme).
+  const refreshToken = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
   const refreshSeen = useRef(refreshToken);
   useEffect(() => {
     if (refreshSeen.current === refreshToken) return;
@@ -95,7 +98,7 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
  * usePlatformInbox (chargée une seule fois par session). */
 export type PlatformMessagesSection = "compose" | "inbox";
 
-export function PlatformMessages({ user, section, inbox, refreshToken = 0 }: { user: AppUser; section: PlatformMessagesSection; inbox?: PlatformInbox; refreshToken?: number }) {
+export function PlatformMessages({ user, section, inbox }: { user: AppUser; section: PlatformMessagesSection; inbox?: PlatformInbox }) {
   const [role, setRole] = useState<PlatformRecipientRole>("coordination_admin");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<PlatformRecipient[]>([]);
@@ -104,7 +107,7 @@ export function PlatformMessages({ user, section, inbox, refreshToken = 0 }: { u
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState("");
   const attempt = useRef<{ signature: string; key: string } | null>(null);
-  const found = useRecipientSearch(role, search, section === "compose", refreshToken);
+  const found = useRecipientSearch(role, search, section === "compose");
   const selectedIds = useMemo(() => selected.map((item) => item.uid), [selected]);
   const notifications = inbox?.unread ?? [];
   const sorted = useMemo(() => [...(inbox?.messages ?? [])].sort((a, b) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt)), [inbox?.messages]);
