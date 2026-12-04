@@ -37,6 +37,7 @@ import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { formatPercentFr } from "../../utils/percentFr";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -512,7 +513,7 @@ export function ParentPortal({
                           </button>
                           <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
                         </div>
-                        <span className="shrink-0 rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{progress}% payé</span>
+                        <span className="shrink-0 rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{formatPercentFr(progress)} payé</span>
                       </div>
                       <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
                         <div className={`h-full rounded transition-colors ${progressTone}`} style={{ width: `${progress}%` }} />

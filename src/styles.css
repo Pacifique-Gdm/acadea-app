@@ -94,6 +94,11 @@ textarea {
     @apply block w-full min-w-0 max-w-full truncate text-center;
   }
 
+  /* « Acadéa » en haut de la colonne de gauche : caché sur téléphone et tablette étroite. */
+  .mobile-bottom-navigation__brand {
+    @apply hidden;
+  }
+
   .input {
     @apply w-full max-w-full min-w-0 rounded border border-slate-200 bg-white px-3 py-2 text-sm text-ink outline-none transition focus:border-mint focus:ring-2 focus:ring-mint/20;
   }
@@ -226,4 +231,86 @@ html.dark .acadea-shimmer::after {
 
 @media (prefers-reduced-motion: reduce) {
   .acadea-shimmer::after { animation: none; display: none; }
+
+/* Onglets à gauche (demande de Pacifique, 4/12/2026) : à partir de 1024 px de large (ordinateur, tablette couchée),
+   la barre du bas devient une colonne fixe à gauche : « Acadéa » en haut, les onglets (icône + nom en entier) puis
+   « Installer Acadéa » tout en bas. L'en-tête et le contenu sont décalés à droite de la colonne, sur toute la hauteur.
+   Les drawers (z-50 et plus) passent toujours par-dessus la colonne (z-40). En dessous de 1024 px : rien ne change. */
+@media screen and (min-width: 1024px) {
+  body:has(.mobile-bottom-navigation) { padding-left: 13rem; }
+  .mobile-bottom-navigation {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: 13rem;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-top-width: 0;
+    border-right-width: 1px;
+    padding: 1rem 0.75rem;
+    box-shadow: 12px 0 30px rgba(15, 23, 42, 0.06);
+  }
+  /* Site d'essai : la bande « ENVIRONNEMENT DE TEST » reste visible au-dessus de la colonne. */
+  body:has([data-environment-banner]) .mobile-bottom-navigation { top: 2.5rem; }
+  .mobile-bottom-navigation__brand {
+    display: block;
+    flex-shrink: 0;
+    margin: 0 0 1rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 1.25rem;
+    font-weight: 800;
+    line-height: 1.75rem;
+    color: #14213d;
+  }
+  .mobile-bottom-navigation__grid {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.25rem;
+    max-width: none;
+    margin: 0;
+  }
+  .mobile-bottom-navigation__item {
+    flex-direction: row;
+    flex-shrink: 0;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+  }
+  /* Noms en entier : passent à la ligne plutôt que d'être coupés. */
+  .mobile-bottom-navigation__label {
+    text-align: left;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: normal;
+  }
+  /* « Installer Acadéa » tout en bas de la colonne, écrit en entier. */
+  .mobile-bottom-navigation [data-install-pwa] { margin-top: auto; }
+  .mobile-bottom-navigation [data-install-pwa] [data-install-label] {
+    justify-content: flex-start;
+    height: auto;
+    flex-wrap: nowrap;
+  }
+  /* Drawer ouvert : il couvre toute la largeur à droite de la colonne (du bord de la colonne au bord de l'écran) ;
+     la colonne reste visible, non grisée et cliquable. Sur téléphone, rien ne change. */
+  body:has(.mobile-bottom-navigation) [data-drawer-overlay] { left: 13rem; padding: 0; }
+  body:has(.mobile-bottom-navigation):has([data-environment-banner]) [data-drawer-overlay] { top: 2.5rem; }
+  body:has(.mobile-bottom-navigation) [data-drawer-panel] {
+    max-width: none;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
+  /* Plus d'espace vide en bas de page : la marge prévue pour la barre du bas (pb-28 / sm:pb-32 / pb-24) est remplacée
+     par une marge normale. Sur téléphone et tablette étroite, la marge reste (la barre du bas est toujours là). */
+  body:has(.mobile-bottom-navigation) main.pb-28,
+  body:has(.mobile-bottom-navigation) main.pb-24,
+  body:has(.mobile-bottom-navigation) div.min-h-screen.pb-24 { padding-bottom: 1.25rem; }
 }

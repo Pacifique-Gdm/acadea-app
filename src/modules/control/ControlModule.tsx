@@ -49,6 +49,7 @@ import { getSchoolClassChoices } from "../../utils/schoolConfig";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { formatPercentFr } from "../../utils/percentFr";
 
 type ControlYearData = {
   students: Student[];
@@ -1545,7 +1546,7 @@ export function ControlModule({
                 <div className={`h-full rounded transition-colors ${progressBarTone(progress)}`} style={{ width: `${progress}%` }} />
               </div>
               <div className="mt-2 flex min-w-0 flex-col gap-1 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-                <span>{progress}% payé</span>
+                <span>{formatPercentFr(progress)} payé</span>
                 {!hasApplicableFees && <span className="font-semibold text-slate-500">Aucun frais défini pour cette classe.</span>}
               </div>
             </article>
