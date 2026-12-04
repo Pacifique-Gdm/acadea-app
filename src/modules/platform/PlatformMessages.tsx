@@ -45,7 +45,7 @@ export function usePlatformInbox(userId: string): PlatformInbox {
 }
 
 /** Lot SA-6 : destinataires cherchés par le serveur, 25 par page avec « Voir plus ». */
-function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: boolean) {
+function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: boolean, refreshToken = 0) {
   const key = `${role}|${text}`;
   const [result, setResult] = useState<{ key: string; pages: PlatformRecipientPage[] }>({ key: "", pages: [] });
   // Page demandée pour CETTE recherche : une nouvelle recherche repart toujours de la première page.
@@ -54,6 +54,13 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
+  // Petit lot « Boutons Actualiser » : plus de bouton « Actualiser la liste » ; la flèche ronde de l'en-tête relit la liste.
+  const refreshSeen = useRef(refreshToken);
+  useEffect(() => {
+    if (refreshSeen.current === refreshToken) return;
+    refreshSeen.current = refreshToken;
+    clearPlatformRecipientCache(); setWanted({ key, page: 0 }); setRound((value) => value + 1);
+  }, [key, refreshToken]);
   useEffect(() => {
     if (!enabled) return undefined;
     let active = true;
@@ -77,7 +84,6 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
     hasMore: Boolean(last) && (last.page + 1) * last.pageSize < last.total,
     loading, error,
     loadMore: () => setWanted({ key, page: pages.length }),
-    refresh: () => { clearPlatformRecipientCache(); setWanted({ key, page: 0 }); setRound((value) => value + 1); },
   };
 }
 
@@ -89,7 +95,7 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
  * usePlatformInbox (chargée une seule fois par session). */
 export type PlatformMessagesSection = "compose" | "inbox";
 
-export function PlatformMessages({ user, section, inbox }: { user: AppUser; section: PlatformMessagesSection; inbox?: PlatformInbox }) {
+export function PlatformMessages({ user, section, inbox, refreshToken = 0 }: { user: AppUser; section: PlatformMessagesSection; inbox?: PlatformInbox; refreshToken?: number }) {
   const [role, setRole] = useState<PlatformRecipientRole>("coordination_admin");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<PlatformRecipient[]>([]);
@@ -98,7 +104,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState("");
   const attempt = useRef<{ signature: string; key: string } | null>(null);
-  const found = useRecipientSearch(role, search, section === "compose");
+  const found = useRecipientSearch(role, search, section === "compose", refreshToken);
   const selectedIds = useMemo(() => selected.map((item) => item.uid), [selected]);
   const notifications = inbox?.unread ?? [];
   const sorted = useMemo(() => [...(inbox?.messages ?? [])].sort((a, b) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt)), [inbox?.messages]);
@@ -143,7 +149,6 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         <legend className="px-1 text-sm font-semibold">Destinataires</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{found.loaded ? foundLabel : "Chargement…"}{selected.length > 0 ? ` · ${selected.length} choisi(s)` : ""}</span>
-          <button type="button" className="font-semibold text-blue-700" onClick={found.refresh}>Actualiser la liste</button>
         </div>
         {found.recipients.map((recipient) => <label key={recipient.uid} className="flex min-w-0 items-center gap-2 text-sm">
           <input type="checkbox" checked={selectedIds.includes(recipient.uid)} disabled={!selectedIds.includes(recipient.uid) && selected.length >= MAX_PLATFORM_RECIPIENTS} onChange={() => toggle(recipient)} />
