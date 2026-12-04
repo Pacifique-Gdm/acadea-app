@@ -13,7 +13,7 @@ export const AUDIT_EVENT_TYPES = Object.freeze({
   FINANCE_PAYMENT_CREATED: "finance.payment.created", FINANCE_PAYMENT_UPDATED: "finance.payment.updated", FINANCE_PAYMENT_DELETED: "finance.payment.deleted",
   FINANCE_EXPENSE_CREATED: "finance.expense.created", FINANCE_EXPENSE_UPDATED: "finance.expense.updated", FINANCE_EXPENSE_DELETED: "finance.expense.deleted",
   FINANCE_CASH_INFLOW_CREATED: "finance.cash_inflow.created",
-  FINANCE_FEE_TYPE_SAVED: "finance.fee_type.saved",
+  FINANCE_FEE_TYPE_SAVED: "finance.fee_type.saved", FINANCE_FEE_TYPE_DELETED: "finance.fee_type.deleted",
   FINANCE_ALLOCATION_DRAFT_SAVED: "finance.allocation.draft_saved", FINANCE_ALLOCATION_VERSION_PREPARED: "finance.allocation.version_prepared",
   FINANCE_ALLOCATION_SOCIAL_PART_PUBLISHED: "finance.allocation.social_part_published",
 });
@@ -30,7 +30,7 @@ const labels = Object.freeze({
   [AUDIT_EVENT_TYPES.FINANCE_PAYMENT_CREATED]: "Création paiement", [AUDIT_EVENT_TYPES.FINANCE_PAYMENT_UPDATED]: "Correction paiement", [AUDIT_EVENT_TYPES.FINANCE_PAYMENT_DELETED]: "Suppression paiement",
   [AUDIT_EVENT_TYPES.FINANCE_EXPENSE_CREATED]: "Création dépense", [AUDIT_EVENT_TYPES.FINANCE_EXPENSE_UPDATED]: "Modification dépense", [AUDIT_EVENT_TYPES.FINANCE_EXPENSE_DELETED]: "Suppression dépense",
   [AUDIT_EVENT_TYPES.FINANCE_CASH_INFLOW_CREATED]: "Autre entrée de caisse enregistrée",
-  [AUDIT_EVENT_TYPES.FINANCE_FEE_TYPE_SAVED]: "Type de frais enregistré",
+  [AUDIT_EVENT_TYPES.FINANCE_FEE_TYPE_SAVED]: "Type de frais enregistré", [AUDIT_EVENT_TYPES.FINANCE_FEE_TYPE_DELETED]: "Suppression type de frais",
   [AUDIT_EVENT_TYPES.FINANCE_ALLOCATION_DRAFT_SAVED]: "Brouillon de répartition enregistré", [AUDIT_EVENT_TYPES.FINANCE_ALLOCATION_VERSION_PREPARED]: "Version de répartition préparée",
   [AUDIT_EVENT_TYPES.FINANCE_ALLOCATION_SOCIAL_PART_PUBLISHED]: "Partie 2 de répartition (cas sociaux) publiée",
 });
