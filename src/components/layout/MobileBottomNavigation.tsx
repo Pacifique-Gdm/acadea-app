@@ -4,6 +4,7 @@ import { InstallPwaNavButton } from "./InstallPwaNavButton";
 import { NavItemLabel } from "./NavItemLabel";
 import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
+import { leaveDrawersThen } from "../ui/drawerNavigation";
 import type { LucideIcon } from "lucide-react";
 
 export type MobileBottomNavigationItem<T extends string> = {
@@ -56,7 +57,7 @@ export function MobileBottomNavigation<T extends string>({
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelect(item.id)}
+              onClick={() => leaveDrawersThen(() => onSelect(item.id))}
               aria-label={shortNavLabel(item.label) ? item.label : undefined}
               aria-current={active ? "page" : undefined}
               className={`mobile-bottom-navigation__item ${active ? "bg-blue-50 text-blue-700" : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"}`}

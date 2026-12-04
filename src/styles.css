@@ -263,4 +263,13 @@ textarea {
     height: auto;
     flex-wrap: nowrap;
   }
+  /* Drawer ouvert : il couvre toute la largeur à droite de la colonne (du bord de la colonne au bord de l'écran) ;
+     la colonne reste visible, non grisée et cliquable. Sur téléphone, rien ne change. */
+  body:has(.mobile-bottom-navigation) [data-drawer-overlay] { left: 13rem; padding: 0; }
+  body:has(.mobile-bottom-navigation):has([data-environment-banner]) [data-drawer-overlay] { top: 2.5rem; }
+  body:has(.mobile-bottom-navigation) [data-drawer-panel] {
+    max-width: none;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+  }
 }
