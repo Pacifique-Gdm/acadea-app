@@ -1,7 +1,7 @@
 {
   "name": "acadea",
   "private": true,
-  "version": "1.55.5",
+  "version": "1.55.6",
   "type": "module",
   "scripts": {
     "dev": "npm run dev:staging",
