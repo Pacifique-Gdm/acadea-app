@@ -3,7 +3,7 @@ import { BookOpen, CalendarDays, GraduationCap, LayoutDashboard, Menu as MenuIco
 export type StudyDirectorTab = "dashboard" | "teachers" | "students" | "schedules" | "menu";
 
 export const studyDirectorTabs = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "dashboard", label: "Accueil", icon: LayoutDashboard },
   { id: "teachers", label: "Enseignants", icon: BookOpen },
   { id: "students", label: "Élèves", icon: GraduationCap },
   { id: "schedules", label: "Horaires", icon: CalendarDays },

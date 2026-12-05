@@ -1214,7 +1214,7 @@ export function PlatformModule({
   }
 
   const platformTabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Écoles", icon: Building2 },
     { id: "coordinations" as const, label: "Coordinations", icon: UsersRound },
     { id: "messages" as const, label: "Messages", icon: MessageSquare },

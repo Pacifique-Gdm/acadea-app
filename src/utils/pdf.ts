@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import type { Expense, Payment, School, SchoolYear, Student } from "../types";
 import { formatRecordedOperation } from "./operationCurrency";
+import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
 import { expenseCategoryLabel } from "./expenseCategory";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
@@ -51,8 +52,18 @@ function formatStudentClassName(student: Pick<Student, "className" | "option">) 
   return `${classLabel || student.className} ${option}`;
 }
 
-export function money(value: number) {
-  return `$${value.toFixed(2)}`;
+/** Lot Accueil (5/12/2026) : même format que partout, signe de la monnaie après le nombre (« 12,00 $ », « 12 000,00 FC »). */
+export function money(value: number, currency: SchoolCurrency = "USD") {
+  return formatCurrencyMoney(value, currency);
+}
+
+/** Lot Accueil (5/12/2026) : nom du fichier PDF de l'Accueil, « Accueil – [école] – [jj-mm-aaaa].pdf ».
+ * Les caractères refusés dans un nom de fichier (\ / : * ? " < > |) sont remplacés par une espace. */
+export function accueilPdfFilename(name: string, date: Date = new Date()) {
+  const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "École";
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  return `Accueil – ${safeName} – ${day}-${month}-${date.getFullYear()}.pdf`;
 }
 
 export function formatPdfDate(value: string | Date) {
@@ -167,6 +178,9 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
   const doc = new jsPDF({ unit: "mm", format: layout.jsPdfFormat, orientation, compress: true });
+  // Lot Accueil (5/12/2026) : le PDF porte son vrai nom (affiché par le lecteur de PDF) au lieu d'un code.
+  doc.setProperties({ title: filename.replace(/\.pdf$/i, "") });
+  doc.viewerPreferences({ DisplayDocTitle: true });
   const engineReadyAt = performance.now();
   const viewer = openPdfViewerShell({ filename, title });
   const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
