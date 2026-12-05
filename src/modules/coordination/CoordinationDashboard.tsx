@@ -10,6 +10,7 @@ import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboar
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
 import { buildCoordinationDashboardStats, type DashboardCurrency, coordinationYearExclusions } from "../../utils/coordinationDashboardStats";
+import { coordinationSummaryFigures, summaryWindowKey, type CoordinationSummaryState, type SummaryWindow } from "../../utils/coordinationSummaryFigures";
 import { formatCurrencyMoney, resolveSchoolCurrency } from "../../utils/currency";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
@@ -50,9 +51,13 @@ export function CoordinationDashboard({
   onSchoolChange,
   user,
   model,
-  loading,
+  loading: loadingProp,
   loadError,
   onRetry,
+  summary,
+  summaryFallback,
+  onSummaryWindowChange,
+  onSummaryRefused,
 }: {
   coordination: Coordination;
   schools: School[];
@@ -64,15 +69,42 @@ export function CoordinationDashboard({
   loadError: string;
   /** Relance la lecture de la supervision (bouton « Réessayer »). */
   onRetry?: () => void;
+  /** Lot A, choix A : résumés lus (interrupteur de bascule posé) ; absent = calcul actuel, inchangé. */
+  summary?: CoordinationSummaryState | null;
+  /** Retour au calcul actuel en cours : squelettes, jamais de chiffres partiels. */
+  summaryFallback?: boolean;
+  onSummaryWindowChange?: (window: SummaryWindow) => void;
+  onSummaryRefused?: () => void;
 }) {
   const today = dateKey(new Date());
   const [sectionFilter, setSectionFilter] = useState<"all" | SchoolSection>("all");
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
-  const [dateFilterActive, setDateFilterActive] = useState(false);
+  const [typedStartDate, setStartDate] = useState(today);
+  const [typedEndDate, setEndDate] = useState(today);
+  const [typedDateFilterActive, setDateFilterActive] = useState(false);
   const [dateFilterError, setDateFilterError] = useState("");
   const [transactionPeriod, setTransactionPeriod] = useState<TransactionPeriod>("last5");
   const [pdfExportError, setPdfExportError] = useState("");
+  const typedWindow = useMemo<SummaryWindow>(() => ({ dateFilterActive: typedDateFilterActive, startDate: typedStartDate, endDate: typedEndDate, today }), [typedDateFilterActive, typedEndDate, typedStartDate, today]);
+  useEffect(() => { onSummaryWindowChange?.(typedWindow); }, [onSummaryWindowChange, typedWindow]);
+  // Mode résumés : les chiffres suivent la période réellement lue ; une nouvelle période s'affiche une fois lue.
+  const shownWindow = summary?.window ?? typedWindow;
+  const summaryPending = Boolean(summary) && summaryWindowKey(summary!.window) !== summaryWindowKey(typedWindow);
+  const { dateFilterActive, startDate, endDate } = shownWindow;
+  // Lot A, choix A : effectifs, classes, parents et KPI financiers viennent des résumés ; listes, graphique,
+  // personnel et arriérés viennent des lignes de la période (mêmes fonctions que le calcul actuel).
+  const summaryFigures = useMemo(() => {
+    if (!summary) return null;
+    const shown = selectedSchoolId ? schools.filter((school) => school.id === selectedSchoolId) : schools;
+    const excluded = new Set(coordinationYearExclusions(shown, model.schoolYears, coordination.referenceSchoolYear).map((item) => item.schoolId));
+    const alignedSchoolIds = shown.filter((school) => !excluded.has(school.id)).map((school) => school.id);
+    // Aucune école comptée : rien à lire dans les résumés, le calcul actuel n'affiche aucun chiffre.
+    if (!alignedSchoolIds.length) return undefined;
+    return coordinationSummaryFigures({ schools: shown, schoolYears: model.schoolYears, alignedSchoolIds, summary, section: sectionFilter });
+  }, [coordination.referenceSchoolYear, model.schoolYears, schools, sectionFilter, selectedSchoolId, summary]);
+  // Garde-fou refusé : retour au calcul actuel ; en attendant, squelettes (jamais de chiffres partiels).
+  const summaryRefused = summaryFigures === null && Boolean(summary);
+  useEffect(() => { if (summaryRefused) onSummaryRefused?.(); }, [onSummaryRefused, summaryRefused]);
+  const loading = loadingProp || summaryPending || summaryRefused || Boolean(summaryFallback);
   const expenseResolution = useExpenseCurrencyResolution(model.expenses);
   const resolvedExpenses = expenseResolution.rows;
   const financialVerificationReady = !loading && !loadError && expenseResolution.status === "ready";
@@ -81,7 +113,7 @@ export function CoordinationDashboard({
   // bandeau temporaire ; l'export PDF reste bloqué jusqu'à la confirmation.
   const loadedOnce = useRef(false);
   if (!loading && !loadError) loadedOnce.current = true;
-  const firstLoad = !loadedOnce.current && !loadError;
+  const firstLoad = (!loadedOnce.current || summaryRefused || Boolean(summaryFallback)) && !loadError;
   const currencyPending = !loadError && (firstLoad || expenseResolution.status === "loading");
   const displayVerified = !loadError && !firstLoad && expenseResolution.status === "ready";
   const financialModel = useMemo(() => ({ ...model, expenses: resolvedExpenses }), [model, resolvedExpenses]);
@@ -92,13 +124,14 @@ export function CoordinationDashboard({
     if (sectionFilter !== "all" && !sectionChoices.includes(sectionFilter)) setSectionFilter("all");
   }, [sectionChoices, sectionFilter]);
 
-  const stats = useMemo(() => buildCoordinationDashboardStats(scopedSchools, financialModel, {
+  const baseStats = useMemo(() => buildCoordinationDashboardStats(scopedSchools, financialModel, {
     referenceSchoolYear: coordination.referenceSchoolYear,
     section: sectionFilter,
     dateFilterActive,
     startDate,
     endDate,
   }), [coordination.referenceSchoolYear, dateFilterActive, endDate, financialModel, scopedSchools, sectionFilter, startDate]);
+  const stats = useMemo(() => summaryFigures ? { ...baseStats, ...summaryFigures } : baseStats, [baseStats, summaryFigures]);
   const transactionScope = useMemo(() => buildCoordinationDashboardStats(scopedSchools, financialModel, {
     referenceSchoolYear: coordination.referenceSchoolYear,
     section: sectionFilter,
@@ -122,7 +155,7 @@ export function CoordinationDashboard({
   const financialExportBlocked = !financialVerificationReady || hasUnknownFinancialCurrency;
   const financialDisplayBlocked = !displayVerified || hasUnknownFinancialCurrency;
   const pdfExportBlocked = financialExportBlocked || noCountedSchool;
-  const hasCrossCurrencyHistory = [...stats.payments, ...stats.expenses, ...stats.cashInflows].some((operation) => operation.currency
+  const hasCrossCurrencyHistory = summaryFigures ? summaryFigures.crossCurrency : [...stats.payments, ...stats.expenses, ...stats.cashInflows].some((operation) => operation.currency
     && operation.currency !== resolveSchoolCurrency(schoolById.get(operation.schoolId) ?? {}));
   const studentsByKey = useMemo(() => new Map(transactionScope.students.map((student) => [`${student.schoolId}:${student.id}`, student])), [transactionScope.students]);
   const feesByKey = useMemo(() => new Map(transactionScope.feeTypes.map((fee) => [`${fee.schoolId}:${fee.id}`, fee])), [transactionScope.feeTypes]);
@@ -224,8 +257,8 @@ export function CoordinationDashboard({
       <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.25fr)_minmax(160px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto_auto]" data-testid="coordination-dashboard-actions">
         <select className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({formatCount(schools.length)})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
         <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input" aria-label="Filtrer par section"><option value="all">Toutes les sections</option>{sectionChoices.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>
-        <input value={startDate} onChange={(event) => updateDate("start", event.target.value)} type="date" max={today} className="input" aria-label="Date de début" />
-        <input value={endDate} onChange={(event) => updateDate("end", event.target.value)} type="date" max={today} className="input" aria-label="Date de fin" />
+        <input value={typedStartDate} onChange={(event) => updateDate("start", event.target.value)} type="date" max={today} className="input" aria-label="Date de début" />
+        <input value={typedEndDate} onChange={(event) => updateDate("end", event.target.value)} type="date" max={today} className="input" aria-label="Date de fin" />
         <button onClick={resetFilters} type="button" className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint xl:w-auto">Réinitialiser</button>
         <button onClick={() => void exportPdf()} type="button" disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full xl:w-auto"><Download className="h-4 w-4" /> Exporter PDF</button>
         <ErrorNotice error={dateFilterError} />

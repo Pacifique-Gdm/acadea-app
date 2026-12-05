@@ -10,7 +10,7 @@ export type CoordinationDashboardReload = ((hadRealChange: boolean) => Promise<v
  * Queries retain the same school scope and rules access-call budget. */
 export function subscribeCoordinationDashboardUpdates(database: Firestore, schoolIds: string[], isDelegate: boolean,
   reload: (hadRealChange: boolean) => Promise<void>, onError: () => void, activeYears?: Readonly<Record<string, string>>,
-  onReady?: () => void) {
+  onReady?: () => void, targets: "rows" | "summaries" = "rows") {
   // Lot 19 : la première réponse confirmée de chaque écoute ne contient que les données déjà
   // présentes ; seules les réponses suivantes sont de vrais changements (hadRealChange).
   let stopped = false, running = false, dirty = false, realChange = false;
@@ -75,6 +75,13 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
       const yearId = activeYears[schoolId];
       listen(query(collection(database, "schoolYears"), where("schoolId", "==", schoolId)));
       if (!yearId) continue;
+      if (targets === "summaries") {
+        // Lot A, choix A : le résumé de l'école change à chaque paiement, dépense, entrée, élève ou frais ;
+        // 1 fiche écoutée par école au lieu de toutes ses opérations. Les arriérés encaissés restent écoutés.
+        listen(query(collection(database, "schoolSummaries"), where("schoolId", "==", schoolId), where("schoolYearId", "==", yearId)), schoolId);
+        listen(query(collection(database, "payments"), where("schoolId", "==", schoolId), where("collectionSchoolYearId", "==", yearId)), schoolId);
+        continue;
+      }
       // Solution 1 : ces écoutes disent QUELLE école a changé ; l'écoute des années (ci-dessus) non : tout est relu.
       for (const name of ["students", "feeTypes", "payments", "expenses", "cashInflows"]) listen(query(collection(database, name), where("schoolId", "==", schoolId), where("schoolYearId", "==", yearId)), schoolId);
       listen(query(collection(database, "payments"), where("schoolId", "==", schoolId), where("collectionSchoolYearId", "==", yearId)), schoolId);
@@ -89,4 +96,10 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
   }
   if (!waitingFirstAnswers) fireReady(true);
   return stopAll;
+}
+
+/** Lot A, choix A : écoute du Dashboard en mode résumés (interrupteur de bascule posé pour toutes les écoles). */
+export function subscribeCoordinationSummaryUpdates(database: Firestore, schoolIds: string[], reload: (hadRealChange: boolean) => Promise<void>,
+  onError: () => void, activeYears: Readonly<Record<string, string>>, onReady?: () => void) {
+  return subscribeCoordinationDashboardUpdates(database, schoolIds, false, reload, onError, activeYears, onReady, "summaries");
 }

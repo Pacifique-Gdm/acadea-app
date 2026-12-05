@@ -17,3 +17,4 @@ export { onStudentAllocationForecastChanged, onFeeAllocationForecastChanged } fr
 export { allocationMaintenanceEvery10Minutes, allocationNightlyCheck } from "./finance/allocationMaintenance.js";
 export { onAllocationCashChanged, onAllocationEvidenceChanged, onAllocationStateChanged, onAllocationCatalogChanged, onAllocationSharesChanged, onAllocationPendingChanged, onAllocationForecastSignalChanged } from "./finance/allocationChangeCounter.js";
 export { onSchoolSearchIndexChanged, schoolSearchUserCounts } from "./platform/schoolSearchIndex.js";
+export { onSummaryPaymentWritten, onSummaryStudentWritten, onSummaryFeeTypeWritten, onSummaryExpenseWritten, onSummaryCashInflowWritten } from "./summaries/schoolSummaries.js";
