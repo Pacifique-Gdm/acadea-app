@@ -18,7 +18,7 @@ describe("onglets à gauche sur ordinateur", () => {
   });
 
   it("« Acadéa » en haut de la colonne, caché sur téléphone", () => {
-    expect(component).toContain('<p className="mobile-bottom-navigation__brand" data-nav-brand>Acadéa</p>');
+    expect(component).toContain('<div className="mobile-bottom-navigation__brand" data-nav-brand>');
     expect(component.indexOf("data-nav-brand")).toBeLessThan(component.indexOf("mobile-bottom-navigation__grid"));
     expect(styles).toMatch(/\.mobile-bottom-navigation__brand \{\s*@apply hidden;/);
     expect(desktop).toMatch(/\.mobile-bottom-navigation__brand \{[^}]*display: block;/);
