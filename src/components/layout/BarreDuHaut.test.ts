@@ -76,4 +76,11 @@ describe("barre du haut d'une seule pièce avec le logo officiel", () => {
     expect(phone).not.toContain("#1d4ed8");
     expect(phone).toMatch(/\.mobile-bottom-navigation__brand \{\s*@apply hidden;/);
   });
+
+  it("de 1024 à 1439 px, les filtres du tableau de bord passent sous le titre : rien ne dépasse", () => {
+    const narrow = styles.slice(styles.indexOf("@media screen and (min-width: 1024px) and (max-width: 1439px)"));
+    expect(narrow).toContain('body:has(.mobile-bottom-navigation) div:has(> [data-testid="dashboard-date-controls"]) { flex-direction: column; align-items: stretch; }');
+    expect(narrow).toContain('body:has(.mobile-bottom-navigation) [data-testid="dashboard-date-controls"] { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }');
+    expect(readFileSync(new URL("../../modules/dashboard/Dashboard.tsx", import.meta.url), "utf8")).toContain('data-testid="dashboard-date-controls"');
+  });
 });

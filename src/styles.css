@@ -324,3 +324,9 @@ textarea {
   body:has(.mobile-bottom-navigation) [role="region"][aria-label="Activer les notifications"] { max-width: 100rem; margin-left: 2rem; margin-right: 2rem; }
   body:has(.mobile-bottom-navigation) main > [role="region"][aria-label="Activer les notifications"] { margin-left: 1rem; margin-right: 1rem; }
 }
+/* Onglets à gauche : de 1024 à 1439 px, la colonne laisse moins de place au contenu. Les filtres du tableau de bord
+   (sections, dates, Réinitialiser, Exporter PDF) passent sous le titre, sur deux colonnes : plus rien ne dépasse à droite. */
+@media screen and (min-width: 1024px) and (max-width: 1439px) {
+  body:has(.mobile-bottom-navigation) div:has(> [data-testid="dashboard-date-controls"]) { flex-direction: column; align-items: stretch; }
+  body:has(.mobile-bottom-navigation) [data-testid="dashboard-date-controls"] { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
