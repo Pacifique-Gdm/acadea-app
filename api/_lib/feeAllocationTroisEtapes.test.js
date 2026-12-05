@@ -35,7 +35,7 @@ describe("lot « 3 étapes » — solde de départ validé en une fois", () => {
     db.records.set("payments/old", history(db, { id: "old", studentId: "student", feeTypeId: "fee", amount: 30 }));
     await lifecycle(db, "publish-configuration", { versionId: "version" });
     await reconcileFixture(db, admin, now);
-    await expect(lifecycle(db, "validate-opening", { cashCountMinor: 3000, lines: [{ rubricId, amountMinor: 3000 }], confirmation: "RAPPROCHER LA CAISSE" })).rejects.toThrow("VALIDER LE SOLDE DE DEPART");
+    await expect(lifecycle(db, "validate-opening", { cashCountMinor: 3000, lines: [{ rubricId, amountMinor: 3000 }], confirmation: "RAPPROCHER LA CAISSE" })).rejects.toThrow("VALIDER LE SOLDE DE DÉPART");
     const opening = await lifecycle(db, "validate-opening", { cashCountMinor: 3000, lines: [{ rubricId, amountMinor: 3000 }], confirmation: "VALIDER LE SOLDE DE DEPART" });
     expect(db.records.get(`feeAllocationOpeningAudits/${opening.openingId}`)).toMatchObject({ status: "approved", approvedBy: "admin", cashGapMinor: 0 });
     await lifecycle(db, "activate", { openingId: opening.openingId, confirmation: ACTIVATE });

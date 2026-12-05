@@ -10,7 +10,7 @@ const FAMILY_TONES = {
 } as const;
 
 export function classFamilyTone(className: string) {
-  return FAMILY_TONES[getClassSection(className) as keyof typeof FAMILY_TONES] ?? FAMILY_TONES.Primaire;
+  return FAMILY_TONES[getClassSection(className as Parameters<typeof getClassSection>[0]) as keyof typeof FAMILY_TONES] ?? FAMILY_TONES.Primaire;
 }
 
 export const CLASS_COUNT_TONE = "text-slate-700";

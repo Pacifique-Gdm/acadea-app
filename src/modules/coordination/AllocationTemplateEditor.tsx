@@ -12,6 +12,7 @@ import { CategoriesSection } from "./AllocationTemplateCategories";
 import { LineButtons, TemplateLine, type LineSelection } from "./AllocationTemplateLines";
 import { groupRestText, groupTotalText, visibleCategories, visibleSections } from "./allocationTemplateView";
 import { LoadingSkeleton } from "../../components/ui";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -89,7 +90,7 @@ export function AllocationTemplateEditor() {
   const problems = templateFormProblems(form, currencies);
   const notes = templateCurrencyNotes(form, currencies);
   const nextVersion = (published?.version ?? 0) + 1;
-  const confirmed = phrase.normalize("NFC") === PUBLISH_CONFIRMATION;
+  const confirmed = confirmationMatches(phrase, PUBLISH_CONFIRMATION);
   const update = (change: (draft: TemplateForm) => TemplateForm) => {
     if (busy) return;
     const next = change(structuredClone(form));

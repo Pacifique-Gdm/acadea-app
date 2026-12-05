@@ -7,6 +7,7 @@ import { attendanceRecordId } from "../../utils/attendance";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { offlineEnrollmentClasses, offlineFeeChoices, sortedOfflineStudents } from "../../utils/offlineFormChoices";
 import { userFacingError } from "../../utils/userFacingError";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const slots = ["period_1", "period_2", "semester_1_exam", "period_3", "period_4", "semester_2_exam"];
 const slotLabel: Record<string, string> = { period_1: "1re période", period_2: "2e période", semester_1_exam: "Examen du 1er semestre",
@@ -70,7 +71,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
     setSaving(true); setMessage("");
     try {
       if (role === "teacher") {
-        if (!course || !config || !studentId || (existingGrade && confirmation !== "MODIFIER LA CÔTE")) {
+        if (!course || !config || !studentId || (existingGrade && !confirmationMatches(confirmation, "MODIFIER LA CÔTE"))) {
           throw new Error(existingGrade ? "Saisissez exactement MODIFIER LA CÔTE." : "Cours, élève ou maximum préchargé indisponible.");
         }
         await captureOfflineDraft(scope.userId, "grade", { assignmentId: course.assignmentId, classId: course.classId,

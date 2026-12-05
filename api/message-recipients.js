@@ -17,7 +17,7 @@ function parseBody(body) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== "GET" && req.method !== "POST") return sendJson(res, 405, { error: "method-not-allowed", message: "Methode non autorisee." });
+  if (req.method !== "GET" && req.method !== "POST") return sendJson(res, 405, { error: "method-not-allowed", message: "Méthode non autorisée." });
   try {
     const authorization = req.headers.authorization ?? "";
     const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       await enforceApiRateLimit({ db, actorId: admin.uid, schoolId: "platform", action: "platform.message.send", idempotencyKey, ...API_RATE_LIMITS.SCHOOL_MESSAGE });
       return sendJson(res, 200, await sendPlatformMessage(db, admin, { ...body, idempotencyKey }));
     }
-    if (req.method !== "GET") return sendJson(res, 405, { error: "method-not-allowed", message: "Methode non autorisee." });
+    if (req.method !== "GET") return sendJson(res, 405, { error: "method-not-allowed", message: "Méthode non autorisée." });
     const caller = await requireMessagingCaller(auth, db, token);
     await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.schoolId, action: "school.message.recipients", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
     const schoolYearId = typeof req.query?.schoolYearId === "string" ? req.query.schoolYearId.trim() : "";
@@ -56,6 +56,6 @@ export default async function handler(req, res) {
     const statusCode = Number(error?.statusCode) || 500;
     const code = typeof error?.code === "string" ? error.code : "server-error";
     if (statusCode >= 500) console.error("[Acadea messaging] Chargement des destinataires impossible.", { code, errorName: error?.name });
-    sendJson(res, statusCode, { error: code, message: statusCode >= 500 ? "Destinataires indisponibles. Veuillez reessayer." : error.message });
+    sendJson(res, statusCode, { error: code, message: statusCode >= 500 ? "Destinataires indisponibles. Veuillez réessayer." : error.message });
   }
 }

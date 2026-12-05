@@ -144,7 +144,7 @@ describe("API SEC-004 manage-school", () => {
     expect(res.body).toMatchObject({ code: "invalid-argument" });
   });
 
-  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ECOLE", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
+  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
     "refuse la variante de confirmation des informations école %s",
     async (confirmation) => {
       const res = response(); await handler(request({ action: "update", schoolId: "school-a", confirmation, patch: { motto: "Unis pour réussir" } }), res);

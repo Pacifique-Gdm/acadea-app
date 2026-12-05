@@ -1,6 +1,7 @@
 import type { School } from "../../types";
 import { educationLevelsForSchoolLevel, schoolLevelFromConfig } from "../../utils/schoolConfig";
 import type { SchoolLevelChoice } from "../../utils/schoolConfig";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 export const SCHOOL_INFORMATION_CONFIRMATION = "MODIFIER INFORMATIONS ÉCOLE";
 
@@ -64,7 +65,7 @@ export function canSaveSchoolInformation(input: {
   return Boolean(
     input.draft.name.trim()
       && validSchoolTimeZone(input.draft.timeZone)
-      && input.confirmation === SCHOOL_INFORMATION_CONFIRMATION
+      && confirmationMatches(input.confirmation, SCHOOL_INFORMATION_CONFIRMATION)
       && !input.saving
       && !input.logoProcessing
       && input.logoValid !== false,

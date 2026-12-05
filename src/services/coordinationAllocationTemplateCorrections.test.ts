@@ -38,7 +38,7 @@ describe("message jaune : rubrique sans nom", () => {
 describe("boutons du bas", () => {
   it("phrase exacte à taper juste au-dessus ; « Publier » grisé tant qu'elle n'est pas exacte", () => {
     expect(editor).toContain('export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";');
-    expect(editor).toContain('const confirmed = phrase.normalize("NFC") === PUBLISH_CONFIRMATION;');
+    expect(editor).toContain('const confirmed = confirmationMatches(phrase, PUBLISH_CONFIRMATION);');
     expect(editor).toContain("disabled={busy || problems.length > 0 || !confirmed}");
     expect(editor).toContain("if (busy || problems.length || !confirmed) return;");
     expect(editor.indexOf("Pour publier, tapez exactement")).toBeLessThan(editor.indexOf("data-template-actions"));

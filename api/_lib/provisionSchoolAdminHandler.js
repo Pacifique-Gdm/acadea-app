@@ -157,7 +157,7 @@ export default async function handler(req, res) {
     const currency = body.currency === undefined || body.currency === "USD" ? "USD" : body.currency === "CDF" ? "CDF" : "INVALID";
 
     if (currency === "INVALID") {
-      sendJson(res, 400, { error: "Devise invalide. Valeurs autorisees : USD, CDF.", code: "invalid-argument" });
+      sendJson(res, 400, { error: "Devise invalide. Valeurs autorisées : USD, CDF.", code: "invalid-argument" });
       return;
     }
     if (!schoolName || !adminName || !adminEmail || adminPassword.length < 6) {
