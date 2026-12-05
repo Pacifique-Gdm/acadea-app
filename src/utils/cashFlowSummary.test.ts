@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT } from "./cashFlowSummary";
+import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "./cashFlowSummary";
 import { dashboardPdfTransactionChart } from "./dashboardPdf";
 import { formatCurrencyMoney } from "./currency";
 import { TransactionComboChart } from "../modules/dashboard/Dashboard";
 
+/** Espace insécable avant le signe de la monnaie. */
+const N = String.fromCharCode(0xa0);
 const row = (date: string, payments: number, expenses: number) => ({ date, label: date.slice(8), payments, expenses, transactions: [] });
 
 function renderChart(rows: ReturnType<typeof row>[], currency: "USD" | "CDF") {
@@ -28,9 +30,10 @@ describe("Accueil — Entrées contre sorties (1.55.8), essai au centime", () =>
     expect([dayIn, dayOut, dayBalance]).toEqual([10100, 2015, 8085]);
     expect(cashFlowSentence(summary, "USD")).toBe("Sur 100 $ encaissés, 20 $ ont été dépensés");
     const html = renderChart(rows, "USD");
-    expect(html).toContain("Entrées · $101,00");
-    expect(html).toContain("Sorties · $20,15");
-    expect(html).toContain("$80,85");
+    expect(html).toContain(`Entrées · 101,00${N}$`);
+    expect(html).toContain(`Sorties · 20,15${N}$`);
+    expect(html).toContain(`80,85${N}$`);
+    expect(html).not.toMatch(/\$\d/);
     expect(html).not.toContain("<title>");
     expect(html).not.toContain("Paiements :");
   });
@@ -42,8 +45,8 @@ describe("Accueil — Entrées contre sorties (1.55.8), essai au centime", () =>
     expect(cashFlowSentence(summary, "CDF")).toBe("Sur 100 FC encaissés, 37 FC ont été dépensés");
     const html = renderChart(rows, "CDF");
     expect(html).toContain(`Il reste`);
-    expect(html).toContain(formatCurrencyMoney(787500, "CDF"));
-    expect(formatCurrencyMoney(787500, "CDF")).toMatch(/^787.500,00 FC$/);
+    expect(html).toContain(formatCashFlowMoney(787500, "CDF"));
+    expect(formatCashFlowMoney(787500, "CDF")).toBe(`787${String.fromCharCode(0x202f)}500,00${N}FC`.replace(String.fromCharCode(0x202f), formatCashFlowMoney(1000, "CDF").charAt(1)));
   });
 
   it("les deux monnaies : un bloc par monnaie, jamais additionnés", () => {
@@ -53,9 +56,9 @@ describe("Accueil — Entrées contre sorties (1.55.8), essai au centime", () =>
     expect(cdf.balance).toBe(70000);
     const usdPdf = dashboardPdfTransactionChart([row("2026-12-01", 50, 10)], "USD", "5 derniers jours");
     const cdfPdf = dashboardPdfTransactionChart([row("2026-12-01", 100000, 30000)], "CDF", "5 derniers jours");
-    expect(usdPdf).toContain("$40,00");
+    expect(usdPdf).toContain(`40,00${N}$`);
     expect(usdPdf).not.toContain("FC");
-    expect(cdfPdf).toContain(formatCurrencyMoney(70000, "CDF"));
+    expect(cdfPdf).toContain(formatCashFlowMoney(70000, "CDF"));
     expect(cdfPdf).not.toContain("$");
   });
 
@@ -65,8 +68,8 @@ describe("Accueil — Entrées contre sorties (1.55.8), essai au centime", () =>
     expect(summary.balance).toBe(-15.5);
     expect(cashFlowSentence(summary, "USD")).toBe("Sur 100 $ encaissés, 255 $ ont été dépensés");
     const html = renderChart(rows, "USD");
-    expect(html).toMatch(/text-red-600[^"]*" data-testid="cash-flow-balance">−\$15,50</);
-    expect(dashboardPdfTransactionChart(rows, "USD", "Aujourd'hui")).toContain("−$15,50");
+    expect(html).toMatch(/text-red-600[^"]*" data-testid="cash-flow-balance">−15,50 \$</);
+    expect(dashboardPdfTransactionChart(rows, "USD", "Aujourd'hui")).toContain(`−15,50${N}$`);
   });
 
   it("aucune entrée : la phrase « Sur 100… » est remplacée", () => {

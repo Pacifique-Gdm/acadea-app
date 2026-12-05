@@ -1,8 +1,8 @@
 import type { School, SchoolYear } from "../types";
 import type { DashboardFeeProgressRow, DashboardFeeShare } from "./dashboardStats";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
-import { formatCurrencyMoney, formatSignedCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
-import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT } from "./cashFlowSummary";
+import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
+import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "./cashFlowSummary";
 import { formatCount } from "./numberFormat";
 import { sumMoney } from "./money";
 import { formatPercentFr } from "./percentFr";
@@ -137,7 +137,7 @@ export function dashboardPdfTransactionChart(rows: DashboardPdfChartRow[], curre
   const period = `<p style="margin:0 0 8px;line-height:1.4">Période : ${escapePdfHtml(periodLabel)}.</p>`;
   const summary = buildCashFlowSummary(rows);
   if (summary.empty) return `${period}<p>${escapePdfHtml(CASH_FLOW_EMPTY_TEXT)}</p>`;
-  const amount = (value: number) => escapePdfHtml(formatSignedCurrencyMoney(value, currency));
+  const amount = (value: number) => escapePdfHtml(formatCashFlowMoney(value, currency));
   const green = "#047857";
   const red = "#dc2626";
   const bar = (inflow: number, outflow: number, height: number) => {

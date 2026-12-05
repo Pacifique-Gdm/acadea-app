@@ -57,4 +57,13 @@ export function cashFlowSentence(summary: Pick<CashFlowSummary, "spentPer100">, 
   return `Sur 100 ${unit} encaissés, ${count} ${unit} ${summary.spentPer100 > 1 ? "ont été dépensés" : "a été dépensé"}`;
 }
 
+const cashFlowNumber = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Montant du graphique : signe de la monnaie APRÈS le nombre, partout (« 3 000 001,00 $ », « 787 500,00 FC »),
+ * espace insécable avant le signe, « − » devant si négatif. Ne change pas la fonction commune (lot Accueil #242). */
+export function formatCashFlowMoney(value: number, currency: SchoolCurrency) {
+  const sign = value < 0 ? "\u2212" : "";
+  return `${sign}${cashFlowNumber.format(Math.abs(value))}\u00a0${per100Unit(currency)}`;
+}
+
 export const CASH_FLOW_EMPTY_TEXT = "Aucun paiement ni dépense sur cette période.";

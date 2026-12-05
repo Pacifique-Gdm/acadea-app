@@ -14,7 +14,7 @@ import { money } from "../../utils/pdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "../../utils/currency";
 import { classFamilyTone, CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
-import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT } from "../../utils/cashFlowSummary";
+import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "../../utils/cashFlowSummary";
 import { hasCurrencyOutside } from "../../utils/operationCurrency";
 import { sumMoney } from "../../utils/money";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
@@ -132,7 +132,7 @@ export function TransactionComboChart({
   // Modèle C « Entrées contre sorties » (choisi par Pacifique, 5/12/2026) : mêmes lignes par jour qu'avant,
   // une seule monnaie par bloc, calcul en centimes (buildCashFlowSummary).
   const summary = buildCashFlowSummary(rows);
-  const signedAmount = (value: number) => (value < 0 ? `\u2212${formatAmount(-value)}` : formatAmount(value));
+  const signedAmount = (value: number) => formatCashFlowMoney(value, currency);
   const selectedRow = selectedDate ? rows.find((row) => row.date === selectedDate) : null;
   const selectedTransactions = selectedRow ? [...selectedRow.transactions].sort((a, b) => (b.occurredAt ?? b.date).localeCompare(a.occurredAt ?? a.date)) : [];
 
@@ -168,8 +168,8 @@ export function TransactionComboChart({
       ) : (
         <div className="mt-3 grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3">
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm font-semibold">
-            <span className="min-w-0 break-words text-emerald-700" data-testid="cash-flow-inflow">Entrées · {formatAmount(summary.inflow)}</span>
-            <span className="min-w-0 break-words text-right text-red-600" data-testid="cash-flow-outflow">Sorties · {formatAmount(summary.outflow)}</span>
+            <span className="min-w-0 break-words text-emerald-700" data-testid="cash-flow-inflow">Entrées · {signedAmount(summary.inflow)}</span>
+            <span className="min-w-0 break-words text-right text-red-600" data-testid="cash-flow-outflow">Sorties · {signedAmount(summary.outflow)}</span>
           </div>
           <div className="flex h-4 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
             {summary.inflow > 0 && <span className="h-full bg-emerald-600" style={{ width: `${summary.inflowShare}%` }} />}
