@@ -59,7 +59,7 @@ describe("PDF Dashboard Coordination", () => {
     expect(usd).toBeLessThan(cdf);
     expect(sections.slice(usd, cdf)).toContain('Net exigible</span><strong class="dp-nowrap">100,00\u00a0$');
     expect(sections.slice(usd, cdf)).toContain('Réductions</span><strong class="dp-nowrap">0,00\u00a0$');
-    expect(sections.slice(cdf)).toContain('Net exigible</span><strong class="dp-nowrap">20\u202f000,00 FC');
+    expect(sections.slice(cdf)).toContain('Net exigible</span><strong class="dp-nowrap">20\u202f000,00\u00a0FC');
     expect(vi.mocked(pdfInfoGrid).mock.calls.some(([rows]) => rows.some((row) => row.label === "Recouvrement"))).toBe(false);
   });
 

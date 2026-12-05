@@ -76,7 +76,7 @@ describe("PDF « Liste des bénéficiaires »", () => {
     expect(html).toContain(`<span class="support-amount" style="display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:keep-all;margin-right:12px">Officiel ${amount}</span>`);
     const firstCell = html.split("<tr>")[2].split("</td>").at(-2)!;
     expect(firstCell.match(/<strong class="support-fee-name"/g)).toHaveLength(2);
-    expect(firstCell).toMatch(/Minerval annuel<\/strong><span[^>]*>Officiel 180.000,00.FC<\/span> <span[^>]*>Réduction 60.000,00.FC<\/span> <span[^>]*>Encaissé 30.000,00.FC<\/span> <span[^>]*>Solde 90.000,00.FC<\/span><strong[^>]*>Frais de fonctionnement<\/strong><span[^>]*>Officiel 45.000,00 FC<\/span> <span[^>]*>Réduction 0,00 FC<\/span> <span[^>]*>Encaissé 0,00 FC<\/span> <span[^>]*>Solde 45.000,00 FC<\/span>/s);
+    expect(firstCell).toMatch(/Minerval annuel<\/strong><span[^>]*>Officiel 180.000,00.FC<\/span> <span[^>]*>Réduction 60.000,00.FC<\/span> <span[^>]*>Encaissé 30.000,00.FC<\/span> <span[^>]*>Solde 90.000,00.FC<\/span><strong[^>]*>Frais de fonctionnement<\/strong><span[^>]*>Officiel 45.000,00.FC<\/span> <span[^>]*>Réduction 0,00.FC<\/span> <span[^>]*>Encaissé 0,00.FC<\/span> <span[^>]*>Solde 45.000,00.FC<\/span>/s);
     // Tous les chiffres hors des blocs insécables : aucun. Le mot et son montant restent dans le même bloc ;
     // entre deux blocs, une seule espace (passage à la ligne permis), l'écart visible venant de la marge.
     expect(firstCell.replace(/<span class="support-amount"[^>]*>[^<]*<\/span>/g, "")).not.toMatch(/\d/);
