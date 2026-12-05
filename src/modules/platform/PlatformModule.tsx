@@ -1337,7 +1337,7 @@ export function PlatformModule({
       <EnvironmentBanner />
       <div className="min-w-0 pt-[68px]">
         <header className={`fixed inset-x-0 ${showStagingBanner ? "top-9 sm:top-10" : "top-0"} z-20 max-w-full border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur`}>
-          <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
+          <div className="flex w-full min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white font-bold text-ink">
               {platformLogoUrl ? <img src={platformLogoUrl} alt="" className="h-full w-full object-contain p-1" /> : "A"}
@@ -1358,7 +1358,7 @@ export function PlatformModule({
         <PushNotificationPrompt user={user} />
         {messagingOpen && <MessagingDrawerShell onClose={() => setMessagingOpen(false)}><PlatformMessages user={user} section="inbox" inbox={platformInbox} /></MessagingDrawerShell>}
 
-        <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
+        <main className="grid w-full min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
           <ErrorNotice error={platformLoadError} onRetry={platformRetry.retry} />
           <ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} />
           <ErrorNotice error={schoolActionError} onRetry={schoolActionRetry?.message === schoolActionError ? schoolActionRetry.run : undefined} />

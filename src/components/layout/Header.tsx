@@ -187,7 +187,7 @@ export function Header({
     <>
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
       {headerAd ? (
-        <div className="mx-auto flex max-w-7xl flex-col gap-1.5 px-4 pb-2 pt-1.5 sm:px-6 lg:px-8" data-testid="header-ad-mode">
+        <div className="flex flex-col gap-1.5 px-4 pb-2 pt-1.5 sm:px-6 lg:px-8" data-testid="header-ad-mode">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-ink text-[11px] font-bold text-white">
@@ -201,7 +201,7 @@ export function Header({
           <HeaderAdBanner ad={headerAd} />
         </div>
       ) : (
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="flex flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-ink font-bold text-white">
