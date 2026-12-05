@@ -6,7 +6,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { BellRing, BookOpen, CalendarDays, GraduationCap, LogOut, MessageSquare, NotebookPen, TrendingDown, UsersRound, Library } from "lucide-react";
 import { AppVersion } from "../../components/ui/AppVersion";
-import { AdminDrawer, DashboardCard, ErrorNotice } from "../../components/ui";
+import { AdminDrawer, DashboardCard, ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
@@ -40,7 +40,7 @@ function AdvisorResultsContent({ scope }: { scope: { uid: string; schoolId: stri
     <p className="text-sm text-slate-600">Résultats en lecture seule (dernière période complète de la classe) · {sectionsNote(value?.sections)}</p>
     <input className="input" placeholder="Rechercher un élève ou une classe" aria-label="Rechercher un résultat" value={search} onChange={(event) => setSearch(event.target.value)} />
     <ErrorNotice error={error} fallback="Résultats indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des résultats…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des résultats…" shape="rows" />}
     {value && shown.length === 0 && <p className={card}>Aucun résultat.</p>}
     {shown.slice(0, 300).map((row) => <article key={`${row.className}-${row.studentId}`} className={card}>
       <p className="font-semibold text-ink">{row.studentName} <span className="text-xs font-normal text-slate-500">· {row.className}</span></p>

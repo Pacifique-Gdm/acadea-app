@@ -1,7 +1,7 @@
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useMemo, useState } from "react";
 import { Ban, FileText, Fingerprint, Radio, RefreshCw } from "lucide-react";
-import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle } from "../../components/ui";
+import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssignedCard, hasEnrolledFingerprint, maskCardUid, resolveStudentBiometric } from "../../utils/biometrics";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { Student } from "../../types";
@@ -27,7 +27,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
         title={isFingerprintMode ? "Empreintes" : "Cartes"}
         subtitle={isFingerprintMode ? "Élèves disposant d’une empreinte enregistrée." : "Élèves disposant d’une carte RFID associée."}
       />
-      {loading && <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Chargement des données biométriques…</p>}
+      {loading && <LoadingSkeleton label="Chargement des données biométriques…" shape="rows" />}
       {error && <p className="rounded border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">Données temporairement indisponibles : {error}</p>}
       {!loading && !error && visibleStudents.length === 0 && (
         <FormPanel title={isFingerprintMode ? "Aucune empreinte enregistrée" : "Aucune carte associée"}>

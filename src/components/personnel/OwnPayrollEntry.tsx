@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Banknote } from "lucide-react";
-import { AdminDrawer } from "../ui";
+import { AdminDrawer, LoadingSkeleton } from "../ui";
 import { listOwnPayroll } from "../../services/personnelPayroll";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney } from "../../utils/currency";
@@ -49,7 +49,7 @@ export function OwnPayrollEntry({ user, school }: { user: AppUser; school: Schoo
             : <span className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Banknote className="h-5 w-5" /></span><span className="min-w-0"><span className="block break-words font-bold text-ink">Salaire/Prime</span><span className="mt-1 block break-words text-sm text-slate-500">Mes paiements</span></span></span>}
     </button>
     {open && <AdminDrawer title="Salaire/Prime" closeLabel="Fermer mes salaires et primes" onClose={() => setOpen(false)}>
-      {loading && <p role="status">Chargement des paiements…</p>}
+      {loading && <LoadingSkeleton label="Chargement des paiements…" shape="rows" />}
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
       {!loading && !error && payments.length === 0 && <p>Aucun salaire ou prime enregistré.</p>}
       <div className="grid gap-3">{payments.map((payment) => <article key={payment.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3 text-sm">

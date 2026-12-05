@@ -7,6 +7,7 @@ import type { ActivityHistoryItem, ActivityHistoryYearData } from "../../utils/a
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { localDateInputValue } from "../../utils/coordinationDates";
+import { LoadingSkeleton } from "../ui";
 
 export function ActivityHistoryContent({
   user,
@@ -102,11 +103,11 @@ export function ActivityHistoryContent({
 
   return (
     <div className="grid w-full min-w-0 max-w-full gap-4">
-      {loading && <p role="status" className="rounded bg-slate-50 p-5 text-center text-sm text-slate-600">Chargement de l’historique…</p>}
+      {loading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
       {!loading && error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Impossible de charger l’historique. Veuillez réessayer.</p>}
       {!loading && !error && <>
       <ErrorNotice error={pedagogicalErrorLoad} onRetry={pedagogicalErrorLoadRetry.retry} /><ErrorNotice error={pedagogicalError} />
-      {pedagogicalLoading && <p role="status" className="text-sm text-slate-500">Chargement des activités pédagogiques…</p>}
+      {pedagogicalLoading && <LoadingSkeleton label="Chargement des activités pédagogiques…" shape="rows" count={2} />}
       <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_160px]">
         <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />

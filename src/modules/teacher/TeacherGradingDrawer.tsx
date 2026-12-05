@@ -35,6 +35,7 @@ import type { TeacherPortalData } from "./teacherPortalData";
 import { exportTeacherGradesPdf } from "./teacherGradingPdf";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { LoadingSkeleton } from "../../components/ui";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -259,7 +260,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       <p>Des cotes modifiées ne sont pas enregistrées. Voulez-vous abandonner ces modifications ?</p>
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></div>
     </section>}
-    {loading && <p role="status" className="rounded bg-slate-50 p-4">Chargement…</p>}
+    {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
     <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} />
     <ErrorNotice error={rosterError} onRetry={retryRoster} />
     {success && <p role="status" className="rounded bg-green-50 p-3 text-green-800">{success}</p>}
@@ -278,7 +279,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     </div>}
   </AdminDrawer>}
     {showConsolidated && <AdminDrawer width="wide" title="Fiche consolidée" closeLabel="Revenir à Ma classe titulaire" onClose={() => setShowConsolidated(false)}>
-      {consolidatedLoading ? <p role="status">Chargement de la fiche consolidée…</p>
+      {consolidatedLoading ? <LoadingSkeleton label="Chargement de la fiche consolidée…" shape="rows" />
         : consolidatedError ? <ErrorNotice error={consolidatedError} />
           : consolidatedReport ? <ConsolidatedGradesView report={consolidatedReport} school={school} year={year} className={data?.classes.find((item) => item.id === titular?.classId)?.name ?? "Classe titulaire"} /> : <p>Aucune fiche disponible.</p>}
     </AdminDrawer>}

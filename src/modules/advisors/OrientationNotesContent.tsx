@@ -3,7 +3,7 @@
 // - Direction des études (élèves de ses sections) et administrateur : lecture seule.
 // Jamais visibles par les enseignants ni par les parents (le serveur refuse).
 import { useMemo, useState } from "react";
-import { ErrorNotice } from "../../components/ui";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { filterAdvisorStudents, saveOrientationNote, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote, type OrientationNoteInput } from "./advisorService";
@@ -75,7 +75,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
     {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{notice}</p>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</button>}
     <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des notes…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des notes…" shape="rows" />}
     {value && value.notes.length === 0 && <p className={card}>Aucune note de suivi.</p>}
     {value?.notes.map((note) => <article key={note.id} className={card}>
       <p className="font-semibold text-ink">{note.studentName} <span className="text-xs font-normal text-slate-500">· {note.className}</span> <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">confidentielle</span></p>

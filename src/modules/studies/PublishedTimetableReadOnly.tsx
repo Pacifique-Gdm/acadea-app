@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, Download } from "lucide-react";
-import { AdminDrawer } from "../../components/ui";
+import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { subscribeToActivePublishedTimetable } from "./publishedTimetableService";
 import type { PublishedTimetableSnapshot } from "./publishedTimetableService";
@@ -71,7 +71,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   return <section className="grid gap-4" aria-label="Horaire publié">
     <div><h2 className="text-xl font-bold text-ink">Horaire publié</h2><p className="text-sm text-slate-600">Consultation en lecture seule pour l’année scolaire {year.name}.</p></div>
     <ErrorNotice error={error} onRetry={errorRetry.retry} />
-    {loading ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Chargement de l’horaire publié…</p> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
+    {loading ? <LoadingSkeleton label="Chargement de l’horaire publié…" shape="rows" /> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm"><strong>Version {value.version}</strong> · publiée</div>
       <div className="min-w-0 border-b border-slate-200 p-2 sm:p-3" aria-label="Filtres de l’horaire publié">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-center gap-1 sm:gap-2">

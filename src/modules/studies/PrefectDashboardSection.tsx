@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CalendarX2, ClipboardList, NotebookPen, TrendingDown, UserCheck, UsersRound } from "lucide-react";
-import { DashboardCard, ErrorNotice } from "../../components/ui";
+import { DashboardCard, ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { DashboardCardButton } from "../advisors/DashboardCardButton";
 import { useAdvisorData, type ClassVisit, type OrientationNote } from "../advisors/advisorService";
@@ -37,7 +37,7 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, onOpenCla
   return <section aria-label="Pilotage de mes sections" className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
     <h2 className="text-base font-bold text-ink">Pilotage de mes sections</h2>
     <ErrorNotice error={error} fallback="Tableau de pilotage indisponible." onRetry={() => setRetry((value) => value + 1)} />
-    {!dashboard && loading && <p className="text-sm text-slate-500">Chargement du tableau de pilotage…</p>}
+    {!dashboard && loading && <LoadingSkeleton label="Chargement du tableau de pilotage…" shape="cards" count={6} />}
     {dashboard && <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-3">
       <DashboardCard title="Effectifs" value={dashboard.enrollment.students} icon={UsersRound}>
         <p className="text-xs text-slate-500">élèves · {dashboard.enrollment.classes} classe{dashboard.enrollment.classes > 1 ? "s" : ""}</p>

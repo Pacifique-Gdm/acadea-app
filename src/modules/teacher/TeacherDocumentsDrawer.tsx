@@ -9,6 +9,7 @@ import { useTeacherLearning } from "./useTeacherLearning";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { LoadingSkeleton } from "../../components/ui";
 
 export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { user: AppUser; school: School; year: SchoolYear; data: TeacherPortalData; onClose: () => void }) {
   const learning = useTeacherLearning(user, school.id, year.id, data.teacher?.id);
@@ -47,7 +48,7 @@ export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { 
     <p className="text-sm text-slate-600">Préparations et ressources</p>
     <ErrorNotice error={error} />
     <ErrorNotice error={action.error} />
-    {learning.loading && <p role="status">Chargement des documents…</p>}
+    {learning.loading && <LoadingSkeleton label="Chargement des documents…" shape="rows" />}
     <ErrorNotice error={learning.error} onRetry={learning.retry} />
     {!views.length ? <p className="rounded bg-slate-50 p-4">Aucun cours ne vous a encore été affecté.</p> : <div className="grid gap-3 rounded border border-slate-200 p-4">
       <select className="input" value={assignmentId} onChange={(event) => setAssignmentId(event.target.value)}>{views.map((item) => <option key={item.assignment.id} value={item.assignment.id}>{item.subject?.name ?? "Matière"} — {item.schoolClass?.name ?? "Classe"}</option>)}</select>

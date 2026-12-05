@@ -13,9 +13,40 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Acadéa</title>
+    <!-- Esthétique, point 2 : écran de chargement Acadéa, en CSS seulement. Il
+         s'affiche avant le code de l'application, puis React reprend les mêmes
+         classes (src/components/ui/AcadeaSplash.tsx). -->
+    <style>
+      .acadea-splash { --splash-bg: #f5f7fb; --splash-ink: #14213d; --splash-muted: #475569; --splash-blue: #1e3a8a; --splash-green: #16a34a; --splash-track: #e2e8f0; display: grid; place-items: center; align-content: center; gap: 14px; padding: 24px 16px; text-align: center; color: var(--splash-ink); background: var(--splash-bg); font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+      .acadea-splash--full { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; }
+      .acadea-splash__mark { position: relative; width: 84px; height: 84px; }
+      .acadea-splash__ring { position: absolute; border-radius: 50%; border: 4px solid var(--splash-track); box-sizing: border-box; will-change: transform; }
+      .acadea-splash__ring--outer { inset: 0; border-top-color: var(--splash-blue); border-right-color: var(--splash-blue); animation: acadea-spin 1.4s linear infinite; }
+      .acadea-splash__ring--inner { inset: 10px; border-bottom-color: var(--splash-green); border-left-color: var(--splash-green); animation: acadea-spin 1.1s linear infinite reverse; }
+      .acadea-splash__core { position: absolute; inset: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--splash-blue); color: #fff; font-size: 20px; font-weight: 800; line-height: 1; }
+      .acadea-splash__name { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: 0.18em; color: var(--splash-blue); }
+      .acadea-splash__name span { display: inline-block; opacity: 0; animation: acadea-letter 3.6s ease-out infinite; animation-delay: calc(var(--i) * 0.12s); }
+      .acadea-splash__name .acadea-splash__accent { color: var(--splash-green); }
+      .acadea-splash__slogan { margin: 0; font-size: 14px; font-weight: 600; color: var(--splash-muted); opacity: 0; animation: acadea-slogan 3.6s ease-out infinite; }
+      .acadea-splash__sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+      @keyframes acadea-spin { to { transform: rotate(360deg); } }
+      @keyframes acadea-letter { 0% { opacity: 0; transform: translateY(4px); } 8%, 82% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; transform: none; } }
+      @keyframes acadea-slogan { 0%, 28% { opacity: 0; } 42%, 82% { opacity: 1; } 94%, 100% { opacity: 0; } }
+      /* Fond sombre (mode sombre du point 5, ou réglage de l'appareil en mode automatique). */
+      html.dark .acadea-splash { --splash-bg: #0f172a; --splash-ink: #e2e8f0; --splash-muted: #cbd5e1; --splash-blue: #60a5fa; --splash-green: #4ade80; --splash-track: #334155; }
+      html.dark .acadea-splash__core { background: #1e3a8a; }
+      @media (prefers-color-scheme: dark) {
+        html:not(.light) .acadea-splash { --splash-bg: #0f172a; --splash-ink: #e2e8f0; --splash-muted: #cbd5e1; --splash-blue: #60a5fa; --splash-green: #4ade80; --splash-track: #334155; }
+        html:not(.light) .acadea-splash__core { background: #1e3a8a; }
+      }
+      /* Animations réduites demandées par l'appareil : tout reste fixe et lisible. */
+      @media (prefers-reduced-motion: reduce) {
+        .acadea-splash__ring, .acadea-splash__name span, .acadea-splash__slogan { animation: none; opacity: 1; transform: none; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="acadea-splash acadea-splash--full" role="status" aria-live="polite"><div class="acadea-splash__mark" aria-hidden="true"><span class="acadea-splash__ring acadea-splash__ring--outer"></span><span class="acadea-splash__ring acadea-splash__ring--inner"></span><span class="acadea-splash__core">A</span></div><p class="acadea-splash__name" aria-hidden="true"><span style="--i:0">A</span><span style="--i:1">C</span><span style="--i:2">A</span><span style="--i:3">D</span><span class="acadea-splash__accent" style="--i:4">É</span><span style="--i:5">A</span></p><p class="acadea-splash__slogan">La gestion scolaire dans ma poche</p><span class="acadea-splash__sr">Chargement d’Acadéa…</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

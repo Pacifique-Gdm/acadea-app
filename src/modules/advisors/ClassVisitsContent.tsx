@@ -2,7 +2,7 @@
 // - Conseiller pédagogique : crée et modifie SES fiches.
 // - Direction des études (fiches de ses sections) et administrateur : lecture seule.
 import { useState } from "react";
-import { ErrorNotice } from "../../components/ui";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { emptyVisitInput, saveClassVisit, useAdvisorData, type AdvisorOverview, type ClassVisit, type ClassVisitInput } from "./advisorService";
@@ -60,7 +60,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{notice}</p>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setEditing({ input: emptyVisitInput(localDateKey()) }); }}>Nouvelle fiche de visite</button>}
     <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des fiches…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}
     {value && value.visits.length === 0 && <p className={card}>Aucune fiche de visite.</p>}
     {value?.visits.map((visit) => <article key={visit.id} className={card}>
       <p className="font-semibold text-ink">{visit.className}{visit.subjectName ? ` · ${visit.subjectName}` : ""}{visit.teacherName ? ` · ${visit.teacherName}` : ""}</p>

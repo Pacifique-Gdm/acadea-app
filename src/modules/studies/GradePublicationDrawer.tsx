@@ -13,6 +13,7 @@ import type { StudyClass } from "./studyTypes";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { ModifiedBy } from "../../components/ui/ModifiedBy";
+import { LoadingSkeleton } from "../../components/ui";
 
 type Options = Awaited<ReturnType<typeof loadGradePublicationOptions>>;
 type Screen = "classes" | "report" | "options";
@@ -110,7 +111,7 @@ export function GradePublicationDrawer({ school, year, classes, onClose }: { sch
       </article>)}
       {classes.length === 0 && <p>Aucune classe opérationnelle disponible.</p>}
     </div>}
-    {screen === "report" && (loading ? <p role="status">Chargement…</p> : report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selectedClass?.name ?? "Classe"} /> : !error ? <p>Aucune fiche disponible.</p> : null)}
+    {screen === "report" && (loading ? <LoadingSkeleton label="Chargement…" shape="rows" /> : report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selectedClass?.name ?? "Classe"} /> : !error ? <p>Aucune fiche disponible.</p> : null)}
     {screen === "options" && <div className="grid gap-4">
       <p className="font-bold">{selectedClass?.name ?? "Classe"} · {year.name}</p>
       <label className="grid gap-1 text-sm font-semibold">Période<select className="input" value={slot} onChange={(event) => { setSlot(event.target.value as EditableGradingSlot); changeCriteria(); }}>{editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}</select></label>
