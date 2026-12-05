@@ -3,7 +3,7 @@ import { fromMoneyMinor, toMoneyMinor } from "./money";
 
 /** Graphique de l'Accueil « Entrées contre sorties » (modèle C choisi par Pacifique, 5/12/2026).
  * Reprend EXACTEMENT les lignes par jour du calcul existant (buildDashboardTransactionDayRows) :
- * aucune nouvelle source de montants. Tous les calculs se font en centimes entiers.
+ * aucune nouvelle source de montants. Tous les calculs se font en centimes, sans virgule.
  * Une seule monnaie par appel : une école qui a des FC et des $ a un bloc par monnaie, jamais additionnés. */
 export type CashFlowDayInput = { date: string; label?: string; payments: number; expenses: number };
 export type CashFlowDay = { date: string; label: string; inflow: number; outflow: number; balance: number };
