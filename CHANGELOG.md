@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.55.4] — 2026-12-05 — Correction
+- Montants : alignés à droite dans les tableaux, chiffres de même largeur, totaux en gras avec un trait au-dessus, jamais coupés ; messagerie : silhouettes ou « Aucun message », jamais les deux
+
 ## [1.55.3] — 2026-12-05 — Correction
 - Chargement : silhouettes grises avec reflet à la place de « Chargement… », et écran Acadéa (double anneau, ACADÉA lettre par lettre, slogan) au démarrage et pendant les grands chargements
 

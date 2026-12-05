@@ -235,6 +235,7 @@ export function Header({
             notifications={notificationHistory.items}
             realtimeMessages={realtimeMessages.messages}
             notificationPagination={notificationPagination}
+            loading={notificationHistory.isInitialLoading}
             roleLabels={roleLabels}
             focusedMessageId={focusedMessageId}
             onOpenAvailabilityRequests={onOpenAvailabilityRequests ? (requestId) => {
