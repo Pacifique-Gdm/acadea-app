@@ -91,7 +91,7 @@ export async function exportCoordinationDashboardPdf({
       ], { columns: 3 })),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés, hors recouvrement de l'année courante", arrearsCollections))] : []),
       ...stats.financialGroups.flatMap((group) => {
-        const title = multiCurrency ? `KPI financier · ${group.currency}` : "KPI financier";
+        const title = multiCurrency ? `Indicateurs financiers · ${group.currency}` : "Indicateurs financiers";
         return [
           dashboardPdfBlock(title, dashboardPdfKpi({
             title, recoveryRate: group.recoveryRate, currency: group.currency, official: group.official, reduction: group.reduction,
@@ -102,7 +102,7 @@ export async function exportCoordinationDashboardPdf({
           dashboardPdfBlock("", dashboardPdfFeeShareChart(group.feeShares, group.currency)),
         ];
       }),
-      ...(!stats.financialGroups.length ? [dashboardPdfBlock("KPI financier", "<p>Aucune donnée financière pour le périmètre sélectionné.</p>")] : []),
+      ...(!stats.financialGroups.length ? [dashboardPdfBlock("Indicateurs financiers", "<p>Aucune donnée financière pour le périmètre sélectionné.</p>")] : []),
       dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions, "École / libellé")),
       ...(showTransactionCharts
         ? stats.financialGroups.map((group) => dashboardPdfBlock("", `<div class="dp-chart"><h3>${escapePdfHtml(multiCurrency ? `Mouvement des transactions par jour · ${group.currency}` : "Mouvement des transactions par jour")}</h3>${dashboardPdfTransactionChart(chartGroups.find((chart) => chart.currency === group.currency)?.rows ?? [], group.currency, transactionPeriodLabel)}</div>`))
