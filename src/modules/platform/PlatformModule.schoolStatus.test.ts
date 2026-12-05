@@ -7,7 +7,7 @@ describe("confirmation du statut d'une école", () => {
     expect(source).toContain('!confirmationMatches(schoolStatusConfirmation, expectedConfirmation)');
     expect(source).toContain('confirmation: expectedConfirmation');
     expect(source).toContain('setSchoolStatusConfirmation("")');
-    expect(source).toContain('disabled={schoolStatusSaving || schoolStatusConfirmation !==');
+    expect(source).toContain('disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation,');
     expect(source).toContain('onClick={closeSchoolStatusChange}');
     expect(source).not.toContain('confirm(`Confirmer: ${label} ${school.name} ?`)');
   });

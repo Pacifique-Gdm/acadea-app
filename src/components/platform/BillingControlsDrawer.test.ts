@@ -16,7 +16,7 @@ describe("contrôle Super Administrateur des pièces jointes", () => {
     expect(source).toContain("SUSPENDRE LES PIÈCES JOINTES");
     expect(source).toContain("RÉACTIVER LES PIÈCES JOINTES");
     expect(source).toContain("Les pièces existantes seront conservées.");
-    expect(source).toContain("confirmation !== expectedConfirmation");
+    expect(source).toContain("!confirmationMatches(confirmation, expectedConfirmation)");
   });
 
   it("rend les boutons Créer et Enregistrer le logo pleine largeur", () => {
