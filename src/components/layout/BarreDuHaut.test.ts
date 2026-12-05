@@ -54,7 +54,12 @@ describe("barre du haut d'une seule pièce avec le logo officiel", () => {
 
   it("colonne intégrée : fond blanc, fine ligne à droite, sans ombre", () => {
     const nav = rule("  .mobile-bottom-navigation");
-    expect(nav).toContain("border-right-width: 1px;");
+    // Une seule barre : pas de ligne verticale dans la barre ; la ligne de la colonne commence sous la barre.
+    expect(nav).toContain("border-right-width: 0;");
+    const line = rule("  .mobile-bottom-navigation::after");
+    expect(line).toContain("top: var(--acadea-top-bar-height, 5rem);");
+    expect(line).toContain("width: 1px;");
+    expect(line).toContain("background-color: #e2e8f0;");
     expect(nav).toContain("background-color: #ffffff;");
     expect(nav).toContain("box-shadow: none;");
   });

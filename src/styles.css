@@ -213,15 +213,27 @@ textarea {
     overflow-x: hidden;
     overflow-y: auto;
     border-top-width: 0;
-    border-right-width: 1px;
+    /* Une seule barre en haut (décision de Pacifique, 5/12) : aucune ligne verticale dans la barre ; la fine ligne
+       de séparation de la colonne commence SOUS la barre (voir ::after). */
+    border-right-width: 0;
     padding: 1rem 0.75rem;
-    /* Colonne intégrée : même fond blanc que la barre du haut, fine ligne à droite, sans ombre. */
+    /* Colonne intégrée : même fond blanc que la barre du haut, sans ombre. */
     background-color: #ffffff;
     box-shadow: none;
     backdrop-filter: none;
   }
   /* Site d'essai : la bande « ENVIRONNEMENT DE TEST » reste visible au-dessus de la colonne. */
   body:has([data-environment-banner]) .mobile-bottom-navigation { top: 2.5rem; }
+  .mobile-bottom-navigation::after {
+    content: "";
+    position: absolute;
+    top: var(--acadea-top-bar-height, 5rem);
+    right: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: #e2e8f0;
+    pointer-events: none;
+  }
   /* Bloc du logo officiel : en haut de la colonne, de la hauteur de l'en-tête, même fond et même trait du bas :
      avec l'en-tête, il forme une seule barre sur toute la largeur ; les onglets commencent dessous. */
   .mobile-bottom-navigation__brand {
