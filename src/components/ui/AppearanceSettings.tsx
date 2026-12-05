@@ -2,7 +2,7 @@
 // Clair / Sombre / Automatique (par défaut, suit l'appareil). Le choix s'applique tout de suite et reste gardé
 // sur cet appareil. Drawer : pleine largeur de l'interface, croix = retour au Menu, rien à charger (affiché tout de suite).
 import { useState } from "react";
-import { Check, Monitor, Moon, SunMoon, Sun } from "lucide-react";
+import { Monitor, Moon, SunMoon, Sun } from "lucide-react";
 import { AdminDrawer } from "./AdminDrawer";
 import { appearanceChoices, setAppearance, useAppearance, type Appearance } from "../../utils/appearance";
 
@@ -35,14 +35,17 @@ export function AppearanceSettings() {
           {appearanceChoices.map(({ value, label }) => {
             const Icon = icons[value];
             const selected = appearance === value;
-            return <button key={value} type="button" role="radio" aria-checked={selected} data-appearance={value} onClick={() => setAppearance(value)}
-              className={`flex min-w-0 items-center gap-3 rounded border-2 p-4 text-left transition ${selected ? "border-blue-700 bg-blue-700 text-white" : "border-slate-200 bg-white text-ink hover:border-blue-300"}`}>
+            // Lot Accueil (5/12/2026) : ligne neutre, icône à gauche, petite phrase dessous, interrupteur tout à droite
+            // (bleu allumé, gris éteint). Toute la ligne se touche ; toucher le mode déjà allumé ne change rien.
+            return <button key={value} type="button" role="radio" aria-checked={selected} data-appearance={value}
+              onClick={() => { if (!selected) setAppearance(value); }}
+              className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left text-ink transition hover:border-blue-300">
               <Icon className="h-6 w-6 shrink-0" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-bold">{label}</span>
-                <span className={`block break-words text-sm ${selected ? "text-white" : "text-slate-500"}`}>{hints[value]}</span>
+                <span className="block break-words text-sm text-slate-500">{hints[value]}</span>
               </span>
-              {selected && <Check className="h-6 w-6 shrink-0" aria-label="Choisi" />}
+              <span className="appearance-switch" data-appearance-switch={selected ? "on" : "off"} aria-hidden="true"><span /></span>
             </button>;
           })}
         </div>

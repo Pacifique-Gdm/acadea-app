@@ -79,3 +79,38 @@ describe("PDF : un seul titre « Indicateurs financiers »", () => {
     expect(plain(html)).toContain("1 000,00 FC");
   });
 });
+
+describe("drawer « Apparence » : interrupteurs, et ligne avant-dernière du Menu", () => {
+  it("chaque mode : icône à gauche, petite phrase, interrupteur à droite ; un seul allumé, toucher l'allumé ne change rien", () => {
+    const source = read("../components/ui/AppearanceSettings.tsx");
+    expect(source).toContain('role="radiogroup"');
+    expect(source).toContain('role="radio" aria-checked={selected}');
+    expect(source).toContain("onClick={() => { if (!selected) setAppearance(value); }}");
+    expect(source).toContain('data-appearance-switch={selected ? "on" : "off"}');
+    expect(source).not.toContain("bg-blue-700 text-white");
+    const styles = read("../styles.css").split("\r\n").join("\n");
+    expect(styles).toContain('.appearance-switch[data-appearance-switch="on"] { background-color: #1d4ed8; }');
+    expect(styles).toContain("html.dark .appearance-switch:not(.acadea-pdf *) { background-color: #64748b; }");
+  });
+
+  it("« Apparence » juste avant « Déconnexion » dans le Menu de chaque rôle, plus ailleurs", () => {
+    const menus: Array<[string, RegExp]> = [
+      ["../modules/menu/MenuModule.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4">\s*<LogoutButton/],
+      ["../modules/platform/PlatformModule.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">/],
+      ["../modules/coordination/CoordinationMenu.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4"><LogoutButton/],
+      ["../modules/discipline/DisciplinePortal.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4">\s*<button onClick={onLogout}/],
+      ["../modules/parent/ParentPortal.tsx", /<AppearanceSettings \/>\s*<button onClick={onLogout}/],
+      ["../modules/secretary/SecretaryMenuModule.tsx", /<AppearanceSettings \/>\s*<button onClick={onLogout}/],
+      ["../modules/advisors/OrientationAdvisorPortal.tsx", /<AppearanceSettings \/>\s*<button type="button" onClick={onLogout}/],
+      ["../modules/advisors/PedagogicalAdvisorPortal.tsx", /<AppearanceSettings \/>\s*<button type="button" onClick={onLogout}/],
+      ["../modules/studies/StudyDirectorPortal.tsx", /<AppearanceSettings \/><button type="button" onClick={onLogout}/],
+      ["../modules/teacher/TeacherPortal.tsx", /<AppearanceSettings \/><LogoutButton onClick={onLogout} \/>/],
+    ];
+    for (const [path, pattern] of menus) {
+      const source = read(path);
+      expect(source, path).toMatch(pattern);
+      expect(source.match(/<AppearanceSettings \/>/g), path).toHaveLength(1);
+    }
+    expect(read("../components/notifications/PushNotificationPrompt.tsx")).not.toContain("<AppearanceSettings");
+  });
+});
