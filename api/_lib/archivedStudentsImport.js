@@ -14,10 +14,12 @@ import {
   studentForPersistence,
   studentImportKey,
 } from "../../src/utils/studentYearTransition.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 export const ARCHIVED_IMPORT_CHUNK_SIZE = 80;
-export const TERMINAL_REENROLLMENT_CONFIRMATION = "REINSCRIRE CET ELEVE";
-export const TERMINAL_COMPLETION_CONFIRMATION = "CONFIRMER LA FIN DE SCOLARITE";
+export const ARCHIVED_IMPORT_CONFIRMATION = "IMPORTER LES ÉLÈVES";
+export const TERMINAL_REENROLLMENT_CONFIRMATION = "RÉINSCRIRE CET ÉLÈVE";
+export const TERMINAL_COMPLETION_CONFIRMATION = "CONFIRMER LA FIN DE SCOLARITÉ";
 
 const ANNUAL_COLLECTIONS = [
   "classes", "students", "studentMedicalRecords", "feeTypes", "teachers", "subjects", "rooms", "schedulePeriods",
@@ -529,7 +531,7 @@ export async function importArchivedStudents({ db, caller, body }) {
   const perform = body.mode === "import";
   if (![schoolId, schoolYearId, sourceYearId].every(identifier) || schoolYearId === sourceYearId) fail(400, "invalid-argument", "École et années source/cible distinctes requises.");
   if (caller.role !== "secretary" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Import réservé au Secrétaire de cette école.");
-  if (perform && body.confirmation !== "IMPORTER LES ELEVES") fail(400, "invalid-argument", "Veuillez saisir exactement IMPORTER LES ELEVES.");
+  if (perform && !confirmationMatches(body.confirmation, ARCHIVED_IMPORT_CONFIRMATION)) fail(400, "invalid-argument", `Veuillez saisir exactement ${ARCHIVED_IMPORT_CONFIRMATION}.`);
   const jobId = digest(`${schoolId}/${schoolYearId}`), jobRef = db.doc(`archivedStudentImports/${jobId}`), yearRef = db.doc(`schoolYears/${schoolYearId}`);
 
   return db.runTransaction(async (transaction) => {
@@ -667,7 +669,7 @@ export async function reenrollTerminalStudent({ db, caller, body }) {
   if (![schoolId, sourceStudentId].every(identifier)) fail(400, "invalid-argument", "École et élève source requis.");
   if ((!adminRole(caller.role) && caller.role !== "secretary") || caller.schoolId !== schoolId) fail(403, "permission-denied", "Réinscription réservée à l’Administrateur ou au Secrétaire de cette école.");
   const expectedConfirmation = mode === "complete" ? TERMINAL_COMPLETION_CONFIRMATION : TERMINAL_REENROLLMENT_CONFIRMATION;
-  if (perform && (body.confirmation !== expectedConfirmation || body.examResultConfirmed !== true)) fail(400, "invalid-argument", "La décision officielle doit être confirmée explicitement.");
+  if (perform && (!confirmationMatches(body.confirmation, expectedConfirmation) || body.examResultConfirmed !== true)) fail(400, "invalid-argument", "La décision officielle doit être confirmée explicitement.");
   return db.runTransaction(async (transaction) => {
     const userRef = db.doc(`users/${caller.uid}`), schoolRef = db.doc(`schools/${schoolId}`), sourceRef = db.doc(`students/${sourceStudentId}`);
     const [userSnap, schoolSnap, sourceSnap] = await Promise.all([transaction.get(userRef), transaction.get(schoolRef), transaction.get(sourceRef)]);

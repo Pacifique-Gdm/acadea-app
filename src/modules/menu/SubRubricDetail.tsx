@@ -5,6 +5,7 @@ import { allocationRequest } from "../../services/feeAllocation";
 import { userFacingError } from "../../utils/userFacingError";
 import { unbreakableMoney, type AllocationRow, type AllocationSubLine } from "../../utils/feeAllocationView";
 import { BUTTON_ROW } from "./FeeAllocationSharing";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** « Répartir le Reste » (décision de l'utilisateur du 28/11/2026) : phrase à taper exactement (même texte que le serveur). */
 export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";
@@ -37,7 +38,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
     catch (cause) { setError(userFacingError(cause, "Aperçu de la répartition indisponible.")); } finally { setBusy(false); }
   }
   async function confirm() {
-    if (busy || typed !== SUB_REST_PHRASE) return;
+    if (busy || !confirmationMatches(typed, SUB_REST_PHRASE)) return;
     setBusy(true); setError("");
     try { await allocationRequest("redistribute-sub-rest", { schoolId, rubricId: row.rubricId, confirmation: typed, requestId }); setPreview(null); onDone(); }
     catch (cause) { setError(userFacingError(cause, "Reste non réparti.")); } finally { setBusy(false); }
@@ -48,7 +49,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
     ["Prévu de l'année", money(sub.plannedMinor)], ["Encaissé selon le filtre", money(sub.receivedMinor)], ["Ouverture", money(sub.openingMinor)],
     ["Encaissé (cumul)", money(sub.cumulativeReceivedMinor)], ["Dépensé (cumul)", money(sub.cumulativeSpentMinor)], ["Disponible", money(sub.availableMinor)],
   ];
-  const exact = typed === SUB_REST_PHRASE;
+  const exact = confirmationMatches(typed, SUB_REST_PHRASE);
   // Modèle ECP, version 3 : détail d'une ligne « ↳↳ » (sous-sous-rubrique), présenté de la même façon.
   const parent = sub.level === 3 ? row.subLines?.find((line) => line.id === sub.parentId) : undefined;
   return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-justify" data-justified data-sub-rubric-detail>

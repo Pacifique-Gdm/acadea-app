@@ -2,6 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
 import { canonicalClassNameFromRecordId, operationalBaseClassId, operationalClassOptionKey } from "../../src/utils/studentYearTransition.js";
 import { withTeacherPhotoUrls } from "./studentPhotoAccess.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 const EDITABLE_SLOTS = new Set([
   "period_1", "period_2", "semester_1_exam",
@@ -436,7 +437,7 @@ export async function executeTeacherGrading({ db, caller, body, signPhoto }) {
     const previous = await ref.get();
     const legacy = requestedSlot && !previous.exists ? await db.doc(`courseGradingConfigs/${legacyConfigId}`).get() : null;
     const confirmation = previous.exists || legacy?.exists ? "MODIFIER LA CÔTE MAXIMALE" : "ENREGISTRER LA CÔTE MAXIMALE";
-    if (body.confirmation !== confirmation) throw new GradingApiError(400, "invalid-argument", "La confirmation de la cote maximale est incorrecte.");
+    if (!confirmationMatches(body.confirmation, confirmation)) throw new GradingApiError(400, "invalid-argument", "La confirmation de la cote maximale est incorrecte.");
     if (previous.exists && Number(previous.data().maxScore) === maxScore) return { ok: true, id: configId };
     const courseLabel = await courseActivityLabel(db, schoolId, schoolYearId, classId, subjectId);
     const now = FieldValue.serverTimestamp();

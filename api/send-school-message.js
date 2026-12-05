@@ -57,8 +57,8 @@ function stableId(prefix, ...values) {
 export async function resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId) {
   const requestedRoles = [...new Set(recipientRoles.map(normalizedRole))];
   const allowed = allowedRecipientRoles(caller.role);
-  if (!requestedRoles.length || requestedRoles.some((role) => !allowed.has(role))) throw httpError(400, "invalid-recipient", "Destinataire non autorise.");
-  if (!recipientIds.length || recipientIds.length > 50) throw httpError(400, "invalid-recipient", "Selection de destinataires invalide.");
+  if (!requestedRoles.length || requestedRoles.some((role) => !allowed.has(role))) throw httpError(400, "invalid-recipient", "Destinataire non autorisé.");
+  if (!recipientIds.length || recipientIds.length > 50) throw httpError(400, "invalid-recipient", "Sélection de destinataires invalide.");
   const snapshots = await db.getAll(...recipientIds.map((id) => db.doc(`users/${id}`)));
   const recipients = snapshots.map((snapshot) => snapshot.exists ? { id: snapshot.id, ...snapshot.data() } : null);
   if (recipients.some((recipient) => !recipient)) throw httpError(400, "invalid-recipient", "Un destinataire est introuvable.");
@@ -67,23 +67,23 @@ export async function resolveRecipients(db, caller, recipientRoles, recipientIds
     const isSameSchool = recipient.schoolId === caller.schoolId;
     const isRelatedCoordinator = !isSameSchool && await isRelatedCoordinationRecipient(db, caller, recipient);
     if ((!isSameSchool && !isRelatedCoordinator) || !requestedRoles.includes(role) || recipient.active === false || recipient.status === "inactive") {
-      throw httpError(403, "invalid-recipient", "Un destinataire n'appartient pas a cet etablissement ou n'est pas autorise.");
+      throw httpError(403, "invalid-recipient", "Un destinataire n'appartient pas à cet établissement ou n'est pas autorisé.");
     }
     if (role === "parent") {
       if (!recipient.parentId) throw httpError(403, "invalid-recipient", "Profil parent incomplet.");
       const parentSnapshot = await db.doc(`parents/${recipient.parentId}`).get();
       const parent = parentSnapshot.exists ? parentSnapshot.data() : undefined;
-      if (!parent || parent.schoolId !== caller.schoolId || !Array.isArray(parent.studentIds) || parent.studentIds.length === 0) throw httpError(403, "invalid-recipient", "Parent non rattache a cet etablissement.");
+      if (!parent || parent.schoolId !== caller.schoolId || !Array.isArray(parent.studentIds) || parent.studentIds.length === 0) throw httpError(403, "invalid-recipient", "Parent non rattaché à cet établissement.");
       const studentSnapshots = await db.getAll(...parent.studentIds.map((id) => db.doc(`students/${id}`)));
       const activeYearStudents = studentSnapshots.filter((snapshot) => snapshot.exists && snapshot.data().schoolId === caller.schoolId && snapshot.data().schoolYearId === schoolYearId);
       if (!activeYearStudents.length) {
-        throw httpError(403, "invalid-recipient", "Parent sans eleve rattache a l'annee scolaire active.");
+        throw httpError(403, "invalid-recipient", "Parent sans élève rattaché à l'année scolaire active.");
       }
       // Règle unique des sections : un compte qui couvre toute l'école n'est pas limité.
       const callerSections = new Set(await authoritySectionsFor(db, caller.profile ?? {}, caller.schoolId));
       if (["discipline_director", "study_director"].includes(normalizedRole(caller.role)) && callerSections.size > 0
         && !activeYearStudents.some((snapshot) => callerSections.has(comparableSection(snapshot.data().section)))) {
-        throw httpError(403, "invalid-recipient", "Parent hors du perimetre de sections autorise.");
+        throw httpError(403, "invalid-recipient", "Parent hors du périmètre de sections autorisé.");
       }
     }
   }
@@ -99,23 +99,23 @@ function fileExtension(path) {
 }
 
 export async function verifyAndMoveAttachments(bucket, caller, schoolYearId, draftId, attachments, conversationId, messageId) {
-  if (!Array.isArray(attachments) || attachments.length > MAX_ATTACHMENTS) throw httpError(400, "invalid-attachments", "Pieces jointes invalides.");
+  if (!Array.isArray(attachments) || attachments.length > MAX_ATTACHMENTS) throw httpError(400, "invalid-attachments", "Pièces jointes invalides.");
   const prefix = `message-uploads/${caller.schoolId}/${caller.uid}/${draftId}/`;
   const verified = [];
   let total = 0;
   for (const item of attachments) {
     const path = text(item?.path, 500);
-    if (!path.startsWith(prefix) || path.slice(prefix.length).includes("/")) throw httpError(400, "invalid-attachments", "Chemin de piece jointe invalide.");
+    if (!path.startsWith(prefix) || path.slice(prefix.length).includes("/")) throw httpError(400, "invalid-attachments", "Chemin de pièce jointe invalide.");
     const extension = fileExtension(path);
     const [metadata] = await bucket.file(path).getMetadata();
     const size = Number(metadata.size ?? 0);
     const mime = metadata.contentType ?? "";
     const custom = metadata.metadata ?? {};
     if (!FILE_POLICY.has(extension) || FILE_POLICY.get(extension) !== mime || size <= 0 || custom.schoolId !== caller.schoolId || custom.schoolYearId !== schoolYearId || custom.senderId !== caller.uid || custom.draftId !== draftId) {
-      throw httpError(400, "invalid-attachments", "Une piece jointe ne respecte pas la politique de securite.");
+      throw httpError(400, "invalid-attachments", "Une pièce jointe ne respecte pas la politique de sécurité.");
     }
     total += size;
-    if (total > MAX_TOTAL_BYTES) throw httpError(400, "attachments-too-large", "La taille totale des pieces jointes ne doit pas depasser 10 Mo.");
+    if (total > MAX_TOTAL_BYTES) throw httpError(400, "attachments-too-large", "La taille totale des pièces jointes ne doit pas dépasser 10 Mo.");
     verified.push({ sourcePath: path, name: safeOriginalName(custom.originalName), type: mime, size, extension });
   }
   const moved = [];
@@ -153,7 +153,7 @@ export function createSchoolMessageDocument({ messageId, caller, schoolYearId, r
 }
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") return sendJson(res, 405, { error: "method-not-allowed", message: "Methode non autorisee." });
+  if (req.method !== "POST") return sendJson(res, 405, { error: "method-not-allowed", message: "Méthode non autorisée." });
   let temporaryPaths = [];
   let finalPaths = [];
   try {
@@ -180,11 +180,11 @@ export default async function handler(req, res) {
     const draftId = text(body.draftId, 120);
     const recipientRoles = Array.isArray(body.recipientRoles) ? body.recipientRoles.map((item) => text(item, 40)) : [];
     const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.map((item) => text(item, 128)).filter(Boolean))] : [];
-    if (!schoolYearId || !subject || !messageBody || !draftId) throw httpError(400, "invalid-argument", "Annee, objet, message et brouillon sont requis.");
+    if (!schoolYearId || !subject || !messageBody || !draftId) throw httpError(400, "invalid-argument", "Année, objet, message et brouillon sont requis.");
     await requireActiveSchoolYear(db, caller.schoolId, schoolYearId);
     const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId);
     const idempotencyKey = text(req.headers["x-idempotency-key"], 128);
-    if (!idempotencyKey) throw httpError(400, "invalid-argument", "Cle d'idempotence requise.");
+    if (!idempotencyKey) throw httpError(400, "invalid-argument", "Clé d'idempotence requise.");
     await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.schoolId, action: "school.message.send", idempotencyKey, ...API_RATE_LIMITS.SCHOOL_MESSAGE });
     const createdAt = new Date().toISOString();
     const messageId = stableId("msg", caller.uid, idempotencyKey);
@@ -225,6 +225,6 @@ export default async function handler(req, res) {
     const statusCode = Number(error?.statusCode) || 500;
     const code = typeof error?.code === "string" ? error.code : "server-error";
     if (statusCode >= 500) console.error("[Acadea messaging] Envoi serveur impossible.", { code, errorName: error?.name });
-    sendJson(res, statusCode, { error: code, message: statusCode >= 500 ? "Message non envoye. Veuillez reessayer." : error.message });
+    sendJson(res, statusCode, { error: code, message: statusCode >= 500 ? "Message non envoyé. Veuillez réessayer." : error.message });
   }
 }

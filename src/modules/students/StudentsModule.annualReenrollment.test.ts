@@ -55,8 +55,8 @@ describe("décisions annuelles terminales dans les archives", () => {
     expect(source).toContain("<GraduationCap");
     expect(source).toContain("<RefreshCw");
     expect(source).toContain("terminalExamConfirmed");
-    expect(source).toContain('"CONFIRMER LA FIN DE SCOLARITE"');
-    expect(source).toContain('"REINSCRIRE CET ELEVE"');
+    expect(source).toContain('"CONFIRMER LA FIN DE SCOLARITÉ"');
+    expect(source).toContain('"RÉINSCRIRE CET ÉLÈVE"');
   });
   it("réutilise la réinscription serveur et ajoute la décision de fin de scolarité", () => {
     expect(provisioning).toContain('action: "reenroll-terminal-student"');

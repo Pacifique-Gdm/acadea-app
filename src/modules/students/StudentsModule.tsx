@@ -20,6 +20,7 @@ import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentS
 import { studentOptionFilterChoices } from "./studentOptionFilterChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -164,8 +165,8 @@ export function StudentsModule({
   }
 
   async function decideTerminal() {
-    const expected = terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITE" : "REINSCRIRE CET ELEVE";
-    if (!terminalStudent || !canDecide(terminalStudent) || terminalConfirmation !== expected || !terminalExamConfirmed || terminalBusy) return;
+    const expected = terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE";
+    if (!terminalStudent || !canDecide(terminalStudent) || !confirmationMatches(terminalConfirmation, expected) || !terminalExamConfirmed || terminalBusy) return;
     setTerminalBusy(true); setTerminalError(""); setTerminalFeedback("");
     try {
       const result = terminalAction === "complete"
@@ -584,11 +585,11 @@ export function StudentsModule({
             <ErrorNotice error={terminalError} onRetry={() => void decideTerminal()} />
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={terminalExamConfirmed} disabled={terminalBusy} onChange={(event) => setTerminalExamConfirmed(event.target.checked)} /><span>Je confirme avoir vérifié {terminalAction === "complete" ? "la réussite" : "l’échec"} de cet élève à l’Examen d’État.</span></label>
             <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
-              <input className="input" value={terminalConfirmation} disabled={terminalBusy} placeholder={terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITE" : "REINSCRIRE CET ELEVE"} onChange={(event) => setTerminalConfirmation(event.target.value)} />
+              <input className="input" value={terminalConfirmation} disabled={terminalBusy} placeholder={terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"} onChange={(event) => setTerminalConfirmation(event.target.value)} />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={terminalBusy} onClick={() => setTerminalStudent(undefined)}>Annuler</button>
-              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || terminalConfirmation !== (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITE" : "REINSCRIRE CET ELEVE")} onClick={() => void decideTerminal()}>{terminalBusy ? "Enregistrement…" : terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</button>
+              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}>{terminalBusy ? "Enregistrement…" : terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</button>
             </div>
           </div>
         </AdminDrawer>

@@ -3,7 +3,7 @@ import { createLoadCache } from "../utils/loadCache";
 import { getCurrentFirebaseIdToken } from "./auth";
 import type { CoordinationYearGovernance } from "../types";
 
-export const YEAR_CONFIRMATIONS = { close: "CLOTURER LES ANNEES SCOLAIRES", reactivate: "REACTIVER LES ANNEES SCOLAIRES" } as const;
+export const YEAR_CONFIRMATIONS = { close: "CLÔTURER LES ANNÉES SCOLAIRES", reactivate: "RÉACTIVER LES ANNÉES SCOLAIRES" } as const;
 
 export type CoordinationSchoolYearRow = { schoolId: string; schoolName: string; activeYear: { id: string; name: string; startsAt?: string; endsAt?: string } | null; readinessError?: string | null };
 export type CoordinationSchoolYearResult = { schoolId: string; status: "closed" | "reactivated" | "opened"; reason?: string; schoolYearId?: string };

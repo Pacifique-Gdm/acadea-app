@@ -51,6 +51,7 @@ import type { AppData, AppUser, AuditLog, BiometricTerminal, BiometricTerminalSt
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -488,7 +489,7 @@ export function PlatformModule({
     if (!school || schoolStatusSavingRef.current) return;
     const action = school.status === "active" ? "suspend" : "reactivate";
     const expectedConfirmation = action === "suspend" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE";
-    if (schoolStatusConfirmation !== expectedConfirmation) return;
+    if (!confirmationMatches(schoolStatusConfirmation, expectedConfirmation)) return;
 
     schoolStatusSavingRef.current = true;
     setSchoolStatusSaving(true);
@@ -732,9 +733,9 @@ export function PlatformModule({
     if (!schoolDeleteTarget || schoolDeleteLoading) return;
     const school = schoolDeleteTarget;
     const normalizedConfirmation = schoolDeleteConfirmation.trim();
-    if (normalizedConfirmation !== "SUPPRIMER ECOLE") {
+    if (!confirmationMatches(normalizedConfirmation, "SUPPRIMER ÉCOLE")) {
       setSchoolActionSuccess("");
-      setSchoolActionError("Confirmation de suppression invalide. Tapez exactement SUPPRIMER ECOLE.");
+      setSchoolActionError("Confirmation de suppression invalide. Tapez exactement SUPPRIMER ÉCOLE.");
       return;
     }
 
@@ -2025,7 +2026,7 @@ export function PlatformModule({
             <ErrorNotice error={schoolActionError} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
-              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || schoolStatusConfirmation !== (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE")}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
+              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
             </div>
           </div>
         </AdminDrawer>
@@ -2034,7 +2035,7 @@ export function PlatformModule({
       {schoolDeleteTarget && (
         <AdminDrawer title="Supprimer l'école" onClose={closeDeleteSchoolDialog} closeLabel="Annuler la suppression de l'école">
           <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
-            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ECOLE
+            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ÉCOLE
           </p>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
@@ -2045,13 +2046,13 @@ export function PlatformModule({
                 setSchoolActionError("");
               }}
               className="input"
-              placeholder="SUPPRIMER ECOLE"
+              placeholder="SUPPRIMER ÉCOLE"
               disabled={schoolDeleteLoading}
             />
           </label>
-          {schoolDeleteConfirmation && schoolDeleteConfirmation.trim() !== "SUPPRIMER ECOLE" && (
+          {schoolDeleteConfirmation && !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE") && (
             <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-700">
-              Confirmation incorrecte. Saisissez exactement : SUPPRIMER ECOLE
+              Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
             </p>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2060,7 +2061,7 @@ export function PlatformModule({
             </button>
             <button
               onClick={() => void deleteSchool()}
-              disabled={schoolDeleteLoading || schoolDeleteConfirmation.trim() !== "SUPPRIMER ECOLE"}
+              disabled={schoolDeleteLoading || !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE")}
               className="inline-flex min-w-0 items-center justify-center rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               type="button"
             >

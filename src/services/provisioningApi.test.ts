@@ -301,7 +301,7 @@ describe("API de provisionnement Acadéa", () => {
     await expect(linkParentToStudent({
       db: mocks.db,
       caller: { uid: "actor-1", role: "secretary", schoolId: "school-1" },
-      body: { schoolId: "school-1", schoolYearId: "year-1", studentId: "student-1", parentId: "parent-1", confirmation: "LIER A CE PARENT" },
+      body: { schoolId: "school-1", schoolYearId: "year-1", studentId: "student-1", parentId: "parent-1", confirmation: "LIER AU PARENT" },
     })).rejects.toMatchObject({ code: "invalid-confirmation", statusCode: 400 });
     expect(mocks.db.runTransaction).not.toHaveBeenCalled();
   });
