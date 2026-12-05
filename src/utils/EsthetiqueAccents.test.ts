@@ -24,6 +24,11 @@ describe("Phrases de confirmation : avec ou sans accents", () => {
     expect(confirmationMatches("", "")).toBe(false);
   });
 
+  it("le code de la fonction n'a que des caractères simples (il marche même lu sans encodage)", () => {
+    const code = read("../../api/_lib/confirmationPhrase.js").split("\n").filter((line) => !/^\s*(\/\/|\/\*\*|\*)/.test(line)).join("\n");
+    expect([...code].every((char) => char.charCodeAt(0) < 128)).toBe(true);
+  });
+
   it("côté serveur : accepte avec et sans accents, refuse une phrase fausse", () => {
     expect(validateLoginImageRequest({ mode: "reset", confirmation: LOGIN_IMAGE_RESET_CONFIRMATION })).toEqual({ imageDataUrl: "" });
     expect(validateLoginImageRequest({ mode: "reset", confirmation: "REVENIR A L'IMAGE D'ORIGINE" })).toEqual({ imageDataUrl: "" });
