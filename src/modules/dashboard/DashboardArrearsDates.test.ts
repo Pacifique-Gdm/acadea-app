@@ -24,10 +24,10 @@ describe("Dashboard — encaissements historiques à l'ouverture", () => {
     const html = renderToStaticMarkup(createElement(Dashboard, {
       school, year, data: { ...model, payments: [historicalPayment], parents: [], users: [] },
     }));
-    expect(html).toContain("Synthèse financière et PDF indisponibles");
+    expect(html).toContain("Les chiffres ne peuvent pas s'afficher");
     expect(html).toContain("disabled=\"\"");
     expect(html).not.toContain("+$500,00");
-    expect(html).toContain(currency === "CDF" ? "500,00 FC" : "Devise historique inconnue");
+    expect(html).toContain(currency === "CDF" ? "500,00 FC" : "Monnaie inconnue");
   });
   it.each(["school_admin", "cashier", "coordination_admin", "sub_coordination_admin"] as const)("%s respecte aujourd'hui même avant le premier changement de date", (role) => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-03T12:00:00"));

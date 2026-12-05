@@ -20,7 +20,7 @@ describe("devises enregistrées des opérations", () => {
   it("signale une opération sans devise sans la classer arbitrairement", () => {
     const totals = totalsByRecordedCurrency([{ amount: 100 }]);
     expect(totals).toEqual({ CDF: 0, USD: 0, unknownCount: 1 });
-    expect(formatRecordedOperation({ amount: 100 })).toBe("Devise historique inconnue");
+    expect(formatRecordedOperation({ amount: 100 })).toBe("Monnaie inconnue");
   });
 
   it("débloque la synthèse seulement après résolution probante de la dépense liée", () => {
