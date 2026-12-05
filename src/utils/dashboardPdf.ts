@@ -239,8 +239,8 @@ export async function exportDashboardReportPdf({
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
       ], { columns: 3 })),
-      dashboardPdfBlock("KPI financier", dashboardPdfKpi({
-        title: "KPI financier", recoveryRate, currency: yearCurrency, official, reduction, expected,
+      dashboardPdfBlock("Indicateurs financiers", dashboardPdfKpi({
+        title: "Indicateurs financiers", recoveryRate, currency: yearCurrency, official, reduction, expected,
         paid: totalPayments, expenses: totalExpenses, remaining, formerPaid, overpaid,
       })),
       dashboardPdfBlock("", dashboardPdfFeeTable(feeProgressRows, yearCurrency)),
