@@ -81,7 +81,7 @@ describe("Drawer Personnels", () => {
   it("exige les phrases exactes pour archiver et désarchiver", () => {
     expect(source).toContain('"ARCHIVER PERSONNEL"');
     expect(source).toContain('"DÉSARCHIVER PERSONNEL"');
-    expect(source).toContain('if (statusConfirmation !== expectedConfirmation) return');
+    expect(source).toContain('if (!confirmationMatches(statusConfirmation, expectedConfirmation)) return');
     expect(source).toContain('disabled={busy || statusConfirmation !== expectedConfirmation}');
     expect(source).toContain('setStatusConfirmation("")');
     expect(source).not.toContain('statusConfirmation.trim()');

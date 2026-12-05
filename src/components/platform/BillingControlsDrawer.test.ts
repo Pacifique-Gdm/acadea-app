@@ -13,8 +13,8 @@ describe("contrôle Super Administrateur des pièces jointes", () => {
   });
 
   it("conserve une confirmation explicite pour les deux actions", () => {
-    expect(source).toContain("SUSPENDRE LES PIECES JOINTES");
-    expect(source).toContain("REACTIVER LES PIECES JOINTES");
+    expect(source).toContain("SUSPENDRE LES PIÈCES JOINTES");
+    expect(source).toContain("RÉACTIVER LES PIÈCES JOINTES");
     expect(source).toContain("Les pièces existantes seront conservées.");
     expect(source).toContain("confirmation !== expectedConfirmation");
   });

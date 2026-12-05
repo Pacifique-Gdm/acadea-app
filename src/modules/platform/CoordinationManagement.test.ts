@@ -13,8 +13,8 @@ describe("gestion Super Administrateur des Coordinations", () => {
     expect(source).toContain("addCoordinationSchool");
     expect(source).toContain("removeCoordinationSchool");
     expect(source).toContain("Retirée le");
-    expect(source).toContain("AJOUTER CETTE ECOLE");
-    expect(source).toContain("RETIRER CETTE ECOLE");
+    expect(source).toContain("AJOUTER CETTE ÉCOLE");
+    expect(source).toContain("RETIRER CETTE ÉCOLE");
     expect(source).toContain("confirmation !==");
     expect(source).toContain('>Retirer</button>');
     expect(source).toContain('aria-label={`Retirer ${schoolName(relation.schoolId)} de la coordination`}');
