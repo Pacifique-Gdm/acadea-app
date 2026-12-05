@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FieldValue } from "firebase-admin/firestore";
 
 const mocks = vi.hoisted(() => ({
   verifyIdToken: vi.fn(),
