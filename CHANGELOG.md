@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.55.5] — 2026-12-05 — Correction
+- Onglets de la colonne plus grands (texte 16 px, icônes 24 px, onglets de 52 px, 8 px entre deux) ; « KPI financier » devient « Indicateurs financiers » partout (écran et PDF)
+
 ## [1.55.4] — 2026-12-05 — Correction
 - Montants : alignés à droite dans les tableaux, chiffres de même largeur, totaux en gras avec un trait au-dessus, jamais coupés ; messagerie : silhouettes ou « Aucun message », jamais les deux
 
