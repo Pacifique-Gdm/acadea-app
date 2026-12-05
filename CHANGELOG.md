@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.55.1] — 2026-12-05 — Correction
+- Onglets à gauche : barre du haut pleine largeur avec le logo officiel, onglets plus grands, colonne intégrée
+
 ## [1.55.0] — 2026-12-04 — Fonctionnalité
 - Onglets à gauche, espace vide du bas retiré sur ordinateur, pourcentages à la française
 
