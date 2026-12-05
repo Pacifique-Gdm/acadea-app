@@ -10,8 +10,8 @@ import { dashboardPdfKpi } from "./dashboardPdf";
 import { appearanceQuestion } from "../components/ui/AppearanceSettings";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const nbsp = " ";
-const plain = (value: string) => value.replace(/[  ]/g, " ");
+const nbsp = "\u00a0";
+const plain = (value: string) => value.replace(/[\u00a0\u202f]/g, " ");
 
 describe("monnaie de l'école, signe après le nombre", () => {
   it("dollar et franc congolais, espace insécable avant le signe", () => {

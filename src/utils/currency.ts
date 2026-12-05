@@ -24,7 +24,7 @@ export function schoolCurrencySymbol(school: Pick<School, "currency">) {
  * insécable : « 98 400,00 $ », « 1 250 000,00 FC ». Fonction commune : écran, PDF et exports. */
 export function formatCurrencyMoney(value: number, currency: SchoolCurrency) {
   const formatted = frenchMoneyFormatter.format(value);
-  return currency === "CDF" ? `${formatted} FC` : `${formatted} $`;
+  return currency === "CDF" ? `${formatted}\u00a0FC` : `${formatted}\u00a0$`;
 }
 
 /** F2 (28/11/2026) : montant négatif avec le signe devant, même format partout : « −16,67 $ », « −16 670,00 FC ». */
