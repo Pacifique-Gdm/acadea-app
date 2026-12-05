@@ -220,7 +220,7 @@ try {
       const ids = m.schools.slice(0, 3);
       // Départ de zéro (comme le vrai remplissage) : les résumés de ces 3 écoles fictives sont retirés.
       for (const collection of Object.values(SUMMARY_PATHS)) for (const school of ids) {
-        for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (doc.id.startsWith(`${m.tag}-`)) await doc.ref.delete();
+        for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (school.startsWith(`${m.tag}-`)) await doc.ref.delete();
       }
       const payments = Array.from({ length: 30 }, (_, n) => {
         const school = ids[n % 3]!;
@@ -273,7 +273,7 @@ try {
       let removed = 0;
       for (const collection of Object.values(SUMMARY_PATHS)) {
         for (const school of schools) {
-          for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (doc.id.startsWith(`${m.tag}-`)) { await doc.ref.delete(); removed += 1; }
+          for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (school.startsWith(`${m.tag}-`)) { await doc.ref.delete(); removed += 1; }
         }
       }
       const leftovers = await fixtureLeftovers(s.db, m.tag, schools);

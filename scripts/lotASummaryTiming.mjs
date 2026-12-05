@@ -69,7 +69,7 @@ try {
       await wait(90_000);
       let removed = 0;
       for (const collection of SUMMARY_COLLECTIONS) {
-        const docs = (await s.db.collection(collection).where('schoolId', '==', m.school).get()).docs.filter((doc) => doc.id.startsWith(`${m.tag}-`));
+        const docs = (await s.db.collection(collection).where('schoolId', '==', m.school).get()).docs.filter(() => String(m.school).startsWith(`${m.tag}-`));
         for (const doc of docs) { await doc.ref.delete(); removed += 1; }
       }
       const leftovers = await fixtureLeftovers(s.db, m.tag, [m.school]);
