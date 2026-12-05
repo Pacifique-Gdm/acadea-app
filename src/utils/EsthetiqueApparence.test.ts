@@ -1,4 +1,4 @@
-// 5/12/2026 — Esthétique points 4 et 5 : couleur des icônes par famille ; carte « Apparence » (Clair / Sombre / Automatique).
+// 5/12/2026 — Esthétique points 4 et 5 : couleur des icônes par famille ; ligne « Apparence » du Menu qui ouvre un drawer (Clair / Sombre / Automatique).
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -46,11 +46,16 @@ describe("Esthétique 5 — apparence", () => {
     expect(lightPage.classes.has("dark")).toBe(false);
   });
 
-  it("carte « Apparence » : trois choix, Automatique coché par défaut ; dans chaque Menu", () => {
+  it("ligne « Apparence » du Menu qui ouvre un drawer (trois choix, case choisie visible) ; dans chaque Menu", () => {
     const html = renderToStaticMarkup(createElement(AppearanceSettings));
-    for (const label of ["Apparence", "Clair", "Sombre", "Automatique"]) expect(html).toContain(label);
-    expect(html).toContain('data-appearance="auto" class=');
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
+    expect(html).toContain("data-appearance-entry");
+    expect(html).toContain("Apparence");
+    expect(html).toContain("Actuellement : Automatique.");
+    expect(html).not.toContain("data-appearance-settings");
+    const source = read("../components/ui/AppearanceSettings.tsx");
+    expect(source).toContain(`<AdminDrawer title="Apparence" closeLabel="Fermer l'apparence" onClose={() => setOpen(false)}>`);
+    expect(source).toContain('role="radio" aria-checked={selected}');
+    expect(source).toContain('selected ? "border-blue-700 bg-blue-700 text-white"');
     const prompt = read("../components/notifications/PushNotificationPrompt.tsx");
     expect(prompt).toContain("if (!pushSettingsVisible(status)) return <AppearanceSettings />;");
     expect(prompt).toContain("return <><AppearanceSettings /><section aria-label=\"Notifications\"");
