@@ -171,7 +171,7 @@ function configuredSchoolSections(school = {}) {
 
 function assertSectionsBelongToSchool(sectionIds, school) {
   const available = configuredSchoolSections(school);
-  if (sectionIds.some((section) => !available.includes(section))) throw Object.assign(new Error("Une section ne fait pas partie de cette ecole."), { statusCode: 400, code: "invalid-argument" });
+  if (sectionIds.some((section) => !available.includes(section))) throw Object.assign(new Error("Une section ne fait pas partie de cette école."), { statusCode: 400, code: "invalid-argument" });
 }
 
 async function commitBatches(db, refs, buildUpdate) {
@@ -198,16 +198,16 @@ async function cleanup({ auth, db, authUid, refs }) {
 async function assertAuthorizedCaller({ db, caller, schoolId, allowSecretary = false, allowCashier = false, allowStudyDirectorTeacher = false, targetRole = "" }) {
   const studyDirectorTeacher = allowStudyDirectorTeacher && targetRole === "teacher" && caller.role === "study_director";
   if (caller.role !== "school_admin" && caller.role !== "super_admin" && !(allowSecretary && caller.role === "secretary") && !(allowCashier && caller.role === "cashier") && !studyDirectorTeacher) {
-    throw Object.assign(new Error("Action reservee a un administrateur autorise."), { statusCode: 403 });
+    throw Object.assign(new Error("Action réservée à un administrateur autorisé."), { statusCode: 403 });
   }
 
   if ((caller.role === "school_admin" || caller.role === "secretary" || caller.role === "cashier" || studyDirectorTeacher) && caller.schoolId !== schoolId) {
-    throw Object.assign(new Error("Action refusee pour cette ecole."), { statusCode: 403 });
+    throw Object.assign(new Error("Action refusée pour cette école."), { statusCode: 403 });
   }
 
   const schoolSnapshot = await db.doc(`schools/${schoolId}`).get();
   if (!schoolSnapshot.exists) {
-    throw Object.assign(new Error("Ecole introuvable."), { statusCode: 400 });
+    throw Object.assign(new Error("École introuvable."), { statusCode: 400 });
   }
   if (["deleting", "inactive", "suspended"].includes(schoolSnapshot.data()?.status)) {
     throw Object.assign(new Error("Cette école n'accepte plus de nouveaux comptes."), { statusCode: 409, code: "failed-precondition" });
@@ -228,7 +228,7 @@ async function deleteParentAccount({ auth, db, caller, body }) {
   const confirmation = normalizeText(body.confirmation);
 
   if (!schoolId || !parentId) {
-    throw Object.assign(new Error("Ecole et parent requis."), { statusCode: 400 });
+    throw Object.assign(new Error("École et parent requis."), { statusCode: 400 });
   }
   if (confirmation !== parentDeleteConfirmation) {
     throw Object.assign(new Error("Confirmation de suppression invalide."), { statusCode: 400 });
@@ -243,7 +243,7 @@ async function deleteParentAccount({ auth, db, caller, body }) {
   }
   const parent = parentSnapshot.data();
   if (parent.schoolId !== schoolId) {
-    throw Object.assign(new Error("Parent hors de cette ecole."), { statusCode: 403 });
+    throw Object.assign(new Error("Parent hors de cette école."), { statusCode: 403 });
   }
 
   const authUid = normalizeText(parent.userId);
@@ -535,14 +535,14 @@ async function loadParentStudents(db, { studentIds, schoolId, schoolYearId, pare
 
 export async function removeSchoolAdmin({ auth, db, caller, body }) {
   if (caller.role !== "super_admin") {
-    throw Object.assign(new Error("Action reservee au Super Administrateur."), { statusCode: 403 });
+    throw Object.assign(new Error("Action réservée au Super Administrateur."), { statusCode: 403 });
   }
 
   const schoolId = normalizeText(body.schoolId);
   const adminId = normalizeText(body.adminId);
   const confirmation = String(body.confirmation ?? "");
   if (!schoolId || !adminId) {
-    throw Object.assign(new Error("Ecole et administrateur requis."), { statusCode: 400 });
+    throw Object.assign(new Error("École et administrateur requis."), { statusCode: 400 });
   }
   if (confirmation !== adminRemovalConfirmation) {
     throw Object.assign(new Error("Confirmation de retrait invalide."), { statusCode: 400 });
@@ -556,7 +556,7 @@ export async function removeSchoolAdmin({ auth, db, caller, body }) {
 
   const admin = adminSnapshot.data() ?? {};
   if (admin.role !== "school_admin" || admin.schoolId !== schoolId) {
-    throw Object.assign(new Error("Administrateur hors de cette ecole."), { statusCode: 403 });
+    throw Object.assign(new Error("Administrateur hors de cette école."), { statusCode: 403 });
   }
 
   const removedAt = new Date().toISOString();
@@ -580,16 +580,16 @@ export async function removeSchoolAdmin({ auth, db, caller, body }) {
  * alors immédiatement toute lecture ou écriture). La réactivation rouvre le compte. */
 export async function setSchoolAdminStatus({ auth, db, caller, body }) {
   if (caller.role !== "super_admin") {
-    throw Object.assign(new Error("Action reservee au Super Administrateur."), { statusCode: 403, code: "permission-denied" });
+    throw Object.assign(new Error("Action réservée au Super Administrateur."), { statusCode: 403, code: "permission-denied" });
   }
   if (Object.keys(body).some((key) => !["action", "schoolId", "adminId", "status"].includes(key))) {
-    throw Object.assign(new Error("Champs non autorises."), { statusCode: 400, code: "invalid-argument" });
+    throw Object.assign(new Error("Champs non autorisés."), { statusCode: 400, code: "invalid-argument" });
   }
   const schoolId = normalizeText(body.schoolId);
   const adminId = normalizeText(body.adminId);
   const status = body.status;
   if (!schoolId || !adminId || (status !== "active" && status !== "inactive")) {
-    throw Object.assign(new Error("Ecole, administrateur et statut requis."), { statusCode: 400, code: "invalid-argument" });
+    throw Object.assign(new Error("École, administrateur et statut requis."), { statusCode: 400, code: "invalid-argument" });
   }
   if (adminId === caller.uid) {
     throw Object.assign(new Error("Vous ne pouvez pas modifier votre propre statut."), { statusCode: 400, code: "invalid-argument" });
@@ -599,10 +599,10 @@ export async function setSchoolAdminStatus({ auth, db, caller, body }) {
   if (!adminSnapshot.exists) throw Object.assign(new Error("Administrateur introuvable."), { statusCode: 404, code: "not-found" });
   const admin = adminSnapshot.data() ?? {};
   if (admin.role !== "school_admin" || admin.schoolId !== schoolId) {
-    throw Object.assign(new Error("Administrateur hors de cette ecole."), { statusCode: 403, code: "permission-denied" });
+    throw Object.assign(new Error("Administrateur hors de cette école."), { statusCode: 403, code: "permission-denied" });
   }
   if (status === "active" && admin.removedAt) {
-    throw Object.assign(new Error("Cet administrateur a ete retire : creez un nouveau compte."), { statusCode: 409, code: "failed-precondition" });
+    throw Object.assign(new Error("Cet administrateur a été retiré : créez un nouveau compte."), { statusCode: 409, code: "failed-precondition" });
   }
   const changedAt = new Date().toISOString();
   const disabled = status === "inactive";
@@ -728,7 +728,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
   if (!["school_admin", "study_director"].includes(caller.role) || caller.schoolId !== schoolId) {
     throw Object.assign(new Error("Action réservée au personnel autorisé de cette école."), { statusCode: 403, code: "permission-denied" });
   }
-  if (!schoolId || !personnelId) throw Object.assign(new Error("Ecole et personnel requis."), { statusCode: 400, code: "invalid-argument" });
+  if (!schoolId || !personnelId) throw Object.assign(new Error("École et personnel requis."), { statusCode: 400, code: "invalid-argument" });
   const callerSnapshot = await db.doc(`users/${caller.uid}`).get();
   const callerProfile = callerSnapshot.data();
   if (!callerSnapshot.exists || callerProfile?.role !== caller.role || !["school_admin", "study_director"].includes(callerProfile?.role) || callerProfile?.schoolId !== schoolId || callerProfile?.status === "inactive" || callerProfile?.active === false) {
@@ -741,7 +741,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
   if (!targetSnapshot.exists) throw Object.assign(new Error("Personnel introuvable."), { statusCode: 404, code: "not-found" });
   const target = targetSnapshot.data() ?? {};
   if (target.schoolId !== schoolId || !internalPersonnelRoles.has(target.role)) {
-    throw Object.assign(new Error("Personnel hors de cette ecole ou role non autorise."), { statusCode: 403, code: "permission-denied" });
+    throw Object.assign(new Error("Personnel hors de cette école ou rôle non autorisé."), { statusCode: 403, code: "permission-denied" });
   }
   if (action === "archive-personnel" && target.role === "school_admin") {
     throw Object.assign(new Error("Seul le Super Administrateur peut archiver un compte Administrateur."), { statusCode: 403, code: "permission-denied" });
@@ -758,7 +758,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
     const sectionIds = normalizeSectionIds(body.sectionIds ?? (section ? [section] : []));
     const email = normalizeEmail(body.email);
     const profile = normalizePersonnelProfile(body.profile);
-    if (!name || !phone || !email) throw Object.assign(new Error("Nom, telephone et email sont requis."), { statusCode: 400, code: "invalid-argument" });
+    if (!name || !phone || !email) throw Object.assign(new Error("Nom, téléphone et e-mail sont requis."), { statusCode: 400, code: "invalid-argument" });
     if (ADVISOR_ACCOUNT_ROLES.includes(target.role) && !sectionIds.length) throw Object.assign(new Error("La section est obligatoire pour un conseiller."), { statusCode: 400, code: "invalid-argument" });
     const schoolSnapshot = await db.doc(`schools/${schoolId}`).get();
     assertSectionsBelongToSchool(sectionIds, schoolSnapshot.data());
@@ -893,7 +893,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
-    sendJson(res, 405, { error: "Methode non autorisee." });
+    sendJson(res, 405, { error: "Méthode non autorisée." });
     return;
   }
 
@@ -1043,7 +1043,7 @@ export default async function handler(req, res) {
     }
 
     if (!schoolId || !schoolYearId || !name || !email || password.length < 6) {
-      sendJson(res, 400, { error: "Ecole, annee scolaire, nom, email et mot de passe valide sont requis.", code: "invalid-argument" });
+      sendJson(res, 400, { error: "École, année scolaire, nom, e-mail et mot de passe valide sont requis.", code: "invalid-argument" });
       return;
     }
 

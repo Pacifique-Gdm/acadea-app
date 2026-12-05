@@ -158,7 +158,7 @@ export default async function handler(req, res) {
     return;
   }
   if (req.method !== "POST") {
-    sendJson(res, 405, { error: "Methode non autorisee." });
+    sendJson(res, 405, { error: "Méthode non autorisée." });
     return;
   }
 
@@ -174,7 +174,7 @@ export default async function handler(req, res) {
     const { auth, db, bucket } = initAdmin();
     const caller = await verifyActorIdToken(auth, token);
     if (caller.role !== "super_admin") {
-      sendJson(res, 403, { error: "Action reservee au super administrateur.", code: "permission-denied" });
+      sendJson(res, 403, { error: "Action réservée au super administrateur.", code: "permission-denied" });
       return;
     }
     await requireActiveApiUser(db, caller);
@@ -253,7 +253,7 @@ export default async function handler(req, res) {
         sendJson(res, 200, { schoolId, status: "complete", alreadyDeleted: true, deletedCount: 0, firestoreDeletedCount: 0, authDeleted: 0, storageDeleted: 0, collections: [] });
         return;
       }
-      sendJson(res, 404, { error: "Ecole introuvable.", code: "not-found" });
+      sendJson(res, 404, { error: "École introuvable.", code: "not-found" });
       return;
     }
 
