@@ -93,3 +93,11 @@ describe("Esthétique 4 — couleur des icônes par famille", () => {
     expect(families).not.toContain('[aria-current="page"] > svg.lucide-');
   });
 });
+
+describe("Esthétique 5 — colonne de gauche en sombre", () => {
+  it("onglet actif bleu plein et logo sur plaque blanche", () => {
+    const dark = styles.slice(styles.indexOf("/* Esthétique 5 : mode sombre"));
+    expect(dark).toContain('html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:not(.acadea-pdf *),');
+    expect(dark).toContain("html.dark .mobile-bottom-navigation__logo { filter: none; background-color: #ffffff; border-radius: 0.75rem;");
+  });
+});

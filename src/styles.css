@@ -713,7 +713,11 @@ html.dark header.sticky, html.dark header.fixed { background-color: #1e293b; bor
   html.dark .mobile-bottom-navigation { background-color: #1e293b; }
   html.dark .mobile-bottom-navigation::after { background-color: #334155; }
   html.dark .mobile-bottom-navigation__brand { border-color: #334155; }
-  html.dark .mobile-bottom-navigation__logo { filter: none; }
+  /* Le logo officiel a un fond blanc : en sombre, il est posé sur une plaque blanche aux coins arrondis. */
+  html.dark .mobile-bottom-navigation__logo { filter: none; background-color: #ffffff; border-radius: 0.75rem; padding: 0.25rem; box-sizing: border-box; }
+  /* Onglet actif : bleu plein, texte et icône blancs, en sombre aussi (passe avant la teinte sombre de bg-blue-50). */
+  html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:not(.acadea-pdf *),
+  html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:hover:not(.acadea-pdf *) { background-color: #1d4ed8; color: #ffffff; }
 }
 
 /* Esthétique 4 : couleur des icônes par famille (5/12/2026). Argent vert, Élèves bleu, Discipline orange,
