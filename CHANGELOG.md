@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.1] — 2026-12-05 — Correction
+- Lot A : un résumé de plus de 24 h n'est plus relancé (erreur notée, sans nouvelle relance)
+
+## [1.56.0] — 2026-12-05 — Fonctionnalité
+- Lot A : résumés par école (fonctions serveur, règle de lecture, scripts d'essai et de remplissage)
+
 ## [1.55.5] — 2026-12-05 — Correction
 - Onglets de la colonne plus grands (texte 16 px, icônes 24 px, onglets de 52 px, 8 px entre deux) ; « KPI financier » devient « Indicateurs financiers » partout (écran et PDF)
 
