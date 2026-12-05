@@ -941,3 +941,31 @@ html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucid
 html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-range,
 html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-x-2,
 html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-languages { color: #2dd4bf; }
+
+/* Lot Accueil (5/12/2026) : interrupteur de chaque mode du drawer « Apparence », tout à droite de la ligne.
+   Allumé = bleu, bouton à droite ; éteint = gris, bouton à gauche. Lisible en clair et en sombre. */
+.appearance-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background-color: #94a3b8;
+  transition: background-color 0.15s ease;
+}
+.appearance-switch > span {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.3);
+  transition: transform 0.15s ease;
+}
+.appearance-switch[data-appearance-switch="on"] { background-color: #1d4ed8; }
+.appearance-switch[data-appearance-switch="on"] > span { transform: translateX(1.25rem); }
+html.dark .appearance-switch:not(.acadea-pdf *) { background-color: #64748b; }
+html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { background-color: #3b82f6; }

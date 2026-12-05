@@ -369,7 +369,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await expect(teacher.page.getByRole("button", { name: /Fiche de cotation/ })).toBeVisible();
       await expect(teacher.page.getByText("Documents pédagogiques")).toHaveCount(0);
       await expect(teacher.page.getByText("Ma progression pédagogique")).toHaveCount(0);
-      await teacher.page.getByRole("button", { name: "Dashboard" }).click();
+      await teacher.page.getByRole("button", { name: "Accueil" }).click();
       await teacher.page.clock.install({ time: new Date("2026-10-14T06:59:30Z") });
       await teacher.page.reload();
       await expect(teacher.page.getByText("Prochain cours le : MERCREDI – 14 octobre 2026")).toBeVisible();
@@ -381,7 +381,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       expect(own.join(" ")).not.toContain("Bruno Fictif");
       expect(own.join(" ")).not.toContain(otherTeacherId);
       await fit(teacher.page);
-      await teacher.page.getByRole("button", { name: "Dashboard" }).click();
+      await teacher.page.getByRole("button", { name: "Accueil" }).click();
       await db.doc(`timetables/${timetableId}`).update({ activePublished: false });
       publicationChanged = true;
       await expect(teacher.page.getByText("Aucun horaire publié pour cette année scolaire.").first()).toBeVisible({ timeout: 15_000 });

@@ -28,9 +28,9 @@ describe("rapport financier PDF — devise historique", () => {
     await exportReportPdf(school, year, "2026-10-01", "2026-10-31", "Toutes", false,
       totalsByRecordedCurrency([payment]), totalsByRecordedCurrency([expense]), null, [payment], [expense], []);
     const sections = render.mock.calls[0]?.[0]?.sections.join(" ") ?? "";
-    expect(sections).toContain("500 000,00 FC");
-    expect(sections).toContain("200 000,00 FC");
-    expect(sections).toContain("300 000,00 FC");
+    expect(sections).toContain("500 000,00\u00a0FC");
+    expect(sections).toContain("200 000,00\u00a0FC");
+    expect(sections).toContain("300 000,00\u00a0FC");
     expect(sections).not.toContain("$500");
   });
 
@@ -49,7 +49,7 @@ describe("rapport financier PDF — devise historique", () => {
     expect(sections).toContain("Autres entrées de caisse");
     expect(sections).toContain("Don");
     expect(sections).toContain("Association fictive");
-    expect(sections).toContain("300 100,25 FC");
-    expect(sections).toContain("Paiements:500 000,00 FC");
+    expect(sections).toContain("300 100,25\u00a0FC");
+    expect(sections).toContain("Paiements:500 000,00\u00a0FC");
   });
 });

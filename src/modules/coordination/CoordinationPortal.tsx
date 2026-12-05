@@ -260,7 +260,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
 
   if (!["coordination_admin", "sub_coordination_admin"].includes(user.role) || !user.coordinationId || (user.role === "sub_coordination_admin" && !user.subCoordinationId)) return <AccessDenied onLogout={onLogout} />;
   const tabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Élèves", icon: GraduationCap },
     { id: "control" as const, label: "Contrôle", icon: Banknote },
     { id: "messages" as const, label: "Message", icon: MessageSquare },

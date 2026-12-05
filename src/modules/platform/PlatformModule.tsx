@@ -1,3 +1,4 @@
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
@@ -1215,7 +1216,7 @@ export function PlatformModule({
   }
 
   const platformTabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Écoles", icon: Building2 },
     { id: "coordinations" as const, label: "Coordinations", icon: UsersRound },
     { id: "messages" as const, label: "Messages", icon: MessageSquare },
@@ -1519,6 +1520,7 @@ export function PlatformModule({
                 )}
               </div>
 
+              <AppearanceSettings />
               <div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">
                 <LogoutButton onClick={onLogout} />
               </div>

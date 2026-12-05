@@ -5,16 +5,16 @@ describe("devise d'école", () => {
   it("utilise USD comme fallback historique", () => {
     expect(resolveSchoolCurrency({})).toBe("USD");
     expect(schoolCurrencySymbol({})).toBe("$");
-    expect(formatSchoolMoney(12, {})).toBe("$12,00");
+    expect(formatSchoolMoney(12, {})).toBe("12,00 $");
   });
 
   it("rend le franc congolais", () => {
     expect(schoolCurrencySymbol({ currency: "CDF" })).toBe("FC");
-    expect(formatSchoolMoney(12, { currency: "CDF" })).toBe("12,00 FC");
+    expect(formatSchoolMoney(12, { currency: "CDF" })).toBe("12,00 FC");
   });
 
   it("formate directement une valeur dans sa devise d'origine", () => {
-    expect(formatCurrencyMoney(1360, "USD").replace(/[\u00a0\u202f]/g, " ")).toBe("$1 360,00");
+    expect(formatCurrencyMoney(1360, "USD").replace(/[\u00a0\u202f]/g, " ")).toBe("1 360,00 $");
     expect(formatCurrencyMoney(2450000, "CDF").replace(/[\u00a0\u202f]/g, " ")).toBe("2 450 000,00 FC");
   });
 

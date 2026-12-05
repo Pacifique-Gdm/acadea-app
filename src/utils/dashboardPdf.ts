@@ -1,5 +1,6 @@
 import type { School, SchoolYear } from "../types";
 import type { DashboardFeeProgressRow, DashboardFeeShare } from "./dashboardStats";
+import { accueilPdfFilename } from "./accueilPdfFilename";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
 import { formatCount } from "./numberFormat";
@@ -90,7 +91,7 @@ export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduc
     ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste", remaining],
   ] as const;
   return `<div class="dp-kpi">
-    <div class="dp-kpi-head"><div><strong>${escapePdfHtml(title)}</strong><p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
+    <div class="dp-kpi-head"><div>${title ? `<strong>${escapePdfHtml(title)}</strong>` : ""}<p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
     <div class="dp-bar"><i style="width:${Math.max(0, Math.min(100, recoveryRate))}%;background:${colors.bar}"></i></div>
     <div class="dp-metrics">${metrics.map(([label, value]) => `<div class="dp-metric"><span>${escapePdfHtml(label)}</span><strong class="dp-nowrap">${escapePdfHtml(amount(value))}</strong></div>`).join("")}</div>
     ${formerPaid > 0 ? `<div class="dp-note former">${escapePdfHtml(formerStudentsNote(amount(formerPaid)))}</div>` : ""}
@@ -226,7 +227,7 @@ export async function exportDashboardReportPdf({
   }
   const filters = [`Section : ${sectionLabel}`, `Dates : ${dateLabel}`, ...(transactionsDateLabel ? [`Transactions du jour : ${transactionsDateLabel}`] : []), `Graphique : ${transactionPeriodLabel}`];
   await renderAcadPdfPreview({
-    filename: `dashboard-${year.name}.pdf`, title: "Dashboard", school, year,
+    filename: accueilPdfFilename(school.name), title: "Accueil – Résumé de l'école", school, year,
     subtitle: filters.join(" | "),
     throwOnError: true,
     sections: [
@@ -239,8 +240,9 @@ export async function exportDashboardReportPdf({
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
       ], { columns: 3 })),
+      // Lot Accueil : un seul titre « Indicateurs financiers » (celui du bloc), plus de titre répété dans la carte.
       dashboardPdfBlock("Indicateurs financiers", dashboardPdfKpi({
-        title: "Indicateurs financiers", recoveryRate, currency: yearCurrency, official, reduction, expected,
+        title: "", recoveryRate, currency: yearCurrency, official, reduction, expected,
         paid: totalPayments, expenses: totalExpenses, remaining, formerPaid, overpaid,
       })),
       dashboardPdfBlock("", dashboardPdfFeeTable(feeProgressRows, yearCurrency)),

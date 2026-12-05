@@ -1,5 +1,6 @@
 import type { Coordination, School } from "../../types";
 import type { CoordinationDashboardStats, DashboardCurrency } from "../../utils/coordinationDashboardStats";
+import { accueilPdfFilename } from "../../utils/accueilPdfFilename";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { formatCount } from "../../utils/numberFormat";
 import {
@@ -73,8 +74,8 @@ export async function exportCoordinationDashboardPdf({
     ? exclusionsHtml(exclusions, coordination.referenceSchoolYear)
     : stats.excludedSchoolIds.length ? `<div class="dp-exclusions"><p>${stats.excludedSchoolIds.length} école(s) non alignée(s) sur l'année de référence sont exclues des statistiques.</p></div>` : "";
   await renderAcadPdfPreview({
-    filename: `coordination-dashboard-${selectedSchoolId || "toutes"}.pdf`,
-    title: "Dashboard — Coordination",
+    filename: accueilPdfFilename(selectedSchoolId ? contextSchool.name : coordination.name),
+    title: "Accueil – Résumé de la Coordination",
     school: coordinationPdfInstitution(coordination, contextSchool),
     subtitle: filters.join(" | "),
     throwOnError: true,
@@ -94,7 +95,7 @@ export async function exportCoordinationDashboardPdf({
         const title = multiCurrency ? `Indicateurs financiers · ${group.currency}` : "Indicateurs financiers";
         return [
           dashboardPdfBlock(title, dashboardPdfKpi({
-            title, recoveryRate: group.recoveryRate, currency: group.currency, official: group.official, reduction: group.reduction,
+            title: "", recoveryRate: group.recoveryRate, currency: group.currency, official: group.official, reduction: group.reduction,
             expected: group.expected, paid: group.paid, expenses: group.expenses, remaining: group.remaining,
             formerPaid: group.formerPaid ?? 0, overpaid: group.overpaid ?? 0, cashInflows: group.cashInflows,
           })),

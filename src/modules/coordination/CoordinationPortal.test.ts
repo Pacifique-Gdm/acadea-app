@@ -5,13 +5,13 @@ const source = readFileSync(new URL("./CoordinationPortal.tsx", import.meta.url)
 
 describe("portail Coordination", () => {
   it("déclare exactement les cinq onglets métier dans l'ordre attendu", () => {
-    expect(source).toContain('id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard');
+    expect(source).toContain('id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard');
     expect(source).toContain('id: "students" as const, label: "Élèves", icon: GraduationCap');
     expect(source).toContain('id: "control" as const, label: "Contrôle", icon: Banknote');
     expect(source).toContain('id: "messages" as const, label: "Message", icon: MessageSquare');
     expect(source).toContain('id: "menu" as const, label: "Menu", icon: Menu');
     expect(source).toContain("<MobileBottomNavigation");
-    const labels = ["Dashboard", "Élèves", "Contrôle", "Message", "Menu"];
+    const labels = ["Accueil", "Élèves", "Contrôle", "Message", "Menu"];
     labels.reduce((cursor, label) => {
       const next = source.indexOf(`"${label}"`, cursor + 1);
       expect(next).toBeGreaterThan(cursor);

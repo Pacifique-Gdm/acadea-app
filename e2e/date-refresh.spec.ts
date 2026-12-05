@@ -79,7 +79,7 @@ for (const role of roles) {
       await expect(page.getByRole("button", { name: "Actualiser", exact: true })).toBeEnabled({ timeout: 30_000 });
       expect(refreshErrors).toEqual([]);
     }
-    const home = role === "PARENT" ? "Enfants" : role === "SECRETARY" ? "Élèves" : role === "DISCIPLINE" ? "Statut" : "Dashboard";
+    const home = role === "PARENT" ? "Enfants" : role === "SECRETARY" ? "Élèves" : role === "DISCIPLINE" ? "Statut" : "Accueil";
     await page.getByRole("button", { name: home, exact: true }).click();
     const beforeRapidClicks = firestoreTargets;
     await page.getByRole("button", { name: "Actualiser", exact: true }).dblclick();

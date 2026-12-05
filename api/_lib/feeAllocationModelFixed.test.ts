@@ -55,7 +55,7 @@ describe("écran et enregistrement chez l'école", () => {
     const model = { schoolId: "s", schoolYearId: "y", currency: "USD", coordinationName: "Coordination", template, copy: null, active: false, lockedCount: 0, catalog: [],
       fees: [fee("f1", "Minerval", 10000), fee("f2", "Minerval maternelle", 800)] } as unknown as SchoolAllocationModel;
     const html = renderToStaticMarkup(createElement(AllocationModelScreen, { model, onClose: () => {}, onSaved: () => {} }));
-    for (const text of ["$10,00 (10 %)", "100 % − $2,00", ">Non affecté</td>", "↳ Reste", "data-model-skipped", "frais de $100,00 par élève", "« Non affecté » et « ↳ Reste » se calculent tout seuls."]) expect(html).toContain(text);
+    for (const text of ["10,00\u00a0$ (10 %)", "100 % − 2,00\u00a0$", ">Non affecté</td>", "↳ Reste", "data-model-skipped", "frais de 100,00\u00a0$ par élève", "« Non affecté » et « ↳ Reste » se calculent tout seuls."]) expect(html).toContain(text);
     expect(html).not.toContain('role="alert"');
   });
   it("le serveur enregistre le montant fixe en brouillon et laisse le frais trop petit", async () => {
