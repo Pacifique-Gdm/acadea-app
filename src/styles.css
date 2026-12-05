@@ -367,3 +367,14 @@ html.dark .acadea-shimmer::after {
   body:has(.mobile-bottom-navigation) div:has(> [data-testid="dashboard-date-controls"]) { flex-direction: column; align-items: stretch; }
   body:has(.mobile-bottom-navigation) [data-testid="dashboard-date-controls"] { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
+   cellules qui contiennent seulement un montant (marquées par src/utils/moneyLayout.ts) sont
+   alignées à droite et jamais coupées ; les lignes de total ont leurs montants en gras avec un
+   trait au-dessus. Aucune valeur ni aucun texte ne change. */
+body { font-variant-numeric: tabular-nums; }
+td[data-money],
+th[data-money-col] { text-align: right; white-space: nowrap; }
+td[data-money] { font-variant-numeric: tabular-nums; }
+tr[data-money-total] > td[data-money] { font-weight: 700; border-top: 2px solid #94a3b8; }
+[data-money-inline] { white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -42,6 +42,7 @@ export function MessageDrawerContent({
   notifications: paginatedNotifications,
   realtimeMessages = [],
   notificationPagination,
+  loading = false,
   focusedMessageId,
   onOpenAvailabilityRequests,
   onOpenPublishedGrades,
@@ -53,6 +54,8 @@ export function MessageDrawerContent({
   notifications?: AppNotification[];
   realtimeMessages?: Message[];
   notificationPagination?: ReactNode;
+  /** Esthétique 3 : premier chargement en cours (silhouettes) : « Aucun message » n'est pas affiché en même temps. */
+  loading?: boolean;
   roleLabels: Record<AppUser["role"], string>;
   focusedMessageId?: string;
   onOpenAvailabilityRequests?: (requestId?: string) => void;
@@ -303,7 +306,7 @@ export function MessageDrawerContent({
           <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-500">{feedItems.length}</span>
         </div>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 pr-2 scrollbar-thin">
-          {feedItems.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun message ou notification à afficher.</p>}
+          {feedItems.length === 0 && !loading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun message ou notification à afficher.</p>}
           {feedItems.map((item) => (
             <div
               key={item.key}
