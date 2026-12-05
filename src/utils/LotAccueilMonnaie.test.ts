@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatCurrencyMoney, formatSchoolMoney, formatSignedCurrencyMoney } from "./currency";
-import { accueilPdfFilename, money } from "./pdf";
+import { money } from "./pdf";
+import { accueilPdfFilename } from "./accueilPdfFilename";
 import { dashboardPdfKpi } from "./dashboardPdf";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");

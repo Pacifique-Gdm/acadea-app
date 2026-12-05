@@ -1,6 +1,7 @@
 import type { Coordination, School } from "../../types";
 import type { CoordinationDashboardStats, DashboardCurrency } from "../../utils/coordinationDashboardStats";
-import { accueilPdfFilename, escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
+import { accueilPdfFilename } from "../../utils/accueilPdfFilename";
+import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { formatCount } from "../../utils/numberFormat";
 import {
   dashboardPdfArrearsBand, dashboardPdfBlock, dashboardPdfClassTable, dashboardPdfFeeShareChart, dashboardPdfFeeTable, dashboardPdfKpi,

@@ -57,15 +57,6 @@ export function money(value: number, currency: SchoolCurrency = "USD") {
   return formatCurrencyMoney(value, currency);
 }
 
-/** Lot Accueil (5/12/2026) : nom du fichier PDF de l'Accueil, « Accueil – [école] – [jj-mm-aaaa].pdf ».
- * Les caractères refusés dans un nom de fichier (\ / : * ? " < > |) sont remplacés par une espace. */
-export function accueilPdfFilename(name: string, date: Date = new Date()) {
-  const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim() || "École";
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  return `Accueil – ${safeName} – ${day}-${month}-${date.getFullYear()}.pdf`;
-}
-
 export function formatPdfDate(value: string | Date) {
   const date = value instanceof Date ? value : new Date(value);
   return date.toLocaleDateString("fr-FR");

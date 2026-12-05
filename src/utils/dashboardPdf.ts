@@ -1,6 +1,7 @@
 import type { School, SchoolYear } from "../types";
 import type { DashboardFeeProgressRow, DashboardFeeShare } from "./dashboardStats";
-import { accueilPdfFilename, escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
+import { accueilPdfFilename } from "./accueilPdfFilename";
+import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
 import { formatCount } from "./numberFormat";
 import { sumMoney } from "./money";
