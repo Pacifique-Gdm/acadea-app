@@ -969,3 +969,7 @@ html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucid
 .appearance-switch[data-appearance-switch="on"] > span { transform: translateX(1.25rem); }
 html.dark .appearance-switch:not(.acadea-pdf *) { background-color: #64748b; }
 html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { background-color: #3b82f6; }
+
+/* Lot Accueil (5/12/2026) : informations de l en-tête en alternance, fondu doux ; aucun fondu si l appareil demande moins d animations. */
+.header-rotation-item { transition: opacity 0.6s ease; }
+@media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }

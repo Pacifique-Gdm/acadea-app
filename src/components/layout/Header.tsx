@@ -17,6 +17,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoadingSkeleton } from "../ui";
+import { HeaderRotation } from "./HeaderRotation";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
@@ -199,7 +200,7 @@ export function Header({
   );
 
   // Esthétique, point 1 : en-tête compact sur une seule ligne, téléphone et ordinateur :
-  // logo (touché = fiche « École ») + nom de l'école + « rôle · année », outils à droite.
+  // logo (touché = fiche « École ») + informations en alternance, outils à droite.
   const compactRow = (
     <div className="flex min-w-0 items-center gap-2 sm:gap-3" data-testid="compact-header">
       <button
@@ -213,10 +214,12 @@ export function Header({
       >
         {logoContent}
       </button>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-bold leading-5 text-ink lg:text-base">{school.name}</p>
-        <p className="truncate text-xs leading-4 text-slate-500" data-testid="header-role-year">{roleLabel} · {year.name}</p>
-      </div>
+      {/* Lot Accueil : les informations reviennent, en alternance (voir HeaderRotation). */}
+      <HeaderRotation items={[
+        { primary: userDisplayName ? `Bonjour, ${userDisplayName}` : "", secondary: `${roleLabel} · ${year.name}` },
+        { primary: school.name, secondary: schoolMotto },
+        { primary: school.address, secondary: school.phone },
+      ]} />
       {headerTools()}
     </div>
   );
