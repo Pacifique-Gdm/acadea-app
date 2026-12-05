@@ -57,14 +57,14 @@ describe("désactivation réelle d'un administrateur d'école", () => {
   it("refuse un administrateur d'une autre école ou un autre rôle", async () => {
     for (const profile of [{ schoolId: "school-2" }, { role: "cashier" }]) {
       const backend = createBackend({ profile });
-      await expect(setSchoolAdminStatus({ ...backend, caller: superAdmin, body: body("inactive") })).rejects.toThrow("hors de cette ecole");
+      await expect(setSchoolAdminStatus({ ...backend, caller: superAdmin, body: body("inactive") })).rejects.toThrow("hors de cette école");
       expect(backend.auth.updateUser).not.toHaveBeenCalled();
     }
   });
 
   it("ne réactive pas un administrateur retiré définitivement", async () => {
     const backend = createBackend({ profile: { status: "inactive", removedAt: "2026-11-01T00:00:00.000Z" } });
-    await expect(setSchoolAdminStatus({ ...backend, caller: superAdmin, body: body("active") })).rejects.toThrow("retire");
+    await expect(setSchoolAdminStatus({ ...backend, caller: superAdmin, body: body("active") })).rejects.toThrow("retiré");
     expect(backend.auth.updateUser).not.toHaveBeenCalled();
   });
 

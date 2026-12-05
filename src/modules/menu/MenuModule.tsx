@@ -44,6 +44,7 @@ import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { userFacingError } from "../../utils/userFacingError";
 import { noChildrenMessage } from "../../utils/parentsDirectory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -460,8 +461,8 @@ export function MenuModule({
   function confirmYearAction() {
     if (!yearAction || yearManagementLocked) return;
 
-    const expectedConfirmation = yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE";
-    if (yearActionConfirmation !== expectedConfirmation) return;
+    const expectedConfirmation = yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE";
+    if (!confirmationMatches(yearActionConfirmation, expectedConfirmation)) return;
 
     if (yearAction.type === "archive") {
       const targetYear = years.find((year) => year.id === yearAction.yearId);
@@ -497,8 +498,8 @@ export function MenuModule({
   function createNewSchoolYear() {
     if (yearManagementLocked) return;
     setNewYearError("");
-    if (newYearConfirmation !== "CREER UNE NOUVELLE ANNEE") {
-      setNewYearError("Veuillez saisir exactement CREER UNE NOUVELLE ANNEE pour confirmer.");
+    if (!confirmationMatches(newYearConfirmation, "CRÉER UNE NOUVELLE ANNÉE")) {
+      setNewYearError("Veuillez saisir exactement CRÉER UNE NOUVELLE ANNÉE pour confirmer.");
       return;
     }
     // Lot 15 : seulement le nom ; les dates en sont calculées ; année en avance, passée ou existante refusée.
@@ -1049,7 +1050,7 @@ export function MenuModule({
               <p className="text-xs text-slate-500">Seulement le nom, par exemple 2026-2027. L'année suivante peut être ouverte à partir du 1er juillet.</p>
               <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
                 Confirmation obligatoire
-                <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CREER UNE NOUVELLE ANNEE" />
+                <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CRÉER UNE NOUVELLE ANNÉE" />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button onClick={createNewSchoolYear} type="button" className="primary-button">
@@ -1102,13 +1103,13 @@ export function MenuModule({
                   value={yearActionConfirmation}
                   onChange={(event) => setYearActionConfirmation(event.target.value)}
                   className="input"
-                  placeholder={yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE"}
+                  placeholder={yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"}
                 />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={confirmYearAction}
-                  disabled={yearActionConfirmation !== (yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE")}
+                  disabled={!confirmationMatches(yearActionConfirmation, (yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"))}
                   className="primary-button disabled:cursor-not-allowed disabled:opacity-50"
                   type="button"
                 >

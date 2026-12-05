@@ -60,7 +60,7 @@ describe("SchoolInformationEditDrawer", () => {
     });
   });
 
-  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ECOLE", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
+  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
     "désactive la sauvegarde pour la confirmation non exacte %s",
     (confirmation) => {
       expect(canSaveSchoolInformation({

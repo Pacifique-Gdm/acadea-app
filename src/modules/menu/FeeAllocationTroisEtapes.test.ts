@@ -12,8 +12,8 @@ describe("écran d'activation en 3 étapes", () => {
     expect(activation).not.toContain("Préparer le solde de départ</button>");
   });
   it("une seule phrase pour valider le solde, et un bouton « Annuler ce solde » avec sa phrase", () => {
-    expect(activation).toContain('export const VALIDATE_OPENING_PHRASE = "VALIDER LE SOLDE DE DEPART"');
-    expect(activation).toContain('export const CANCEL_OPENING_PHRASE = "ANNULER LE SOLDE DE DEPART"');
+    expect(activation).toContain('export const VALIDATE_OPENING_PHRASE = "VALIDER LE SOLDE DE DÉPART"');
+    expect(activation).toContain('export const CANCEL_OPENING_PHRASE = "ANNULER LE SOLDE DE DÉPART"');
     expect(activation).toContain(">Annuler ce solde</button>");
     expect(activation).toContain("mutate(\"validate-opening\"");
   });

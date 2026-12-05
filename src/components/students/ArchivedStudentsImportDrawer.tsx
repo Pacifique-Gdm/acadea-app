@@ -9,6 +9,7 @@ import { orderSchoolYears } from "../../utils/schoolYears";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school, year, updateData }: {
   open: boolean; onClose: () => void; user: AppUser; data: AppData; school: School; year: SchoolYear;
@@ -49,7 +50,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);
 
   async function importStudents() {
-    if (!canImport || confirmation !== "IMPORTER LES ELEVES" || !sourceYearId || checking || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
+    if (!canImport || !confirmationMatches(confirmation, "IMPORTER LES ÉLÈVES") || !sourceYearId || checking || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
     inFlight.current = true; setBusy(true); setError("");
     const version = contextVersion.current;
     try {
@@ -117,9 +118,9 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {status?.complete ? <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Transition terminée : ${status.promotedCount ?? status.importedCount} élève(s) promu(s), ${status.terminalExitCount ?? 0} fin(s) de cycle terminal, ${status.schoolCycleExitCount ?? 0} fin(s) de cycle dans l’établissement, ${status.skippedCount ?? 0} élève(s) non réimporté(s).` : `Les données de l’année sélectionnée ont déjà été importées vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">L'import précédent est incomplet. La reprise conserve les élèves déjà présents et leurs données.</p>}
               <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
-                <input className="input" placeholder="IMPORTER LES ELEVES" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
+                <input className="input" placeholder="IMPORTER LES ÉLÈVES" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
               </label>
-              <button className="primary-button justify-center disabled:opacity-50" type="button" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || confirmation !== "IMPORTER LES ELEVES"}>
+              <button className="primary-button justify-center disabled:opacity-50" type="button" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, "IMPORTER LES ÉLÈVES")}>
                 <Upload className="h-4 w-4" />{busy ? `Transition annuelle… ${status?.phase ?? "préparation"}` : "Importer les données annuelles"}
               </button>
             </>}

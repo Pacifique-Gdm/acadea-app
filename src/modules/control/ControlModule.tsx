@@ -1433,8 +1433,8 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-4 min-w-0">
-            <h2 className="break-words text-lg font-bold text-ink">Paiements de l'eleve</h2>
-            <p className="text-sm text-slate-500">Liste chronologique limitee a cet eleve.</p>
+            <h2 className="break-words text-lg font-bold text-ink">Paiements de l'élève</h2>
+            <p className="text-sm text-slate-500">Liste chronologique limitée à cet élève.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -1442,7 +1442,7 @@ export function ControlModule({
                 <tr>
                   <th className="px-3 py-2">Date</th>
                   <th className="px-3 py-2">Type de frais</th>
-                  <th className="px-3 py-2">Montant paye</th>
+                  <th className="px-3 py-2">Montant payé</th>
                   <th className="px-3 py-2">Solde restant</th>
                 </tr>
               </thead>
@@ -1458,7 +1458,7 @@ export function ControlModule({
                 {selectedHistoryRows.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-3 py-6 text-center text-slate-500">
-                      Aucun paiement enregistre pour cet eleve.
+                      Aucun paiement enregistré pour cet élève.
                     </td>
                   </tr>
                 )}

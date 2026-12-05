@@ -4,6 +4,7 @@ import { readFeeAllocationScope, readFeeAllocationYear } from "./feeAllocationPh
 import { SUB_REST_MOVEMENT_TYPE, SUB_REST_PHRASE, SUB_RUBRICS_PHRASE, keptSocialSubOverrides, nextSubBalances, subRestShares, subRubricAmountsKey, subRubricBalanceView, subRubricViewOptions, readKeptForecastRows, validateSubRubrics, withSavedChildren } from "./feeAllocationSubRubrics.js";
 import { allocationBalanceId, allocationStateId } from "./feeAllocationRuntime.js";
 import { forecastSignalId, readAllocationForecast } from "./feeAllocationForecast.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 /** Lot 27b — catalogue des rubriques de la répartition des frais (décision du propriétaire, 16/11/2026).
  * - Propre à chaque école ET à chaque année scolaire (une nouvelle année commence avec une liste vide).
@@ -170,7 +171,7 @@ export async function manageFeeAllocationRubrics({ db, caller, body, now = new D
       } else if (body.action === "redistribute-sub-rest") {
         // « Répartir le Reste » : une seule fois par rubrique, phrase tapée exactement, mouvement daté. Le total de la
         // rubrique ne change pas ; les anciens mouvements ne sont pas réécrits.
-        if (body.confirmation !== SUB_REST_PHRASE) fail(400, "invalid-argument", `Tapez exactement « ${SUB_REST_PHRASE} » pour confirmer.`);
+        if (!confirmationMatches(body.confirmation, SUB_REST_PHRASE)) fail(400, "invalid-argument", `Tapez exactement « ${SUB_REST_PHRASE} » pour confirmer.`);
         const state = (await transaction.get(db.doc(`feeAllocationStates/${allocationStateId(schoolId, yearId, currency)}`))).data();
         if (!["ACTIVE", "PAUSED"].includes(state?.status)) fail(409, "failed-precondition", "La répartition n'est pas activée.");
         if (restForecast?.revision && (await transaction.get(db.doc(`feeAllocationForecastSignals/${forecastSignalId(schoolId, yearId)}`))).data()?.revision !== restForecast.revision)
