@@ -51,7 +51,7 @@ describe("PDF Dashboard Coordination", () => {
     expect(sections).not.toContain("Synthèse financière");
     expect(sections).not.toContain("Arriérés des années antérieures");
     expect(sections).toContain("Minerval");
-    expect(sections).toContain("Mouvement des transactions par jour · USD");
+    expect(sections).toContain("Entrées et sorties · USD");
     expect(sections).toContain("Transactions du jour");
     expect(sections).toContain("Élèves par classe");
     const usd = sections.indexOf("Indicateurs financiers · USD");
