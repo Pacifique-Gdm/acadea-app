@@ -23,6 +23,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { personFunctionLabel } from "../../utils/roleLabels";
 import { SectionSettingsManagerField } from "../../components/personnel/SectionSettingsManagerField";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type ProfileForm = Partial<Omit<PersonnelProfile, "id" | "schoolId" | "personnelId" | "matricule" | "createdAt" | "createdBy" | "updatedAt" | "updatedBy">>;
 
@@ -140,7 +141,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     if (readOnly) return;
     if (!selected || !confirming || busy) return;
     const expectedConfirmation = confirming === "archive" ? "ARCHIVER PERSONNEL" : "DÉSARCHIVER PERSONNEL";
-    if (statusConfirmation !== expectedConfirmation) return;
+    if (!confirmationMatches(statusConfirmation, expectedConfirmation)) return;
     setBusy(true); setError("");
     try {
       if (isServicePersonnel(selected)) await changeServicePersonnelStatus({ schoolId: school.id, personnelId: selected.id, archive: confirming === "archive" });
@@ -185,6 +186,6 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       </div>
     </AdminDrawer>}
 
-    {!readOnly && confirming && selected && (() => { const expectedConfirmation = confirming === "archive" ? "ARCHIVER PERSONNEL" : "DÉSARCHIVER PERSONNEL"; return <AdminDrawer title={confirming === "archive" ? "Archiver ce personnel ?" : "Désarchiver ce personnel ?"} closeLabel="Fermer la confirmation" onClose={() => { if (!busy) { setConfirming(undefined); setStatusConfirmation(""); } }}><p>{isServicePersonnel(selected) ? "La fiche administrative restera consultable dans les archives ; aucun compte Acadéa n'est concerné." : confirming === "archive" ? "Ce compte ne pourra plus accéder à Acadéa, mais son historique sera conservé." : "Ce compte pourra de nouveau accéder à Acadéa avec ses identifiants existants."}</p><p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Saisissez exactement : {expectedConfirmation}</p><label className="grid gap-1 text-sm font-semibold">Confirmation<input className="input" value={statusConfirmation} disabled={busy} autoComplete="off" placeholder={expectedConfirmation} onChange={(event) => setStatusConfirmation(event.target.value)}/></label><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setConfirming(undefined); setStatusConfirmation(""); }}>Annuler</button><button type="button" className={confirming === "archive" ? "rounded bg-red-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" : "primary-button justify-center"} disabled={busy || statusConfirmation !== expectedConfirmation} onClick={() => void changeStatus()}>{busy ? "Traitement…" : confirming === "archive" ? "Archiver" : "Désarchiver"}</button></div></AdminDrawer>; })()}
+    {!readOnly && confirming && selected && (() => { const expectedConfirmation = confirming === "archive" ? "ARCHIVER PERSONNEL" : "DÉSARCHIVER PERSONNEL"; return <AdminDrawer title={confirming === "archive" ? "Archiver ce personnel ?" : "Désarchiver ce personnel ?"} closeLabel="Fermer la confirmation" onClose={() => { if (!busy) { setConfirming(undefined); setStatusConfirmation(""); } }}><p>{isServicePersonnel(selected) ? "La fiche administrative restera consultable dans les archives ; aucun compte Acadéa n'est concerné." : confirming === "archive" ? "Ce compte ne pourra plus accéder à Acadéa, mais son historique sera conservé." : "Ce compte pourra de nouveau accéder à Acadéa avec ses identifiants existants."}</p><p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Saisissez exactement : {expectedConfirmation}</p><label className="grid gap-1 text-sm font-semibold">Confirmation<input className="input" value={statusConfirmation} disabled={busy} autoComplete="off" placeholder={expectedConfirmation} onChange={(event) => setStatusConfirmation(event.target.value)}/></label><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setConfirming(undefined); setStatusConfirmation(""); }}>Annuler</button><button type="button" className={confirming === "archive" ? "rounded bg-red-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" : "primary-button justify-center"} disabled={busy || !confirmationMatches(statusConfirmation, expectedConfirmation)} onClick={() => void changeStatus()}>{busy ? "Traitement…" : confirming === "archive" ? "Archiver" : "Désarchiver"}</button></div></AdminDrawer>; })()}
   </div>;
 }

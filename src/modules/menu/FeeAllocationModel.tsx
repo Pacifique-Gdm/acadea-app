@@ -11,6 +11,7 @@ import { formatCurrencyMoney } from "../../utils/currency";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ModelClassesTable, ModelExample } from "./FeeAllocationModelClasses";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const message = (cause: unknown) => userFacingError(cause, "Modèle de la coordination indisponible.");
 const newId = () => crypto.randomUUID().replaceAll("-", "");
@@ -90,7 +91,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const subChanges = plan.subRubrics.some((sub) => sub.changed);
   // Lot « Arbre complet » (cas BUMBU) : sous-rubriques en attente sur des rubriques qui n'en ont aucune → pas de phrase (le serveur décide).
   const phraseNeeded = model.active && subChanges && model.subRubricsWithoutPhrase !== true;
-  const ready = !plan.errors.length && (!phraseNeeded || typed === SUB_RUBRICS_PHRASE);
+  const ready = !plan.errors.length && (!phraseNeeded || confirmationMatches(typed, SUB_RUBRICS_PHRASE));
   const shownSubs = new Set(plan.groups.filter((group) => !group.skipped).flatMap((group) => group.rows.map((row) => row.key)));
   const otherSubs = plan.subRubrics.filter((sub) => !shownSubs.has(sub.key));
   const hasBox = plan.groups.some((group) => group.rows.some((row) => row.editKey));

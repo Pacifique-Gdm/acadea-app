@@ -12,6 +12,7 @@ import { cachedSchoolSearchEntries, searchSchoolEntries } from "./_lib/schoolSea
 import { isSafeSchoolScopeId, readSchoolDrawerSummary, readSchoolHistoryPage } from "./_lib/schoolDrawerSummary.js";
 import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_lib/loginImage.js";
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
+import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 
 export const maxDuration = 300;
 
@@ -44,13 +45,14 @@ function normalizeText(value) {
 
 const SCHOOL_INFORMATION_CONFIRMATION = "MODIFIER INFORMATIONS ÉCOLE";
 const SCHOOL_OPTION_RENAME_CONFIRMATION = "CHANGER LE NOM DE CETTE OPTION";
+const SCHOOL_DELETE_CONFIRMATION = "SUPPRIMER ÉCOLE";
 
 function optionNameKey(value) {
   return canonicalSchoolOption(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
 }
 
 export function validateSchoolOptionRename(school, body) {
-  if (body.confirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION) return { error: "Confirmation exacte requise." };
+  if (!confirmationMatches(body.confirmation, SCHOOL_OPTION_RENAME_CONFIRMATION)) return { error: "Confirmation exacte requise." };
   if (typeof body.option !== "string" || typeof body.newName !== "string") return { error: "Option ou nouveau nom invalide." };
   const option = body.option.trim();
   const newName = body.newName.trim().replace(/\s+/g, " ");
@@ -249,7 +251,7 @@ export default async function handler(req, res) {
     const schoolRef = db.doc(`schools/${schoolId}`);
     const schoolSnapshot = await schoolRef.get();
     if (!schoolSnapshot.exists) {
-      if (action === "delete" && body.confirmation === "SUPPRIMER ECOLE") {
+      if (action === "delete" && confirmationMatches(body.confirmation, SCHOOL_DELETE_CONFIRMATION)) {
         sendJson(res, 200, { schoolId, status: "complete", alreadyDeleted: true, deletedCount: 0, firestoreDeletedCount: 0, authDeleted: 0, storageDeleted: 0, collections: [] });
         return;
       }
@@ -280,7 +282,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "change-acronym") {
-      if (body.confirmation !== "MODIFIER LE SIGLE") {
+      if (!confirmationMatches(body.confirmation, "MODIFIER LE SIGLE")) {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -309,7 +311,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "update") {
-      if (body.confirmation !== SCHOOL_INFORMATION_CONFIRMATION) {
+      if (!confirmationMatches(body.confirmation, SCHOOL_INFORMATION_CONFIRMATION)) {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -342,7 +344,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "change-currency") {
-      if (body.confirmation !== "CHANGER LA DEVISE") {
+      if (!confirmationMatches(body.confirmation, "CHANGER LA DEVISE")) {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -428,7 +430,7 @@ export default async function handler(req, res) {
 
     if (action === "suspend" || action === "reactivate") {
       const expectedConfirmation = action === "suspend" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE";
-      if (body.confirmation !== expectedConfirmation) {
+      if (!confirmationMatches(body.confirmation, expectedConfirmation)) {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -450,7 +452,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "delete") {
-      if (body.confirmation !== "SUPPRIMER ECOLE") {
+      if (!confirmationMatches(body.confirmation, SCHOOL_DELETE_CONFIRMATION)) {
         sendJson(res, 400, { error: "Confirmation de suppression invalide.", code: "invalid-argument" });
         return;
       }

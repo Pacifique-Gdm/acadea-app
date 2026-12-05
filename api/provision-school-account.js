@@ -13,6 +13,7 @@ import { saveStudyAssignments, setStudyAssignmentActive } from "./_lib/studyAssi
 import { findProvisioningReceipt, provisioningReceipt, provisioningRequestId } from "./_lib/provisioningReceipt.js";
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import { prepareManagerCleanup, setSectionSettingsManager } from "./_lib/sectionSettingsManagers.js";
+import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -230,7 +231,7 @@ async function deleteParentAccount({ auth, db, caller, body }) {
   if (!schoolId || !parentId) {
     throw Object.assign(new Error("École et parent requis."), { statusCode: 400 });
   }
-  if (confirmation !== parentDeleteConfirmation) {
+  if (!confirmationMatches(confirmation, parentDeleteConfirmation)) {
     throw Object.assign(new Error("Confirmation de suppression invalide."), { statusCode: 400 });
   }
 
@@ -308,7 +309,7 @@ export async function unlinkParentFromStudent({ db, caller, body }) {
   if (!schoolId || !schoolYearId || !studentId || !parentId) {
     throw Object.assign(new Error("École, année scolaire, élève et parent requis."), { statusCode: 400, code: "invalid-argument" });
   }
-  if (confirmation !== parentUnlinkConfirmation && confirmation !== parentStudentUnlinkConfirmation) {
+  if (!confirmationMatches(confirmation, parentUnlinkConfirmation) && !confirmationMatches(confirmation, parentStudentUnlinkConfirmation)) {
     throw Object.assign(new Error("Veuillez saisir exactement la confirmation de déliaison demandée."), { statusCode: 400, code: "invalid-confirmation" });
   }
   if (!caller?.uid || !["school_admin", "secretary", "cashier"].includes(caller.role)) {
@@ -400,7 +401,7 @@ export async function linkParentToStudent({ db, caller, body }) {
   if (!schoolId || !schoolYearId || !studentId || !parentId) {
     throw Object.assign(new Error("École, année scolaire, élève et parent requis."), { statusCode: 400, code: "invalid-argument" });
   }
-  if (confirmation !== parentLinkConfirmation) {
+  if (!confirmationMatches(confirmation, parentLinkConfirmation)) {
     throw Object.assign(new Error("Veuillez saisir exactement la confirmation de liaison demandée."), { statusCode: 400, code: "invalid-confirmation" });
   }
   if (!caller?.uid || !["school_admin", "secretary", "cashier"].includes(caller.role)) {
@@ -544,7 +545,7 @@ export async function removeSchoolAdmin({ auth, db, caller, body }) {
   if (!schoolId || !adminId) {
     throw Object.assign(new Error("École et administrateur requis."), { statusCode: 400 });
   }
-  if (confirmation !== adminRemovalConfirmation) {
+  if (!confirmationMatches(confirmation, adminRemovalConfirmation)) {
     throw Object.assign(new Error("Confirmation de retrait invalide."), { statusCode: 400 });
   }
 

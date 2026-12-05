@@ -41,6 +41,7 @@ import {
 import type { ValveAttachmentDraft } from "../../utils/valves";
 import { prepareValveAttachments, VALVE_ATTACHMENT_ACCEPT } from "../../utils/valvesMedia";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -205,7 +206,7 @@ export function ValvesDrawerContent({
         setFeedback("Cette section n’est plus active dans les paramètres de l’école.");
         return;
       }
-      if (editingId && modifyConfirmation !== "MODIFIER LA PUBLICATION") {
+      if (editingId && !confirmationMatches(modifyConfirmation, "MODIFIER LA PUBLICATION")) {
         setFeedback("Veuillez saisir exactement MODIFIER LA PUBLICATION pour confirmer la modification.");
         return;
       }
@@ -451,7 +452,7 @@ export function ValvesDrawerContent({
   }
 
   async function confirmDeletePublication() {
-    if (!deleteTarget || deleteConfirmation !== "SUPPRIMER LA PUBLICATION") return;
+    if (!deleteTarget || !confirmationMatches(deleteConfirmation, "SUPPRIMER LA PUBLICATION")) return;
     const publication = deleteTarget;
     if (!db) {
       setFeedback("Suppression impossible : base de données indisponible.");
@@ -477,7 +478,7 @@ export function ValvesDrawerContent({
     closeDeletePublication();
   }
 
-  const publishDisabled = isPublishing || isPreparingAttachment || (Boolean(editingId) && modifyConfirmation !== "MODIFIER LA PUBLICATION");
+  const publishDisabled = isPublishing || isPreparingAttachment || (Boolean(editingId) && !confirmationMatches(modifyConfirmation, "MODIFIER LA PUBLICATION"));
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -563,7 +564,7 @@ export function ValvesDrawerContent({
                 className="input"
                 placeholder="MODIFIER LA PUBLICATION"
               />
-              {modifyConfirmation && modifyConfirmation !== "MODIFIER LA PUBLICATION" && (
+              {modifyConfirmation && !confirmationMatches(modifyConfirmation, "MODIFIER LA PUBLICATION") && (
                 <span className="text-xs font-semibold text-red-600">Phrase incorrecte. Veuillez saisir exactement : MODIFIER LA PUBLICATION</span>
               )}
             </label>
@@ -639,7 +640,7 @@ export function ValvesDrawerContent({
                   placeholder="SUPPRIMER LA PUBLICATION"
                 />
               </label>
-              {deleteConfirmation && deleteConfirmation !== "SUPPRIMER LA PUBLICATION" && (
+              {deleteConfirmation && !confirmationMatches(deleteConfirmation, "SUPPRIMER LA PUBLICATION") && (
                 <p className="rounded bg-red-50 p-3 text-sm font-semibold text-red-700">
                   Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LA PUBLICATION
                 </p>
@@ -650,7 +651,7 @@ export function ValvesDrawerContent({
                   onClick={confirmDeletePublication}
                   type="button"
                   className="rounded bg-red-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-                  disabled={deleteConfirmation !== "SUPPRIMER LA PUBLICATION"}
+                  disabled={!confirmationMatches(deleteConfirmation, "SUPPRIMER LA PUBLICATION")}
                 >
                   Supprimer
                 </button>

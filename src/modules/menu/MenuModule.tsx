@@ -44,6 +44,7 @@ import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { userFacingError } from "../../utils/userFacingError";
 import { noChildrenMessage } from "../../utils/parentsDirectory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -345,7 +346,7 @@ export function MenuModule({
       setParentDeleteError("Suppression refusée : ce parent n'appartient pas à cette école.");
       return;
     }
-    if (parentDeleteConfirmation !== "SUPPRIMER LE PARENT") {
+    if (!confirmationMatches(parentDeleteConfirmation, "SUPPRIMER LE PARENT")) {
       setParentDeleteError("Veuillez saisir exactement SUPPRIMER LE PARENT pour confirmer.");
       return;
     }
@@ -460,8 +461,8 @@ export function MenuModule({
   function confirmYearAction() {
     if (!yearAction || yearManagementLocked) return;
 
-    const expectedConfirmation = yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE";
-    if (yearActionConfirmation !== expectedConfirmation) return;
+    const expectedConfirmation = yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE";
+    if (!confirmationMatches(yearActionConfirmation, expectedConfirmation)) return;
 
     if (yearAction.type === "archive") {
       const targetYear = years.find((year) => year.id === yearAction.yearId);
@@ -497,8 +498,8 @@ export function MenuModule({
   function createNewSchoolYear() {
     if (yearManagementLocked) return;
     setNewYearError("");
-    if (newYearConfirmation !== "CREER UNE NOUVELLE ANNEE") {
-      setNewYearError("Veuillez saisir exactement CREER UNE NOUVELLE ANNEE pour confirmer.");
+    if (!confirmationMatches(newYearConfirmation, "CRÉER UNE NOUVELLE ANNÉE")) {
+      setNewYearError("Veuillez saisir exactement CRÉER UNE NOUVELLE ANNÉE pour confirmer.");
       return;
     }
     // Lot 15 : seulement le nom ; les dates en sont calculées ; année en avance, passée ou existante refusée.
@@ -627,8 +628,8 @@ export function MenuModule({
         className: feeTargetClassName(target), ...(feeTargetHasOption(target) ? { classOptionKey: target } : {}),
       })));
       if (duplicateTarget) { setFeeSaveError("Ce type de frais existe déjà pour cette classe."); return; }
-      if (!editingFeeId && confirmation !== "AJOUTER CE FRAIS") { setFeeAddConfirmation(""); setFeeAddPending(true); return; }
-      if (editingFeeId && confirmation !== "MODIFIER CE FRAIS") { setFeeEditConfirmation(""); setFeeEditPending(true); return; }
+      if (!editingFeeId && !confirmationMatches(confirmation, "AJOUTER CE FRAIS")) { setFeeAddConfirmation(""); setFeeAddPending(true); return; }
+      if (editingFeeId && !confirmationMatches(confirmation, "MODIFIER CE FRAIS")) { setFeeEditConfirmation(""); setFeeEditPending(true); return; }
       request = { schoolYearId: selectedYear.id, requestId: createId("fee-request"),
         ...(editingFeeId ? { editingFeeId } : {}),
         fees: selectedClasses.map((target, index) => ({
@@ -725,7 +726,7 @@ export function MenuModule({
   }
 
   async function confirmDeleteFee() {
-    if (!feeDeleteTarget || feeDeleteConfirmation !== "SUPPRIMER LE FRAIS") return;
+    if (!feeDeleteTarget || !confirmationMatches(feeDeleteConfirmation, "SUPPRIMER LE FRAIS")) return;
     const fee = feeDeleteTarget;
     if (data.payments.some((payment) => payment.feeTypeId === fee.id)) {
       setFeeSaveError("Ce type de frais ne peut pas être supprimé car des paiements historiques y sont liés.");
@@ -1049,7 +1050,7 @@ export function MenuModule({
               <p className="text-xs text-slate-500">Seulement le nom, par exemple 2026-2027. L'année suivante peut être ouverte à partir du 1er juillet.</p>
               <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
                 Confirmation obligatoire
-                <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CREER UNE NOUVELLE ANNEE" />
+                <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CRÉER UNE NOUVELLE ANNÉE" />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button onClick={createNewSchoolYear} type="button" className="primary-button">
@@ -1102,13 +1103,13 @@ export function MenuModule({
                   value={yearActionConfirmation}
                   onChange={(event) => setYearActionConfirmation(event.target.value)}
                   className="input"
-                  placeholder={yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE"}
+                  placeholder={yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"}
                 />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={confirmYearAction}
-                  disabled={yearActionConfirmation !== (yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE")}
+                  disabled={!confirmationMatches(yearActionConfirmation, (yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"))}
                   className="primary-button disabled:cursor-not-allowed disabled:opacity-50"
                   type="button"
                 >
@@ -1294,10 +1295,10 @@ export function MenuModule({
                 <div className="mt-4 grid gap-3">
                   <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</p>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeEditConfirmation} onChange={(event) => setFeeEditConfirmation(event.target.value)} className="input" placeholder="MODIFIER CE FRAIS" /></label>
-                  {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</p>}
+                  {feeEditConfirmation && !confirmationMatches(feeEditConfirmation, "MODIFIER CE FRAIS") && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</p>}
                   <div className="grid grid-cols-2 gap-2">
                     <button onClick={() => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } }} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
-                    <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
+                    <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || !confirmationMatches(feeEditConfirmation, "MODIFIER CE FRAIS")} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
                   </div>
                 </div>
               </section>
@@ -1330,7 +1331,7 @@ export function MenuModule({
                       placeholder="SUPPRIMER LE FRAIS"
                     />
                   </label>
-                  {feeDeleteConfirmation && feeDeleteConfirmation !== "SUPPRIMER LE FRAIS" && (
+                  {feeDeleteConfirmation && !confirmationMatches(feeDeleteConfirmation, "SUPPRIMER LE FRAIS") && (
                     <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
                       Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LE FRAIS
                     </p>
@@ -1341,7 +1342,7 @@ export function MenuModule({
                     </button>
                     <button
                        onClick={() => void confirmDeleteFee()}
-                       disabled={feeDeleteSaving || feeDeleteConfirmation !== "SUPPRIMER LE FRAIS"}
+                       disabled={feeDeleteSaving || !confirmationMatches(feeDeleteConfirmation, "SUPPRIMER LE FRAIS")}
                       type="button"
                       className="inline-flex items-center justify-center gap-2 rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
@@ -1362,10 +1363,10 @@ export function MenuModule({
                 <div className="mt-4 grid gap-3">
                   <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</p>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeAddConfirmation} onChange={(event) => setFeeAddConfirmation(event.target.value)} className="input" placeholder="AJOUTER CE FRAIS" /></label>
-                  {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</p>}
+                  {feeAddConfirmation && !confirmationMatches(feeAddConfirmation, "AJOUTER CE FRAIS") && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</p>}
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button onClick={() => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } }} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
-                    <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
+                    <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || !confirmationMatches(feeAddConfirmation, "AJOUTER CE FRAIS")} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
                   </div>
                 </div>
               </section>
@@ -1544,7 +1545,7 @@ export function MenuModule({
               <button
                 onClick={confirmDeleteParent}
                 type="button"
-                disabled={!parentDeleteTarget || parentDeleteConfirmation !== "SUPPRIMER LE PARENT" || parentDeleteSaving}
+                disabled={!parentDeleteTarget || !confirmationMatches(parentDeleteConfirmation, "SUPPRIMER LE PARENT") || parentDeleteSaving}
                 className="inline-flex items-center justify-center gap-2 rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" /> {parentDeleteSaving ? "Suppression..." : "Supprimer"}

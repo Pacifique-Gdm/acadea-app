@@ -50,6 +50,7 @@ import type { AppData, AppUser, AuditLog, BiometricTerminal, BiometricTerminalSt
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -487,7 +488,7 @@ export function PlatformModule({
     if (!school || schoolStatusSavingRef.current) return;
     const action = school.status === "active" ? "suspend" : "reactivate";
     const expectedConfirmation = action === "suspend" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE";
-    if (schoolStatusConfirmation !== expectedConfirmation) return;
+    if (!confirmationMatches(schoolStatusConfirmation, expectedConfirmation)) return;
 
     schoolStatusSavingRef.current = true;
     setSchoolStatusSaving(true);
@@ -574,7 +575,7 @@ export function PlatformModule({
   }
 
   async function saveSchoolOptionName() {
-    if (!drawerSchool || drawerSchool.id !== optionRenameSchoolId || !optionRenameTarget || optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION) return;
+    if (!drawerSchool || drawerSchool.id !== optionRenameSchoolId || !optionRenameTarget || optionRenameSaving || !confirmationMatches(optionRenameConfirmation, SCHOOL_OPTION_RENAME_CONFIRMATION)) return;
     setOptionRenameSaving(true);
     setOptionRenameError("");
     try {
@@ -731,9 +732,9 @@ export function PlatformModule({
     if (!schoolDeleteTarget || schoolDeleteLoading) return;
     const school = schoolDeleteTarget;
     const normalizedConfirmation = schoolDeleteConfirmation.trim();
-    if (normalizedConfirmation !== "SUPPRIMER ECOLE") {
+    if (!confirmationMatches(normalizedConfirmation, "SUPPRIMER ÉCOLE")) {
       setSchoolActionSuccess("");
-      setSchoolActionError("Confirmation de suppression invalide. Tapez exactement SUPPRIMER ECOLE.");
+      setSchoolActionError("Confirmation de suppression invalide. Tapez exactement SUPPRIMER ÉCOLE.");
       return;
     }
 
@@ -785,7 +786,7 @@ export function PlatformModule({
 
   async function savePlatformLogo(logoUrl: string) {
     const expected = platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO";
-    if (platformLogoSavingRef.current || platformLogoConfirmation !== expected || !platformLogoAction) return;
+    if (platformLogoSavingRef.current || !confirmationMatches(platformLogoConfirmation, expected) || !platformLogoAction) return;
     platformLogoSavingRef.current = true;
     setPlatformLogoSaving(true);
     setPlatformLogoError("");
@@ -902,7 +903,7 @@ export function PlatformModule({
   }
 
   async function confirmCurrencyChange() {
-    if (!currencyChangeTarget || currencyChangeLoading || currencyChangeConfirmation !== "CHANGER LA DEVISE") return;
+    if (!currencyChangeTarget || currencyChangeLoading || !confirmationMatches(currencyChangeConfirmation, "CHANGER LA DEVISE")) return;
     setCurrencyChangeLoading(true);
     setSchoolActionError("");
     try {
@@ -1247,7 +1248,7 @@ export function PlatformModule({
           <input aria-label="Phrase de confirmation du logo" value={platformLogoConfirmation} onChange={(event) => setPlatformLogoConfirmation(event.target.value)} className="input" autoComplete="off" disabled={platformLogoSaving} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={platformLogoSaving} onClick={() => { setPlatformLogoAction(null); setPlatformLogoConfirmation(""); }}>Annuler</button>
-            <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={platformLogoSaving || platformLogoConfirmation !== (platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO")} onClick={() => void savePlatformLogo(platformLogoAction === "delete" ? "" : platformLogoDraft)}>{platformLogoSaving ? "Enregistrement…" : "Confirmer"}</button>
+            <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={platformLogoSaving || !confirmationMatches(platformLogoConfirmation, (platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO"))} onClick={() => void savePlatformLogo(platformLogoAction === "delete" ? "" : platformLogoDraft)}>{platformLogoSaving ? "Enregistrement…" : "Confirmer"}</button>
           </div>
         </div>}
         <button onClick={() => { if (platformLogoDraft) { setPlatformLogoAction("save"); setPlatformLogoConfirmation(""); setPlatformLogoError(""); } }} className="primary-button w-full justify-center" type="button" disabled={platformLogoSaving || !platformLogoDraft || platformLogoDraft === platformLogoUrl}>
@@ -1745,7 +1746,7 @@ export function PlatformModule({
                     <p>Saisissez exactement : <strong>{SCHOOL_OPTION_RENAME_CONFIRMATION}</strong></p>
                     <input aria-label="Confirmation du renommage de l'option" className="input" autoComplete="off" value={optionRenameConfirmation} onChange={(event) => setOptionRenameConfirmation(event.target.value)} disabled={optionRenameSaving} />
                     <ErrorNotice error={optionRenameError} onRetry={() => void saveSchoolOptionName()} />
-                    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></div>
+                    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || !confirmationMatches(optionRenameConfirmation, SCHOOL_OPTION_RENAME_CONFIRMATION) || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></div>
                   </div>}
                 </div>
                 <InfoRow label="Type" value={drawerSchool.schoolType ?? "-"} />
@@ -2023,7 +2024,7 @@ export function PlatformModule({
             <ErrorNotice error={schoolActionError} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
-              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || schoolStatusConfirmation !== (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE")}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
+              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
             </div>
           </div>
         </AdminDrawer>
@@ -2032,7 +2033,7 @@ export function PlatformModule({
       {schoolDeleteTarget && (
         <AdminDrawer title="Supprimer l'école" onClose={closeDeleteSchoolDialog} closeLabel="Annuler la suppression de l'école">
           <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
-            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ECOLE
+            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ÉCOLE
           </p>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
@@ -2043,13 +2044,13 @@ export function PlatformModule({
                 setSchoolActionError("");
               }}
               className="input"
-              placeholder="SUPPRIMER ECOLE"
+              placeholder="SUPPRIMER ÉCOLE"
               disabled={schoolDeleteLoading}
             />
           </label>
-          {schoolDeleteConfirmation && schoolDeleteConfirmation.trim() !== "SUPPRIMER ECOLE" && (
+          {schoolDeleteConfirmation && !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE") && (
             <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-700">
-              Confirmation incorrecte. Saisissez exactement : SUPPRIMER ECOLE
+              Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
             </p>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2058,7 +2059,7 @@ export function PlatformModule({
             </button>
             <button
               onClick={() => void deleteSchool()}
-              disabled={schoolDeleteLoading || schoolDeleteConfirmation.trim() !== "SUPPRIMER ECOLE"}
+              disabled={schoolDeleteLoading || !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE")}
               className="inline-flex min-w-0 items-center justify-center rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               type="button"
             >
@@ -2117,7 +2118,7 @@ export function PlatformModule({
               disabled={currencyChangeLoading}
             />
           </label>
-          {currencyChangeConfirmation && currencyChangeConfirmation !== "CHANGER LA DEVISE" && (
+          {currencyChangeConfirmation && !confirmationMatches(currencyChangeConfirmation, "CHANGER LA DEVISE") && (
             <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
               Confirmation incorrecte. Saisissez exactement : CHANGER LA DEVISE
             </p>
@@ -2128,7 +2129,7 @@ export function PlatformModule({
               type="button"
               className="primary-button justify-center"
               onClick={() => void confirmCurrencyChange()}
-              disabled={currencyChangeLoading || currencyChangeConfirmation !== "CHANGER LA DEVISE"}
+              disabled={currencyChangeLoading || !confirmationMatches(currencyChangeConfirmation, "CHANGER LA DEVISE")}
             >
               {currencyChangeLoading ? "Enregistrement..." : "Confirmer"}
             </button>

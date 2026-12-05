@@ -1,3 +1,4 @@
+import { confirmationMatches } from "../../api/_lib/confirmationPhrase.js";
 // Technical foundation only: no business operation is sent by this module.
 export type OfflineOperationStatus =
   | "LOCAL_PENDING"
@@ -252,7 +253,7 @@ export async function removeConfirmedOfflineOperation(scope: OfflineScope, id: s
 
 /** Explicit human abandonment only after a definitive server refusal; never for an uncertain network outcome. */
 export async function abandonFailedOfflineOperation(scope: OfflineScope, id: string, confirmation: string): Promise<void> {
-  if (confirmation !== "ABANDONNER LE BROUILLON") throw new Error("Confirmation d'abandon incorrecte.");
+  if (!confirmationMatches(confirmation, "ABANDONNER LE BROUILLON")) throw new Error("Confirmation d'abandon incorrecte.");
   const scopeKey = partition(scope);
   const database = await openDatabase();
   try {

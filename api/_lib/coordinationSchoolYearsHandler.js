@@ -3,13 +3,14 @@ import { API_RATE_LIMITS, enforceApiRateLimit, sendRateLimitError } from "./rate
 import { chunks, coordinationHttpError, requireActiveCoordinationActor, resolveCoordinationSchoolScope } from "./coordination.js";
 import { createHash } from "node:crypto";
 import { schoolYearOpeningDecision } from "./schoolYearOpening.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 // Regroupement lot 2 (limite de 12 fonctions Vercel) : ancien fichier api/manage-coordination-school-years.js.
 // L’adresse /api/manage-coordination-school-years est gardée : vercel.json la redirige vers
 // /api/manage-coordination?route=coordination-school-years, qui appelle ce code sans rien changer aux réponses.
 export const COORDINATION_SCHOOL_YEARS_ROUTE = "coordination-school-years";
 
-const CONFIRMATIONS = { close: "CLOTURER LES ANNEES SCOLAIRES", reactivate: "REACTIVER LES ANNEES SCOLAIRES" };
+const CONFIRMATIONS = { close: "CLÔTURER LES ANNÉES SCOLAIRES", reactivate: "RÉACTIVER LES ANNÉES SCOLAIRES" };
 
 function sendJson(res, status, body) { res.statusCode = status; res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(body)); }
 function text(value, max = 160) { return String(value ?? "").trim().slice(0, max); }
@@ -155,7 +156,7 @@ export default async function handler(req, res) {
     }
     if (caller.role !== "coordination_admin") throw coordinationHttpError(403, "not-authorized", "La gouvernance annuelle reste réservée au Coordinateur principal.");
     if (!["close", "reactivate", "open"].includes(action)) throw coordinationHttpError(400, "invalid-action", "Action invalide.");
-    if ((CONFIRMATIONS[action] && input.confirmation !== CONFIRMATIONS[action]) || (action === "open" && input.confirmed !== true)) throw coordinationHttpError(400, "confirmation-required", "Confirmation exacte requise.");
+    if ((CONFIRMATIONS[action] && !confirmationMatches(input.confirmation, CONFIRMATIONS[action])) || (action === "open" && input.confirmed !== true)) throw coordinationHttpError(400, "confirmation-required", "Confirmation exacte requise.");
     return sendJson(res, 200, await mutateYears(db, caller, input, action));
   } catch (error) {
     if (sendRateLimitError(res, error)) return;

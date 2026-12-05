@@ -1,3 +1,4 @@
+import { confirmationMatches } from "../../api/_lib/confirmationPhrase.js";
 export type SchoolSectionAction = "check" | "uncheck";
 
 export const SCHOOL_SECTION_CONFIRMATIONS: Record<SchoolSectionAction, string> = {
@@ -6,5 +7,5 @@ export const SCHOOL_SECTION_CONFIRMATIONS: Record<SchoolSectionAction, string> =
 };
 
 export function isSchoolSectionConfirmation(action: SchoolSectionAction, value: string): boolean {
-  return value === SCHOOL_SECTION_CONFIRMATIONS[action];
+  return confirmationMatches(value, SCHOOL_SECTION_CONFIRMATIONS[action]);
 }

@@ -17,6 +17,7 @@ import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { allocationStateId } from "./feeAllocationRuntime.js";
 import { isCatalogRubricId, validateSocialSubOverrides } from "./feeAllocationSubRubrics.js";
 import { rubricCatalogId } from "./feeAllocationRubrics.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 export const socialPartActions = new Set(["get-social-part", "get-social-parts", "publish-social-part", "publish-social-parts"]);
 /** Phrase que l'Administrateur tape lui-même pour publier une partie 2. */
@@ -104,7 +105,7 @@ export async function manageSocialPart({ db, caller, body, now = new Date().toIS
     ? Object.entries(body.socialSubRubrics) : null;
   if (!subEntries || subEntries.length > 40 || subEntries.some(([rubricId]) => !isCatalogRubricId(rubricId))) fail("Demande invalide.", "invalid-argument", 400);
   if (!isAdmin(caller.role)) fail("Action réservée à l'Administrateur.", "permission-denied", 403);
-  if (body.confirmation !== SOCIAL_PUBLISH_CONFIRMATION) fail(`Tapez exactement « ${SOCIAL_PUBLISH_CONFIRMATION} » pour publier la partie 2.`, "invalid-argument", 400);
+  if (!confirmationMatches(body.confirmation, SOCIAL_PUBLISH_CONFIRMATION)) fail(`Tapez exactement « ${SOCIAL_PUBLISH_CONFIRMATION} » pour publier la partie 2.`, "invalid-argument", 400);
   if (!id(body.requestId) || body.requestId.length < 12 || !Array.isArray(body.items) || body.items.length < (subEntries.length ? 0 : 1) || body.items.length > MAX_SOCIAL_ITEMS
     || body.items.some((item) => !item || typeof item !== "object" || Object.keys(item).some((key) => !["feeTypeId", "expectedPartOneVersionId", "expectedSocialVersionId", "rubrics"].includes(key))
       || !id(item.feeTypeId) || !id(item.expectedPartOneVersionId) || !(item.expectedSocialVersionId === null || id(item.expectedSocialVersionId)))

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { FinancialApiError } from "./financialTransactions.js";
 import { supportAmount, supportBalance, supportReductionCeiling, supportCeilingMessage } from "./socialSupportMath.js";
 import { toMoneyMinor, fromMoneyMinor } from "./money.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 // Lot 26c : la notion de « tiers » est supprimée (décision du propriétaire du 16/11/2026).
 const reasons = [
@@ -155,7 +156,7 @@ export async function manageSocialSupport({ db, caller, body }) {
     if (body.decisionId && !old) fail("Décision introuvable.");
     if (old && body.action === "save-social-support" && body.studentId != null && id(body.studentId) !== old.studentId)
       fail("Le bénéficiaire d'une décision sociale ne peut pas être modifié.", 409);
-    if (old && body.action === "save-social-support" && body.confirmation !== "JE CONFIRME LA MODIFICATION")
+    if (old && body.action === "save-social-support" && !confirmationMatches(body.confirmation, "JE CONFIRME LA MODIFICATION"))
       fail("Saisissez exactement JE CONFIRME LA MODIFICATION pour modifier cette décision.");
     if (
       old &&

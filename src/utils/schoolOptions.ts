@@ -1,3 +1,4 @@
+import { confirmationMatches } from "../../api/_lib/confirmationPhrase.js";
 function schoolOptionKey(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
 }
@@ -16,11 +17,11 @@ export function schoolOptionDisplayName(school: { schoolOptionDisplayNames?: Rec
 }
 
 export function isSchoolOptionAddConfirmation(value: string) {
-  return value === SCHOOL_OPTION_ADD_CONFIRMATION;
+  return confirmationMatches(value, SCHOOL_OPTION_ADD_CONFIRMATION);
 }
 
 export function isSchoolOptionDeleteConfirmation(value: string) {
-  return value === SCHOOL_OPTION_DELETE_CONFIRMATION;
+  return confirmationMatches(value, SCHOOL_OPTION_DELETE_CONFIRMATION);
 }
 
 /** Canonicalise uniquement un libellé du référentiel des options scolaires. */

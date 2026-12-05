@@ -30,6 +30,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type Drawer = "fees" | "finance" | "personnel" | "years" | "settings" | "history" | "subCoordinations" | "socialSupport" | "templates";
 const emptyModel: CoordinationReadModel = { students: [], feeTypes: [], payments: [], expenses: [], personnel: [], schoolYears: [], auditLogs: [] };
@@ -176,7 +177,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   async function mutateYears(action: "close" | "reactivate" | "open") {
     if (yearLock.current || !yearStatusReady) return;
     if (user.role !== "coordination_admin") { setError("La gouvernance annuelle reste réservée au Coordinateur principal."); return; }
-    if (action !== "open" && (yearConfirmation?.action !== action || yearConfirmation.value !== YEAR_CONFIRMATIONS[action])) return;
+    if (action !== "open" && (yearConfirmation?.action !== action || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[action]))) return;
     // Lot 15 : même règle que le serveur (année en avance ou passée refusée, avec un message clair).
     const opening = action === "open" ? schoolYearOpeningDecision(yearName) : null;
     if (opening && !opening.ok) { setError(userFacingError(opening, "Chargement impossible. Veuillez réessayer.")); return; }
@@ -201,7 +202,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   function openPersonnelTransfer() { setTransferForm(emptyTransferForm()); setTransferError(""); setTransferMessage(""); setTransferOpen(true); }
   function closePersonnelTransfer() { if (transferBusy) return; setTransferOpen(false); setTransferForm(emptyTransferForm()); setTransferError(""); }
   async function submitPersonnelTransfer() {
-    if (!selectedPersonnel?.schoolId || user.role !== "coordination_admin" || transferBusy || transferForm.confirmation !== PERSONNEL_TRANSFER_CONFIRMATION) return;
+    if (!selectedPersonnel?.schoolId || user.role !== "coordination_admin" || transferBusy || !confirmationMatches(transferForm.confirmation, PERSONNEL_TRANSFER_CONFIRMATION)) return;
     setTransferBusy(true); setTransferError("");
     try {
       const result = await transferCoordinationPersonnel({ personnelId: selectedPersonnel.id, sourceSchoolId: selectedPersonnel.schoolId, ...transferForm });
@@ -283,14 +284,14 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   }
   const transferDestinations = schools.filter((school) => school.id !== selectedPersonnel?.schoolId && school.status === "active");
   const transferAllowed = user.role === "coordination_admin" && selectedPersonnel?.active !== false && selectedPersonnel?.status !== "inactive" && transferDestinations.length > 0;
-  const transferReady = Boolean(transferForm.destinationSchoolId && transferForm.mutationDate && transferForm.reason.trim() && transferForm.confirmation === PERSONNEL_TRANSFER_CONFIRMATION);
+  const transferReady = Boolean(transferForm.destinationSchoolId && transferForm.mutationDate && transferForm.reason.trim() && confirmationMatches(transferForm.confirmation, PERSONNEL_TRANSFER_CONFIRMATION));
   return <section className="grid min-w-0 gap-3">
     <FeeAllocationEntry user={user} schools={schools} selectedSchoolId={selectedSchoolId} onSchoolChange={onSchoolChange} institution={coordinationPdfInstitution(coordination)} />
     {items.filter(([id]) => id !== "years").map(([id, label, Icon]) => <button key={id} type="button" onClick={() => { setDrawerSchoolId(selectedSchoolId); setDrawer(id); setSearch(""); setSelectedPersonnel(undefined); setTransferMessage(""); }} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Icon className="h-5 w-5"/></div><span className="break-words font-bold text-ink">{label}</span></div></button>)}
     <button type="button" onClick={() => { setDrawerSchoolId(selectedSchoolId); setDrawer("years"); setSearch(""); setSelectedPersonnel(undefined); setTransferMessage(""); }} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5"/></div><span className="break-words font-bold text-ink">Année scolaire</span></div></button>
     <div className="mt-2 border-t border-slate-200 pt-4"><LogoutButton onClick={onLogout}/></div>
     {drawer && <AdminDrawer width={drawer === "settings" ? "default" : "wide"} title={items.find(([id]) => id === drawer)?.[1] ?? "Coordination"} closeLabel="Fermer" toolbar={drawerToolbar()} footer={drawerFooter()} onClose={() => { if (yearLock.current) return; setDrawer(null); setYearConfirmation(null); setSelectedPersonnel(undefined); setTransferOpen(false); }}>{drawer !== "templates" && <><ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />{loading && <p className="text-sm text-slate-500">Chargement…</p>}</>}{drawerContent()}</AdminDrawer>}
-    {drawer === "years" && yearConfirmation && <AdminDrawer title={yearConfirmation.action === "close" ? "Confirmer la clôture des années scolaires" : "Confirmer la réactivation des années scolaires"} closeLabel="Annuler" onClose={() => { if (!yearLock.current) setYearConfirmation(null); }} footer={<button type="button" className="primary-button w-full justify-center" disabled={yearBusy || yearConfirmation.value !== YEAR_CONFIRMATIONS[yearConfirmation.action]} onClick={() => void mutateYears(yearConfirmation.action)}>{yearBusy ? "Traitement…" : "Confirmer"}</button>}>
+    {drawer === "years" && yearConfirmation && <AdminDrawer title={yearConfirmation.action === "close" ? "Confirmer la clôture des années scolaires" : "Confirmer la réactivation des années scolaires"} closeLabel="Annuler" onClose={() => { if (!yearLock.current) setYearConfirmation(null); }} footer={<button type="button" className="primary-button w-full justify-center" disabled={yearBusy || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[yearConfirmation.action])} onClick={() => void mutateYears(yearConfirmation.action)}>{yearBusy ? "Traitement…" : "Confirmer"}</button>}>
       <p className="text-sm text-slate-600">Cette opération concerne toutes les écoles du périmètre de la Coordination, indépendamment du filtre d’affichage. Les données historiques sont conservées.</p>
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
       <label className="grid gap-2 text-sm font-semibold">Saisissez exactement « {YEAR_CONFIRMATIONS[yearConfirmation.action]} »<input className="input w-full min-w-0" autoComplete="off" spellCheck={false} disabled={yearBusy} value={yearConfirmation.value} onChange={(event) => setYearConfirmation({ ...yearConfirmation, value: event.target.value })} /></label>

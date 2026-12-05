@@ -36,6 +36,7 @@ import { exportTeacherGradesPdf } from "./teacherGradingPdf";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../../components/ui";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -207,7 +208,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     if (!payload.length) return setSuccess("Aucune modification à enregistrer.");
     const invalid = payload.map((item) => validateScore(item.score, item.status, config.maxScore)).find(Boolean);
     if (invalid) return setError(invalid);
-    if (modifiesPersisted && (!confirmed || confirmation !== "grade" || confirmationText !== "MODIFIER LA CÔTE")) {
+    if (modifiesPersisted && (!confirmed || confirmation !== "grade" || !confirmationMatches(confirmationText, "MODIFIER LA CÔTE"))) {
       setConfirmation("grade"); setConfirmationText(""); return;
     }
     savingRef.current = true; setSaving(true); setError(""); setSuccess("");

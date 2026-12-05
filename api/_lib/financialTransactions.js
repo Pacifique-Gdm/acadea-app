@@ -9,6 +9,7 @@ import { prepareFeeAllocationExpense } from "./feeAllocationExpenses.js";
 import { normalizeStudentSearch, studentAlphabeticalKey, studentIdentityKey } from "../../src/utils/studentSearch.js";
 import { CLASS_CHANGE_CASHIER_ONLY_MESSAGE } from "../../src/utils/classChangeGuard.js";
 import { changeStudentClass } from "./studentClassChange.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 const PAYMENT_CREATE_KEYS = ["action", "schoolYearId", "studentId", "formerStudentId", "feeTypeId", "debtSchoolYearId", "amount", "note", "clientRequestId", "expectedCurrency", "expectedFeeAmount", "supportDecisionId", "proposedAt"];
 const ARREARS_READ_KEYS = ["action", "schoolYearId", "studentId"];
@@ -774,7 +775,7 @@ async function mutateExisting(transaction, db, caller, body, hash, now, kind, op
   const transactionId = text(body.transactionId, 160);
   const reason = text(body.reason, 500);
   if (!transactionId || !reason) throw new FinancialApiError(400, "invalid-argument", "Transaction et motif sont requis.");
-  if (isPayment && operation === "update" && body.confirmation !== "MODIFIER CE PAIEMENT") {
+  if (isPayment && operation === "update" && !confirmationMatches(body.confirmation, "MODIFIER CE PAIEMENT")) {
     throw new FinancialApiError(400, "invalid-argument", "Saisissez exactement MODIFIER CE PAIEMENT.");
   }
   const collectionName = isPayment ? "payments" : "expenses";

@@ -8,6 +8,7 @@ import type { SchedulePeriod, StudyClass, StudyDay, StudyDayVacation, StudyVacat
 import type { useStudyData } from "./useStudyData";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
 
@@ -54,7 +55,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
 
   async function save() {
     if (busy) return;
-    if (editing && confirmation !== "MODIFIER CETTE PÉRIODE") return setError("Saisissez exactement « MODIFIER CETTE PÉRIODE ».");
+    if (editing && !confirmationMatches(confirmation, "MODIFIER CETTE PÉRIODE")) return setError("Saisissez exactement « MODIFIER CETTE PÉRIODE ».");
     const now = new Date().toISOString();
     if (!editing && !selectedPairs.length) return setError("Choisissez des classes et une vacation avec au moins un jour de cours.");
     if (editing && periodHasEstablishedEntries(editing.id)) return setError("Cette période figure dans un horaire validé ou publié. Créez une nouvelle version sans modifier cet horaire.");
@@ -70,7 +71,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
 
   async function deactivate(item: SchedulePeriod) {
     if (busy) return;
-    if (deactivationConfirmation !== "DÉSACTIVER CETTE PÉRIODE") return setDeactivationError("Saisissez exactement « DÉSACTIVER CETTE PÉRIODE ».");
+    if (!confirmationMatches(deactivationConfirmation, "DÉSACTIVER CETTE PÉRIODE")) return setDeactivationError("Saisissez exactement « DÉSACTIVER CETTE PÉRIODE ».");
     if (periodHasEstablishedEntries(item.id)) return setDeactivationError("Cette période figure dans un horaire validé ou publié. Désactivation bloquée.");
     setBusy(true); setDeactivationError(""); setSuccess("");
     try {
@@ -83,7 +84,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   async function saveClassVacations() {
     if (busy || !selectedClasses.length) return setVacationError("Sélectionnez au moins une classe opérationnelle.");
     const replacing = selectedClasses.some((item) => item.vacation || item.saturdayVacation || item.dayVacations && Object.keys(item.dayVacations).length > 0);
-    if (replacing && vacationConfirmation !== "REMPLACER LES VACATIONS") return setVacationError("Saisissez exactement « REMPLACER LES VACATIONS » avant de remplacer une configuration particulière.");
+    if (replacing && !confirmationMatches(vacationConfirmation, "REMPLACER LES VACATIONS")) return setVacationError("Saisissez exactement « REMPLACER LES VACATIONS » avant de remplacer une configuration particulière.");
     if (selectedClasses.some((item) => classHasEstablishedEntries(item.id))) return setVacationError("Un horaire validé ou publié utilise une classe sélectionnée. Ses vacations ne peuvent pas être modifiées ici.");
     setBusy(true); setVacationError(""); setSuccess("");
     try {

@@ -1,5 +1,6 @@
 import { coordinationHttpError } from "./coordination.js";
 import { createAuthUserOnce } from "./accountEmailLock.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 const fail = (status, code, message) => { throw coordinationHttpError(status, code, message); };
 const text = (value, max = 160) => typeof value === "string" && value.trim().length <= max ? value.trim() : "";
@@ -58,7 +59,7 @@ export async function manageCoordinationAdministrator({ auth, db, caller, input,
   const profile = snapshot.data();
   if (!snapshot.exists || profile.role !== "coordination_admin" || profile.coordinationId !== coordinationId) fail(404, "not-found", "Coordinateur introuvable dans cette Coordination.");
   if (profile.removedAt) fail(409, "failed-precondition", "Ce Coordinateur a été supprimé.");
-  if (action === "remove-coordinator" && input.confirmation !== "SUPPRIMER CE COORDINATEUR") fail(400, "invalid-argument", "Confirmation de suppression invalide.");
+  if (action === "remove-coordinator" && !confirmationMatches(input.confirmation, "SUPPRIMER CE COORDINATEUR")) fail(400, "invalid-argument", "Confirmation de suppression invalide.");
   if (!["update-coordinator", "suspend-coordinator", "reactivate-coordinator", "remove-coordinator"].includes(action)) fail(400, "invalid-argument", "Action invalide.");
   if (action === "reactivate-coordinator" && coordination.status !== "active") fail(409, "failed-precondition", "La Coordination n'est pas active.");
   const previous = await auth.getUser(userId);

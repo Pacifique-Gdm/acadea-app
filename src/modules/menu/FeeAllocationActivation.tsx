@@ -12,11 +12,12 @@ import { openingPlan, reasonReady } from "./feeAllocationOpeningPlan";
 import { proofPhotoProblem, uploadProofPhoto } from "../../services/feeAllocationProofPhoto";
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
 import { LoadingSkeleton } from "../../components/ui";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const errorText = (e: unknown) => userFacingError(e, "Confirmation serveur indisponible.");
 /** Lot « 3 étapes » : phrases tapées par l'Administrateur. */
-export const VALIDATE_OPENING_PHRASE = "VALIDER LE SOLDE DE DEPART";
-export const CANCEL_OPENING_PHRASE = "ANNULER LE SOLDE DE DEPART";
+export const VALIDATE_OPENING_PHRASE = "VALIDER LE SOLDE DE DÉPART";
+export const CANCEL_OPENING_PHRASE = "ANNULER LE SOLDE DE DÉPART";
 
 /** Phrase à taper soi-même : pas de coller, pas de glisser, pas de remplissage automatique. */
 function PhraseField({ phrase, value, onChange, disabled, label }: { phrase: string; value: string; onChange: (value: string) => void; disabled?: boolean; label?: string }) {
@@ -45,7 +46,7 @@ export function ActivationSteps() {
     <p className="mt-2 font-semibold">Ensuite, 3 étapes</p>
     <ol className="ml-5 mt-1 grid list-decimal gap-1">
       <li>Vérifier et justifier : Acadéa examine les encaissements et dépenses déjà enregistrés. Les écritures signalées s’affichent sur le même écran : justifiez-les par une preuve Acadéa ou par un motif écrit (avec une photo si vous en avez une).</li>
-      <li>Valider le solde de départ : comptez la caisse, partagez les fonds entre les rubriques ; le reste va dans « Non affecté » avec une justification. Un écart de caisse ou des dépenses supérieures aux encaissements se déclarent avec un motif. Confirmez avec « VALIDER LE SOLDE DE DEPART ». Tant que l’école n’est pas active, « Annuler ce solde » permet de le refaire.</li>
+      <li>Valider le solde de départ : comptez la caisse, partagez les fonds entre les rubriques ; le reste va dans « Non affecté » avec une justification. Un écart de caisse ou des dépenses supérieures aux encaissements se déclarent avec un motif. Confirmez avec « VALIDER LE SOLDE DE DÉPART ». Tant que l’école n’est pas active, « Annuler ce solde » permet de le refaire.</li>
       <li>Activer : le même administrateur tape la phrase demandée.</li>
     </ol>
     <p className="mt-2">Une école sans aucun paiement ni dépense cette année passe directement à « Activer ». Un encaissement reçu pendant ces étapes ne fait rien recommencer : il est réparti à l’activation.</p>
@@ -156,7 +157,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   const loadJustifications = async () => parseJustifications(await allocationRequest<unknown>('get-justifications', {}));
   const money = (n: number) => formatCurrencyMoney(n / 100, view?.currency ?? workspace.currency);
   const opening = view?.opening;
-  const activationPhrase = view?.testOnly ? "ACTIVER LA REPARTITION FICTIVE" : "ACTIVER LA REPARTITION DE MON ETABLISSEMENT";
+  const activationPhrase = view?.testOnly ? "ACTIVER LA RÉPARTITION FICTIVE" : "ACTIVER LA RÉPARTITION DE MON ÉTABLISSEMENT";
   const fieldsLocked = busy || uncertain;
   async function continueScan() {
     if (locked.current || !view?.reconciliation || view.reconciliation.stale) return;
@@ -175,7 +176,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   // Lot « 3 étapes » : calcul guidé du solde de départ (« Non affecté » = le reste, écart de caisse, déficit).
   const plan2 = view?.inventory ? openingPlan({ rubricIds: view.rubrics.map(r => r.id), amounts, schoolAvailableMinor: view.inventory.schoolAvailableMinor,
     cashExpectedMinor: view.inventory.cashExpectedMinor ?? view.inventory.cashAvailableMinor, cash }) : null;
-  const openingReady = !!plan2 && !plan2.error && plan2.cashCountMinor !== null && confirmation === VALIDATE_OPENING_PHRASE
+  const openingReady = !!plan2 && !plan2.error && plan2.cashCountMinor !== null && confirmationMatches(confirmation, VALIDATE_OPENING_PHRASE)
     && (!plan2.needsDeficitReason || reasonReady(deficitReason)) && (!plan2.needsCashGapReason || reasonReady(cashGapReason))
     && (!plan2.needsUnallocatedReason || reasonReady(unallocatedReason));
   async function submitOpening() {
@@ -209,7 +210,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
       <p>Au moins une classe a une partie des cas sociaux différente de celle des élèves normaux. Les deux parties seront publiées en même temps.</p>
       <TypedConfirmation value={socialConfirmation} onChange={(value) => setSocialConfirmation(value)} disabled={fieldsLocked} /></div>}
   </div>;
-  const socialMissing = planSocial && socialConfirmation !== SOCIAL_PUBLISH_PHRASE;
+  const socialMissing = planSocial && !confirmationMatches(socialConfirmation, SOCIAL_PUBLISH_PHRASE);
   const planRequests = useRef(new Map<string, string>());
   const requestKey = (key: string) => { if (!planRequests.current.has(key)) planRequests.current.set(key, crypto.randomUUID().replaceAll("-", "")); return planRequests.current.get(key)!; };
   async function publishAll() {
@@ -321,7 +322,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
         {view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-2 rounded border p-3 text-justify text-sm" data-empty-history><legend>Activer</legend>
           <p>Aucun paiement, aucune dépense et aucune autre entrée ne sont enregistrés cette année : il n’y a rien à vérifier ni à partager. Toutes les rubriques partent de zéro.</p>
           <PhraseField phrase={activationPhrase} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
-          {primary('activate-without-history', 'Activer la répartition', () => void mutate('activate-without-history', { confirmation }), confirmation !== activationPhrase)}
+          {primary('activate-without-history', 'Activer la répartition', () => void mutate('activate-without-history', { confirmation }), !confirmationMatches(confirmation, activationPhrase))}
         </fieldset>}
         {view.inventory && plan2 && !view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-3 rounded border p-3 text-justify text-sm" data-opening-form><legend>Valider le solde de départ</legend>
           <p>Fonds scolaires justifiés (frais encaissés moins dépenses) : <strong>{money(view.inventory.schoolAvailableMinor)}</strong>.</p>
@@ -346,16 +347,16 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           {!!opening.cashGapMinor && <p>Écart de caisse déclaré : {money(opening.cashGapMinor)} (ajouté à « Non affecté »).</p>}
           {opening.status === 'proposed' ? <>
             <PhraseField phrase="APPROUVER LE RAPPROCHEMENT" value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
-            {primary('approve-opening', 'Approuver le solde de départ', () => void mutate('approve-opening', { openingId: opening.id, confirmation }), confirmation !== 'APPROUVER LE RAPPROCHEMENT')}
+            {primary('approve-opening', 'Approuver le solde de départ', () => void mutate('approve-opening', { openingId: opening.id, confirmation }), !confirmationMatches(confirmation, 'APPROUVER LE RAPPROCHEMENT'))}
           </> : <>
             {!opening.approvedByCurrentUser && <p role="alert">Seul l’administrateur qui a validé le solde peut activer.</p>}
             <PhraseField phrase={activationPhrase} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
-            {primary('activate', 'Activer la répartition', () => void mutate('activate', { openingId: opening.id, confirmation }), confirmation !== activationPhrase || !opening.approvedByCurrentUser)}
+            {primary('activate', 'Activer la répartition', () => void mutate('activate', { openingId: opening.id, confirmation }), !confirmationMatches(confirmation, activationPhrase) || !opening.approvedByCurrentUser)}
           </>}
           <button className="secondary-button justify-self-start" type="button" disabled={fieldsLocked} onClick={() => setCancelOpen(v => !v)} data-cancel-opening>Annuler ce solde</button>
           {cancelOpen && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-2"><p>Le solde sera annulé ; vous pourrez en saisir un nouveau. Rien n’est encore réparti.</p>
             <PhraseField phrase={CANCEL_OPENING_PHRASE} value={cancelPhrase} onChange={setCancelPhrase} disabled={fieldsLocked}/>
-            <Action busy={busy && actionBusy === 'cancel-opening'} disabled={fieldsLocked || cancelPhrase !== CANCEL_OPENING_PHRASE} className="secondary-button justify-self-start" onClick={() => void mutate('cancel-opening', { openingId: opening.id, confirmation: cancelPhrase })}>Confirmer l’annulation</Action></div>}
+            <Action busy={busy && actionBusy === 'cancel-opening'} disabled={fieldsLocked || !confirmationMatches(cancelPhrase, CANCEL_OPENING_PHRASE)} className="secondary-button justify-self-start" onClick={() => void mutate('cancel-opening', { openingId: opening.id, confirmation: cancelPhrase })}>Confirmer l’annulation</Action></div>}
         </fieldset>}
         <details className="text-sm"><summary className="cursor-pointer">Voir les étapes d’activation</summary><ActivationSteps /><p className="mt-2">Avant « Activer la répartition » : {missing}</p><p>Une configuration publiée ou un solde validé n’est pas une activation.</p></details>
         <AllocationJustifications load={loadJustifications} />

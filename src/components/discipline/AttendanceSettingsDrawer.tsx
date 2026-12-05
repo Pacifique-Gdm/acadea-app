@@ -10,6 +10,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ModifiedBy } from "../ui/ModifiedBy";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAttendanceSettingsScope, saveAttendanceSettingsOnServer, type AttendanceSettingsScope } from "../../services/attendanceSettingsScope";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -176,7 +177,7 @@ export function AttendanceSettingsDrawer({
   }
 
   async function saveSchoolDaysChange() {
-    if (sectionLimited || !schoolDaysChangeTarget || schoolDaysConfirmation !== schoolDaysConfirmationPhrase) return;
+    if (sectionLimited || !schoolDaysChangeTarget || !confirmationMatches(schoolDaysConfirmation, schoolDaysConfirmationPhrase)) return;
 
     setSaving(true);
     setFeedback("");
@@ -195,7 +196,7 @@ export function AttendanceSettingsDrawer({
   }
 
   async function resetDaySchedules() {
-    if (!resetTarget || resetConfirmation !== resetConfirmationPhrase) return;
+    if (!resetTarget || !confirmationMatches(resetConfirmation, resetConfirmationPhrase)) return;
 
     setSaving(true);
     setFeedback("");
@@ -311,7 +312,7 @@ export function AttendanceSettingsDrawer({
               <input value={schoolDaysConfirmation} onChange={(event) => setSchoolDaysConfirmation(event.target.value)} className="input bg-white" />
             </label>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <button onClick={saveSchoolDaysChange} disabled={saving || schoolDaysConfirmation !== schoolDaysConfirmationPhrase} className="rounded bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
+              <button onClick={saveSchoolDaysChange} disabled={saving || !confirmationMatches(schoolDaysConfirmation, schoolDaysConfirmationPhrase)} className="rounded bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
                 Confirmer la modification
               </button>
               <button
@@ -502,7 +503,7 @@ function ScheduleGrid({
                 <input value={resetConfirmation} onChange={(event) => onResetConfirmationChange(event.target.value)} className="input bg-white" />
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <button onClick={onConfirmReset} disabled={saving || resetConfirmation !== resetConfirmationPhrase} className="rounded bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
+                <button onClick={onConfirmReset} disabled={saving || !confirmationMatches(resetConfirmation, resetConfirmationPhrase)} className="rounded bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
                   Confirmer
                 </button>
                 <button onClick={onCancelReset} disabled={saving} className="rounded border border-amber-200 bg-white px-4 py-2 text-sm font-bold text-amber-800 transition hover:bg-amber-100" type="button">
