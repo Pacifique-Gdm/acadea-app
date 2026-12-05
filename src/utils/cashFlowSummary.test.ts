@@ -68,7 +68,7 @@ describe("Accueil — Entrées contre sorties (1.55.8), essai au centime", () =>
     expect(summary.balance).toBe(-15.5);
     expect(cashFlowSentence(summary, "USD")).toBe("Sur 100 $ encaissés, 255 $ ont été dépensés");
     const html = renderChart(rows, "USD");
-    expect(html).toMatch(/text-red-600[^"]*" data-testid="cash-flow-balance">−15,50 \$</);
+    expect(html).toMatch(/text-red-600[^"]*" data-testid="cash-flow-balance">−15,50\u00a0\$</);
     expect(dashboardPdfTransactionChart(rows, "USD", "Aujourd'hui")).toContain(`−15,50${N}$`);
   });
 
