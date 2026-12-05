@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.55.6] — 2026-12-05 — Correction
+- Esthétique 4 et 5 : couleur des icônes par famille ; carte « Apparence » dans le Menu (Clair / Sombre / Automatique, choix gardé sur l'appareil, PDF toujours clairs)
+
 ## [1.55.5] — 2026-12-05 — Correction
 - Onglets de la colonne plus grands (texte 16 px, icônes 24 px, onglets de 52 px, 8 px entre deux) ; « KPI financier » devient « Indicateurs financiers » partout (écran et PDF)
 

@@ -19,6 +19,7 @@ import { markConversationUnreadCountRead, persistMessageWithConversation } from 
 import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { attendanceRecordId, attendanceStatusText, resolveAttendanceStatusForArrival } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
 import { disciplineClassName, disciplineSignalBody, disciplineStudentName, normalizeDisciplineReason } from "../../utils/discipline";
@@ -787,6 +788,7 @@ export function DisciplinePortal({
         {activeDisciplineTab === "children" && <StaffChildrenContent school={school} />}
         {activeDisciplineTab === "menu" && (
           <section className="grid min-w-0 gap-3">
+            <AppearanceSettings />
             <OwnPayrollEntry user={user} school={school} /><FeeAllocationEntry user={user} schools={[school]} />
             {renderPublishedTimetable?.()}
             {disciplineMenuSections.map((section) => {
