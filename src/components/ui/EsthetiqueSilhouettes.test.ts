@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import postcss from "postcss";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -36,6 +37,10 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     expect(css).toContain("@keyframes acadea-shimmer");
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-shimmer::after \{ animation: none; display: none; \}/);
     expect(css).toContain("html.dark .acadea-shimmer::after");
+  });
+
+  it("styles.css reste un fichier valide (toutes les accolades fermées : la préversion se construit)", () => {
+    expect(() => postcss.parse(read("../../styles.css"))).not.toThrow();
   });
 
   it("écran Acadéa : double anneau bleu/vert autour du « A », ACADÉA lettre par lettre (É en vert), slogan", () => {

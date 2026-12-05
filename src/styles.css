@@ -231,6 +231,7 @@ html.dark .acadea-shimmer::after {
 
 @media (prefers-reduced-motion: reduce) {
   .acadea-shimmer::after { animation: none; display: none; }
+}
 
 /* Onglets à gauche (demande de Pacifique, 4/12/2026) : à partir de 1024 px de large (ordinateur, tablette couchée),
    la barre du bas devient une colonne fixe à gauche : « Acadéa » en haut, les onglets (icône + nom en entier) puis
