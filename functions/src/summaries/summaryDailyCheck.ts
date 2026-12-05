@@ -99,7 +99,8 @@ export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYea
     const yearGap = !sameCounters(stored?.c as Counters | undefined, expected.year);
     if (yearGap || (fix && stored?.aVerifier)) {
       // Correction : compteurs exacts ; la marque « à vérifier » est retirée car toute l'école vient d'être recomptée.
-      const { aVerifier: _cleared, ...rest } = stored ?? {};
+      const rest: Record<string, unknown> = { ...(stored ?? {}) };
+      delete rest.aVerifier;
       gaps.push({ path: `${SUMMARY_PATHS.school}/${base}`, data: { ...rest, schoolId, schoolYearId, calcVersion: SUMMARY_CALC_VERSION, c: clean(expected.year), names: expected.names, controleAt: new Date().toISOString() } });
     }
     const storedDays = new Map(dayDocs.docs.map((doc) => [String(doc.get("day")), doc.data()]));
