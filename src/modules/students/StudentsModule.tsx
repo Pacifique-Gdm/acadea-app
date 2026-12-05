@@ -361,7 +361,7 @@ export function StudentsModule({
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
         {missingSexNotice(statusCounts) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{missingSexNotice(statusCounts)}</p>}
         {studentPage.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Impossible de charger les élèves : {studentPage.error}</p>}
-        {studentPage.loading && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
+        {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
         <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className="min-w-[980px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">

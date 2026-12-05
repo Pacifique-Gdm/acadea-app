@@ -71,6 +71,10 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     expect(read("../../modules/teacher/TeacherPortal.tsx")).toContain('<AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />');
   });
 
+  it("Élèves : silhouettes seulement quand la liste est encore vide (pas au-dessus d'une liste déjà affichée)", () => {
+    expect(read("../../modules/students/StudentsModule.tsx")).toContain('{studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}');
+  });
+
   it("les listes et tableaux principaux n'affichent plus un simple texte « Chargement… »", () => {
     for (const [path, label] of [
       ["../../modules/students/StudentsModule.tsx", "Chargement des élèves…"],
