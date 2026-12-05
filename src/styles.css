@@ -239,6 +239,8 @@ textarea {
     max-width: 100%;
     object-fit: contain;
     object-position: left center;
+    /* Comme sur la page de connexion : éclairci de 2 %, le fond presque blanc du logo devient blanc pur (aucun carré). */
+    filter: brightness(1.02);
   }
   .mobile-bottom-navigation__grid {
     display: flex;
@@ -306,4 +308,7 @@ textarea {
   /* Contenu proche de la colonne : plus centré avec un grand vide ; il prend la largeur disponible, 1600 px au plus. */
   body:has(.mobile-bottom-navigation) main.mx-auto,
   body:has(.mobile-bottom-navigation) [data-testid="coordination-content"] { max-width: 100rem; margin-left: 0; margin-right: auto; }
+  /* Bandeau « Activez les notifications » : aligné sur le contenu, plus centré avec un vide à gauche. */
+  body:has(.mobile-bottom-navigation) [role="region"][aria-label="Activer les notifications"] { max-width: 100rem; margin-left: 2rem; margin-right: 2rem; }
+  body:has(.mobile-bottom-navigation) main > [role="region"][aria-label="Activer les notifications"] { margin-left: 1rem; margin-right: 1rem; }
 }

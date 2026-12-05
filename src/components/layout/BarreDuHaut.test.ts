@@ -33,6 +33,9 @@ describe("barre du haut d'une seule pièce avec le logo officiel", () => {
     expect(brand).toContain("height: var(--acadea-top-bar-height, 5rem);");
     expect(brand).toContain("border-bottom: 1px solid #e2e8f0;");
     expect(rule(".mobile-bottom-navigation__logo")).toContain("object-fit: contain;");
+    // Même éclaircissement que sur la page de connexion : aucun carré autour du logo.
+    expect(loginLogo).toContain("brightness-[1.02]");
+    expect(rule(".mobile-bottom-navigation__logo")).toContain("filter: brightness(1.02);");
   });
 
   it("en-tête : contenu du bord de la colonne au bord droit ; en-tête fixe du Super admin décalé", () => {
@@ -59,6 +62,7 @@ describe("barre du haut d'une seule pièce avec le logo officiel", () => {
   it("contenu proche de la colonne, 1600 px au plus", () => {
     expect(desktop).toContain('body:has(.mobile-bottom-navigation) [data-testid="coordination-content"] { max-width: 100rem; margin-left: 0; margin-right: auto; }');
     expect(desktop).toContain("body:has(.mobile-bottom-navigation) main.mx-auto,");
+    expect(desktop).toContain('body:has(.mobile-bottom-navigation) [role="region"][aria-label="Activer les notifications"] { max-width: 100rem; margin-left: 2rem; margin-right: 2rem; }');
   });
 
   it("téléphone inchangé : toutes ces règles sont dans la partie ordinateur seulement", () => {
