@@ -127,17 +127,32 @@ async function inBatches<T>(items: T[], size: number, run: (item: T) => Promise<
 
 const OPTIONS = { region: REGION, retry: true } as const;
 
+/** Au-delà de 24 h, un événement n'est plus recalculé : avec la relance automatique, une erreur permanente serait relancée
+ * jusqu'à 7 jours (coût). On le note en erreur et on sort SANS erreur, donc sans nouvelle relance. Heure illisible : traité. */
+export const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+export function staleEvent(functionName: string, event: { time?: string; document?: string }, now = Date.now()): boolean {
+  const time = Date.parse(String(event.time ?? ""));
+  if (!Number.isFinite(time) || now - time <= MAX_EVENT_AGE_MS) return false;
+  logger.error("Résumé : événement de plus de 24 h abandonné, sans nouvelle relance.", {
+    fonction: functionName, chemin: event.document ?? "", ageHeures: Math.round((now - time) / 360_000) / 10,
+  });
+  return true;
+}
+
 export const onSummaryPaymentWritten = onDocumentWritten({ ...OPTIONS, document: "payments/{id}", maxInstances: 10 }, async (event) => {
+  if (staleEvent("onSummaryPaymentWritten", event)) return;
   const db = getFirestore();
   for (const scope of paymentLineScopes(event.data?.before.data(), event.data?.after.data())) await recomputeStudentLine(db, scope);
 });
 
 export const onSummaryStudentWritten = onDocumentWritten({ ...OPTIONS, document: "students/{id}", maxInstances: 10 }, async (event) => {
+  if (staleEvent("onSummaryStudentWritten", event)) return;
   const db = getFirestore();
   for (const scope of studentLineScopes(String(event.params.id), event.data?.before.data(), event.data?.after.data())) await recomputeStudentLine(db, scope);
 });
 
 export const onSummaryFeeTypeWritten = onDocumentWritten({ ...OPTIONS, document: "feeTypes/{id}", maxInstances: 3, timeoutSeconds: 540, memory: "512MiB" }, async (event) => {
+  if (staleEvent("onSummaryFeeTypeWritten", event)) return;
   const db = getFirestore();
   const feeId = String(event.params.id);
   for (const scope of feeChangeScopes(event.data?.before.data(), event.data?.after.data())) {
@@ -155,6 +170,7 @@ export const onSummaryFeeTypeWritten = onDocumentWritten({ ...OPTIONS, document:
 });
 
 export const onSummaryExpenseWritten = onDocumentWritten({ ...OPTIONS, document: "expenses/{id}", maxInstances: 5 }, async (event) => {
+  if (staleEvent("onSummaryExpenseWritten", event)) return;
   const db = getFirestore();
   for (const scope of operationScopes("expense", event.data?.before.data(), event.data?.after.data())) {
     await recomputeOperationLine(db, "expense", "expenses", String(event.params.id), scope);
@@ -162,6 +178,7 @@ export const onSummaryExpenseWritten = onDocumentWritten({ ...OPTIONS, document:
 });
 
 export const onSummaryCashInflowWritten = onDocumentWritten({ ...OPTIONS, document: "cashInflows/{id}", maxInstances: 5 }, async (event) => {
+  if (staleEvent("onSummaryCashInflowWritten", event)) return;
   const db = getFirestore();
   for (const scope of operationScopes("cashInflow", event.data?.before.data(), event.data?.after.data())) {
     await recomputeOperationLine(db, "cashInflow", "cashInflows", String(event.params.id), scope);
