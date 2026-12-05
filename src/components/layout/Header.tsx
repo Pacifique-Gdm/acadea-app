@@ -258,17 +258,17 @@ export function Header({
     <>
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
       {headerAd ? (
-        <div className="mx-auto flex max-w-7xl flex-col gap-1.5 px-3 pb-2 pt-1.5 sm:px-6 lg:px-8" data-testid="header-ad-mode">
+        <div className="flex flex-col gap-1.5 px-3 pb-2 pt-1.5 sm:px-6 lg:px-8" data-testid="header-ad-mode">
           {compactRow}
           <HeaderAdBanner ad={headerAd} />
         </div>
       ) : (
-      <div className="mx-auto max-w-7xl px-3 py-2 sm:px-6 lg:px-8">
+      <div className="px-3 py-2 sm:px-6 lg:px-8">
         {compactRow}
       </div>
       )}
       {refreshStatus && (
-        <p className="mx-auto max-w-7xl px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
+        <p className="px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
           {userFacingError(refreshStatus, refreshStatus)}
         </p>
       )}

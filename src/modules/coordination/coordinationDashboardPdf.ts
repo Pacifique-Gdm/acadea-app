@@ -106,7 +106,7 @@ export async function exportCoordinationDashboardPdf({
       ...(!stats.financialGroups.length ? [dashboardPdfBlock("Indicateurs financiers", "<p>Aucune donnée financière pour le périmètre sélectionné.</p>")] : []),
       dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions, "École / libellé")),
       ...(showTransactionCharts
-        ? stats.financialGroups.map((group) => dashboardPdfBlock("", `<div class="dp-chart"><h3>${escapePdfHtml(multiCurrency ? `Mouvement des transactions par jour · ${group.currency}` : "Mouvement des transactions par jour")}</h3>${dashboardPdfTransactionChart(chartGroups.find((chart) => chart.currency === group.currency)?.rows ?? [], group.currency, transactionPeriodLabel)}</div>`))
+        ? stats.financialGroups.map((group) => dashboardPdfBlock("", `<div class="dp-chart"><h3>${escapePdfHtml(multiCurrency ? `Entrées et sorties · ${group.currency}` : "Entrées et sorties")}</h3>${dashboardPdfTransactionChart(chartGroups.find((chart) => chart.currency === group.currency)?.rows ?? [], group.currency, transactionPeriodLabel)}</div>`))
         : [dashboardPdfBlock("", "<p>Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</p>")]),
       pdfSection("Élèves par classe", dashboardPdfClassTable(stats.classRows, { girls: stats.totalGirls, boys: stats.totalBoys, students: stats.totalStudents }, schools.length > 1), { className: "dashboard-pdf" }),
     ],

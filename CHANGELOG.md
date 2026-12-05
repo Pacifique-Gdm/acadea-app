@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.1] — 2026-12-05 — Correction
+- Accueil : graphique « Entrées et sorties » (entrées, sorties, il reste, solde par jour) à l'écran et au PDF ; contenu sur toute la largeur de l'écran ; une couleur par famille dans « Élèves par classe »
+
+## [1.56.0] — 2026-12-05 — Fonctionnalité
+- Lot A : résumés par école (5 fonctions serveur, règle de lecture, scripts d'essai, de remplissage et de contrôle) ; arrêt des relances après 24 h ; fiche mal écrite mise de côté et notée ; seules les pannes passagères relancées ; contrôle quotidien des cahiers (lecture seule tant qu'il n'est pas activé)
+
 ## [1.55.7] — 2026-12-05 — Correction
 - En-tête compact sur une ligne et fiche « École » au toucher du logo ; trait du total sur toute la ligne ; accents partout (messages du serveur, phrases de confirmation affichées avec accents et acceptées aussi sans accents)
 

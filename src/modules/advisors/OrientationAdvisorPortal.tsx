@@ -62,7 +62,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   const results = useAdvisorData<{ sections: string[]; results: AdvisorResult[] }>("advisor-results", scope, activeTab === "dashboard");
   const priorities = orientationPriorities(students.value?.students, results.value?.results, notes.value?.notes);
   const close = () => setDrawer(null);
-  return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+  return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4"><div><h1 className="text-2xl font-bold text-ink">Conseiller d'orientation</h1><p className="mt-1 break-words text-sm text-slate-600">{school.name} · Année scolaire {year.name}</p></div>
       <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} />
       <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} />

@@ -48,7 +48,7 @@ describe("alignement du Dashboard Coordination", () => {
       expect(adminDashboard).toContain(label);
       expect(dashboard).toContain(label);
     }
-    expect(adminDashboard).toContain("Mouvement des transactions par jour");
+    expect(adminDashboard).toContain("Entrées et sorties");
     expect(dashboard).toContain("<TransactionComboChart");
     expect(adminDashboard).toContain("buildDashboardClassRows(filteredStudents)");
     expect(dashboard).toContain("stats.classRows.map");
@@ -106,7 +106,7 @@ describe("alignement du Dashboard Coordination", () => {
     // 30/11/2026 (accord de l'utilisateur) : même choix d'écoles et mêmes noms de blocs que l'écran.
     expect(pdf).toContain('selectedSchoolId ? contextSchool.name : `Toutes les écoles (${formatCount(schools.length)})`');
     expect(dashboard).toContain('user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})');
-    for (const section of ["Indicateurs", "Indicateurs financiers", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Mouvement des transactions par jour", "Élèves par classe"]) expect(pdf).toContain(section);
+    for (const section of ["Indicateurs", "Indicateurs financiers", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Entrées et sorties", "Élèves par classe"]) expect(pdf).toContain(section);
   });
 
   it("rend les cartes multi-devises sur des lignes distinctes et un graphique par devise", () => {
