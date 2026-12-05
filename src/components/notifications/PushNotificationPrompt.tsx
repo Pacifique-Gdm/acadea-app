@@ -3,6 +3,7 @@ import type { AppUser } from "../../types";
 import { enablePushNotifications, getWatchedPushNotificationStatus, retainPushTokenWatch, type PushNotificationStatus } from "../../services/pushNotifications";
 import { ANDROID_BLOCKED_STEPS, detectPushDevice, IOS_BLOCKED_STEPS, IOS_INSTALL_STEPS, needsIosInstall, PUSH_PROMPT_SNOOZE_KEY, PUSH_STATUS_RECHECK_MS, pushPromptDue, pushPromptVisible, pushSettingsVisible } from "../../utils/pushPrompt";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { AppearanceSettings } from "../ui/AppearanceSettings";
 
 function currentDevice() {
   const standalone = typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
@@ -91,13 +92,14 @@ export function PushNotificationPrompt({ user }: { user: AppUser }) {
 /** Réglage « Notifications » du Menu : état et activation à tout moment. */
 export function PushNotificationSettings({ user }: { user: AppUser }) {
   const { status, error, enable, device } = usePushNotificationState(user);
-  if (!pushSettingsVisible(status)) return null;
+  // Esthétique 5 : la carte « Apparence » s'affiche dans chaque Menu, juste avant les notifications.
+  if (!pushSettingsVisible(status)) return <AppearanceSettings />;
   const label = status === "enabled" ? "Activées sur cet appareil" : status === "blocked" ? "Bloquées dans les réglages du téléphone" : status === "not_configured" ? "Non disponibles pour le moment" : status === "unsupported" ? (needsIosInstall(device) ? "Installez d'abord Acadéa sur l'écran d'accueil" : "Non prises en charge par ce navigateur") : status === "loading" ? "Vérification…" : "Désactivées sur cet appareil";
-  return <section aria-label="Notifications" className="grid gap-2 rounded border border-slate-200 bg-white p-4 text-sm shadow-sm">
+  return <><AppearanceSettings /><section aria-label="Notifications" className="grid gap-2 rounded border border-slate-200 bg-white p-4 text-sm shadow-sm">
     <h3 className="font-bold text-ink">Notifications</h3>
     <p>État : <strong>{label}</strong></p>
     <PushNotificationHelp status={status} device={device} />
     <ErrorNotice error={error} />
     {status === "available" && <button type="button" className="primary-button w-fit" onClick={() => void enable()}>Activer</button>}
-  </section>;
+  </section></>;
 }
