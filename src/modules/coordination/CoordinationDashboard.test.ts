@@ -44,7 +44,7 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("conserve dans les deux vues les mêmes blocs et la grille responsive des cartes", () => {
-    for (const label of ["KPI financier", "Transactions du jour"]) {
+    for (const label of ["Indicateurs financiers", "Transactions du jour"]) {
       expect(adminDashboard).toContain(label);
       expect(dashboard).toContain(label);
     }
@@ -58,7 +58,7 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("expose tous les blocs, périodes, reset et filtre école attendus", () => {
-    for (const label of ["KPI financier", "Recouvrement selon les filtres sélectionnés.", "Transactions du jour", "Élèves par classe", "Réinitialiser", "Exporter PDF", "Toutes les écoles", "Toutes mes écoles"]) expect(dashboard).toContain(label);
+    for (const label of ["Indicateurs financiers", "Recouvrement selon les filtres sélectionnés.", "Transactions du jour", "Élèves par classe", "Réinitialiser", "Exporter PDF", "Toutes les écoles", "Toutes mes écoles"]) expect(dashboard).toContain(label);
     expect(dashboard).toContain("transactionPeriod");
     expect(dashboard).toContain("onSchoolChange(\"\")");
     expect(portal).toContain("<CoordinationDashboard");
@@ -106,7 +106,7 @@ describe("alignement du Dashboard Coordination", () => {
     // 30/11/2026 (accord de l'utilisateur) : même choix d'écoles et mêmes noms de blocs que l'écran.
     expect(pdf).toContain('selectedSchoolId ? contextSchool.name : `Toutes les écoles (${formatCount(schools.length)})`');
     expect(dashboard).toContain('user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})');
-    for (const section of ["Indicateurs", "KPI financier", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Mouvement des transactions par jour", "Élèves par classe"]) expect(pdf).toContain(section);
+    for (const section of ["Indicateurs", "Indicateurs financiers", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Mouvement des transactions par jour", "Élèves par classe"]) expect(pdf).toContain(section);
   });
 
   it("rend les cartes multi-devises sur des lignes distinctes et un graphique par devise", () => {

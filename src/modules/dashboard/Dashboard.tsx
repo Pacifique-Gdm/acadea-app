@@ -681,7 +681,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       {currencyPending ? <FinancialKpiSkeleton /> : !financialExportBlocked && <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-bold text-ink">KPI financier</h2>
+            <h2 className="font-bold text-ink">Indicateurs financiers</h2>
             <p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p>
           </div>
           <span className={"rounded px-3 py-2 text-sm font-bold " + recoveryTone}>{formatPercentFr(recoveryRate)}{" recouvr\u00e9"}</span>

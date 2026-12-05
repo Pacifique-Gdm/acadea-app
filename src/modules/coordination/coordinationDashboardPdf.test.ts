@@ -43,8 +43,8 @@ describe("PDF Dashboard Coordination", () => {
     // 30/11/2026 (accord de l'utilisateur) : le PDF reprend les noms et l'ordre de l'écran.
     const sections = options.sections.join(" ");
     expect(sections).toContain("Indicateurs");
-    expect(sections).toContain("KPI financier · USD");
-    expect(sections).toContain("KPI financier · CDF");
+    expect(sections).toContain("Indicateurs financiers · USD");
+    expect(sections).toContain("Indicateurs financiers · CDF");
     expect(sections).toContain("Frais · USD");
     expect(sections).toContain("Frais · CDF");
     expect(sections.match(/aria-label="Répartition des montants"/g)).toHaveLength(2);
@@ -54,8 +54,8 @@ describe("PDF Dashboard Coordination", () => {
     expect(sections).toContain("Mouvement des transactions par jour · USD");
     expect(sections).toContain("Transactions du jour");
     expect(sections).toContain("Élèves par classe");
-    const usd = sections.indexOf("KPI financier · USD");
-    const cdf = sections.indexOf("KPI financier · CDF");
+    const usd = sections.indexOf("Indicateurs financiers · USD");
+    const cdf = sections.indexOf("Indicateurs financiers · CDF");
     expect(usd).toBeLessThan(cdf);
     expect(sections.slice(usd, cdf)).toContain('Net exigible</span><strong class="dp-nowrap">$100,00');
     expect(sections.slice(usd, cdf)).toContain('Réductions</span><strong class="dp-nowrap">$0,00');
