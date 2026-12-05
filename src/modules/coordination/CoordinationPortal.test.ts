@@ -71,7 +71,7 @@ describe("portail Coordination", () => {
     for (const field of ["coordination?.code", "coordination?.address", "coordination?.phone", "coordination?.email"]) expect(header).toContain(field);
     expect(header).not.toContain("school.phone");
     expect(header).not.toContain("school.address");
-    expect(header).toContain("break-words text-base font-bold leading-tight sm:text-lg");
-    expect(header).toContain("flex-wrap gap-x-3");
+    expect(header).toContain('<h1 className="sr-only">{institutionName}</h1>');
+    expect(header).toContain("<HeaderRotation");
   });
 });
