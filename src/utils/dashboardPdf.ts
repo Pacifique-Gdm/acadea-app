@@ -131,7 +131,7 @@ export function dashboardPdfFeeShareChart(rows: DashboardFeeShare[], currency: S
   </div>`;
 }
 
-/** « Mouvement des transactions par jour » : modèle C « Entrées contre sorties », comme l'écran (5/12/2026).
+/** « Entrées et sorties » : modèle C « Entrées contre sorties », comme l'écran (5/12/2026).
  * Mêmes lignes par jour, une seule monnaie par appel, calcul en centimes (buildCashFlowSummary). */
 export function dashboardPdfTransactionChart(rows: DashboardPdfChartRow[], currency: SchoolCurrency, periodLabel: string) {
   const period = `<p style="margin:0 0 8px;line-height:1.4">Période : ${escapePdfHtml(periodLabel)}.</p>`;
@@ -250,7 +250,7 @@ export async function exportDashboardReportPdf({
       dashboardPdfBlock("", dashboardPdfFeeShareChart(feeShares, yearCurrency)),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année", arrearsCollections))] : []),
       dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions)),
-      dashboardPdfBlock("", `<div class="dp-chart"><h3>Mouvement des transactions par jour</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),
+      dashboardPdfBlock("", `<div class="dp-chart"><h3>Entrées et sorties</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),
       pdfSection("Élèves par classe", dashboardPdfClassTable(classRows, { girls: totalGirls, boys: totalBoys, students: totalStudents }), { className: "dashboard-pdf" }),
     ],
   });

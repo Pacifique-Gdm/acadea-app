@@ -146,7 +146,7 @@ export function TransactionComboChart({
   return (
     <section className="min-w-0 max-w-full rounded border border-slate-200 bg-slate-50/70 p-3" data-testid="cash-flow-chart">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <h3 className="min-w-0 break-words text-sm font-bold text-ink">Mouvement des transactions par jour</h3>
+        <h3 className="min-w-0 break-words text-sm font-bold text-ink">Entrées et sorties</h3>
         <div className="grid min-w-0 grid-cols-3 overflow-hidden rounded border border-slate-200 bg-white text-xs font-semibold text-slate-600">
           {(Object.keys(transactionPeriodLabels) as TransactionPeriod[]).map((item) => (
             <button
@@ -673,7 +673,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ))}
           {transactions.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{"Aucune transaction pour cette p\u00e9riode."}</p>}
         </div>
-        {currencyPending ? <div className="mt-4 border-t border-slate-100 pt-4"><BlockSkeleton className="h-64" label="Mouvement des transactions par jour" /></div> : !financialExportBlocked && <div className="mt-4 border-t border-slate-100 pt-4">
+        {currencyPending ? <div className="mt-4 border-t border-slate-100 pt-4"><BlockSkeleton className="h-64" label="Entrées et sorties" /></div> : !financialExportBlocked && <div className="mt-4 border-t border-slate-100 pt-4">
           <TransactionComboChart rows={transactionChartRows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} currency={currentCurrency} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
         </div>}
       </FormPanel>
