@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.55.2] — 2026-12-05 — Correction
+- Onglets : une seule barre du haut sur toute la largeur avec le logo officiel, onglets plus grands, colonne intégrée
+
 ## [1.55.1] — 2026-12-05 — Correction
 - Sécurité : websocket-driver 0.8.3 (nouvelle faille corrigée)
 

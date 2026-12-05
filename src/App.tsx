@@ -20,6 +20,7 @@ import { ActivityHistoryContent } from "./components/history/ActivityHistoryCont
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { Header } from "./components/layout/Header";
 import { BottomNavigation } from "./components/layout/BottomNavigation";
+import { setOfficialLogoUrl } from "./components/layout/officialLogo";
 import { DisciplineBottomNavigation } from "./components/layout/DisciplineBottomNavigation";
 import { EnvironmentBanner } from "./components/layout/EnvironmentBanner";
 import { trackPersistence } from "./services/persistenceStatus";
@@ -459,6 +460,7 @@ export default function App() {
         if (cancelled || !settings) return;
         const officialLogoUrl = settings.loginLogoUrl ?? "";
         setPlatformLogoUrl(officialLogoUrl);
+        setOfficialLogoUrl(officialLogoUrl);
       })
       .catch((error) => {
         console.warn("Logo officiel Acadéa indisponible.", error);

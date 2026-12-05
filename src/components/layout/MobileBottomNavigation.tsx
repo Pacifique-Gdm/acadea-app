@@ -4,6 +4,7 @@ import { InstallPwaNavButton } from "./InstallPwaNavButton";
 import { NavItemLabel } from "./NavItemLabel";
 import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
+import { DEFAULT_OFFICIAL_LOGO, useOfficialLogoUrl } from "./officialLogo";
 import { leaveDrawersThen } from "../ui/drawerNavigation";
 import type { LucideIcon } from "lucide-react";
 
@@ -36,6 +37,20 @@ export function MobileBottomNavigation<T extends string>({
   // useLayoutEffect passe avant l'affichage et avant les effets de l'onglet ouvert, qui peuvent
   // ensuite faire défiler vers un élément précis.
   const previousActiveId = useRef(activeId);
+  const officialLogoUrl = useOfficialLogoUrl();
+  // Ordinateur : le bloc du logo, au-dessus de la colonne, a la hauteur de l'en-tête : une seule barre en haut.
+  const navRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const header = document.querySelector<HTMLElement>("header.sticky, header.fixed");
+    if (!nav || !header) return;
+    const apply = () => nav.style.setProperty("--acadea-top-bar-height", `${header.offsetHeight}px`);
+    apply();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(apply);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   useLayoutEffect(() => {
     if (previousActiveId.current === activeId) return;
     previousActiveId.current = activeId;
@@ -43,9 +58,20 @@ export function MobileBottomNavigation<T extends string>({
   }, [activeId]);
 
   return (
-    <nav aria-label={ariaLabel} className="mobile-bottom-navigation">
-      {/* Sur ordinateur (1024 px et plus), la barre devient une colonne à gauche, avec « Acadéa » en haut (styles.css). */}
-      <p className="mobile-bottom-navigation__brand" data-nav-brand>Acadéa</p>
+    <nav ref={navRef} aria-label={ariaLabel} className="mobile-bottom-navigation">
+      {/* Sur ordinateur (1024 px et plus), la barre devient une colonne à gauche ; en haut, dans la barre du haut,
+          le logo officiel (le même que la page de connexion) (styles.css). */}
+      <div className="mobile-bottom-navigation__brand" data-nav-brand>
+        <img
+          src={officialLogoUrl || DEFAULT_OFFICIAL_LOGO}
+          alt="Acadéa"
+          className="mobile-bottom-navigation__logo"
+          decoding="async"
+          onError={(event) => {
+            if (!event.currentTarget.src.endsWith(DEFAULT_OFFICIAL_LOGO)) event.currentTarget.src = DEFAULT_OFFICIAL_LOGO;
+          }}
+        />
+      </div>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}
         style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
