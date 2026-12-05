@@ -6,6 +6,7 @@ import { payrollWritesSuspended } from "./payrollRollbackMode.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { protectCashMutation, readCashBalance } from "./cashBalance.js";
 import { prepareFeeAllocationExpense } from "./feeAllocationExpenses.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 // Lots 10 et 11 : un conseiller voit seulement SA paie (list-own-payroll), comme les autres personnels.
 const STAFF_ROLES = new Set(["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
@@ -218,7 +219,7 @@ export async function updatePersonnelPayment({ db, caller, body, now = new Date(
     const current = currentSnapshot.data();
     if (!currentSnapshot.exists) invalid("Paiement du personnel introuvable.", "not-found", 404);
     if (current.schoolId !== caller.schoolId) invalid("Paiement hors établissement.", "permission-denied", 403);
-    if (body.confirmation !== CONFIRMATION[current.kind]) invalid(`Saisissez exactement ${CONFIRMATION[current.kind] ?? "la confirmation demandée"}.`);
+    if (!confirmationMatches(body.confirmation, CONFIRMATION[current.kind])) invalid(`Saisissez exactement ${CONFIRMATION[current.kind] ?? "la confirmation demandée"}.`);
     if (!field(body.expectedUpdatedAt, 80) || body.expectedUpdatedAt !== (current.updatedAt ?? current.createdAt)) invalid("Ce paiement a changé depuis son ouverture. Actualisez l'historique.", "conflict", 409);
     if (!schoolSnapshot.exists || ["inactive", "deleting", "suspended"].includes(schoolSnapshot.data()?.status)) invalid("Établissement inactif.", "failed-precondition", 409);
     const actor = actorSnapshot.data();

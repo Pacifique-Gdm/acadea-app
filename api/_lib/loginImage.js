@@ -1,3 +1,4 @@
+import { confirmationMatches } from "./confirmationPhrase.js";
 // Lot 9 : image de l'écran de connexion, choisie par le Super administrateur.
 // L'image (déjà compressée sous 100 Ko par le navigateur) est gardée dans un document
 // que seul le serveur écrit (`platform/loginImage`, écriture refusée aux appareils par
@@ -34,7 +35,7 @@ export function validateLoginImageRequest(body) {
   const mode = body?.mode === "reset" ? "reset" : body?.mode === "save" ? "save" : null;
   if (!mode) return { error: "Demande invalide." };
   const expected = mode === "reset" ? LOGIN_IMAGE_RESET_CONFIRMATION : LOGIN_IMAGE_SAVE_CONFIRMATION;
-  if (body.confirmation !== expected) return { error: "Confirmation exacte requise." };
+  if (!confirmationMatches(body.confirmation, expected)) return { error: "Confirmation exacte requise." };
   if (mode === "reset") return { imageDataUrl: "" };
   const imageDataUrl = body.imageDataUrl;
   if (typeof imageDataUrl !== "string" || imageDataUrl.length > 200_000) return { error: "Image invalide." };

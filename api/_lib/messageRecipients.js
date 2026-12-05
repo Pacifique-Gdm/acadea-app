@@ -139,13 +139,13 @@ export async function requireMessagingCaller(auth, db, token) {
   const decoded = await verifyActorIdToken(auth, token);
   const role = normalizedMessagingRole(decoded.role);
   if (!decoded.schoolId || !ALLOWED_SENDERS.has(decoded.role) || allowedRecipientRoles(role).size === 0) {
-    throw Object.assign(new Error("Action non autorisee."), { statusCode: 403, code: "not-authorized" });
+    throw Object.assign(new Error("Action non autorisée."), { statusCode: 403, code: "not-authorized" });
   }
   await requireActiveApiUser(db, decoded);
   const snapshot = await db.doc(`users/${decoded.uid}`).get();
   const profile = snapshot.exists ? snapshot.data() : undefined;
   if (!profile || normalizedMessagingRole(profile.role) !== role || profile.schoolId !== decoded.schoolId || profile.active === false || profile.status === "inactive") {
-    throw Object.assign(new Error("Profil utilisateur non autorise."), { statusCode: 403, code: "not-authorized" });
+    throw Object.assign(new Error("Profil utilisateur non autorisé."), { statusCode: 403, code: "not-authorized" });
   }
   return { uid: decoded.uid, schoolId: decoded.schoolId, role, profile };
 }
@@ -178,7 +178,7 @@ async function loadSchoolRecipientProfiles(db, caller, allowed) {
 
 export async function listAllowedMessageRecipients(db, caller, schoolYearId = "") {
   const allowed = allowedRecipientRoles(caller.role);
-  if (allowed.size === 0) throw Object.assign(new Error("Action non autorisee."), { statusCode: 403, code: "not-authorized" });
+  if (allowed.size === 0) throw Object.assign(new Error("Action non autorisée."), { statusCode: 403, code: "not-authorized" });
   const schoolProfiles = await loadSchoolRecipientProfiles(db, caller, allowed);
   const relatedRecipients = await relatedCoordinationRecipients(db, caller);
   const allowedParentIds = await scopedParentIds(db, caller, schoolYearId);
