@@ -18,3 +18,4 @@ export { allocationMaintenanceEvery10Minutes, allocationNightlyCheck } from "./f
 export { onAllocationCashChanged, onAllocationEvidenceChanged, onAllocationStateChanged, onAllocationCatalogChanged, onAllocationSharesChanged, onAllocationPendingChanged, onAllocationForecastSignalChanged } from "./finance/allocationChangeCounter.js";
 export { onSchoolSearchIndexChanged, schoolSearchUserCounts } from "./platform/schoolSearchIndex.js";
 export { onSummaryPaymentWritten, onSummaryStudentWritten, onSummaryFeeTypeWritten, onSummaryExpenseWritten, onSummaryCashInflowWritten } from "./summaries/schoolSummaries.js";
+export { onSummaryDailyCheck } from "./summaries/summaryDailyCheck.js";

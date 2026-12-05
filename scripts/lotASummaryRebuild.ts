@@ -11,7 +11,7 @@
 // Conditions de Pacifique (4/12) : AUCUNE donnée existante modifiée. Ce script n'écrit QUE dans summaryStudentLines,
 // summaryOperationLines, schoolSummaries et schoolDaySummaries ; il ne fait que LIRE élèves, paiements, frais, dépenses, entrées.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { Firestore } from "@google-cloud/firestore";
+import { FieldValue, Firestore } from "@google-cloud/firestore";
 import { GoogleAuth, OAuth2Client } from "google-auth-library";
 import { SUMMARY_CALC_VERSION, SUMMARY_PATHS } from "../functions/src/summaries/summaryMath";
 import { summaryCore } from "./lotASummaryCore";
@@ -73,7 +73,7 @@ try {
       }
       if (step === "remplir") {
         await summaryRef.set(result.status === "juste"
-          ? { complete: true, calcVersion: SUMMARY_CALC_VERSION, rebuiltAt: new Date().toISOString(), checkedAt: new Date().toISOString() }
+          ? { complete: true, calcVersion: SUMMARY_CALC_VERSION, rebuiltAt: new Date().toISOString(), checkedAt: new Date().toISOString(), aVerifier: FieldValue.delete() }
           : { complete: false, rebuiltAt: new Date().toISOString() }, { merge: true });
       }
     }

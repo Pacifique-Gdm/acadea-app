@@ -2,6 +2,7 @@ import { FieldValue, getFirestore, type DocumentData, type Firestore, type Trans
 import { logger } from "firebase-functions";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { SUMMARY_PATHS, lineWrites, operationLine, studentLine, type LineContribution, type SummaryWrite } from "./summaryMath.js";
+import { errorCode, errorMessage, isTransientError } from "./summaryErrors.js";
 
 export { SUMMARY_PATHS, lineWrites, type SummaryWrite };
 
@@ -90,34 +91,48 @@ const withId = (snapshot: { id: string; data(): DocumentData | undefined }) => (
  * ligne sont relus ensemble ; un paiement en double ou arrivé dans le désordre ne fausse donc rien.
  * `feeTypes` : frais déjà lus (changement d'un frais, plusieurs élèves) ; sinon relus ici.
  */
-export async function recomputeStudentLine(db: Firestore, scope: StudentLineScope, feeTypes?: ({ id: string } & Record<string, unknown>)[]) {
+export async function recomputeStudentLine(db: Firestore, scope: StudentLineScope) {
   const linePath = `${SUMMARY_PATHS.studentLines}/${scope.schoolId}__${scope.schoolYearId}__${scope.studentId}`;
-  await db.runTransaction(async (tx) => {
+  // Les frais sont relus DANS la transaction (comme l'élève et ses paiements) : un frais changé pendant le calcul
+  // fait recommencer la transaction ; une ligne n'est donc jamais écrite avec d'anciens frais.
+  const next = await db.runTransaction(async (tx) => {
     const [line, student, payments, fees] = await Promise.all([
       tx.get(db.doc(linePath)),
       tx.get(db.doc(`students/${scope.studentId}`)),
       tx.get(db.collection("payments").where("schoolId", "==", scope.schoolId).where("studentId", "==", scope.studentId)),
-      feeTypes ? Promise.resolve(null) : tx.get(db.collection("feeTypes").where("schoolId", "==", scope.schoolId).where("schoolYearId", "==", scope.schoolYearId)),
+      tx.get(db.collection("feeTypes").where("schoolId", "==", scope.schoolId).where("schoolYearId", "==", scope.schoolYearId)),
     ]);
-    const next = studentLine({
+    const computed = studentLine({
       ...scope,
       student: student.exists ? withId(student) : undefined,
-      feeTypes: feeTypes ?? fees!.docs.map(withId),
+      feeTypes: fees.docs.map(withId),
       payments: payments.docs.map(withId),
     });
     const old = line.exists ? (line.data() as LineContribution) : undefined;
-    applyWrites(db, tx, lineWrites(linePath, { schoolId: scope.schoolId, schoolYearId: scope.schoolYearId }, { studentId: scope.studentId }, old, next, new Date().toISOString()));
+    applyWrites(db, tx, lineWrites(linePath, { schoolId: scope.schoolId, schoolYearId: scope.schoolYearId }, { studentId: scope.studentId }, old, computed, new Date().toISOString()));
+    return computed;
   });
+  reportFaulty(next, scope);
+  return next;
 }
 
-async function recomputeOperationLine(db: Firestore, kind: "expense" | "cashInflow", collection: string, id: string, scope: YearScope) {
+/** Consigne 1 de Pacifique : une fiche illisible n'arrête rien ; elle est mise de côté (ligne « err » = école à vérifier)
+ * et écrite dans les journaux avec son identifiant. Aucune relance. */
+function reportFaulty(line: LineContribution | undefined, scope: YearScope) {
+  if (line?.e) logger.warn("Résumé : fiche à vérifier.", { fiche: line.e.fiche, raison: line.e.raison, ecole: scope.schoolId, annee: scope.schoolYearId });
+}
+
+export async function recomputeOperationLine(db: Firestore, kind: "expense" | "cashInflow", collection: string, id: string, scope: YearScope) {
   const linePath = `${SUMMARY_PATHS.operationLines}/${collection}__${id}__${scope.schoolId}__${scope.schoolYearId}`;
-  await db.runTransaction(async (tx) => {
+  const next = await db.runTransaction(async (tx) => {
     const [line, operation] = await Promise.all([tx.get(db.doc(linePath)), tx.get(db.doc(`${collection}/${id}`))]);
-    const next = operationLine(kind, operation.exists ? withId(operation) : undefined, scope.schoolId, scope.schoolYearId);
+    const computed = operationLine(kind, operation.exists ? withId(operation) : undefined, scope.schoolId, scope.schoolYearId);
     const old = line.exists ? (line.data() as LineContribution) : undefined;
-    applyWrites(db, tx, lineWrites(linePath, scope, { operation: collection, operationId: id }, old, next, new Date().toISOString()));
+    applyWrites(db, tx, lineWrites(linePath, scope, { operation: collection, operationId: id }, old, computed, new Date().toISOString()));
+    return computed;
   });
+  reportFaulty(next, scope);
+  return next;
 }
 
 /** Petits paquets en parallèle : un changement de frais touche au plus quelques classes. */
@@ -139,24 +154,63 @@ export function staleEvent(functionName: string, event: { time?: string; documen
   return true;
 }
 
-export const onSummaryPaymentWritten = onDocumentWritten({ ...OPTIONS, document: "payments/{id}", maxInstances: 10 }, async (event) => {
-  if (staleEvent("onSummaryPaymentWritten", event)) return;
+type WrittenEvent = { time?: string; document?: string; params: Record<string, string>; data?: { before?: { data(): Data }; after?: { data(): Data } } };
+
+/** Écoles et années citées par la fiche avant et après l'écriture (pour la marque « à vérifier »). */
+function eventYearScopes(event: WrittenEvent): YearScope[] {
+  return unique([event.data?.before?.data(), event.data?.after?.data()].flatMap((data) => !data ? [] : [data.schoolYearId, data.collectionSchoolYearId]
+    .filter((year) => safe(data.schoolId, year)).map((year) => ({ schoolId: data.schoolId as string, schoolYearId: year as string }))));
+}
+
+/**
+ * Garde commune aux 5 fonctions :
+ * - événement de plus de 24 h : abandonné (staleEvent) ;
+ * - fiche sans école ou sans année lisible : notée « fiche à vérifier », rien d'autre ;
+ * - panne passagère : l'erreur est levée, Google relance ;
+ * - erreur permanente : notée, école marquée « à vérifier » (les écrans gardent le calcul actuel), AUCUNE relance.
+ */
+export async function guarded(name: string, event: WrittenEvent, work: (db: Firestore) => Promise<unknown>) {
+  if (staleEvent(name, event)) return;
+  const after = event.data?.after?.data();
+  if (after && !safe(after.schoolId, after.schoolYearId)) {
+    logger.warn("Résumé : fiche à vérifier (école ou année illisible), mise de côté.", { fonction: name, fiche: event.document ?? "" });
+  }
   const db = getFirestore();
-  for (const scope of paymentLineScopes(event.data?.before.data(), event.data?.after.data())) await recomputeStudentLine(db, scope);
+  try {
+    await work(db);
+  } catch (error) {
+    if (isTransientError(error)) throw error;
+    const detail = { fonction: name, chemin: event.document ?? "", code: errorCode(error), raison: errorMessage(error) };
+    logger.error("Résumé : erreur permanente, pas de relance ; école marquée « à vérifier ».", detail);
+    for (const scope of eventYearScopes(event)) {
+      try {
+        await db.doc(`${SUMMARY_PATHS.school}/${scope.schoolId}__${scope.schoolYearId}`)
+          .set({ ...scope, aVerifier: { ...detail, at: new Date().toISOString() } }, { merge: true });
+      } catch (markError) {
+        logger.error("Résumé : marque « à vérifier » impossible.", { ...detail, ecole: scope.schoolId, annee: scope.schoolYearId, marque: errorMessage(markError) });
+      }
+    }
+  }
+}
+
+export const onSummaryPaymentWritten = onDocumentWritten({ ...OPTIONS, document: "payments/{id}", maxInstances: 10 }, async (event) => {
+  await guarded("onSummaryPaymentWritten", event, async (db) => {
+    for (const scope of paymentLineScopes(event.data?.before.data(), event.data?.after.data())) await recomputeStudentLine(db, scope);
+  });
 });
 
 export const onSummaryStudentWritten = onDocumentWritten({ ...OPTIONS, document: "students/{id}", maxInstances: 10 }, async (event) => {
-  if (staleEvent("onSummaryStudentWritten", event)) return;
-  const db = getFirestore();
-  for (const scope of studentLineScopes(String(event.params.id), event.data?.before.data(), event.data?.after.data())) await recomputeStudentLine(db, scope);
+  await guarded("onSummaryStudentWritten", event, async (db) => {
+    for (const scope of studentLineScopes(String(event.params.id), event.data?.before.data(), event.data?.after.data())) await recomputeStudentLine(db, scope);
+  });
 });
 
 export const onSummaryFeeTypeWritten = onDocumentWritten({ ...OPTIONS, document: "feeTypes/{id}", maxInstances: 3, timeoutSeconds: 540, memory: "512MiB" }, async (event) => {
-  if (staleEvent("onSummaryFeeTypeWritten", event)) return;
-  const db = getFirestore();
-  const feeId = String(event.params.id);
-  for (const scope of feeChangeScopes(event.data?.before.data(), event.data?.after.data())) {
-    const fees = (await db.collection("feeTypes").where("schoolId", "==", scope.schoolId).where("schoolYearId", "==", scope.schoolYearId).get()).docs.map(withId);
+  await guarded("onSummaryFeeTypeWritten", event, (db) => feeChanged(db, String(event.params.id), event.data?.before.data(), event.data?.after.data()));
+});
+
+async function feeChanged(db: Firestore, feeId: string, before: Data, after: Data) {
+  for (const scope of feeChangeScopes(before, after)) {
     const students = scope.classNames.length
       ? (await Promise.all(scope.classNames.map((className) => db.collection("students").where("schoolId", "==", scope.schoolId)
         .where("schoolYearId", "==", scope.schoolYearId).where("className", "==", className).select().get()))).flatMap((snapshot) => snapshot.docs)
@@ -164,23 +218,23 @@ export const onSummaryFeeTypeWritten = onDocumentWritten({ ...OPTIONS, document:
     // Élèves qui ont payé ce frais (autre classe aujourd'hui, ancien élève) : leur trop-perçu ou le nom du frais change aussi.
     const paid = await db.collection("payments").where("schoolId", "==", scope.schoolId).where("feeTypeId", "==", feeId).select("studentId").get();
     const studentIds = unique([...students.map((student) => student.id), ...paid.docs.map((payment) => String(payment.get("studentId") ?? ""))]).filter((id) => SAFE_ID.test(id));
-    await inBatches(studentIds, 10, (studentId) => recomputeStudentLine(db, { ...scope, studentId }, fees));
+    await inBatches(studentIds, 10, async (studentId) => { await recomputeStudentLine(db, { ...scope, studentId }); });
     logger.info("Résumé : frais modifié, élèves recalculés.", { schoolId: scope.schoolId, schoolYearId: scope.schoolYearId, students: studentIds.length });
   }
-});
+}
 
 export const onSummaryExpenseWritten = onDocumentWritten({ ...OPTIONS, document: "expenses/{id}", maxInstances: 5 }, async (event) => {
-  if (staleEvent("onSummaryExpenseWritten", event)) return;
-  const db = getFirestore();
-  for (const scope of operationScopes("expense", event.data?.before.data(), event.data?.after.data())) {
-    await recomputeOperationLine(db, "expense", "expenses", String(event.params.id), scope);
-  }
+  await guarded("onSummaryExpenseWritten", event, async (db) => {
+    for (const scope of operationScopes("expense", event.data?.before.data(), event.data?.after.data())) {
+      await recomputeOperationLine(db, "expense", "expenses", String(event.params.id), scope);
+    }
+  });
 });
 
 export const onSummaryCashInflowWritten = onDocumentWritten({ ...OPTIONS, document: "cashInflows/{id}", maxInstances: 5 }, async (event) => {
-  if (staleEvent("onSummaryCashInflowWritten", event)) return;
-  const db = getFirestore();
-  for (const scope of operationScopes("cashInflow", event.data?.before.data(), event.data?.after.data())) {
-    await recomputeOperationLine(db, "cashInflow", "cashInflows", String(event.params.id), scope);
-  }
+  await guarded("onSummaryCashInflowWritten", event, async (db) => {
+    for (const scope of operationScopes("cashInflow", event.data?.before.data(), event.data?.after.data())) {
+      await recomputeOperationLine(db, "cashInflow", "cashInflows", String(event.params.id), scope);
+    }
+  });
 });

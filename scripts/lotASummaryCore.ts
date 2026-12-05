@@ -62,12 +62,14 @@ export function summaryCore(db: Firestore, { onlySchool, prefix }: { onlySchool?
   }
 
   /** Même transaction que la fonction serveur : ligne, fiche de l'élève et ses paiements relus ensemble. */
-  async function rebuildStudent(schoolId: string, schoolYearId: string, studentId: string, feeTypes: Row[]) {
+  // Frais relus DANS la transaction, comme la fonction serveur : un frais changé pendant le remplissage fait recommencer.
+  async function rebuildStudent(schoolId: string, schoolYearId: string, studentId: string) {
     const linePath = `${SUMMARY_PATHS.studentLines}/${schoolId}__${schoolYearId}__${studentId}`;
     await db.runTransaction(async (tx) => {
-      const [line, student, payments] = await Promise.all([tx.get(db.doc(linePath)), tx.get(db.doc(`students/${studentId}`)),
-        tx.get(db.collection("payments").where("schoolId", "==", schoolId).where("studentId", "==", studentId))]);
-      const next = studentLine({ schoolId, schoolYearId, studentId, student: student.exists ? withId(student) : undefined, feeTypes, payments: payments.docs.map(withId) });
+      const [line, student, payments, fees] = await Promise.all([tx.get(db.doc(linePath)), tx.get(db.doc(`students/${studentId}`)),
+        tx.get(db.collection("payments").where("schoolId", "==", schoolId).where("studentId", "==", studentId)),
+        tx.get(db.collection("feeTypes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId))]);
+      const next = studentLine({ schoolId, schoolYearId, studentId, student: student.exists ? withId(student) : undefined, feeTypes: fees.docs.map(withId), payments: payments.docs.map(withId) });
       applyWrites(tx, lineWrites(linePath, { schoolId, schoolYearId }, { studentId }, line.exists ? line.data() as LineContribution : undefined, next, new Date().toISOString()));
     });
   }
@@ -84,7 +86,7 @@ export function summaryCore(db: Firestore, { onlySchool, prefix }: { onlySchool?
   async function rebuildSchool(school: School, year: SchoolYear, data: Awaited<ReturnType<typeof source>>) {
     const existing = await all(SUMMARY_PATHS.studentLines, [["schoolId", school.id], ["schoolYearId", year.id]]);
     const studentIds = [...new Set([...data.students.map((row) => row.id), ...data.payments.map((row) => String(row.studentId)), ...existing.map((row) => String(row.studentId))])].filter(Boolean);
-    await inBatches(studentIds, 10, (studentId) => rebuildStudent(school.id, year.id, studentId, data.feeTypes));
+    await inBatches(studentIds, 10, (studentId) => rebuildStudent(school.id, year.id, studentId));
     const operations = await all(SUMMARY_PATHS.operationLines, [["schoolId", school.id], ["schoolYearId", year.id]]);
     const expenseIds = new Set([...data.expenses.map((row) => row.id), ...operations.filter((row) => row.operation === "expenses").map((row) => String(row.operationId))]);
     const inflowIds = new Set([...data.cashInflows.map((row) => row.id), ...operations.filter((row) => row.operation === "cashInflows").map((row) => String(row.operationId))]);
