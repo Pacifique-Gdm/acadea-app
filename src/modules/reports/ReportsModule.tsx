@@ -19,6 +19,7 @@ import { getClassSection } from "../../utils/studentClasses";
 import type { CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolSection, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { formatPercentFr } from "../../utils/percentFr";
 
 type ReportsYearData = {
   students: Student[];
@@ -129,7 +130,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
         <Metric label="Autres entrées de caisse" value={hasUnknownCurrency ? "Indéterminé" : formatRecordedTotals(inflowTotals, yearCurrency)} />
         <Metric label="Dépenses" value={hasUnknownCurrency ? "Indéterminé" : formatRecordedTotals(spentTotals, yearCurrency)} />
         <Metric label="Solde net hors arriérés" value={hasUnknownCurrency ? "Indéterminé" : formatRecordedTotals(netTotals, yearCurrency)} />
-        <Metric label="Recouvrement période" value={recovery === null ? "Non calculable" : `${recovery}%`} />
+        <Metric label="Recouvrement période" value={recovery === null ? "Non calculable" : formatPercentFr(recovery)} />
       </div>
       {arrearsByCurrency.length > 0 && <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm">
         <h2 className="font-bold">Arriérés encaissés pendant la période</h2>

@@ -6,6 +6,7 @@ import { formatOperationalStudentClassName, resolveStudentSubclass } from "../se
 import { compareStudentsAlphabetically } from "./studentSearch.js";
 import { displayStudentBirthDate } from "./studentBirthDate";
 import { schoolOptionDisplayName } from "./schoolOptions";
+import { formatPercentFr } from "./percentFr";
 
 export function formatStudentPdfClassName(student: Student, classes: readonly SchoolClassRecord[] = []) {
   return getClassSection(student.className) === "Secondaire"
@@ -265,7 +266,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Élèves à l'âge normal", render: (row) => row.normal, align: "center" },
             { header: "Élèves en avance", render: (row) => row.early, align: "center" },
             { header: "Élèves en retard", render: (row) => row.late, align: "center" },
-            { header: "Taux d'homogénéité", render: (row) => `${row.homogeneityRate}%`, align: "center" },
+            { header: "Taux d'homogénéité", render: (row) => formatPercentFr(row.homogeneityRate), align: "center" },
           ],
           summaryRows,
           "Aucune donnée d'âge exploitable pour les élèves sélectionnés.",
