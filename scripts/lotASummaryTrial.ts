@@ -222,10 +222,11 @@ try {
       for (const collection of Object.values(SUMMARY_PATHS)) for (const school of ids) {
         for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (school.startsWith(`${m.tag}-`)) await doc.ref.delete();
       }
+      const run = Date.now().toString(36); // noms neufs à chaque passage
       const payments = Array.from({ length: 30 }, (_, n) => {
         const school = ids[n % 3]!;
-        return { path: `payments/${school}-e${n % 14}-live${n}`, data: { id: `${school}-e${n % 14}-live${n}`, fixtureId: m.tag, schoolId: school, studentId: `${school}-e${n % 14}`, feeTypeId: `${school}-f${n % 5}`,
-          schoolYearId: `${school}-y`, currency: n % 4 ? "USD" : "CDF", amount: Math.round((n * 7.31 + 0.07) * 100) / 100, paidAt: "2026-11-05T10:00:00.000Z", cashierName: "Caissier fictif", receiptNumber: `LIVE-${n}` } };
+        return { path: `payments/${school}-e${n % 14}-live${run}-${n}`, data: { id: `${school}-e${n % 14}-live${run}-${n}`, fixtureId: m.tag, schoolId: school, studentId: `${school}-e${n % 14}`, feeTypeId: `${school}-f${n % 5}`,
+          schoolYearId: `${school}-y`, currency: n % 4 ? "USD" : "CDF", amount: Math.round((n * 7.31 + 0.07) * 100) / 100, paidAt: "2026-11-05T10:00:00.000Z", cashierName: "Caissier fictif", receiptNumber: `LIVE-${run}-${n}` } };
       });
       const writing = (async () => { for (const row of payments) { await s.db.doc(row.path).create(row.data); await new Promise((resolve) => setTimeout(resolve, 300)); } })();
       const rebuilding = Promise.all(all.filter(({ school }: { school: School }) => ids.includes(school.id))
