@@ -12,7 +12,6 @@ import { AllocationActionButton as Action } from "./AllocationActionButton";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Phrase tapée par l'Administrateur pour publier une partie 2 (identique au serveur). */
 export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
@@ -31,7 +30,7 @@ export function TypedConfirmation({ value, onChange, disabled, label = `Pour pub
     <input className="input" value={value} disabled={disabled} aria-label="Phrase de confirmation de la partie 2" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false}
       name={name} data-typed-confirmation onPaste={block} onDrop={block} onDragOver={block} onContextMenu={block}
       onChange={(event) => { const native = event.nativeEvent as InputEvent; if (native?.inputType === "insertFromPaste" || native?.inputType === "insertFromDrop" || native?.inputType === "insertReplacementText") return; onChange(event.target.value); }} />
-    {value && !confirmationMatches(value, SOCIAL_PUBLISH_PHRASE) && <span className="text-xs text-amber-800">La phrase n'est pas encore exacte.</span>}
+    {value && value !== SOCIAL_PUBLISH_PHRASE && <span className="text-xs text-amber-800">La phrase n'est pas encore exacte.</span>}
   </label>;
 }
 
@@ -133,7 +132,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
     setNotice(`Réglages de « ${feeLabel(item)} » recopiés sur ${others.length} autre${others.length > 1 ? "s" : ""} frais, rubrique par rubrique.`);
   }
   async function publish() {
-    if (busy || (!request.current && ((!modified.length && !modifiedSubs.length) || invalid.length || invalidSubs.length || !confirmationMatches(confirmation, SOCIAL_PUBLISH_PHRASE)))) return;
+    if (busy || (!request.current && ((!modified.length && !modifiedSubs.length) || invalid.length || invalidSubs.length || confirmation !== SOCIAL_PUBLISH_PHRASE))) return;
     setBusy(true); setError("");
     request.current ??= { requestId: newId(), confirmation, items: modified.map((entry) => ({ feeTypeId: entry.feeTypeId, expectedPartOneVersionId: entry.partOne.id,
       expectedSocialVersionId: entry.social?.id ?? null, rubrics: toInput(socialPartRubrics(drafts[entry.feeTypeId]).rubrics) })),
@@ -150,7 +149,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
     } finally { setBusy(false); }
   }
   const locked = !canPublish || busy || uncertain;
-  const ready = (!!modified.length || !!modifiedSubs.length) && !invalid.length && !invalidSubs.length && confirmationMatches(confirmation, SOCIAL_PUBLISH_PHRASE);
+  const ready = (!!modified.length || !!modifiedSubs.length) && !invalid.length && !invalidSubs.length && confirmation === SOCIAL_PUBLISH_PHRASE;
   return <AdminDrawer title="Partie 2 — cas sociaux" closeLabel="Fermer la partie 2" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-justify" data-justified>
     {loading && <div aria-hidden className="h-40 animate-pulse rounded bg-slate-100" />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} />

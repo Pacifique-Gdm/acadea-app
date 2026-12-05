@@ -202,7 +202,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   function openPersonnelTransfer() { setTransferForm(emptyTransferForm()); setTransferError(""); setTransferMessage(""); setTransferOpen(true); }
   function closePersonnelTransfer() { if (transferBusy) return; setTransferOpen(false); setTransferForm(emptyTransferForm()); setTransferError(""); }
   async function submitPersonnelTransfer() {
-    if (!selectedPersonnel?.schoolId || user.role !== "coordination_admin" || transferBusy || !confirmationMatches(transferForm.confirmation, PERSONNEL_TRANSFER_CONFIRMATION)) return;
+    if (!selectedPersonnel?.schoolId || user.role !== "coordination_admin" || transferBusy || transferForm.confirmation !== PERSONNEL_TRANSFER_CONFIRMATION) return;
     setTransferBusy(true); setTransferError("");
     try {
       const result = await transferCoordinationPersonnel({ personnelId: selectedPersonnel.id, sourceSchoolId: selectedPersonnel.schoolId, ...transferForm });
@@ -284,7 +284,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   }
   const transferDestinations = schools.filter((school) => school.id !== selectedPersonnel?.schoolId && school.status === "active");
   const transferAllowed = user.role === "coordination_admin" && selectedPersonnel?.active !== false && selectedPersonnel?.status !== "inactive" && transferDestinations.length > 0;
-  const transferReady = Boolean(transferForm.destinationSchoolId && transferForm.mutationDate && transferForm.reason.trim() && confirmationMatches(transferForm.confirmation, PERSONNEL_TRANSFER_CONFIRMATION));
+  const transferReady = Boolean(transferForm.destinationSchoolId && transferForm.mutationDate && transferForm.reason.trim() && transferForm.confirmation === PERSONNEL_TRANSFER_CONFIRMATION);
   return <section className="grid min-w-0 gap-3">
     <FeeAllocationEntry user={user} schools={schools} selectedSchoolId={selectedSchoolId} onSchoolChange={onSchoolChange} institution={coordinationPdfInstitution(coordination)} />
     {items.filter(([id]) => id !== "years").map(([id, label, Icon]) => <button key={id} type="button" onClick={() => { setDrawerSchoolId(selectedSchoolId); setDrawer(id); setSearch(""); setSelectedPersonnel(undefined); setTransferMessage(""); }} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Icon className="h-5 w-5"/></div><span className="break-words font-bold text-ink">{label}</span></div></button>)}

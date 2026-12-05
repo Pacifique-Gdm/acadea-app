@@ -1,6 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { requireActiveSchoolYear } from "./schoolYear.js";
-import { confirmationMatches } from "./confirmationPhrase.js";
 
 const confirmationText = "SUPPRIMER CETTE SOUS-CLASSE";
 const maxStudentsPerTransaction = 400;
@@ -15,7 +14,7 @@ export async function deleteSchoolSubclass({ db, caller, body }) {
   const schoolYearId = typeof body.schoolYearId === "string" ? body.schoolYearId.trim() : "";
   const subclassId = typeof body.subclassId === "string" ? body.subclassId.trim() : "";
   if (!schoolId || !schoolYearId || !subclassId) reject("École, année et sous-classe requises.", 400, "invalid-argument");
-  if (!confirmationMatches(body.confirmation, confirmationText)) reject("Confirmation de suppression invalide.", 400, "invalid-confirmation");
+  if (body.confirmation !== confirmationText) reject("Confirmation de suppression invalide.", 400, "invalid-confirmation");
   if (!["school_admin", "secretary", "cashier"].includes(caller?.role) || caller.schoolId !== schoolId || !caller.uid) {
     reject("Suppression de sous-classe non autorisée.", 403, "permission-denied");
   }

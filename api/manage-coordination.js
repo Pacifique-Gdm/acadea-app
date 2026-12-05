@@ -9,7 +9,6 @@ import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import coordinationSchoolYearsHandler, { COORDINATION_SCHOOL_YEARS_ROUTE } from "./_lib/coordinationSchoolYearsHandler.js";
 import { publishAllocationTemplate, readAllocationEditorState, readAllocationTemplate, saveAllocationDraft } from "./_lib/coordinationAllocationTemplate.js";
 import { readCoordinationModelStatus } from "./_lib/feeAllocationModelLink.js";
-import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 
 export const maxDuration = 300;
 
@@ -227,7 +226,7 @@ async function transferPersonnel({ res, auth, db, token, input }) {
   if (!personnelId || !sourceSchoolId || !destinationSchoolId || Number.isNaN(parsedMutationDate.getTime()) || parsedMutationDate.toISOString().slice(0, 10) !== mutationDate || !reason || reason.length > 1000) {
     throw coordinationHttpError(400, "invalid-argument", "Personnel, écoles, date et motif valides sont requis.");
   }
-  if (!confirmationMatches(confirmation, PERSONNEL_TRANSFER_CONFIRMATION)) throw coordinationHttpError(400, "invalid-confirmation", "Confirmation de mutation invalide.");
+  if (confirmation !== PERSONNEL_TRANSFER_CONFIRMATION) throw coordinationHttpError(400, "invalid-confirmation", "Confirmation de mutation invalide.");
   if (sourceSchoolId === destinationSchoolId) throw coordinationHttpError(400, "invalid-argument", "L’école de destination doit être différente de l’école actuelle.");
   const scope = new Set(await resolveCoordinationSchoolScope(db, caller));
   if (!scope.has(sourceSchoolId) || !scope.has(destinationSchoolId)) throw coordinationHttpError(403, "school-outside-coordination", "Les deux écoles doivent appartenir activement à cette Coordination.");

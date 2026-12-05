@@ -50,7 +50,6 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type ControlYearData = {
   students: Student[];
@@ -993,7 +992,7 @@ export function ControlModule({
       return;
     }
     const reason = paymentEditReason.trim();
-    if (!reason || !confirmationMatches(paymentEditConfirmation, "MODIFIER CE PAIEMENT")) return;
+    if (!reason || paymentEditConfirmation !== "MODIFIER CE PAIEMENT") return;
     financialMutationRef.current = payment.id;
     setFinancialMutationId(payment.id);
     try {
@@ -1867,7 +1866,7 @@ export function ControlModule({
               <label className="grid gap-1">Raison obligatoire<textarea className="input" maxLength={500} value={paymentEditReason} onChange={(event) => setPaymentEditReason(event.target.value)} /></label>
               <label className="grid gap-1">Saisissez exactement MODIFIER CE PAIEMENT<input className="input" autoComplete="off" value={paymentEditConfirmation} onChange={(event) => setPaymentEditConfirmation(event.target.value)} /></label>
               <ErrorNotice error={paymentEditError} onRetry={() => void savePaymentCorrection()} />
-              <div className="flex flex-wrap gap-2"><button type="button" className="primary-button justify-center" disabled={Boolean(financialMutationId) || !paymentEditReason.trim() || !(Number(paymentEditAmount) > 0) || !confirmationMatches(paymentEditConfirmation, "MODIFIER CE PAIEMENT")} onClick={() => void savePaymentCorrection()}>Enregistrer</button><button type="button" className="secondary-button justify-center" onClick={() => setPaymentEditTarget(null)}>Annuler</button></div>
+              <div className="flex flex-wrap gap-2"><button type="button" className="primary-button justify-center" disabled={Boolean(financialMutationId) || !paymentEditReason.trim() || !(Number(paymentEditAmount) > 0) || paymentEditConfirmation !== "MODIFIER CE PAIEMENT"} onClick={() => void savePaymentCorrection()}>Enregistrer</button><button type="button" className="secondary-button justify-center" onClick={() => setPaymentEditTarget(null)}>Annuler</button></div>
             </div>}
             {renderPaymentHistoryPagination()}
           </>}

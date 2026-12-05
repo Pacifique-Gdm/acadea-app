@@ -231,7 +231,7 @@ async function deleteParentAccount({ auth, db, caller, body }) {
   if (!schoolId || !parentId) {
     throw Object.assign(new Error("École et parent requis."), { statusCode: 400 });
   }
-  if (!confirmationMatches(confirmation, parentDeleteConfirmation)) {
+  if (confirmation !== parentDeleteConfirmation) {
     throw Object.assign(new Error("Confirmation de suppression invalide."), { statusCode: 400 });
   }
 
@@ -545,7 +545,7 @@ export async function removeSchoolAdmin({ auth, db, caller, body }) {
   if (!schoolId || !adminId) {
     throw Object.assign(new Error("École et administrateur requis."), { statusCode: 400 });
   }
-  if (!confirmationMatches(confirmation, adminRemovalConfirmation)) {
+  if (confirmation !== adminRemovalConfirmation) {
     throw Object.assign(new Error("Confirmation de retrait invalide."), { statusCode: 400 });
   }
 

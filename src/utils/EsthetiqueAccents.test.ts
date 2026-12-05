@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { confirmationMatches } from "../../api/_lib/confirmationPhrase.js";
+// @ts-expect-error -- code JS du serveur, sans fichier de types
 import { LOGIN_IMAGE_RESET_CONFIRMATION, validateLoginImageRequest } from "../../api/_lib/loginImage.js";
 import { canConfirmAdminRemoval } from "./adminRemoval";
 import { isExactParentStudentUnlinkConfirmation } from "./parentStudentLink";

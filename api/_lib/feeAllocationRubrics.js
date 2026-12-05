@@ -157,7 +157,7 @@ export async function manageFeeAllocationRubrics({ db, caller, body, now = new D
         // Modèle ECP, version 3 : une sous-rubrique enregistrée depuis l'écran garde ses sous-sous-rubriques.
         const subRubrics = withSavedChildren(validateSubRubrics(body.subRubrics), body.subRubrics, saved);
         if (subRubrics.some((sub) => !saved.some((old) => old.id === sub.id) && body.subRubrics.some((input) => input?.id === sub.id))) fail(400, "invalid-argument", "Sous-rubrique inconnue pour cette rubrique.");
-        if (subRubricAmountsKey(saved) !== subRubricAmountsKey(subRubrics) && !confirmationMatches(body.confirmation, SUB_RUBRICS_PHRASE)) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour changer un pourcentage ou un montant.`);
+        if (subRubricAmountsKey(saved) !== subRubricAmountsKey(subRubrics) && body.confirmation !== SUB_RUBRICS_PHRASE) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour changer un pourcentage ou un montant.`);
         const removed = saved.filter((old) => !subRubrics.some((sub) => sub.id === old.id));
         if (removed.length) {
           const balances = await transaction.get(db.collection("feeAllocationBalances").where("schoolId", "==", schoolId).where("collectionSchoolYearId", "==", yearId));

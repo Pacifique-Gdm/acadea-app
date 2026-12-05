@@ -11,7 +11,6 @@ import { forecastSignalId } from "./feeAllocationForecast.js";
 import { toMoneyMinor } from "./money.js";
 import { linkSchoolToModel, withModelLinks } from "./feeAllocationModelLink.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
-import { confirmationMatches } from "./confirmationPhrase.js";
 
 /** Lot 8 — « Utiliser le modèle » de la coordination, côté école (Administrateur seulement, serveur uniquement :
  * aucune règle Firestore n'ouvre ces documents au navigateur).
@@ -185,7 +184,7 @@ export async function manageFeeAllocationModel({ db, caller, body, now = new Dat
     // Sous-rubriques en attente (cas BUMBU) sur des rubriques qui n'en ont encore aucune : pas de phrase. Sinon, phrase.
     const linkedByKey = new Map(link.entries.map((entry) => [modelNameKey(entry.name), entry]));
     const needsPhrase = subChanges.some((sub) => !(copy?.pendingSubRubrics === true && !(linkedByKey.get(sub.key)?.subRubrics ?? []).length));
-    if (side.active && needsPhrase && !confirmationMatches(body.confirmation, SUB_RUBRICS_PHRASE)) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour ajouter ou changer des sous-rubriques.`);
+    if (side.active && needsPhrase && body.confirmation !== SUB_RUBRICS_PHRASE) fail(400, "invalid-argument", `Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour ajouter ou changer des sous-rubriques.`);
 
     // Rubriques : les existantes sont reprises par leur lien ou leur nom ; seules les manquantes sont créées (avec leur lien).
     const rubricIds = new Map(link.entries.map((entry) => [modelNameKey(entry.name), entry.id]));

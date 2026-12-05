@@ -23,7 +23,6 @@ import { createTransactionOverlay } from "./transactionOverlay.js";
 import { prepareFeeAllocationExpense } from "./feeAllocationExpenses.js";
 import { CashBalanceError, protectCashMutation } from "./cashBalance.js";
 import { UNALLOCATED_RUBRIC_ID } from "./feeAllocationMath.js";
-import { confirmationMatches } from "./confirmationPhrase.js";
 
 export const CLASS_CHANGE_KEYS = ["action", "schoolYearId", "studentId", "className", "classId", "subClassId", "classOptionKey", "section", "option", "expectedUpdatedAt", "clientRequestId", "refund"];
 /** Lot F : modes de remboursement acceptés (liste unique, partagée avec l'écran). */
@@ -113,7 +112,7 @@ export async function changeStudentClass(transaction, db, caller, body, hash, no
     const asked = refund && typeof refund === "object" && !Array.isArray(refund) ? refund : null;
     let askedMinor = -1;
     try { askedMinor = asked ? toMoneyMinor(asked.amount) : -1; } catch { askedMinor = -1; }
-    if (!asked || !confirmationMatches(asked.confirmation, REFUND_CONFIRMATION) || !Object.hasOwn(REFUND_METHODS, asked.method) || askedMinor !== plan.overpaidMinor
+    if (!asked || asked.confirmation !== REFUND_CONFIRMATION || !Object.hasOwn(REFUND_METHODS, asked.method) || askedMinor !== plan.overpaidMinor
       || Object.keys(asked).some((key) => !["amount", "method", "confirmation"].includes(key))) {
       refuse(409, "class-change-overpaid", `Ce changement de classe crée un trop-perçu de ${money(plan.overpaidMinor, currency)}. Confirmez son remboursement en espèces en tapant « ${REFUND_CONFIRMATION} ». Rien n'a été modifié.`);
     }

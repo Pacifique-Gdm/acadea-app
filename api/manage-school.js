@@ -52,7 +52,7 @@ function optionNameKey(value) {
 }
 
 export function validateSchoolOptionRename(school, body) {
-  if (!confirmationMatches(body.confirmation, SCHOOL_OPTION_RENAME_CONFIRMATION)) return { error: "Confirmation exacte requise." };
+  if (body.confirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION) return { error: "Confirmation exacte requise." };
   if (typeof body.option !== "string" || typeof body.newName !== "string") return { error: "Option ou nouveau nom invalide." };
   const option = body.option.trim();
   const newName = body.newName.trim().replace(/\s+/g, " ");
@@ -282,7 +282,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "change-acronym") {
-      if (!confirmationMatches(body.confirmation, "MODIFIER LE SIGLE")) {
+      if (body.confirmation !== "MODIFIER LE SIGLE") {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -344,7 +344,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "change-currency") {
-      if (!confirmationMatches(body.confirmation, "CHANGER LA DEVISE")) {
+      if (body.confirmation !== "CHANGER LA DEVISE") {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }

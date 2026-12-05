@@ -1,5 +1,4 @@
 import { normalizeEmailDomainLabel } from "../../utils/schoolAccountCredentials";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 export const SCHOOL_ACRONYM_CONFIRMATION = "MODIFIER LE SIGLE";
 
@@ -9,5 +8,5 @@ export function schoolAcronymError(value: string) {
 }
 
 export function canSaveSchoolAcronym(value: string, original: string, confirmation: string, saving: boolean) {
-  return !saving && value.trim() !== original && !schoolAcronymError(value) && confirmationMatches(confirmation, SCHOOL_ACRONYM_CONFIRMATION);
+  return !saving && value.trim() !== original && !schoolAcronymError(value) && confirmation === SCHOOL_ACRONYM_CONFIRMATION;
 }

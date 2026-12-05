@@ -84,7 +84,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   async function saveClassVacations() {
     if (busy || !selectedClasses.length) return setVacationError("Sélectionnez au moins une classe opérationnelle.");
     const replacing = selectedClasses.some((item) => item.vacation || item.saturdayVacation || item.dayVacations && Object.keys(item.dayVacations).length > 0);
-    if (replacing && !confirmationMatches(vacationConfirmation, "REMPLACER LES VACATIONS")) return setVacationError("Saisissez exactement « REMPLACER LES VACATIONS » avant de remplacer une configuration particulière.");
+    if (replacing && vacationConfirmation !== "REMPLACER LES VACATIONS") return setVacationError("Saisissez exactement « REMPLACER LES VACATIONS » avant de remplacer une configuration particulière.");
     if (selectedClasses.some((item) => classHasEstablishedEntries(item.id))) return setVacationError("Un horaire validé ou publié utilise une classe sélectionnée. Ses vacations ne peuvent pas être modifiées ici.");
     setBusy(true); setVacationError(""); setSuccess("");
     try {

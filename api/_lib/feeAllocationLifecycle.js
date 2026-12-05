@@ -78,7 +78,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
           || Object.keys(version.shares[index]).some(key => !["rubricId", "amountMinor"].includes(key)))) fail("Répartition préparée incohérente.");
       // Version 1.19.0 : partie des cas sociaux saisie avec la partie 1 → publiée en même temps, après la phrase tapée.
       const socialRubrics = version.socialRubrics ? socialDraftRubrics(version.socialRubrics, checked.rubrics, version.feeAmountMinor) : null;
-      if (socialRubrics && !confirmationMatches(body.confirmation, SOCIAL_PUBLISH_CONFIRMATION)) fail(`La partie des cas sociaux est différente : tapez exactement « ${SOCIAL_PUBLISH_CONFIRMATION} » pour publier les deux parties.`, "invalid-argument", 400);
+      if (socialRubrics && body.confirmation !== SOCIAL_PUBLISH_CONFIRMATION) fail(`La partie des cas sociaux est différente : tapez exactement « ${SOCIAL_PUBLISH_CONFIRMATION} » pour publier les deux parties.`, "invalid-argument", 400);
       const oldSocialRef = socialRubrics && config.socialVersionId ? db.doc(`feeAllocationSocialVersions/${config.socialVersionId}`) : null;
       if (oldSocialRef) await tx.get(oldSocialRef);
       const oldRef = config.currentVersionId ? db.doc(`feeAllocationVersions/${config.currentVersionId}`) : null;
@@ -229,7 +229,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
           || (proposal.fixtureId ?? null) !== scope.fixtureId || proposal.fingerprint !== inventory.fingerprint
           || proposal.configurationFingerprint !== configurationFingerprint || state?.lastOpeningId !== proposal.id) fail("Pièces ou configurations modifiées : refaire le rapprochement.");
         if (body.action === "approve-opening") {
-          if (!confirmationMatches(body.confirmation, "APPROUVER LE RAPPROCHEMENT") || proposal.status !== "proposed") fail("Approbation explicite requise.");
+          if (body.confirmation !== "APPROUVER LE RAPPROCHEMENT" || proposal.status !== "proposed") fail("Approbation explicite requise.");
           tx.update(ref, { status: "approved", approvedBy: caller.uid, approvedAt: now });
         } else {
           if (!confirmationMatches(body.confirmation, activationPhrase) || proposal.status !== "approved" || proposal.approvedBy !== caller.uid) fail("Rapprochement approuvé requis.");

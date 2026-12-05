@@ -37,7 +37,6 @@ import { pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { coordinationActiveYearLabel } from "../../services/coordinationStudentPagination";
 import { SUPPORT_ACTIVE_YEAR, supportActiveYearOf, supportDecisionMatchesYear } from "./socialSupportYearFilter";
 import { userFacingError } from "../../utils/userFacingError";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -694,9 +693,9 @@ export function SocialSupportDrawer({
           </Field>}
           <button
             className="primary-button w-full"
-            disabled={!valid || (!!editing && confirmEditOpen && !confirmationMatches(editConfirmation, "JE CONFIRME LA MODIFICATION"))}
+            disabled={!valid || (!!editing && confirmEditOpen && editConfirmation !== "JE CONFIRME LA MODIFICATION")}
             onClick={() => {
-              if (editing && (!confirmEditOpen || !confirmationMatches(editConfirmation, "JE CONFIRME LA MODIFICATION"))) {
+              if (editing && (!confirmEditOpen || editConfirmation !== "JE CONFIRME LA MODIFICATION")) {
                 setConfirmEditOpen(true);
                 return;
               }

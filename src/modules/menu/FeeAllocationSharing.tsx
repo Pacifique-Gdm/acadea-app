@@ -5,7 +5,6 @@ import { AllocationApiError, revokeShare, setRubricShare, setRubricShares, staff
 import { allocationViewers, shareRuleLabel, shareTreeLines, type Viewer } from "./feeAllocationSharingState";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Lot « Deux onglets et partage des rubriques » (maquette validée le 19/11). */
 const message = (cause: unknown) => userFacingError(cause, "Partage indisponible.");
@@ -80,7 +79,7 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
   };
   const begin = () => { const rule = ruleOf(rubric.id); setSelected([rubric.id]); setMode(rule?.all ? "all" : "some"); setChosen(rule?.all ? [] : rule?.userIds ?? []); setError(""); setTyped(""); setOpen(true); };
   async function save() {
-    if (busy || !confirmationMatches(typed, SHARE_PHRASE)) return;
+    if (busy || typed !== SHARE_PHRASE) return;
     if (!selected.length) { setError("Cochez au moins une rubrique ou une ligne à partager."); return; }
     setBusy(true); setError("");
     try {
@@ -119,7 +118,7 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
       <PhraseField phrase={SHARE_PHRASE} value={typed} onChange={setTyped} />
       <ErrorNotice error={error} onRetry={() => void save()} />
       <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setOpen(false)}>Annuler</button>
-        <button type="button" className="primary-button w-full justify-center" disabled={busy || !confirmationMatches(typed, SHARE_PHRASE)} onClick={() => void save()}>{busy ? "Enregistrement…" : "Partager"}</button></div>
+        <button type="button" className="primary-button w-full justify-center" disabled={busy || typed !== SHARE_PHRASE} onClick={() => void save()}>{busy ? "Enregistrement…" : "Partager"}</button></div>
       </div>
     </AdminDrawer>}
   </span>;
@@ -134,7 +133,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
   if (!shares) return <div aria-hidden className="h-32 animate-pulse rounded bg-slate-100" />;
   const viewers = allocationViewers(shares, names);
   async function revoke(viewer: Viewer) {
-    if (busy || (!whole && !picked.length) || !confirmationMatches(typed, REVOKE_PHRASE)) return;
+    if (busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE) return;
     setBusy(true); setFailure("");
     try {
       // Lot « Arbre complet » : les cases cochées mêlent rubriques et lignes (« rubrique:sous-rubrique… »).
@@ -155,7 +154,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
           <PhraseField phrase={REVOKE_PHRASE} value={typed} onChange={setTyped} />
           <ErrorNotice error={failure} />
           <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setRevoking(null)}>Annuler</button>
-            <button type="button" className="primary-button w-full justify-center" disabled={busy || (!whole && !picked.length) || !confirmationMatches(typed, REVOKE_PHRASE)} onClick={() => void revoke(viewer)}>{busy ? "Retrait…" : "Retirer"}</button></div>
+            <button type="button" className="primary-button w-full justify-center" disabled={busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE} onClick={() => void revoke(viewer)}>{busy ? "Retrait…" : "Retirer"}</button></div>
         </SidePopover>}</span>
     </div>)}
     <p className="text-xs text-slate-600">S'il ne reste aucune rubrique partagée avec une personne, le drawer disparaît de son Menu.</p>

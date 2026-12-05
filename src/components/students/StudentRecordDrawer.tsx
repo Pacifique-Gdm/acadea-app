@@ -24,7 +24,6 @@ import { fromMoneyMinor } from "../../utils/money";
 /** Lot F : phrase à taper pour confirmer le remboursement du trop-perçu (le serveur la vérifie aussi). */
 export const REFUND_CONFIRMATION = "REMBOURSER";
 import { classChangePreview } from "../../utils/classChangePreview";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Droits de la fiche élève officielle (création, modification, parent, options et sous-classes). */
 export interface StudentRecordCapabilities {
@@ -150,7 +149,7 @@ export function StudentRecordDrawer({
         setSaveError(CLASS_CHANGE_WITH_PAYMENTS_MESSAGE);
         return;
       }
-      if (paidClassChange && classPreview?.overpaidMinor && !confirmationMatches(refundConfirmation.trim(), REFUND_CONFIRMATION)) {
+      if (paidClassChange && classPreview?.overpaidMinor && refundConfirmation.trim() !== REFUND_CONFIRMATION) {
         setSaveError(`Tapez « ${REFUND_CONFIRMATION} » pour confirmer le remboursement en espèces du trop-perçu.`);
         return;
       }

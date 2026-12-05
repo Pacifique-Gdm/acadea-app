@@ -6,7 +6,6 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { SUB_REST_NAME } from "../../utils/feeAllocationView";
 import { BUTTON_ROW, HandTypedPhraseField } from "./FeeAllocationSharing";
-import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Lots 5 et 6 : sous-rubriques d'une rubrique (Administrateur). Une seule répartition pour tous les frais.
  * Montant fixe = par élève et par frais payé, converti en % ; ce qui n'est pas réparti va dans « Reste ».
@@ -65,7 +64,7 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
   async function save() {
     if (busy) return;
     if (!("subRubrics" in payload)) { setError(payload.error); return; }
-    if (changed && !confirmationMatches(typed, SUB_RUBRICS_PHRASE)) { setError(`Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour confirmer.`); return; }
+    if (changed && typed !== SUB_RUBRICS_PHRASE) { setError(`Tapez à la main « ${SUB_RUBRICS_PHRASE} » pour confirmer.`); return; }
     setBusy(true); setError("");
     try {
       await allocationRequest("save-sub-rubrics", { schoolId, rubricId: rubric.id, subRubrics: payload.subRubrics, ...(changed ? { confirmation: typed } : {}), requestId: `subrubric-${crypto.randomUUID()}` });
@@ -99,7 +98,7 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
     <ErrorNotice error={error} />
     <div className={BUTTON_ROW}>
       <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => { setLines(saved.map(toLine)); setTyped(""); setError(""); }}>Annuler</button>
-      <button type="button" className="primary-button w-full justify-center" disabled={busy || !("subRubrics" in payload) || (changed && !confirmationMatches(typed, SUB_RUBRICS_PHRASE))} onClick={() => void save()}>{busy ? "Enregistrement…" : "Enregistrer les sous-rubriques"}</button>
+      <button type="button" className="primary-button w-full justify-center" disabled={busy || !("subRubrics" in payload) || (changed && typed !== SUB_RUBRICS_PHRASE)} onClick={() => void save()}>{busy ? "Enregistrement…" : "Enregistrer les sous-rubriques"}</button>
     </div>
   </section>;
 }

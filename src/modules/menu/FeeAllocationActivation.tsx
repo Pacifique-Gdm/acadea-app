@@ -210,7 +210,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
       <p>Au moins une classe a une partie des cas sociaux différente de celle des élèves normaux. Les deux parties seront publiées en même temps.</p>
       <TypedConfirmation value={socialConfirmation} onChange={(value) => setSocialConfirmation(value)} disabled={fieldsLocked} /></div>}
   </div>;
-  const socialMissing = planSocial && !confirmationMatches(socialConfirmation, SOCIAL_PUBLISH_PHRASE);
+  const socialMissing = planSocial && socialConfirmation !== SOCIAL_PUBLISH_PHRASE;
   const planRequests = useRef(new Map<string, string>());
   const requestKey = (key: string) => { if (!planRequests.current.has(key)) planRequests.current.set(key, crypto.randomUUID().replaceAll("-", "")); return planRequests.current.get(key)!; };
   async function publishAll() {
@@ -347,7 +347,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           {!!opening.cashGapMinor && <p>Écart de caisse déclaré : {money(opening.cashGapMinor)} (ajouté à « Non affecté »).</p>}
           {opening.status === 'proposed' ? <>
             <PhraseField phrase="APPROUVER LE RAPPROCHEMENT" value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
-            {primary('approve-opening', 'Approuver le solde de départ', () => void mutate('approve-opening', { openingId: opening.id, confirmation }), !confirmationMatches(confirmation, 'APPROUVER LE RAPPROCHEMENT'))}
+            {primary('approve-opening', 'Approuver le solde de départ', () => void mutate('approve-opening', { openingId: opening.id, confirmation }), confirmation !== 'APPROUVER LE RAPPROCHEMENT')}
           </> : <>
             {!opening.approvedByCurrentUser && <p role="alert">Seul l’administrateur qui a validé le solde peut activer.</p>}
             <PhraseField phrase={activationPhrase} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>

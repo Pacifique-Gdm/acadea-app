@@ -10,7 +10,7 @@ export const SUBJECT_RENAME_CONFIRMATION = "MODIFIER NOM DE CE COURS";
 export const ASSIGNMENT_DEACTIVATION_CONFIRMATION = "DÉSACTIVER CE COURS";
 
 export function subjectRenameConfirmed(value: string) {
-  return confirmationMatches(value, SUBJECT_RENAME_CONFIRMATION);
+  return value === SUBJECT_RENAME_CONFIRMATION;
 }
 
 export function assignmentDeactivationConfirmed(value: string) {
