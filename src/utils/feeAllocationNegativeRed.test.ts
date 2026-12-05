@@ -17,11 +17,11 @@ describe("F2 — disponible négatif en rouge (Caissier et PDF)", () => {
     const usd = render("USD", -1667, "1111111111111111");
     expect(usd).toContain('style="color:#b91c1c"');
     expect(usd).toContain("data-sub-rubric-negative");
-    expect(usd).toContain("Disponible négatif : −$16,67. Aucune dépense possible sur cette sous-rubrique.");
-    expect(negativeSubRubricMessage(-1667000, "CDF")).toBe("Disponible négatif : −16\u202f670,00 FC. Aucune dépense possible sur cette sous-rubrique.");
+    expect(usd).toContain("Disponible négatif : −16,67 $. Aucune dépense possible sur cette sous-rubrique.");
+    expect(negativeSubRubricMessage(-1667000, "CDF")).toBe("Disponible négatif : −16\u202f670,00 FC. Aucune dépense possible sur cette sous-rubrique.");
     const cdf = render("CDF", -1667000, "1111111111111111");
     expect(cdf).toContain("Disponible négatif : −16");
-    expect(cdf).toContain("670,00 FC. Aucune dépense possible");
+    expect(cdf).toContain("670,00 FC. Aucune dépense possible");
     // La ligne rouge ne montre jamais « USD » ni « CDF ».
     for (const html of [usd, cdf]) { const line = html.split("data-sub-rubric-negative")[1]; expect(line).not.toContain("USD"); expect(line).not.toContain("CDF"); }
     // Rien en rouge quand le disponible n'est pas négatif, ni de ligne quand une autre sous-rubrique est choisie.
@@ -38,7 +38,7 @@ describe("F2 — disponible négatif en rouge (Caissier et PDF)", () => {
     const html = feeAllocationPdfSections([row], "Frais : Tous les frais", "École · 2026-2027").join("");
     // Une fois dans le tableau 1, une fois dans le tableau 3 (ensemble).
     expect(html.match(/data-negative-available/g)?.length).toBe(2);
-    expect(html).toMatch(/<span class="cell-inner" style="color: #b91c1c" data-negative-available>−\$16,67<\/span>/);
+    expect(html).toMatch(/<span class="cell-inner" style="color: #b91c1c" data-negative-available>−16,67\u00a0\$<\/span>/);
     expect(html).not.toContain("\u2063");
   });
 });

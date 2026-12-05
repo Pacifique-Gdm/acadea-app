@@ -48,7 +48,7 @@ describe("Esthétique 3 — montants", () => {
       expect(isMoneyText(value), value).toBe(false);
     }
     // Les milliers sont séparés par l'espace fine insécable : jamais coupés.
-    expect(formatCurrencyMoney(1234567, "CDF")).toBe("1 234 567,00 FC");
+    expect(formatCurrencyMoney(1234567, "CDF")).toBe("1 234 567,00 FC");
   });
 
   it("tableau : cellules de montants et leur en-tête marqués à droite ; ligne Total et pied de tableau marqués", () => {

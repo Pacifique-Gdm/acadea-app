@@ -10,8 +10,8 @@ describe("PDF financier — arriérés historiques", () => {
     expect(html).toContain("2025-2026");
     expect(html).toContain("2026-2027");
     expect(html.match(/Minerval/g)).toHaveLength(2);
-    expect(html).toContain("60,00 FC");
-    expect(html).toContain("$0,00");
+    expect(html).toContain("60,00\u00a0FC");
+    expect(html).toContain("0,00\u00a0$");
     expect(html).not.toContain("Totaux généraux");
   });
 

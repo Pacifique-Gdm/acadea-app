@@ -7,6 +7,7 @@ import { formatCurrencyMoney, formatSchoolMoney, formatSignedCurrencyMoney } fro
 import { money } from "./pdf";
 import { accueilPdfFilename } from "./accueilPdfFilename";
 import { dashboardPdfKpi } from "./dashboardPdf";
+import { appearanceQuestion } from "../components/ui/AppearanceSettings";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const nbsp = " ";
@@ -81,11 +82,19 @@ describe("PDF : un seul titre « Indicateurs financiers »", () => {
 });
 
 describe("drawer « Apparence » : interrupteurs, et ligne avant-dernière du Menu", () => {
-  it("chaque mode : icône à gauche, petite phrase, interrupteur à droite ; un seul allumé, toucher l'allumé ne change rien", () => {
+  it("chaque mode : icône à gauche, petite phrase, interrupteur à droite ; question Annuler / Confirmer ; l'allumé ne pose aucune question", () => {
     const source = read("../components/ui/AppearanceSettings.tsx");
     expect(source).toContain('role="radiogroup"');
     expect(source).toContain('role="radio" aria-checked={selected}');
-    expect(source).toContain("onClick={() => { if (!selected) setAppearance(value); }}");
+    expect(source).toContain("onClick={() => { if (!selected) setAsked(value); }}");
+    expect(source).toContain("onConfirm={() => { setAppearance(asked); setAsked(null); }}");
+    expect(source).toContain("onCancel={() => setAsked(null)}");
+    expect(source).toContain("grid grid-cols-2 gap-3");
+    expect(source).toContain(">Annuler</button>");
+    expect(source).toContain(">Confirmer</button>");
+    expect(appearanceQuestion("dark")).toBe("Passer en mode Sombre ?");
+    expect(appearanceQuestion("light")).toBe("Passer en mode Clair ?");
+    expect(appearanceQuestion("auto")).toBe("Passer en mode Automatique ?");
     expect(source).toContain('data-appearance-switch={selected ? "on" : "off"}');
     expect(source).not.toContain("bg-blue-700 text-white");
     const styles = read("../styles.css").split("\r\n").join("\n");
