@@ -3,6 +3,7 @@ import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../serv
 import { formatCurrencyMoney } from "../utils/currency";
 import { userFacingError } from "../utils/userFacingError";
 import { ErrorNotice } from "./ui/ErrorNotice";
+import { LoadingSkeleton } from "./ui";
 
 /** Lot « 3 étapes » : justifications des écritures (motif écrit, photo, preuve Acadéa), consultables plus tard.
  * Montrées à l'Administrateur de l'école et au Super administrateur ; le serveur vérifie le rôle et signe les photos (10 minutes). */
@@ -39,7 +40,7 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
   return <details className="text-sm" data-justifications onToggle={(event) => { if ((event.target as HTMLDetailsElement).open && !busy) void refresh(); }}>
     <summary className="cursor-pointer">Voir les justifications</summary>
     <div className="mt-2 grid gap-2 text-justify">
-      {busy && <p role="status">Chargement...</p>}
+      {busy && <LoadingSkeleton label="Chargement..." shape="rows" count={3} />}
       <ErrorNotice error={error} onRetry={() => void refresh()} />
       {result && !result.rows.length && <p>Aucune justification enregistrée pour cette année.</p>}
       {result?.rows.map((row) => <article key={row.id} className="grid gap-1 rounded border p-2" data-justification>

@@ -7,7 +7,7 @@ import { supportStatusLabel } from "./supportHistoryDetailView";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { AdminDrawer, MoneyInput } from "../../components/ui";
+import { AdminDrawer, MoneyInput, LoadingSkeleton } from "../../components/ui";
 import {
   subscribeSupport,
   subscribeSupportContext,
@@ -853,7 +853,7 @@ export function SocialSupportDrawer({
             ].map((item, index) => item.value && <button key={index} className="rounded bg-slate-100 px-2 py-1" onClick={item.clear} aria-label={`Retirer le filtre ${item.label}`}>{item.label || "Filtre actif"} ×</button>)}
           </div>
           {loading ? (
-            <p>Chargement…</p>
+            <LoadingSkeleton label="Chargement…" shape="rows" />
           ) : tab === "Historique" ? (
             history.map(({ decision, event }) => (
               <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">

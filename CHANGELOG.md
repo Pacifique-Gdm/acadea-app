@@ -3,11 +3,14 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.56.1] — 2026-12-05 — Correction
-- Lot A : un résumé de plus de 24 h n'est plus relancé (erreur notée, sans nouvelle relance)
+## [1.55.5] — 2026-12-05 — Correction
+- Onglets de la colonne plus grands (texte 16 px, icônes 24 px, onglets de 52 px, 8 px entre deux) ; « KPI financier » devient « Indicateurs financiers » partout (écran et PDF)
 
-## [1.56.0] — 2026-12-05 — Fonctionnalité
-- Lot A : résumés par école (fonctions serveur, règle de lecture, scripts d'essai et de remplissage)
+## [1.55.4] — 2026-12-05 — Correction
+- Montants : alignés à droite dans les tableaux, chiffres de même largeur, totaux en gras avec un trait au-dessus, jamais coupés ; messagerie : silhouettes ou « Aucun message », jamais les deux
+
+## [1.55.3] — 2026-12-05 — Correction
+- Chargement : silhouettes grises avec reflet à la place de « Chargement… », et écran Acadéa (double anneau, ACADÉA lettre par lettre, slogan) au démarrage et pendant les grands chargements
 
 ## [1.55.2] — 2026-12-05 — Correction
 - Onglets : une seule barre du haut sur toute la largeur avec le logo officiel, onglets plus grands, colonne intégrée

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
 import type { ReactNode } from "react";
 import { ArrowRightLeft, BookOpen, CalendarRange, FileClock, HeartPulse, Landmark, Layers, Network, Printer, Settings, UsersRound } from "lucide-react";
-import { AdminDrawer, ImageUploadField, LogoutButton } from "../../components/ui";
+import { AdminDrawer, ImageUploadField, LogoutButton, LoadingSkeleton } from "../../components/ui";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { AppUser, Coordination, CoordinationYearGovernance, PersonnelProfile, School, SubCoordination } from "../../types";
 import { loadCoordinationReadModel, type CoordinationReadModel } from "../../services/coordinationReadModel";
@@ -223,7 +223,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   function drawerContent(): ReactNode {
     // Lot 7 : modèle commun de répartition (Coordinateur principal seulement ; le serveur le vérifie aussi).
     if (drawer === "templates") return user.role === "coordination_admin" ? <AllocationTemplateEditor /> : null;
-    if (drawer === "socialSupport" && (loading || loadedModelScope !== modelScope)) return <p role="status">Chargement des écoles autorisées…</p>;
+    if (drawer === "socialSupport" && (loading || loadedModelScope !== modelScope)) return <LoadingSkeleton label="Chargement des écoles autorisées…" shape="rows" />;
     if (drawer === "socialSupport") return scopedSchools[0]
       ? <SocialSupportDrawer user={user} school={scopedSchools[0]} scopeSchools={scopedSchools} years={model.schoolYears} data={model} readOnly />
       : <p>Aucun établissement autorisé dans ce périmètre.</p>;
@@ -297,7 +297,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     </AdminDrawer>}
     {selectedPersonnel && <AdminDrawer width="wide" title={`Personnel — ${selectedPersonnel.name}`} closeLabel="Fermer la fiche Personnel" toolbar={<div className={`grid w-full min-w-0 gap-2 ${transferAllowed ? "grid-cols-2" : "grid-cols-1"}`}><button type="button" className="primary-button w-full justify-center" disabled={!personnelProfileReady} onClick={() => { const school = schools.find((item) => item.id === selectedPersonnel.schoolId); if (school) void printPersonnelProfilePdf(coordinationPdfInstitution(coordination, school), selectedPersonnel, selectedPersonnelProfile, new Date(), { personnelSchoolName: school.name }); }}><Printer className="h-4 w-4"/> Imprimer</button>{transferAllowed && <button type="button" className="secondary-button w-full justify-center" onClick={openPersonnelTransfer}><ArrowRightLeft className="h-4 w-4"/> Muter</button>}</div>} onClose={() => { setSelectedPersonnel(undefined); setTransferOpen(false); setTransferMessage(""); }}>
       {transferMessage && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{transferMessage}</p>}
-      {!personnelProfileReady ? <p role="status" className="py-4 text-center text-sm text-slate-500">Chargement de la fiche administrative…</p> : <PersonnelProfileReadOnly personnel={selectedPersonnel} profile={selectedPersonnelProfile} schoolName={schoolName(selectedPersonnel.schoolId)}/>}
+      {!personnelProfileReady ? <LoadingSkeleton label="Chargement de la fiche administrative…" shape="rows" count={3} /> : <PersonnelProfileReadOnly personnel={selectedPersonnel} profile={selectedPersonnelProfile} schoolName={schoolName(selectedPersonnel.schoolId)}/>}
     </AdminDrawer>}
     {selectedPersonnel?.schoolId && transferOpen && <AdminDrawer title="Muter le personnel" closeLabel="Fermer la mutation" footer={<button type="button" className="primary-button w-full justify-center" disabled={transferBusy || !transferReady} onClick={() => void submitPersonnelTransfer()}>{transferBusy ? "Mutation…" : "Confirmer la mutation"}</button>} onClose={closePersonnelTransfer}>
       <div className="grid min-w-0 gap-3 text-sm">

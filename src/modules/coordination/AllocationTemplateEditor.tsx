@@ -11,6 +11,7 @@ import { allocationTemplateDraftSaver as saver } from "../../services/coordinati
 import { CategoriesSection } from "./AllocationTemplateCategories";
 import { LineButtons, TemplateLine, type LineSelection } from "./AllocationTemplateLines";
 import { groupRestText, groupTotalText, visibleCategories, visibleSections } from "./allocationTemplateView";
+import { LoadingSkeleton } from "../../components/ui";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -81,7 +82,7 @@ export function AllocationTemplateEditor() {
     return () => { saver.listen(() => {}, () => {}); void saver.flush(); };
   }, [load]);
 
-  if (state === "loading") return <p role="status">Chargement du modèle…</p>;
+  if (state === "loading") return <LoadingSkeleton label="Chargement du modèle…" shape="rows" />;
   if (state === "error") return <ErrorNotice error={error} onRetry={() => void load()} fallback="Lecture du modèle impossible." />;
 
   const rubricIds = form.rubrics.map((r) => r.id);

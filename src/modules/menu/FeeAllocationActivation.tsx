@@ -11,6 +11,7 @@ import { allocationClassLabel } from "../../utils/feeAllocationView";
 import { openingPlan, reasonReady } from "./feeAllocationOpeningPlan";
 import { proofPhotoProblem, uploadProofPhoto } from "../../services/feeAllocationProofPhoto";
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
+import { LoadingSkeleton } from "../../components/ui";
 
 const errorText = (e: unknown) => userFacingError(e, "Confirmation serveur indisponible.");
 /** Lot « 3 étapes » : phrases tapées par l'Administrateur. */
@@ -270,7 +271,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   const primary = (key: string, text: string, click: () => void, disabled = false) => <Action busy={busy && actionBusy === key} disabled={fieldsLocked || disabled} className="primary-button justify-self-start" onClick={click}>{text}</Action>;
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
     <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? view.status === 'ACTIVE' ? 'Active' : view.status === 'PAUSED' ? 'Active' : 'En préparation' : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
-    {!view && actionBusy === 'initial' && <p role="status">Chargement...</p>}
+    {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement..." shape="rows" />}
     {!view && actionBusy !== 'initial' && <div role="alert" className="grid gap-2 rounded border border-red-200 p-3 text-justify text-sm"><p>L'état de la répartition n'a pas pu être chargé.{error ? ` ${error}` : ''}</p><button type="button" className="secondary-button justify-self-start" onClick={() => setInitialRound(n => n + 1)}>Réessayer</button></div>}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
     {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}

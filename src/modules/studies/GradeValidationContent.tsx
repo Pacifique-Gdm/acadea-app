@@ -9,6 +9,7 @@ import { loadDirectorConsolidatedReport } from "../teacher/gradePublicationServi
 import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { cancelGradeValidation, loadGradeValidationStatus, validateGrades, validationLabel, type GradeValidationStatus } from "./gradeValidation";
 import type { StudyClass } from "./studyTypes";
+import { LoadingSkeleton } from "../../components/ui";
 
 // Lot P6 : contenu du drawer « Validation des bulletins » du Préfet d'études.
 // Le Préfet choisit une classe de SES sections et une période, consulte la fiche consolidée, puis valide.
@@ -65,7 +66,7 @@ export function GradeValidationContent({ school, year, classes, sections }: { sc
     {classId && <label className="grid gap-1 text-sm font-semibold">Période<select className="input" value={slot} onChange={(event) => setSlot(event.target.value as EditableGradingSlot)}>
       {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
     </select></label>}
-    {classId && !status && !error && <p role="status" className="text-sm text-slate-500">Chargement…</p>}
+    {classId && !status && !error && <LoadingSkeleton label="Chargement…" shape="rows" />}
     {status && !status.required && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">La validation n'est pas exigée pour cette classe.</p>}
     {status?.required && <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
       <p className="font-bold">{selected?.name ?? "Classe"} · {gradingSlotLabels[slot]}</p>

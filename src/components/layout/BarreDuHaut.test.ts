@@ -43,11 +43,11 @@ describe("barre du haut d'une seule pièce avec le logo officiel", () => {
     expect(desktop).toContain("body:has(.mobile-bottom-navigation) header.fixed > * { max-width: none; margin-left: 0; margin-right: 0; }");
   });
 
-  it("onglets plus grands : texte 15 px, icônes 21 px, lignes de 44 px ; actif bleu plein, blanc", () => {
+  it("onglets plus grands : texte 16 px, icônes 24 px, onglets de 52 px ; actif bleu plein, blanc", () => {
     const item = rule("  .mobile-bottom-navigation__item");
-    expect(item).toContain("min-height: 2.75rem;");
-    expect(item).toContain("font-size: 0.9375rem;");
-    expect(desktop).toContain("width: 1.3125rem; height: 1.3125rem;");
+    expect(item).toContain("min-height: 3.25rem;");
+    expect(item).toContain("font-size: 1rem;");
+    expect(desktop).toContain("width: 1.5rem; height: 1.5rem;");
     expect(desktop).toMatch(/\[aria-current="page"\]:hover \{ background-color: #1d4ed8; color: #ffffff; \}/);
     expect(desktop).toContain('.mobile-bottom-navigation__item[aria-current="page"] > svg { color: #ffffff; }');
   });

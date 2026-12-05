@@ -150,11 +150,11 @@ const cases = [
       school,
       year,
       sections: [
-        pdfSection("KPI financier", pdfInfoGrid([{ label: "Recouvrement", value: "50%" }, { label: "Encaissé", value: money(120) }])),
+        pdfSection("Indicateurs financiers", pdfInfoGrid([{ label: "Recouvrement", value: "50%" }, { label: "Encaissé", value: money(120) }])),
         pdfSection("Transactions du jour", pdfTable([{ header: "Date", render: () => payment.paidAt }, { header: "Caissier", render: () => payment.cashierName }], [payment], "Aucune transaction.")),
       ],
     }),
-    requiredText: [school.name, "Dashboard", "KPI financier", "Caissier Test"],
+    requiredText: [school.name, "Dashboard", "Indicateurs financiers", "Caissier Test"],
     requireTable: true,
   },
   {

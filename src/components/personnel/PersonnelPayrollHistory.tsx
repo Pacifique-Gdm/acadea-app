@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Edit3 } from "lucide-react";
-import { MoneyInput } from "../ui";
+import { MoneyInput, LoadingSkeleton } from "../ui";
 import { listPayrollHistoryPage, updatePersonnelPayment, type PayrollHistoryCursor, type PayrollHistoryEntry } from "../../services/personnelPayroll";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
@@ -107,7 +107,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
   }
 
   return <div className="grid min-w-0 gap-3">
-    {loading && <p role="status">Chargement de l’historique Salaire/prime…</p>}
+    {loading && <LoadingSkeleton label="Chargement de l’historique Salaire/prime…" shape="rows" />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
     {!loading && !error && payments.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun salaire ou prime versé dans ce périmètre.</p>}
     {feedback && <p role="status" className="rounded bg-slate-50 p-3 text-sm">{feedback}</p>}

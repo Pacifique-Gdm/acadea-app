@@ -12,7 +12,7 @@ import { BillingControlsDrawer } from "../../components/platform/BillingControls
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, PlatformCard, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
 import { PlatformStatusDistributionCard } from "../../components/platform/PlatformStatusDistributionCard";
-import { AdminDrawer, Field, ImageUploadField, LogoutButton, PasswordField } from "../../components/ui";
+import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField } from "../../components/ui";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
@@ -1610,9 +1610,7 @@ export function PlatformModule({
               </div>
             </div>
             {schoolDetailLoading && (
-              <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                Chargement des données de cette école...
-              </p>
+              <LoadingSkeleton label="Chargement des données de cette école..." shape="cards" count={6} />
             )}
             {schoolDetailError && (
               <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">

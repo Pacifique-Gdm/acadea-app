@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { CalendarDays, CalendarRange, ClipboardPenLine, Clock3, Gauge, Users, UserRoundCheck, Library } from "lucide-react";
-import { DashboardCard, FormPanel, LogoutButton, AdminDrawer } from "../../components/ui";
+import { DashboardCard, FormPanel, LogoutButton, AdminDrawer, AcadeaSplash } from "../../components/ui";
 import { ActivityHistoryContent } from "../../components/history/ActivityHistoryContent";
 import { TeacherBottomNavigation } from "../../components/layout/TeacherBottomNavigation";
 import type { TeacherTab } from "../../components/layout/teacherNavigation";
@@ -70,7 +70,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const courseCard = (entry: (typeof data.entries)[number]) => <article key={entry.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">{courseDetails(entry)}</article>;
 
   return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); } })}<main className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
-    {data.loading && <p className="rounded bg-white p-6 text-center text-sm text-slate-500">Chargement de votre espace Enseignant…</p>}
+    {data.loading && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}
     <ErrorNotice error={data.error} onRetry={data.retry} />
     {!data.loading && !data.error && data.teacher && data.assignments.length === 0 && <section role="status" className="rounded border border-blue-200 bg-white p-4 text-sm text-slate-700"><h2 className="font-bold text-ink">Aucune affectation pour l'année scolaire en cours</h2><p className="mt-2 whitespace-pre-line">{"Votre compte Enseignant est actif. Aucun cours ni aucune classe ne vous ont encore été attribués.\n\nVeuillez contacter l'administration de votre établissement pour connaître vos nouvelles affectations."}</p></section>}
     {activeTab === "dashboard" && <section className="grid gap-4">

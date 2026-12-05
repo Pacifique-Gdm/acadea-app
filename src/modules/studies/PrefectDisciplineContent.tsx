@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ErrorNotice } from "../../components/ui";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { cachedPrefectDiscipline, loadPrefectDiscipline, prefectDisciplineNeedsLoad, type PrefectSanction } from "./prefectDiscipline";
 
@@ -29,7 +29,7 @@ export function PrefectDisciplineContent({ uid, schoolId, schoolYearId }: { uid:
   return <div className="grid gap-3">
     <p className="text-sm text-slate-500">Lecture seule · mes sections · saisi par le Directeur de discipline</p>
     <ErrorNotice error={error} fallback="Discipline indisponible." onRetry={() => setRetry((value) => value + 1)} />
-    {!sanctions && loading && <p className="text-sm text-slate-500">Chargement de la discipline…</p>}
+    {!sanctions && loading && <LoadingSkeleton label="Chargement de la discipline…" shape="rows" />}
     {sanctions && sanctions.length === 0 && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Aucune sanction enregistrée pour vos sections.</p>}
     {sanctions && sanctions.length > 0 && <ul className="grid gap-2">{sanctions.map((sanction) => <li key={sanction.id} className="grid gap-1 rounded border border-slate-200 bg-white p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">

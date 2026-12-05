@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AdminDrawer } from "../../components/ui";
+import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
 import type { AppUser, School, SchoolSection, SchoolYear } from "../../types";
 import { calendarEventSections, calendarStatusForSection, defaultEventSuspendsCourses, validCalendarDate, validateCalendarEvent, type CalendarEventKind, type SchoolCalendarEvent } from "./schoolCalendar";
 import { canManageSections, resolveSectionAuthority } from "../../utils/sectionAuthority";
@@ -121,7 +121,7 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
     <div className="grid gap-4">
       <label className="grid gap-1 text-sm font-semibold">Année scolaire<select className="input" value={year.id} onChange={(event) => { setYearId(event.target.value); setError(""); }}>{scopedYears.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <p className="rounded bg-slate-50 p-3 text-sm">Dates de l’année scolaire : {year.startsAt?.slice(0, 10) || "non définie"} — {year.endsAt?.slice(0, 10) || "non définie"}. Ces bornes proviennent de l’année scolaire existante et ne sont pas modifiées ici.</p>
-      {loading && <p>Chargement du calendrier…</p>}
+      {loading && <LoadingSkeleton label="Chargement du calendrier…" shape="rows" />}
       <ErrorNotice error={loadError} onRetry={retryCalendar} />
       {!loading && !loadError && <>
         <p className="text-sm font-semibold">{calendar ? calendar.status === "validated" ? "Calendrier validé" : "Calendrier en brouillon" : "Calendrier scolaire non configuré"}</p>

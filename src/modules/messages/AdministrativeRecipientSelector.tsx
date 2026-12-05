@@ -10,6 +10,7 @@ import {
   type RecipientDirectoryKind,
 } from "./administrativeRecipientSelection";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { LoadingSkeleton } from "../../components/ui";
 
 type AdministrativeRecipientSelectorProps = {
   mode: AdministrativeRecipientMode;
@@ -98,7 +99,7 @@ export function AdministrativeRecipientSelector({
           </div> : <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{label === "administratif" ? "Recherchez un administratif par nom ou fonction." : "Recherchez un enseignant par nom ou fonction."}</p>}
         </>
       )}
-      {isLoading && <p className="text-sm text-slate-500">Chargement des {label}s…</p>}
+      {isLoading && <LoadingSkeleton label={`Chargement des ${label}s…`} shape="rows" count={3} />}
       {!isLoading && !scopedRecipients.length && !error && <p className="text-sm text-slate-500">Aucun {label} actif disponible.</p>}
       <ErrorNotice error={error} onRetry={onRetry} />
     </>
