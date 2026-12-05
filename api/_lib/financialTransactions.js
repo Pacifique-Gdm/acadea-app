@@ -795,7 +795,7 @@ async function mutateExisting(transaction, db, caller, body, hash, now, kind, op
   if (!isPayment && current.personnelPaymentId) throw new FinancialApiError(409, "conflict", "Cette dépense est liée à une paie et ne peut pas être corrigée ou supprimée séparément.");
   const { schoolYearId, actorName, currency: yearCurrency } = await assertContext(transaction, db, caller, current.schoolYearId);
   if (current.currency !== "CDF" && current.currency !== "USD") {
-    throw new FinancialApiError(409, "currency-reconciliation-required", "Devise historique inconnue : correction bloquée jusqu'à réconciliation.");
+    throw new FinancialApiError(409, "currency-reconciliation-required", "Monnaie inconnue : correction impossible. Contactez l'équipe Acadéa.");
   }
   const currency = current.currency;
   const cashSchoolYearId = current.collectionSchoolYearId ?? schoolYearId;

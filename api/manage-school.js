@@ -395,7 +395,7 @@ export default async function handler(req, res) {
         }
       }
       if (ambiguousCount > 0) {
-        sendJson(res, 409, { error: "Changement de devise bloqué : des opérations historiques sans devise exigent une réconciliation préalable.", code: "currency-reconciliation-required", affectedCount: ambiguousCount });
+        sendJson(res, 409, { error: "La monnaie ne peut pas changer : une ancienne opération n'a pas de monnaie. Contactez l'équipe Acadéa.", code: "currency-reconciliation-required", affectedCount: ambiguousCount });
         return;
       }
       // Une école = une seule monnaie (décision de Pacifique, 5/12/2026) : dès que l'année active a une opération

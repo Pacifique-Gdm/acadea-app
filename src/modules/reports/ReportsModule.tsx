@@ -117,7 +117,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
           </button>
         </div>
         <ErrorNotice error={exportError} onRetry={() => void exportPdf()} />
-        {hasUnknownCurrency && <p className="mt-3 rounded bg-red-50 p-3 text-sm font-semibold text-red-700">Rapport et export bloqués : des opérations historiques sans devise exigent une réconciliation.</p>}
+        {hasUnknownCurrency && <p className="mt-3 rounded bg-red-50 p-3 text-sm font-semibold text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
         {(refreshing || refreshError) && <p role="status" className="mt-3 rounded bg-amber-50 p-3 text-sm">{refreshing ? "Vérification des données financières auprès du serveur…" : refreshError} Les chiffres affichés sont conservés ; export suspendu jusqu’à confirmation.</p>}
         {usesSectionFilter && (
           <p className="mt-3 rounded bg-amber-50 p-3 text-sm font-semibold text-amber-700">

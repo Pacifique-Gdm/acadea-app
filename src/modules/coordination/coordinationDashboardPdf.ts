@@ -61,7 +61,7 @@ export async function exportCoordinationDashboardPdf({
   const contextSchool = schools.find((school) => school.id === selectedSchoolId) ?? schools[0];
   if (!contextSchool) return;
   if (transactions.some((transaction) => !transaction.currency) || stats.financialGroups.some((group) => (group.unknownCurrencyCount ?? 0) > 0)) {
-    throw new Error("Export bloqué : devise historique inconnue.");
+    throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const context = schoolsLabel ?? (selectedSchoolId ? contextSchool.name : `Toutes les écoles (${formatCount(schools.length)})`);
   const multiCurrency = stats.financialGroups.length > 1;

@@ -96,7 +96,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   const historyCashInflows = useMemo(() => history.cashInflows.filter((inflow) => matchesControlHistory(inflow, historyFilters)).sort((first, second) => activityTimestamp(second.createdAt ?? second.entryDate) - activityTimestamp(first.createdAt ?? first.entryDate)), [history.cashInflows, historyFilters]);
   const historyMoney = (operation: Payment | Expense | CashInflow) => {
     const currency = controlHistoryCurrency(operation);
-    return currency ? formatCurrencyMoney(operation.amount, currency) : "Devise historique inconnue";
+    return currency ? formatCurrencyMoney(operation.amount, currency) : "Monnaie inconnue";
   };
   const rowMoney = (student: Student, amount: number) => formatCurrencyMoney(amount, resolveSchoolYearCurrency(
     page.years.find((year) => year.id === student.schoolYearId && year.schoolId === student.schoolId),
