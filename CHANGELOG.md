@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.3] — 2026-12-06 — Correction
+- Coordination : attente au lieu d'un faux 0, espace dans le PDF, bandeau des notifications selon l'appareil
+
 ## [1.56.2] — 2026-12-05 — Correction
 - Accueil partout (onglets, titres, PDF « Accueil – Résumé de l'école » et nom du fichier), monnaie après le nombre dans la monnaie de l'école, un seul titre « Indicateurs financiers » dans le PDF, Apparence avec interrupteurs et question Annuler / Confirmer (avant-dernière ligne du Menu pour tous les rôles), en-tête en alternance (Bonjour + rôle, école ou Coordination + devise, adresse + téléphone) pour tous les rôles
 
