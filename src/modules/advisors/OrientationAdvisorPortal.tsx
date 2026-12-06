@@ -3,6 +3,7 @@
 // Ajouté : notes de suivi confidentielles, résultats en lecture.
 // Retiré : Enseignants, Horaires, création d'enseignant, publication des cotes, périodes, écriture du calendrier,
 // demandes d'indisponibilité. AUCUN accès à l'argent. Rechargement par la flèche ronde de l'en-tête.
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useMemo, useState, type ReactNode } from "react";
 import { BellRing, BookOpen, CalendarDays, GraduationCap, LogOut, MessageSquare, NotebookPen, TrendingDown, UsersRound, Library } from "lucide-react";
 import { AppVersion } from "../../components/ui/AppVersion";
@@ -86,6 +87,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
       <button type="button" className={menuButton} onClick={() => setDrawer("messages")}><MessageSquare className="h-5 w-5 shrink-0"/><strong>Message</strong></button>
       <button type="button" className={menuButton} onClick={() => setDrawer("calendar")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Calendrier scolaire</strong></button>
       <button type="button" className={menuButton + " w-full"} onClick={() => setDrawer("school-years")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Année scolaire</strong></button>
+      <AppearanceSettings />
       <button type="button" onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500"><LogOut className="h-4 w-4"/> Déconnexion</button>
       <AppVersion />
     </section>}

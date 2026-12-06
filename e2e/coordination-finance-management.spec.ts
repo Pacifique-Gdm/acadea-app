@@ -94,7 +94,7 @@ test("Coordination finances et gestion Super Admin — validation finale Staging
           const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
           await writeFile(testInfo.outputPath(`${role}-arrears.pdf`), Buffer.from(bytes));
           expect(bytes.length).toBeGreaterThan(1000); await page.locator("[data-pdf-close]").click();
-          await page.reload(); await expect(page.getByRole("button", { name: "Dashboard", exact: true }).last()).toBeVisible({ timeout: 60000 });
+          await page.reload(); await expect(page.getByRole("button", { name: "Accueil", exact: true }).last()).toBeVisible({ timeout: 60000 });
         }
         expect(pageFailures).toEqual([]);
         await context.close(); console.log(JSON.stringify({ scenario: role, result: "PASS" }));

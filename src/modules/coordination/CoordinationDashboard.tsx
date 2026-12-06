@@ -221,7 +221,7 @@ export function CoordinationDashboard({
 
   return <section className="grid min-w-0 gap-4">
     <div className="grid min-w-0 gap-3">
-      <div className="min-w-0" data-testid="coordination-dashboard-heading"><h1 className="text-2xl font-bold text-ink">Dashboard</h1><p className="text-sm text-slate-500">Statistiques limitées aux années actives alignées de la Coordination.</p></div>
+      <div className="min-w-0" data-testid="coordination-dashboard-heading"><h1 className="text-2xl font-bold text-ink">Accueil</h1><p className="text-sm text-slate-500">Statistiques limitées aux années actives alignées de la Coordination.</p></div>
       <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.25fr)_minmax(160px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto_auto]" data-testid="coordination-dashboard-actions">
         <select className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({formatCount(schools.length)})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
         <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input" aria-label="Filtrer par section"><option value="all">Toutes les sections</option>{sectionChoices.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>

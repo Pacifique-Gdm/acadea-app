@@ -65,8 +65,8 @@ describe("« Répartir le Reste » avec le prévu à jour", () => {
     const render = (currency: "USD" | "CDF", availableMinor: number) => renderToStaticMarkup(createElement(SubRubricDetail, { row: { key: "k", schoolId: "s", schoolName: "École", yearName: "2026-2027", currency,
       rubricName: "Personnel", rubricId, amountMinor: 1840 } as AllocationRow, sub: sub(availableMinor), filterLabel: "Frais : Tous les frais", schoolId: "s", canRedistribute: false, restAvailableMinor: 0, onClose: () => {}, onDone: () => {} }));
     const usd = render("USD", -1667), cdf = render("CDF", 1840000);
-    expect(usd).toContain("$18,40");
-    expect(usd).toContain("−$16,67");
+    expect(usd).toContain("18,40\u00a0$");
+    expect(usd).toContain("−16,67\u00a0$");
     expect(usd).not.toContain("$-");
     expect(cdf).toMatch(/18.400,00.FC/);
     for (const html of [usd, cdf]) { expect(html).not.toContain("USD"); expect(html).not.toContain("CDF"); }

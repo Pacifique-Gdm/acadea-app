@@ -5,13 +5,13 @@ const source = readFileSync(new URL("./CoordinationPortal.tsx", import.meta.url)
 
 describe("portail Coordination", () => {
   it("déclare exactement les cinq onglets métier dans l'ordre attendu", () => {
-    expect(source).toContain('id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard');
+    expect(source).toContain('id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard');
     expect(source).toContain('id: "students" as const, label: "Élèves", icon: GraduationCap');
     expect(source).toContain('id: "control" as const, label: "Contrôle", icon: Banknote');
     expect(source).toContain('id: "messages" as const, label: "Message", icon: MessageSquare');
     expect(source).toContain('id: "menu" as const, label: "Menu", icon: Menu');
     expect(source).toContain("<MobileBottomNavigation");
-    const labels = ["Dashboard", "Élèves", "Contrôle", "Message", "Menu"];
+    const labels = ["Accueil", "Élèves", "Contrôle", "Message", "Menu"];
     labels.reduce((cursor, label) => {
       const next = source.indexOf(`"${label}"`, cursor + 1);
       expect(next).toBeGreaterThan(cursor);
@@ -71,7 +71,7 @@ describe("portail Coordination", () => {
     for (const field of ["coordination?.code", "coordination?.address", "coordination?.phone", "coordination?.email"]) expect(header).toContain(field);
     expect(header).not.toContain("school.phone");
     expect(header).not.toContain("school.address");
-    expect(header).toContain("break-words text-base font-bold leading-tight sm:text-lg");
-    expect(header).toContain("flex-wrap gap-x-3");
+    expect(header).toContain('<h1 className="sr-only">{institutionName}</h1>');
+    expect(header).toContain("<HeaderRotation");
   });
 });

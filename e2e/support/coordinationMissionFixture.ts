@@ -120,7 +120,7 @@ export async function coordinationMissionFixture(cleanupPrefix?: string) {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     }, account.password);
     await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Dashboard", exact: true }).last()).toBeVisible({ timeout: 60000 });
+    await expect(page.getByRole("button", { name: "Accueil", exact: true }).last()).toBeVisible({ timeout: 60000 });
   }
   async function token(role: string) {
     const account = accounts.find((row) => row.role === role)!;

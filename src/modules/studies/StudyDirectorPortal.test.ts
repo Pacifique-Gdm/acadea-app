@@ -5,7 +5,7 @@ import { studyDirectorTabs } from "../../components/layout/studyDirectorNavigati
 describe("portail Directeur des études — phase 1", () => {
   it("expose les cinq onglets dont Élèves en lecture seule", () => {
     expect(studyDirectorTabs.map(({ id, label }) => ({ id, label }))).toEqual([
-      { id: "dashboard", label: "Dashboard" },
+      { id: "dashboard", label: "Accueil" },
       { id: "teachers", label: "Enseignants" },
       { id: "students", label: "Élèves" },
       { id: "schedules", label: "Horaires" },

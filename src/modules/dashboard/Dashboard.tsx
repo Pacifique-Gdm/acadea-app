@@ -544,7 +544,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
     <section className="grid min-w-0 gap-4">
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
+          <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
         <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:w-auto lg:grid-cols-[180px_150px_150px_auto_auto]">

@@ -62,7 +62,7 @@ describe("F2 — lignes « ↳ » propres à chaque tableau (vrais mouvements)",
     const tables = buildAllocationTables(projectAllocations([workspace], all));
     for (const table of [tables.one, tables.two, tables.three]) {
       const row = personnel(table);
-      expect(row.subLines!.map((line) => line.name)).toEqual(["Ouvrier ($5/⁠élève)", "Enseignant (50 %)", SUB_REST_NAME]);
+      expect(row.subLines!.map((line) => line.name)).toEqual(["Ouvrier (5\u00a0$/⁠élève)", "Enseignant (50 %)", SUB_REST_NAME]);
       for (const field of fields) expect(sumOf(row, field), `${field} (tableau ${row.table})`).toBe(row.financial![field]);
       expect(sumOf(row, "plannedMinor"), `prévu (tableau ${row.table})`).toBe(row.amountMinor);
       for (const line of row.subLines!) {
