@@ -21,7 +21,7 @@ export function formatRecordedTotals(totals: ReturnType<typeof totalsByRecordedC
 export function formatRecordedOperation(operation: MonetaryOperation) {
   return operation.currency === "CDF" || operation.currency === "USD"
     ? formatCurrencyMoney(operation.amount, operation.currency)
-    : "Devise historique inconnue";
+    : "Monnaie inconnue";
 }
 
 export function hasCurrencyOutside(operations: readonly MonetaryOperation[], expected: SchoolCurrency) {

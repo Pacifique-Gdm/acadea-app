@@ -36,7 +36,7 @@ export async function exportReportPdf(
   classContext: ReportClassContext = {},
 ) {
   if (paid.unknownCount || spent.unknownCount || cashInflows.some((inflow) => inflow.currency !== "CDF" && inflow.currency !== "USD") || arrearsPayments.some((payment) => payment.currency !== "CDF" && payment.currency !== "USD")) {
-    throw new Error("Export bloqué : devise historique inconnue.");
+    throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const defaultCurrency = resolveSchoolYearCurrency(year, school);
   const studentById = new Map([...(classContext.extraStudents ?? []), ...students].map((student) => [student.id, student]));

@@ -69,7 +69,7 @@ describe("Dashboard PDF — couverture et devises", () => {
   it("refuse l'export si une transaction a une devise différente de l'année", async () => {
     await expect(exportDashboardReportPdf({
       ...options, transactions: [{ ...options.transactions[0], currency: "USD" }],
-    })).rejects.toThrow("devise différente");
+    })).rejects.toThrow("n'a pas la bonne monnaie");
     expect(render).not.toHaveBeenCalled();
   });
 

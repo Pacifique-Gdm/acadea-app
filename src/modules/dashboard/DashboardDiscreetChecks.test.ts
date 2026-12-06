@@ -49,7 +49,7 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     const html = renderAdmin([payrollExpense]);
     expect(html).not.toContain("Vérification des devises historiques en cours");
     expect(html).not.toContain("Non calculable");
-    expect(html).not.toContain("Devise historique inconnue");
+    expect(html).not.toContain("Monnaie inconnue");
     expect(html).toContain('data-testid="financial-kpi-skeleton"');
   });
 
@@ -65,7 +65,7 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
   it("admin/caissier : un vrai problème de devise reste signalé", async () => {
     await resolvePendingExpenseCurrencies([payrollExpense], "user-a", async (rows) => rows);
     const html = renderAdmin([payrollExpense]);
-    expect(html).toContain("Synthèse financière et PDF indisponibles");
+    expect(html).toContain("pas la bonne monnaie");
     expectNoSkeleton(html);
   });
 

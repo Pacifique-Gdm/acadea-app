@@ -10,6 +10,7 @@ import { normalizeStudentSearch, studentAlphabeticalKey, studentIdentityKey } fr
 import { CLASS_CHANGE_CASHIER_ONLY_MESSAGE } from "../../src/utils/classChangeGuard.js";
 import { changeStudentClass } from "./studentClassChange.js";
 
+export const DEBT_CURRENCY_MISMATCH_MESSAGE = "Cette dette est dans une autre monnaie que celle de l'école : encaissement impossible. Contactez l'équipe Acadéa.";
 const PAYMENT_CREATE_KEYS = ["action", "schoolYearId", "studentId", "formerStudentId", "feeTypeId", "debtSchoolYearId", "amount", "note", "clientRequestId", "expectedCurrency", "expectedFeeAmount", "supportDecisionId", "proposedAt"];
 const ARREARS_READ_KEYS = ["action", "schoolYearId", "studentId"];
 const FORMER_SEARCH_KEYS = ["action", "schoolYearId", "query"];
@@ -557,6 +558,11 @@ async function createPayment(transaction, db, caller, body, hash, now) {
   } else if (fee.schoolYearId !== collectionSchoolYearId) {
     throw new FinancialApiError(400, "invalid-argument", "Type de frais invalide pour cet établissement et cette année.");
   }
+  // Une école = une seule monnaie (décision de Pacifique, 5/12/2026) : une ancienne dette dans une autre monnaie
+  // que l'année d'encaissement n'est jamais encaissée (sinon l'école aurait des $ et des FC mélangés).
+  if (debt && debt.currency !== currency) {
+    throw new FinancialApiError(409, "debt-currency-mismatch", DEBT_CURRENCY_MISMATCH_MESSAGE);
+  }
   if (body.expectedCurrency !== undefined && body.expectedCurrency !== (debt?.currency ?? currency)) {
     throw new FinancialApiError(409, "offline-conflict", "La devise a changé depuis la proposition locale.");
   }
@@ -789,7 +795,7 @@ async function mutateExisting(transaction, db, caller, body, hash, now, kind, op
   if (!isPayment && current.personnelPaymentId) throw new FinancialApiError(409, "conflict", "Cette dépense est liée à une paie et ne peut pas être corrigée ou supprimée séparément.");
   const { schoolYearId, actorName, currency: yearCurrency } = await assertContext(transaction, db, caller, current.schoolYearId);
   if (current.currency !== "CDF" && current.currency !== "USD") {
-    throw new FinancialApiError(409, "currency-reconciliation-required", "Devise historique inconnue : correction bloquée jusqu'à réconciliation.");
+    throw new FinancialApiError(409, "currency-reconciliation-required", "Monnaie inconnue : correction impossible. Contactez l'équipe Acadéa.");
   }
   const currency = current.currency;
   const cashSchoolYearId = current.collectionSchoolYearId ?? schoolYearId;

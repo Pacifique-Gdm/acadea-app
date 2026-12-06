@@ -52,7 +52,7 @@ export async function exportCoordinationFinancialTransactions({
     ? selectCoordinationPaymentsForStudents(payments, students)
     : selectCoordinationExpensesForStudentScope(expenses, students);
   if (rows.some((row) => row.currency !== "CDF" && row.currency !== "USD")) {
-    throw new Error("Export bloqué : devise historique inconnue.");
+    throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const currencies = [...new Set((rows.length ? rows.map((row) => row.currency!) : schools.map(resolveSchoolCurrency)))];
   const sections = currencies.map((currency) => kind === "payments"

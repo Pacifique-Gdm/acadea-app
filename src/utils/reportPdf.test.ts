@@ -38,7 +38,7 @@ describe("rapport financier PDF — devise historique", () => {
     const unknownExpense = { ...expense, currency: undefined };
     await expect(exportReportPdf(school, year, "2026-10-01", "2026-10-31", "Toutes", false,
       totalsByRecordedCurrency([payment]), totalsByRecordedCurrency([unknownExpense]), null, [payment], [unknownExpense], []))
-      .rejects.toThrow("devise historique inconnue");
+      .rejects.toThrow("n'a pas la bonne monnaie");
     expect(render).not.toHaveBeenCalled();
   });
 
