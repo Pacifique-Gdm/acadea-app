@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppUser } from "../../types";
 import { enablePushNotifications, getWatchedPushNotificationStatus, retainPushTokenWatch, type PushNotificationStatus } from "../../services/pushNotifications";
-import { ANDROID_BLOCKED_STEPS, detectPushDevice, IOS_BLOCKED_STEPS, IOS_INSTALL_STEPS, needsIosInstall, PUSH_PROMPT_SNOOZE_KEY, PUSH_STATUS_RECHECK_MS, pushPromptDue, pushPromptVisible, pushSettingsVisible } from "../../utils/pushPrompt";
+import { ANDROID_BLOCKED_STEPS, COMPUTER_BLOCKED_STEPS, detectPushDevice, isComputerDevice, IOS_BLOCKED_STEPS, IOS_INSTALL_STEPS, needsIosInstall, PUSH_PROMPT_SNOOZE_KEY, PUSH_STATUS_RECHECK_MS, pushPromptDue, pushPromptVisible, pushSettingsVisible } from "../../utils/pushPrompt";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { AppearanceSettings } from "../ui/AppearanceSettings";
 
@@ -66,6 +66,7 @@ function Steps({ title, steps }: { title: string; steps: string[] }) {
 /** Explications selon l'appareil : installation iPhone, ou réactivation après un refus. */
 export function PushNotificationHelp({ status, device }: { status: PushNotificationStatus | "loading"; device: ReturnType<typeof currentDevice> }) {
   if (needsIosInstall(device)) return <Steps title="Sur iPhone, installez d'abord Acadéa sur l'écran d'accueil (sans cela, aucune notification ne peut arriver) :" steps={IOS_INSTALL_STEPS} />;
+  if (status === "blocked" && isComputerDevice(device)) return <Steps title="Les notifications sont bloquées sur cet ordinateur. Pour les réactiver :" steps={COMPUTER_BLOCKED_STEPS} />;
   if (status === "blocked") return <Steps title="Les notifications sont bloquées sur ce téléphone. Pour les réactiver :" steps={device.ios ? IOS_BLOCKED_STEPS : ANDROID_BLOCKED_STEPS} />;
   return null;
 }
@@ -94,7 +95,7 @@ export function PushNotificationSettings({ user }: { user: AppUser }) {
   const { status, error, enable, device } = usePushNotificationState(user);
   // Esthétique 5 : la carte « Apparence » s'affiche dans chaque Menu, juste avant les notifications.
   if (!pushSettingsVisible(status)) return <AppearanceSettings />;
-  const label = status === "enabled" ? "Activées sur cet appareil" : status === "blocked" ? "Bloquées dans les réglages du téléphone" : status === "not_configured" ? "Non disponibles pour le moment" : status === "unsupported" ? (needsIosInstall(device) ? "Installez d'abord Acadéa sur l'écran d'accueil" : "Non prises en charge par ce navigateur") : status === "loading" ? "Vérification…" : "Désactivées sur cet appareil";
+  const label = status === "enabled" ? "Activées sur cet appareil" : status === "blocked" ? (isComputerDevice(device) ? "Bloquées dans les réglages du navigateur" : "Bloquées dans les réglages du téléphone") : status === "not_configured" ? "Non disponibles pour le moment" : status === "unsupported" ? (needsIosInstall(device) ? "Installez d'abord Acadéa sur l'écran d'accueil" : "Non prises en charge par ce navigateur") : status === "loading" ? "Vérification…" : "Désactivées sur cet appareil";
   return <><AppearanceSettings /><section aria-label="Notifications" className="grid gap-2 rounded border border-slate-200 bg-white p-4 text-sm shadow-sm">
     <h3 className="font-bold text-ink">Notifications</h3>
     <p>État : <strong>{label}</strong></p>

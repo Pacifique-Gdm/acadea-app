@@ -150,7 +150,7 @@ export function dashboardPdfTransactionChart(rows: DashboardPdfChartRow[], curre
     <div aria-label="Graphique des transactions">
       <div style="display:flex;justify-content:space-between;gap:12px;font-weight:700;margin-bottom:6px"><span class="dp-nowrap" style="color:${green}">Entrées · ${amount(summary.inflow)}</span><span class="dp-nowrap" style="color:${red}">Sorties · ${amount(summary.outflow)}</span></div>
       ${bar(summary.inflow, summary.outflow, 14)}
-      <div style="text-align:center;margin:8px 0"><div style="color:#64748b">Il reste</div><div class="dp-nowrap" style="font-size:20px;font-weight:700;color:${summary.balance < 0 ? red : "#14213d"}">${amount(summary.balance)}</div><div style="color:#475569">${escapePdfHtml(cashFlowSentence(summary, currency))}</div></div>
+      <div style="text-align:center;margin:8px 0 18px"><div style="color:#64748b">Il reste</div><div class="dp-nowrap" style="font-size:20px;font-weight:700;color:${summary.balance < 0 ? red : "#14213d"}">${amount(summary.balance)}</div><div style="color:#475569">${escapePdfHtml(cashFlowSentence(summary, currency))}</div></div>
       <table class="dp-table"><thead><tr><th>Jour</th><th></th><th class="dp-right">Solde du jour</th></tr></thead><tbody>${days}</tbody></table>
     </div>`;
 }
