@@ -295,7 +295,7 @@ export default async function handler(req, res) {
       const acronym = body.acronym.trim();
       const domainLabel = acronym.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
       if (!domainLabel || domainLabel.length > 63) {
-        sendJson(res, 400, { error: "Le sigle doit produire un domaine email valide (1 à 63 caractères).", code: "invalid-argument" });
+        sendJson(res, 400, { error: "Le sigle doit produire un domaine e-mail valide (1 à 63 caractères).", code: "invalid-argument" });
         return;
       }
       if (acronym === schoolSnapshot.data()?.acronym) {

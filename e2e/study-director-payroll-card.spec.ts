@@ -10,7 +10,7 @@ for (const width of [390, 768, 1440]) {
   test(`Salaire/Prime reste cliquable dans le menu Directeur des études à ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/login", { waitUntil: "domcontentloaded" });
-    await page.getByRole("textbox", { name: "Email", exact: true }).fill(email!);
+    await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email!);
     await page.getByPlaceholder("Votre mot de passe").fill(password!);
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/\/studies/, { timeout: 60_000 });

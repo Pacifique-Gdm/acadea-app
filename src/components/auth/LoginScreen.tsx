@@ -133,13 +133,13 @@ export function LoginScreen({
       return "Votre compte n’est plus actif dans cet établissement.";
     }
     if (message.includes("auth/invalid-credential") || message.includes("auth/user-not-found") || message.includes("auth/wrong-password")) {
-      return "Email ou mot de passe incorrect.";
+      return "E-mail ou mot de passe incorrect.";
     }
     if (message.includes("auth/too-many-requests")) {
       return "Trop de tentatives de connexion. Réessayez plus tard.";
     }
     if (message.includes("auth/network-request-failed")) return userFacingError(loginError, "Connexion impossible.");
-    return "Email ou mot de passe incorrect.";
+    return "E-mail ou mot de passe incorrect.";
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -239,7 +239,7 @@ export function LoginScreen({
 
         <form onSubmit={submit} className="grid min-w-0 gap-2 lg:mt-6 lg:gap-4">
           <label className="group grid gap-1 text-[13px] font-semibold text-slate-700 lg:gap-2 lg:text-sm">
-            Email
+            E-mail
             <span className="flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4">
               <Mail className="h-5 w-5 shrink-0 text-slate-400 transition group-focus-within:text-blue-600" />
               <input

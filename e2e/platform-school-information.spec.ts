@@ -66,7 +66,7 @@ test("modifie puis restaure atomiquement les informations, la devise institution
     name: await drawer.getByLabel("Nom de l'école").inputValue(),
     address: await drawer.getByLabel("Adresse").inputValue(),
     phone: await drawer.getByLabel("Téléphone").inputValue(),
-    email: await drawer.getByLabel("Email").inputValue(),
+    email: await drawer.getByLabel("E-mail").inputValue(),
     motto: await drawer.getByLabel("Devise", { exact: true }).inputValue(),
     logoUrl: await originalLogo.count() ? await originalLogo.getAttribute("src") ?? "" : "",
     level: await drawer.getByLabel("Niveau de l'école").inputValue() as SchoolLevelChoice,
