@@ -42,6 +42,8 @@ declare module "jspdf" {
         html2canvas?: { scale?: number; useCORS?: boolean; backgroundColor?: string };
       },
     ): void;
+    setProperties(properties: { title?: string; subject?: string; author?: string; keywords?: string; creator?: string }): jsPDF;
+    viewerPreferences(options: { DisplayDocTitle?: boolean }): jsPDF;
     setFillColor(r: number, g: number, b: number): void;
     rect(x: number, y: number, width: number, height: number, style?: string): void;
     circle(x: number, y: number, radius: number, style?: string): void;

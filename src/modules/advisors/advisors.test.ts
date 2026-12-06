@@ -23,7 +23,7 @@ describe("Lot 10 — Conseiller pédagogique (écran)", () => {
   });
 
   it("5 onglets : Dashboard, Enseignants, Visites, Horaires, Menu", () => {
-    expect(pedagogicalAdvisorTabs.map((tab) => tab.label)).toEqual(["Dashboard", "Enseignants", "Visites", "Horaires", "Menu"]);
+    expect(pedagogicalAdvisorTabs.map((tab) => tab.label)).toEqual(["Accueil", "Enseignants", "Visites", "Horaires", "Menu"]);
   });
 
   it("recherche d'élève par nom, matricule ou classe", () => {
@@ -61,7 +61,7 @@ describe("Lot 11 — Conseiller d'orientation (écran)", () => {
   });
 
   it("5 onglets : Dashboard, Élèves, Suivi, Résultats, Menu (ni Enseignants ni Horaires)", () => {
-    expect(orientationAdvisorTabs.map((tab) => tab.label)).toEqual(["Dashboard", "Élèves", "Suivi", "Résultats", "Menu"]);
+    expect(orientationAdvisorTabs.map((tab) => tab.label)).toEqual(["Accueil", "Élèves", "Suivi", "Résultats", "Menu"]);
   });
 
   it("Dashboard : élèves suivis et notes de suivi du mois", () => {

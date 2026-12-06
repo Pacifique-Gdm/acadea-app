@@ -1,3 +1,4 @@
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useEffect, useMemo, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
@@ -414,7 +415,7 @@ export function ParentPortal({
           setParentGradesOpen(true);
         },
       })}
-      <main className="mx-auto grid w-full max-w-7xl min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+      <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {activeParentTab === "children" && !selectedParentChild && (
           <section className="min-w-0 rounded border border-slate-200 bg-white p-4">
             <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -685,6 +686,7 @@ export function ParentPortal({
                 <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">Archives de mes enfants en lecture seule.</p></div></div>
               </button>
               <PushNotificationSettings user={user} />
+              <AppearanceSettings />
               <button onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100" type="button">
                 <LogOut className="h-4 w-4" /> Déconnexion
               </button>

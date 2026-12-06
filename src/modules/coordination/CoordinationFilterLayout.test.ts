@@ -29,8 +29,8 @@ describe("disposition des filtres Coordination et Sous-coordination", () => {
 
   it("étend la bande institutionnelle tout en bornant son contenu", () => {
     expect(portal).toContain('className="sticky top-0 z-20 w-full border-b');
-    expect(portal).toContain('className="mx-auto flex max-w-6xl flex-wrap');
-    expect(portal).toContain('className="mx-auto grid max-w-6xl gap-4 px-4 py-5"');
+    expect(portal).toContain('className="flex flex-wrap');
+    expect(portal).toContain('className="grid gap-4 px-4 py-5"');
   });
 
   it("masque les résultats périmés pendant la recherche et verrouille les PDF jusqu'à la fin", () => {

@@ -33,12 +33,12 @@ describe("bulletin de paie", () => {
   });
   it("n'affiche pas une retenue négative lorsque sa valeur est nulle", () => {
     const sections = personnelPaymentPdfSections({ ...salary, recoveredAmount: 0, recoveries: [], deduction: 0, cnss: 0, tax: 0 });
-    expect(sections.join(" ")).not.toContain("−0,00 FC");
-    expect(sections.join(" ")).toContain("0,00 FC");
+    expect(sections.join(" ")).not.toContain("−0,00 FC");
+    expect(sections.join(" ")).toContain("0,00 FC");
     expect(personnelPaymentPdfSections(salary).join(" ")).toContain(`−${formatCurrencyMoney(80000, "CDF")}`);
   });
   it("affiche sans résidu le solde décimal d'une avance sur son PDF", () => {
     const sections = personnelPaymentPdfSections({ ...salary, kind: "advance", currency: "USD", amount: 150.75, recoveredAmount: 100.5, recoveries: [], netPaid: 150.75 });
-    expect(sections.join(" ")).toContain("$50,25");
+    expect(sections.join(" ")).toContain("50,25 $");
   });
 });

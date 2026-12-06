@@ -27,7 +27,7 @@ describe("Dashboard — encaissements historiques à l'ouverture", () => {
     expect(html).toContain("pas la bonne monnaie");
     expect(html).toContain("disabled=\"\"");
     expect(html).not.toContain("+$500,00");
-    expect(html).toContain(currency === "CDF" ? "500,00 FC" : "Monnaie inconnue");
+    expect(html).toContain(currency === "CDF" ? "500,00\u00a0FC" : "Monnaie inconnue");
   });
   it.each(["school_admin", "cashier", "coordination_admin", "sub_coordination_admin"] as const)("%s respecte aujourd'hui même avant le premier changement de date", (role) => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-03T12:00:00"));

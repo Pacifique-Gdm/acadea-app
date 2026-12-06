@@ -147,7 +147,7 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
         </div>}
         </section>
         <ErrorNotice error={error} />
-        <p className="text-xs text-slate-600">Toute modification est enregistrée d’abord en brouillon. Seuls les événements validés avec « Suspendre les cours » affectent le Dashboard Enseignant.</p>
+        <p className="text-xs text-slate-600">Toute modification est enregistrée d’abord en brouillon. Seuls les événements validés avec « Suspendre les cours » affectent l’Accueil des enseignants.</p>
         <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button w-full min-w-0" disabled={busy || Boolean(editing)} onClick={() => void persist("draft")}>Enregistrer le brouillon</button><button type="button" className="primary-button w-full min-w-0" disabled={busy || Boolean(editing) || !validCalendarDate(year.startsAt.slice(0, 10)) || !validCalendarDate(year.endsAt.slice(0, 10))} onClick={() => void persist("validated")}>{authority.wholeSchool ? "Valider pour l’établissement" : "Valider pour mes sections"}</button></div>
       </>}
     </div>

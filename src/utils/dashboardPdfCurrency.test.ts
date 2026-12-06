@@ -58,9 +58,9 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(sections).not.toContain("Dettes historiques");
     expect(sections).not.toContain("Arriérés des années antérieures");
     expect(sections).toContain("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année");
-    expect(sections).toContain("$12,00");
+    expect(sections).toContain("12,00 $");
     expect(sections).toContain("Minerval");
-    expect(sections).toContain("Mouvement des transactions par jour");
+    expect(sections).toContain("Entrées et sorties");
     expect(sections).toContain("Répartition des montants");
     expect(sections).toContain("1ère Humanité Sciences");
     expect(sections).not.toContain("$1 000,00");
@@ -85,7 +85,7 @@ describe("Dashboard PDF — couverture et devises", () => {
   it("n'ajoute aucun saut de page forcé", async () => {
     await exportDashboardReportPdf(options);
     const sections: string[] = render.mock.calls[0]?.[0].sections ?? [];
-    expect(sections.some((section) => section.includes("Mouvement des transactions par jour"))).toBe(true);
+    expect(sections.some((section) => section.includes("Entrées et sorties"))).toBe(true);
     expect(sections.some((section) => section.includes("Élèves par classe"))).toBe(true);
     expect(sections.join(" ")).not.toContain("[PAGE_BREAK]");
   });

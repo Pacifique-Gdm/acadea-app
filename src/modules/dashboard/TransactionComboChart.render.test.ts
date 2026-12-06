@@ -21,20 +21,19 @@ function renderedAxis(currency: "CDF" | "USD") {
 }
 
 describe("rendu SVG du graphique financier partagé", () => {
-  it("affiche les graduations CDF sans couper le montant maximal", () => {
+  it("Entrées, sorties et solde CDF au centime", () => {
     const svg = renderedAxis("CDF");
-    expect(svg).toContain("0 FC");
-    expect(svg).toContain("1 500 000 FC");
-    expect(svg).toContain("3 000 000 FC");
-    expect(svg).toContain("4 500 000 FC");
-    expect(svg).toContain('viewBox="0 0 560 180"');
+    expect(svg).toContain("Entrées · 3 000 001,00 FC");
+    expect(svg).toContain("Sorties · 1 500 000,00 FC");
+    expect(svg).toContain("1 500 001,00 FC");
+    expect(svg).not.toContain("<svg");
   });
 
-  it("conserve les graduations USD existantes", () => {
+  it("Entrées, sorties et solde USD au centime", () => {
     const svg = renderedAxis("USD");
-    expect(svg).toContain(">1 500</text>");
-    expect(svg).toContain(">3 000</text>");
-    expect(svg).toContain(">4 500</text>");
+    expect(svg).toContain("Entrées · 3 000 001,00 $");
+    expect(svg).toContain("Sorties · 1 500 000,00 $");
+    expect(svg).toContain("1 500 001,00 $");
     expect(svg).not.toContain(" FC");
   });
 });

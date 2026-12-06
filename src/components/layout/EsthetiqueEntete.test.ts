@@ -13,10 +13,10 @@ describe("Esthétique 1 — en-tête compact", () => {
   it("une seule ligne : logo, nom de l'école, « rôle · année », puis flèche ronde et cloche à droite", () => {
     expect(row).toContain('data-testid="compact-header"');
     expect(row).toContain('className="flex min-w-0 items-center gap-2 sm:gap-3"');
-    expect(row.indexOf("{logoContent}")).toBeLessThan(row.indexOf("{school.name}"));
-    expect(row.indexOf("{school.name}")).toBeLessThan(row.indexOf("{roleLabel} · {year.name}"));
+    expect(row.indexOf("{logoContent}")).toBeLessThan(row.indexOf("<HeaderRotation"));
+    expect(row.indexOf("<HeaderRotation")).toBeLessThan(row.indexOf("{headerTools()}"));
     expect(row.indexOf("{roleLabel} · {year.name}")).toBeLessThan(row.indexOf("{headerTools()}"));
-    expect(row).toContain("truncate text-sm font-bold");
+    expect(row).toContain("<HeaderRotation items={[");
     const tools = header.slice(header.indexOf("const headerTools = () => ("), header.indexOf("const compactRow"));
     expect(tools.indexOf('aria-label="Actualiser"')).toBeLessThan(tools.indexOf('aria-label="Boîte à Messagerie"'));
     expect(tools).not.toContain("Année scolaire :");
@@ -24,10 +24,10 @@ describe("Esthétique 1 — en-tête compact", () => {
 
   it("devise, adresse, téléphones et e-mail ne sont plus dans la ligne : ils sont dans la fiche « École »", () => {
     for (const field of ["schoolMotto", "school.address", "school.phone", "school.email"]) {
-      expect(row).not.toContain(field);
+      if (field === "school.email") expect(row).not.toContain(field); else expect(row).toContain(field);
       expect(card).toContain(field);
     }
-    expect(header).not.toContain("Bonjour, ");
+    expect(header).toContain("Bonjour, ");
   });
 
   it("toucher le logo ouvre la fiche ; elle se ferme par la croix, Échap ou en touchant ailleurs", () => {

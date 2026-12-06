@@ -11,13 +11,13 @@ const row = (currency: "USD" | "CDF", availableMinor: number) => ({ key: "r", sc
 describe("PDF Répartition — montant négatif au format des tableaux", () => {
   it("ligne de rubrique et total : « −$16,67 » en dollars, « −16 670,00 FC » en francs, jamais « $-16,67 »", () => {
     const usd = feeAllocationPdfSections([row("USD", -1667)], "Frais : Tous les frais", "École · 2026-2027").join("");
-    expect(usd).toContain("−$16,67");
-    expect(usd).toContain("disponible −$16,67");
+    expect(usd).toContain("−16,67 $");
+    expect(usd).toContain("disponible −16,67 $");
     expect(usd).not.toMatch(/\$-|-\$/);
     const cdf = feeAllocationPdfSections([row("CDF", -1667000)], "Frais : Tous les frais", "École · 2026-2027").join("");
     expect(cdf).toMatch(/disponible −16\s670,00\sFC/);
     expect(cdf).not.toMatch(/-16|-\d/);
     // Un montant positif ne change pas.
-    expect(feeAllocationPdfSections([row("USD", 1667)], "Frais : Tous les frais", "École · 2026-2027").join("")).toContain("$16,67");
+    expect(feeAllocationPdfSections([row("USD", 1667)], "Frais : Tous les frais", "École · 2026-2027").join("")).toContain("16,67 $");
   });
 });

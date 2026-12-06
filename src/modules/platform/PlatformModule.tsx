@@ -1,3 +1,5 @@
+import { HeaderRotation } from "../../components/layout/HeaderRotation";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
@@ -1215,7 +1217,7 @@ export function PlatformModule({
   }
 
   const platformTabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Écoles", icon: Building2 },
     { id: "coordinations" as const, label: "Coordinations", icon: UsersRound },
     { id: "messages" as const, label: "Messages", icon: MessageSquare },
@@ -1338,15 +1340,16 @@ export function PlatformModule({
       <EnvironmentBanner />
       <div className="min-w-0 pt-[68px]">
         <header className={`fixed inset-x-0 ${showStagingBanner ? "top-9 sm:top-10" : "top-0"} z-20 max-w-full border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur`}>
-          <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
+          <div className="flex w-full min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white font-bold text-ink">
               {platformLogoUrl ? <img src={platformLogoUrl} alt="" className="h-full w-full object-contain p-1" /> : "A"}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-lg font-bold text-ink">Plateforme Acadéa</p>
-              <p className="break-words text-xs text-slate-500">{roleLabels[user.role]} | dashboard SaaS anonymisé</p>
-            </div>
+            {/* Lot Accueil (5/12/2026) : informations en alternance, comme les écoles (Super admin : « Acadéa »). */}
+            <HeaderRotation items={[
+              { primary: user.name ? `Bonjour, ${user.name}` : "", secondary: roleLabels[user.role] },
+              { primary: "Plateforme Acadéa", secondary: "dashboard SaaS anonymisé" },
+            ]} />
             {/* Lot 25 : actualisation et cloche, comme chez l'Administrateur. */}
             <button type="button" onClickCapture={() => setHeaderRefreshToken((value) => value + 1)} onClick={() => onRefresh?.()} className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser"><RefreshCw className="h-4 w-4" /></button>
             <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
@@ -1359,7 +1362,7 @@ export function PlatformModule({
         <PushNotificationPrompt user={user} />
         {messagingOpen && <MessagingDrawerShell onClose={() => setMessagingOpen(false)}><PlatformMessages user={user} section="inbox" inbox={platformInbox} /></MessagingDrawerShell>}
 
-        <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
+        <main className="grid w-full min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
           <ErrorNotice error={platformLoadError} onRetry={platformRetry.retry} />
           <ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} />
           <ErrorNotice error={schoolActionError} onRetry={schoolActionRetry?.message === schoolActionError ? schoolActionRetry.run : undefined} />
@@ -1519,6 +1522,7 @@ export function PlatformModule({
                 )}
               </div>
 
+              <AppearanceSettings />
               <div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">
                 <LogoutButton onClick={onLogout} />
               </div>

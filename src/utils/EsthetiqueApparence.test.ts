@@ -55,10 +55,10 @@ describe("Esthétique 5 — apparence", () => {
     const source = read("../components/ui/AppearanceSettings.tsx");
     expect(source).toContain(`<AdminDrawer title="Apparence" closeLabel="Fermer l'apparence" onClose={() => setOpen(false)}>`);
     expect(source).toContain('role="radio" aria-checked={selected}');
-    expect(source).toContain('selected ? "border-blue-700 bg-blue-700 text-white"');
+    expect(source).toContain('data-appearance-switch={selected ? "on" : "off"}');
     const prompt = read("../components/notifications/PushNotificationPrompt.tsx");
-    expect(prompt).toContain("if (!pushSettingsVisible(status)) return <AppearanceSettings />;");
-    expect(prompt).toContain("return <><AppearanceSettings /><section aria-label=\"Notifications\"");
+    expect(prompt).toContain("if (!pushSettingsVisible(status)) return null;");
+    expect(prompt).toContain("return <><section aria-label=\"Notifications\"");
     expect(read("../modules/discipline/DisciplinePortal.tsx")).toContain("<AppearanceSettings />");
   });
 

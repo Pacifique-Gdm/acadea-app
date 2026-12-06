@@ -1,7 +1,9 @@
 import type { School, SchoolYear } from "../types";
 import type { DashboardFeeProgressRow, DashboardFeeShare } from "./dashboardStats";
+import { accueilPdfFilename } from "./accueilPdfFilename";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
+import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "./cashFlowSummary";
 import { formatCount } from "./numberFormat";
 import { sumMoney } from "./money";
 import { formatPercentFr } from "./percentFr";
@@ -90,7 +92,7 @@ export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduc
     ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste", remaining],
   ] as const;
   return `<div class="dp-kpi">
-    <div class="dp-kpi-head"><div><strong>${escapePdfHtml(title)}</strong><p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
+    <div class="dp-kpi-head"><div>${title ? `<strong>${escapePdfHtml(title)}</strong>` : ""}<p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
     <div class="dp-bar"><i style="width:${Math.max(0, Math.min(100, recoveryRate))}%;background:${colors.bar}"></i></div>
     <div class="dp-metrics">${metrics.map(([label, value]) => `<div class="dp-metric"><span>${escapePdfHtml(label)}</span><strong class="dp-nowrap">${escapePdfHtml(amount(value))}</strong></div>`).join("")}</div>
     ${formerPaid > 0 ? `<div class="dp-note former">${escapePdfHtml(formerStudentsNote(amount(formerPaid)))}</div>` : ""}
@@ -130,25 +132,27 @@ export function dashboardPdfFeeShareChart(rows: DashboardFeeShare[], currency: S
   </div>`;
 }
 
-/** « Mouvement des transactions par jour » : barres comme l'écran, et chaque montant écrit dessous. */
+/** « Entrées et sorties » : modèle C « Entrées contre sorties », comme l'écran (5/12/2026).
+ * Mêmes lignes par jour, une seule monnaie par appel, calcul en centimes (buildCashFlowSummary). */
 export function dashboardPdfTransactionChart(rows: DashboardPdfChartRow[], currency: SchoolCurrency, periodLabel: string) {
-  if (!rows.length) return "<p>Aucune donnée pour cette période.</p>";
-  const maximum = Math.max(1, ...rows.flatMap((row) => [row.payments, row.expenses]));
-  const width = 700;
-  const groupWidth = (width - 20) / rows.length;
-  const bars = rows.map((row, index) => {
-    const center = 10 + groupWidth * index + groupWidth / 2;
-    const payment = row.payments / maximum * 85;
-    const expense = row.expenses / maximum * 85;
-    return `<rect x="${(center - 16).toFixed(1)}" y="${(100 - payment).toFixed(1)}" width="14" height="${payment.toFixed(1)}" rx="3" fill="#2a9d8f"/><rect x="${(center + 2).toFixed(1)}" y="${(100 - expense).toFixed(1)}" width="14" height="${expense.toFixed(1)}" rx="3" fill="#dc2626"/><text x="${center.toFixed(1)}" y="114" text-anchor="middle" font-size="9" fill="#475569">${escapePdfHtml(row.label || row.date)}</text>`;
-  }).join("");
-  const amount = (value: number) => escapePdfHtml(formatCurrencyMoney(value, currency));
-  return `<p style="margin:0 0 8px;line-height:1.4">Période : ${escapePdfHtml(periodLabel)}. Paiements en vert ; dépenses en rouge.</p>
+  const period = `<p style="margin:0 0 8px;line-height:1.4">Période : ${escapePdfHtml(periodLabel)}.</p>`;
+  const summary = buildCashFlowSummary(rows);
+  if (summary.empty) return `${period}<p>${escapePdfHtml(CASH_FLOW_EMPTY_TEXT)}</p>`;
+  const amount = (value: number) => escapePdfHtml(formatCashFlowMoney(value, currency));
+  const green = "#047857";
+  const red = "#dc2626";
+  const bar = (inflow: number, outflow: number, height: number) => {
+    const total = inflow + outflow;
+    const share = total > 0 ? (inflow / total) * 100 : 0;
+    return `<div style="display:flex;height:${height}px;border-radius:${height}px;overflow:hidden;background:#f1f5f9">${inflow > 0 ? `<span style="display:block;width:${share.toFixed(2)}%;background:${green}"></span>` : ""}${outflow > 0 ? `<span style="display:block;flex:1;background:${red}"></span>` : ""}</div>`;
+  };
+  const days = summary.days.map((day) => `<tr><td class="dp-nowrap">${escapePdfHtml(day.label)}</td><td style="width:45%">${bar(day.inflow, day.outflow, 8)}</td><td class="dp-right dp-nowrap" style="color:${day.balance < 0 ? red : "#475569"}">${amount(day.balance)}</td></tr>`).join("");
+  return `${period}
     <div aria-label="Graphique des transactions">
-      <svg width="100%" viewBox="0 0 ${width} 120"><line x1="10" x2="${width - 10}" y1="100" y2="100" stroke="#cbd5e1"/>${bars}</svg>
-      <table class="dp-table"><thead><tr><th>Jour</th>${rows.map((row) => `<th class="dp-right dp-nowrap">${escapePdfHtml(row.label || row.date)}</th>`).join("")}</tr></thead>
-      <tbody><tr><td>Paiements</td>${rows.map((row) => `<td class="dp-right dp-nowrap">${amount(row.payments)}</td>`).join("")}</tr>
-      <tr><td>Dépenses</td>${rows.map((row) => `<td class="dp-right dp-nowrap">${amount(row.expenses)}</td>`).join("")}</tr></tbody></table>
+      <div style="display:flex;justify-content:space-between;gap:12px;font-weight:700;margin-bottom:6px"><span class="dp-nowrap" style="color:${green}">Entrées · ${amount(summary.inflow)}</span><span class="dp-nowrap" style="color:${red}">Sorties · ${amount(summary.outflow)}</span></div>
+      ${bar(summary.inflow, summary.outflow, 14)}
+      <div style="text-align:center;margin:8px 0"><div style="color:#64748b">Il reste</div><div class="dp-nowrap" style="font-size:20px;font-weight:700;color:${summary.balance < 0 ? red : "#14213d"}">${amount(summary.balance)}</div><div style="color:#475569">${escapePdfHtml(cashFlowSentence(summary, currency))}</div></div>
+      <table class="dp-table"><thead><tr><th>Jour</th><th></th><th class="dp-right">Solde du jour</th></tr></thead><tbody>${days}</tbody></table>
     </div>`;
 }
 
@@ -226,7 +230,7 @@ export async function exportDashboardReportPdf({
   }
   const filters = [`Section : ${sectionLabel}`, `Dates : ${dateLabel}`, ...(transactionsDateLabel ? [`Transactions du jour : ${transactionsDateLabel}`] : []), `Graphique : ${transactionPeriodLabel}`];
   await renderAcadPdfPreview({
-    filename: `dashboard-${year.name}.pdf`, title: "Dashboard", school, year,
+    filename: accueilPdfFilename(school.name), title: "Accueil – Résumé de l'école", school, year,
     subtitle: filters.join(" | "),
     throwOnError: true,
     sections: [
@@ -239,15 +243,16 @@ export async function exportDashboardReportPdf({
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
       ], { columns: 3 })),
+      // Lot Accueil : un seul titre « Indicateurs financiers » (celui du bloc), plus de titre répété dans la carte.
       dashboardPdfBlock("Indicateurs financiers", dashboardPdfKpi({
-        title: "Indicateurs financiers", recoveryRate, currency: yearCurrency, official, reduction, expected,
+        title: "", recoveryRate, currency: yearCurrency, official, reduction, expected,
         paid: totalPayments, expenses: totalExpenses, remaining, formerPaid, overpaid,
       })),
       dashboardPdfBlock("", dashboardPdfFeeTable(feeProgressRows, yearCurrency)),
       dashboardPdfBlock("", dashboardPdfFeeShareChart(feeShares, yearCurrency)),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année", arrearsCollections))] : []),
       dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions)),
-      dashboardPdfBlock("", `<div class="dp-chart"><h3>Mouvement des transactions par jour</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),
+      dashboardPdfBlock("", `<div class="dp-chart"><h3>Entrées et sorties</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),
       pdfSection("Élèves par classe", dashboardPdfClassTable(classRows, { girls: totalGirls, boys: totalBoys, students: totalStudents }), { className: "dashboard-pdf" }),
     ],
   });

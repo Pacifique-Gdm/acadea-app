@@ -51,15 +51,15 @@ describe("PDF Dashboard Coordination", () => {
     expect(sections).not.toContain("Synthèse financière");
     expect(sections).not.toContain("Arriérés des années antérieures");
     expect(sections).toContain("Minerval");
-    expect(sections).toContain("Mouvement des transactions par jour · USD");
+    expect(sections).toContain("Entrées et sorties · USD");
     expect(sections).toContain("Transactions du jour");
     expect(sections).toContain("Élèves par classe");
     const usd = sections.indexOf("Indicateurs financiers · USD");
     const cdf = sections.indexOf("Indicateurs financiers · CDF");
     expect(usd).toBeLessThan(cdf);
-    expect(sections.slice(usd, cdf)).toContain('Net exigible</span><strong class="dp-nowrap">$100,00');
-    expect(sections.slice(usd, cdf)).toContain('Réductions</span><strong class="dp-nowrap">$0,00');
-    expect(sections.slice(cdf)).toContain('Net exigible</span><strong class="dp-nowrap">20\u202f000,00 FC');
+    expect(sections.slice(usd, cdf)).toContain('Net exigible</span><strong class="dp-nowrap">100,00\u00a0$');
+    expect(sections.slice(usd, cdf)).toContain('Réductions</span><strong class="dp-nowrap">0,00\u00a0$');
+    expect(sections.slice(cdf)).toContain('Net exigible</span><strong class="dp-nowrap">20\u202f000,00\u00a0FC');
     expect(vi.mocked(pdfInfoGrid).mock.calls.some(([rows]) => rows.some((row) => row.label === "Recouvrement"))).toBe(false);
   });
 
@@ -74,7 +74,7 @@ describe("PDF Dashboard Coordination", () => {
     expect(pdf.subtitle).toContain("2026-09-01 au 2026-09-30");
     // 30/11/2026 (accord de l'utilisateur) : la bande de l'écran remplace la case de la synthèse.
     const band = pdf.sections.find((section: string) => section.includes("Arriérés encaissés, hors recouvrement de l'année courante"));
-    expect(band).toContain("$0,00");
+    expect(band).toContain("0,00\u00a0$");
   });
 
   it("imprime un état vide sans ajouter deux montants artificiels", async () => {

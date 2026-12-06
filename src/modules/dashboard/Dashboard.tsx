@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import type { CSSProperties } from "react";
 import { BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric } from "../../components/ui";
 import { buildDashboardFeeShares, buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
@@ -14,7 +13,8 @@ import { exportDashboardReportPdf, formatDashboardPdfDate, formerStudentsNote } 
 import { money } from "../../utils/pdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "../../utils/currency";
-import { formatTransactionAxisTick, transactionChartAxis } from "../../utils/transactionChartAxis";
+import { classFamilyTone, CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
+import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "../../utils/cashFlowSummary";
 import { hasCurrencyOutside } from "../../utils/operationCurrency";
 import { sumMoney } from "../../utils/money";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
@@ -119,7 +119,7 @@ export function TransactionComboChart({
   period,
   onPeriodChange,
   currency,
-  formatAmount = money,
+  formatAmount: formatAmountProp,
 }: {
   rows: TransactionChartRow[];
   period: TransactionPeriod;
@@ -128,26 +128,11 @@ export function TransactionComboChart({
   formatAmount?: (value: number) => string;
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const chartWidth = Math.max(560, rows.length * 96);
-  const chartHeight = 180;
-  const margin = { top: 16, right: 24, bottom: 34, left: currency === "CDF" ? 116 : 54 };
-  const plotWidth = chartWidth - margin.left - margin.right;
-  const plotHeight = chartHeight - margin.top - margin.bottom;
-  const { max: chartMax, ticks } = transactionChartAxis(rows, currency);
-  const baseline = margin.top + plotHeight;
-  const groupWidth = rows.length > 0 ? plotWidth / rows.length : plotWidth;
-  const barWidth = Math.min(18, groupWidth * 0.22);
-  const barGap = 6;
-  const yFor = (value: number) => baseline - (value / chartMax) * plotHeight;
-  const paymentPoints = rows.map((row, index) => {
-    const centerX = margin.left + groupWidth * index + groupWidth / 2;
-    return { x: centerX - barWidth / 2 - barGap / 2, y: yFor(row.payments) };
-  });
-  const expensePoints = rows.map((row, index) => {
-    const centerX = margin.left + groupWidth * index + groupWidth / 2;
-    return { x: centerX + barWidth / 2 + barGap / 2, y: yFor(row.expenses) };
-  });
-  const pathFromPoints = (points: { x: number; y: number }[]) => points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ");
+  const formatAmount = formatAmountProp ?? ((value: number) => formatCurrencyMoney(value, currency));
+  // Modèle C « Entrées contre sorties » (choisi par Pacifique, 5/12/2026) : mêmes lignes par jour qu'avant,
+  // une seule monnaie par bloc, calcul en centimes (buildCashFlowSummary).
+  const summary = buildCashFlowSummary(rows);
+  const signedAmount = (value: number) => formatCashFlowMoney(value, currency);
   const selectedRow = selectedDate ? rows.find((row) => row.date === selectedDate) : null;
   const selectedTransactions = selectedRow ? [...selectedRow.transactions].sort((a, b) => (b.occurredAt ?? b.date).localeCompare(a.occurredAt ?? a.date)) : [];
 
@@ -159,16 +144,10 @@ export function TransactionComboChart({
   }
 
   return (
-    <section className="min-w-0 max-w-full rounded border border-slate-200 bg-slate-50/70 p-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h3 className="text-sm font-bold text-ink">Mouvement des transactions par jour</h3>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-mint" /> Paiements</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" /> Dépenses</span>
-          </div>
-        </div>
-        <div className="grid grid-cols-3 overflow-hidden rounded border border-slate-200 bg-white text-xs font-semibold text-slate-600">
+    <section className="min-w-0 max-w-full rounded border border-slate-200 bg-slate-50/70 p-3" data-testid="cash-flow-chart">
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <h3 className="min-w-0 break-words text-sm font-bold text-ink">Entrées et sorties</h3>
+        <div className="grid min-w-0 grid-cols-3 overflow-hidden rounded border border-slate-200 bg-white text-xs font-semibold text-slate-600">
           {(Object.keys(transactionPeriodLabels) as TransactionPeriod[]).map((item) => (
             <button
               key={item}
@@ -177,110 +156,55 @@ export function TransactionComboChart({
                 setSelectedDate(null);
                 onPeriodChange(item);
               }}
-              className={`px-2 py-2 transition ${period === item ? "bg-ink text-white" : "hover:bg-slate-50"}`}
+              className={`min-w-0 px-2 py-2 transition ${period === item ? "bg-ink text-white" : "hover:bg-slate-50"}`}
             >
               {transactionPeriodLabels[item]}
             </button>
           ))}
         </div>
       </div>
-      <div className="mt-3 max-w-full overflow-hidden pb-1 sm:overflow-x-auto">
-        <svg
-          className="block h-auto w-full max-w-full sm:min-w-[var(--transaction-chart-width)]"
-          style={{ "--transaction-chart-width": `${chartWidth}px` } as CSSProperties}
-          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-          role="img"
-          aria-label="Mouvement des paiements et dépenses par jour"
-        >
-          <rect x="0" y="0" width={chartWidth} height={chartHeight} rx="10" fill="white" />
-          {ticks.map((tick) => {
-            const y = yFor(tick);
-            return (
-              <g key={tick}>
-                <line x1={margin.left} x2={chartWidth - margin.right} y1={y} y2={y} stroke="#e2e8f0" strokeWidth="1" />
-                <text x={margin.left - 10} y={y + 4} textAnchor="end" className="fill-slate-500 text-[11px] font-semibold">
-                  {formatTransactionAxisTick(tick, currency)}
-                </text>
-              </g>
-            );
-          })}
-          <line x1={margin.left} x2={margin.left} y1={margin.top} y2={baseline} stroke="#cbd5e1" strokeWidth="1" />
-          <line x1={margin.left} x2={chartWidth - margin.right} y1={baseline} y2={baseline} stroke="#cbd5e1" strokeWidth="1" />
-          {rows.map((row, index) => {
-            const centerX = margin.left + groupWidth * index + groupWidth / 2;
-            const paymentX = centerX - barWidth - barGap / 2;
-            const expenseX = centerX + barGap / 2;
-            const paymentY = yFor(row.payments);
-            const expenseY = yFor(row.expenses);
-            const paymentHeight = Math.max(0, baseline - paymentY);
-            const expenseHeight = Math.max(0, baseline - expenseY);
-            return (
-              <g
-                key={row.date}
-                role="button"
-                tabIndex={0}
-                className="cursor-pointer outline-none"
-                onClick={() => setSelectedDate(row.date)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    setSelectedDate(row.date);
-                  }
-                }}
-                aria-label={`Afficher les transactions du ${formatChartTooltipDate(row.date)}`}
-              >
-                <title>{`${formatChartTooltipDate(row.date)}\nPaiements : ${formatAmount(row.payments)}\nDépenses : ${formatAmount(row.expenses)}\nTotal : ${formatAmount(row.payments + row.expenses)}`}</title>
-                <rect x={paymentX} y={paymentY} width={barWidth} height={paymentHeight} rx="5" fill="#2a9d8f" opacity="0">
-                  <animate attributeName="opacity" values="0;1" dur="0.45s" begin={`${index * 0.04}s`} fill="freeze" />
-                </rect>
-                <rect x={expenseX} y={expenseY} width={barWidth} height={expenseHeight} rx="5" fill="#dc2626" opacity="0">
-                  <animate attributeName="opacity" values="0;1" dur="0.45s" begin={`${index * 0.04 + 0.04}s`} fill="freeze" />
-                </rect>
-                <text x={centerX} y={chartHeight - 13} textAnchor="middle" className="fill-slate-600 text-[11px] font-semibold">
-                  {row.label}
-                </text>
-              </g>
-            );
-          })}
-          <path d={pathFromPoints(paymentPoints)} fill="none" stroke="#2a9d8f" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0">
-            <animate attributeName="opacity" values="0;1" dur="0.35s" begin="0.2s" fill="freeze" />
-          </path>
-          <path d={pathFromPoints(expensePoints)} fill="none" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0">
-            <animate attributeName="opacity" values="0;1" dur="0.35s" begin="0.25s" fill="freeze" />
-          </path>
-          {paymentPoints.map((point, index) => (
-            <circle key={`payment-${rows[index].date}`} cx={point.x} cy={point.y} r="4.5" fill="white" stroke="#2a9d8f" strokeWidth="3">
-              <title>{`${formatChartTooltipDate(rows[index].date)}\nPaiements : ${formatAmount(rows[index].payments)}`}</title>
-            </circle>
-          ))}
-          {expensePoints.map((point, index) => (
-            <circle key={`expense-${rows[index].date}`} cx={point.x} cy={point.y} r="4.5" fill="white" stroke="#dc2626" strokeWidth="3">
-              <title>{`${formatChartTooltipDate(rows[index].date)}\nDépenses : ${formatAmount(rows[index].expenses)}`}</title>
-            </circle>
-          ))}
-          {rows.map((row, index) => {
-            const centerX = margin.left + groupWidth * index + groupWidth / 2;
-            const hitWidth = Math.max(barWidth * 2 + barGap + 16, Math.min(groupWidth - 4, 54));
-            const hitX = centerX - hitWidth / 2;
-            return (
-              <rect
-                key={`hit-${row.date}`}
-                x={hitX}
-                y={margin.top}
-                width={hitWidth}
-                height={plotHeight}
-                fill="transparent"
-                className="cursor-pointer"
-                onClick={() => setSelectedDate(row.date)}
-                onTouchStart={() => setSelectedDate(row.date)}
-                aria-label={`Afficher les transactions du ${formatChartTooltipDate(row.date)}`}
-              >
-                <title>{`${formatChartTooltipDate(row.date)}\nPaiements : ${formatAmount(row.payments)}\nDépenses : ${formatAmount(row.expenses)}\nTotal : ${formatAmount(row.payments + row.expenses)}`}</title>
-              </rect>
-            );
-          })}
-        </svg>
-      </div>
+      {summary.empty ? (
+        <p className="mt-3 rounded border border-slate-200 bg-white p-3 text-sm text-slate-500">{CASH_FLOW_EMPTY_TEXT}</p>
+      ) : (
+        <div className="mt-3 grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3">
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm font-semibold">
+            <span className="min-w-0 break-words text-emerald-700" data-testid="cash-flow-inflow">Entrées · {signedAmount(summary.inflow)}</span>
+            <span className="min-w-0 break-words text-right text-red-600" data-testid="cash-flow-outflow">Sorties · {signedAmount(summary.outflow)}</span>
+          </div>
+          <div className="flex h-4 w-full overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+            {summary.inflow > 0 && <span className="h-full bg-emerald-600" style={{ width: `${summary.inflowShare}%` }} />}
+            {summary.outflow > 0 && <span className="h-full flex-1 bg-red-600" />}
+          </div>
+          <div className="grid min-w-0 justify-items-center gap-1 text-center">
+            <span className="text-sm text-slate-500">Il reste</span>
+            <strong className={`max-w-full break-words text-2xl font-bold ${summary.balance < 0 ? "text-red-600" : "text-ink"}`} data-testid="cash-flow-balance">{signedAmount(summary.balance)}</strong>
+            <span className="max-w-full break-words text-sm text-slate-600" data-testid="cash-flow-sentence">{cashFlowSentence(summary, currency)}</span>
+          </div>
+          <ul className="grid min-w-0 gap-1 border-t border-slate-100 pt-2" aria-label="Solde par jour">
+            {summary.days.map((day) => {
+              const dayTotal = day.inflow + day.outflow;
+              const dayShare = dayTotal > 0 ? (day.inflow / dayTotal) * 100 : 0;
+              return (
+                <li key={day.date} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(day.date)}
+                    className="grid w-full min-w-0 grid-cols-[minmax(0,auto)_minmax(2.5rem,1fr)_minmax(0,auto)] items-center gap-2 rounded px-1 py-1.5 text-left text-sm transition hover:bg-slate-50"
+                    aria-label={`Afficher les transactions du ${formatChartTooltipDate(day.date)}`}
+                  >
+                    <span className="min-w-0 truncate font-semibold text-slate-600">{day.label}</span>
+                    <span className="flex h-2 min-w-0 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+                      {day.inflow > 0 && <span className="h-full bg-emerald-600" style={{ width: `${dayShare}%` }} />}
+                      {day.outflow > 0 && <span className="h-full flex-1 bg-red-600" />}
+                    </span>
+                    <span className={`min-w-0 break-words text-right font-semibold ${day.balance < 0 ? "text-red-600" : "text-slate-600"}`}>{signedAmount(day.balance)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {selectedRow && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/30 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true">
           <div className="grid max-h-[min(520px,calc(100vh-3rem))] w-full max-w-xl min-w-0 animate-[fadeIn_0.18s_ease-out] grid-rows-[auto_auto_minmax(0,1fr)] rounded border border-slate-200 bg-white p-4 text-sm shadow-2xl">
@@ -620,7 +544,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
     <section className="grid min-w-0 gap-4">
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
+          <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
         <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:w-auto lg:grid-cols-[180px_150px_150px_auto_auto]">
@@ -749,7 +673,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ))}
           {transactions.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{"Aucune transaction pour cette p\u00e9riode."}</p>}
         </div>
-        {currencyPending ? <div className="mt-4 border-t border-slate-100 pt-4"><BlockSkeleton className="h-64" label="Mouvement des transactions par jour" /></div> : !financialExportBlocked && <div className="mt-4 border-t border-slate-100 pt-4">
+        {currencyPending ? <div className="mt-4 border-t border-slate-100 pt-4"><BlockSkeleton className="h-64" label="Entrées et sorties" /></div> : !financialExportBlocked && <div className="mt-4 border-t border-slate-100 pt-4">
           <TransactionComboChart rows={transactionChartRows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} currency={currentCurrency} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
         </div>}
       </FormPanel>
@@ -769,10 +693,10 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
             <tbody>
               {classDisplayRows.map((row) => (
                 <tr key={row.className} className="border-t border-slate-100">
-                  <td className="py-2 font-semibold text-ink">{row.className}</td>
-                  <td className="py-2">{formatCount(row.girls)}</td>
-                  <td className="py-2">{formatCount(row.boys)}</td>
-                  <td className="py-2">{formatCount(row.total)}</td>
+                  <td className={`py-2 font-semibold ${classFamilyTone(row.className)}`}>{row.className}</td>
+                  <td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.girls)}</td>
+                  <td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.boys)}</td>
+                  <td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.total)}</td>
                 </tr>
               ))}
               <tr className="border-t border-slate-200 bg-slate-50 font-bold text-ink">
