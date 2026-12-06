@@ -66,8 +66,8 @@ function subscriptionAmount(plan) {
 
 function publicError(error) {
   const code = error?.code ?? "";
-  if (code === "auth/email-already-exists") return "Cet email Firebase est déjà utilisé.";
-  if (code === "auth/invalid-email") return "Email administrateur invalide.";
+  if (code === "auth/email-already-exists") return "Cet e-mail Firebase est déjà utilisé.";
+  if (code === "auth/invalid-email") return "E-mail administrateur invalide.";
   if (code === "auth/invalid-password") return "Mot de passe administrateur invalide.";
   return "Provisionnement impossible. Vérifiez les informations et réessayez.";
 }
@@ -161,7 +161,7 @@ export default async function handler(req, res) {
       return;
     }
     if (!schoolName || !adminName || !adminEmail || adminPassword.length < 6) {
-      sendJson(res, 400, { error: "Nom d'école, email admin et mot de passe valide sont requis.", code: "invalid-argument" });
+      sendJson(res, 400, { error: "Nom d'école, e-mail admin et mot de passe valide sont requis.", code: "invalid-argument" });
       return;
     }
 

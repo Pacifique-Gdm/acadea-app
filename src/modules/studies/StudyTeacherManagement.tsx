@@ -61,7 +61,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     setError("");
     setSuccess("");
     if (!name.trim() || !email.trim() || !normalizedPhone) {
-      setError("Nom, téléphone et email sont requis.");
+      setError("Nom, téléphone et e-mail sont requis.");
       return;
     }
     if (!isValidProvisioningPhone(normalizedPhone)) {
@@ -73,7 +73,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
       return;
     }
     if ([...appData.users, ...teacherAccounts].some((item) => item.email.trim().toLowerCase() === email.trim().toLowerCase())) {
-      setError("Un compte existe déjà avec cet email.");
+      setError("Un compte existe déjà avec cet e-mail.");
       return;
     }
     setBusy(true);
@@ -116,7 +116,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
       setPhone(value);
       setPassword(temporaryPasswordAfterPhoneChange({ nextPhone: value, currentPassword: password, manuallyEdited: passwordEdited }));
     }} />
-    <Field label="Email" value={email} onChange={(value) => { setEmail(value); setEmailEdited(true); }} />
+    <Field label="E-mail" value={email} onChange={(value) => { setEmail(value); setEmailEdited(true); }} />
     <PasswordField label="Mot de passe temporaire" value={password} onChange={(value) => { setPassword(value); setPasswordEdited(true); }} visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} />
     <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={busy || !accountsLoaded || !name.trim() || !email.trim() || !phone.trim() || !password} onClick={() => void submit()}>
       <UserRound className="h-4 w-4" /> {busy ? "Création…" : "Créer l’enseignant"}

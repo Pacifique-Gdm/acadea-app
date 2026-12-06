@@ -1265,7 +1265,7 @@ export function PlatformModule({
       <>
         <Field label="Nom de l'école" value={schoolName} onChange={setSchoolName} />
         <Field label="Nom de l'Administrateur" value={mainAdminName} onChange={setMainAdminName} />
-        <Field label="Email admin école" value={adminEmail} onChange={setAdminEmail} type="email" />
+        <Field label="E-mail admin école" value={adminEmail} onChange={setAdminEmail} type="email" />
         <PasswordField label="Mot de passe admin" value={adminPassword} onChange={setAdminPassword} />
         <label className="grid gap-1 text-sm font-medium text-slate-700">Devise
           <select className="input" value={schoolCurrency} onChange={(event) => setSchoolCurrency(event.target.value as "USD" | "CDF")}>
@@ -1719,7 +1719,7 @@ export function PlatformModule({
                 <div className="grid gap-2"><InfoRow label="Sigle" value={drawerSchool.acronym ?? "-"} /><button type="button" className="secondary-button justify-center" onClick={() => { setSchoolAcronymError(""); setSchoolAcronymTargetId(drawerSchool.id); }}>Modifier le sigle</button></div>
                 <InfoRow label="Adresse" value={drawerSchool.address || "-"} />
                 <InfoRow label="Téléphone" value={drawerSchool.phone || "-"} />
-                <InfoRow label="Email" value={drawerSchool.email || "-"} />
+                <InfoRow label="E-mail" value={drawerSchool.email || "-"} />
                 <InfoRow label="Devise" value={drawerSchool.motto?.trim() || "-"} />
                 <label className="grid gap-1 rounded bg-slate-50 p-3 text-sm">
                   <span className="font-semibold text-slate-500">Devise monétaire de l'année sélectionnée</span>
@@ -2087,7 +2087,7 @@ export function PlatformModule({
             </div>
             <div className="mt-5 grid gap-3">
               <Field label="Nom" value={adminName} onChange={setAdminName} />
-              <Field label="Email" value={modalAdminEmail} onChange={setModalAdminEmail} type="email" />
+              <Field label="E-mail" value={modalAdminEmail} onChange={setModalAdminEmail} type="email" />
               <Field label="Téléphone" value={adminPhone} onChange={setAdminPhone} />
               {!editingAdminId && (
                 <>

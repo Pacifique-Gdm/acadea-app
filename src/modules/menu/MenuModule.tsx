@@ -551,14 +551,14 @@ export function MenuModule({
     setCashierSuccess("");
     const normalizedPhone = normalizeProvisioningPhone(cashierPhone);
     if (!cashierName.trim() || !cashierEmail.trim() || !normalizedPhone) {
-      setCashierError("Nom, téléphone et email sont requis.");
+      setCashierError("Nom, téléphone et e-mail sont requis.");
       return;
     }
     if (!cashierPassword) return;
 
     const existingUser = data.users.find((item) => item.email.toLowerCase() === cashierEmail.toLowerCase());
     if (existingUser) {
-      setCashierError("Un compte existe deja avec cet email.");
+      setCashierError("Un compte existe deja avec cet e-mail.");
       return;
     }
     setSchoolUserSubmitting(true);
@@ -595,7 +595,7 @@ export function MenuModule({
     setSchoolUserRole("cashier");
     setSchoolUserSections([]);
     setSchoolUserStudyFunction("");
-    setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Il peut maintenant se connecter avec son email et son mot de passe.`);
+    setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Il peut maintenant se connecter avec son e-mail et son mot de passe.`);
     window.setTimeout(() => setCreatePersonnelOpen(false), 2000);
   }
 
@@ -922,7 +922,7 @@ export function MenuModule({
           <Field label="Devise" value={schoolForm.motto ?? ""} onChange={(value) => setSchoolForm({ ...schoolForm, motto: value })} disabled={!canAdmin} />
           <Field label="Adresse" value={schoolForm.address} onChange={(value) => setSchoolForm({ ...schoolForm, address: value })} disabled={!canAdmin} />
           <Field label="Téléphone" value={schoolForm.phone} onChange={(value) => setSchoolForm({ ...schoolForm, phone: value })} disabled={!canAdmin} />
-          <Field label="Email" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canAdmin} />
+          <Field label="E-mail" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canAdmin} />
           <fieldset className="grid gap-2 rounded border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Sections actuelles de l'école</legend>
             <div className="flex flex-wrap gap-2">
@@ -1168,7 +1168,7 @@ export function MenuModule({
             setCashierPhone(value);
             setCashierPassword(temporaryPasswordAfterPhoneChange({ nextPhone: value, currentPassword: cashierPassword, manuallyEdited: schoolUserPasswordManuallyEdited }));
           }} />
-          <Field label="Email" value={cashierEmail} onChange={(value) => { setCashierEmail(value); setSchoolUserEmailManuallyEdited(true); }} />
+          <Field label="E-mail" value={cashierEmail} onChange={(value) => { setCashierEmail(value); setSchoolUserEmailManuallyEdited(true); }} />
           <PasswordField
             label="Mot de passe temporaire"
             value={cashierPassword}
@@ -1513,7 +1513,7 @@ export function MenuModule({
               <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3 text-sm">
                 <div>
                   <p className="font-bold text-ink">{parentDeleteTarget.fullName}</p>
-                  <p className="break-words text-slate-500">{parentDeleteTarget.phone || "Téléphone non renseigné"} | {parentDeleteTarget.email || "Email non renseigné"}</p>
+                  <p className="break-words text-slate-500">{parentDeleteTarget.phone || "Téléphone non renseigné"} | {parentDeleteTarget.email || "E-mail non renseigné"}</p>
                   <p className="break-words text-slate-500">Compte utilisateur : {parentDeleteTarget.userId || "Non renseigné"}</p>
                 </div>
                 <div className="rounded bg-slate-50 p-3">

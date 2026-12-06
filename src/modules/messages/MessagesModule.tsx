@@ -495,7 +495,7 @@ export function MessagesModule({
                         value={recipientSearch}
                         onChange={(event) => setRecipientSearch(event.target.value)}
                         className="min-w-0 flex-1 outline-none"
-                        placeholder="Rechercher parent, téléphone ou email"
+                        placeholder="Rechercher parent, téléphone ou e-mail"
                       />
                     </label>
                     {(isDisciplineDirector || isStudyDirector) ? <div className="max-h-60 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
@@ -519,7 +519,7 @@ export function MessagesModule({
                               className={`w-full rounded border p-3 text-left text-sm transition ${selected ? "border-blue-200 bg-blue-50" : "border-slate-100 bg-slate-50 hover:border-slate-200"}`}
                             >
                               <p className="font-semibold text-ink">{parent.fullName}</p>
-                              <p className="text-xs text-slate-500">{parent.phone || "Téléphone non renseigné"} | {parent.email || "Email non renseigné"}</p>
+                              <p className="text-xs text-slate-500">{parent.phone || "Téléphone non renseigné"} | {parent.email || "E-mail non renseigné"}</p>
                               <p className="text-xs text-slate-500">
                                 {children.length
                                   ? children.map((student) => `${student.nom} ${student.prenom}${student.matricule ? ` | ${student.matricule}` : ""}`).join(" • ")
@@ -528,7 +528,7 @@ export function MessagesModule({
                             </button>
                           );
                         })}
-                      {!hasRecipientSearch && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone ou email pour rechercher un parent.</p>}
+                      {!hasRecipientSearch && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone ou e-mail pour rechercher un parent.</p>}
                       {hasRecipientSearch && (isCashier ? currentYearRecipientResults : recipientResults).length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun parent trouvé.</p>}
                     </div>}
                   </>

@@ -324,7 +324,7 @@ export function StudentDetailPage({
                 placeholder="Rechercher un parent"
               />
             </label>
-            {!parentLinkSearch.trim() && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone, email ou adresse pour rechercher un parent.</p>}
+            {!parentLinkSearch.trim() && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone, e-mail ou adresse pour rechercher un parent.</p>}
             {parentLinkSearch.trim() && parentLinkResults.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun parent trouvé.</p>}
             <div className="grid gap-2">
               {parentLinkResults.map((parentItem) => (
@@ -339,7 +339,7 @@ export function StudentDetailPage({
                   type="button"
                 >
                   <span className="block break-words font-semibold text-ink">{parentItem.fullName}</span>
-                  <span className="mt-1 block break-words text-sm text-slate-500">{parentItem.phone || "Téléphone non renseigné"} · {parentItem.email || "Email non renseigné"}</span>
+                  <span className="mt-1 block break-words text-sm text-slate-500">{parentItem.phone || "Téléphone non renseigné"} · {parentItem.email || "E-mail non renseigné"}</span>
                   {parentItem.address && <span className="mt-1 block break-words text-xs text-slate-400">{parentItem.address}</span>}
                 </button>
               ))}

@@ -354,7 +354,7 @@ export function StudentForm({
             const phone = event.target.value;
             setQuickParent({ ...quickParent, phone, password: !quickParent.password || quickParent.password === quickParent.phone ? phone : quickParent.password });
           }} className="input" placeholder="Téléphone" />
-          <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value })} className="input" placeholder="Email" />
+          <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value })} className="input" placeholder="E-mail" />
           <PasswordField label="Mot de passe temporaire" value={quickParent.password} onChange={(value) => setQuickParent({ ...quickParent, password: value })} visible={showQuickParentPassword} onToggle={() => setShowQuickParentPassword(!showQuickParentPassword)} placeholder="Mot de passe temporaire" />
           {quickParentFeedback && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm font-semibold text-emerald-700">{quickParentFeedback}</p>}
           <button onClick={onCreateParent} className="primary-button" type="button"><Plus className="h-4 w-4" /> Créer et sélectionner</button>
