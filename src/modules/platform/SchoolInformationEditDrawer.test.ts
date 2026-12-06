@@ -87,7 +87,7 @@ describe("SchoolInformationEditDrawer", () => {
     const source = readFileSync(new URL("./SchoolInformationEditDrawer.tsx", import.meta.url), "utf8");
     expect(source).toContain("<AdminDrawer");
     expect(source).toContain("<ImageUploadField");
-    for (const label of ["Nom de l'école", "Devise", "Adresse", "Téléphone", "Email", "Niveau de l'école"]) {
+    for (const label of ["Nom de l'école", "Devise", "Adresse", "Téléphone", "E-mail", "Niveau de l'école"]) {
       expect(source).toContain(label);
     }
     expect(source).toContain("<SchoolTimeZonePicker");

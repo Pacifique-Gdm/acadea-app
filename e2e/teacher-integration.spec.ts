@@ -39,7 +39,7 @@ test.describe("Phase 1 — intégration Enseignant", () => {
       await adminPage.getByLabel("Téléphone").fill(phone);
       const createButton = adminPage.getByRole("button", { name: "Créer l'utilisateur" });
       await expect(createButton).toBeEnabled();
-      const email = await adminPage.getByLabel("Email").inputValue();
+      const email = await adminPage.getByLabel("E-mail").inputValue();
       expect(email).toMatch(/^enseignant\d{3}@.+\.com$/);
       await expect(adminPage.getByLabel("Mot de passe temporaire")).toHaveValue(phone);
       const creationStartedAt = Date.now();

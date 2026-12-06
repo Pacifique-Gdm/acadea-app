@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 describe("architecture de la fiche individuelle", () => {
   it("préserve strictement les six champs du formulaire de création", () => {
     const source = readFileSync("src/modules/menu/MenuModule.tsx", "utf8");
-    ["Type d'utilisateur", "Sections", "Nom complet", "Téléphone", "Email", "Mot de passe temporaire"].forEach((label) => expect(source).toContain(label));
+    ["Type d'utilisateur", "Sections", "Nom complet", "Téléphone", "E-mail", "Mot de passe temporaire"].forEach((label) => expect(source).toContain(label));
     expect(source.slice(source.indexOf('sectionId === "personnel"'), source.indexOf('sectionId === "fees"'))).not.toContain("Date de naissance");
   });
 
