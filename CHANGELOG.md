@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.4] — 2026-12-06 — Correction
+- Une école = une seule monnaie : monnaie de l'année bloquée dès la première opération, ancienne dette d'une autre monnaie refusée, messages en français simple (« Monnaie inconnue »)
+
 ## [1.56.3] — 2026-12-06 — Correction
 - Coordination : attente au lieu d'un faux 0, espace dans le PDF, bandeau des notifications selon l'appareil
 

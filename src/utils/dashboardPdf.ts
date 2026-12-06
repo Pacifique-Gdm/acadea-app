@@ -165,7 +165,7 @@ export function dashboardPdfTransactionsTable(transactions: { id: string; type: 
   return `<table class="dp-table">
     <colgroup><col style="width:15%"><col style="width:19%"><col style="width:44%"><col style="width:22%"></colgroup>
     <thead><tr><th>Date</th><th>Type</th><th>${escapePdfHtml(labelHeader)}</th><th class="dp-right">Montant</th></tr></thead>
-    <tbody>${transactions.length ? transactions.map((transaction) => `<tr><td class="dp-nowrap">${escapePdfHtml(formatDashboardPdfDate(transaction.date))}</td><td>${escapePdfHtml(transaction.type)}</td><td>${escapePdfHtml(transaction.label)}</td><td class="dp-right dp-nowrap" style="color:${transaction.amount >= 0 ? "#2a9d8f" : "#dc2626"}">${escapePdfHtml(`${transaction.amount >= 0 ? "+" : "-"}${transaction.currency ? formatCurrencyMoney(Math.abs(transaction.amount), transaction.currency) : "Devise historique inconnue"}`)}</td></tr>`).join("")
+    <tbody>${transactions.length ? transactions.map((transaction) => `<tr><td class="dp-nowrap">${escapePdfHtml(formatDashboardPdfDate(transaction.date))}</td><td>${escapePdfHtml(transaction.type)}</td><td>${escapePdfHtml(transaction.label)}</td><td class="dp-right dp-nowrap" style="color:${transaction.amount >= 0 ? "#2a9d8f" : "#dc2626"}">${escapePdfHtml(`${transaction.amount >= 0 ? "+" : "-"}${transaction.currency ? formatCurrencyMoney(Math.abs(transaction.amount), transaction.currency) : "Monnaie inconnue"}`)}</td></tr>`).join("")
       : `<tr><td colspan="4">Aucune transaction pour cette période.</td></tr>`}</tbody>
   </table>`;
 }
@@ -226,7 +226,7 @@ export async function exportDashboardReportPdf({
 }) {
   const yearCurrency = resolveSchoolYearCurrency(year, school);
   if (transactions.some((transaction) => transaction.currency !== yearCurrency)) {
-    throw new Error("Export bloqué : une transaction porte une devise différente de l'année scolaire.");
+    throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const filters = [`Section : ${sectionLabel}`, `Dates : ${dateLabel}`, ...(transactionsDateLabel ? [`Transactions du jour : ${transactionsDateLabel}`] : []), `Graphique : ${transactionPeriodLabel}`];
   await renderAcadPdfPreview({

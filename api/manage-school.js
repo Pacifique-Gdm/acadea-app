@@ -14,6 +14,8 @@ import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_li
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 
+export const YEAR_CURRENCY_LOCKED_MESSAGE = "La monnaie ne peut plus changer : cette année a déjà des paiements, des dépenses ou des entrées de caisse.";
+
 export const maxDuration = 300;
 
 function parseJsonBody(raw) {
@@ -393,8 +395,19 @@ export default async function handler(req, res) {
         }
       }
       if (ambiguousCount > 0) {
-        sendJson(res, 409, { error: "Changement de devise bloqué : des opérations historiques sans devise exigent une réconciliation préalable.", code: "currency-reconciliation-required", affectedCount: ambiguousCount });
+        sendJson(res, 409, { error: "La monnaie ne peut pas changer : une ancienne opération n'a pas de monnaie. Contactez l'équipe Acadéa.", code: "currency-reconciliation-required", affectedCount: ambiguousCount });
         return;
+      }
+      // Une école = une seule monnaie (décision de Pacifique, 5/12/2026) : dès que l'année active a une opération
+      // (paiement, dépense — salaires compris — ou entrée de caisse), sa monnaie ne change plus.
+      if (currency !== previousCurrency) {
+        const inActiveYear = (data) => data?.schoolYearId === schoolYearId || data?.collectionSchoolYearId === schoolYearId;
+        const inflowSnapshot = await db.collection("cashInflows").where("schoolId", "==", schoolId).get();
+        const operationCount = [...paymentSnapshot.docs, ...expenseSnapshot.docs, ...inflowSnapshot.docs].filter((snapshot) => inActiveYear(snapshot.data())).length;
+        if (operationCount > 0) {
+          sendJson(res, 409, { error: YEAR_CURRENCY_LOCKED_MESSAGE, code: "year-currency-locked", affectedCount: operationCount });
+          return;
+        }
       }
       const now = new Date().toISOString();
       const auditRef = db.collection("auditLogs").doc(`school-currency-${randomUUID()}`);

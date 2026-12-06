@@ -478,7 +478,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   function exportDashboardPdf() {
     if (pdfExportBlocked) return;
     if (transactions.some((transaction) => transaction.currency !== currentCurrency)) {
-      setPdfExportError("Export bloqué : une transaction porte une devise historique inconnue ou différente.");
+      setPdfExportError("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
       return;
     }
     setPdfExportError("");
@@ -585,7 +585,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
         </div>
       </div>
       {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
-      {financialVerificationReady && hasUnreliableFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Synthèse financière et PDF indisponibles : des opérations historiques ont une devise inconnue ou différente de la devise actuelle. Vérification ou réconciliation nécessaire.</p>}
+      {financialVerificationReady && hasUnreliableFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
 
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {cards.map((card) => {
@@ -667,7 +667,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
               <span className={transaction.amount >= 0 ? "shrink-0 font-bold text-mint" : "shrink-0 font-bold text-red-600"}>
                 {transaction.currency === "CDF" || transaction.currency === "USD"
                   ? (transaction.amount >= 0 ? "+" : "-") + formatCurrencyMoney(Math.abs(transaction.amount), transaction.currency)
-                  : currencyPending ? <span data-testid="value-skeleton" aria-hidden="true" className="inline-block h-5 w-20 animate-pulse rounded bg-slate-200 align-middle" /> : "Devise historique inconnue"}
+                  : currencyPending ? <span data-testid="value-skeleton" aria-hidden="true" className="inline-block h-5 w-20 animate-pulse rounded bg-slate-200 align-middle" /> : "Monnaie inconnue"}
               </span>
             </div>
           ))}
