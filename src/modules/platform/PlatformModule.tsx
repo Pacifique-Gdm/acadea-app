@@ -1,3 +1,5 @@
+import { HeaderRotation } from "../../components/layout/HeaderRotation";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
@@ -1215,7 +1217,7 @@ export function PlatformModule({
   }
 
   const platformTabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Écoles", icon: Building2 },
     { id: "coordinations" as const, label: "Coordinations", icon: UsersRound },
     { id: "messages" as const, label: "Messages", icon: MessageSquare },
@@ -1343,10 +1345,11 @@ export function PlatformModule({
             <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white font-bold text-ink">
               {platformLogoUrl ? <img src={platformLogoUrl} alt="" className="h-full w-full object-contain p-1" /> : "A"}
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-lg font-bold text-ink">Plateforme Acadéa</p>
-              <p className="break-words text-xs text-slate-500">{roleLabels[user.role]} | dashboard SaaS anonymisé</p>
-            </div>
+            {/* Lot Accueil (5/12/2026) : informations en alternance, comme les écoles (Super admin : « Acadéa »). */}
+            <HeaderRotation items={[
+              { primary: user.name ? `Bonjour, ${user.name}` : "", secondary: roleLabels[user.role] },
+              { primary: "Plateforme Acadéa", secondary: "dashboard SaaS anonymisé" },
+            ]} />
             {/* Lot 25 : actualisation et cloche, comme chez l'Administrateur. */}
             <button type="button" onClickCapture={() => setHeaderRefreshToken((value) => value + 1)} onClick={() => onRefresh?.()} className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser"><RefreshCw className="h-4 w-4" /></button>
             <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
@@ -1519,6 +1522,7 @@ export function PlatformModule({
                 )}
               </div>
 
+              <AppearanceSettings />
               <div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">
                 <LogoutButton onClick={onLogout} />
               </div>

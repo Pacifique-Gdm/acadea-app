@@ -79,7 +79,7 @@ test.describe("Phase 2 — archivage Personnels", () => {
       await teacherCard.getByRole("button", { name: "Fermer la fiche pédagogique" }).click();
 
       await login(teacherPage, teacherEmail!, teacherPassword, /\/teacher/);
-      await expect(teacherPage.getByRole("heading", { name: "Dashboard Enseignant" })).toBeVisible();
+      await expect(teacherPage.getByRole("heading", { name: "Accueil" })).toBeVisible();
 
       await openPersonnel(adminPage);
       const personnelDialog = adminPage.getByRole("dialog", { name: "Personnels" });
@@ -127,7 +127,7 @@ test.describe("Phase 2 — archivage Personnels", () => {
 
       await expect(directorPage.getByRole("button", { name: teacherName, exact: true })).toBeVisible({ timeout: 30_000 });
       await login(teacherPage, teacherEmail!, teacherPassword, /\/teacher/);
-      await expect(teacherPage.getByRole("heading", { name: "Dashboard Enseignant" })).toBeVisible();
+      await expect(teacherPage.getByRole("heading", { name: "Accueil" })).toBeVisible();
     } finally {
       if (archived) {
         await openPersonnel(adminPage).catch(() => undefined);

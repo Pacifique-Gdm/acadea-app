@@ -2,6 +2,7 @@ import type { AppData, AppUser, AuditLog, DisciplineSanction, Expense, FeeType, 
 import { isSessionAuditAction } from "./audit";
 import { formatSchoolRecipientLabel } from "./messages";
 import { money } from "./pdf";
+import { resolveSchoolYearCurrency } from "./currency";
 import { buildSchoolYearDataIndexes } from "./dataIndexes";
 import { formatStudentClassName } from "./studentClasses";
 import { expenseCategoryLabel } from "./expenseCategory";
@@ -87,6 +88,10 @@ function auditAction(log: AuditLog) {
 
 export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData: ActivityHistoryYearData, role: "admin" | "cashier" | "parent" | "secretary" | "teacher" | "study_director") {
   const usersById = new Map(data.users.map((item) => [item.id, item]));
+  // Lot Accueil (5/12/2026) : montants dans la monnaie de l'école (celle de l'opération si elle est connue).
+  const historySchool = data.schools.find((school) => school.id === user.schoolId);
+  const historyYear = data.schoolYears.find((year) => year.id === (user.activeSchoolYearId || historySchool?.activeSchoolYearId));
+  const historyCurrency = resolveSchoolYearCurrency(historyYear, historySchool ?? {});
   const parentsById = new Map(yearData.parents.map((item) => [item.id, item]));
   const indexes = buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments);
   const auditActionsRepresentedByBusinessData = new Set(["Création paiement", "Création dépense", "Création sanction disciplinaire"]);
@@ -147,7 +152,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           title: "Campagne d'avertissement paiement",
           actorName: log.actorName,
           details:
-            `Frais : ${warningDetails.feeName ?? "-"} · Montant requis : $${Number(warningDetails.requiredAmount ?? 0).toFixed(2)} · Date limite : ${warningDetails.deadline ?? "-"} · Élèves concernés : ${warningDetails.affectedStudents ?? 0} · Parents notifiés : ${warningDetails.notifiedParents ?? 0} · Avertissements envoyés : ${warningDetails.sentMessages ?? 0} · Statut : ${warningDetails.status ?? "Succès"}`,
+            `Frais : ${warningDetails.feeName ?? "-"} · Montant requis : ${money(Number(warningDetails.requiredAmount ?? 0), historyCurrency)} · Date limite : ${warningDetails.deadline ?? "-"} · Élèves concernés : ${warningDetails.affectedStudents ?? 0} · Parents notifiés : ${warningDetails.notifiedParents ?? 0} · Avertissements envoyés : ${warningDetails.sentMessages ?? 0} · Statut : ${warningDetails.status ?? "Succès"}`,
           createdAt: normalizeActivityTimestamp(log.createdAt),
         };
       }
@@ -188,7 +193,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
             title: "Paiement",
             actorName: payment.cashierName || "Caissier",
             details:
-              `Élève : ${studentName} · Classe : ${student ? formatStudentClassName(student) : "-"} · Frais : ${fee?.name ?? "Frais"} · Montant : ${money(payment.amount)} · Date : ${payment.paidAt} · Heure : ${formatActivityTime(payment.createdAt)} · Enregistré par : ${payment.cashierName || "-"} · Référence : ${payment.receiptNumber ?? payment.id}`,
+              `Élève : ${studentName} · Classe : ${student ? formatStudentClassName(student) : "-"} · Frais : ${fee?.name ?? "Frais"} · Montant : ${money(payment.amount, payment.currency ?? historyCurrency)} · Date : ${payment.paidAt} · Heure : ${formatActivityTime(payment.createdAt)} · Enregistré par : ${payment.cashierName || "-"} · Référence : ${payment.receiptNumber ?? payment.id}`,
             createdAt: normalizeActivityTimestamp(payment.createdAt ?? payment.paidAt),
           };
         })
@@ -203,7 +208,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           title: "Dépense",
           actorName: expense.cashierName || "Caissier",
           details:
-            `Motif : ${expenseCategoryLabel(expense.category, expense.categoryDetail)} · Description : ${expense.description || "-"} · Montant : ${money(expense.amount)} · Date : ${expense.spentAt} · Heure : ${formatActivityTime(expense.createdAt)} · Enregistrée par : ${expense.cashierName || "-"} · Référence : ${expense.reference ?? expense.id}`,
+            `Motif : ${expenseCategoryLabel(expense.category, expense.categoryDetail)} · Description : ${expense.description || "-"} · Montant : ${money(expense.amount, expense.currency ?? historyCurrency)} · Date : ${expense.spentAt} · Heure : ${formatActivityTime(expense.createdAt)} · Enregistrée par : ${expense.cashierName || "-"} · Référence : ${expense.reference ?? expense.id}`,
           createdAt: normalizeActivityTimestamp(expense.createdAt ?? expense.spentAt),
         }))
       : [];

@@ -58,7 +58,7 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(sections).not.toContain("Dettes historiques");
     expect(sections).not.toContain("Arriérés des années antérieures");
     expect(sections).toContain("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année");
-    expect(sections).toContain("$12,00");
+    expect(sections).toContain("12,00 $");
     expect(sections).toContain("Minerval");
     expect(sections).toContain("Entrées et sorties");
     expect(sections).toContain("Répartition des montants");

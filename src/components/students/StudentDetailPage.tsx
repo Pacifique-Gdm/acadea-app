@@ -282,10 +282,10 @@ export function StudentDetailPage({
         </FormPanel>
 
         {showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} /> : <FormPanel title="Paiements">
-          <Metric label="Total frais" value={`$${balance.expected}`} />
-          <Metric label="Total payé" value={`$${balance.paid}`} />
-          <Metric label="Solde" value={`$${balance.remaining}`} />
-          {balance.overpaid > 0 && <Metric label="Trop-perçu" value={`$${balance.overpaid}`} />}
+          <Metric label="Total frais" value={formatCurrencyMoney(balance.expected, resolveSchoolYearCurrency(year, school))} />
+          <Metric label="Total payé" value={formatCurrencyMoney(balance.paid, resolveSchoolYearCurrency(year, school))} />
+          <Metric label="Solde" value={formatCurrencyMoney(balance.remaining, resolveSchoolYearCurrency(year, school))} />
+          {balance.overpaid > 0 && <Metric label="Trop-perçu" value={formatCurrencyMoney(balance.overpaid, resolveSchoolYearCurrency(year, school))} />}
           <div className="h-3 overflow-hidden rounded bg-slate-100">
             <div className="h-full rounded bg-mint" style={{ width: `${progress}%` }} />
           </div>

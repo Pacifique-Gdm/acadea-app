@@ -1,3 +1,4 @@
+import { HeaderRotation } from "../../components/layout/HeaderRotation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { syncAppBadge } from "../../utils/appBadge";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
@@ -260,7 +261,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
 
   if (!["coordination_admin", "sub_coordination_admin"].includes(user.role) || !user.coordinationId || (user.role === "sub_coordination_admin" && !user.subCoordinationId)) return <AccessDenied onLogout={onLogout} />;
   const tabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Élèves", icon: GraduationCap },
     { id: "control" as const, label: "Contrôle", icon: Banknote },
     { id: "messages" as const, label: "Message", icon: MessageSquare },
@@ -272,21 +273,17 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     : coordination?.name ?? "Coordination";
 
   return <main className="h-screen min-w-0 max-w-full overflow-x-hidden overflow-y-auto bg-[#F5F7FB] pb-24 text-ink">
-    <header data-testid="coordination-institution-band" className="sticky top-0 z-20 w-full border-b border-slate-200 bg-white py-4 shadow-sm" style={headerAd ? { paddingTop: 6, paddingBottom: 8 } : undefined}>
+    <header data-testid="coordination-institution-band" className="sticky top-0 z-20 w-full border-b border-slate-200 bg-white py-2 shadow-sm" style={headerAd ? { paddingTop: 6, paddingBottom: 8 } : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4">
-        <div className={`flex min-w-0 flex-1 gap-3 ${headerAd ? "items-center" : "items-start"}`}>
-          <div data-testid="coordination-institution-logo" className={`flex ${headerAd ? "h-6 w-6" : "h-12 w-12"} shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100`}>{coordination?.logoUrl ? <img src={coordination.logoUrl} alt={`Logo ${coordination.name}`} className="h-full w-full object-contain"/> : <Building2 className="h-6 w-6 text-blue-700"/>}</div>
-          <div className="min-w-0 flex-1">
-            <h1 className="break-words text-base font-bold leading-tight sm:text-lg">{institutionName}</h1>
-            {!headerAd && <>{isSubCoordinator && coordination?.name && <p className="break-words text-xs font-semibold text-slate-600">Coordination : {coordination.name}</p>}
-            {coordination?.code && <p className="break-words text-xs text-slate-600">Code Coordination : {coordination.code}</p>}
-            {(coordination?.address || coordination?.phone || coordination?.email) && <p className="flex flex-wrap gap-x-3 text-xs text-slate-600">
-              {coordination.address && <span className="min-w-0 break-words">Coordination : {coordination.address}</span>}
-              {coordination.phone && <span className="min-w-0 break-all">{coordination.phone}</span>}
-              {coordination.email && <span className="min-w-0 break-all">{coordination.email}</span>}
-            </p>}
-            <p className="break-words text-xs font-medium text-slate-700">{user.name} · {isSubCoordinator ? "Sous-coordinateur" : "Coordinateur principal"}</p></>}
-          </div>
+        {/* Lot Accueil (5/12/2026) : ligne compacte comme les écoles ; informations en alternance (HeaderRotation). */}
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div data-testid="coordination-institution-logo" className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100`}>{coordination?.logoUrl ? <img src={coordination.logoUrl} alt={`Logo ${coordination.name}`} className="h-full w-full object-contain"/> : <Building2 className="h-6 w-6 text-blue-700"/>}</div>
+          <h1 className="sr-only">{institutionName}</h1>
+          <HeaderRotation primaryClassName="text-sm sm:text-base" items={[
+            { primary: `Bonjour, ${user.name}`, secondary: isSubCoordinator ? "Sous-coordinateur" : "Coordinateur principal" },
+            { primary: institutionName, secondary: [isSubCoordinator && coordination?.name ? `Coordination : ${coordination.name}` : "", coordination?.code ? `Code Coordination : ${coordination.code}` : ""].filter(Boolean).join(" · ") },
+            { primary: coordination?.address, secondary: [coordination?.phone, coordination?.email].filter(Boolean).join(" · ") },
+          ]} />
         </div>
         <div data-testid="coordination-institution-actions" className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => void refreshCoordination()} disabled={refreshing} className="inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Actualiser" title="Actualiser"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/></button>

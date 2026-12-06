@@ -66,7 +66,7 @@ describe("alignement du Dashboard Coordination", () => {
 
   it("place le titre et sa description avant la barre responsive complète", () => {
     const heading = dashboard.indexOf('data-testid="coordination-dashboard-heading"');
-    const title = dashboard.indexOf(">Dashboard</h1>", heading);
+    const title = dashboard.indexOf(">Accueil</h1>", heading);
     const description = dashboard.indexOf("Statistiques limitées aux années actives alignées", title);
     const actions = dashboard.indexOf('data-testid="coordination-dashboard-actions"');
     expect(heading).toBeGreaterThan(-1);

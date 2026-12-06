@@ -3,7 +3,7 @@ import { BarChart3, BookOpen, CalendarDays, ClipboardList, GraduationCap, Layout
 
 export type PedagogicalAdvisorTab = "dashboard" | "teachers" | "visits" | "schedules" | "menu";
 export const pedagogicalAdvisorTabs = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "dashboard", label: "Accueil", icon: LayoutDashboard },
   { id: "teachers", label: "Enseignants", icon: BookOpen },
   { id: "visits", label: "Visites", icon: ClipboardList },
   { id: "schedules", label: "Horaires", icon: CalendarDays },
@@ -12,7 +12,7 @@ export const pedagogicalAdvisorTabs = [
 
 export type OrientationAdvisorTab = "dashboard" | "students" | "notes" | "results" | "menu";
 export const orientationAdvisorTabs = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "dashboard", label: "Accueil", icon: LayoutDashboard },
   { id: "students", label: "Élèves", icon: GraduationCap },
   { id: "notes", label: "Suivi", icon: NotebookPen },
   { id: "results", label: "Résultats", icon: BarChart3 },
