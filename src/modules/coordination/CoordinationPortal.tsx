@@ -47,6 +47,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   const [subCoordination, setSubCoordination] = useState<SubCoordination | null>(null);
   const [relations, setRelations] = useState<Array<CoordinationSchool | SubCoordinationSchool>>([]);
   const [schools, setSchools] = useState<School[]>([]);
+  // Lot « attente » (6/12/2026) : liste des écoles pas encore reçue = Accueil en attente, jamais un faux « 0 ».
+  const [schoolsReady, setSchoolsReady] = useState(false);
   const [selectedSchoolId, setSelectedSchoolId] = useState("");
   const [supervisionModel, setSupervisionModel] = useState<CoordinationDashboardReadModel>(emptySupervisionModel);
   const [supervisionLoading, setSupervisionLoading] = useState(false);
@@ -101,12 +103,14 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       const chunks = coordinationSchoolBatches(schoolIds, user.role === "sub_coordination_admin");
       const loaded = new Map<number, School[]>();
       setSchools([]);
+      setSchoolsReady(chunks.length === 0);
       chunks.forEach((ids, index) => {
         stopSchoolListeners.push(onSnapshot(query(collection(database, "schools"), where(documentId(), "in", ids)), (schoolsSnapshot) => {
           if (revision !== relationRevision) return;
           loaded.set(index, schoolsSnapshot.docs.map((item) => ({ id: item.id, ...item.data() } as School)));
           if (loaded.size === chunks.length) {
             setSchools(chunks.flatMap((_, batchIndex) => loaded.get(batchIndex) ?? []));
+            setSchoolsReady(true);
             setError((current) => current === "Impossible de charger les écoles rattachées." ? "" : current);
           }
         }, () => { if (revision === relationRevision) { loaded.delete(index); setSchools([]); setError("Impossible de charger les écoles rattachées."); } }));
@@ -297,7 +301,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     <section data-testid="coordination-content" className="grid gap-4 px-4 py-5">
       {tab !== "dashboard" && tab !== "control" && tab !== "students" && <div className="rounded border border-blue-100 bg-blue-50 p-4 text-sm"><b>École</b><select className="input mt-2 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => setSelectedSchoolId(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({activeSchools.length})</option>{activeSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
-      {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} /></KeptTab>}
+      {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={!schoolsReady || supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} /></KeptTab>}
       {coordination && <KeptTab id="students" active={tab} visited={visitedTabs}>
         <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} manualRefreshToken={studentsManualToken} refreshToken={studentsToken} active={tab === "students"}/>
       </KeptTab>}
