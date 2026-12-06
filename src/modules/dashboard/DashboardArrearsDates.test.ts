@@ -24,7 +24,7 @@ describe("Dashboard — encaissements historiques à l'ouverture", () => {
     const html = renderToStaticMarkup(createElement(Dashboard, {
       school, year, data: { ...model, payments: [historicalPayment], parents: [], users: [] },
     }));
-    expect(html).toContain("Les chiffres ne peuvent pas s'afficher");
+    expect(html).toContain("pas la bonne monnaie");
     expect(html).toContain("disabled=\"\"");
     expect(html).not.toContain("+$500,00");
     expect(html).toContain(currency === "CDF" ? "500,00 FC" : "Monnaie inconnue");

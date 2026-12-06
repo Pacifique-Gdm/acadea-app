@@ -65,7 +65,7 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
   it("admin/caissier : un vrai problème de devise reste signalé", async () => {
     await resolvePendingExpenseCurrencies([payrollExpense], "user-a", async (rows) => rows);
     const html = renderAdmin([payrollExpense]);
-    expect(html).toContain("Les chiffres ne peuvent pas s'afficher");
+    expect(html).toContain("pas la bonne monnaie");
     expectNoSkeleton(html);
   });
 
