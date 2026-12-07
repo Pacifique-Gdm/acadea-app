@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.1] — 2026-12-07 — Correction
+- Super admin sans finances : il ne lit plus les paiements, dépenses, autres entrées, types de frais, fiches des élèves ni l'historique direct des écoles ; il ne voit que ses propres notifications, messages et conversations ; l'historique du tiroir d'école n'a plus aucune ligne d'argent
+- Historique : une ligne sans action ne bloque plus la page (elle s'affiche « Activité enregistrée »)
+
 ## [1.58.0] — 2026-12-07 — Fonctionnalité
 - Accueil en relief léger (école et Coordination), dates des transactions en français, écran de chargement aux couleurs du logo, petite icône de notification « A » sans accent
 - Mode sombre : écran de connexion lisible (texte tapé foncé sur champ blanc, aussi en remplissage automatique ; bouton « Se connecter » du même bleu en clair et en sombre), textes d'exemple plus lisibles dans tous les champs

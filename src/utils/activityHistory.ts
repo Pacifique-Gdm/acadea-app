@@ -80,7 +80,8 @@ function formatActivityTime(value: unknown) {
   return timestamp > 0 ? new Date(timestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "-";
 }
 
-function auditAction(log: AuditLog) {
+/** Texte affiché pour une ligne d'historique, même si son action manque ou n'est pas un texte. */
+export function auditActionLabel(log: Partial<Pick<AuditLog, "action" | "eventType">>) {
   const action = typeof log.action === "string" ? log.action.trim() : "";
   const legacyAction = typeof log.eventType === "string" ? log.eventType.trim() : "";
   return action || legacyAction || "Activité enregistrée";
@@ -122,7 +123,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
   };
   const auditItems = yearData.auditLogs
     .filter((log) => {
-      const action = auditAction(log);
+      const action = auditActionLabel(log);
       if (isSessionAuditAction(action)) return false;
       if (role === "admin" && auditActionsRepresentedByBusinessData.has(action)) return false;
       if (
@@ -143,7 +144,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
       return log.actorId === user.id;
     })
     .map<ActivityHistoryItem>((log) => {
-      const action = auditAction(log);
+      const action = auditActionLabel(log);
       const warningDetails = parseWarningDetails(log.details);
       if (warningDetails) {
         return {
