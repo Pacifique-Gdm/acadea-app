@@ -46,6 +46,6 @@ describe("petit lot d'affichage", () => {
     expect(dashboardPdfGeneratedAt(new Date(2026, 11, 7, 14, 23, 8))).toBe("07/12/2026 14:23");
     for (const file of ["src/utils/dashboardPdf.ts", "src/modules/coordination/coordinationDashboardPdf.ts"]) expect(read(file)).toContain("generatedAtLabel: dashboardPdfGeneratedAt(new Date()),");
     // Les autres PDF aussi : date sans les secondes, en haut et en bas de page.
-    expect(read("src/utils/pdf.ts").match(/generatedAtLabel \?\? generatedAt\.toLocaleString\("fr-FR"\)/g)).toHaveLength(2);
+    expect(read("src/utils/pdf.ts").match(/generatedAtLabel \?\? formatDateAtHour\(generatedAt\)/g)).toHaveLength(2);
   });
 });
