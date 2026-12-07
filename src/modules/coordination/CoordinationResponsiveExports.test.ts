@@ -53,7 +53,7 @@ describe("responsive et exports Coordination", () => {
 
   it("garde les tableaux dans leur propre zone de défilement et les formulaires mobiles sur une colonne", () => {
     expect(menu).toContain('className="max-w-full overflow-x-auto"');
-    expect(control).toContain('className="max-w-full overflow-x-auto"');
+    expect(control).toContain("<StickyScrollGroup><StickyScrollTable><table");
     expect(menu).toContain('className="grid min-w-0 gap-2 sm:grid-cols-2"');
     expect(subCoordinations).toContain('className="grid grid-cols-1 gap-2 sm:grid-cols-2"');
     expect(subCoordinations).toContain("min-w-0 break-words");

@@ -1221,9 +1221,9 @@ service cloud.firestore {
 
     // Le Super admin ne lit pas l'historique directement : le serveur lui envoie les lignes sans argent (api/_lib/schoolDrawerSummary.js).
     match /auditLogs/{auditLogId} {
-      allow read: if (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
+      allow read: if (resource.data.schoolId is string && coordinatorSchool(resource.data.schoolId))
+        || (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
         || (subCoordinator() && resource.data.subCoordinationId == request.auth.token.subCoordinationId)
-        || (coordinationActor() && resource.data.schoolId is string && coordinatorSchool(resource.data.schoolId))
         || schoolAdmin() && sameTenantResource()
         || secretary() && sameTenantResource() && resource.data.actorId == request.auth.uid
         || activeCashier() && sameTenantResource() && resource.data.actorId == request.auth.uid;

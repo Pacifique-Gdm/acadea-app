@@ -15,8 +15,8 @@ describe("historique Administrateur des sanctions", () => {
       auditLogs: [{ id: "audit-close", schoolId: "school-a", schoolYearId: "year-a", actorId: discipline.id, actorName: discipline.name, action: "Clôture sanction disciplinaire", details: "Élève Test", createdAt: "2026-08-02T09:00:00.000Z" }],
     }, "admin");
     expect(items.map((item) => item.type)).toEqual(["discipline", "discipline"]);
-    expect(items[1]?.details).toContain("Identifiant : sanction-a");
-    expect(items[1]?.details).toContain("École : school-a");
+    expect(items[1]?.details).not.toContain("sanction-a");
+    expect(items[1]?.details).not.toContain("school-a");
   });
 
   it("ne mélange pas les sanctions absentes des données annuelles déjà bornées", () => {
