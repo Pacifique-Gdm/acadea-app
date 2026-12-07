@@ -101,7 +101,7 @@ export async function runAllocationNightlyCheck({ db, now = new Date().toISOStri
       for (const userId of superAdmins) {
         const id = `allocation_check_${hash([schoolId, schoolYearId, currency, now.slice(0, 10), userId])}`;
         batch.set(db.doc(`notifications/${id}`), notification({ id, userId, school, title: "Répartition des frais : écart au contrôle de nuit",
-// Le Super admin ne voit JAMAIS les données financières des écoles : ni montant, ni chiffre. Le détail reste côté serveur (feeAllocationChecks, journaux).
+          // Le Super admin ne voit JAMAIS les données financières des écoles : ni montant, ni chiffre. Le détail reste côté serveur (feeAllocationChecks, journaux).
           body: `Le contrôle de nuit de la répartition des frais demande une vérification pour ${school.name ?? "une école"}.`,
           platform: true, now }));
       }
