@@ -47,10 +47,10 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     const html = renderToStaticMarkup(createElement(AcadeaSplash));
     expect(html).toContain("acadea-splash__ring--outer");
     expect(html).toContain("acadea-splash__ring--inner");
-    expect(html).toContain('<span class="acadea-splash__core">A</span>');
-    expect(html.match(/<span[^>]*style="--i:\d"[^>]*>/g)).toHaveLength(6);
-    expect(html).toContain('<span class="acadea-splash__accent" style="--i:4">É</span>');
-    expect(html).toContain("La gestion scolaire dans ma poche");
+    expect(html).toContain('<span class="acadea-splash__core"><svg viewBox="0 0 96 96">');
+    expect(html.match(/<g style="--i:\d">/g)).toHaveLength(6);
+    expect(html).toContain('<g style="--i:4"><path fill-rule="evenodd" fill="url(#acadea-e)"');
+    expect(html).not.toContain("La gestion scolaire dans ma poche");
     expect(html).toContain('role="status"');
   });
 
@@ -58,13 +58,13 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     const page = read("../../../index.html");
     const root = page.slice(page.indexOf('<div id="root">'), page.indexOf("</body>"));
     expect(root).toContain('class="acadea-splash acadea-splash--full"');
-    expect(root).toContain('<span class="acadea-splash__accent" style="--i:4">É</span>');
-    expect(root).toContain("La gestion scolaire dans ma poche");
+    expect(root).toContain('<g style="--i:4"><path fill-rule="evenodd" fill="url(#acadea-e)"');
+    expect(root).not.toContain("La gestion scolaire dans ma poche");
     expect(page).not.toMatch(/<img|\.gif|lottie/i);
-    expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__name span, \.acadea-splash__slogan \{ animation: none; opacity: 1; transform: none; \}/);
+    expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__word g \{ animation: none; opacity: 1; transform: none; \}/);
     expect(page).toContain("html.dark .acadea-splash {");
     expect(page).toContain("@media (prefers-color-scheme: dark)");
-    expect(page).toContain("--splash-blue: #1e3a8a; --splash-green: #16a34a;");
+    expect(page).toContain("--splash-blue: #034ecb; --splash-gold: #fea709;");
   });
 
   it("où : démarrage et grands chargements d'écran = écran Acadéa ; panneaux = silhouettes", () => {

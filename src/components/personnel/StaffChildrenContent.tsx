@@ -16,10 +16,9 @@ import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import type { School } from "../../types";
 import { formatPercentFr } from "../../utils/percentFr";
+import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 
 export const STAFF_NO_CHILDREN_MESSAGE = "Aucun enfant à votre charge n'est enregistré dans cet établissement.";
-
-const progressBarTone = (percent: number) => percent >= 100 ? "bg-mint" : percent >= 75 ? "bg-lime-400" : percent >= 50 ? "bg-amber-400" : "bg-red-500";
 
 /** Comme pour l'Année scolaire : la réponse est gardée pendant la session. Rouvrir l'onglet ou le tiroir
  * l'affiche tout de suite, sans nouvel appel. Relecture seulement si un vrai changement arrive (nouvelle
@@ -79,10 +78,10 @@ export function StaffChildrenContent({ school }: { school: School }) {
                 <p className="break-words text-xl font-bold text-ink">{student.nom} {student.postnom} {student.prenom}</p>
                 <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)}</p>
               </div>
-              <span className="shrink-0 rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{formatPercentFr(progress)} payé</span>
+              <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`}>{formatPercentFr(progress)} payé</span>
             </div>
             <p className="mt-2 inline-block rounded bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">{staffChildSupportLabel(decision)}</p>
-            <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className={`h-full rounded transition-colors ${progressBarTone(progress)}`} style={{ width: `${progress}%` }} /></div>
+            <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className={`h-full rounded transition-colors ${childProgressBarTone(progress)}`} style={{ width: `${progress}%` }} /></div>
             <div className="mt-4 grid gap-2 sm:grid-cols-3">
               <Metric label="Total frais" value={money(totals.expected)} />
               <Metric label="Total payé" value={money(totals.paid)} />
