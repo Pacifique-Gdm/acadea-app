@@ -94,8 +94,12 @@ export function supportResponsiblePdfLabel(decision: Pick<SupportDecision, "reas
   return fonction ? `${name}, ${fonction}` : name;
 }
 
-/** Un filtre choisi dans l'onglet Bénéficiaires ; une valeur vide = filtre non choisi, rien n'est écrit. */
+/** Un filtre choisi dans l'onglet Bénéficiaires ou Historique ; une valeur vide = filtre non choisi, rien n'est écrit. */
 export type SupportPdfFilter = { label: string; value: string | undefined | null };
+
+const chosenPdfFilters = (filters: SupportPdfFilter[]) =>
+  filters.filter((item) => (item.value ?? "").trim()).map((item) => `${item.label} : ${item.value!.trim()}`);
+const fileSafe = (text: string) => text.replace(/[\\/:*?"<>|]+/g, " ").trim().replace(/\s+/g, "-");
 
 /**
  * 01/12/2026 (décision de Pacifique, 1.52.2) : titre, sous-titre et nom du fichier du PDF « Bénéficiaires ».
@@ -103,13 +107,25 @@ export type SupportPdfFilter = { label: string; value: string | undefined | null
  */
 export function beneficiariesPdfHeading({ schoolName, yearNames, filters }: { schoolName: string; yearNames: string[]; filters: SupportPdfFilter[] }) {
   const years = [...new Set(yearNames.map((name) => name.trim()).filter(Boolean))];
-  const chosen = filters.filter((item) => (item.value ?? "").trim()).map((item) => `${item.label} : ${item.value!.trim()}`);
   const yearText = years.length ? `Année scolaire ${years.join(" / ")}` : "";
-  const fileSafe = (text: string) => text.replace(/[\\/:*?"<>|]+/g, " ").trim().replace(/\s+/g, "-");
   return {
     title: "Liste des cas sociaux et prises en charge",
-    subtitle: [yearText, ...chosen].filter(Boolean).join(" · "),
+    subtitle: [yearText, ...chosenPdfFilters(filters)].filter(Boolean).join(" · "),
     filename: `${["Cas-sociaux", fileSafe(schoolName), ...years.map(fileSafe)].filter(Boolean).join("-")}.pdf`,
+  };
+}
+
+/**
+ * 07/12/2026 : même présentation pour le PDF de l'onglet « Historique ». L'année suit le filtre de cet onglet :
+ * yearName = null quand toutes les années sont affichées ; le PDF le dit et ne nomme alors aucune année.
+ */
+export function historyPdfHeading({ schoolName, yearName, filters }: { schoolName: string; yearName: string | null; filters: SupportPdfFilter[] }) {
+  const year = yearName?.trim() ?? "";
+  const yearText = yearName === null ? "Toutes les années scolaires" : year && `Année scolaire ${year}`;
+  return {
+    title: "Historique des prises en charge",
+    subtitle: [yearText, ...chosenPdfFilters(filters)].filter(Boolean).join(" · "),
+    filename: `${["Historique-prises-en-charge", fileSafe(schoolName), yearName === null ? "toutes-les-années" : fileSafe(year)].filter(Boolean).join("-")}.pdf`,
   };
 }
 
