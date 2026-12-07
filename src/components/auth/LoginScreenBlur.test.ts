@@ -15,7 +15,7 @@ import {
 // Fond flou (maquette « flou léger » validée le 28/11/2026).
 const IMAGE = "data:image/webp;base64,AAAA";
 const BLUR = "data:image/jpeg;base64,BBBB";
-const login = (props: { loginImageUrl?: string; loginImageBlurUrl?: string } = {}) => renderToStaticMarkup(createElement(LoginScreen, {
+const login = (props: { loginImageUrl?: string; loginImageBlurUrl?: string; platformLogoUrl?: string } = {}) => renderToStaticMarkup(createElement(LoginScreen, {
   onLogin: async () => undefined,
   platformLogoUrl: "",
   ...props,
@@ -71,7 +71,7 @@ describe("écran de connexion : fond flou tiré de la photo", () => {
     // Écran d'aujourd'hui (sans copie floue) : aucun chevauchement.
     expect(login({ loginImageUrl: IMAGE })).not.toContain("-mt-[62px]");
     // Ordinateur : rien ne change (le chevauchement est réservé au téléphone).
-    expect(html).not.toMatch(/(?<!max-)lg:-mt-/);
+    expect(html.replace(/<div aria-hidden="true" class="mx-auto w-full max-w-\[190px\] lg:max-w-\[250px\] [^"]*"><svg class="acadea-tagline"/, "")).not.toMatch(/(?<!max-)lg:-mt-/); // sauf le slogan, collé sous le dessin officiel
   });
 
   it("plus aucune légende « Photo : … Pexels » (ordinateur et téléphone, avec ou sans fond flou)", () => {
@@ -93,12 +93,17 @@ describe("écran de connexion : fond flou tiré de la photo", () => {
     expect(html.match(/src="\/connexion-enseignante\.jpg"/g)?.length).toBe(1);
   });
 
-  it("logo posé à plat sur le blanc : aucune ombre, fond presque blanc ramené au blanc", () => {
-    const html = login();
+  it("logo posé à plat sur le blanc : aucune ombre, fond presque blanc ramené au blanc ; aucun logo connu : le dessin officiel, sans ombre", () => {
+    const html = login({ platformLogoUrl: "/autre.png" });
     const logo = html.slice(html.indexOf('alt="Logo de l&#x27;application"'));
     const logoClass = logo.slice(logo.indexOf('class="'), logo.indexOf('"', logo.indexOf('class="') + 7));
     expect(logoClass).not.toContain("drop-shadow");
     expect(logoClass).toContain("brightness-[1.02]");
+    const drawingPage = login();
+    const drawing = drawingPage.slice(drawingPage.indexOf('role="img" aria-label="Logo de l&#x27;application"'), drawingPage.indexOf("</span>", drawingPage.indexOf('aria-label="Logo de l&#x27;application"')));
+    expect(drawing).toContain('<svg class="acadea-logo"');
+    expect(drawing).not.toContain("drop-shadow");
+    expect(drawingPage).not.toContain('alt="Logo de l&#x27;application"');
   });
 
   it("image choisie avec sa copie floue : la copie floue enregistrée est utilisée", () => {

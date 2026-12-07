@@ -17,6 +17,10 @@ export const ACADEA_TAGLINE_SVG = '<svg class="acadea-tagline" viewBox="168.5 65
 /** Écran de chargement : même dessin (traits aux proportions du logo d'origine), affiché plus large que le mot. Copie identique dans index.html. */
 export const ACADEA_SPLASH_TAGLINE_SVG = '<svg class="acadea-tagline acadea-splash__tagline" viewBox="177 652 1677 86" aria-hidden="true"><use href="#acadea-slogan"/><path fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"/></svg>';
 
+/** Le slogan de l'écran de chargement et le calque qui anime ses traits or (styles dans index.html), aux mêmes coordonnées :
+ * il les découvre depuis le texte, puis y fait passer un reflet. Le dessin lui-même ne change pas. */
+export const ACADEA_SPLASH_LINE_HTML = `${ACADEA_SPLASH_TAGLINE_SVG}<svg class="acadea-splash__traits" viewBox="177 652 1677 86" aria-hidden="true"><g transform="translate(369 691.5) scale(-1 1)"><svg x="3" y="2.5" width="186" height="4.5"><rect class="acadea-splash__reflet" width="186" height="4.5" fill="url(#acadea-reflet)"/></svg><rect class="acadea-splash__cache" x="-6" y="-8" width="204" height="26"/></g><g transform="translate(1672 691.5)"><svg x="3" y="2.5" width="176" height="4.5"><rect class="acadea-splash__reflet" width="176" height="4.5" fill="url(#acadea-reflet)"/></svg><rect class="acadea-splash__cache" x="-6" y="-8" width="194" height="26"/></g></svg>`;
+
 /** Même dessin, sans animation, pour tous les autres endroits (composant AcadeaLogo). */
 export const ACADEA_LOGO_SVG = ACADEA_WORDMARK_SVG.replace('class="acadea-splash__word"', 'class="acadea-logo"');
 

@@ -6,6 +6,7 @@ import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPay
 import type { AppUser, CashInflow, Coordination, Expense, Payment, School, Student } from "../../types";
 import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { activityTimestamp } from "../../utils/activityHistory";
+import { historyDay } from "../../utils/auditLabels";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { resolveExpenseCashierName, resolvePaymentCashierName } from "../../utils/finance";
 import { MISSING_FINANCIAL_OPERATION_SCHOOL_ERROR, resolveFinancialOperationSchool } from "../../utils/financialOperationSchool";
@@ -29,6 +30,9 @@ import { collectPayrollHistoryForExport, personnelPayrollHistoryPdfSections } fr
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
+import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
+import { StickyScrollGroup, StickyScrollTable } from "../menu/StickyScrollTable";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
@@ -70,7 +74,11 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     setHistory({ students: [], payments: [], expenses: [], cashInflows: [] }); setHistoryLoading(true); setDocumentErrorLoad("");
     loadCoordinationControlHistory(historyScope ? historyScope.split("|") : [], user.role === "sub_coordination_admin", historyKind)
       .then((value) => { if (!cancelled) setHistory(value); })
-      .catch(() => { if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle."); })
+      .catch((cause) => {
+        // Cause d'origine gardée pour le diagnostic (droits, limite des règles, réseau…).
+        console.error("Historique du contrôle : chargement impossible.", cause);
+        if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle.");
+      })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
   }, [historyKind, historyOpen, historyScope, refreshToken, user.role, documentErrorLoadRetry.token]);
@@ -120,12 +128,12 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     if (!contextSchool || historyLoading || historyKind === "payroll") return;
     const title = historyKind === "payments" ? "Paiements" : historyKind === "expenses" ? "Dépenses" : "Autres entrées";
     const reportRows = historyKind === "payments" ? historyPayments.map((payment) => {
-      const student = studentsById.get(payment.studentId);
-      return { school: schoolName(payment.schoolId), date: payment.paidAt.slice(0, 10), label: `${student ? `${student.nom} ${student.prenom}` : payment.studentId} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
-    }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: expense.spentAt.slice(0, 10), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
-      : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: inflow.entryDate.slice(0, 10), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
+      const student = findHistoryPaymentStudent(payment, studentsById);
+      return { school: schoolName(payment.schoolId), date: historyDay(payment.paidAt), label: `${controlHistoryStudentLabel(payment, student)} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
+    }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: historyDay(expense.spentAt), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
+      : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: historyDay(inflow.entryDate), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
-      await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyStart || "Début"} au ${historyEnd || "Fin"}`, sections: [pdfSection(title, pdfTable([
+      await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
         { header: "École", render: (row) => escapePdfHtml(row.school) }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => escapePdfHtml(row.label) }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
       ], reportRows, "Aucune opération pour ces filtres."))] });
     } catch { setDocumentError("Impossible d’exporter l’historique."); }
@@ -137,7 +145,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     const payments = await collectPayrollHistoryForExport(historySchoolId, historyStart, historyEnd);
     await renderAcadPdfPreview({ filename: "historique-salaire-prime.pdf", title: "HISTORIQUE SALAIRE/PRIME",
       school: coordinationPdfInstitution(coordination, contextSchool),
-      subtitle: "École : " + (historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles") + " | Période : " + (historyStart || "Début") + " au " + (historyEnd || "Fin"),
+      subtitle: "École : " + (historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles") + " | Période : " + (historyDay(historyStart) || "Début") + " au " + (historyDay(historyEnd) || "Fin"),
       sections: personnelPayrollHistoryPdfSections(payments, schools) });
   }
 
@@ -183,8 +191,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   async function downloadPaymentReceipt(payment: Payment) {
     const school = operationSchool(payment);
     if (!school) return;
-    const student = studentsById.get(payment.studentId);
-    const feeType = feeTypesById.get(payment.feeTypeId);
+    const student = findHistoryPaymentStudent(payment, studentsById);
+    const feeType = feeTypesById.get(payment.feeTypeId) ?? (payment.feeName ? { name: payment.feeName } : undefined);
     if (!student || !feeType) {
       setDocumentError("Impossible de générer le document : les données liées à ce paiement sont introuvables.");
       return;
@@ -227,6 +235,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     </div>
     <nav aria-label="Pagination du contrôle" className="flex flex-wrap items-center justify-between gap-2"><span>Page {formatCount(page.pageIndex + 1)} · {formatCount(rows.length)} élèves · 50 maximum par page</span><div className="flex gap-2"><button type="button" className="secondary-button" disabled={loading || page.pageIndex === 0} onClick={page.previous}>Précédente</button><button type="button" className="secondary-button" disabled={loading || !page.hasNext} onClick={page.next}>Suivante</button></div></nav>
     {historyKind && <AdminDrawer width="wide" title="Historique du contrôle" closeLabel="Fermer l’historique" toolbar={<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"><button type="button" className={historyKind === "payments" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("payments")}>Paiements</button><button type="button" className={historyKind === "expenses" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("expenses")}>Dépenses</button><button type="button" className={historyKind === "cashInflows" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("cashInflows")}>Autres entrées</button><button type="button" className={historyKind === "payroll" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("payroll")}>Salaire/Prime</button></div>} onClose={() => { setHistoryKind(null); setDocumentError(""); }}>
+      <DrawerVerticalScrollBar />
       <div className="mb-3 grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
         <label className="col-span-2 grid min-w-0 gap-1 text-sm sm:col-span-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
         <label className="col-span-2 grid min-w-0 gap-1 text-sm sm:col-span-1">Date début<input type="date" aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)}/></label>
@@ -235,10 +244,12 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       </div>
       {historyLoading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
       <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} /><ErrorNotice error={documentError} />
-      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = studentsById.get(payment.studentId); return [student ? `${student.nom} ${student.prenom}` : payment.studentId, schoolName(payment.schoolId), historyMoney(payment), payment.paidAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? payment.id}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), inflow.entryDate, cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), expense.spentAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? expense.id}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
+      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = findHistoryPaymentStudent(payment, studentsById); return [controlHistoryStudentLabel(payment, student), schoolName(payment.schoolId), historyMoney(payment), historyDay(payment.paidAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), historyDay(inflow.entryDate), cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), historyDay(expense.spentAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? `du ${historyDay(expense.spentAt)}`}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
   </section>;
 }
 
+/** Tableau des historiques du Contrôle : il défile de côté avec la barre toujours visible de la « Répartition des frais »,
+ * collée en bas du drawer (ordinateur et téléphone). Rendu sans boîte autour, pour que la barre suive tout le drawer. */
 function ReadOnlyTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
-  return <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b">{headers.map((header) => <th key={header} className="p-2">{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-b">{row.map((cell, cellIndex) => <td key={cellIndex} className="break-words p-2">{cell}</td>)}</tr>)}</tbody></table>{rows.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune donnée.</p>}</div>;
+  return <StickyScrollGroup><StickyScrollTable><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b">{headers.map((header) => <th key={header} className="p-2">{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-b">{row.map((cell, cellIndex) => <td key={cellIndex} className="break-words p-2">{cell}</td>)}</tr>)}</tbody></table></StickyScrollTable>{rows.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune donnée.</p>}</StickyScrollGroup>;
 }
