@@ -39,8 +39,8 @@ export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true, slog
           ? "max-h-16"
           : "max-h-24 sm:max-h-28";
 
-  // Déjà lu par les lecteurs d'écran dans le titre de la page. Aucun logo réglé : cadre de 240 px (containerClass), le slogan aussi.
-  const sloganLine = slogan && (official || !logoUrl) && <div aria-hidden="true" className={`mx-auto w-full max-w-[190px] ${official ? "lg:max-w-[250px] -mt-2 max-lg:[@media(max-height:600px)]:mt-0 max-lg:[@media(max-height:600px)]:max-w-[150px] lg:-mt-3" : "lg:max-w-[240px]"}`} dangerouslySetInnerHTML={{ __html: ACADEA_TAGLINE_SVG }} />;
+  // Déjà lu par les lecteurs d'écran dans le titre de la page.
+  const sloganLine = slogan && (official || !logoUrl) && <div aria-hidden="true" className={`mx-auto w-full max-w-[190px] lg:max-w-[250px] ${official ? "-mt-2 max-lg:[@media(max-height:600px)]:mt-0 max-lg:[@media(max-height:600px)]:max-w-[150px] lg:-mt-3" : ""}`} dangerouslySetInnerHTML={{ __html: ACADEA_TAGLINE_SVG }} />;
 
   if (official) {
     return <><AcadeaLogo logoUrl={logoUrl} label="Logo de l'application" className={`mx-auto w-full ${compact ? "mb-4 max-w-[170px] py-1" : "max-w-[190px] py-2 max-lg:[@media(max-height:600px)]:max-w-[150px] max-lg:[@media(max-height:600px)]:py-0 lg:max-w-[250px] lg:py-3"}`}>{null}</AcadeaLogo>{sloganLine}</>;
