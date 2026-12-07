@@ -375,7 +375,9 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   "dashboard.classDisplayRows");
   const totalGirls = usePersistentMemo(() => classDisplayRows.reduce((sum, row) => sum + row.girls, 0), [classDisplayRows], "dashboard.totalGirls");
   const totalBoys = usePersistentMemo(() => classDisplayRows.reduce((sum, row) => sum + row.boys, 0), [classDisplayRows], "dashboard.totalBoys");
-  const totalStudents = totalGirls + totalBoys;
+  // 07/12/2026 (décision de Pacifique) : « Totaux = tous les élèves actifs, même sans sexe renseigné » ;
+  // somme de la colonne Total des classes, jamais filles + garçons.
+  const totalStudents = usePersistentMemo(() => classDisplayRows.reduce((sum, row) => sum + row.total, 0), [classDisplayRows], "dashboard.totalStudents");
   const studentsById = yearIndexes.studentsById;
   const feeTypesById = yearIndexes.feeTypesById;
   const transactionPayments = usePersistentMemo(

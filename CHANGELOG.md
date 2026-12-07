@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.7] — 2026-12-07 — Correction
+- Élèves par classe : la ligne « Totaux » compte tous les élèves actifs, même sans sexe renseigné (écran et PDF). Coordination : « Toutes les écoles » se lit en entier sur téléphone dans Élèves et Contrôle. Cas sociaux : le PDF de l'Historique indique l'année choisie ou toutes les années, seulement les filtres choisis, et porte un nom de fichier clair.
+
 ## [1.56.6] — 2026-12-07 — Correction
 - Répartition des frais : l'alerte de nuit au Super admin ne contient plus aucun montant ; contrôle de nuit des résumés : chaque écart noté (école, chiffre, montant) dans les journaux du serveur seulement
 
