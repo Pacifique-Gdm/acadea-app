@@ -42,6 +42,8 @@ type AcadPdfOptions = {
   orientation?: "portrait" | "landscape";
   throwOnError?: boolean;
   paginateConsolidatedGrades?: boolean;
+  /** Texte dessiné à sa vraie hauteur (PDF de l'Accueil : chiffre au centre des sphères). Voir withExactPdfTextBaseline. */
+  exactTextBaseline?: boolean;
 };
 
 function formatStudentClassName(student: Pick<Student, "className" | "option">) {
@@ -164,7 +166,7 @@ export function pdfSection(title: string, bodyHtml: string, options: { pageBreak
   `;
 }
 
-export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false }: AcadPdfOptions) {
+export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false, exactTextBaseline = false }: AcadPdfOptions) {
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
@@ -203,8 +205,10 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   const contentReadyAt = performance.now();
 
   try {
-    if (singlePageFit) await renderPdfCanvasSinglePage(doc, element, layout);
-    else await renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
+    const render = () => singlePageFit
+      ? renderPdfCanvasSinglePage(doc, element, layout)
+      : renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
+    await (exactTextBaseline ? withExactPdfTextBaseline(render) : render());
     if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"), showGeneratedAt);
     const blob = doc.output("blob") as Blob;
     const blobReadyAt = performance.now();
@@ -263,6 +267,22 @@ async function renderPdfCanvasSinglePage(doc: PdfDoc, element: HTMLElement, layo
   const renderedWidth = naturalHeight > maximumHeight ? source.width / source.height * maximumHeight : layout.contentWidth;
   const x = layout.margins.left + (layout.contentWidth - renderedWidth) / 2;
   doc.addImage(source.toDataURL("image/png"), "PNG", x, layout.margins.top, renderedWidth, renderedHeight, undefined, "FAST");
+}
+
+/**
+ * html2canvas place le texte grâce à une image invisible de 1 px posée sur la ligne d'un mot témoin.
+ * Le style général de l'application affiche les images en bloc : l'image passait à la ligne suivante,
+ * et tout le texte du PDF était dessiné trop bas. Le temps du dessin, cette seule image reste sur la ligne.
+ */
+export async function withExactPdfTextBaseline<T>(render: () => Promise<T>) {
+  const style = document.createElement("style");
+  style.textContent = 'body > div > img[width="1"][height="1"] { display: inline !important; }';
+  document.head.appendChild(style);
+  try {
+    return await render();
+  } finally {
+    style.remove();
+  }
 }
 
 async function waitForPdfFonts(element: HTMLElement) {
@@ -355,10 +375,13 @@ function collectPdfProtectedRanges(element: HTMLElement, renderScale: number, pa
     ".personnel-line",
     ".personnel-signatures",
   ].join(",");
-  return Array.from(element.querySelectorAll<HTMLElement>(selectors)).flatMap((node) => {
-    const rect = node.getBoundingClientRect();
-    const start = Math.max(0, Math.floor((rect.top - rootTop) * renderScale));
-    const end = Math.max(start, Math.ceil((rect.bottom - rootTop) * renderScale));
+  const blocks = Array.from(element.querySelectorAll<HTMLElement>(selectors), (node) => [node, node] as const);
+  // Accueil : un titre ne reste jamais seul en bas de page, sans la première ligne de son tableau.
+  const titles = Array.from(element.querySelectorAll<HTMLTableElement>(".dashboard-pdf > h2 + table"))
+    .flatMap((table) => table.tBodies[0]?.rows[0] ? [[table.previousElementSibling as HTMLElement, table.tBodies[0].rows[0]] as const] : []);
+  return [...blocks, ...titles].flatMap(([first, last]) => {
+    const start = Math.max(0, Math.floor((first.getBoundingClientRect().top - rootTop) * renderScale));
+    const end = Math.max(start, Math.ceil((last.getBoundingClientRect().bottom - rootTop) * renderScale));
     return end - start > 2 && end - start < pageHeightPx ? [{ start, end }] : [];
   }).sort((a, b) => a.start - b.start);
 }
@@ -501,11 +524,14 @@ export function paginateStandardPdfTables(element: HTMLElement, pageHeightPx: nu
   for (const table of Array.from(element.querySelectorAll<HTMLTableElement>("table"))) {
     if (table.closest(".consolidated-grade-class") || !table.tHead) continue;
     const rows = Array.from(table.tBodies[0]?.rows ?? []);
+    // Accueil : titre en bas d'une page et première ligne sur la suivante → le titre suit son tableau.
+    const title = table.matches(".dashboard-pdf > h2 + table") ? table.previousElementSibling : null;
     let currentTable = table;
     for (let index = 0; index < rows.length; index++) {
       const row = rows[index];
       const pageEnd = (Math.floor((y(row) + 0.5) / pageHeightPx) + 1) * pageHeightPx;
-      if (bottom(row) <= pageEnd + 0.5) continue;
+      const titleLeftBehind = index === 0 && title !== null && y(title) + 0.5 < pageEnd - pageHeightPx;
+      if (bottom(row) <= pageEnd + 0.5 && !titleLeftBehind) continue;
       if (bottom(row) - y(row) >= pageHeightPx) throw new Error("Une ligne de tableau est trop haute pour une page PDF.");
       if (index === 0 && currentTable === table) {
         const section = table.closest(".pdf-section");

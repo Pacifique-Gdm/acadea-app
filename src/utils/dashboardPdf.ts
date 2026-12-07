@@ -254,6 +254,7 @@ export async function exportDashboardReportPdf({
     filename: accueilPdfFilename(school.name), title: "Accueil – Résumé de l'école", school, year,
     subtitle: filters.join(" | "),
     throwOnError: true,
+    exactTextBaseline: true,
     sections: [
       dashboardPdfStyles,
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([

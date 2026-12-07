@@ -79,6 +79,7 @@ export async function exportCoordinationDashboardPdf({
     school: coordinationPdfInstitution(coordination, contextSchool),
     subtitle: filters.join(" | "),
     throwOnError: true,
+    exactTextBaseline: true,
     sections: [
       dashboardPdfStyles,
       ...(excludedHtml ? [dashboardPdfBlock("", excludedHtml)] : []),
