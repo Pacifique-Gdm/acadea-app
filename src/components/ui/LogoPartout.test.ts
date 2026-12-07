@@ -76,10 +76,13 @@ describe("slogan sous le logo", () => {
     expect(renderToStaticMarkup(createElement(AcadeaSplash))).toContain(ACADEA_SPLASH_TAGLINE_SVG);
     const widths = (name: string) => [...page.matchAll(new RegExp(`${name} \\{ width: (\\d+)px`, "g"))].map((found) => Number(found[1]));
     expect(widths("acadea-splash__name")).toEqual([230, 460]);
-    expect(widths("acadea-splash__line")).toEqual([360, 640]);
+    expect(widths("acadea-splash__line")).toEqual([480, 780]);
+    // Traits or aux proportions du logo d'origine, comme à la connexion.
+    const strokes = (svg: string) => svg.slice(svg.indexOf("<path"));
+    expect(strokes(ACADEA_SPLASH_TAGLINE_SVG)).toBe(strokes(ACADEA_TAGLINE_SVG));
     // Entier à 320 : la colonne ne s'élargit pas, le slogan se réduit à la largeur de l'écran.
     expect(page).toContain("display: grid; grid-template-columns: minmax(0, 1fr);");
-    expect(page).toContain("max-width: calc(100% + 16px);");
+    expect(page).toContain("max-width: calc(100% + 24px);");
     expect(page.match(/[^\n]*(tagline|splash__line|splash__slogan)[^\n]*\{[^}]*\}/g)!.join()).not.toMatch(/animation|opacity/);
   });
 
