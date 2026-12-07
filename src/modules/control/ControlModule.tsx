@@ -1902,7 +1902,7 @@ export function ControlModule({
             <ErrorNotice error={cashInflowHistory.loadError} onRetry={() => void cashInflowHistory.loadFirstPage()} />
             {cashInflowHistory.items.map((inflow) => <article key={inflow.id} className="rounded border border-slate-200 p-3 text-sm">
               <p className="font-semibold text-ink">Autres entrées de caisse · {cashInflowNatureLabel(inflow)}</p>
-              <p>{formatCurrencyMoney(inflow.amount, inflow.currency)} · {inflow.entryDate} · {inflow.source}</p>
+              <p>{formatCurrencyMoney(inflow.amount, inflow.currency)} · {historyDay(inflow.entryDate)} · {inflow.source}</p>
               <p className="break-words">Description : {inflow.description}</p>
               <p>Mode de paiement : {inflow.paymentMethod}{inflow.reference ? ` · Référence : ${inflow.reference}` : ""}</p>
               <p>Enregistré par : {inflow.cashierName}</p>
