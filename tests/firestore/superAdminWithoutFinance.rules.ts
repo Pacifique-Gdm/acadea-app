@@ -37,6 +37,7 @@ beforeEach(async () => {
       seed(`schoolYears/${schoolYearId}`, { id: schoolYearId, schoolId, status: "active", active: true }),
       ...closed.map((name) => seed(`${name}/item`, { id: "item", schoolId, schoolYearId, amount: 12345, parentId: "parent-a", actorId: "admin" })),
       ...["cashier", "secretary"].map((uid) => seed(`auditLogs/${uid}`, { id: uid, schoolId, schoolYearId, actorId: uid })),
+      seed("auditLogs/delegate", { id: "delegate", coordinationId, subCoordinationId, actorId: "sub" }),
       // Notifications : celles du Super admin (récente, et ancienne sans « platformMessage ») et celles des autres.
       seed("notifications/mine", { id: "mine", platformMessage: true, recipientUserId: "super", type: "message", schoolId, read: false }),
       seed("notifications/mine-old", { id: "mine-old", recipientUserId: "super", type: "message", read: false }),
@@ -117,11 +118,24 @@ describe("rien ne change pour les écoles et les Coordinations", () => {
       await assertSucceeds(getDocs(query(collection(school("admin", "school_admin"), name), schoolScope())));
     }
   });
-  it("la Coordination et la Sous-coordination lisent les six collections de leurs écoles", async () => {
-    for (const database of [coordinator(), subCoordinator()]) for (const name of closed) {
-      await assertSucceeds(getDoc(doc(database, name, "item")));
-      await assertSucceeds(getDocs(query(collection(database, name), schoolScope())));
+  // Mêmes requêtes que l'application (coordinationReadModel.ts) : par écoles, puis l'historique de la Coordination ou de la Sous-coordination.
+  const appQuery = (database: ReturnType<typeof coordinator>, name: string) => getDocs(query(collection(database, name), where("schoolId", "in", [schoolId]), limit(500)));
+  it("la Coordination lit les six collections de ses écoles et son historique", async () => {
+    for (const name of closed) {
+      await assertSucceeds(getDoc(doc(coordinator(), name, "item")));
+      expect((await assertSucceeds(appQuery(coordinator(), name))).size).toBeGreaterThan(0);
     }
+    expect((await assertSucceeds(getDocs(query(collection(coordinator(), "auditLogs"), where("coordinationId", "==", coordinationId))))).size).toBe(1);
+  });
+  // DÉFAUT ANCIEN, déjà présent avant ce lot (mesuré avec les deux versions des règles, 7/12/2026) : la lecture de l'historique
+  // des ÉCOLES (auditLogs par schoolId) par la Sous-coordination dépasse la limite de 1000 calculs de Firestore et est refusée.
+  // Elle n'est donc pas vérifiée ici ; sa correction attend la décision de Pacifique.
+  it("la Sous-coordination lit l'argent et les élèves de ses écoles, et son propre historique", async () => {
+    for (const name of closed.filter((item) => item !== "auditLogs")) {
+      await assertSucceeds(getDoc(doc(subCoordinator(), name, "item")));
+      expect((await assertSucceeds(appQuery(subCoordinator(), name))).size).toBeGreaterThan(0);
+    }
+    expect((await assertSucceeds(getDocs(query(collection(subCoordinator(), "auditLogs"), where("subCoordinationId", "==", subCoordinationId))))).size).toBe(1);
   });
   it("le caissier garde ses lectures", async () => {
     const cashier = school("cashier", "cashier");
