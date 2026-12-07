@@ -80,6 +80,9 @@ const FINANCIAL_WORDS = /\b(paiements?|payements?|paye(e|s|es|r)?|depenses?|frai
 const CURRENCY = "(?:fc|cdf|usd|eur|francs?|dollars?|euros?|\\$|€)";
 const AMOUNT = new RegExp(`\\d\\s*${CURRENCY}(?![a-z])|(?:^|[^a-z])${CURRENCY}\\s*:?\\s*\\d`);
 
+/** Action de la ligne ; si elle manque (absente, vide ou pas un texte), son texte libre, pour la reconnaître seulement. */
+const rawAction = (row) => text(row.action).trim() || text(row.details);
+
 /**
  * Super admin sans finances (oui de Pacifique du 7/12/2026) : vrai pour une ligne d'argent (paiement, dépense, autre entrée,
  * type de frais, répartition, paie…) ou dont le texte contient un montant. Ces lignes ne quittent jamais le serveur.
@@ -87,14 +90,14 @@ const AMOUNT = new RegExp(`\\d\\s*${CURRENCY}(?![a-z])|(?:^|[^a-z])${CURRENCY}\\
 export function isFinancialAuditRow(row) {
   const eventType = text(row.eventType);
   if (eventType.startsWith("finance.") || text(row.actionCode).startsWith("fee-allocation.") || FINANCIAL_RESOURCES.has(row.resourceType)) return true;
-  const shown = plain(text(row.action) || text(row.details));
+  const shown = plain(rawAction(row));
   if (AMOUNT.test(shown)) return true;
   // Une ligne typée et non financière reste (exemple : « Changement de classe (paiements rattachés) »).
   return !eventType && FINANCIAL_WORDS.test(shown);
 }
 
-/** Sans action, le texte libre n'est montré que s'il ne contient aucun chiffre (un montant peut être écrit sans monnaie). */
-const publicAction = (row) => text(row.action) || (/\d/.test(text(row.details)) ? "Activité enregistrée" : text(row.details));
+/** Sans action, le texte libre n'est jamais envoyé : un montant peut y être écrit sans monnaie, ou en lettres. */
+const publicAction = (row) => (text(row.action).trim() ? row.action : "Activité enregistrée");
 
 /** Une ligne d'historique réduite à ce que le drawer affiche. */
 function publicAuditLog(row) {
@@ -116,7 +119,7 @@ export function isSessionAuditAction(action) {
 
 /** Lignes du journal triées de la plus récente à la plus ancienne, sans les connexions ni les lignes d'argent. */
 export function sortSchoolHistory(rows) {
-  return rows.filter((row) => !isFinancialAuditRow(row)).map(publicAuditLog).filter((row) => !isSessionAuditAction(row.action)).sort((first, second) => Date.parse(second.createdAt || 0) - Date.parse(first.createdAt || 0)
+  return rows.filter((row) => !isFinancialAuditRow(row) && !isSessionAuditAction(rawAction(row))).map(publicAuditLog).sort((first, second) => Date.parse(second.createdAt || 0) - Date.parse(first.createdAt || 0)
     || second.id.localeCompare(first.id));
 }
 
@@ -230,9 +233,7 @@ async function takeVisible(stream, cursor, want, meter) {
     for (const doc of snapshot.docs) {
       after = stream.position(doc);
       const data = { id: doc.id, ...doc.data() };
-      if (isFinancialAuditRow(data)) continue;
-      const row = publicAuditLog(data);
-      if (!isSessionAuditAction(row.action)) visible.push({ row, position: after });
+      if (!isFinancialAuditRow(data) && !isSessionAuditAction(rawAction(data))) visible.push({ row: publicAuditLog(data), position: after });
     }
     if (snapshot.docs.length < batch) exhausted = true;
     batch = Math.min(batch * 4, HISTORY_BATCH_MAX);

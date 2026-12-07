@@ -5,6 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.57.1] — 2026-12-07 — Correction
 - Super admin sans finances : il ne lit plus les paiements, dépenses, autres entrées, types de frais, fiches des élèves ni l'historique direct des écoles ; il ne voit que ses propres notifications, messages et conversations ; l'historique du tiroir d'école n'a plus aucune ligne d'argent
+- Historique : une ligne sans action ne bloque plus la page (elle s'affiche « Activité enregistrée »)
 
 ## [1.57.0] — 2026-12-07 — Fonctionnalité
 - Accueil : les chiffres sont dans des sphères en relief, 3 par ligne, pour tous les rôles et dans le PDF ; en-tête : chaque information reste 10 secondes, avec un fondu très doux

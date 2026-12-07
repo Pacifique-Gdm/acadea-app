@@ -100,9 +100,9 @@ describe("Super admin sans finances : pages de l'historique", () => {
     expect(db.stats.queries).toBeLessThanOrEqual(12);
   });
 
-  it("sans action : le texte libre avec un nombre n'est jamais envoyé, la ligne garde son auteur et sa date", async () => {
+  it("sans action : le texte libre n'est jamais envoyé, la ligne garde son auteur et sa date", async () => {
     const page = await readSchoolHistoryPage(fakeDb([line(2, { details: "Remis 75000 à la direction" }), line(4, { details: "Ouverture du bureau" }), line(6, { details: "Paiement de 75000" })]), school, year);
-    expect(page.logs.map((log) => log.action)).toEqual(["Ouverture du bureau", "Activité enregistrée"]);
+    expect(page.logs.map((log) => log.action)).toEqual(["Activité enregistrée", "Activité enregistrée"]);
     expect(page.logs[1]).toMatchObject({ actorName: "Auteur", createdAt: new Date(at(2)).toISOString() });
     expect(JSON.stringify(page)).not.toContain("75000");
   });
