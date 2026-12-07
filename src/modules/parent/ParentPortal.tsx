@@ -39,7 +39,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
-import { PARENT_NO_CHILDREN_MESSAGE, parentHasNoChildren } from "../../utils/parentWithoutChildren";
+import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 
 type ParentTab = "children" | "messages" | "menu";
@@ -388,6 +388,8 @@ export function ParentPortal({
     setMessageFeedback("Message envoyé avec succès.");
   }
 
+  const emptyChildrenMessage = parentEmptyChildrenMessage(data, yearData.students.length, user.parentId, childrenUnconfirmed);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
       {renderEnvironmentBanner()}
@@ -422,7 +424,7 @@ export function ParentPortal({
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
-            {parentHasNoChildren(data, user.parentId, childrenUnconfirmed) && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{PARENT_NO_CHILDREN_MESSAGE}</p>}
+            {emptyChildrenMessage && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{emptyChildrenMessage}</p>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(

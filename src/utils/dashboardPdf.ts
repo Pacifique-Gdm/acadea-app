@@ -9,6 +9,11 @@ import { sumMoney } from "./money";
 import { formatPercentFr } from "./percentFr";
 import { SPHERE_TONES, type SphereTone } from "./sphereTones";
 
+/** Date de génération des PDF de l'Accueil, sans les secondes : « 07/12/2026 14:23 » (en haut et en bas de page). */
+export function dashboardPdfGeneratedAt(date: Date) {
+  return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+}
+
 type DashboardTransaction = { id: string; type: string; label: string; amount: number; currency: SchoolCurrency; date: string };
 export type DashboardPdfChartRow = { date: string; label: string; payments: number; expenses: number };
 type DashboardClassRow = { className: string; girls: number; boys: number; total: number };
@@ -255,6 +260,7 @@ export async function exportDashboardReportPdf({
   await renderAcadPdfPreview({
     filename: accueilPdfFilename(school.name), title: "Accueil – Résumé de l'école", school, year,
     subtitle: filters.join(" | "),
+    generatedAtLabel: dashboardPdfGeneratedAt(new Date()),
     throwOnError: true,
     exactTextBaseline: true,
     sections: [
