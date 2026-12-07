@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound, X } from "lucide-react";
-import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric } from "../../components/ui";
+import { Download, X } from "lucide-react";
+import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric, SphereGrid, type SphereItem } from "../../components/ui";
 import { buildDashboardFeeShares, buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
 import type { DashboardFeeShare } from "../../utils/dashboardStats";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
@@ -375,7 +375,9 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   "dashboard.classDisplayRows");
   const totalGirls = usePersistentMemo(() => classDisplayRows.reduce((sum, row) => sum + row.girls, 0), [classDisplayRows], "dashboard.totalGirls");
   const totalBoys = usePersistentMemo(() => classDisplayRows.reduce((sum, row) => sum + row.boys, 0), [classDisplayRows], "dashboard.totalBoys");
-  const totalStudents = totalGirls + totalBoys;
+  // 07/12/2026 (décision de Pacifique) : « Totaux = tous les élèves actifs, même sans sexe renseigné » ;
+  // somme de la colonne Total des classes, jamais filles + garçons.
+  const totalStudents = usePersistentMemo(() => classDisplayRows.reduce((sum, row) => sum + row.total, 0), [classDisplayRows], "dashboard.totalStudents");
   const studentsById = yearIndexes.studentsById;
   const feeTypesById = yearIndexes.feeTypesById;
   const transactionPayments = usePersistentMemo(
@@ -459,13 +461,13 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";
   const transactionsDateLabel = transactionStartDate === transactionEndDate ? formatDashboardPdfDate(transactionStartDate) : `${transactionStartDate ? formatDashboardPdfDate(transactionStartDate) : "Début"} au ${transactionEndDate ? formatDashboardPdfDate(transactionEndDate) : "Fin"}`;
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
-  const cards = [
-    { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
-    { label: "Nombre de classes", value: operationalClassCount, icon: BookOpen, tone: "bg-indigo-100 text-indigo-700" },
-    { label: "Nombre total de parents", value: totalUniqueParents, icon: UsersRound, tone: "bg-coral/10 text-coral" },
-    { label: "Administrateurs", value: personnelCounts.school_admin, icon: ShieldCheck, tone: "bg-blue-100 text-blue-700" },
-    { label: "Caissiers", value: personnelCounts.cashier, icon: UserRound, tone: "bg-pink-100 text-pink-700" },
-    { label: "Directeurs de discipline", value: personnelCounts.discipline_director, icon: ShieldCheck, tone: "bg-violet-100 text-violet-700" },
+  const cards: SphereItem[] = [
+    { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, tone: "bleu" },
+    { label: "Nombre de classes", value: operationalClassCount, tone: "vert" },
+    { label: "Nombre total de parents", value: totalUniqueParents, tone: "violet" },
+    { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange" },
+    { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel" },
+    { label: "Directeurs de discipline", value: personnelCounts.discipline_director, tone: "corail" },
   ];
 
   function progressBarTone(rate: number) {
@@ -587,20 +589,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
       {financialVerificationReady && hasUnreliableFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
 
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <article key={card.label} className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-              <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded ${card.tone}`}>
-                <Icon className="h-5 w-5" />
-              </div>
-              <p className="text-sm text-slate-500">{card.label}</p>
-              <p className="mt-1 break-words text-2xl font-bold text-ink">{typeof card.value === "number" ? formatCount(card.value) : card.value}</p>
-            </article>
-          );
-        })}
-      </div>
+      <SphereGrid items={cards} />
 
       {currencyPending ? <FinancialKpiSkeleton /> : !financialExportBlocked && <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

@@ -36,7 +36,7 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("formate les compteurs des cartes et tableaux sans toucher aux montants stockés", () => {
-    expect(dashboard).toContain('typeof card.value === "number" ? formatCount(card.value) : card.value');
+    expect(readFileSync("src/components/ui/SphereGrid.tsx", "utf8")).toContain('typeof value === "number" ? formatCount(value) : value');
     expect(dashboard).toContain("formatCount(row.total)");
     expect(dashboard).toContain("formatCount(stats.totalStudents)");
     expect(adminDashboard).toContain("formatCount(row.total)");
@@ -52,8 +52,8 @@ describe("alignement du Dashboard Coordination", () => {
     expect(dashboard).toContain("<TransactionComboChart");
     expect(adminDashboard).toContain("buildDashboardClassRows(filteredStudents)");
     expect(dashboard).toContain("stats.classRows.map");
-    expect(adminDashboard).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"');
-    expect(dashboard).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"');
+    expect(adminDashboard).toContain("<SphereGrid items={cards} />");
+    expect(dashboard).toContain("<SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />");
     expect(dashboard).toContain('className="mt-3 overflow-x-auto"');
   });
 

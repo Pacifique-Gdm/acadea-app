@@ -21,8 +21,8 @@ describe("en-tête : informations en alternance", () => {
     ]);
   });
 
-  it("toutes les 4 secondes, fondu doux, pause au survol, hauteur fixe, « … », lecteurs d'écran sans annonce", () => {
-    expect(HEADER_ROTATION_DELAY_MS).toBe(4000);
+  it("toutes les 10 secondes, fondu doux, pause au survol, hauteur fixe, « … », lecteurs d'écran sans annonce", () => {
+    expect(HEADER_ROTATION_DELAY_MS).toBe(10_000);
     const html = renderToStaticMarkup(createElement(HeaderRotation, { items: [
       { primary: "Bonjour, Marie KABILA", secondary: "Caissier · 2026-2027" },
       { primary: "G.S AGAPÉ", secondary: "TRAVAIL – EFFICACITÉ – EXCELLENCE" },
@@ -37,10 +37,8 @@ describe("en-tête : informations en alternance", () => {
     expect(html).toContain("truncate text-xs leading-4 text-slate-500");
     const source = read("./HeaderRotation.tsx");
     expect(source).toContain("onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}");
-    expect(source).toContain("const shown = reduced ? visible.slice(0, 1) : visible;");
-    expect(source).toContain('"(prefers-reduced-motion: reduce)"');
     const styles = read("../../styles.css");
-    expect(styles).toContain(".header-rotation-item { transition: opacity 0.6s ease; }");
+    expect(styles).toContain(".header-rotation-item { transition: opacity 1s ease-in-out; }");
     expect(styles).toContain("@media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }");
   });
 

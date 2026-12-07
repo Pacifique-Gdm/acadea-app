@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveApplicableArrearsCurrencies } from "../../utils/arrearsCurrencies";
-import { BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound } from "lucide-react";
-import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric, ValueSkeleton } from "../../components/ui";
+import { Download } from "lucide-react";
+import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric, SphereGrid, type SphereItem } from "../../components/ui";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
 import type { AppUser, Coordination, School, SchoolSection } from "../../types";
@@ -174,13 +174,13 @@ export function CoordinationDashboard({
     return { currency: financial.currency, rows };
   });
 
-  const cards = [
-    { label: "Nombre total d'élèves", value: stats.totalStudents, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
-    { label: "Nombre de classes", value: stats.totalClasses, icon: BookOpen, tone: "bg-indigo-100 text-indigo-700" },
-    { label: "Nombre total de parents", value: stats.totalParents, icon: UsersRound, tone: "bg-coral/10 text-coral" },
-    { label: "Administrateurs", value: stats.administrators, icon: ShieldCheck, tone: "bg-blue-100 text-blue-700" },
-    { label: "Caissiers", value: stats.cashiers, icon: UserRound, tone: "bg-pink-100 text-pink-700" },
-    { label: "Directeurs de discipline", value: stats.disciplineDirectors, icon: ShieldCheck, tone: "bg-violet-100 text-violet-700" },
+  const cards: SphereItem[] = [
+    { label: "Nombre total d'élèves", value: stats.totalStudents, tone: "bleu" },
+    { label: "Nombre de classes", value: stats.totalClasses, tone: "vert" },
+    { label: "Nombre total de parents", value: stats.totalParents, tone: "violet" },
+    { label: "Administrateurs", value: stats.administrators, tone: "orange" },
+    { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
+    { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },
   ];
 
   function resetFilters() {
@@ -240,7 +240,7 @@ export function CoordinationDashboard({
     {exclusionsKnown && exclusions.length > 0 && <YearExclusionNotice exclusions={exclusions} referenceYear={coordination.referenceSchoolYear} allExcluded={noCountedSchool} />}
     {!noCountedSchool && <>
 
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">{cards.map((card) => { const Icon = card.icon; return <article key={card.label} className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm"><div className={`mb-4 flex h-10 w-10 items-center justify-center rounded ${card.tone}`}><Icon className="h-5 w-5" /></div><p className="text-sm text-slate-500">{card.label}</p><p className="mt-1 break-words text-2xl font-bold text-ink">{firstLoad ? <ValueSkeleton /> : typeof card.value === "number" ? formatCount(card.value) : card.value}</p></article>; })}</div>
+    <SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />
     {loading ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length, 16)} />
       : loadError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Arriérés encaissés non confirmés : {loadError}</p>
       : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="rounded border border-amber-200 bg-amber-50 p-4 text-sm"><p className="font-bold">Arriérés encaissés, hors recouvrement de l'année courante</p>{arrearsCollections.map((group) => <p key={group.currency}>{formatCurrency(group.amount, group.currency)}</p>)}</div>}

@@ -9,16 +9,17 @@ import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerS
 import { syncAppBadge } from "../../utils/appBadge";
 import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, GraduationCap, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
-import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, PlatformCard, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
+import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
 import { PlatformStatusDistributionCard } from "../../components/platform/PlatformStatusDistributionCard";
-import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField } from "../../components/ui";
+import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField, SphereGrid } from "../../components/ui";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
 import { reconcileRealtimeSchoolUsers, useRealtimeSchoolUsers } from "../../hooks/useRealtimeSchoolUsers";
+import { formatCount } from "../../utils/numberFormat";
 import { savePlatformSettings } from "../../services/firestoreData";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
@@ -253,6 +254,8 @@ export function PlatformModule({
   const totalStudents = platformStats?.students ?? "—";
   const totalParents = platformStats?.parents ?? "—";
   const totalAdmins = platformStats?.admins ?? "—";
+  // Sphères : attente pendant la lecture ; « — » seulement si la lecture a échoué.
+  const statsReady = Boolean(platformStats || platformLoadError);
   const schoolCardDescription = platformStats
     ? `${platformStats.schools.active} actives, ${platformStats.schools.suspended} suspendues`
     : "Chiffres en cours de chargement";
@@ -1369,12 +1372,15 @@ export function PlatformModule({
           {schoolActionSuccess && <p className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{schoolActionSuccess}</p>}
 
           {platformView === "dashboard" && (
-            <section className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <PlatformCard label="Écoles" value={totalSchools} icon={BookOpen} description={schoolCardDescription} tone="mint" />
-              <PlatformCard label="Élèves totalisés" value={totalStudents} icon={GraduationCap} description={`Chiffre agrégé, sans détail individuel${statsTimeDescription}`} tone="sky" />
-              <PlatformCard label="Parents" value={totalParents} icon={UsersRound} description={`Comptes rattachés aux écoles${statsTimeDescription}`} tone="violet" />
-              <PlatformCard label="Administrateurs" value={totalAdmins} icon={ShieldCheck} description="Comptes administrateurs école" tone="amber" />
-            </section>
+            <SphereGrid items={[
+              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise", detail: schoolCardDescription },
+              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu", detail: `Chiffre agrégé, sans détail individuel${statsTimeDescription}` },
+              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet", detail: `Comptes rattachés aux écoles${statsTimeDescription}` },
+              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange", detail: "Comptes administrateurs école" },
+              // Deux chiffres déjà lus pour les répartitions plus bas : aucune lecture en plus, deux lignes pleines.
+              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo", detail: "Toutes les Coordinations" },
+              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert", detail: platformStats ? `Sur ${formatCount(platformStats.schools.total)} écoles` : undefined },
+            ]} />
           )}
 
           {platformView === "dashboard" && (
