@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { CheckCircle2, ImagePlus, RotateCcw } from "lucide-react";
 import { LOGIN_PHOTO_SRC, LOGIN_SLOGAN, PHONE_PHOTO_VEIL } from "../auth/LoginScreen";
+import { AcadeaLogo } from "../ui/AcadeaLogo";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
 import {
@@ -27,7 +28,7 @@ export function LoginImageDesktopPreview({ imageUrl, logoUrl }: { imageUrl: stri
         </div>
         <div className="flex flex-1 items-center justify-center bg-[#F5F7FB] p-2">
           <div className="grid w-full gap-1 rounded-md bg-white p-2 shadow">
-            <img src={logoUrl || "/acadea-icon.png"} alt="" className="mx-auto h-4 w-auto object-contain" />
+            <AcadeaLogo logoUrl={logoUrl} className="mx-auto w-14"><img src={logoUrl || "/acadea-icon.png"} alt="" className="mx-auto h-4 w-auto object-contain" /></AcadeaLogo>
             <span className="h-2 rounded bg-slate-100" />
             <span className="h-2 rounded bg-slate-100" />
             <span className="h-2 rounded bg-ink" />
@@ -49,7 +50,7 @@ export function LoginImagePhonePreview({ imageUrl, logoUrl }: { imageUrl: string
           <div className="absolute inset-0" style={{ background: PHONE_PHOTO_VEIL }} />
         </div>
         <div className="grid flex-1 content-evenly gap-1 px-2">
-          <img src={logoUrl || "/acadea-icon.png"} alt="" className="mx-auto h-5 w-auto object-contain" />
+          <AcadeaLogo logoUrl={logoUrl} className="mx-auto w-16"><img src={logoUrl || "/acadea-icon.png"} alt="" className="mx-auto h-5 w-auto object-contain" /></AcadeaLogo>
           <span className="h-2 rounded bg-slate-100" />
           <span className="h-2 rounded bg-slate-100" />
           <span className="h-2 rounded bg-ink" />
