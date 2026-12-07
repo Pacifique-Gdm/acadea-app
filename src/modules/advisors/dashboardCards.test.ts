@@ -5,17 +5,17 @@ import { orientationPriorities, ORIENTATION_DIFFICULTY_THRESHOLD } from "./Orien
 import type { AdvisorResult, AdvisorStudent, OrientationNote } from "./advisorService";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const countCards = (source: string) => (source.match(/<DashboardCard(Button)? /g) ?? []).length;
+const countCards = (source: string) => (source.match(/\{ label: "/g) ?? []).length;
 
 describe("Lot H — cartes des Dashboards", () => {
   it("Conseiller pédagogique : 6 cartes, la 6e « Visites de classe » ouvre l'onglet Visites", () => {
     const portal = read("./PedagogicalAdvisorPortal.tsx");
     const cards = portal.match(/const cards = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
     expect((cards.match(/^\s*\[/gm) ?? []).length).toBe(5);
-    expect(portal).toContain('<DashboardCardButton title="Visites de classe" value={visits.value?.visits.length ?? "—"}');
+    expect(portal).toContain('{ label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", onClick: () => setActiveTab("visits") }');
     expect(portal).toContain('onClick={() => setActiveTab("visits")}');
     expect(portal).toContain('useAdvisorData<{ visits: ClassVisit[] }>("class-visits-list", scope');
-    expect(portal).toContain("grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3");
+    expect(portal.includes("<SphereGrid items={[") && read("../../styles.css").includes(".sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));")).toBe(true);
   });
 
   it("Conseiller d'orientation : 6 cartes, les 3 nouvelles ouvrent Élèves, Résultats et Suivi", () => {
@@ -23,29 +23,29 @@ describe("Lot H — cartes des Dashboards", () => {
     const dashboard = portal.slice(portal.indexOf('activeTab === "dashboard"'), portal.indexOf('activeTab === "students"'));
     expect(countCards(dashboard)).toBe(6);
     for (const [title, tab] of [["Élèves de mes sections", "students"], ["Élèves en difficulté", "results"], ["En difficulté, sans suivi", "notes"]]) {
-      expect(dashboard).toMatch(new RegExp(`<DashboardCardButton title="${title}"[^>]*onClick=\\{\\(\\) => setActiveTab\\("${tab}"\\)\\}`));
+      expect(dashboard).toMatch(new RegExp(`\\{ label: "${title}", .*onClick: \\(\\) => setActiveTab\\("${tab}"\\) \\}`));
     }
-    expect(dashboard).toContain("grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3");
+    expect(dashboard.includes("<SphereGrid items={[") && read("../../styles.css").includes(".sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));")).toBe(true);
     expect(dashboard).not.toMatch(/amount|montant|balance|payment/i);
   });
 
-  it("Préfet d'études : bloc Pilotage de 6 cartes, 3 par ligne sur ordinateur, 2 sur téléphone", () => {
+  it("Préfet d'études : bloc Pilotage de 6 cartes, 3 par ligne sur ordinateur et sur téléphone", () => {
     const section = read("../studies/PrefectDashboardSection.tsx");
     expect(countCards(section)).toBe(6);
-    expect(section).toContain('<div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-3">');
+    expect(section.includes("<SphereGrid items={[") && read("../../styles.css").includes(".sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));")).toBe(true);
     expect(section).not.toContain("lg:grid-cols-4");
-    expect(section).toContain('title="Fiches de visite"');
-    expect(section).toContain('title="Notes de suivi (orientation)"');
+    expect(section).toMatch(/\{ label: "Fiches de visite", .*onClick: onOpenClassVisits \}/);
+    expect(section).toMatch(/\{ label: "Notes de suivi \(orientation\)", .*onClick: onOpenOrientationNotes \}/);
     expect(section).not.toMatch(/>\s*Actualiser\s*</);
     const portal = read("../studies/StudyDirectorPortal.tsx");
     expect(portal).toContain('onOpenClassVisits={() => setDrawer("class-visits")} onOpenOrientationNotes={() => setDrawer("orientation-notes")}');
     expect(portal).toContain("{isPrefectOfStudies(user) && <PrefectDashboardSection");
   });
 
-  it("carte cliquable : même carte placée dans un bouton", () => {
-    const button = read("./DashboardCardButton.tsx");
-    expect(button).toContain('<button type="button" onClick={onClick}');
-    expect(button).toContain("<DashboardCard ");
+  it("carte cliquable : même sphère placée dans un bouton", () => {
+    const button = read("../../components/ui/SphereGrid.tsx");
+    expect(button).toContain('onClick ? <button type="button" onClick={onClick}');
+    expect(button).toContain('className="sphere-content">{content}</button> : <div className="sphere-content">{content}</div>');
   });
 });
 

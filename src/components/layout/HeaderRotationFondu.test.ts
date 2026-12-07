@@ -60,6 +60,8 @@ describe("en-tête : fondu croisé sans saut", () => {
     const styles = read("../../styles.css");
     expect(styles).toContain(".header-rotation-item { transition: opacity 1s ease-in-out; }");
     expect(styles).toContain("@media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }");
-    expect(read("./HeaderRotation.tsx")).not.toContain("slice(0, 1)");
+    const source = read("./HeaderRotation.tsx");
+    expect(source).not.toContain("slice(0, 1)");
+    expect(source).not.toContain("prefers-reduced-motion"); // même alternance pour tous : seul le fondu disparaît, dans le CSS
   });
 });
