@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 // shadow={false} : logo posé à plat sur le blanc, sans ombre (écran de connexion) ; éclairci de 2 % pour que
 // son fond presque blanc (253) devienne blanc pur : aucun carré visible autour du logo.
+// « logo-plaque » : en mode sombre, le logo est posé sur une plaque blanche (styles.css), comme l'écran de chargement.
 export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { logoUrl: string; compact?: boolean; shadow?: boolean }) {
   const [logoShape, setLogoShape] = useState<"horizontal" | "vertical" | "balanced">("balanced");
   useEffect(() => {
@@ -36,7 +37,7 @@ export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { 
 
   return (
     <div
-      className={`mx-auto flex w-full items-center justify-center ${compact ? "mb-4" : ""} ${containerClass}`}
+      className={`logo-plaque mx-auto flex w-full items-center justify-center ${compact ? "mb-4" : ""} ${containerClass}`}
     >
       <img
         src={logoSource}
