@@ -1104,8 +1104,8 @@ service cloud.firestore {
     }
 
     match /students/{studentId} {
-      allow read: if superAdmin()
-        || coordinatorSchool(resource.data.schoolId)
+      // Le Super admin ne lit pas les fiches (réductions et prises en charge) : ses comptages viennent du serveur (oui du 7/12/2026).
+      allow read: if coordinatorSchool(resource.data.schoolId)
         || (role() in ["school_admin", "cashier", "secretary"] && sameTenantResource())
         // Lot B : un compte dont les sections couvrent toute l'école lit aussi les élèves sans section.
         || (studyTenantResource() && (studyDirectorHasNoSectionScope() || accountSectionsCoverSchool() || (("section" in resource.data) && studyDirectorSectionAllowed(resource.data.section))))
@@ -2058,7 +2058,8 @@ service cloud.firestore {
     }
 
     match /messages/{messageId} {
-      allow read: if superAdmin()
+      // Le Super admin ne lit que les messages auxquels il participe (oui de Pacifique du 7/12/2026).
+      allow read: if (superAdmin() && request.auth.uid in resource.data.participantIds)
         // Lot 23 : messages du Super administrateur et réponses, lisibles par leurs seuls participants.
         || (signedIn() && resource.data.get("platformMessage", false) == true
           && request.auth.uid in resource.data.participantIds)
@@ -2089,7 +2090,8 @@ service cloud.firestore {
     }
 
     match /conversations/{conversationId} {
-      allow read: if superAdmin()
+      // Même règle que les messages : seulement les conversations auxquelles il participe.
+      allow read: if (superAdmin() && request.auth.uid in resource.data.participantIds)
         || (coordinatorSchool(resource.data.schoolId)
           && request.auth.uid in resource.data.participantIds)
         || (schoolAdmin() && sameTenantResource()

@@ -13,7 +13,7 @@ const superAdminWithScopes = () => client("super", { role: "super_admin", school
 const school = (uid: string, role: string) => client(uid, { role, schoolId, ...(role === "parent" ? { parentId: "parent-a" } : {}) });
 const coordinator = () => client("coordinator", { role: "coordination_admin", coordinationId });
 const subCoordinator = () => client("sub", { role: "sub_coordination_admin", coordinationId, subCoordinationId });
-const closed = ["payments", "expenses", "cashInflows", "feeTypes", "auditLogs"];
+const closed = ["payments", "expenses", "cashInflows", "feeTypes", "auditLogs", "students"];
 const schoolScope = () => where("schoolId", "==", schoolId);
 
 beforeAll(async () => {
@@ -42,6 +42,13 @@ beforeEach(async () => {
       seed("notifications/mine-old", { id: "mine-old", recipientUserId: "super", type: "message", read: false }),
       seed("notifications/staff", { id: "staff", recipientUserId: "admin", type: "payment", schoolId, schoolYearId, read: false, body: "Montant payé : 12345" }),
       seed("notifications/family", { id: "family", recipientRole: "parent", parentId: "parent-a", type: "payment", schoolId, schoolYearId, read: false, body: "Montant payé : 12345" }),
+      ...["messages", "conversations"].flatMap((name) => [
+        seed(`${name}/mine`, { id: "mine", platformMessage: true, participantIds: ["super", "admin"], schoolId, schoolYearId }),
+        seed(`${name}/mine-old`, { id: "mine-old", participantIds: ["super", "admin"], schoolId, schoolYearId }),
+        // Échange école-parent, et ancien échange sans liste de participants : ils peuvent citer un montant.
+        seed(`${name}/family`, { id: "family", participantIds: ["admin", "parent", "coordinator", "sub", "cashier", "secretary"], schoolId, schoolYearId, schoolRecipient: "both", parentId: "parent-a", threadParentId: "parent-a", body: "Il reste 12345" }),
+        seed(`${name}/legacy`, { id: "legacy", schoolId, schoolYearId, schoolRecipient: "admin", parentId: "parent-a", threadParentId: "parent-a", body: "Il reste 12345" }),
+      ]),
       seed("notifications/platform-other", { id: "platform-other", platformMessage: true, recipientUserId: "coordinator", type: "message", schoolId, read: false }),
     ]);
   });
@@ -78,6 +85,22 @@ describe("le Super admin ne lit aucune donnée financière", () => {
     await assertFails(updateDoc(doc(superAdmin(), "notifications", "staff"), { read: true }));
   });
 
+  for (const name of ["messages", "conversations"]) {
+    it(`${name} : seulement ceux auxquels il participe, anciens compris`, async () => {
+      for (const database of [superAdmin(), superAdminWithScopes()]) {
+        for (const id of ["family", "legacy"]) await assertFails(getDoc(doc(database, name, id)));
+        await assertFails(getDocs(collection(database, name)));
+        await assertFails(getDocs(query(collection(database, name), schoolScope())));
+        await assertFails(getDocs(query(collection(database, name), where("participantIds", "array-contains", "admin"))));
+        for (const id of ["mine", "mine-old"]) await assertSucceeds(getDoc(doc(database, name, id)));
+      }
+      const own = where("participantIds", "array-contains", "super");
+      expect((await assertSucceeds(getDocs(query(collection(superAdmin(), name), own)))).docs.map((item) => item.id).sort()).toEqual(["mine", "mine-old"]);
+      // Même requête que la cloche (PlatformMessages.tsx).
+      expect((await assertSucceeds(getDocs(query(collection(superAdmin(), name), own, where("platformMessage", "==", true), limit(100))))).docs.map((item) => item.id)).toEqual(["mine"]);
+    });
+  }
+
   it("il lit toujours les écoles, années, comptes, coordinations et leurs liens", async () => {
     for (const [name, id] of [["schools", schoolId], ["schoolYears", schoolYearId], ["users", "admin"], ["coordinations", coordinationId], ["coordinationSchools", `${coordinationId}__${schoolId}`],
       ["subCoordinations", subCoordinationId], ["subCoordinationSchools", `${subCoordinationId}__${schoolId}`]]) {
@@ -88,13 +111,13 @@ describe("le Super admin ne lit aucune donnée financière", () => {
 });
 
 describe("rien ne change pour les écoles et les Coordinations", () => {
-  it("l'administrateur lit les cinq collections de son école", async () => {
+  it("l'administrateur lit les six collections de son école", async () => {
     for (const name of closed) {
       await assertSucceeds(getDoc(doc(school("admin", "school_admin"), name, "item")));
       await assertSucceeds(getDocs(query(collection(school("admin", "school_admin"), name), schoolScope())));
     }
   });
-  it("la Coordination et la Sous-coordination lisent les cinq collections de leurs écoles", async () => {
+  it("la Coordination et la Sous-coordination lisent les six collections de leurs écoles", async () => {
     for (const database of [coordinator(), subCoordinator()]) for (const name of closed) {
       await assertSucceeds(getDoc(doc(database, name, "item")));
       await assertSucceeds(getDocs(query(collection(database, name), schoolScope())));
@@ -102,22 +125,27 @@ describe("rien ne change pour les écoles et les Coordinations", () => {
   });
   it("le caissier garde ses lectures", async () => {
     const cashier = school("cashier", "cashier");
-    for (const name of ["payments", "expenses", "cashInflows", "feeTypes"]) await assertSucceeds(getDocs(query(collection(cashier, name), schoolScope())));
+    for (const name of ["payments", "expenses", "cashInflows", "feeTypes", "students"]) await assertSucceeds(getDocs(query(collection(cashier, name), schoolScope())));
     await assertSucceeds(getDoc(doc(cashier, "auditLogs", "cashier")));
     await assertFails(getDoc(doc(cashier, "auditLogs", "item")));
   });
   it("le secrétaire garde ses lectures et ses refus", async () => {
     const secretary = school("secretary", "secretary");
-    for (const name of ["payments", "feeTypes"]) await assertSucceeds(getDocs(query(collection(secretary, name), schoolScope())));
+    for (const name of ["payments", "feeTypes", "students"]) await assertSucceeds(getDocs(query(collection(secretary, name), schoolScope())));
     for (const name of ["expenses", "cashInflows"]) await assertFails(getDoc(doc(secretary, name, "item")));
     await assertSucceeds(getDoc(doc(secretary, "auditLogs", "secretary")));
   });
   it("le parent garde ses paiements, les types de frais et ses notifications", async () => {
     const parent = school("parent", "parent");
-    await assertSucceeds(getDocs(query(collection(parent, "payments"), schoolScope(), where("parentId", "==", "parent-a"))));
+    for (const name of ["payments", "students"]) await assertSucceeds(getDocs(query(collection(parent, name), schoolScope(), where("parentId", "==", "parent-a"))));
     await assertSucceeds(getDocs(query(collection(parent, "feeTypes"), schoolScope())));
     await assertSucceeds(getDoc(doc(parent, "notifications", "family")));
     for (const name of ["expenses", "cashInflows", "auditLogs"]) await assertFails(getDoc(doc(parent, name, "item")));
+  });
+  it("les messages et conversations restent lisibles par leurs participants", async () => {
+    for (const name of ["messages", "conversations"]) for (const database of [school("admin", "school_admin"), school("cashier", "cashier"), school("secretary", "secretary"), school("parent", "parent"), coordinator(), subCoordinator()]) {
+      await assertSucceeds(getDoc(doc(database, name, "family")));
+    }
   });
   it("les notifications de l'école et de la Coordination restent lisibles par leurs destinataires", async () => {
     await assertSucceeds(getDoc(doc(school("admin", "school_admin"), "notifications", "staff")));
