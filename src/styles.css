@@ -291,6 +291,8 @@ html.dark .acadea-shimmer::after {
     /* Comme sur la page de connexion : éclairci de 2 %, le fond presque blanc du logo devient blanc pur (aucun carré). */
     filter: brightness(1.02);
   }
+  /* Dessin du logo (AcadeaLogo) : centré en hauteur, entier dans la colonne. */
+  .mobile-bottom-navigation__drawing { position: relative; top: 50%; width: 100%; max-width: 10rem; transform: translateY(-50%); }
   .mobile-bottom-navigation__grid {
     display: flex;
     flex: 1 1 auto;
@@ -724,8 +726,8 @@ html.dark header.sticky, html.dark header.fixed { background-color: #1e293b; bor
   html.dark .mobile-bottom-navigation { background-color: #1e293b; }
   html.dark .mobile-bottom-navigation::after { background-color: #334155; }
   html.dark .mobile-bottom-navigation__brand { border-color: #334155; }
-  /* Le logo officiel a un fond blanc : en sombre, il est posé sur une plaque blanche aux coins arrondis. */
-  html.dark .mobile-bottom-navigation__logo { filter: none; background-color: #ffffff; border-radius: 0.75rem; padding: 0.25rem; box-sizing: border-box; }
+  /* Aucune plaque derrière le logo : en sombre, c'est son dessin en bleu éclairci (AcadeaLogo). */
+  html.dark .mobile-bottom-navigation__logo { filter: none; }
   /* Onglet actif : bleu plein, texte et icône blancs, en sombre aussi (passe avant la teinte sombre de bg-blue-50). */
   html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:not(.acadea-pdf *),
   html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:hover:not(.acadea-pdf *) { background-color: #1d4ed8; color: #ffffff; }

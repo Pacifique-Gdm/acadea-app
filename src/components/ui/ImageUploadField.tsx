@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "./ErrorNotice";
 
@@ -82,6 +82,7 @@ export function ImageUploadField({
   disabled = false,
   acceptSvg = false,
   previewFit = "cover",
+  preview,
   onProcessingChange,
   onValidityChange,
 }: {
@@ -93,6 +94,8 @@ export function ImageUploadField({
   disabled?: boolean;
   acceptSvg?: boolean;
   previewFit?: "cover" | "contain";
+  /** Remplace la vignette carrée (logo d'Acadéa : son dessin, sans fond). */
+  preview?: ReactNode;
   onProcessingChange?: (processing: boolean) => void;
   onValidityChange?: (valid: boolean) => void;
 }) {
@@ -136,10 +139,10 @@ export function ImageUploadField({
       <div className="grid gap-3 rounded border border-slate-200 bg-slate-50 p-3">
         {value ? (
           <div className="flex items-center gap-3">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white">
+            {preview ?? <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white">
               <img src={value} alt="" className={`h-full w-full ${previewFit === "contain" ? "object-contain p-1" : "object-cover"}`} />
-            </div>
-            <p className="min-w-0 break-words text-xs font-medium text-slate-500">Image sélectionnée. Les anciennes URL restent compatibles.</p>
+            </div>}
+            <p className="min-w-0 break-words text-xs font-medium text-slate-500">Image sélectionnée.</p>
           </div>
         ) : (
           <div className="rounded border border-dashed border-slate-300 bg-white p-4 text-center text-xs font-medium text-slate-500">

@@ -56,7 +56,7 @@ describe("logo : écran de chargement et icônes", () => {
     // Sombre : bleu éclairci, sans plaque ni slogan visible.
     expect(page).toMatch(/html\.dark :is\(\.acadea-splash__word, \.acadea-logo\) path:not\([^{]*\{ fill: url\(#acadea-sombre\); \}/);
     expect(html + page).not.toContain("acadea-splash__plate");
-    expect(html + page).not.toContain("acadea-splash__slogan");
+    for (const source of [html, page]) expect(source).toContain('<p class="acadea-splash__slogan">La gestion scolaire dans ma poche</p>');
   });
 
   it("petite icône de notification : 96 × 96, blanc sur transparent, un seul sommet centré (pas d'accent)", () => {

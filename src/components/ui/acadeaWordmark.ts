@@ -6,7 +6,18 @@ export const ACADEA_WORDMARK_SVG = '<svg class="acadea-splash__word" viewBox="10
 /** « A » blanc simple, sans accent : rond de l'écran de chargement et petite icône des notifications. */
 export const ACADEA_A_SVG = '<svg viewBox="0 0 96 96"><path fill="#fff" fill-rule="evenodd" d="M36.5 9h23L90 87H70.5l-6-17h-33l-6 17H6ZM48 27.5 37.2 55.5h21.6Z"/></svg>';
 
-/** Même dessin, sans animation, pour la page de connexion. */
+/** Texte du slogan, pour les lecteurs d'écran (même texte dans index.html). */
+export const ACADEA_SLOGAN = "La gestion scolaire dans ma poche";
+
+/** Slogan dessiné sous le logo, lettres et traits or relevés dans l'image de Pacifique (7/12/2026) : même largeur sur tous les
+ * appareils, sans dépendre d'une police. Le contour des lettres est une seule fois dans index.html (#acadea-slogan).
+ * Même cadre en largeur que le mot « Acadéa » : posé dessous à la même largeur, il va du bord du « A » au bord du dernier « a ». */
+export const ACADEA_TAGLINE_SVG = '<svg class="acadea-tagline" viewBox="168.5 650 1696.2 90" aria-hidden="true"><use href="#acadea-slogan"/><path fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"/></svg>';
+
+/** Écran de chargement : même dessin (traits aux proportions du logo d'origine), affiché plus large que le mot. Copie identique dans index.html. */
+export const ACADEA_SPLASH_TAGLINE_SVG = '<svg class="acadea-tagline acadea-splash__tagline" viewBox="177 652 1677 86" aria-hidden="true"><use href="#acadea-slogan"/><path fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"/></svg>';
+
+/** Même dessin, sans animation, pour tous les autres endroits (composant AcadeaLogo). */
 export const ACADEA_LOGO_SVG = ACADEA_WORDMARK_SVG.replace('class="acadea-splash__word"', 'class="acadea-logo"');
 
 // Empreinte du logo officiel réglé par le Super administrateur le 3/7/2026 (l'image est enregistrée en texte).
