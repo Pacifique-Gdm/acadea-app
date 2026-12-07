@@ -70,6 +70,13 @@ describe("slogan sous le logo", () => {
     expect(ACADEA_TAGLINE_SVG).toContain('fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"');
   });
 
+  it("aucun logo réglé, ordinateur : le slogan garde la largeur du cadre de secours (240 px)", () => {
+    const line = (logoUrl: string) => slot(logoUrl, true).split('<div aria-hidden="true"')[1];
+    expect(slot("", true)).toContain("sm:max-w-[240px]");
+    expect(line("")).toContain("lg:max-w-[240px]");
+    expect(line("officiel")).toContain("lg:max-w-[250px]");
+  });
+
   it("chargement : même dessin avant et après le code, plus large que le mot, plus grand sur ordinateur, sans animation", () => {
     const page = read("../../../index.html");
     expect(page).toContain(ACADEA_SPLASH_TAGLINE_SVG);
