@@ -1,11 +1,6 @@
 /** Squelettes gris : ils gardent la place d'une donnée pas encore prête, pour
  * que la page ne saute pas quand la valeur arrive. Aucun texte visible. */
 
-/** Remplace une valeur de carte (même hauteur qu'une ligne de chiffre en text-2xl). */
-export function ValueSkeleton({ className = "w-32" }: { className?: string }) {
-  return <span data-testid="value-skeleton" aria-hidden="true" className={`inline-block h-8 max-w-full animate-pulse rounded bg-slate-200 align-middle ${className}`} />;
-}
-
 /** Remplace un bloc entier (carte « Indicateurs financiers », bande, graphique). */
 export function BlockSkeleton({ className = "h-24", label, height }: { className?: string; label?: string; height?: number }) {
   return <div data-testid="block-skeleton" aria-busy="true" aria-label={label} style={height ? { height } : undefined} className={`min-w-0 animate-pulse rounded border border-slate-200 bg-slate-100 ${className}`} />;

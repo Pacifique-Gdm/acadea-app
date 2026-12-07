@@ -1,8 +1,8 @@
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
-import { CalendarDays, CalendarRange, ClipboardPenLine, Clock3, Gauge, Users, UserRoundCheck, Library } from "lucide-react";
-import { DashboardCard, FormPanel, LogoutButton, AdminDrawer, AcadeaSplash } from "../../components/ui";
+import { CalendarDays, CalendarRange, ClipboardPenLine, Clock3, Users, UserRoundCheck, Library } from "lucide-react";
+import { DashboardCard, SphereGrid, FormPanel, LogoutButton, AdminDrawer, AcadeaSplash } from "../../components/ui";
 import { ActivityHistoryContent } from "../../components/history/ActivityHistoryContent";
 import { TeacherBottomNavigation } from "../../components/layout/TeacherBottomNavigation";
 import type { TeacherTab } from "../../components/layout/teacherNavigation";
@@ -76,10 +76,13 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {!data.loading && !data.error && data.teacher && data.assignments.length === 0 && <section role="status" className="rounded border border-blue-200 bg-white p-4 text-sm text-slate-700"><h2 className="font-bold text-ink">Aucune affectation pour l'année scolaire en cours</h2><p className="mt-2 whitespace-pre-line">{"Votre compte Enseignant est actif. Aucun cours ni aucune classe ne vous ont encore été attribués.\n\nVeuillez contacter l'administration de votre établissement pour connaître vos nouvelles affectations."}</p></section>}
     {activeTab === "dashboard" && <section className="grid gap-4">
       <div><h1 className="text-2xl font-bold text-ink">Accueil</h1><p className="mt-1 text-sm text-slate-600">{school.name}{dashboardYear ? ` · Année scolaire ${dashboardYear.name}` : ""}</p></div>
+      <SphereGrid items={[
+        { label: "Cours aujourd'hui", value: data.loading ? undefined : canShowCourses ? today.length : "—", tone: "ciel" },
+        { label: "Charge hebdomadaire", value: data.loading ? undefined : weeklyWorkload(data.assignments), unit: "périodes", tone: "ambre" },
+        { label: "Affectations actives", value: data.loading ? undefined : data.assignments.length, tone: "vert" },
+      ]} />
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <DashboardCard title={currentSchoolDay?.weekday ? `Cours aujourd'hui – ${currentSchoolDay.weekday}` : "Cours aujourd'hui"} icon={CalendarDays}>{dashboardMessage ? <p className="text-sm text-slate-500">{dashboardMessage}</p> : !canShowCourses ? <p className="text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : today.length ? <div className="grid gap-2">{today.map((entry) => { const period = periods.find((item) => item.id === entry.periodId); const studyClass = data.classes.find((item) => item.id === entry.classId); const section = studyClass ? studyClassSection(studyClass, data.classes) : undefined; return courseDetails(entry, Boolean(civilDate && period && schoolCourseSuspended(calendar, civilDate, period.startTime, period.endTime, section))); })}</div> : <p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p>}</DashboardCard>
-        <DashboardCard title="Charge hebdomadaire" icon={Gauge} tone="bg-emerald-50 text-emerald-700" value={`${weeklyWorkload(data.assignments)} périodes`} />
-        <DashboardCard title="Affectations actives" icon={ClipboardPenLine} tone="bg-amber-50 text-amber-700" value={data.assignments.length} />
         <DashboardCard title="Prochain cours" icon={Clock3} tone="bg-violet-50 text-violet-700">{dashboardMessage ? <p className="text-sm text-slate-500">{dashboardMessage}</p> : next.status === "before" || next.status === "during" || next.status === "between" || next.status === "future" ? <><p className="mb-2 text-sm font-semibold text-violet-700">{next.status === "during" ? "Cours en cours" : next.status === "future" ? `Prochain cours le : ${schoolCivilDateLabel(next.date)?.weekday} – ${schoolCivilDateLabel(next.date)?.date}` : next.status === "before" ? `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}` : `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}`}</p>{courseDetails(next.entry)}</> : <p className="text-sm text-slate-500">{next.status === "finished" ? "Vos cours de la journée sont terminés." : next.status === "no-courses" ? "Aucun prochain cours disponible." : next.status === "unpublished" ? "Aucun horaire publié pour cette année scolaire." : next.status === "overlap" ? "Des cours se chevauchent dans l’horaire publié. Contactez la Direction des études." : next.status === "incomplete" ? "Certaines périodes de l’horaire publié sont indisponibles." : "Fuseau horaire de l’établissement non configuré ou invalide."}</p>}</DashboardCard>
       </div>
     </section>}

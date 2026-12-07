@@ -7,11 +7,26 @@ import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCas
 import { formatCount } from "./numberFormat";
 import { sumMoney } from "./money";
 import { formatPercentFr } from "./percentFr";
+import { SPHERE_TONES, type SphereTone } from "./sphereTones";
 
 type DashboardTransaction = { id: string; type: string; label: string; amount: number; currency: SchoolCurrency; date: string };
 export type DashboardPdfChartRow = { date: string; label: string; payments: number; expenses: number };
 type DashboardClassRow = { className: string; girls: number; boys: number; total: number };
 const chartColors = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4", "#84cc16", "#f97316"];
+
+/** Sphères du PDF : mêmes couleurs et même ordre que les 6 cartes de l'écran, sans animation.
+ * Seulement des dégradés CSS : html2canvas les dessine nets, à la taille de l'impression.
+ * Il rapproche du milieu le centre d'un dégradé ovale : « -4 % » place la lumière vers 18 % du haut dans le PDF. */
+const pdfSphereTones: SphereTone[] = ["bleu", "vert", "violet", "orange", "ciel", "corail"];
+const pdfSphereColors = pdfSphereTones.map((tone, index) => {
+  const [light, base, edge] = SPHERE_TONES[tone];
+  return `.acadea-pdf .dashboard-pdf .dp-spheres .info-box:nth-child(${index + 1}) strong { background: radial-gradient(ellipse 22% 13% at 33% -4%, rgba(255,255,255,0.8), rgba(255,255,255,0)), radial-gradient(circle at 31% 25%, ${light} 0%, ${base} 30%, ${base} 48%, ${edge} 100%), ${base}; }`;
+}).join(" ");
+
+/** Les 6 chiffres de l'Accueil, dans les mêmes sphères que l'écran. */
+export function dashboardPdfSpheres(rows: { label: string; value: string }[]) {
+  return pdfInfoGrid(rows, { columns: 3, className: "dp-spheres" });
+}
 
 /**
  * Le PDF du Dashboard suit l'écran : mêmes blocs, mêmes noms, même ordre, mêmes chiffres.
@@ -20,6 +35,12 @@ const chartColors = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#06
  * son contenu (bloc « pdf-keep-together »), aucun saut de page forcé.
  */
 export const dashboardPdfStyles = `<style>
+  .acadea-pdf .dashboard-pdf .dp-spheres { gap: 16px 10px; margin: 12px 0 6px; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box { position: relative; min-height: 0; padding: 0 0 12px; border: 0; background: none; text-align: center; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box span { display: block; margin: 0 0 8px; color: #475569; font-size: 10.5px; font-weight: 600; line-height: 14px; text-transform: none; letter-spacing: normal; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box strong { position: relative; display: block; width: 84px; height: 84px; margin: 0 auto; border-radius: 42px; color: #ffffff; font-size: 20px; font-weight: 700; line-height: 84px; text-align: center; white-space: nowrap; overflow-wrap: normal; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 70px; height: 18px; margin-left: -35px; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(30,41,59,0.3), rgba(30,41,59,0)); }
+  ${pdfSphereColors}
   .acadea-pdf .dashboard-pdf .dp-nowrap, .acadea-pdf .dashboard-pdf .dp-nowrap * { white-space: nowrap !important; overflow-wrap: normal !important; word-break: keep-all !important; }
   .acadea-pdf .dashboard-pdf .dp-kpi { border: 1px solid #dbe4ef; padding: 10px 12px; }
   .acadea-pdf .dashboard-pdf .dp-kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -235,14 +256,14 @@ export async function exportDashboardReportPdf({
     throwOnError: true,
     sections: [
       dashboardPdfStyles,
-      dashboardPdfBlock("Indicateurs", pdfInfoGrid([
+      dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Nombre total d'élèves", value: formatCount(activeStudents ?? totalStudents) },
         { label: "Nombre de classes", value: formatCount(totalClasses) },
         { label: "Nombre total de parents", value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
-      ], { columns: 3 })),
+      ])),
       // Lot Accueil : un seul titre « Indicateurs financiers » (celui du bloc), plus de titre répété dans la carte.
       dashboardPdfBlock("Indicateurs financiers", dashboardPdfKpi({
         title: "", recoveryRate, currency: yearCurrency, official, reduction, expected,

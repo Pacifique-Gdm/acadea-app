@@ -1,11 +1,11 @@
 import type { Coordination, School } from "../../types";
 import type { CoordinationDashboardStats, DashboardCurrency } from "../../utils/coordinationDashboardStats";
 import { accueilPdfFilename } from "../../utils/accueilPdfFilename";
-import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
+import { escapePdfHtml, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { formatCount } from "../../utils/numberFormat";
 import {
   dashboardPdfArrearsBand, dashboardPdfBlock, dashboardPdfClassTable, dashboardPdfFeeShareChart, dashboardPdfFeeTable, dashboardPdfKpi,
-  dashboardPdfStyles, dashboardPdfTransactionChart, dashboardPdfTransactionsTable, type DashboardPdfChartRow,
+  dashboardPdfSpheres, dashboardPdfStyles, dashboardPdfTransactionChart, dashboardPdfTransactionsTable, type DashboardPdfChartRow,
 } from "../../utils/dashboardPdf";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 
@@ -82,14 +82,14 @@ export async function exportCoordinationDashboardPdf({
     sections: [
       dashboardPdfStyles,
       ...(excludedHtml ? [dashboardPdfBlock("", excludedHtml)] : []),
-      dashboardPdfBlock("Indicateurs", pdfInfoGrid([
+      dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Nombre total d'élèves", value: formatCount(stats.totalStudents) },
         { label: "Nombre de classes", value: formatCount(stats.totalClasses) },
         { label: "Nombre total de parents", value: formatCount(stats.totalParents) },
         { label: "Administrateurs", value: formatCount(stats.administrators) },
         { label: "Caissiers", value: formatCount(stats.cashiers) },
         { label: "Directeurs de discipline", value: formatCount(stats.disciplineDirectors) },
-      ], { columns: 3 })),
+      ])),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés, hors recouvrement de l'année courante", arrearsCollections))] : []),
       ...stats.financialGroups.flatMap((group) => {
         const title = multiCurrency ? `Indicateurs financiers · ${group.currency}` : "Indicateurs financiers";
