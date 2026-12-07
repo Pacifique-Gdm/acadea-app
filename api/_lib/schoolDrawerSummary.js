@@ -99,16 +99,35 @@ export function isFinancialAuditRow(row) {
 /** Sans action, le texte libre n'est jamais envoyé : un montant peut y être écrit sans monnaie, ou en lettres. */
 const publicAction = (row) => (text(row.action).trim() ? row.action : "Activité enregistrée");
 
+/** Auteur d'une ligne sans nom : gardé à côté de la ligne, jamais envoyé. */
+const unnamedAuthors = new WeakMap();
+
 /** Une ligne d'historique réduite à ce que le drawer affiche. */
 function publicAuditLog(row) {
   const time = auditTime(row.createdAt);
-  return {
+  const shown = {
     id: row.id,
     action: publicAction(row),
     actorName: text(row.actorName),
     createdAt: time ? new Date(time).toISOString() : "",
     ...(text(row.schoolYearId) ? { schoolYearId: row.schoolYearId } : {}),
   };
+  const actorId = text(row.actorId);
+  if (actorId && !actorId.includes("/") && (!shown.actorName.trim() || shown.actorName === actorId)) unnamedAuthors.set(shown, actorId);
+  return shown;
+}
+
+/** Anciennes lignes sans nom d'auteur (ou avec son numéro de compte) : le nom est lu sur le compte, pour la page affichée seulement. */
+async function nameAuthors(db, page, meter) {
+  const ids = [...new Set(page.logs.map((log) => unnamedAuthors.get(log)).filter(Boolean))];
+  if (!ids.length) return page;
+  const names = new Map(await Promise.all(ids.map(async (id) => {
+    meter.reads += 1;
+    // Compte supprimé ou illisible : la ligne reste affichée, sans nom.
+    const name = await db.collection("users").doc(id).get().then((user) => text(user.data()?.name).trim(), () => "");
+    return [id, name];
+  })));
+  return { ...page, logs: page.logs.map((log) => (unnamedAuthors.has(log) ? { ...log, actorName: names.get(unnamedAuthors.get(log)) ?? "" } : log)) };
 }
 
 /** Lignes de connexion et de déconnexion : jamais affichées dans l'historique de l'école (même règle que l'écran). */
@@ -138,8 +157,8 @@ export function forgetSchoolHistory(schoolId) {
   for (const key of historyCache.keys()) if (!schoolId || key.startsWith(`${schoolId}__`)) historyCache.delete(key);
 }
 
-/** `eventType`, `actionCode` et `resourceType` servent seulement à écarter les lignes d'argent : ils ne sont pas envoyés. */
-const HISTORY_FIELDS = ["action", "details", "actorName", "createdAt", "schoolYearId", "eventType", "actionCode", "resourceType"];
+/** `eventType`, `actionCode` et `resourceType` servent seulement à écarter les lignes d'argent, `actorId` à trouver un nom manquant : ils ne sont pas envoyés. */
+const HISTORY_FIELDS = ["action", "details", "actorId", "actorName", "createdAt", "schoolYearId", "eventType", "actionCode", "resourceType"];
 /** Plus grand paquet lu d'un coup quand beaucoup de lignes d'argent se suivent. */
 const HISTORY_BATCH_MAX = 500;
 
@@ -269,11 +288,13 @@ async function readSchoolHistoryWithIndex(db, schoolId, schoolYearId, position, 
 export async function readSchoolHistoryPage(db, schoolId, schoolYearId, cursor = null, { now = Date.now(), pageSize = SCHOOL_HISTORY_PAGE_SIZE, meter = { reads: 0 } } = {}) {
   const position = cursor ? decodeCursor(cursor) : { mode: "index", s: null, t: null };
   if (!position) throw Object.assign(new Error("Page d'historique invalide."), { statusCode: 400, code: "invalid-argument" });
-  if (position.mode === "memory") return readSchoolHistoryFromMemory(db, schoolId, schoolYearId, position.page, now, meter);
+  if (position.mode === "memory") return nameAuthors(db, await readSchoolHistoryFromMemory(db, schoolId, schoolYearId, position.page, now, meter), meter);
+  let result;
   try {
-    return await readSchoolHistoryWithIndex(db, schoolId, schoolYearId, position, pageSize, meter);
+    result = await readSchoolHistoryWithIndex(db, schoolId, schoolYearId, position, pageSize, meter);
   } catch (error) {
     if (!isMissingIndexError(error)) throw error;
-    return readSchoolHistoryFromMemory(db, schoolId, schoolYearId, 0, now, meter);
+    result = await readSchoolHistoryFromMemory(db, schoolId, schoolYearId, 0, now, meter);
   }
+  return nameAuthors(db, result, meter);
 }

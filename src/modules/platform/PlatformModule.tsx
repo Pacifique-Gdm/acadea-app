@@ -9,7 +9,7 @@ import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerS
 import { syncAppBadge } from "../../utils/appBadge";
 import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
@@ -54,6 +54,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { AcadeaLogo } from "../../components/ui/AcadeaLogo";
 import { isCurrentOfficialLogo } from "../../components/ui/acadeaWordmark";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { BackToZeroIcon, IconHintButton } from "../../components/ui/IconHintButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
@@ -1691,7 +1692,7 @@ export function PlatformModule({
                   </div>
                   <div className="flex items-center justify-between gap-3 rounded border border-slate-200 bg-white p-3 text-sm text-slate-700">
                     <span><strong>Utilisation ce mois</strong><br />{drawerAiUsage.monthlyUsage} / {drawerAiUsage.monthlyLimit}</span>
-                    <button type="button" title="Réinitialiser le quota mensuel" aria-label="Réinitialiser le quota mensuel" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><RotateCcw className="h-4 w-4" /></button>
+                    <IconHintButton label="Remettre à zéro" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><BackToZeroIcon /></IconHintButton>
                   </div>
                   {aiQuotaLoading && <p role="status" className="text-sm text-slate-500">Actualisation du quota…</p>}
                   {aiQuotaWarning && <p role="alert" className="text-sm text-amber-800">{aiQuotaWarning} <button type="button" className="underline" disabled={aiQuotaLoading} onClick={() => void refreshSchoolQuota(drawerSchool.id, schoolDetailRequestRef.current)}>Réessayer</button></p>}

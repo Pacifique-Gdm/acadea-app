@@ -6,6 +6,11 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.59.0] — 2026-12-07 — Fonctionnalité
 - Animations du chargement, bon logo dès l'ouverture, aperçu des PDF
 
+## [1.58.4] — 2026-12-07 — Correction
+- Historiques lisibles partout (école, Coordination, Sous-coordinations, tiroir d'une école, Contrôle, PDF) : phrases simples au lieu des codes, nom de la personne quand il est connu, dates en français, heure sans les secondes, plus de numéros techniques
+- Sous-coordination : les tiroirs Historique, Cas sociaux et prises en charge, Types de frais, Rapport financier et Personnels s'ouvrent de nouveau ; elle lit l'historique de ses écoles seulement
+- Super admin : nouvelle icône « Remettre à zéro » à côté de « Utilisation ce mois », avec une petite bulle qui dit son nom
+
 ## [1.58.3] — 2026-12-07 — Correction
 - Même logo d'Acadéa partout, éclairci et sans plaque blanche en mode sombre ; slogan « La gestion scolaire dans ma poche » sous le logo, à la connexion et au chargement
 - Slogan avec ses deux traits or, exactement à la largeur du mot « Acadéa » à la connexion ; logo et slogan plus grands au chargement

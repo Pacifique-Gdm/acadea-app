@@ -42,6 +42,13 @@ textarea {
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
 }
+/* Drawer avec la barre verticale dessinée par l'application (DrawerVerticalScrollBar) : une seule barre, la sienne. */
+.scrollbar-thin:has(> [data-vertical-scrollbar]) {
+  scrollbar-width: none;
+}
+.scrollbar-thin:has(> [data-vertical-scrollbar])::-webkit-scrollbar {
+  display: none;
+}
 
 @media print {
   body {

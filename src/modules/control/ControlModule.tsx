@@ -9,6 +9,7 @@ import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRub
 import { OtherCashInflowForm } from "../../components/finance/OtherCashInflowForm";
 import { FormerStudentPaymentForm } from "../../components/finance/FormerStudentPaymentForm";
 import { isArchivedStudent } from "../../utils/formerStudents";
+import { historyDay } from "../../utils/auditLabels";
 import { loadExpenseCashBalance, type PayrollCashBalance } from "../../services/personnelPayroll";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
@@ -50,6 +51,9 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
+import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
+import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
 
 type ControlYearData = {
   students: Student[];
@@ -117,6 +121,8 @@ export function ControlModule({
   const [controlClassKey, setControlClassKey] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyExtraStudents, setHistoryExtraStudents] = useState<Student[]>([]);
+  const historyStudentReadIds = useRef(new Set<string>());
   const [historyKind, setHistoryKind] = useState<"expenses" | "payments" | "cashInflows" | "payroll">("payments");
   const [expenseEditTarget, setExpenseEditTarget] = useState<Expense | null>(null);
   const [expenseEditAmount, setExpenseEditAmount] = useState("");
@@ -425,13 +431,33 @@ export function ControlModule({
   const paginatedControlRows = visibleRows.slice((controlPage - 1) * CONTROL_PAGE_SIZE, controlPage * CONTROL_PAGE_SIZE);
   useEffect(() => { setControlPage(1); }, [amountComparator, amountThreshold, controlClassKey, controlStudentSearch, year.id]);
   useEffect(() => { if (controlPage > controlPageCount) setControlPage(controlPageCount); }, [controlPage, controlPageCount]);
-  const historyPayments = [...new Map([...paymentHistory.items, ...yearData.payments.filter((payment) => payment.collectionSchoolYearId === year.id)].map((payment) => [payment.id, payment])).values()]
+  const rawHistoryPayments = useMemo(() => [...new Map([...paymentHistory.items, ...yearData.payments.filter((payment) => payment.collectionSchoolYearId === year.id)].map((payment) => [payment.id, payment])).values()], [paymentHistory.items, yearData.payments, year.id]);
+  // Paiement d'un ancien élève : sa fiche archivée peut venir d'une année passée. Elle est lue à part ;
+  // une fiche illisible ne fait manquer que ce nom (« Ancien élève » seul), jamais la ligne.
+  const historyKnownStudents = useMemo(() => new Map([...data.students.filter((student) => student.schoolId === school.id), ...yearData.students, ...historyExtraStudents].map((student) => [student.id, student])), [data.students, yearData.students, historyExtraStudents, school.id]);
+  const historyMissingStudentIds = useMemo(() => historyPaymentStudentIds(rawHistoryPayments.filter((payment) => payment.formerStudent === true))
+    .filter((id) => !historyKnownStudents.has(id)).sort().join("|"), [rawHistoryPayments, historyKnownStudents]);
+  useEffect(() => { historyStudentReadIds.current.clear(); setHistoryExtraStudents([]); }, [school.id]);
+  useEffect(() => {
+    if (!historyOpen || historyKind !== "payments" || !historyMissingStudentIds) return;
+    // Chaque fiche n'est demandée qu'une fois ; la réponse n'est jamais jetée quand la liste se recharge
+    // (seule une réponse d'une autre école est ignorée).
+    const ids = historyMissingStudentIds.split("|").filter((id) => !historyStudentReadIds.current.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => historyStudentReadIds.current.add(id));
+    const schoolId = school.id;
+    void readSchoolStudentsByIds(schoolId, ids).then((students) => {
+      const fresh = students.filter((student) => student.schoolId === schoolId);
+      if (fresh.length) setHistoryExtraStudents((current) => [...current.filter((student) => student.schoolId === schoolId), ...fresh]);
+    });
+  }, [historyOpen, historyKind, historyMissingStudentIds, school.id]);
+  const historyPayments = rawHistoryPayments
     .map((payment) => {
-      const student = controlIndexes.studentsById.get(payment.currentStudentId ?? payment.studentId);
+      const student = findHistoryPaymentStudent(payment, historyKnownStudents);
       const fee = controlIndexes.feeTypesById.get(payment.feeTypeId) ?? (payment.feeName ? { name: payment.feeName } : undefined);
-      return student && fee ? { payment, student, fee } : null;
+      return fee ? { payment, student, fee, studentLabel: controlHistoryStudentLabel(payment, student) } : null;
     })
-    .filter((item): item is { payment: Payment; student: Student; fee: { name: string } } => Boolean(item));
+    .filter((item): item is { payment: Payment; student: Student | undefined; fee: { name: string }; studentLabel: string } => Boolean(item));
   function historyTimestamp(dateValue?: string, fallbackDateValue?: string) {
     const primaryDate = dateValue ? new Date(dateValue) : null;
     if (primaryDate && !Number.isNaN(primaryDate.getTime())) return primaryDate.getTime();
@@ -441,15 +467,14 @@ export function ControlModule({
   }
 
   const filteredHistoryPayments = historyPayments
-    .filter(({ payment, student, fee }) => {
+    .filter(({ payment, student, fee, studentLabel }) => {
       const query = historyQuery.trim().toLowerCase();
       if (!query) return true;
       const searchableText = [
-        student.nom,
-        student.postnom,
-        student.prenom,
-        student.matricule,
-        formatStudentClassName(student),
+        studentLabel,
+        student?.postnom ?? "",
+        student?.matricule ?? "",
+        student ? formatStudentClassName(student) : "",
         fee.name,
         String(payment.amount),
         payment.paidAt,
@@ -1816,6 +1841,7 @@ export function ControlModule({
       )}
       {historyOpen && (
         <AdminDrawer title="Historique" onClose={() => setHistoryOpen(false)} closeLabel="Fermer l'historique">
+          <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
@@ -1840,27 +1866,27 @@ export function ControlModule({
             </label>
             <div className="space-y-2">
               {filteredHistoryPayments.length === 0 && !paymentHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun paiement trouvé</p>}
-              {filteredHistoryPayments.map(({ payment, student, fee }) => {
+              {filteredHistoryPayments.map(({ payment, student, fee, studentLabel }) => {
                 return (
                   <div key={payment.id} className="rounded border border-slate-100 p-3 text-sm">
                     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="min-w-0 break-words font-semibold text-ink">{student.nom} {student.prenom}</p>
+                      <p className="min-w-0 break-words font-semibold text-ink">{studentLabel}</p>
                       <div className="flex shrink-0 flex-wrap gap-1">
-                        <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
+                        {student && <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
                           <Download className="h-4 w-4" />
-                        </button>
+                        </button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => correctPayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-slate-100 p-2 disabled:opacity-50" title="Corriger"><Edit3 className="h-4 w-4" /></button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => deletePayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-red-50 p-2 text-red-700 disabled:opacity-50" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
                       </div>
                     </div>
-                    <p className="break-words text-slate-500">{fee.name} {payment.collectionSchoolYearId ? `| Arriéré ${payment.debtSchoolYearName ?? payment.schoolYearId}` : ""} | {payment.currency ? formatCurrencyMoney(payment.amount, payment.currency) : formatMoney(payment.amount)} | {payment.paidAt}</p>
+                    <p className="break-words text-slate-500">{fee.name} {payment.collectionSchoolYearId ? `| Arriéré ${payment.debtSchoolYearName ?? "d'une année précédente"}` : ""} | {payment.currency ? formatCurrencyMoney(payment.amount, payment.currency) : formatMoney(payment.amount)} | {historyDay(payment.paidAt)}</p>
                     {payment.note && <p className="mt-1 break-words text-slate-600">Description : {payment.note}</p>}
                   </div>
                 );
               })}
             </div>
             {paymentEditTarget && <div className="grid min-w-0 gap-3 rounded border border-slate-300 bg-white p-3 text-sm">
-              <strong>Modifier le paiement — {paymentEditTarget.receiptNumber ?? paymentEditTarget.id}</strong>
+              <strong>Modifier le paiement — {paymentEditTarget.receiptNumber ?? `du ${historyDay(paymentEditTarget.paidAt)}`}</strong>
               <label className="grid gap-1">Ancien montant<input className="input" readOnly value={String(paymentEditTarget.amount)} /></label>
               <label className="grid gap-1">Nouveau montant<MoneyInput value={paymentEditAmount} onChange={setPaymentEditAmount} /></label>
               <label className="grid gap-1">Raison obligatoire<textarea className="input" maxLength={500} value={paymentEditReason} onChange={(event) => setPaymentEditReason(event.target.value)} /></label>
