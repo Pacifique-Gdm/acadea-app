@@ -1,4 +1,4 @@
-import { collection, documentId, getDocs, query, where, type Firestore } from "@firebase/firestore";
+import { collection, getDocs, query, where, type Firestore } from "@firebase/firestore";
 import { db } from "../firebase";
 import type { CashInflow, Expense, FeeType, Payment, School, Student } from "../types";
 import { getStudentFeeSummaries, type StudentFeeSummary } from "../utils/studentFeeSummary";
@@ -8,6 +8,7 @@ import { loadCoordinationStudentArrearsBatch } from "./coordinationService";
 import { arrearsFilterActive, emptyArrearsFilter, matchesArrearsFilter, type ArrearsFilter, type ArrearsTotals } from "../utils/arrearsFilter";
 import { mapCoordinationSchoolBatches } from "./coordinationSchoolBatches";
 import { sumMoney, toMoneyMinor } from "../utils/money";
+import { historyPaymentStudentIds, readSchoolStudentsByIds } from "./controlHistoryStudents";
 
 export type ControlRow = { student: Student; feeSummaries: StudentFeeSummary[]; balance: { expected: number; paid: number; remaining: number }; progress: number };
 export type ControlAmountFilter = { comparator: string; threshold: string };
@@ -109,10 +110,9 @@ export async function loadCoordinationControlHistory(schoolIds: readonly string[
     kind === "cashInflows" ? bySchools<CashInflow>("cashInflows", schoolIds, isDelegate) : Promise.resolve([]),
   ]);
   const students: Student[] = [];
+  // Une fiche illisible ne fait manquer que son nom : jamais tout l'historique (voir readSchoolStudentsByIds).
   if (db) for (const schoolId of schoolIds) {
-    const ids = [...new Set(payments.filter((payment) => payment.schoolId === schoolId).map((payment) => payment.studentId))];
-    const results = await Promise.all(Array.from({ length: Math.ceil(ids.length / 30) }, (_, i) => getDocs(query(collection(db as unknown as Firestore, "students"), where("schoolId", "==", schoolId), where(documentId(), "in", ids.slice(i * 30, i * 30 + 30))))));
-    results.forEach((snapshot) => snapshot.docs.forEach((item) => students.push({ id: item.id, ...item.data() } as Student)));
+    students.push(...await readSchoolStudentsByIds(schoolId, historyPaymentStudentIds(payments.filter((payment) => payment.schoolId === schoolId))));
   }
   return { payments, expenses, cashInflows, students };
 }

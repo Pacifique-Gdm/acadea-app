@@ -30,6 +30,7 @@ import { collectPayrollHistoryForExport, personnelPayrollHistoryPdfSections } fr
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
@@ -71,7 +72,11 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     setHistory({ students: [], payments: [], expenses: [], cashInflows: [] }); setHistoryLoading(true); setDocumentErrorLoad("");
     loadCoordinationControlHistory(historyScope ? historyScope.split("|") : [], user.role === "sub_coordination_admin", historyKind)
       .then((value) => { if (!cancelled) setHistory(value); })
-      .catch(() => { if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle."); })
+      .catch((cause) => {
+        // Cause d'origine gardée pour le diagnostic (droits, limite des règles, réseau…).
+        console.error("Historique du contrôle : chargement impossible.", cause);
+        if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle.");
+      })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
   }, [historyKind, historyOpen, historyScope, refreshToken, user.role, documentErrorLoadRetry.token]);
@@ -121,8 +126,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     if (!contextSchool || historyLoading || historyKind === "payroll") return;
     const title = historyKind === "payments" ? "Paiements" : historyKind === "expenses" ? "Dépenses" : "Autres entrées";
     const reportRows = historyKind === "payments" ? historyPayments.map((payment) => {
-      const student = studentsById.get(payment.studentId);
-      return { school: schoolName(payment.schoolId), date: historyDay(payment.paidAt), label: `${student ? `${student.nom} ${student.prenom}` : "Élève non retrouvé"} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
+      const student = findHistoryPaymentStudent(payment, studentsById);
+      return { school: schoolName(payment.schoolId), date: historyDay(payment.paidAt), label: `${controlHistoryStudentLabel(payment, student)} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
     }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: historyDay(expense.spentAt), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
       : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: historyDay(inflow.entryDate), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
@@ -184,8 +189,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   async function downloadPaymentReceipt(payment: Payment) {
     const school = operationSchool(payment);
     if (!school) return;
-    const student = studentsById.get(payment.studentId);
-    const feeType = feeTypesById.get(payment.feeTypeId);
+    const student = findHistoryPaymentStudent(payment, studentsById);
+    const feeType = feeTypesById.get(payment.feeTypeId) ?? (payment.feeName ? { name: payment.feeName } : undefined);
     if (!student || !feeType) {
       setDocumentError("Impossible de générer le document : les données liées à ce paiement sont introuvables.");
       return;
@@ -236,7 +241,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       </div>
       {historyLoading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
       <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} /><ErrorNotice error={documentError} />
-      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = studentsById.get(payment.studentId); return [student ? `${student.nom} ${student.prenom}` : "Élève non retrouvé", schoolName(payment.schoolId), historyMoney(payment), historyDay(payment.paidAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), historyDay(inflow.entryDate), cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), historyDay(expense.spentAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? `du ${historyDay(expense.spentAt)}`}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
+      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = findHistoryPaymentStudent(payment, studentsById); return [controlHistoryStudentLabel(payment, student), schoolName(payment.schoolId), historyMoney(payment), historyDay(payment.paidAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), historyDay(inflow.entryDate), cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), historyDay(expense.spentAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? `du ${historyDay(expense.spentAt)}`}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
   </section>;
 }
 

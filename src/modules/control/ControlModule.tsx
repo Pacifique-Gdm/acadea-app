@@ -51,6 +51,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
+import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
 
 type ControlYearData = {
   students: Student[];
@@ -118,6 +120,8 @@ export function ControlModule({
   const [controlClassKey, setControlClassKey] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyExtraStudents, setHistoryExtraStudents] = useState<Student[]>([]);
+  const historyStudentReadIds = useRef(new Set<string>());
   const [historyKind, setHistoryKind] = useState<"expenses" | "payments" | "cashInflows" | "payroll">("payments");
   const [expenseEditTarget, setExpenseEditTarget] = useState<Expense | null>(null);
   const [expenseEditAmount, setExpenseEditAmount] = useState("");
@@ -426,13 +430,27 @@ export function ControlModule({
   const paginatedControlRows = visibleRows.slice((controlPage - 1) * CONTROL_PAGE_SIZE, controlPage * CONTROL_PAGE_SIZE);
   useEffect(() => { setControlPage(1); }, [amountComparator, amountThreshold, controlClassKey, controlStudentSearch, year.id]);
   useEffect(() => { if (controlPage > controlPageCount) setControlPage(controlPageCount); }, [controlPage, controlPageCount]);
-  const historyPayments = [...new Map([...paymentHistory.items, ...yearData.payments.filter((payment) => payment.collectionSchoolYearId === year.id)].map((payment) => [payment.id, payment])).values()]
+  const rawHistoryPayments = useMemo(() => [...new Map([...paymentHistory.items, ...yearData.payments.filter((payment) => payment.collectionSchoolYearId === year.id)].map((payment) => [payment.id, payment])).values()], [paymentHistory.items, yearData.payments, year.id]);
+  // Paiement d'un ancien élève : sa fiche archivée peut venir d'une année passée. Elle est lue à part ;
+  // une fiche illisible ne fait manquer que ce nom (« Ancien élève » seul), jamais la ligne.
+  const historyKnownStudents = useMemo(() => new Map([...data.students.filter((student) => student.schoolId === school.id), ...yearData.students, ...historyExtraStudents].map((student) => [student.id, student])), [data.students, yearData.students, historyExtraStudents, school.id]);
+  const historyMissingStudentIds = useMemo(() => historyPaymentStudentIds(rawHistoryPayments.filter((payment) => payment.formerStudent === true))
+    .filter((id) => !historyKnownStudents.has(id) && !historyStudentReadIds.current.has(id)).sort().join("|"), [rawHistoryPayments, historyKnownStudents]);
+  useEffect(() => {
+    if (!historyOpen || historyKind !== "payments" || !historyMissingStudentIds) return;
+    const ids = historyMissingStudentIds.split("|");
+    ids.forEach((id) => historyStudentReadIds.current.add(id));
+    let cancelled = false;
+    void readSchoolStudentsByIds(school.id, ids).then((students) => { if (!cancelled && students.length) setHistoryExtraStudents((current) => [...current, ...students]); });
+    return () => { cancelled = true; };
+  }, [historyOpen, historyKind, historyMissingStudentIds, school.id]);
+  const historyPayments = rawHistoryPayments
     .map((payment) => {
-      const student = controlIndexes.studentsById.get(payment.currentStudentId ?? payment.studentId);
+      const student = findHistoryPaymentStudent(payment, historyKnownStudents);
       const fee = controlIndexes.feeTypesById.get(payment.feeTypeId) ?? (payment.feeName ? { name: payment.feeName } : undefined);
-      return student && fee ? { payment, student, fee } : null;
+      return fee ? { payment, student, fee, studentLabel: controlHistoryStudentLabel(payment, student) } : null;
     })
-    .filter((item): item is { payment: Payment; student: Student; fee: { name: string } } => Boolean(item));
+    .filter((item): item is { payment: Payment; student: Student | undefined; fee: { name: string }; studentLabel: string } => Boolean(item));
   function historyTimestamp(dateValue?: string, fallbackDateValue?: string) {
     const primaryDate = dateValue ? new Date(dateValue) : null;
     if (primaryDate && !Number.isNaN(primaryDate.getTime())) return primaryDate.getTime();
@@ -442,15 +460,14 @@ export function ControlModule({
   }
 
   const filteredHistoryPayments = historyPayments
-    .filter(({ payment, student, fee }) => {
+    .filter(({ payment, student, fee, studentLabel }) => {
       const query = historyQuery.trim().toLowerCase();
       if (!query) return true;
       const searchableText = [
-        student.nom,
-        student.postnom,
-        student.prenom,
-        student.matricule,
-        formatStudentClassName(student),
+        studentLabel,
+        student?.postnom ?? "",
+        student?.matricule ?? "",
+        student ? formatStudentClassName(student) : "",
         fee.name,
         String(payment.amount),
         payment.paidAt,
@@ -1841,15 +1858,15 @@ export function ControlModule({
             </label>
             <div className="space-y-2">
               {filteredHistoryPayments.length === 0 && !paymentHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun paiement trouvé</p>}
-              {filteredHistoryPayments.map(({ payment, student, fee }) => {
+              {filteredHistoryPayments.map(({ payment, student, fee, studentLabel }) => {
                 return (
                   <div key={payment.id} className="rounded border border-slate-100 p-3 text-sm">
                     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="min-w-0 break-words font-semibold text-ink">{student.nom} {student.prenom}</p>
+                      <p className="min-w-0 break-words font-semibold text-ink">{studentLabel}</p>
                       <div className="flex shrink-0 flex-wrap gap-1">
-                        <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
+                        {student && <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
                           <Download className="h-4 w-4" />
-                        </button>
+                        </button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => correctPayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-slate-100 p-2 disabled:opacity-50" title="Corriger"><Edit3 className="h-4 w-4" /></button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => deletePayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-red-50 p-2 text-red-700 disabled:opacity-50" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
                       </div>
