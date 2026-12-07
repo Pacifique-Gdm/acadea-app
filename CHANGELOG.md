@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.7] — 2026-12-07 — Correction
+- Super admin sans finances : il ne lit plus les paiements, dépenses, autres entrées, types de frais, fiches des élèves ni l'historique direct des écoles ; il ne voit que ses propres notifications, messages et conversations ; l'historique du tiroir d'école n'a plus aucune ligne d'argent
+
 ## [1.56.6] — 2026-12-07 — Correction
 - Répartition des frais : l'alerte de nuit au Super admin ne contient plus aucun montant ; contrôle de nuit des résumés : chaque écart noté (école, chiffre, montant) dans les journaux du serveur seulement
 
