@@ -20,7 +20,7 @@ describe("historique Salaire/Prime", () => {
     expect(source).toContain("MODIFIER CETTE PRIME");
   });
   it("renomme seulement Coordination et place l'export après Date fin", () => {
-    expect(coordination).toContain('onClick={() => setHistoryKind("payroll")}>Salaire/Prime');
+    expect(coordination).toContain('<option value="payroll">Salaire/Prime</option>');
     expect(coordination.indexOf('aria-label="Date fin historique"')).toBeLessThan(coordination.indexOf('runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)'));
     expect(coordination).toContain("startDate={historyStart} endDate={historyEnd}");
   });
