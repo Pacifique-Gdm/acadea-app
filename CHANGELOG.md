@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.1] — 2026-12-07 — Correction
+- Plus de page vide à la fin des PDF
+
 ## [1.59.0] — 2026-12-07 — Fonctionnalité
 - Animations du chargement, bon logo dès l'ouverture, aperçu des PDF
 
