@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.2] — 2026-12-07 — Correction
+- Accueil (école et Coordination) : l'étiquette « X % » de chaque frais a la couleur de sa barre ; la date de génération du PDF n'a plus les secondes
+- Parent : « Aucun enfant pour cette année scolaire. » quand ses enfants sont dans une autre année, au lieu d'une page vide
+- Cas sociaux : « Par année scolaire » se lit en entier sur les petits téléphones
+
 ## [1.58.0] — 2026-12-07 — Fonctionnalité
 - Accueil en relief léger (école et Coordination), dates des transactions en français, écran de chargement aux couleurs du logo, petite icône de notification « A » sans accent
 - Mode sombre : écran de connexion lisible (texte tapé foncé sur champ blanc, aussi en remplissage automatique ; bouton « Se connecter » du même bleu en clair et en sombre), textes d'exemple plus lisibles dans tous les champs
