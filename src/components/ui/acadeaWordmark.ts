@@ -14,8 +14,8 @@ export const ACADEA_SLOGAN = "La gestion scolaire dans ma poche";
  * Même cadre en largeur que le mot « Acadéa » : posé dessous à la même largeur, il va du bord du « A » au bord du dernier « a ». */
 export const ACADEA_TAGLINE_SVG = '<svg class="acadea-tagline" viewBox="168.5 650 1696.2 90" aria-hidden="true"><use href="#acadea-slogan"/><path fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"/></svg>';
 
-/** Écran de chargement : mêmes lettres, traits plus courts, pour un texte plus grand. Copie identique dans index.html. */
-export const ACADEA_SPLASH_TAGLINE_SVG = '<svg class="acadea-tagline acadea-splash__tagline" viewBox="334 652 1382 86" aria-hidden="true"><use href="#acadea-slogan"/><path fill="#fea709" d="M334 691.5h56v9.5h-56zM1660 691.5h56v9.5h-56z"/></svg>';
+/** Écran de chargement : même dessin (traits aux proportions du logo d'origine), affiché plus large que le mot. Copie identique dans index.html. */
+export const ACADEA_SPLASH_TAGLINE_SVG = '<svg class="acadea-tagline acadea-splash__tagline" viewBox="177 652 1677 86" aria-hidden="true"><use href="#acadea-slogan"/><path fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"/></svg>';
 
 /** Même dessin, sans animation, pour tous les autres endroits (composant AcadeaLogo). */
 export const ACADEA_LOGO_SVG = ACADEA_WORDMARK_SVG.replace('class="acadea-splash__word"', 'class="acadea-logo"');
