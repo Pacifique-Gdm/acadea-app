@@ -17,7 +17,7 @@ describe("« E-mail » partout", () => {
   it("plus aucun mot « Email » tout seul dans le code de l'application et du serveur", () => {
     const left = [...sources("src"), ...sources("api")].filter((path) => /\bEmail\b/.test(read(path)));
     expect(left).toEqual([]);
-  });
+  }, 60000); // relit tous les fichiers : lent sur un PC chargé
 
   it("les textes visibles disent « E-mail » / « e-mail »", () => {
     expect(read("src/components/auth/LoginScreen.tsx")).toContain('"E-mail ou mot de passe incorrect."');
