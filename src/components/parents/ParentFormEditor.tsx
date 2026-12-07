@@ -218,7 +218,7 @@ export function ParentFormEditor({
     setStudentSectionFilter("");
     setStudentClassFilter("");
     if (isNew) {
-      setParentSuccess("Compte parent créé avec succès. Il peut maintenant se connecter avec son email et son mot de passe.");
+      setParentSuccess("Compte parent créé avec succès. Il peut maintenant se connecter avec son e-mail et son mot de passe.");
     }
   }
 

@@ -28,7 +28,7 @@ test.describe("création rapide d'un Parent depuis un élève", () => {
       await drawer.getByPlaceholder("Téléphone").fill(parentPhone);
       await expect(drawer.getByLabel("Mot de passe temporaire")).toHaveValue(parentPhone);
 
-      const generatedEmail = await drawer.getByPlaceholder("Email").inputValue();
+      const generatedEmail = await drawer.getByPlaceholder("E-mail").inputValue();
       expect(generatedEmail).toMatch(/@/);
       await drawer.getByRole("button", { name: "Créer et sélectionner" }).click();
 

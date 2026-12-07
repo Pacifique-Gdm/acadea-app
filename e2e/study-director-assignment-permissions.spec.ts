@@ -13,7 +13,7 @@ test.use({ actionTimeout: 20_000 });
 
 async function login(page: Page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const emailField = page.getByRole("textbox", { name: "Email", exact: true });
+  const emailField = page.getByRole("textbox", { name: "E-mail", exact: true });
   await expect(emailField).toBeEditable({ timeout: 60_000 });
   await emailField.fill(directorEmail!);
   await page.getByPlaceholder("Votre mot de passe").fill(directorPassword!);

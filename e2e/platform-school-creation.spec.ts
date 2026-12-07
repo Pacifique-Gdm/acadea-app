@@ -143,7 +143,7 @@ test("propage le niveau canonique et les options jusqu'aux formulaires Admin et 
 
     await drawer.getByLabel("Nom de l'école").fill(schoolName);
     await drawer.getByLabel("Nom de l'Administrateur").fill("Administrateur secondaire E2E");
-    await drawer.getByLabel("Email admin école").fill(adminEmail);
+    await drawer.getByLabel("E-mail admin école").fill(adminEmail);
     await drawer.getByLabel("Mot de passe admin").fill(adminPassword);
     await drawer.getByLabel(expectedOption, { exact: true }).check();
 

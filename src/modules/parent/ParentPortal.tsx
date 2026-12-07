@@ -701,7 +701,7 @@ export function ParentPortal({
           <div className="rounded border border-slate-200 bg-white p-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Metric label="Parent" value={parent?.fullName ?? user.name} />
-              <Metric label="Email" value={user.email} />
+              <Metric label="E-mail" value={user.email} />
               <Metric label="École" value={school.name} />
               <Metric label="Année scolaire" value={year.name} />
               <Metric label="Enfant(s)" value={String(yearData.students.length)} />

@@ -35,7 +35,7 @@ describe("interface Message du Secrétaire", () => {
       '<option value="sections">Sections</option>',
       '<option value="classes">Classes</option>',
     ].forEach((option) => expect(source.split(option)).toHaveLength(2));
-    expect(source).toContain('placeholder="Rechercher parent, téléphone ou email"');
+    expect(source).toContain('placeholder="Rechercher parent, téléphone ou e-mail"');
     expect(source).toContain("removeAdminParent(parent.id)");
   });
 

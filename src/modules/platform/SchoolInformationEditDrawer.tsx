@@ -64,7 +64,7 @@ export function SchoolInformationEditDrawer({
         <Field label="Adresse" value={draft.address} onChange={(address) => setDraft((current) => ({ ...current, address }))} disabled={saving} />
         <SchoolTimeZonePicker value={draft.timeZone} onChange={(timeZone) => setDraft((current) => ({ ...current, timeZone }))} disabled={saving} />
         <Field label="Téléphone" value={draft.phone} onChange={(phone) => setDraft((current) => ({ ...current, phone }))} disabled={saving} />
-        <Field label="Email" value={draft.email} onChange={(email) => setDraft((current) => ({ ...current, email }))} type="email" disabled={saving} />
+        <Field label="E-mail" value={draft.email} onChange={(email) => setDraft((current) => ({ ...current, email }))} type="email" disabled={saving} />
         <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
           Niveau de l'école
           <select className="input min-w-0 w-full" value={draft.level} onChange={(event) => setDraft((current) => ({ ...current, level: event.target.value as SchoolLevelChoice }))} disabled={saving}>

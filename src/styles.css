@@ -397,6 +397,8 @@ html.dark .bg-slate-50:not(.acadea-pdf *),
 html.dark .bg-slate-50\/70:not(.acadea-pdf *),
 html.dark .bg-slate-50\/60:not(.acadea-pdf *),
 html.dark .bg-\[\#f5f7fb\]:not(.acadea-pdf *),
+/* 6/12/2026 : même fond écrit en majuscules (page de la Coordination) : sans cette ligne, le fond restait clair en sombre. */
+html.dark .bg-\[\#F5F7FB\]:not(.acadea-pdf *),
 html.dark .bg-\[\#f6f8fb\]:not(.acadea-pdf *) { background-color: #172133; }
 
 html.dark .bg-slate-100:not(.acadea-pdf *) { background-color: #273449; }
