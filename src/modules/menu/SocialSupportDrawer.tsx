@@ -729,7 +729,8 @@ export function SocialSupportDrawer({
         </>
       ) : tab !== "Nouveau" || readOnly ? (
         <>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          {/* Moins de 380 px : chaque liste sur sa ligne, sinon « Par année scolaire » est coupé. */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 max-[379px]:[&>select]:col-span-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input
               aria-label="Rechercher les décisions"
               className="input col-span-2 min-w-0 flex-1 sm:col-span-1"

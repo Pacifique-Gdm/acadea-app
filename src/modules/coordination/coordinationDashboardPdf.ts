@@ -4,7 +4,7 @@ import { accueilPdfFilename } from "../../utils/accueilPdfFilename";
 import { escapePdfHtml, pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { formatCount } from "../../utils/numberFormat";
 import {
-  dashboardPdfArrearsBand, dashboardPdfBlock, dashboardPdfClassTable, dashboardPdfFeeShareChart, dashboardPdfFeeTable, dashboardPdfKpi,
+  dashboardPdfArrearsBand, dashboardPdfBlock, dashboardPdfClassTable, dashboardPdfFeeShareChart, dashboardPdfFeeTable, dashboardPdfGeneratedAt, dashboardPdfKpi,
   dashboardPdfSpheres, dashboardPdfStyles, dashboardPdfTransactionChart, dashboardPdfTransactionsTable, type DashboardPdfChartRow,
 } from "../../utils/dashboardPdf";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
@@ -78,6 +78,7 @@ export async function exportCoordinationDashboardPdf({
     title: "Accueil – Résumé de la Coordination",
     school: coordinationPdfInstitution(coordination, contextSchool),
     subtitle: filters.join(" | "),
+    generatedAtLabel: dashboardPdfGeneratedAt(new Date()),
     throwOnError: true,
     exactTextBaseline: true,
     sections: [

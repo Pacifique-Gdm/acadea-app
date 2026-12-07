@@ -14,6 +14,7 @@ import { money } from "../../utils/pdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "../../utils/currency";
 import { classFamilyTone, CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
+import { feeRateLabelTone } from "../../utils/feeRateLabelTone";
 import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "../../utils/cashFlowSummary";
 import { hasCurrencyOutside } from "../../utils/operationCurrency";
 import { sumMoney } from "../../utils/money";
@@ -624,7 +625,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
                   <p className="break-words text-sm font-bold text-ink">{row.name}</p>
                   <p className="break-words text-xs text-slate-500">Toutes les classes confondues</p>
                 </div>
-                <span className="relief-plat shrink-0 self-start px-2.5 py-1 text-xs font-bold text-mint">{formatPercentFr(row.rate)}</span>
+                <span className={`shrink-0 self-start rounded-lg px-2.5 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span>
               </div>
               <div className="relief-creux relief-creux--fin mt-3">
                 <div className={progressBarTone(row.rate)} style={{ width: Math.min(100, row.rate) + "%" }} />
