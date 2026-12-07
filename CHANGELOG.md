@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.56.6] — 2026-12-07 — Correction
+- Répartition des frais : l'alerte de nuit au Super admin ne contient plus aucun montant ; contrôle de nuit des résumés : chaque écart noté (école, chiffre, montant) dans les journaux du serveur seulement
+
 ## [1.56.5] — 2026-12-07 — Correction
 - « E-mail » partout (écrans et messages), « Toutes les écoles (…) » pendant le chargement au lieu de « (0) », fond sombre de la page de la Coordination
 

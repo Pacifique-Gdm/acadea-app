@@ -10,7 +10,6 @@ import { toMoneyMinor } from "./money.js";
  * déjà calculés et des sommes faites par Firestore (aucune relecture des paiements un par un). */
 const HOUR_MS = 60 * 60 * 1000;
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
-const money = (minor, currency) => `${(minor / 100).toFixed(2)} ${currency}`;
 
 async function recipients(db, schoolId) {
   const [admins, superAdmins] = await Promise.all([
@@ -102,7 +101,8 @@ export async function runAllocationNightlyCheck({ db, now = new Date().toISOStri
       for (const userId of superAdmins) {
         const id = `allocation_check_${hash([schoolId, schoolYearId, currency, now.slice(0, 10), userId])}`;
         batch.set(db.doc(`notifications/${id}`), notification({ id, userId, school, title: "Répartition des frais : écart au contrôle de nuit",
-          body: `${school.name ?? schoolId} (${currency}) : encaissé ${money(collected, currency)}, réparti ${money(allocated, currency)}, en attente ${money(waiting, currency)} (${pending.docs.length} paiement(s)), écart ${money(gap, currency)}.`,
+// Le Super admin ne voit JAMAIS les données financières des écoles : ni montant, ni chiffre. Le détail reste côté serveur (feeAllocationChecks, journaux).
+          body: `Le contrôle de nuit de la répartition des frais demande une vérification pour ${school.name ?? "une école"}.`,
           platform: true, now }));
       }
       await batch.commit();

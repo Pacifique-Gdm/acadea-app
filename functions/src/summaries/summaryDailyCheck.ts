@@ -2,6 +2,7 @@ import { getFirestore, type DocumentData, type Firestore } from "firebase-admin/
 import { logger } from "firebase-functions";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { recomputeOperationLine, recomputeStudentLine } from "./schoolSummaries.js";
+import { gapDetails, type GapDetail } from "./summaryGapDetail.js";
 import { SUMMARY_CALC_VERSION, SUMMARY_PATHS, lineDelta, operationLine, studentLine, type Counters, type LineContribution } from "./summaryMath.js";
 
 /**
@@ -9,6 +10,8 @@ import { SUMMARY_CALC_VERSION, SUMMARY_PATHS, lineDelta, operationLine, studentL
  * vraies fiches et comparé ; le moindre écart est compté, et corrigé seulement si la correction est activée.
  * - Sans le réglage `summaryControl/dailyCheck` { corriger: true } : LECTURE SEULE, rien n'est écrit (rapport dans les journaux).
  * - Avec : n'écrit QUE dans les 4 collections de résumés, par les mêmes transactions que les 5 fonctions.
+ * - Chaque écart est noté (école, chiffre, montant) dans les journaux Google SEULEMENT (accord de Pacifique, 7/12/2026) :
+ *   rien en notification, rien dans la base, car le Super admin ne voit jamais les données financières des écoles.
  * Le réglage n'est lisible par aucun écran (aucune règle) : seul le serveur le lit ; il s'active avec le oui de Pacifique.
  */
 type Row = { id: string } & Record<string, unknown>;
@@ -41,8 +44,22 @@ function expectedCounters(lines: Row[]) {
   return { year, days, names };
 }
 
+/** Aucun écart n'est coupé : une longue liste est écrite en plusieurs lignes de journal (taille limitée par Google). */
+const DETAILS_PER_LOG = 50;
+function logDetails(scope: { ecole: string; nom: string; annee: string }, origine: "fiches" | "totaux", fix: boolean, details: GapDetail[]) {
+  for (let start = 0; start < details.length; start += DETAILS_PER_LOG) {
+    logger.warn("Contrôle des résumés : détail des écarts.", {
+      ...scope, origine, action: fix ? "correction" : "noté seulement", total: details.length, details: details.slice(start, start + DETAILS_PER_LOG),
+    });
+  }
+}
+
 /** Contrôle (et correction si `fix`) d'une école pour une année. */
-export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYearId: string, fix: boolean): Promise<SchoolCheck> {
+export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYearId: string, fix: boolean, school: { nom?: string; monnaie?: string } = {}): Promise<SchoolCheck> {
+  const scope = { ecole: schoolId, nom: school.nom ?? "", annee: schoolYearId };
+  // Monnaie de l'année, sinon de l'école : même règle que les écrans (resolveSchoolYearCurrency).
+  const yearCurrency = (await db.doc(`schoolYears/${schoolYearId}`).get()).get("currency");
+  const currency = yearCurrency === "CDF" || yearCurrency === "USD" ? yearCurrency : school.monnaie === "CDF" ? "CDF" : "USD";
   const all = async (collection: string, filters: [string, unknown][]) => {
     let query: FirebaseFirestore.Query = db.collection(collection);
     for (const [field, value] of filters) query = query.where(field, "==", value);
@@ -61,22 +78,31 @@ export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYea
 
   // 1. Chaque ligne recalculée à partir des vraies fiches et comparée à la ligne rangée.
   const wrongStudents: string[] = [];
+  const lineDetails: GapDetail[] = [];
   const studentIds = new Set([...students.map((row) => row.id), ...payments.map((row) => String(row.studentId ?? "")), ...storedStudent.keys()]);
   studentIds.delete("");
   for (const studentId of studentIds) {
     const expected = studentLine({ schoolId, schoolYearId, studentId, student: studentById.get(studentId), feeTypes, payments: payments.filter((row) => row.studentId === studentId) });
-    if (!same(storedStudent.get(studentId) as LineContribution | undefined, expected)) wrongStudents.push(studentId);
+    const stored = storedStudent.get(studentId) as LineContribution | undefined;
+    if (same(stored, expected)) continue;
+    wrongStudents.push(studentId);
+    lineDetails.push(...gapDetails(`students/${studentId}`, stored, expected, currency));
   }
   const wrongOperations: { kind: "expense" | "cashInflow"; collection: string; id: string }[] = [];
   const operationsOf = (kind: "expense" | "cashInflow", collection: string, rows: Row[]) => {
     const ids = new Set([...rows.map((row) => row.id), ...[...storedOperation.keys()].filter((name) => name.startsWith(`${collection}/`)).map((name) => name.split("/")[1]!)]);
     for (const id of ids) {
       const expected = operationLine(kind, rows.find((row) => row.id === id), schoolId, schoolYearId);
-      if (!same(storedOperation.get(`${collection}/${id}`) as LineContribution | undefined, expected)) wrongOperations.push({ kind, collection, id });
+      const stored = storedOperation.get(`${collection}/${id}`) as LineContribution | undefined;
+      if (same(stored, expected)) continue;
+      wrongOperations.push({ kind, collection, id });
+      lineDetails.push(...gapDetails(`${collection}/${id}`, stored, expected, currency));
     }
   };
   operationsOf("expense", "expenses", expenses);
   operationsOf("cashInflow", "cashInflows", cashInflows);
+  // Noté AVANT d'écrire : une correction interrompue laisse toujours sa trace.
+  logDetails(scope, "fiches", fix, lineDetails);
   if (fix) {
     await inBatches(wrongStudents, 10, async (studentId) => { await recomputeStudentLine(db, { schoolId, schoolYearId, studentId }); });
     await inBatches(wrongOperations, 10, async (op) => { await recomputeOperationLine(db, op.kind, op.collection, op.id, { schoolId, schoolYearId }); });
@@ -89,6 +115,9 @@ export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYea
   const dayQuery = db.collection(SUMMARY_PATHS.day).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
   let counterGaps = 0;
   let toCheck = 0;
+  // Remplacés à chaque essai de la transaction : un essai recommencé n'est pas noté deux fois.
+  let counterDetails: GapDetail[] = [];
+  let markRemoved = false;
   const run = async (tx?: FirebaseFirestore.Transaction) => {
     const read = (query: FirebaseFirestore.Query) => (tx ? tx.get(query) : query.get());
     const [lineA, lineB, summary, dayDocs] = await Promise.all([read(linesQuery(SUMMARY_PATHS.studentLines)), read(linesQuery(SUMMARY_PATHS.operationLines)),
@@ -103,7 +132,10 @@ export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYea
       delete rest.aVerifier;
       gaps.push({ path: `${SUMMARY_PATHS.school}/${base}`, data: { ...rest, schoolId, schoolYearId, calcVersion: SUMMARY_CALC_VERSION, c: clean(expected.year), names: expected.names, controleAt: new Date().toISOString() } });
     }
+    markRemoved = fix && Boolean(stored?.aVerifier);
     const storedDays = new Map(dayDocs.docs.map((doc) => [String(doc.get("day")), doc.data()]));
+    counterDetails = gapDetails(`${SUMMARY_PATHS.school}/${base}`, { c: (stored?.c ?? {}) as Counters, d: Object.fromEntries([...storedDays].map(([day, row]) => [day, (row.c ?? {}) as Counters])) },
+      { c: expected.year, d: expected.days }, currency);
     let dayGaps = 0;
     for (const day of new Set([...storedDays.keys(), ...Object.keys(expected.days)])) {
       if (!sameCounters(storedDays.get(day)?.c as Counters | undefined, expected.days[day] ?? {})) {
@@ -117,6 +149,8 @@ export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYea
     if (tx) for (const gap of gaps) tx.set(db.doc(gap.path), gap.data);
   };
   if (fix) await db.runTransaction((tx) => run(tx)); else await run();
+  logDetails(scope, "totaux", fix, counterDetails);
+  if (markRemoved) logger.warn("Contrôle des résumés : marque « à vérifier » retirée, école recomptée.", scope);
   const result = { ecole: schoolId, annee: schoolYearId, lignes: studentIds.size + expenses.length + cashInflows.length,
     ecartsLignes: wrongStudents.length + wrongOperations.length, ecartsCompteurs: counterGaps, aVerifier: toCheck, corrige: fix };
   if (result.ecartsLignes || result.ecartsCompteurs || result.aVerifier) logger.warn("Contrôle des résumés : écart ou fiche à vérifier.", result);
@@ -125,11 +159,11 @@ export async function checkSchoolYear(db: Firestore, schoolId: string, schoolYea
 
 /** Écoles à contrôler : actives, avec une année active lisible (comme le remplissage). */
 export async function schoolsToCheck(db: Firestore) {
-  const rows: { schoolId: string; schoolYearId: string }[] = [];
+  const rows: { schoolId: string; schoolYearId: string; nom: string; monnaie: string }[] = [];
   for (const doc of (await db.collection("schools").get()).docs) {
     const yearId = doc.get("activeSchoolYearId");
     if (["deleted", "deleting", "inactive"].includes(String(doc.get("status"))) || typeof yearId !== "string" || !yearId) continue;
-    rows.push({ schoolId: doc.id, schoolYearId: yearId });
+    rows.push({ schoolId: doc.id, schoolYearId: yearId, nom: String(doc.get("name") ?? ""), monnaie: String(doc.get("currency") ?? "") });
   }
   return rows;
 }
@@ -139,12 +173,12 @@ export async function dailyCheck(db: Firestore, budgetMs = 25 * 60_000) {
   const fix = (await db.doc("summaryControl/dailyCheck").get()).get("corriger") === true;
   const schools = await schoolsToCheck(db);
   const results: SchoolCheck[] = [];
-  for (const { schoolId, schoolYearId } of schools) {
+  for (const { schoolId, schoolYearId, nom, monnaie } of schools) {
     if (Date.now() - started > budgetMs) break;
     try {
-      results.push(await checkSchoolYear(db, schoolId, schoolYearId, fix));
+      results.push(await checkSchoolYear(db, schoolId, schoolYearId, fix, { nom, monnaie }));
     } catch (error) {
-      logger.error("Contrôle des résumés : école non contrôlée.", { ecole: schoolId, annee: schoolYearId, raison: error instanceof Error ? error.message : String(error) });
+      logger.error("Contrôle des résumés : école non contrôlée.", { ecole: schoolId, nom, annee: schoolYearId, raison: error instanceof Error ? error.message : String(error) });
     }
   }
   const report = {
