@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.0] — 2026-12-07 — Fonctionnalité
+- Accueil en relief léger (école et Coordination), dates des transactions en français, écran de chargement aux couleurs du logo, petite icône de notification « A » sans accent
+
 ## [1.57.0] — 2026-12-07 — Fonctionnalité
 - Accueil : les chiffres sont dans des sphères en relief, 3 par ligne, pour tous les rôles et dans le PDF ; en-tête : chaque information reste 10 secondes, avec un fondu très doux
 
