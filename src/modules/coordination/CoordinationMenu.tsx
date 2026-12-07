@@ -174,7 +174,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
         { header: "Montant", render: (item) => formatCurrencyMoney(item.amount, group.currency) },
       ], group.cashInflowRows, "Aucune autre entrée de caisse."),
     )));
-    await renderAcadPdfPreview({ filename: `coordination-${kind}-${drawerSchoolId || "toutes"}.pdf`, title: `Coordination — ${kind}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: context, sections });
+    await renderAcadPdfPreview({ filename: `coordination-${kind}-${drawerSchoolId || "toutes"}.pdf`, title: `Coordination — ${items.find(([key]) => key === kind)?.[1] ?? "Document"}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: context, sections });
   }
 
   async function saveSettings() { if (user.role !== "coordination_admin" || settingsBusy) return; setSettingsBusy(true); setError(""); try { await updateCoordinationSettings(settingsForm); } catch (cause) { setError(userFacingError(cause, "Enregistrement impossible.")); } finally { setSettingsBusy(false); } }
