@@ -5,7 +5,7 @@ import { SuspendedSchool, SUSPENDED_SCHOOL_MESSAGE } from "./SuspendedSchool";
 
 describe("école suspendue", () => {
   it("n'expose que le message exact et la déconnexion", () => {
-    expect(SUSPENDED_SCHOOL_MESSAGE).toBe("CETTE ÉCOLE A ÉTÉ SUSPENDUE, VEUILLEZ CONTACTER L'ÉQUIPE ACADÉA. MERCI");
+    expect(SUSPENDED_SCHOOL_MESSAGE).toBe("Cette école a été suspendue. Veuillez contacter l'équipe Acadéa. Merci.");
     const html = renderToStaticMarkup(createElement(SuspendedSchool, { logoUrl: "", onLogout: () => undefined }));
     expect(html).toContain(SUSPENDED_SCHOOL_MESSAGE.replaceAll("'", "&#x27;"));
     expect(html.match(/<button\b/g)).toHaveLength(1);
