@@ -1293,10 +1293,6 @@ export function ControlModule({
   function renderExpenseHistoryContent() {
     return (
       <div className="space-y-2">
-        <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input value={expenseHistoryQuery} onChange={(event) => setExpenseHistoryQuery(event.target.value)} className="min-w-0 flex-1 outline-none" placeholder="Rechercher une dépense" aria-label="Rechercher dans l'historique des dépenses" />
-        </label>
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Historique chargé par pages de 50 éléments, du plus récent au plus ancien.
         </p>
@@ -1844,7 +1840,9 @@ export function ControlModule({
           <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
-          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
+          {/* Ordinateur : le type et la recherche sur une seule ligne (data-drawer-line, styles.css). Téléphone : un par ligne. */}
+          <div className="space-y-3" data-drawer-line>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list-wide">
             Type d'historique
             <select aria-label="Type d'historique" className="input min-w-0 w-full" value={historyKind} onChange={(event) => setHistoryKind(event.target.value as typeof historyKind)}>
               <option value="payments">Historique des paiements</option>
@@ -1854,8 +1852,8 @@ export function ControlModule({
             </select>
           </label>
           {historyKind === "payments" && <>
-            {paymentEditFeedback && <p role="status" className="rounded bg-green-50 p-3 text-sm text-green-800">{paymentEditFeedback}</p>}
-            <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
+            {paymentEditFeedback && <p role="status" data-line="full" className="rounded bg-green-50 p-3 text-sm text-green-800">{paymentEditFeedback}</p>}
+            <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2" data-line="search">
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
               <input
                 value={historyQuery}
@@ -1864,6 +1862,13 @@ export function ControlModule({
                 placeholder="Rechercher par nom ou matricule"
               />
             </label>
+          </>}
+          {historyKind === "expenses" && <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 -mb-1 lg:mb-0" data-line="search">
+            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+            <input value={expenseHistoryQuery} onChange={(event) => setExpenseHistoryQuery(event.target.value)} className="min-w-0 flex-1 outline-none" placeholder="Rechercher une dépense" aria-label="Rechercher dans l'historique des dépenses" />
+          </label>}
+          </div>
+          {historyKind === "payments" && <>
             <div className="space-y-2">
               {filteredHistoryPayments.length === 0 && !paymentHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun paiement trouvé</p>}
               {filteredHistoryPayments.map(({ payment, student, fee, studentLabel }) => {
