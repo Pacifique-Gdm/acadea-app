@@ -14,7 +14,9 @@ export function nearestCreationLog(auditLogs: AuditLog[], action: string, create
     .sort((first, second) => first.delta - second.delta)[0]?.log;
 }
 
-export function isSessionAuditAction(action: string) {
+/** Une ligne sans action (absente, vide ou qui n'est pas un texte) n'est pas une connexion et ne bloque jamais la page. */
+export function isSessionAuditAction(action: unknown) {
+  if (typeof action !== "string") return false;
   const normalizedAction = action
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
