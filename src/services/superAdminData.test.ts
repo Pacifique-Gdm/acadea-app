@@ -51,7 +51,7 @@ describe("chargement Super Admin", () => {
     const platform = readFileSync(new URL("../modules/platform/PlatformModule.tsx", import.meta.url), "utf8");
     expect(platform).not.toContain("value={data.schools.length}");
     expect(platform).toContain('const totalSchools = platformStats?.schools.total ?? "—"');
-    expect(platform).toContain('<PlatformCard label="Écoles" value={totalSchools}');
+    expect(platform).toContain('{ label: "Écoles", value: statsReady ? totalSchools : undefined,');
     expect(platform).toContain('total={platformStats?.schools.total ?? "—"}');
     expect(platform).toContain('total={coordinationsLoaded ? coordinations.length : "—"}');
   });

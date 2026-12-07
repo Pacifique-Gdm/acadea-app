@@ -47,11 +47,11 @@ describe("lot P1 : tableau de pilotage du Préfet d'études (écran)", () => {
     expect(cachedPrefectDashboard("u1", "school-a", "year-1", "2026-11-26")).toBeUndefined();
   });
 
-  it("le Dashboard affiche « Pilotage de mes sections » seulement pour le Préfet, avec la carte « Absences approuvées aujourd'hui »", () => {
+  it("le Dashboard affiche « Pilotage de mes sections » seulement pour le Préfet, avec la carte « Absences du jour »", () => {
     const portal = readFileSync(new URL("./StudyDirectorPortal.tsx", import.meta.url), "utf8");
     expect(portal).toContain("{isPrefectOfStudies(user) && <PrefectDashboardSection");
     const section = readFileSync(new URL("./PrefectDashboardSection.tsx", import.meta.url), "utf8");
-    expect(section).toContain("Absences approuvées aujourd'hui");
+    expect(section).toContain("Absences du jour");
     expect(section).not.toContain("Enseignants absents");
     expect(section).toContain("Pilotage de mes sections");
     expect(section).not.toMatch(/>\s*Actualiser\s*</);
