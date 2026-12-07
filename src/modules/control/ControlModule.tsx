@@ -9,6 +9,7 @@ import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRub
 import { OtherCashInflowForm } from "../../components/finance/OtherCashInflowForm";
 import { FormerStudentPaymentForm } from "../../components/finance/FormerStudentPaymentForm";
 import { isArchivedStudent } from "../../utils/formerStudents";
+import { historyDay } from "../../utils/auditLabels";
 import { loadExpenseCashBalance, type PayrollCashBalance } from "../../services/personnelPayroll";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
@@ -1853,14 +1854,14 @@ export function ControlModule({
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => deletePayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-red-50 p-2 text-red-700 disabled:opacity-50" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
                       </div>
                     </div>
-                    <p className="break-words text-slate-500">{fee.name} {payment.collectionSchoolYearId ? `| Arriéré ${payment.debtSchoolYearName ?? payment.schoolYearId}` : ""} | {payment.currency ? formatCurrencyMoney(payment.amount, payment.currency) : formatMoney(payment.amount)} | {payment.paidAt}</p>
+                    <p className="break-words text-slate-500">{fee.name} {payment.collectionSchoolYearId ? `| Arriéré ${payment.debtSchoolYearName ?? "d'une année précédente"}` : ""} | {payment.currency ? formatCurrencyMoney(payment.amount, payment.currency) : formatMoney(payment.amount)} | {historyDay(payment.paidAt)}</p>
                     {payment.note && <p className="mt-1 break-words text-slate-600">Description : {payment.note}</p>}
                   </div>
                 );
               })}
             </div>
             {paymentEditTarget && <div className="grid min-w-0 gap-3 rounded border border-slate-300 bg-white p-3 text-sm">
-              <strong>Modifier le paiement — {paymentEditTarget.receiptNumber ?? paymentEditTarget.id}</strong>
+              <strong>Modifier le paiement — {paymentEditTarget.receiptNumber ?? `du ${historyDay(paymentEditTarget.paidAt)}`}</strong>
               <label className="grid gap-1">Ancien montant<input className="input" readOnly value={String(paymentEditTarget.amount)} /></label>
               <label className="grid gap-1">Nouveau montant<MoneyInput value={paymentEditAmount} onChange={setPaymentEditAmount} /></label>
               <label className="grid gap-1">Raison obligatoire<textarea className="input" maxLength={500} value={paymentEditReason} onChange={(event) => setPaymentEditReason(event.target.value)} /></label>

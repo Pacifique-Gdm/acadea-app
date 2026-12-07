@@ -7,7 +7,8 @@ import { CLASSES } from "../../types";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import { isSessionAuditAction } from "../../utils/audit";
-import { activityTimestamp, auditActionLabel } from "../../utils/activityHistory";
+import { activityTimestamp } from "../../utils/activityHistory";
+import { auditActionLabel, auditActorName } from "../../utils/auditLabels";
 
 /**
  * Version 1.16.5 : données du drawer d'une école gardées en mémoire pendant la session.
@@ -61,7 +62,7 @@ type TimelineLog = Pick<AuditLog, "id" | "action" | "actorName" | "createdAt">;
 export function mergeSchoolHistory(localLogs: AuditLog[], serverLogs: SchoolHistoryLog[], schoolId: string, schoolYearId?: string): TimelineLog[] {
   const local = localLogs.filter((log) => log.schoolId === schoolId && (!schoolYearId || !log.schoolYearId || log.schoolYearId === schoolYearId));
   const rows = new Map<string, TimelineLog>();
-  for (const log of [...serverLogs, ...local]) if (!rows.has(log.id) && !isSessionAuditAction(log.action)) rows.set(log.id, { ...log, action: auditActionLabel(log) });
+  for (const log of [...serverLogs, ...local]) if (!rows.has(log.id) && !isSessionAuditAction(log.action)) rows.set(log.id, { ...log, action: auditActionLabel(log), actorName: auditActorName(log) });
   return [...rows.values()].sort((first, second) => activityTimestamp(second.createdAt) - activityTimestamp(first.createdAt));
 }
 
