@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.2] — 2026-12-07 — Correction
+- Historique du contrôle : liste déroulante et filtres sur une ligne
+
 ## [1.59.1] — 2026-12-07 — Correction
 - Plus de page vide à la fin des PDF
 
