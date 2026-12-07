@@ -22,8 +22,8 @@ describe("Historique du contrôle : liste déroulante et filtres", () => {
     const order = ["Type d'historique", "École de l’historique", "Date début historique", "Date fin historique", "Exporter PDF"].map((label) => filters.indexOf(label));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // « lg:flex » sans retour à la ligne : tout tient sur une ligne à l'ordinateur.
-    expect(drawer).toContain('className="mb-3 grid min-w-0 grid-cols-1 gap-2 lg:flex lg:items-end" data-control-history-filters');
+    // « lg:flex » sans retour à la ligne : tout tient sur une ligne à l'ordinateur ; « lg:pr-2 » : 8 px entre le bouton et la barre verticale.
+    expect(drawer).toContain('className="mb-3 grid min-w-0 grid-cols-1 gap-2 lg:flex lg:items-end lg:pr-2" data-control-history-filters');
     expect(filters.match(/className="grid min-w-0 gap-1 text-sm lg:flex-1"/g)).toHaveLength(4);
     expect(filters).toContain('className="pdf-export-button w-full min-w-0 justify-center lg:w-auto lg:shrink-0"');
     expect(filters).not.toContain("col-span-2");
