@@ -66,13 +66,13 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
     </label>
     <details className="min-w-0 rounded border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
       <summary className="cursor-pointer font-semibold text-ink dark:text-slate-100">Filtres{hasFilters ? " actifs" : ""}</summary>
-      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2" data-drawer-line>
+      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2" data-drawer-line="tight">
         <label className="grid min-w-0 gap-1 text-sm" data-line="list">Langue
           <select className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" value={language} onChange={(event) => setLanguage(event.target.value as LibraryLanguage | "")}>
             <option value="">Toutes les langues</option><option value="Français">Français</option><option value="Anglais">Anglais</option><option value="Français / Anglais">Français / Anglais</option>
           </select>
         </label>
-        <label className="grid min-w-0 gap-1 text-sm" data-line="list">Origine
+        <label className="grid min-w-0 gap-1 text-sm" data-line="list-mid">Origine
           <select className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" value={origin} onChange={(event) => setOrigin(event.target.value as LibraryOrigin | "")}>
             <option value="">Toutes les origines</option><option value="RDC">RDC</option><option value="Francophonie / Afrique">Francophonie / Afrique</option><option value="International">International</option>
           </select>
@@ -82,7 +82,7 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
             <option value="">Tous les accès</option><option value="Gratuit">Gratuit</option><option value="Gratuit + payant">Gratuit + payant</option><option value="Gratuit avec compte">Gratuit avec compte</option>
           </select>
         </label>
-        <label className="grid min-w-0 gap-1 text-sm" data-line="list">Catégorie
+        <label className="grid min-w-0 gap-1 text-sm" data-line="list-mid">Catégorie
           <select className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" value={category} onChange={(event) => setCategory(event.target.value)}>
             <option value="">Toutes les catégories</option>{Array.from(new Set(allResources.map((resource) => resource.category))).map((item) => <option key={item} value={item}>{item}</option>)}
           </select>

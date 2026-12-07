@@ -380,7 +380,11 @@ html.dark .acadea-shimmer::after {
   [data-drawer-panel] [data-drawer-line] [data-line] { width: auto; min-width: 0; margin-top: 0; margin-bottom: 0; }
   [data-drawer-panel] [data-drawer-line] [data-line="search"] { flex: 2 1 15rem; }
   [data-drawer-panel] [data-drawer-line] [data-line="list"] { flex: 1 1 10rem; }
-  [data-drawer-panel] [data-drawer-line] [data-line="list-wide"] { flex: 1 1 16rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-wide"] { flex: 1 1 15rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-mid"] { flex: 1 1 12.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-user"] { flex: 1 1 13.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-short"] { flex: 0 0 8.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-school"] { flex: 4 1 19rem; }
   [data-drawer-panel] [data-drawer-line] [data-line="date"] { flex: 0 0 9rem; }
   [data-drawer-panel] [data-drawer-line] [data-line="button"],
   [data-drawer-panel] [data-drawer-line] [data-allocation-commands] > button { flex: 0 0 auto; width: auto; white-space: nowrap; }
@@ -395,6 +399,12 @@ html.dark .acadea-shimmer::after {
   [data-drawer-panel] [data-drawer-line] [data-line="actions"] > button { flex: 1 1 auto; white-space: nowrap; }
   /* Barre verticale dessinée par l'application : 8 px entre elle et le dernier élément de la ligne. */
   [data-drawer-panel] [data-vertical-scrollbar] ~ [data-drawer-line] { padding-right: 0.5rem; }
+  /* Lignes de 5 éléments (« tight »), jusqu'à 1365 px : boutons, listes et texte d'aide un peu plus serrés, pour que rien ne soit coupé. */
+  @media (max-width: 1365px) {
+    [data-drawer-panel] [data-drawer-line="tight"] select,
+    [data-drawer-panel] [data-drawer-line="tight"] [data-line="button"] { padding-left: 0.5rem; padding-right: 0.5rem; }
+    [data-drawer-panel] [data-drawer-line="tight"] [data-line="search"] input::placeholder { font-size: 0.8125rem; }
+  }
 }
 /* Onglets à gauche : de 1024 à 1439 px, la colonne laisse moins de place au contenu. Les filtres du tableau de bord
    (sections, dates, Réinitialiser, Exporter PDF) passent sous le titre, sur deux colonnes : plus rien ne dépasse à droite. */

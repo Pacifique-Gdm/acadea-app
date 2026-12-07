@@ -151,7 +151,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="shrink-0 space-y-3 border-b border-slate-100 bg-white pb-3">
         {/* Ordinateur : toutes les commandes sur une seule ligne (data-drawer-line, styles.css). Téléphone : inchangé. */}
-        <div className="space-y-3" data-drawer-line>
+        <div className="space-y-3" data-drawer-line="tight">
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="search">
             Recherche

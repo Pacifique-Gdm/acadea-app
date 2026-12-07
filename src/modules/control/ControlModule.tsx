@@ -1863,7 +1863,7 @@ export function ControlModule({
               />
             </label>
           </>}
-          {historyKind === "expenses" && <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 -mb-1 lg:mb-0" data-line="search">
+          {historyKind === "expenses" && <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 !-mb-1 lg:!mb-0" data-line="search">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input value={expenseHistoryQuery} onChange={(event) => setExpenseHistoryQuery(event.target.value)} className="min-w-0 flex-1 outline-none" placeholder="Rechercher une dépense" aria-label="Rechercher dans l'historique des dépenses" />
           </label>}

@@ -37,12 +37,12 @@ describe("Tiroirs : une seule ligne sur ordinateur", () => {
 
   it.each([
     ["modules/control/ControlModule.tsx", '<div className="space-y-3" data-drawer-line>', "filteredHistoryPayments.length === 0", ["Type d'historique", "Rechercher par nom ou matricule", "Rechercher une dépense"]],
-    ["components/history/ActivityHistoryContent.tsx", 'data-drawer-line={role === "admin" ? "" : undefined}', "filteredItems.length === 0", ["Rechercher dans l'historique", '<option value="all">Tout', "Filtrer par utilisateur", "Début de la période", "Fin de la période"]],
-    ["components/parents/ParentsDirectoryDrawer.tsx", '<div className="space-y-3" data-drawer-line>', "<ErrorNotice", ["Recherche\n", "Créer un parent", "Supprimer un parent", "Classe\n", '"Imprimer"']],
+    ["components/history/ActivityHistoryContent.tsx", 'data-drawer-line={role === "admin" ? "tight" : undefined}', "filteredItems.length === 0", ["Rechercher dans l'historique", '<option value="all">Tout', "Filtrer par utilisateur", "Début de la période", "Fin de la période"]],
+    ["components/parents/ParentsDirectoryDrawer.tsx", '<div className="space-y-3" data-drawer-line="tight">', "<ErrorNotice", ["Recherche\n", "Créer un parent", "Supprimer un parent", "Classe\n", '"Imprimer"']],
     ["modules/menu/PersonnelDrawerContent.tsx", 'data-drawer-line={user.role === "school_admin" ? "" : undefined}', "{!profileReady && <LoadingSkeleton", [">Actions <", "Imprimer</button>", "Paiements du personnel — justificatifs"]],
-    ["modules/library/LibraryDrawer.tsx", 'sm:grid-cols-2" data-drawer-line>', "{hasFilters && <button", ['"list">Langue', '"list">Origine', '"list">Accès', '"list">Catégorie', '"list-wide">Type de ressource']],
+    ["modules/library/LibraryDrawer.tsx", 'sm:grid-cols-2" data-drawer-line="tight">', "{hasFilters && <button", ['"list">Langue', '"list-mid">Origine', '"list">Accès', '"list-mid">Catégorie', '"list-wide">Type de ressource']],
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "finance") return <div className="grid min-w-0 gap-2" data-drawer-line>', "\n", ["<SchoolPdfControls", "Date de début", "Date de fin"]],
-    ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "personnel") return <div className="grid min-w-0 gap-2" data-drawer-line>', "\n", ["<SchoolPdfControls", "Rechercher", "Filtrer par rôle", "Filtrer par statut"]],
+    ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "personnel") return <div className="grid min-w-0 gap-2" data-drawer-line="tight">', "\n", ["<SchoolPdfControls", "Rechercher", "Filtrer par rôle", "Filtrer par statut"]],
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "history") return <div className="grid min-w-0 gap-2" data-drawer-line>', "\n", ["<SchoolPdfControls", "Rechercher"]],
     ["modules/teacher/ConsolidatedGradesView.tsx", 'data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}', "<ErrorNotice", ["Type de filtre", "Choix correspondant", "Exporter PDF", "Période de référence"]],
     ["modules/studies/GradeValidationContent.tsx", '<div className="grid gap-4" data-drawer-line>', "{classId && !status", ['"list">Classe', '"list">Période']],
@@ -58,6 +58,6 @@ describe("Tiroirs : une seule ligne sur ordinateur", () => {
   it("l'école et Exporter PDF de la Coordination rejoignent la ligne", () => {
     const controls = line("modules/coordination/CoordinationMenu.tsx", "function SchoolPdfControls(", "\n");
     expect(controls).toContain("data-drawer-line-group");
-    inOrder(controls, ['data-line="list-wide"', 'data-line="button"', "Exporter PDF"]);
+    inOrder(controls, ['data-line="list-school"', 'data-line="button"', "Exporter PDF"]);
   });
 });
