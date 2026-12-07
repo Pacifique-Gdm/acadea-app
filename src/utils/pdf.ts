@@ -43,7 +43,7 @@ type AcadPdfOptions = {
   orientation?: "portrait" | "landscape";
   throwOnError?: boolean;
   paginateConsolidatedGrades?: boolean;
-  /** Texte dessiné à sa vraie hauteur (PDF de l'Accueil : chiffre au centre des sphères). Voir withExactPdfTextBaseline. */
+  /** Texte dessiné à sa vraie hauteur : d'office pour tous les PDF (8/12/2026). Voir withExactPdfTextBaseline. */
   exactTextBaseline?: boolean;
 };
 
@@ -167,7 +167,7 @@ export function pdfSection(title: string, bodyHtml: string, options: { pageBreak
   `;
 }
 
-export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false, exactTextBaseline = false }: AcadPdfOptions) {
+export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false, exactTextBaseline = true }: AcadPdfOptions) {
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
