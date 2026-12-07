@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.5] — 2026-12-07 — Correction
+- Historique du contrôle : liste déroulante et filtres sur une ligne
+
 ## [1.58.4] — 2026-12-07 — Correction
 - Historiques lisibles partout (école, Coordination, Sous-coordinations, tiroir d'une école, Contrôle, PDF) : phrases simples au lieu des codes, nom de la personne quand il est connu, dates en français, heure sans les secondes, plus de numéros techniques
 - Sous-coordination : les tiroirs Historique, Cas sociaux et prises en charge, Types de frais, Rapport financier et Personnels s'ouvrent de nouveau ; elle lit l'historique de ses écoles seulement
