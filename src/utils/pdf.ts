@@ -314,6 +314,8 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
   let pageIndex = 0;
 
   while (sourceY < sourceContentEnd) {
+    // Plus rien à dessiner jusqu'à la fin : pas de dernière page vide. « Page X / Y » est compté ensuite (addPdfFooters).
+    if (pageIndex > 0 && isPdfAreaBlank(sourceContext, source.width, sourceY, sourceContentEnd)) break;
     if (pageIndex > 0) doc.addPage();
     const proposedEnd = Math.min(sourceY + pageHeightPx, sourceContentEnd);
     const protectedEnd = fixedPageBoundaries ? proposedEnd : avoidProtectedPdfRangeCut(sourceY, proposedEnd, pageHeightPx, protectedRanges);
@@ -355,6 +357,21 @@ export function findPdfContentEnd(context: CanvasRenderingContext2D, width: numb
     }
   }
   return Math.min(height, Math.max(1, bottomBleedPx));
+}
+
+/**
+ * Vrai seulement si TOUS les points sont blanc pur, du haut au bas de la zone : un filet fin, une signature, un total
+ * ou un texte très clair suffit à garder la page.
+ */
+export function isPdfAreaBlank(context: CanvasRenderingContext2D, width: number, startY: number, endY: number) {
+  // Du bas vers le haut : le dernier trait du document est en bas, la réponse est immédiate s'il reste du contenu.
+  for (let y = endY - 1; y >= startY; y -= 1) {
+    const pixels = context.getImageData(0, y, width, 1).data;
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index + 3] > 0 && (pixels[index] < 255 || pixels[index + 1] < 255 || pixels[index + 2] < 255)) return false;
+    }
+  }
+  return true;
 }
 
 type PdfProtectedRange = { start: number; end: number };
