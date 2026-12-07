@@ -435,14 +435,20 @@ export function ControlModule({
   // une fiche illisible ne fait manquer que ce nom (« Ancien élève » seul), jamais la ligne.
   const historyKnownStudents = useMemo(() => new Map([...data.students.filter((student) => student.schoolId === school.id), ...yearData.students, ...historyExtraStudents].map((student) => [student.id, student])), [data.students, yearData.students, historyExtraStudents, school.id]);
   const historyMissingStudentIds = useMemo(() => historyPaymentStudentIds(rawHistoryPayments.filter((payment) => payment.formerStudent === true))
-    .filter((id) => !historyKnownStudents.has(id) && !historyStudentReadIds.current.has(id)).sort().join("|"), [rawHistoryPayments, historyKnownStudents]);
+    .filter((id) => !historyKnownStudents.has(id)).sort().join("|"), [rawHistoryPayments, historyKnownStudents]);
+  useEffect(() => { historyStudentReadIds.current.clear(); setHistoryExtraStudents([]); }, [school.id]);
   useEffect(() => {
     if (!historyOpen || historyKind !== "payments" || !historyMissingStudentIds) return;
-    const ids = historyMissingStudentIds.split("|");
+    // Chaque fiche n'est demandée qu'une fois ; la réponse n'est jamais jetée quand la liste se recharge
+    // (seule une réponse d'une autre école est ignorée).
+    const ids = historyMissingStudentIds.split("|").filter((id) => !historyStudentReadIds.current.has(id));
+    if (!ids.length) return;
     ids.forEach((id) => historyStudentReadIds.current.add(id));
-    let cancelled = false;
-    void readSchoolStudentsByIds(school.id, ids).then((students) => { if (!cancelled && students.length) setHistoryExtraStudents((current) => [...current, ...students]); });
-    return () => { cancelled = true; };
+    const schoolId = school.id;
+    void readSchoolStudentsByIds(schoolId, ids).then((students) => {
+      const fresh = students.filter((student) => student.schoolId === schoolId);
+      if (fresh.length) setHistoryExtraStudents((current) => [...current.filter((student) => student.schoolId === schoolId), ...fresh]);
+    });
   }, [historyOpen, historyKind, historyMissingStudentIds, school.id]);
   const historyPayments = rawHistoryPayments
     .map((payment) => {
