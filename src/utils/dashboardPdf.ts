@@ -210,7 +210,7 @@ export async function exportDashboardReportPdf({
   classRows: DashboardClassRow[];
   totalGirls: number;
   totalBoys: number;
-  /** Total du tableau « Élèves par classe » (filles + garçons), comme à l'écran. */
+  /** Total du tableau « Élèves par classe » : tous les élèves actifs, même sans sexe renseigné, comme à l'écran. */
   totalStudents: number;
   /** Carte « Nombre total d'élèves » : élèves actifs, le même chiffre que la carte de l'écran. */
   activeStudents?: number;
