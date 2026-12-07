@@ -711,11 +711,6 @@ html.dark .dashboard-date-input:not(.acadea-pdf *) { color: #e2e8f0; }
 html.dark .input::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input, textarea)::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], .acadea-pdf *), textarea:not(.acadea-pdf *)) { background-color: transparent; }
-/* Logo de l'application sur une plaque blanche, comme l'écran de chargement : son bleu se lit mal sur fond sombre. */
-html.dark .logo-plaque { width: fit-content; padding: 10px 14px; border-radius: 14px; background-color: #ffffff; }
-/* Connexion sur téléphone : plaque mince sur petit écran ; logo plus grand, donc slogan plus lisible, quand il y a la place. */
-@media (max-width: 1023.98px) and (max-height: 700px) { html.dark .logo-plaque { padding: 4px 12px; } }
-@media (max-width: 1023.98px) and (min-height: 701px) { html.dark .login-logo .logo-plaque img { max-height: 88px; } }
 html.dark .secondary-button:hover:not(.acadea-pdf *) { background-color: #273449; }
 html.dark .primary-button:not(.acadea-pdf *),
 html.dark .pdf-export-button:not(.acadea-pdf *),

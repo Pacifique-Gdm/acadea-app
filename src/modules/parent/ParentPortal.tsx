@@ -39,6 +39,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { PARENT_NO_CHILDREN_MESSAGE, parentHasNoChildren } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 
 type ParentTab = "children" | "messages" | "menu";
@@ -78,6 +79,8 @@ type ParentPortalProps = {
   renderActivityHistory: () => ReactNode;
   createId: (prefix: string) => string;
   maxValveDocumentBytes: number;
+  /** Actualisation en cours ou en erreur : la liste des enfants n'est pas confirmée. */
+  childrenUnconfirmed?: boolean;
 };
 
 export function ParentPortal({
@@ -94,6 +97,7 @@ export function ParentPortal({
   renderActivityHistory,
   createId,
   maxValveDocumentBytes,
+  childrenUnconfirmed = false,
 }: ParentPortalProps) {
   const [activeParentTab, setActiveParentTab] = useState<ParentTab>("children");
   const [parentAccountOpen, setParentAccountOpen] = useState(false);
@@ -418,6 +422,7 @@ export function ParentPortal({
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
+            {parentHasNoChildren(data, user.parentId, childrenUnconfirmed) && <p role="status" className="rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{PARENT_NO_CHILDREN_MESSAGE}</p>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(

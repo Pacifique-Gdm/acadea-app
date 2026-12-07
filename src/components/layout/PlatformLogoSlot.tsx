@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ACADEA_LOGO_SVG, isCurrentOfficialLogo } from "../ui/acadeaWordmark";
 
 // shadow={false} : logo posé à plat sur le blanc, sans ombre (écran de connexion) ; éclairci de 2 % pour que
 // son fond presque blanc (253) devienne blanc pur : aucun carré visible autour du logo.
-// « logo-plaque » : en mode sombre, le logo est posé sur une plaque blanche (styles.css), comme l'écran de chargement.
+// Logo officiel actuel : son dessin exact, sans le slogan, en bleu éclairci en mode sombre (index.html). Autre logo : son image.
 export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { logoUrl: string; compact?: boolean; shadow?: boolean }) {
   const [logoShape, setLogoShape] = useState<"horizontal" | "vertical" | "balanced">("balanced");
   useEffect(() => {
     setLogoShape("balanced");
   }, [logoUrl]);
+  const official = useMemo(() => isCurrentOfficialLogo(logoUrl), [logoUrl]);
   const logoSource = logoUrl || "/acadea-icon.png";
 
   const containerClass =
@@ -35,9 +37,13 @@ export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { 
           ? "max-h-16"
           : "max-h-24 sm:max-h-28";
 
+  if (official) {
+    return <div role="img" aria-label="Logo de l'application" className={`mx-auto w-full [&>svg]:block [&>svg]:h-auto [&>svg]:w-full ${compact ? "mb-4 max-w-[170px] py-1" : "max-w-[190px] py-2 lg:max-w-[250px] lg:py-3"}`} dangerouslySetInnerHTML={{ __html: ACADEA_LOGO_SVG }} />;
+  }
+
   return (
     <div
-      className={`logo-plaque mx-auto flex w-full items-center justify-center ${compact ? "mb-4" : ""} ${containerClass}`}
+      className={`mx-auto flex w-full items-center justify-center ${compact ? "mb-4" : ""} ${containerClass}`}
     >
       <img
         src={logoSource}

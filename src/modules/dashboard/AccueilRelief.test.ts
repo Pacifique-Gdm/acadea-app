@@ -53,7 +53,10 @@ describe("logo : écran de chargement et icônes", () => {
       expect(source).toContain(ACADEA_WORDMARK_SVG);
       expect(source).toContain(ACADEA_A_SVG);
     }
-    expect(page).toContain("html.dark .acadea-splash__plate { padding: 14px 12px; border-radius: 14px; background: #ffffff; }");
+    // Sombre : bleu éclairci, sans plaque ni slogan visible.
+    expect(page).toMatch(/html\.dark :is\(\.acadea-splash__word, \.acadea-logo\) path:not\([^{]*\{ fill: url\(#acadea-sombre\); \}/);
+    expect(html + page).not.toContain("acadea-splash__plate");
+    expect(html + page).not.toContain("acadea-splash__slogan");
   });
 
   it("petite icône de notification : 96 × 96, blanc sur transparent, un seul sommet centré (pas d'accent)", () => {

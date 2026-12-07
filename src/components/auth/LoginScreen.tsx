@@ -230,7 +230,7 @@ export function LoginScreen({
       <h1 className="sr-only lg:hidden">{LOGIN_SLOGAN}</h1>
       <div className={`relative flex min-h-0 flex-1 basis-0 flex-col items-center justify-center overflow-y-auto ${blurred ? "bg-transparent px-4 py-3.5 max-lg:-mt-[62px]" : "bg-white px-5 py-2"} lg:mt-0 lg:basis-auto lg:overflow-visible lg:rounded-none ${blurred ? "" : "lg:bg-[#F5F7FB] "}lg:px-10 lg:py-6`}>
       <section className={`flex w-full max-w-[460px] flex-1 flex-col justify-evenly gap-1 bg-white [animation:loginCardIn_520ms_ease-out] lg:block lg:flex-none lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-white/80 lg:p-6 lg:shadow-[0_24px_80px_rgba(15,23,42,0.10)]${blurred ? " relative z-[2] rounded-[24px] border border-white/80 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)]" : ""}`}>
-        <div className="login-logo max-lg:[&>div]:min-h-0 max-lg:[@media(max-height:800px)]:[&_img]:max-h-16 max-lg:[@media(max-height:700px)]:[&_img]:max-h-12">
+        <div className="max-lg:[&>div]:min-h-0 max-lg:[@media(max-height:800px)]:[&_img]:max-h-16 max-lg:[@media(max-height:700px)]:[&_img]:max-h-12">
           <PlatformLogoSlot logoUrl={platformLogoUrl} shadow={false} />
         </div>
 
@@ -286,7 +286,7 @@ export function LoginScreen({
 
           <button
             disabled={loading}
-            className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-ink font-semibold text-white transition duration-200 hover:bg-[#0f1a30] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
+            className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] font-semibold text-white transition duration-200 hover:bg-[#1e40af] active:scale-[0.98] active:bg-[#1e40af] disabled:cursor-not-allowed disabled:bg-[#4a6bd0] lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
           >
             {loading ? "Connexion..." : "Se connecter"}
           </button>
