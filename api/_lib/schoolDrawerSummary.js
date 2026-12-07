@@ -70,12 +70,38 @@ export function auditTime(value) {
   return 0;
 }
 
+const plain = (value) => text(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Opérations d'argent reconnues par le type de la ligne (toutes les lignes écrites par le serveur ont ce type). */
+const FINANCIAL_RESOURCES = new Set(["payment", "expense", "cashInflow", "feeType", "feeKind", "personnelPayment", "feeAllocation"]);
+/** Anciennes lignes sans type : reconnues par les mots de leur texte (sans accents, au singulier comme au pluriel). */
+const FINANCIAL_WORDS = /\b(paiements?|payements?|paye(e|s|es|r)?|depenses?|frais|montants?|caisses?|encaissements?|decaissements?|repartitions?|soldes?|remboursements?|rembourse(e|s|es|r)?|versements?|salaires?|paies?|recettes?|recus?|minerval|arrieres?|dettes?|cas sociaux|cas social|prises? en charge|reductions?|autres? entrees?)\b/;
+/** Un nombre à côté d'une monnaie : « 50 000 FC », « $ 25 », « 12,5 USD »… */
+const CURRENCY = "(?:fc|cdf|usd|eur|francs?|dollars?|euros?|\\$|€)";
+const AMOUNT = new RegExp(`\\d\\s*${CURRENCY}(?![a-z])|(?:^|[^a-z])${CURRENCY}\\s*:?\\s*\\d`);
+
+/**
+ * Super admin sans finances (oui de Pacifique du 7/12/2026) : vrai pour une ligne d'argent (paiement, dépense, autre entrée,
+ * type de frais, répartition, paie…) ou dont le texte contient un montant. Ces lignes ne quittent jamais le serveur.
+ */
+export function isFinancialAuditRow(row) {
+  const eventType = text(row.eventType);
+  if (eventType.startsWith("finance.") || text(row.actionCode).startsWith("fee-allocation.") || FINANCIAL_RESOURCES.has(row.resourceType)) return true;
+  const shown = plain(text(row.action) || text(row.details));
+  if (AMOUNT.test(shown)) return true;
+  // Une ligne typée et non financière reste (exemple : « Changement de classe (paiements rattachés) »).
+  return !eventType && FINANCIAL_WORDS.test(shown);
+}
+
+/** Sans action, le texte libre n'est montré que s'il ne contient aucun chiffre (un montant peut être écrit sans monnaie). */
+const publicAction = (row) => text(row.action) || (/\d/.test(text(row.details)) ? "Activité enregistrée" : text(row.details));
+
 /** Une ligne d'historique réduite à ce que le drawer affiche. */
 function publicAuditLog(row) {
   const time = auditTime(row.createdAt);
   return {
     id: row.id,
-    action: text(row.action) || text(row.details),
+    action: publicAction(row),
     actorName: text(row.actorName),
     createdAt: time ? new Date(time).toISOString() : "",
     ...(text(row.schoolYearId) ? { schoolYearId: row.schoolYearId } : {}),
@@ -88,9 +114,9 @@ export function isSessionAuditAction(action) {
   return ["connexion", "deconnexion", "login", "logout", "sign in", "sign out"].some((item) => normalized.includes(item));
 }
 
-/** Lignes du journal triées de la plus récente à la plus ancienne, sans les connexions. */
+/** Lignes du journal triées de la plus récente à la plus ancienne, sans les connexions ni les lignes d'argent. */
 export function sortSchoolHistory(rows) {
-  return rows.map(publicAuditLog).filter((row) => !isSessionAuditAction(row.action)).sort((first, second) => Date.parse(second.createdAt || 0) - Date.parse(first.createdAt || 0)
+  return rows.filter((row) => !isFinancialAuditRow(row)).map(publicAuditLog).filter((row) => !isSessionAuditAction(row.action)).sort((first, second) => Date.parse(second.createdAt || 0) - Date.parse(first.createdAt || 0)
     || second.id.localeCompare(first.id));
 }
 
@@ -109,7 +135,10 @@ export function forgetSchoolHistory(schoolId) {
   for (const key of historyCache.keys()) if (!schoolId || key.startsWith(`${schoolId}__`)) historyCache.delete(key);
 }
 
-const HISTORY_FIELDS = ["action", "details", "actorName", "createdAt", "schoolYearId"];
+/** `eventType`, `actionCode` et `resourceType` servent seulement à écarter les lignes d'argent : ils ne sont pas envoyés. */
+const HISTORY_FIELDS = ["action", "details", "actorName", "createdAt", "schoolYearId", "eventType", "actionCode", "resourceType"];
+/** Plus grand paquet lu d'un coup quand beaucoup de lignes d'argent se suivent. */
+const HISTORY_BATCH_MAX = 500;
 
 /**
  * Méthode de repli (tant que l'index n'est pas installé) : le serveur lit tout le journal de l'année
@@ -183,13 +212,16 @@ function decodeCursor(cursor) {
   } catch { return null; }
 }
 
-/** Lit dans une suite jusqu'à `want` lignes visibles (les connexions sont sautées), par petits paquets. */
+/**
+ * Lit dans une suite jusqu'à `want` lignes visibles (les connexions et les lignes d'argent sont sautées). Le premier paquet
+ * est petit ; les suivants grandissent, pour traverser vite une longue série de paiements.
+ */
 async function takeVisible(stream, cursor, want, meter) {
   const visible = [];
   if (cursor === "end") return { visible, exhausted: true };
   let after = cursor;
   let exhausted = false;
-  const batch = want + 2;
+  let batch = want + 2;
   while (visible.length < want && !exhausted) {
     let query = stream.query().select(...HISTORY_FIELDS).limit(batch);
     if (after) query = query.startAfter(...stream.after(after));
@@ -197,15 +229,18 @@ async function takeVisible(stream, cursor, want, meter) {
     meter.reads += Math.max(1, snapshot.docs.length);
     for (const doc of snapshot.docs) {
       after = stream.position(doc);
-      const row = publicAuditLog({ id: doc.id, ...doc.data() });
+      const data = { id: doc.id, ...doc.data() };
+      if (isFinancialAuditRow(data)) continue;
+      const row = publicAuditLog(data);
       if (!isSessionAuditAction(row.action)) visible.push({ row, position: after });
     }
     if (snapshot.docs.length < batch) exhausted = true;
+    batch = Math.min(batch * 4, HISTORY_BATCH_MAX);
   }
   return { visible, exhausted };
 }
 
-/** Avec l'index : environ 2 × 13 documents lus par page, quelle que soit la taille du journal. */
+/** Avec l'index : environ 2 × 13 documents lus par page, plus les lignes d'argent à sauter entre deux lignes visibles. */
 async function readSchoolHistoryWithIndex(db, schoolId, schoolYearId, position, pageSize, meter) {
   const streams = historyStreams(db, schoolId, schoolYearId);
   const [fromText, fromTime] = await Promise.all([

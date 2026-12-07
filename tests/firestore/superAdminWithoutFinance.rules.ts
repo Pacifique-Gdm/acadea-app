@@ -1,0 +1,126 @@
+import { readFileSync } from "node:fs";
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
+import { collection, doc, getDoc, getDocs, limit, query, setDoc, updateDoc, where } from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+// Super admin sans finances (oui de Pacifique du 7/12/2026) : « le Super admin ne voit JAMAIS les données financières des écoles ».
+let environment: RulesTestEnvironment;
+const schoolId = "school-a", schoolYearId = "year-a", coordinationId = "coord-a", subCoordinationId = "sub-a";
+const client = (uid: string, claims: Record<string, string>) => environment.authenticatedContext(uid, claims).firestore();
+const superAdmin = () => client("super", { role: "super_admin" });
+// Même avec une école ou une coordination dans son jeton, un Super admin ne retrouve pas l'accès par une autre branche.
+const superAdminWithScopes = () => client("super", { role: "super_admin", schoolId, coordinationId, subCoordinationId, parentId: "parent-a" });
+const school = (uid: string, role: string) => client(uid, { role, schoolId, ...(role === "parent" ? { parentId: "parent-a" } : {}) });
+const coordinator = () => client("coordinator", { role: "coordination_admin", coordinationId });
+const subCoordinator = () => client("sub", { role: "sub_coordination_admin", coordinationId, subCoordinationId });
+const closed = ["payments", "expenses", "cashInflows", "feeTypes", "auditLogs"];
+const schoolScope = () => where("schoolId", "==", schoolId);
+
+beforeAll(async () => {
+  environment = await initializeTestEnvironment({ projectId: "demo-super-admin-finance", firestore: { rules: readFileSync("firestore.rules", "utf8") } });
+}, 60_000);
+beforeEach(async () => {
+  await environment.clearFirestore();
+  await environment.withSecurityRulesDisabled(async (context) => {
+    const seed = (path: string, data: Record<string, unknown>) => setDoc(doc(context.firestore(), path), data);
+    await Promise.all([
+      seed("users/super", { id: "super", role: "super_admin", status: "active", schoolId, coordinationId, subCoordinationId, parentId: "parent-a" }),
+      ...[["admin", "school_admin"], ["cashier", "cashier"], ["secretary", "secretary"]].map(([uid, role]) => seed(`users/${uid}`, { id: uid, role, schoolId, status: "active", active: true })),
+      seed("users/parent", { id: "parent", role: "parent", schoolId, parentId: "parent-a", status: "active" }),
+      seed("users/coordinator", { id: "coordinator", role: "coordination_admin", coordinationId, status: "active" }),
+      seed("users/sub", { id: "sub", role: "sub_coordination_admin", coordinationId, subCoordinationId, status: "active" }),
+      seed(`coordinations/${coordinationId}`, { id: coordinationId, status: "active", principalCoordinatorUserId: "coordinator" }),
+      seed(`coordinationSchools/${coordinationId}__${schoolId}`, { coordinationId, schoolId, active: true }),
+      seed(`subCoordinations/${subCoordinationId}`, { id: subCoordinationId, coordinationId, coordinatorUserId: "sub", active: true, status: "active" }),
+      seed(`subCoordinationSchools/${subCoordinationId}__${schoolId}`, { subCoordinationId, coordinationId, schoolId, active: true }),
+      seed(`schools/${schoolId}`, { id: schoolId, name: "École fictive", status: "active", activeSchoolYearId: schoolYearId }),
+      seed(`schoolYears/${schoolYearId}`, { id: schoolYearId, schoolId, status: "active", active: true }),
+      ...closed.map((name) => seed(`${name}/item`, { id: "item", schoolId, schoolYearId, amount: 12345, parentId: "parent-a", actorId: "admin" })),
+      ...["cashier", "secretary"].map((uid) => seed(`auditLogs/${uid}`, { id: uid, schoolId, schoolYearId, actorId: uid })),
+      // Notifications : celles du Super admin (récente, et ancienne sans « platformMessage ») et celles des autres.
+      seed("notifications/mine", { id: "mine", platformMessage: true, recipientUserId: "super", type: "message", schoolId, read: false }),
+      seed("notifications/mine-old", { id: "mine-old", recipientUserId: "super", type: "message", read: false }),
+      seed("notifications/staff", { id: "staff", recipientUserId: "admin", type: "payment", schoolId, schoolYearId, read: false, body: "Montant payé : 12345" }),
+      seed("notifications/family", { id: "family", recipientRole: "parent", parentId: "parent-a", type: "payment", schoolId, schoolYearId, read: false, body: "Montant payé : 12345" }),
+      seed("notifications/platform-other", { id: "platform-other", platformMessage: true, recipientUserId: "coordinator", type: "message", schoolId, read: false }),
+    ]);
+  });
+}, 60_000);
+afterAll(async () => environment?.cleanup(), 60_000);
+
+describe("le Super admin ne lit aucune donnée financière", () => {
+  for (const name of closed) {
+    it(`${name} : fiche et listes refusées, même avec une école ou une coordination dans le jeton`, async () => {
+      for (const database of [superAdmin(), superAdminWithScopes()]) {
+        await assertFails(getDoc(doc(database, name, "item")));
+        await assertFails(getDocs(collection(database, name)));
+        await assertFails(getDocs(query(collection(database, name), schoolScope())));
+        await assertFails(getDocs(query(collection(database, name), schoolScope(), where("schoolYearId", "==", schoolYearId), limit(1))));
+      }
+    });
+  }
+
+  it("notifications : celles des autres sont refusées (fiche et listes)", async () => {
+    for (const database of [superAdmin(), superAdminWithScopes()]) {
+      for (const id of ["staff", "family", "platform-other"]) await assertFails(getDoc(doc(database, "notifications", id)));
+      await assertFails(getDocs(collection(database, "notifications")));
+      await assertFails(getDocs(query(collection(database, "notifications"), schoolScope())));
+      await assertFails(getDocs(query(collection(database, "notifications"), where("recipientUserId", "==", "admin"))));
+    }
+  });
+
+  it("notifications : il lit les siennes (même requête que la cloche, anciennes comprises) et les marque lues", async () => {
+    const bell = query(collection(superAdmin(), "notifications"), where("recipientUserId", "==", "super"), where("read", "==", false), limit(100));
+    expect((await assertSucceeds(getDocs(bell))).docs.map((item) => item.id).sort()).toEqual(["mine", "mine-old"]);
+    await assertSucceeds(getDoc(doc(superAdmin(), "notifications", "mine-old")));
+    await assertSucceeds(updateDoc(doc(superAdmin(), "notifications", "mine"), { read: true }));
+    expect((await assertSucceeds(getDocs(bell))).docs.map((item) => item.id)).toEqual(["mine-old"]);
+    await assertFails(updateDoc(doc(superAdmin(), "notifications", "staff"), { read: true }));
+  });
+
+  it("il lit toujours les écoles, années, comptes, coordinations et leurs liens", async () => {
+    for (const [name, id] of [["schools", schoolId], ["schoolYears", schoolYearId], ["users", "admin"], ["coordinations", coordinationId], ["coordinationSchools", `${coordinationId}__${schoolId}`],
+      ["subCoordinations", subCoordinationId], ["subCoordinationSchools", `${subCoordinationId}__${schoolId}`]]) {
+      await assertSucceeds(getDoc(doc(superAdmin(), name, id)));
+      await assertSucceeds(getDocs(collection(superAdmin(), name)));
+    }
+  });
+});
+
+describe("rien ne change pour les écoles et les Coordinations", () => {
+  it("l'administrateur lit les cinq collections de son école", async () => {
+    for (const name of closed) {
+      await assertSucceeds(getDoc(doc(school("admin", "school_admin"), name, "item")));
+      await assertSucceeds(getDocs(query(collection(school("admin", "school_admin"), name), schoolScope())));
+    }
+  });
+  it("la Coordination et la Sous-coordination lisent les cinq collections de leurs écoles", async () => {
+    for (const database of [coordinator(), subCoordinator()]) for (const name of closed) {
+      await assertSucceeds(getDoc(doc(database, name, "item")));
+      await assertSucceeds(getDocs(query(collection(database, name), schoolScope())));
+    }
+  });
+  it("le caissier garde ses lectures", async () => {
+    const cashier = school("cashier", "cashier");
+    for (const name of ["payments", "expenses", "cashInflows", "feeTypes"]) await assertSucceeds(getDocs(query(collection(cashier, name), schoolScope())));
+    await assertSucceeds(getDoc(doc(cashier, "auditLogs", "cashier")));
+    await assertFails(getDoc(doc(cashier, "auditLogs", "item")));
+  });
+  it("le secrétaire garde ses lectures et ses refus", async () => {
+    const secretary = school("secretary", "secretary");
+    for (const name of ["payments", "feeTypes"]) await assertSucceeds(getDocs(query(collection(secretary, name), schoolScope())));
+    for (const name of ["expenses", "cashInflows"]) await assertFails(getDoc(doc(secretary, name, "item")));
+    await assertSucceeds(getDoc(doc(secretary, "auditLogs", "secretary")));
+  });
+  it("le parent garde ses paiements, les types de frais et ses notifications", async () => {
+    const parent = school("parent", "parent");
+    await assertSucceeds(getDocs(query(collection(parent, "payments"), schoolScope(), where("parentId", "==", "parent-a"))));
+    await assertSucceeds(getDocs(query(collection(parent, "feeTypes"), schoolScope())));
+    await assertSucceeds(getDoc(doc(parent, "notifications", "family")));
+    for (const name of ["expenses", "cashInflows", "auditLogs"]) await assertFails(getDoc(doc(parent, name, "item")));
+  });
+  it("les notifications de l'école et de la Coordination restent lisibles par leurs destinataires", async () => {
+    await assertSucceeds(getDoc(doc(school("admin", "school_admin"), "notifications", "staff")));
+    await assertSucceeds(getDoc(doc(coordinator(), "notifications", "platform-other")));
+  });
+});

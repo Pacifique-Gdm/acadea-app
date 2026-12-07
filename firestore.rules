@@ -1148,9 +1148,10 @@ service cloud.firestore {
     }
     match /socialSupportFeeLocks/{feeId} { allow read: if schoolAdmin() && sameTenantResource(); allow write: if false; }
     match /socialSupportRequests/{requestId} { allow read, write: if false; }
+    // Super admin sans finances (oui de Pacifique du 7/12/2026) : le Super admin ne lit JAMAIS les paiements, dépenses,
+    // autres entrées, types de frais ni l'historique des écoles. Ne pas remettre superAdmin() dans ces lectures.
     match /payments/{paymentId} {
-      allow read: if superAdmin()
-        || coordinatorSchool(resource.data.schoolId)
+      allow read: if coordinatorSchool(resource.data.schoolId)
         || (role() in ["school_admin", "cashier", "secretary"] && sameTenantResource())
         || (parentUser() && resource.data.schoolId == tenantSchoolId() && resource.data.parentId == tenantParentId());
       // Financial mutations are performed exclusively by the authenticated
@@ -1159,7 +1160,7 @@ service cloud.firestore {
     }
 
     match /expenses/{expenseId} {
-      allow read: if superAdmin() || coordinatorSchool(resource.data.schoolId) || role() in ["school_admin", "cashier"] && sameTenantResource();
+      allow read: if coordinatorSchool(resource.data.schoolId) || role() in ["school_admin", "cashier"] && sameTenantResource();
       allow create, update, delete: if false;
     }
 
@@ -1180,7 +1181,7 @@ service cloud.firestore {
     }
 
     match /cashInflows/{inflowId} {
-      allow read: if superAdmin() || coordinatorSchool(resource.data.schoolId)
+      allow read: if coordinatorSchool(resource.data.schoolId)
         || (role() in ["school_admin", "cashier"] && sameTenantResource());
       // Encaissements créés uniquement par la transaction Admin vérifiée.
       allow create, update, delete: if false;
@@ -1218,9 +1219,9 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Le Super admin ne lit pas l'historique directement : le serveur lui envoie les lignes sans argent (api/_lib/schoolDrawerSummary.js).
     match /auditLogs/{auditLogId} {
-      allow read: if superAdmin()
-        || (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
+      allow read: if (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
         || (subCoordinator() && resource.data.subCoordinationId == request.auth.token.subCoordinationId)
         || (coordinationActor() && resource.data.schoolId is string && coordinatorSchool(resource.data.schoolId))
         || schoolAdmin() && sameTenantResource()
@@ -1345,7 +1346,7 @@ service cloud.firestore {
     }
 
     match /feeTypes/{feeTypeId} {
-      allow read: if superAdmin() || coordinatorSchool(resource.data.schoolId) || sameTenantResource();
+      allow read: if coordinatorSchool(resource.data.schoolId) || sameTenantResource();
       allow create: if schoolAdmin() && activeTenantYearCreate()
         && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId));
       allow update: if schoolAdmin() && activeTenantYearUpdate()
@@ -2156,7 +2157,8 @@ service cloud.firestore {
     }
 
     match /notifications/{notificationId} {
-      allow read: if superAdmin()
+      // Le Super admin ne lit que SES notifications (celles des écoles contiennent des montants).
+      allow read: if (superAdmin() && resource.data.recipientUserId == request.auth.uid)
         || (signedIn() && resource.data.get("platformMessage", false) == true
           && resource.data.recipientUserId == request.auth.uid)
         || (coordinatorSchool(resource.data.schoolId)

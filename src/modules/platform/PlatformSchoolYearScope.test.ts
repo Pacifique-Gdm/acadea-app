@@ -14,9 +14,9 @@ describe("détail école Super Administrateur", () => {
     expect(platform).toContain("item.activeSchoolYearId === drawerYear.id");
   });
 
-  it("filtre les collections annuelles par schoolId et schoolYearId côté loader", () => {
-    expect(loader).toContain('where("schoolId", "==", schoolId), where("schoolYearId", "==", schoolYearId)');
-    expect(loader).toContain('loadSchoolYearCollection<Student>("students", schoolId, schoolYearId)');
-    expect(loader).toContain('loadSchoolYearCollection<Payment>("payments", schoolId, schoolYearId)');
+  // Accord de Pacifique (7/12/2026) : le Super admin ne lit jamais les données financières des écoles.
+  it("le chargeur du Super admin ne lit aucune collection financière", () => {
+    expect(loader).not.toContain("loadSuperAdminSchoolData");
+    for (const name of ["payments", "expenses", "cashInflows", "feeTypes", "auditLogs", "notifications"]) expect(loader).not.toContain(`"${name}"`);
   });
 });
