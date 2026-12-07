@@ -13,7 +13,7 @@ describe("Lot H — cartes des Dashboards", () => {
     const cards = portal.match(/const cards = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
     expect((cards.match(/^\s*\[/gm) ?? []).length).toBe(5);
     expect(portal).toContain('{ label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", onClick: () => setActiveTab("visits") }');
-    expect(portal).toContain('onClick={() => setActiveTab("visits")}');
+    expect(portal).toContain('onClick: () => setActiveTab("visits")');
     expect(portal).toContain('useAdvisorData<{ visits: ClassVisit[] }>("class-visits-list", scope');
     expect(portal.includes("<SphereGrid items={[") && read("../../styles.css").includes(".sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));")).toBe(true);
   });
