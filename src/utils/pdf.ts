@@ -5,6 +5,7 @@ import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
 import { expenseCategoryLabel } from "./expenseCategory";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
+import { ACADEA_A_SVG, ACADEA_SPLASH_LINE_HTML, ACADEA_WORDMARK_SVG } from "../components/ui/acadeaWordmark";
 
 type PdfDoc = InstanceType<typeof jsPDF>;
 
@@ -176,35 +177,36 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   doc.viewerPreferences({ DisplayDocTitle: true });
   const engineReadyAt = performance.now();
   const viewer = openPdfViewerShell({ filename, title });
-  const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
-  const resourcesReadyAt = performance.now();
+  // Toute la fabrication est protégée : une erreur, même avant le dessin des pages, remplace le chargement par un
+  // message clair, jamais un chargement sans fin. Le code de fabrication et son ordre ne changent pas.
   const element = document.createElement("div");
-  element.className = "acadea-pdf";
-  const htmlOptions = { title, school, year, subtitle, studentCount, generatedAt, generatedAtLabel, showGeneratedAt, logoDataUrl, showDocumentTitle, centerDocumentTitle, sections, pdfSettings: layout.settings, renderWidth: layout.windowWidth };
-  element.innerHTML = copyLabels
-    ? buildTwoCopyPdfHtml({ ...htmlOptions, copyLabels, renderHeight: layout.contentHeight * (layout.windowWidth / layout.contentWidth) })
-    : buildPdfHtml(htmlOptions);
-  if (!element.textContent?.trim()) {
-    showPdfError(viewer, "Le document PDF ne contient aucune donnée à afficher.");
-    if (throwOnError) throw new Error("Le document PDF ne contient aucune donnée à afficher.");
-    return;
-  }
-  element.style.position = "absolute";
-  element.style.left = "0";
-  element.style.top = "0";
-  element.style.zIndex = "-1";
-  element.style.pointerEvents = "none";
-  document.body.appendChild(element);
-  await waitForPdfFonts(element);
-  if (copyLabels) fitTwoCopyPdfContent(element);
-  applyPdfPageBreakSpacers(element, layout.contentHeight, layout.windowWidth / layout.contentWidth);
-  if (paginateConsolidatedGrades) paginateConsolidatedGradeTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth);
-  const repeatedTableHeaders = !singlePageFit && !paginateConsolidatedGrades
-    ? paginateStandardPdfTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth)
-    : false;
-  const contentReadyAt = performance.now();
-
   try {
+    const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
+    const resourcesReadyAt = performance.now();
+    element.className = "acadea-pdf";
+    const htmlOptions = { title, school, year, subtitle, studentCount, generatedAt, generatedAtLabel, showGeneratedAt, logoDataUrl, showDocumentTitle, centerDocumentTitle, sections, pdfSettings: layout.settings, renderWidth: layout.windowWidth };
+    element.innerHTML = copyLabels
+      ? buildTwoCopyPdfHtml({ ...htmlOptions, copyLabels, renderHeight: layout.contentHeight * (layout.windowWidth / layout.contentWidth) })
+      : buildPdfHtml(htmlOptions);
+    if (!element.textContent?.trim()) {
+      showPdfError(viewer, "Le document PDF ne contient aucune donnée à afficher.");
+      if (throwOnError) throw new Error("Le document PDF ne contient aucune donnée à afficher.");
+      return;
+    }
+    element.style.position = "absolute";
+    element.style.left = "0";
+    element.style.top = "0";
+    element.style.zIndex = "-1";
+    element.style.pointerEvents = "none";
+    document.body.appendChild(element);
+    await waitForPdfFonts(element);
+    if (copyLabels) fitTwoCopyPdfContent(element);
+    applyPdfPageBreakSpacers(element, layout.contentHeight, layout.windowWidth / layout.contentWidth);
+    if (paginateConsolidatedGrades) paginateConsolidatedGradeTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth);
+    const repeatedTableHeaders = !singlePageFit && !paginateConsolidatedGrades
+      ? paginateStandardPdfTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth)
+      : false;
+    const contentReadyAt = performance.now();
     const render = () => singlePageFit
       ? renderPdfCanvasSinglePage(doc, element, layout)
       : renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
@@ -224,7 +226,7 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
     });
   } catch (error) {
     console.error("Erreur de génération PDF Acadéa", error);
-    showPdfError(viewer, "La génération du PDF a échoué.");
+    if (!viewer.loading?.hasAttribute("data-pdf-error")) showPdfError(viewer, "La génération du PDF a échoué.");
     if (throwOnError) throw error;
   } finally {
     element.remove();
@@ -1523,6 +1525,10 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
       .acadea-pdf-viewer {
         position: fixed;
         inset: 0;
+        /* Le document fabriqué en coulisse (largeur d'une page) dépasse l'écran d'un téléphone, qui élargit alors la page :
+           l'aperçu garde la largeur de l'écran (et jamais plus que la zone visible sur ordinateur). */
+        right: auto;
+        width: min(100%, 100vw);
         z-index: 9999;
         background: #0f172a;
         color: #e2e8f0;
@@ -1573,13 +1579,37 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         overflow: auto;
         padding: 18px;
       }
-      .acadea-pdf-viewer__loading {
-        display: flex;
+      /* 7/12/2026 : pendant la fabrication, l'écran de chargement d'Acadéa (mêmes classes et mêmes couleurs, clair ou
+         sombre, styles dans index.html), centré dans la zone du document. Animations en rotation et opacité seulement. */
+      .acadea-pdf-viewer__loading.acadea-splash {
         min-height: calc(100vh - 96px);
-        align-items: center;
-        justify-content: center;
-        color: #cbd5e1;
-        font-size: 15px;
+        border-radius: 12px;
+      }
+      .acadea-pdf-viewer__step {
+        margin: 2px 0 0;
+        color: var(--splash-ink);
+        font-size: 14px;
+        opacity: 0.72;
+        animation: acadea-pdf-step 1.8s ease-in-out infinite;
+      }
+      @keyframes acadea-pdf-step { 50% { opacity: 0.35; } }
+      .acadea-pdf-viewer__loading[data-pdf-error] { gap: 10px; }
+      .acadea-pdf-viewer__error {
+        margin: 0;
+        max-width: 420px;
+        color: var(--splash-ink);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .acadea-pdf-viewer__error + p {
+        margin: 0;
+        max-width: 420px;
+        color: var(--splash-ink);
+        opacity: 0.75;
+        font-size: 14px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .acadea-pdf-viewer__step { animation: none; }
       }
       .acadea-pdf-viewer__mobile-message {
         display: none;
@@ -1630,7 +1660,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
       </div>
     </div>
     <div class="acadea-pdf-viewer__body">
-      <div class="acadea-pdf-viewer__loading" data-pdf-loading>Génération du PDF...</div>
+      <div class="acadea-pdf-viewer__loading acadea-splash" data-pdf-loading role="status" aria-live="polite">${pdfLoadingSplashHtml()}</div>
       <div class="acadea-pdf-viewer__mobile-message" data-pdf-mobile-message>
         Si l'aperçu ne s'affiche pas sur ce téléphone, ouvrez le document avec le lecteur PDF de l'appareil ou utilisez le bouton Télécharger.
       </div>
@@ -1680,6 +1710,11 @@ function showPdfInViewer({
   filename: string;
   title: string;
 }) {
+  // Aperçu fermé pendant la fabrication : rien à afficher, le PDF est libéré tout de suite.
+  if (!viewer.overlay.isConnected) {
+    URL.revokeObjectURL(url);
+    return;
+  }
   const isMobile = isMobilePdfDevice();
   if (viewer.loading) viewer.loading.style.display = "none";
   if (viewer.openButton) {
@@ -1719,10 +1754,28 @@ function showPdfInViewer({
   });
 }
 
+/** L'écran de chargement d'Acadéa (anneaux, logo, slogan animé), fait des mêmes dessins que AcadeaSplash, sans copie,
+ * avec la petite ligne « Préparation du document… ». */
+export function pdfLoadingSplashHtml() {
+  return `<div class="acadea-splash__mark" aria-hidden="true"><span class="acadea-splash__ring acadea-splash__ring--outer"></span><span class="acadea-splash__ring acadea-splash__ring--inner"></span><span class="acadea-splash__core">${ACADEA_A_SVG}</span></div>`
+    + `<div class="acadea-splash__name" aria-hidden="true">${ACADEA_WORDMARK_SVG}</div>`
+    + `<div class="acadea-splash__line" aria-hidden="true">${ACADEA_SPLASH_LINE_HTML}</div>`
+    + `<p class="acadea-pdf-viewer__step">Préparation du document…</p>`;
+}
+
+/** Le PDF n'a pas pu être fabriqué : le chargement s'arrête et laisse place à un message clair. */
 function showPdfError(viewer: ReturnType<typeof openPdfViewerShell>, message: string) {
   if (viewer.loading) {
-    viewer.loading.textContent = message;
-    viewer.loading.style.display = "flex";
+    viewer.loading.setAttribute("data-pdf-error", "");
+    viewer.loading.setAttribute("role", "alert");
+    viewer.loading.replaceChildren();
+    const title = document.createElement("p");
+    title.className = "acadea-pdf-viewer__error";
+    title.textContent = message;
+    const hint = document.createElement("p");
+    hint.textContent = "Fermez cet aperçu puis réessayez. Si le problème continue, vérifiez la connexion Internet.";
+    viewer.loading.append(title, hint);
+    viewer.loading.style.display = "grid";
   }
 }
 
