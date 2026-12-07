@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.57.0] — 2026-12-07 — Fonctionnalité
+- Accueil : les chiffres sont dans des sphères en relief, 3 par ligne, pour tous les rôles et dans le PDF ; en-tête : chaque information reste 10 secondes, avec un fondu très doux
+
 ## [1.56.7] — 2026-12-07 — Correction
 - Élèves par classe : la ligne « Totaux » compte tous les élèves actifs, même sans sexe renseigné (écran et PDF). Coordination : « Toutes les écoles » se lit en entier sur téléphone dans Élèves et Contrôle. Cas sociaux : le PDF de l'Historique indique l'année choisie ou toutes les années, seulement les filtres choisis, et porte un nom de fichier clair.
 
