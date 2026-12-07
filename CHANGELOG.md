@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.2] — 2026-12-07 — Correction
+- Sous-coordination : les tiroirs Historique, Cas sociaux et prises en charge, Types de frais, Rapport financier et Personnels s'ouvrent de nouveau ; elle lit l'historique de ses écoles seulement
+
 ## [1.58.1] — 2026-12-07 — Correction
 - Super admin sans finances : il ne lit plus les paiements, dépenses, autres entrées, types de frais, fiches des élèves ni l'historique direct des écoles ; il ne voit que ses propres notifications, messages et conversations ; l'historique du tiroir d'école n'a plus aucune ligne d'argent
 - Historique : une ligne sans action ne bloque plus la page (elle s'affiche « Activité enregistrée »)
