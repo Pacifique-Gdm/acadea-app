@@ -422,7 +422,7 @@ export function ParentPortal({
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
-            {parentHasNoChildren(data, user.parentId, childrenUnconfirmed) && <p role="status" className="rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{PARENT_NO_CHILDREN_MESSAGE}</p>}
+            {parentHasNoChildren(data, user.parentId, childrenUnconfirmed) && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{PARENT_NO_CHILDREN_MESSAGE}</p>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(
