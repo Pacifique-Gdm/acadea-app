@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.4] — 2026-12-07 — Correction
+- Historiques lisibles partout (école, Coordination, Sous-coordinations, tiroir d'une école, Contrôle, PDF) : phrases simples au lieu des codes, nom de la personne quand il est connu, dates en français, heure sans les secondes, plus de numéros techniques
+- Sous-coordination : les tiroirs Historique, Cas sociaux et prises en charge, Types de frais, Rapport financier et Personnels s'ouvrent de nouveau ; elle lit l'historique de ses écoles seulement
+- Super admin : nouvelle icône « Remettre à zéro » à côté de « Utilisation ce mois », avec une petite bulle qui dit son nom
+
 ## [1.58.2] — 2026-12-07 — Correction
 - Accueil (école et Coordination) : l'étiquette « X % » de chaque frais a la couleur de sa barre ; la date de génération du PDF n'a plus les secondes
 - Parent : « Aucun enfant pour cette année scolaire. » quand ses enfants sont dans une autre année, au lieu d'une page vide
