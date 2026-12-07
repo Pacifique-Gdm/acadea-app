@@ -31,6 +31,8 @@ import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
+import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
+import { StickyScrollGroup, StickyScrollTable } from "../menu/StickyScrollTable";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
@@ -233,6 +235,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     </div>
     <nav aria-label="Pagination du contrôle" className="flex flex-wrap items-center justify-between gap-2"><span>Page {formatCount(page.pageIndex + 1)} · {formatCount(rows.length)} élèves · 50 maximum par page</span><div className="flex gap-2"><button type="button" className="secondary-button" disabled={loading || page.pageIndex === 0} onClick={page.previous}>Précédente</button><button type="button" className="secondary-button" disabled={loading || !page.hasNext} onClick={page.next}>Suivante</button></div></nav>
     {historyKind && <AdminDrawer width="wide" title="Historique du contrôle" closeLabel="Fermer l’historique" toolbar={<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"><button type="button" className={historyKind === "payments" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("payments")}>Paiements</button><button type="button" className={historyKind === "expenses" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("expenses")}>Dépenses</button><button type="button" className={historyKind === "cashInflows" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("cashInflows")}>Autres entrées</button><button type="button" className={historyKind === "payroll" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("payroll")}>Salaire/Prime</button></div>} onClose={() => { setHistoryKind(null); setDocumentError(""); }}>
+      <DrawerVerticalScrollBar />
       <div className="mb-3 grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
         <label className="col-span-2 grid min-w-0 gap-1 text-sm sm:col-span-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
         <label className="col-span-2 grid min-w-0 gap-1 text-sm sm:col-span-1">Date début<input type="date" aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)}/></label>
@@ -245,6 +248,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   </section>;
 }
 
+/** Tableau des historiques du Contrôle : il défile de côté avec la barre toujours visible de la « Répartition des frais »,
+ * collée en bas du drawer (ordinateur et téléphone). Rendu sans boîte autour, pour que la barre suive tout le drawer. */
 function ReadOnlyTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
-  return <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b">{headers.map((header) => <th key={header} className="p-2">{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-b">{row.map((cell, cellIndex) => <td key={cellIndex} className="break-words p-2">{cell}</td>)}</tr>)}</tbody></table>{rows.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune donnée.</p>}</div>;
+  return <StickyScrollGroup><StickyScrollTable><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b">{headers.map((header) => <th key={header} className="p-2">{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-b">{row.map((cell, cellIndex) => <td key={cellIndex} className="break-words p-2">{cell}</td>)}</tr>)}</tbody></table></StickyScrollTable>{rows.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune donnée.</p>}</StickyScrollGroup>;
 }

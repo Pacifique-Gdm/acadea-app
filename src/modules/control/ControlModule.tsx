@@ -53,6 +53,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
 import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
 import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
+import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
 
 type ControlYearData = {
   students: Student[];
@@ -1840,6 +1841,7 @@ export function ControlModule({
       )}
       {historyOpen && (
         <AdminDrawer title="Historique" onClose={() => setHistoryOpen(false)} closeLabel="Fermer l'historique">
+          <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
