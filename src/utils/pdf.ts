@@ -312,6 +312,8 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
   const pageHeightPx = Math.round(layout.contentHeight * sourcePixelsPerMillimeter);
   const protectedRanges = collectPdfProtectedRanges(element, sourcePixelsPerCssPixel, pageHeightPx);
   const sourceContentEnd = findPdfContentEnd(sourceContext, source.width, source.height, fixedPageBoundaries ? 0 : Math.ceil(12 * sourcePixelsPerCssPixel));
+  const textLines = collectPdfTextLines(element, sourcePixelsPerCssPixel);
+  const maximumCarry = Math.round(PDF_LINE_CARRY_MAX_MM * sourcePixelsPerMillimeter);
   let sourceY = 0;
   let pageIndex = 0;
 
@@ -319,11 +321,15 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
     // Plus rien à dessiner jusqu'à la fin : pas de dernière page vide. « Page X / Y » est compté ensuite (addPdfFooters).
     if (pageIndex > 0 && isPdfAreaBlank(sourceContext, source.width, sourceY, sourceContentEnd)) break;
     if (pageIndex > 0) doc.addPage();
-    const proposedEnd = Math.min(sourceY + pageHeightPx, sourceContentEnd);
+    // Limites fixes : toujours un multiple de la hauteur de page, même si une ligne a été reportée sur cette page.
+    const proposedEnd = Math.min(fixedPageBoundaries ? (pageIndex + 1) * pageHeightPx : sourceY + pageHeightPx, sourceContentEnd);
     const protectedEnd = fixedPageBoundaries ? proposedEnd : avoidProtectedPdfRangeCut(sourceY, proposedEnd, pageHeightPx, protectedRanges);
-    const sliceEnd = !fixedPageBoundaries && protectedEnd < sourceContentEnd
+    const proposedCut = !fixedPageBoundaries && protectedEnd < sourceContentEnd
       ? findPdfWhitespaceCut(sourceContext, source.width, sourceY, protectedEnd, pageHeightPx)
       : protectedEnd;
+    const sliceEnd = proposedCut < sourceContentEnd
+      ? keepPdfTextLinesWhole(proposedCut, Math.max(sourceY + 1, proposedCut - maximumCarry), textLines, (line, y) => isPdfTextLineCut(sourceContext, line, y))
+      : proposedCut;
     const sliceHeight = Math.max(1, sliceEnd - sourceY);
     const pageCanvas = document.createElement("canvas");
     pageCanvas.width = source.width;
@@ -334,7 +340,9 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
     context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
     context.drawImage(source, 0, sourceY, source.width, sliceHeight, 0, 0, source.width, sliceHeight);
     const renderedHeightMm = sliceHeight / pageHeightPx * layout.contentHeight;
-    doc.addImage(pageCanvas.toDataURL("image/png"), "PNG", layout.margins.left, layout.margins.top, layout.contentWidth, renderedHeightMm, undefined, "FAST");
+    // Page déjà pleine qui reçoit une ligne reportée : cette ligne va dans la marge du haut, rien ne descend vers le bas de page.
+    const carriedHeightMm = Math.max(0, renderedHeightMm - layout.contentHeight);
+    doc.addImage(pageCanvas.toDataURL("image/png"), "PNG", layout.margins.left, layout.margins.top - carriedHeightMm, layout.contentWidth, renderedHeightMm, undefined, "FAST");
     sourceY = sliceEnd;
     pageIndex += 1;
   }
@@ -374,6 +382,64 @@ export function isPdfAreaBlank(context: CanvasRenderingContext2D, width: number,
     }
   }
   return true;
+}
+
+/** Hauteur maximale reportée à la page suivante ; la marge du haut fait 14 mm. */
+const PDF_LINE_CARRY_MAX_MM = 8;
+
+export type PdfTextLine = { start: number; end: number; left: number; right: number };
+
+/** Lignes de texte hors tableau (les lignes de tableau ont déjà leur propre protection), en points de l'image. */
+function collectPdfTextLines(element: HTMLElement, renderScale: number): PdfTextLine[] {
+  const root = element.getBoundingClientRect();
+  const lines: PdfTextLine[] = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim() || node.parentElement?.closest("table, style")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width < 1) continue;
+      lines.push({
+        // 1 px sous le haut de la ligne, toujours au-dessus des lettres : le filet du tableau juste avant reste avec son tableau.
+        start: Math.round((rect.top - root.top + 1) * renderScale),
+        // html2canvas dessine encore environ 1 px trop bas.
+        end: Math.ceil((rect.bottom - root.top + 2) * renderScale),
+        left: Math.max(0, Math.floor((rect.left - root.left) * renderScale)),
+        right: Math.ceil((rect.right - root.left) * renderScale),
+      });
+    }
+  }
+  return lines;
+}
+
+/** Vrai si des lettres de la ligne sont dessinées juste au-dessus ET juste au-dessous de la coupe. */
+export function isPdfTextLineCut(context: CanvasRenderingContext2D, line: PdfTextLine, y: number) {
+  return [y - 1, y].every((row) => {
+    const pixels = context.getImageData(line.left, row, Math.max(1, line.right - line.left), 1).data;
+    let darkest = 255;
+    let lightest = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const light = (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
+      if (light < darkest) darkest = light;
+      if (light > lightest) lightest = light;
+    }
+    return lightest - darkest > 24;
+  });
+}
+
+/**
+ * Une ligne coupée par le changement de page passe entière à la page suivante : la coupe remonte au-dessus d'elle.
+ * La coupe ne fait que remonter, donc la recherche finit toujours ; si elle dépassait `minimumCut`, elle ne bouge pas.
+ */
+export function keepPdfTextLinesWhole(cut: number, minimumCut: number, lines: PdfTextLine[], isCut: (line: PdfTextLine, y: number) => boolean) {
+  let result = cut;
+  for (;;) {
+    const crossing = lines.filter((line) => line.start < result && line.end > result && isCut(line, result));
+    if (!crossing.length) return result;
+    result = Math.min(...crossing.map((line) => line.start));
+    if (result < minimumCut) return cut;
+  }
 }
 
 type PdfProtectedRange = { start: number; end: number };
