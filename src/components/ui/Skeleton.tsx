@@ -6,17 +6,17 @@ export function BlockSkeleton({ className = "h-24", label, height }: { className
   return <div data-testid="block-skeleton" aria-busy="true" aria-label={label} style={height ? { height } : undefined} className={`min-w-0 animate-pulse rounded border border-slate-200 bg-slate-100 ${className}`} />;
 }
 
-/** Place gardée pour la carte « Indicateurs financiers » : en-tête, barre, 6 indicateurs et 2 frais. */
+/** Place gardée pour les blocs « Indicateurs financiers » (en-tête, barre, 6 montants, 2 frais) et graphique de l'Accueil. */
 export function FinancialKpiSkeleton() {
-  return (
-    <div data-testid="financial-kpi-skeleton" aria-busy="true" aria-label="Indicateurs financiers" className="min-w-0 animate-pulse rounded border border-slate-200 bg-white p-4 shadow-sm">
+  return (<>
+    <div data-testid="financial-kpi-skeleton" aria-busy="true" aria-label="Indicateurs financiers" className="relief-bloc animate-pulse">
       <div className="flex items-center justify-between gap-3"><span className="h-10 w-48 rounded bg-slate-200" /><span className="h-9 w-28 rounded bg-slate-200" /></div>
-      <div className="mt-4 h-3 rounded bg-slate-200" />
-      <div className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-14 rounded bg-slate-100" />)}</div>
-      <div className="mt-5 grid gap-3">{Array.from({ length: 2 }, (_, index) => <span key={index} className="h-28 rounded bg-slate-100" />)}</div>
-      <div className="mt-5 h-52 rounded bg-slate-100" />
+      <div className="mt-4 h-4 rounded-full bg-slate-200" />
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded-xl bg-slate-200" />)}</div>
+      <div className="mt-5 grid gap-3">{Array.from({ length: 2 }, (_, index) => <span key={index} className="h-28 rounded-xl bg-slate-200" />)}</div>
     </div>
-  );
+    <div aria-hidden="true" className="relief-bloc animate-pulse"><div className="h-52 rounded-xl bg-slate-200" /></div>
+  </>);
 }
 
 /** Esthétique, point 2 : forme grise animée de l'écran attendu, à la place

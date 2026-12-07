@@ -39,6 +39,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { PARENT_NO_CHILDREN_MESSAGE, parentHasNoChildren } from "../../utils/parentWithoutChildren";
+import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -77,6 +79,8 @@ type ParentPortalProps = {
   renderActivityHistory: () => ReactNode;
   createId: (prefix: string) => string;
   maxValveDocumentBytes: number;
+  /** Actualisation en cours ou en erreur : la liste des enfants n'est pas confirmée. */
+  childrenUnconfirmed?: boolean;
 };
 
 export function ParentPortal({
@@ -93,6 +97,7 @@ export function ParentPortal({
   renderActivityHistory,
   createId,
   maxValveDocumentBytes,
+  childrenUnconfirmed = false,
 }: ParentPortalProps) {
   const [activeParentTab, setActiveParentTab] = useState<ParentTab>("children");
   const [parentAccountOpen, setParentAccountOpen] = useState(false);
@@ -156,13 +161,6 @@ export function ParentPortal({
     return () => { cancelled = true; };
   }, [selectedParentChildArrearsId, year.id, year.status, childArrearsErrorRetry.token]);
   const selectedMessageRecipients = scopedMessageRecipients.filter((recipient) => resolvedMessageRecipientIds.includes(recipient.uid));
-
-  function progressBarTone(percent: number) {
-    if (percent >= 100) return "bg-mint";
-    if (percent >= 75) return "bg-lime-400";
-    if (percent >= 50) return "bg-amber-400";
-    return "bg-red-500";
-  }
 
   useEffect(() => {
     if (!canUseFirestoreData() || !user.parentId || !year.id) {
@@ -417,19 +415,14 @@ export function ParentPortal({
       })}
       <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {activeParentTab === "children" && !selectedParentChild && (
-          <section className="min-w-0 rounded border border-slate-200 bg-white p-4">
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold text-ink">Mes enfants</h1>
-                <p className="break-words text-sm text-slate-500">Consultation limitée aux élèves rattachés à ce parent.</p>
-              </div>
-            </div>
-          </section>
+          // Titre gardé seulement pour les lecteurs d'écran : la liste commence sous l'en-tête.
+          <h1 className="sr-only">Mes enfants</h1>
         )}
 
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
+            {parentHasNoChildren(data, user.parentId, childrenUnconfirmed) && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{PARENT_NO_CHILDREN_MESSAGE}</p>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(
@@ -441,7 +434,7 @@ export function ParentPortal({
                 { expected: 0, paid: 0, remaining: 0 },
               );
               const progress = feeTotals.expected > 0 ? Math.min(100, Math.round((feeTotals.paid / feeTotals.expected) * 100)) : 0;
-              const progressTone = progressBarTone(progress);
+              const progressTone = childProgressBarTone(progress);
               const payments = [...(parentIndexes.paymentsByStudentId.get(student.id) ?? [])].sort((first, second) => {
                 const firstTime = new Date(first.createdAt ?? first.paidAt).getTime();
                 const secondTime = new Date(second.createdAt ?? second.paidAt).getTime();
@@ -514,7 +507,7 @@ export function ParentPortal({
                           </button>
                           <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
                         </div>
-                        <span className="shrink-0 rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{formatPercentFr(progress)} payé</span>
+                        <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`}>{formatPercentFr(progress)} payé</span>
                       </div>
                       <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
                         <div className={`h-full rounded transition-colors ${progressTone}`} style={{ width: `${progress}%` }} />
@@ -530,7 +523,7 @@ export function ParentPortal({
                           {feeSummaries.length === 0 && <p className="text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
                           {feeSummaries.map((summary) => {
                             const summaryProgress = summary.expected > 0 ? Math.min(100, Math.round((summary.paid / summary.expected) * 100)) : 0;
-                            const summaryProgressTone = progressBarTone(summaryProgress);
+                            const summaryProgressTone = childProgressBarTone(summaryProgress);
                             return (
                               <div key={summary.feeTypeId} className="min-w-0 rounded bg-white p-3 shadow-sm">
                                 <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">

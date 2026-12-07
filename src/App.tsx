@@ -1347,6 +1347,7 @@ export default function App() {
         renderActivityHistory={() => <ActivityHistoryContent user={user} data={data} yearData={yearData} role="parent" />}
         createId={uid}
         maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
+        childrenUnconfirmed={isRefreshing || Boolean(refreshError)}
       />
     );
   }

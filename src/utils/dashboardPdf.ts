@@ -41,15 +41,16 @@ export const dashboardPdfStyles = `<style>
   .acadea-pdf .dashboard-pdf .dp-spheres .info-box strong { position: relative; display: block; width: 84px; height: 84px; margin: 0 auto; border-radius: 42px; color: #ffffff; font-size: 20px; font-weight: 700; line-height: 84px; text-align: center; white-space: nowrap; overflow-wrap: normal; }
   .acadea-pdf .dashboard-pdf .dp-spheres .info-box::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 70px; height: 18px; margin-left: -35px; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(30,41,59,0.3), rgba(30,41,59,0)); }
   ${pdfSphereColors}
+  .acadea-pdf .dashboard-pdf.pdf-section { margin-bottom: 12px; }
   .acadea-pdf .dashboard-pdf .dp-nowrap, .acadea-pdf .dashboard-pdf .dp-nowrap * { white-space: nowrap !important; overflow-wrap: normal !important; word-break: keep-all !important; }
-  .acadea-pdf .dashboard-pdf .dp-kpi { border: 1px solid #dbe4ef; padding: 10px 12px; }
+  .acadea-pdf .dashboard-pdf .dp-kpi { border: 1px solid #dbe4ef; border-radius: 10px; background: #fbfcfe; padding: 10px 14px; }
   .acadea-pdf .dashboard-pdf .dp-kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .acadea-pdf .dashboard-pdf .dp-kpi-head p { margin: 0; color: #64748b; font-size: 9px; }
-  .acadea-pdf .dashboard-pdf .dp-badge { font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 4px; }
-  .acadea-pdf .dashboard-pdf .dp-bar { height: 8px; background: #f1f5f9; border-radius: 4px; margin: 8px 0; overflow: hidden; }
-  .acadea-pdf .dashboard-pdf .dp-bar i { display: block; height: 8px; border-radius: 4px; }
-  .acadea-pdf .dashboard-pdf .dp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .acadea-pdf .dashboard-pdf .dp-metric { background: #f8fafc; border: 1px solid #eef2f7; padding: 6px 8px; }
+  .acadea-pdf .dashboard-pdf .dp-badge { font-size: 11px; font-weight: 800; padding: 4px 11px; border-radius: 12px; }
+  .acadea-pdf .dashboard-pdf .dp-bar { height: 10px; background: #e8eef5; border-radius: 5px; margin: 8px 0 10px; overflow: hidden; }
+  .acadea-pdf .dashboard-pdf .dp-bar i { display: block; height: 10px; border-radius: 5px; }
+  .acadea-pdf .dashboard-pdf .dp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .acadea-pdf .dashboard-pdf .dp-metric { background: #ffffff; border: 1px solid #dbe4ef; border-radius: 8px; padding: 7px 10px; }
   .acadea-pdf .dashboard-pdf .dp-metric span { display: block; color: #64748b; font-size: 8.5px; }
   .acadea-pdf .dashboard-pdf .dp-metric strong { display: block; color: #14213d; font-size: 11.5px; }
   .acadea-pdf .dashboard-pdf .dp-note { margin-top: 6px; padding: 4px 8px; border-radius: 4px; font-size: 9.5px; }
@@ -64,14 +65,15 @@ export const dashboardPdfStyles = `<style>
   .acadea-pdf .dashboard-pdf table.dp-table .dp-center { text-align: center !important; }
   .acadea-pdf .dashboard-pdf table.dp-table tr.dp-total td { font-weight: 800; background: #f0fdf4; }
   .acadea-pdf .dashboard-pdf .dp-chart p { font-size: 9.5px; color: #475569; }
-  .acadea-pdf .dashboard-pdf .dp-share { display: flex; gap: 14px; align-items: center; margin-top: 10px; background: #f8fafc; border: 1px solid #eef2f7; padding: 8px; }
+  .acadea-pdf .dashboard-pdf .dp-share { display: flex; gap: 14px; align-items: center; margin-top: 6px; background: #fbfcfe; border: 1px solid #dbe4ef; border-radius: 10px; padding: 6px 14px; }
   .acadea-pdf .dashboard-pdf .dp-share ul { flex: 1; list-style: none; margin: 0; padding: 0; }
-  .acadea-pdf .dashboard-pdf .dp-share li { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5px; background: #ffffff; padding: 3px 6px; margin-bottom: 4px; }
+  .acadea-pdf .dashboard-pdf .dp-share li { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5px; background: #ffffff; border: 1px solid #eef2f7; border-radius: 6px; padding: 3px 6px; margin-bottom: 6px; }
+  .acadea-pdf .dashboard-pdf .dp-share li:last-child { margin-bottom: 0; }
   .acadea-pdf .dashboard-pdf .dp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; }
   .acadea-pdf .dashboard-pdf .dp-arrears { border: 1px solid #fde68a; background: #fffbeb; padding: 8px 10px; font-size: 10.5px; }
   .acadea-pdf .dashboard-pdf .dp-arrears p { margin: 0; }
   .acadea-pdf .dashboard-pdf .dp-arrears strong { display: block; margin-top: 2px; }
-  .acadea-pdf .dashboard-pdf .dp-chart { border: 1px solid #e2e8f0; background: #f8fafc; padding: 8px; margin-top: 8px; }
+  .acadea-pdf .dashboard-pdf .dp-chart { border: 1px solid #e2e8f0; border-radius: 10px; background: #fbfcfe; padding: 8px; margin-top: 8px; }
   .acadea-pdf .dashboard-pdf .dp-chart h3 { margin: 0 0 4px; font-size: 11px; color: #14213d; }
   .acadea-pdf .dashboard-pdf .dp-exclusions { border: 1px solid #fcd34d; background: #fffbeb; padding: 8px 10px; font-size: 10px; color: #78350f; }
   .acadea-pdf .dashboard-pdf .dp-exclusions p { margin: 2px 0; }

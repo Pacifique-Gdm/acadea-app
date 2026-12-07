@@ -79,6 +79,12 @@ const LOGIN_BLUR_STYLES = `
     .login-blur-fade { -webkit-mask-image: ${PHONE_BLUR_FADE_MASK}; mask-image: ${PHONE_BLUR_FADE_MASK}; }
   }
 `;
+// Champs (7/12/2026) : toujours blancs, en clair comme en sombre. Leurs couleurs sont donc fixes : « text-ink » devient
+// clair en mode sombre et le texte tapé était illisible. « color-scheme: light » garde aussi en noir sur bleu pâle
+// le texte rempli automatiquement par le navigateur.
+const LOGIN_FIELD = "flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 [color-scheme:light] transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4";
+const LOGIN_INPUT = "min-w-0 flex-1 bg-transparent text-base text-[#14213d] outline-none placeholder:text-[#64748b]";
+const LOGIN_FIELD_ICON = "h-5 w-5 shrink-0 text-[#94a3b8] transition group-focus-within:text-blue-600 dark:text-[#64748b]";
 // Téléphone : voile blanc léger derrière le formulaire (la photo floue reste bien visible).
 export const PHONE_BLUR_VEIL = "linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,0) 60px,rgba(255,255,255,.2) 160px,rgba(255,255,255,.26))";
 
@@ -240,14 +246,14 @@ export function LoginScreen({
         <form onSubmit={submit} className="grid min-w-0 gap-2 lg:mt-6 lg:gap-4">
           <label className="group grid gap-1 text-[13px] font-semibold text-slate-700 lg:gap-2 lg:text-sm">
             E-mail
-            <span className="flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4">
-              <Mail className="h-5 w-5 shrink-0 text-slate-400 transition group-focus-within:text-blue-600" />
+            <span className={LOGIN_FIELD}>
+              <Mail className={LOGIN_FIELD_ICON} />
               <input
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 type="email"
                 required
-                className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400"
+                className={LOGIN_INPUT}
                 placeholder="email@ecole.com"
               />
             </span>
@@ -255,20 +261,20 @@ export function LoginScreen({
 
           <label className="group grid gap-1 text-[13px] font-semibold text-slate-700 lg:gap-2 lg:text-sm">
             Mot de passe
-            <span className="flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4">
-              <Lock className="h-5 w-5 shrink-0 text-slate-400 transition group-focus-within:text-blue-600" />
+            <span className={LOGIN_FIELD}>
+              <Lock className={LOGIN_FIELD_ICON} />
               <input
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 type={showPassword ? "text" : "password"}
                 required
-                className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400"
+                className={LOGIN_INPUT}
                 placeholder="Votre mot de passe"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-ink"
+                className="rounded-full p-1.5 text-[#94a3b8] transition hover:bg-[#f1f5f9] hover:text-[#14213d] dark:text-[#64748b]"
                 aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
               >
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -280,7 +286,7 @@ export function LoginScreen({
 
           <button
             disabled={loading}
-            className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-ink font-semibold text-white transition duration-200 hover:bg-[#0f1a30] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
+            className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] font-semibold text-white transition duration-200 hover:bg-[#1e40af] active:scale-[0.98] active:bg-[#1e40af] disabled:cursor-not-allowed disabled:bg-[#4a6bd0] lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
           >
             {loading ? "Connexion..." : "Se connecter"}
           </button>
