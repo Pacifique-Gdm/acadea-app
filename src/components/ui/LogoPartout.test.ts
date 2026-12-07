@@ -22,9 +22,9 @@ describe("même logo partout", () => {
     expect(logo("officiel")).not.toContain("<img");
   });
 
-  it("aucun logo réglé : image de secours en clair, dessin en sombre (pas de fond blanc)", () => {
-    expect(logo("")).toContain('<span class="contents dark:hidden"><img src="/acadea-icon.png"/></span>');
-    expect(logo("")).toMatch(/class="hidden dark:block [^"]*"><svg class="acadea-logo"/);
+  it("aucun logo connu (réglages pas encore arrivés ou aucun logo réglé) : le dessin officiel tout de suite, en clair et en sombre", () => {
+    expect(logo("")).not.toContain("<img");
+    expect(logo("")).toMatch(/class="block [^"]*"><svg class="acadea-logo"/);
   });
 
   it("autre image du Super administrateur : affichée telle quelle", () => {
@@ -70,7 +70,7 @@ describe("slogan sous le logo", () => {
     expect(ACADEA_TAGLINE_SVG).toContain('fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"');
   });
 
-  it("chargement : même dessin avant et après le code, plus large que le mot, plus grand sur ordinateur, sans animation", () => {
+  it("chargement : même dessin avant et après le code, plus large que le mot, plus grand sur ordinateur ; slogan de la connexion sans animation", () => {
     const page = read("../../../index.html");
     expect(page).toContain(ACADEA_SPLASH_TAGLINE_SVG);
     expect(renderToStaticMarkup(createElement(AcadeaSplash))).toContain(ACADEA_SPLASH_TAGLINE_SVG);
@@ -83,7 +83,7 @@ describe("slogan sous le logo", () => {
     // Entier à 320 : la colonne ne s'élargit pas, le slogan se réduit à la largeur de l'écran.
     expect(page).toContain("display: grid; grid-template-columns: minmax(0, 1fr);");
     expect(page).toContain("max-width: calc(100% + 24px);");
-    expect(page.match(/[^\n]*(tagline|splash__line|splash__slogan)[^\n]*\{[^}]*\}/g)!.join()).not.toMatch(/animation|opacity/);
+    expect(page.match(/[^\n]*\.acadea-tagline[^\n]*\{[^}]*\}/g)!.join()).not.toMatch(/animation|opacity/);
   });
 
   it("lettres dessinées une seule fois, sans police ; bleu foncé en clair, bleu éclairci en sombre", () => {
