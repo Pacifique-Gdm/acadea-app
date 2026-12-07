@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { AcadeaLogo } from "../ui/AcadeaLogo";
-import { ACADEA_SLOGAN, isCurrentOfficialLogo } from "../ui/acadeaWordmark";
+import { ACADEA_TAGLINE_SVG, isCurrentOfficialLogo } from "../ui/acadeaWordmark";
 
 // shadow={false} : logo posé à plat sur le blanc, sans ombre (écran de connexion) ; éclairci de 2 % pour que
 // son fond presque blanc (253) devienne blanc pur : aucun carré visible autour du logo.
 // Logo officiel actuel : son dessin exact, en bleu éclairci en mode sombre (AcadeaLogo). Autre logo : son image.
-// slogan : écrit sous le logo d'Acadéa (connexion) ; pas sous une autre image, qui peut avoir le sien.
+// slogan : dessiné sous le logo d'Acadéa (connexion), exactement à la largeur du mot ; pas sous une autre image, qui peut avoir le sien.
 export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true, slogan = false }: { logoUrl: string; compact?: boolean; shadow?: boolean; slogan?: boolean }) {
   const [logoShape, setLogoShape] = useState<"horizontal" | "vertical" | "balanced">("balanced");
   useEffect(() => {
@@ -40,7 +40,7 @@ export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true, slog
           : "max-h-24 sm:max-h-28";
 
   // Déjà lu par les lecteurs d'écran dans le titre de la page.
-  const sloganLine = slogan && (official || !logoUrl) && <p aria-hidden="true" className="text-center text-[15px] font-bold leading-snug text-ink lg:text-lg">{ACADEA_SLOGAN}</p>;
+  const sloganLine = slogan && (official || !logoUrl) && <div aria-hidden="true" className={`mx-auto w-full max-w-[190px] lg:max-w-[250px] ${official ? "-mt-2 max-lg:[@media(max-height:600px)]:mt-0 max-lg:[@media(max-height:600px)]:max-w-[150px] lg:-mt-3" : ""}`} dangerouslySetInnerHTML={{ __html: ACADEA_TAGLINE_SVG }} />;
 
   if (official) {
     return <><AcadeaLogo logoUrl={logoUrl} label="Logo de l'application" className={`mx-auto w-full ${compact ? "mb-4 max-w-[170px] py-1" : "max-w-[190px] py-2 max-lg:[@media(max-height:600px)]:max-w-[150px] max-lg:[@media(max-height:600px)]:py-0 lg:max-w-[250px] lg:py-3"}`}>{null}</AcadeaLogo>{sloganLine}</>;

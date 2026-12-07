@@ -5,6 +5,8 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.58.3] — 2026-12-07 — Correction
 - Même logo d'Acadéa partout, éclairci et sans plaque blanche en mode sombre ; slogan « La gestion scolaire dans ma poche » sous le logo, à la connexion et au chargement
+- Slogan avec ses deux traits or, exactement à la largeur du mot « Acadéa » à la connexion ; logo et slogan plus grands au chargement
+- Super admin sur ordinateur : un seul logo, celui du menu de gauche ; « Image sélectionnée. » sans texte inutile
 
 ## [1.58.2] — 2026-12-07 — Correction
 - Accueil (école et Coordination) : l'étiquette « X % » de chaque frais a la couleur de sa barre ; la date de génération du PDF n'a plus les secondes

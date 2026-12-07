@@ -142,7 +142,7 @@ export function ImageUploadField({
             {preview ?? <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white">
               <img src={value} alt="" className={`h-full w-full ${previewFit === "contain" ? "object-contain p-1" : "object-cover"}`} />
             </div>}
-            <p className="min-w-0 break-words text-xs font-medium text-slate-500">Image sélectionnée. Les anciennes URL restent compatibles.</p>
+            <p className="min-w-0 break-words text-xs font-medium text-slate-500">Image sélectionnée.</p>
           </div>
         ) : (
           <div className="rounded border border-dashed border-slate-300 bg-white p-4 text-center text-xs font-medium text-slate-500">
