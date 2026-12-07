@@ -50,7 +50,7 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     expect(html).toContain('<span class="acadea-splash__core"><svg viewBox="0 0 96 96">');
     expect(html.match(/<g style="--i:\d">/g)).toHaveLength(6);
     expect(html).toContain('<g style="--i:4"><path fill-rule="evenodd" fill="url(#acadea-e)"');
-    expect(html).not.toContain("La gestion scolaire dans ma poche");
+    expect(html).toContain("La gestion scolaire dans ma poche");
     expect(html).toContain('role="status"');
   });
 
@@ -59,7 +59,7 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     const root = page.slice(page.indexOf('<div id="root">'), page.indexOf("</body>"));
     expect(root).toContain('class="acadea-splash acadea-splash--full"');
     expect(root).toContain('<g style="--i:4"><path fill-rule="evenodd" fill="url(#acadea-e)"');
-    expect(root).not.toContain("La gestion scolaire dans ma poche");
+    expect(root).toContain("La gestion scolaire dans ma poche");
     expect(page).not.toMatch(/<img|\.gif|lottie/i);
     expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__word g \{ animation: none; opacity: 1; transform: none; \}/);
     expect(page).toContain("html.dark .acadea-splash {");

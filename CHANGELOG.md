@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.58.3] — 2026-12-07 — Correction
+- Même logo d'Acadéa partout, éclairci et sans plaque blanche en mode sombre ; slogan « La gestion scolaire dans ma poche » sous le logo, à la connexion et au chargement
+
 ## [1.58.2] — 2026-12-07 — Correction
 - Accueil (école et Coordination) : l'étiquette « X % » de chaque frais a la couleur de sa barre ; la date de génération du PDF n'a plus les secondes
 - Parent : « Aucun enfant pour cette année scolaire. » quand ses enfants sont dans une autre année, au lieu d'une page vide

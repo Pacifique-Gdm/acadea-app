@@ -6,7 +6,10 @@ export const ACADEA_WORDMARK_SVG = '<svg class="acadea-splash__word" viewBox="10
 /** « A » blanc simple, sans accent : rond de l'écran de chargement et petite icône des notifications. */
 export const ACADEA_A_SVG = '<svg viewBox="0 0 96 96"><path fill="#fff" fill-rule="evenodd" d="M36.5 9h23L90 87H70.5l-6-17h-33l-6 17H6ZM48 27.5 37.2 55.5h21.6Z"/></svg>';
 
-/** Même dessin, sans animation, pour la page de connexion. */
+/** Slogan écrit sous le logo, à la connexion et au chargement (même texte dans index.html). */
+export const ACADEA_SLOGAN = "La gestion scolaire dans ma poche";
+
+/** Même dessin, sans animation, pour tous les autres endroits (composant AcadeaLogo). */
 export const ACADEA_LOGO_SVG = ACADEA_WORDMARK_SVG.replace('class="acadea-splash__word"', 'class="acadea-logo"');
 
 // Empreinte du logo officiel réglé par le Super administrateur le 3/7/2026 (l'image est enregistrée en texte).

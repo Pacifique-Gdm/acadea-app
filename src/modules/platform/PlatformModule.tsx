@@ -51,6 +51,8 @@ import { counterAsksReload, mergeSchoolHistory, needsSchoolDrawerLoad, schoolCla
 import { schoolCountLabel, useSlowFlag } from "./schoolSearchStatus";
 import type { AppData, AppUser, AuditLog, BiometricTerminal, BiometricTerminalStatus, School, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
+import { AcadeaLogo } from "../../components/ui/AcadeaLogo";
+import { isCurrentOfficialLogo } from "../../components/ui/acadeaWordmark";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
@@ -1245,6 +1247,7 @@ export function PlatformModule({
           maxBytes={250 * 1024}
           acceptSvg
           previewFit="contain"
+          preview={isCurrentOfficialLogo(platformLogoDraft) ? <AcadeaLogo logoUrl={platformLogoDraft} className="w-32 shrink-0">{null}</AcadeaLogo> : undefined}
         />
         {platformLogoMessage && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{platformLogoMessage}</p>}
         <ErrorNotice error={platformLogoError} />
@@ -1345,8 +1348,10 @@ export function PlatformModule({
         <header className={`fixed inset-x-0 ${showStagingBanner ? "top-9 sm:top-10" : "top-0"} z-20 max-w-full border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur`}>
           <div className="flex w-full min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white font-bold text-ink">
-              {platformLogoUrl ? <img src={platformLogoUrl} alt="" className="h-full w-full object-contain p-1" /> : "A"}
+            <div className="flex h-10 shrink-0 items-center">
+              <AcadeaLogo logoUrl={platformLogoUrl} className="w-20 sm:w-28">
+                <img src={platformLogoUrl || "/acadea-icon.png"} alt="" className="h-10 w-10 object-contain" />
+              </AcadeaLogo>
             </div>
             {/* Lot Accueil (5/12/2026) : informations en alternance, comme les écoles (Super admin : « Acadéa »). */}
             <HeaderRotation items={[

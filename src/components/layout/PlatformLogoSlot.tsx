@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ACADEA_LOGO_SVG, isCurrentOfficialLogo } from "../ui/acadeaWordmark";
+import { AcadeaLogo } from "../ui/AcadeaLogo";
+import { ACADEA_SLOGAN, isCurrentOfficialLogo } from "../ui/acadeaWordmark";
 
 // shadow={false} : logo posé à plat sur le blanc, sans ombre (écran de connexion) ; éclairci de 2 % pour que
 // son fond presque blanc (253) devienne blanc pur : aucun carré visible autour du logo.
-// Logo officiel actuel : son dessin exact, sans le slogan, en bleu éclairci en mode sombre (index.html). Autre logo : son image.
-export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { logoUrl: string; compact?: boolean; shadow?: boolean }) {
+// Logo officiel actuel : son dessin exact, en bleu éclairci en mode sombre (AcadeaLogo). Autre logo : son image.
+// slogan : écrit sous le logo d'Acadéa (connexion) ; pas sous une autre image, qui peut avoir le sien.
+export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true, slogan = false }: { logoUrl: string; compact?: boolean; shadow?: boolean; slogan?: boolean }) {
   const [logoShape, setLogoShape] = useState<"horizontal" | "vertical" | "balanced">("balanced");
   useEffect(() => {
     setLogoShape("balanced");
@@ -37,14 +39,19 @@ export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { 
           ? "max-h-16"
           : "max-h-24 sm:max-h-28";
 
+  // Déjà lu par les lecteurs d'écran dans le titre de la page.
+  const sloganLine = slogan && (official || !logoUrl) && <p aria-hidden="true" className="text-center text-[15px] font-bold leading-snug text-ink lg:text-lg">{ACADEA_SLOGAN}</p>;
+
   if (official) {
-    return <div role="img" aria-label="Logo de l'application" className={`mx-auto w-full [&>svg]:block [&>svg]:h-auto [&>svg]:w-full ${compact ? "mb-4 max-w-[170px] py-1" : "max-w-[190px] py-2 lg:max-w-[250px] lg:py-3"}`} dangerouslySetInnerHTML={{ __html: ACADEA_LOGO_SVG }} />;
+    return <><AcadeaLogo logoUrl={logoUrl} label="Logo de l'application" className={`mx-auto w-full ${compact ? "mb-4 max-w-[170px] py-1" : "max-w-[190px] py-2 max-lg:[@media(max-height:600px)]:max-w-[150px] max-lg:[@media(max-height:600px)]:py-0 lg:max-w-[250px] lg:py-3"}`}>{null}</AcadeaLogo>{sloganLine}</>;
   }
 
   return (
+    <>
     <div
       className={`mx-auto flex w-full items-center justify-center ${compact ? "mb-4" : ""} ${containerClass}`}
     >
+      <AcadeaLogo logoUrl={logoUrl} label="Logo de l'application" className={`w-full ${compact ? "max-w-[170px]" : "max-w-[190px] lg:max-w-[250px]"}`}>
       <img
         src={logoSource}
         alt="Logo de l'application"
@@ -64,6 +71,9 @@ export function PlatformLogoSlot({ logoUrl, compact = false, shadow = true }: { 
           setLogoShape(ratio >= 1.45 ? "horizontal" : ratio <= 0.72 ? "vertical" : "balanced");
         }}
       />
+      </AcadeaLogo>
     </div>
+    {sloganLine}
+    </>
   );
 }

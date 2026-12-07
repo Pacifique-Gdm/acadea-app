@@ -4,6 +4,7 @@ import { InstallPwaNavButton } from "./InstallPwaNavButton";
 import { NavItemLabel } from "./NavItemLabel";
 import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
+import { AcadeaLogo } from "../ui/AcadeaLogo";
 import { DEFAULT_OFFICIAL_LOGO, useOfficialLogoUrl } from "./officialLogo";
 import { leaveDrawersThen } from "../ui/drawerNavigation";
 import type { LucideIcon } from "lucide-react";
@@ -62,6 +63,7 @@ export function MobileBottomNavigation<T extends string>({
       {/* Sur ordinateur (1024 px et plus), la barre devient une colonne à gauche ; en haut, dans la barre du haut,
           le logo officiel (le même que la page de connexion) (styles.css). */}
       <div className="mobile-bottom-navigation__brand" data-nav-brand>
+        <AcadeaLogo logoUrl={officialLogoUrl} label="Acadéa" className="mobile-bottom-navigation__drawing">
         <img
           src={officialLogoUrl || DEFAULT_OFFICIAL_LOGO}
           alt="Acadéa"
@@ -71,6 +73,7 @@ export function MobileBottomNavigation<T extends string>({
             if (!event.currentTarget.src.endsWith(DEFAULT_OFFICIAL_LOGO)) event.currentTarget.src = DEFAULT_OFFICIAL_LOGO;
           }}
         />
+        </AcadeaLogo>
       </div>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}
