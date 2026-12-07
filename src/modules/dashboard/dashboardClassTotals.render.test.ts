@@ -34,7 +34,7 @@ describe("« Élèves par classe » : la ligne Totaux compte tous les élèves a
   beforeEach(() => clearPersistentMemo());
 
   it("écran de l'école : Totaux = somme des classes = élèves actifs ; filles et garçons restent les nombres connus", () => {
-    const html = renderToStaticMarkup(createElement(Dashboard, { school, year, data: { students, feeTypes: [], payments: [], expenses: [], cashInflows: [], parents: [], users: [] } }));
+    const html = renderToStaticMarkup(createElement(Dashboard, { school, year, data: { students, feeTypes: [], payments: [], expenses: [], parents: [], users: [] } }));
     const table = html.slice(html.lastIndexOf("<table"));
     expect(table).toContain("Totaux");
     expectTotals(rowsOf(table));
