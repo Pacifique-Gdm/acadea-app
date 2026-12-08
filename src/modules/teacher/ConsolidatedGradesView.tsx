@@ -36,21 +36,24 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
       <button type="button" role="tab" aria-selected={tab === "grades"} className={(tab === "grades" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("grades"); setError(""); }}>Tableau de cotes</button>
       <button type="button" role="tab" aria-selected={tab === "ranking"} className={(tab === "ranking" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("ranking"); setError(""); }}>PALMARÈS</button>
     </div>
-    <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
-      <select className="input min-w-0 w-full" aria-label="Type de filtre" value={filter.mode} onChange={(event) => updateFilter({ mode: event.target.value as ConsolidatedFilterMode, choice: "", placeSlot: filter.placeSlot })}>
+    {/* Palmarès par place, sur ordinateur : « Période de référence » sur la même ligne (data-drawer-line, styles.css). */}
+    <div className="grid min-w-0 gap-4" data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}>
+    <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3" data-drawer-line-group>
+      <select className="input min-w-0 w-full" data-line="list" aria-label="Type de filtre" value={filter.mode} onChange={(event) => updateFilter({ mode: event.target.value as ConsolidatedFilterMode, choice: "", placeSlot: filter.placeSlot })}>
         {(tab === "grades" ? gradeModes : rankingModes).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
       </select>
-      <select className="input min-w-0 w-full" aria-label="Choix correspondant" value={filter.choice} onChange={(event) => updateFilter({ ...filter, choice: event.target.value })}>
+      <select className="input min-w-0 w-full" data-line="list" aria-label="Choix correspondant" value={filter.choice} onChange={(event) => updateFilter({ ...filter, choice: event.target.value })}>
         {filter.mode === "period" ? <><option value="">Toutes les périodes</option>{editableGradingSlots.map((slot) => <option key={slot} value={slot}>{consolidatedPeriodLabels[slot]}</option>)}</>
           : filter.mode === "course" ? <><option value="">Tous les cours</option>{report.courses.map((course) => <option key={course.key} value={course.key}>{course.name}</option>)}</>
             : filter.mode === "student" ? <><option value="">Choisir un élève</option>{report.students.map((row) => <option key={row.student.id} value={row.student.id}>{consolidatedStudentName(row)}</option>)}</>
               : <><option value="">Choisir une place</option>{rankingPlaces(report, filter.placeSlot).map((rank) => <option key={rank} value={rank}>{rank}{rank === 1 ? "ère" : "ème"} place</option>)}</>}
       </select>
-      <button type="button" className="pdf-export-button min-w-0 w-full justify-center" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}>{exporting ? "Export en cours…" : "Exporter PDF"}</button>
+      <button type="button" className="pdf-export-button min-w-0 w-full justify-center" data-line="button" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}>{exporting ? "Export en cours…" : "Exporter PDF"}</button>
     </div>
-    {tab === "ranking" && filter.mode === "place" && <label className="grid min-w-0 gap-1 text-sm font-semibold">Période de référence
+    {tab === "ranking" && filter.mode === "place" && <label className="grid min-w-0 gap-1 text-sm font-semibold" data-line="list">Période de référence
       <select className="input min-w-0 w-full" value={filter.placeSlot} onChange={(event) => updateFilter({ ...filter, choice: "", placeSlot: event.target.value as EditableGradingSlot })}>{editableGradingSlots.map((slot) => <option key={slot} value={slot}>{consolidatedPeriodLabels[slot]}</option>)}</select>
     </label>}
+    </div>
     <ErrorNotice error={error} onRetry={() => void exportPdf()} />
     {tab === "grades" ? <section role="tabpanel" className="min-w-0" aria-label="Tableau de cotes">
       <div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Tableau de cotes" tabIndex={0}>

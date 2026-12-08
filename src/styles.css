@@ -370,6 +370,42 @@ html.dark .acadea-shimmer::after {
   body:has(.mobile-bottom-navigation) [role="region"][aria-label="Activer les notifications"] { max-width: 100rem; margin-left: 2rem; margin-right: 2rem; }
   body:has(.mobile-bottom-navigation) main > [role="region"][aria-label="Activer les notifications"] { margin-left: 1rem; margin-right: 1rem; }
 }
+/* Tiroirs sur ordinateur (demande de Pacifique, 7/12/2026) : les boutons et les filtres du haut tiennent sur UNE ligne.
+   data-drawer-line = la ligne ; data-drawer-line-group = un bloc du téléphone qui s'efface pour que ses éléments rejoignent
+   la ligne ; data-line = la largeur de l'élément. Si la place manque vraiment (tablette couchée, page agrandie), l'élément
+   passe dessous au lieu de dépasser. En dessous de 1024 px, et hors des tiroirs : rien ne change. */
+@media screen and (min-width: 1024px) {
+  [data-drawer-panel] [data-drawer-line] { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+  [data-drawer-panel] [data-drawer-line] [data-drawer-line-group] { display: contents; }
+  [data-drawer-panel] [data-drawer-line] [data-line] { width: auto; min-width: 0; margin-top: 0; margin-bottom: 0; }
+  [data-drawer-panel] [data-drawer-line] [data-line="search"] { flex: 2 1 15rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list"] { flex: 1 1 10rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-wide"] { flex: 1 1 15rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-mid"] { flex: 1 1 12.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-user"] { flex: 1 1 13.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-short"] { flex: 0 0 8.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-school"] { flex: 4 1 19rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="date"] { flex: 0 0 9rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="button"],
+  [data-drawer-panel] [data-drawer-line] [data-allocation-commands] > button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+  [data-drawer-panel] [data-drawer-line] [data-line="button-wide"] { flex: 1 1 auto; white-space: nowrap; }
+  /* Message ou explication : sous la ligne, sur toute la largeur. */
+  [data-drawer-panel] [data-drawer-line] [data-line="full"] { order: 1; flex: 1 0 100%; }
+  /* Fiche d'une école (Super administrateur) : les onglets, un trait, puis les boutons. */
+  [data-drawer-panel] [data-drawer-line] [data-line="tabs"],
+  [data-drawer-panel] [data-drawer-line] [data-line="actions"] { display: flex; flex: 1 1 auto; gap: 0.5rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="actions"] { border-top-width: 0; border-left-width: 1px; padding-top: 0; padding-left: 0.5rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="tabs"] > button,
+  [data-drawer-panel] [data-drawer-line] [data-line="actions"] > button { flex: 1 1 auto; white-space: nowrap; }
+  /* Barre verticale dessinée par l'application : 8 px entre elle et le dernier élément de la ligne. */
+  [data-drawer-panel] [data-vertical-scrollbar] ~ [data-drawer-line] { padding-right: 0.5rem; }
+  /* Lignes de 5 éléments (« tight »), jusqu'à 1365 px : boutons, listes et texte d'aide un peu plus serrés, pour que rien ne soit coupé. */
+  @media (max-width: 1365px) {
+    [data-drawer-panel] [data-drawer-line="tight"] select,
+    [data-drawer-panel] [data-drawer-line="tight"] [data-line="button"] { padding-left: 0.5rem; padding-right: 0.5rem; }
+    [data-drawer-panel] [data-drawer-line="tight"] [data-line="search"] input::placeholder { font-size: 0.8125rem; }
+  }
+}
 /* Onglets à gauche : de 1024 à 1439 px, la colonne laisse moins de place au contenu. Les filtres du tableau de bord
    (sections, dates, Réinitialiser, Exporter PDF) passent sous le titre, sur deux colonnes : plus rien ne dépasse à droite. */
 @media screen and (min-width: 1024px) and (max-width: 1439px) {
