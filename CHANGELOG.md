@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.11] — 2026-12-08 — Correction
+- Personnel : « Mes enfants » a la même carte que le module Parent ; « rien à payer » s'affiche seulement si aucun frais de l'enfant n'est à payer
+
 ## [1.59.10] — 2026-12-08 — Correction
 - Parent : le détail par type de frais s'affiche à partir de deux types ; une ligne grise remplace les zéros quand aucun frais n'est défini
 
