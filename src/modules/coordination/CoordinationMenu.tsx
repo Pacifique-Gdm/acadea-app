@@ -29,6 +29,7 @@ import { financialDateRangeError, localDateInputValue, schoolYearDatesFromName }
 import { SocialSupportDrawer } from "../menu/SocialSupportDrawer";
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { userFacingError } from "../../utils/userFacingError";
+import { typedTextSaved } from "../../components/ui/typedFields";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
@@ -177,7 +178,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     await renderAcadPdfPreview({ filename: `coordination-${kind}-${drawerSchoolId || "toutes"}.pdf`, title: `Coordination — ${items.find(([key]) => key === kind)?.[1] ?? "Document"}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: context, sections });
   }
 
-  async function saveSettings() { if (user.role !== "coordination_admin" || settingsBusy) return; setSettingsBusy(true); setError(""); try { await updateCoordinationSettings(settingsForm); } catch (cause) { setError(userFacingError(cause, "Enregistrement impossible.")); } finally { setSettingsBusy(false); } }
+  async function saveSettings() { if (user.role !== "coordination_admin" || settingsBusy) return; setSettingsBusy(true); setError(""); try { await updateCoordinationSettings(settingsForm); typedTextSaved(); } catch (cause) { setError(userFacingError(cause, "Enregistrement impossible.")); } finally { setSettingsBusy(false); } }
   async function mutateYears(action: "close" | "reactivate" | "open") {
     if (yearLock.current || !yearStatusReady) return;
     if (user.role !== "coordination_admin") { setError("La gouvernance annuelle reste réservée au Coordinateur principal."); return; }

@@ -8,6 +8,7 @@ import { registerServiceWorker } from "./pwa";
 import { startMoneyLayout } from "./utils/moneyLayout";
 import { AcadeaSplash } from "./components/ui/AcadeaSplash";
 import { initAppearance } from "./utils/appearance";
+import { PhoneBackHost } from "./components/layout/PhoneBackHost";
 import "./styles.css";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).
@@ -24,6 +25,7 @@ createRoot(document.getElementById("root")!).render(
       </Suspense>
       <PersistenceNotice />
       <PwaUpdatePrompt />
+      <PhoneBackHost />
     </>
   </StrictMode>,
 );

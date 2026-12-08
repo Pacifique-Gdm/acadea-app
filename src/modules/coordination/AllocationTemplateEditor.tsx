@@ -202,7 +202,9 @@ export function AllocationTemplateEditor() {
     });
   };
 
-  return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor>
+  return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor
+    /* Brouillon enregistré tout seul, même à la fermeture : rien à perdre, sauf si l'envoi a échoué. */
+    data-saisie-gardee={draftError ? undefined : ""}>
     <p className="rounded bg-blue-50 p-3 text-justify">Cet écran ne montre aucune donnée d'élève ni d'argent des écoles. Les écoles de votre coordination utiliseront ce modèle et pourront le modifier ; il ne change jamais une répartition déjà validée.</p>
     {published ? <p className="text-slate-600">Version publiée : <b>{published.version}</b>, le {formatActivityDateTime(published.publishedAt)}{published.publishedByName ? ` par ${published.publishedByName}` : ""}.</p> : <p className="text-slate-600">Aucun modèle publié pour l'instant.</p>}
     {/* Place réservée : la ligne apparaît après 2 secondes sans faire descendre le formulaire. */}

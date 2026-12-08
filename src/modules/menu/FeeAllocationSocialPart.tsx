@@ -10,6 +10,7 @@ import { toMoneyMinor } from "../../utils/money";
 import { allocationClassLabel, joinLabel } from "../../utils/feeAllocationView";
 import { AllocationActionButton as Action } from "./AllocationActionButton";
 import { userFacingError } from "../../utils/userFacingError";
+import { typedTextSaved } from "../../components/ui/typedFields";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
@@ -140,7 +141,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
     try {
       const published = await publishSocialParts(request.current);
       const subCount = Object.keys(request.current.socialSubRubrics ?? {}).length;
-      request.current = null; setUncertain(false); setConfirmation(""); setMissing([]);
+      request.current = null; setUncertain(false); setConfirmation(""); setMissing([]); typedTextSaved();
       setNotice(`Partie 2 publiée pour ${published.length} frais${subCount ? `, sous-rubriques des cas sociaux de ${subCount} rubrique(s)` : ""}. Elle s'applique aux prochains paiements des cas sociaux ; les paiements déjà répartis ne changent pas.`);
       setReload((n) => n + 1); onPublished();
     } catch (cause) {

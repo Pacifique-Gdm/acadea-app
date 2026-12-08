@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
 import { registerOpenDrawer } from "./drawerNavigation";
+import { usePhoneBack } from "./phoneBack";
+import { hasTypedText } from "./typedFields";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
@@ -19,6 +21,7 @@ export function AdminDrawer({
   adaptiveTheme = false,
   dirty = false,
   locked = false,
+  asksBeforeClose = false,
 }: {
   title: string;
   children: ReactNode;
@@ -32,6 +35,8 @@ export function AdminDrawer({
   dirty?: boolean;
   /** Enregistrement ou suppression en cours : la croix est bloquée. */
   locked?: boolean;
+  /** Vrai quand `onClose` va poser sa propre question : pas de deuxième question ici. */
+  asksBeforeClose?: boolean;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -51,18 +56,22 @@ export function AdminDrawer({
     if (blocked) return;
     const current = Array.from(levels, (level) => level.current);
     const action = current.find((level) => level.back)?.back ?? leave;
-    if (dirty || current.some((level) => level.dirty)) setPendingClose(() => action);
+    if (dirty || current.some((level) => level.dirty) || typed()) setPendingClose(() => action);
     else action();
   }
+  /** Texte tapé et pas enregistré, même si le contenu du tiroir ne le signale pas lui-même. */
+  function typed() { return !asksBeforeClose && hasTypedText(drawerRef.current); }
+  // Retour du téléphone : la même fonction que la croix, question comprise.
+  usePhoneBack(true, onClose);
   const requestCloseRef = useRef(onClose);
   // Clic sur un onglet de la colonne de gauche (ordinateur) : ferme ce drawer, après « Abandonner la saisie ? » si besoin.
-  const navigationRef = useRef({ dirty: false, blocked: false, leave });
+  const navigationRef = useRef({ dirty: false, blocked: false, leave, typed });
   useLayoutEffect(() => {
     requestCloseRef.current = onClose;
-    navigationRef.current = { dirty, blocked, leave };
+    navigationRef.current = { dirty, blocked, leave, typed };
   });
   useEffect(() => registerOpenDrawer({
-    isDirty: () => navigationRef.current.dirty || Array.from(levels).some((level) => level.current.dirty),
+    isDirty: () => navigationRef.current.dirty || Array.from(levels).some((level) => level.current.dirty) || navigationRef.current.typed(),
     isBlocked: () => navigationRef.current.blocked,
     leave: () => navigationRef.current.leave(),
     confirm: (proceed) => setPendingClose(() => proceed),

@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
-import { ArrowLeft, BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LoaderCircle, LogOut, MessageSquare, UserRound, Library } from "lucide-react";
+import { BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library, X } from "lucide-react";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { AdminDrawer, FormPanel, Metric } from "../../components/ui";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { db } from "../../firebase";
@@ -38,10 +39,12 @@ import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArch
 import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { ArrearsSkeleton, PaymentListSkeleton } from "../../components/ui/Skeleton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
 import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -82,6 +85,8 @@ type ParentPortalProps = {
   maxValveDocumentBytes: number;
   /** Actualisation en cours ou en erreur : la liste des enfants n'est pas confirmée. */
   childrenUnconfirmed?: boolean;
+  /** Lecture en cours : une liste de paiements vide n'est pas encore confirmée. */
+  paymentsLoading?: boolean;
 };
 
 export function ParentPortal({
@@ -99,6 +104,7 @@ export function ParentPortal({
   createId,
   maxValveDocumentBytes,
   childrenUnconfirmed = false,
+  paymentsLoading = false,
 }: ParentPortalProps) {
   const [activeParentTab, setActiveParentTab] = useState<ParentTab>("children");
   const [parentAccountOpen, setParentAccountOpen] = useState(false);
@@ -138,6 +144,7 @@ export function ParentPortal({
   const parentMessageQuotaReached = parentMessageQuota ? parentMessageQuota.messageCount >= parentMessageQuota.limit : false;
   const parentIndexes = useMemo(() => buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments), [yearData.students, yearData.feeTypes, yearData.payments]);
   const selectedParentChild = yearData.students.find((student) => student.id === selectedParentChildId);
+  usePhoneBack(activeParentTab === "children" && Boolean(selectedParentChild), () => setSelectedParentChildId(null), "fiche");
   const childArrears = useChildArrears({ userId: user.id, schoolYearId: year.id, studentId: year.status === "active" ? selectedParentChild?.id : undefined, notifications: data.notifications });
   const selectedMessageRecipients = scopedMessageRecipients.filter((recipient) => resolvedMessageRecipientIds.includes(recipient.uid));
 
@@ -425,10 +432,10 @@ export function ParentPortal({
                 return (
                   <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
                     <div className="mb-4 flex min-w-0 items-center gap-3">
-                      <button onClick={() => setSelectedParentChildId(null)} className="secondary-button h-10 w-10 shrink-0 px-0" type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><ArrowLeft className="h-4 w-4" /></button>
-                      <div className="min-w-0"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
+                      <button onClick={() => setSelectedParentChildId(null)} className={`order-last shrink-0 self-start ${closeButtonClass}`} type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><X className="h-4 w-4" /></button>
+                      <div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
                     </div>
-                    {childArrears.loading && <p role="status" className="mb-3 flex items-center gap-2 text-xs text-slate-500"><LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin" /> Recherche d'arriérés…</p>}
+                    {childArrears.loading && <ArrearsSkeleton />}
                     {/* Aucun arriéré : pas de cadre du tout. */}
                     {(childArrears.debts.length > 0 || childArrears.error || year.status !== "active") && <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
                       <h3 className="font-semibold text-ink">Arriérés des années antérieures</h3>
@@ -442,7 +449,7 @@ export function ParentPortal({
                       </div>}
                     </div>}
                     <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 scrollbar-thin">
-                      {payments.length === 0 && <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>}
+                      {payments.length === 0 && (paymentsLoading ? <PaymentListSkeleton /> : <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>)}
                       {payments.map((payment) => {
                         const fee = parentIndexes.feeTypesById.get(payment.feeTypeId);
                         return (

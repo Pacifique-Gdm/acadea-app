@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import { Monitor, Moon, SunMoon, Sun, X } from "lucide-react";
 import { AdminDrawer } from "./AdminDrawer";
 import { appearanceChoices, setAppearance, useAppearance, type Appearance } from "../../utils/appearance";
+import { usePhoneBack } from "./phoneBack";
 
 const icons: Record<Appearance, typeof Sun> = { light: Sun, dark: Moon, auto: Monitor };
 const hints: Record<Appearance, string> = {
@@ -25,6 +26,7 @@ export function appearanceQuestion(value: Appearance) {
 function AppearanceConfirm({ value, onCancel, onConfirm }: { value: Appearance; onCancel: () => void; onConfirm: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  usePhoneBack(true, onCancel);
   useEffect(() => {
     cancelRef.current?.focus();
     // Capturé avant le drawer : Échap ferme la question seulement, et Tab reste dans la question.

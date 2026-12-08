@@ -1,7 +1,7 @@
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
@@ -49,12 +49,15 @@ import { cashierStudentRecordCapabilities } from "../../utils/cashierStudentReco
 import { getSchoolClassChoices } from "../../utils/schoolConfig";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
 import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
 import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
 import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
 import { recordedDateTime } from "../../utils/recordedTime";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type ControlYearData = {
   students: Student[];
@@ -378,6 +381,7 @@ export function ControlModule({
     || !expenseBeneficiary.trim()
     || !expensePaymentMethod.trim();
   const selectedHistoryStudent = controlIndexes.studentsById.get(selectedHistoryStudentId);
+  const askCloseHistoryStudent = usePhoneBack(Boolean(selectedHistoryStudent), () => setSelectedHistoryStudentId(""), "fiche", () => hasTypedText());
   const paymentStudentSearch = paymentStudentQuery.trim().toLowerCase();
   const paymentStudentResults = paymentStudentSearch
     ? yearData.students.filter((student) => !isArchivedStudent(student) && `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule}`.toLowerCase().includes(paymentStudentSearch)).slice(0, 8)
@@ -1346,15 +1350,16 @@ export function ControlModule({
   if (selectedHistoryStudent) {
     return (
       <section className="grid min-w-0 gap-4">
-        <div className="flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="relative flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:pr-14">
+          <div className="flex min-w-0 items-start gap-3 pr-10 sm:pr-0">
             <button
-              onClick={() => setSelectedHistoryStudentId("")}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-slate-700 transition hover:bg-slate-200 hover:text-ink"
-              aria-label="Retour au controle"
-              title="Retour"
+              onClick={askCloseHistoryStudent}
+              className={`absolute right-3 top-3 ${closeButtonClass}`}
+              aria-label="Retour au contrôle"
+              title="Retour au contrôle"
+              type="button"
             >
-              <ArrowLeft className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             <div className="min-w-0">
               <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>

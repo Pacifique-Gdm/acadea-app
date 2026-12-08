@@ -6,7 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AcadeaSplash } from "../../components/ui/AcadeaSplash";
-import { ACADEA_A_SVG, ACADEA_WORDMARK_SVG } from "../../components/ui/acadeaWordmark";
+import { ACADEA_SPLASH_A_SVG } from "../../components/ui/acadeaWordmark";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { ReliefAmounts, ReliefTable } from "./AccueilRelief";
 import { FinancialFeeShareChart } from "./Dashboard";
@@ -46,17 +46,16 @@ describe("Accueil en relief léger", () => {
 });
 
 describe("logo : écran de chargement et icônes", () => {
-  it("le mot du logo est le même dans index.html et dans l'application", () => {
+  it("le « A » du logo est le même dans index.html et dans l'application", () => {
     const html = renderToStaticMarkup(createElement(AcadeaSplash));
     const page = read("../../../index.html");
     for (const source of [html, page]) {
-      expect(source).toContain(ACADEA_WORDMARK_SVG);
-      expect(source).toContain(ACADEA_A_SVG);
+      expect(source).toContain(ACADEA_SPLASH_A_SVG);
     }
     // Sombre : bleu éclairci, sans plaque ni slogan visible.
-    expect(page).toMatch(/html\.dark :is\(\.acadea-splash__word, \.acadea-logo\) path:not\([^{]*\{ fill: url\(#acadea-sombre\); \}/);
+    expect(page).toMatch(/html\.dark \.acadea-logo path:not\([^{]*\{ fill: url\(#acadea-sombre\); \}/);
     expect(html + page).not.toContain("acadea-splash__plate");
-    for (const source of [html, page]) expect(source).toContain('<p class="acadea-splash__slogan">La gestion scolaire dans ma poche</p>');
+    for (const source of [html, page]) expect(source).not.toContain("acadea-splash__slogan");
   });
 
   it("petite icône de notification : 96 × 96, blanc sur transparent, un seul sommet centré (pas d'accent)", () => {

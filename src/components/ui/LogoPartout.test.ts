@@ -8,7 +8,7 @@ import { LOGIN_SLOGAN } from "../auth/LoginScreen";
 import { PlatformLogoSlot } from "../layout/PlatformLogoSlot";
 import { AcadeaLogo } from "./AcadeaLogo";
 import { AcadeaSplash } from "./AcadeaSplash";
-import { ACADEA_SLOGAN, ACADEA_SPLASH_TAGLINE_SVG, ACADEA_TAGLINE_SVG, ACADEA_WORDMARK_SVG } from "./acadeaWordmark";
+import { ACADEA_SLOGAN, ACADEA_TAGLINE_SVG, ACADEA_WORDMARK_SVG } from "./acadeaWordmark";
 
 vi.mock("./acadeaWordmark", async (original) => ({ ...(await original<typeof import("./acadeaWordmark")>()), isCurrentOfficialLogo: (url: string) => url === "officiel" }));
 
@@ -70,19 +70,12 @@ describe("slogan sous le logo", () => {
     expect(ACADEA_TAGLINE_SVG).toContain('fill="#fea709" d="M177 691.5h192v9.5H177zM1672 691.5h182v9.5h-182z"');
   });
 
-  it("chargement : même dessin avant et après le code, plus large que le mot, plus grand sur ordinateur ; slogan de la connexion sans animation", () => {
+  it("chargement : plus de slogan, ni avant ni après le code ; slogan de la connexion sans animation", () => {
     const page = read("../../../index.html");
-    expect(page).toContain(ACADEA_SPLASH_TAGLINE_SVG);
-    expect(renderToStaticMarkup(createElement(AcadeaSplash))).toContain(ACADEA_SPLASH_TAGLINE_SVG);
-    const widths = (name: string) => [...page.matchAll(new RegExp(`${name} \\{ width: (\\d+)px`, "g"))].map((found) => Number(found[1]));
-    expect(widths("acadea-splash__name")).toEqual([230, 460]);
-    expect(widths("acadea-splash__line")).toEqual([480, 780]);
-    // Traits or aux proportions du logo d'origine, comme à la connexion.
-    const strokes = (svg: string) => svg.slice(svg.indexOf("<path"));
-    expect(strokes(ACADEA_SPLASH_TAGLINE_SVG)).toBe(strokes(ACADEA_TAGLINE_SVG));
-    // Entier à 320 : la colonne ne s'élargit pas, le slogan se réduit à la largeur de l'écran.
+    expect(page.slice(page.indexOf('<div id="root">'))).not.toContain("acadea-tagline");
+    expect(renderToStaticMarkup(createElement(AcadeaSplash))).not.toContain("acadea-tagline");
+    // Entier à 320 : la colonne ne s'élargit pas.
     expect(page).toContain("display: grid; grid-template-columns: minmax(0, 1fr);");
-    expect(page).toContain("max-width: calc(100% + 24px);");
     expect(page.match(/[^\n]*\.acadea-tagline[^\n]*\{[^}]*\}/g)!.join()).not.toMatch(/animation|opacity/);
   });
 
@@ -90,7 +83,7 @@ describe("slogan sous le logo", () => {
     const page = read("../../../index.html");
     expect(page.match(/<path id="acadea-slogan"/g)).toHaveLength(1);
     expect(page.indexOf('<path id="acadea-slogan"')).toBeLessThan(page.indexOf('<div id="root">'));
-    expect(ACADEA_TAGLINE_SVG + ACADEA_SPLASH_TAGLINE_SVG).not.toContain("<text");
+    expect(ACADEA_TAGLINE_SVG).not.toContain("<text");
     expect(page).toContain("height: auto; fill: #0c2e7e; }");
     expect(page.match(/\.acadea-tagline \{ fill: #6ea0ff; \}/g)).toHaveLength(2);
   });
