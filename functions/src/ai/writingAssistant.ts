@@ -6,6 +6,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { AI_ACTIONS, AI_LENGTHS, AI_TONES, type AiAction, type AiScope, type AiScopeSelection, type AiWritingRequest, type AiWritingResponse } from "./types.js";
 import { containsForbiddenAiContent, sanitizeAiText, sanitizeSelectedSections, whitelistDocumentContext } from "./sanitize.js";
 import { buildStructuredWritingResponseFormat, classifyOpenAiFailure, extractOpenAiResponseText, isGeneratedContentIdentical, normalizeOpenAiSections, readOpenAiFailure, validateGeneratedSections } from "./openAiResponse.js";
+import { addOpenAiTokens, AI_UNAVAILABLE_MESSAGE, openAiAttemptTimeout, openAiModel } from "./openAiModel.js";
 import { assertSecretaryAiIdentity, assertSecretaryAiProfile } from "./schoolAiAccess.js";
 import { enforceCallableRateLimit, FUNCTION_RATE_LIMITS, type RateLimitDatabase } from "../security/rateLimit.js";
 import { completeSchoolAiUsage, prepareSchoolAiUsage, releaseSchoolAiUsage, reserveSchoolAiUsage, type AiUsageDatabase } from "./schoolAiUsage.js";
@@ -180,13 +181,14 @@ export const secretaryAiWritingAssistant = onCall({ region: FUNCTION_REGION, tim
   const apiKey = openAiApiKey.value(); if (!apiKey) throw new HttpsError("failed-precondition", "L'assistant IA n'est pas configuré.");
   await reserveSchoolAiUsage(usageDatabase, { schoolId, userId: auth.uid, idempotencyKey: input.idempotencyKey });
   let generationSucceeded = false;
-  let result: AiWritingResponse | undefined; let providerStatus = "failed"; const model = process.env.OPENAI_MODEL || "gpt-5-mini";
+  let result: AiWritingResponse | undefined; let providerStatus = "failed"; const model = openAiModel(); const tokens = { inputTokens: 0, outputTokens: 0 };
   try {
     const transformation = await runTransformationAttempts(minimizedInput, async (retryCount) => {
-      const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 45000);
+      const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), openAiAttemptTimeout(startedAt));
       const retryInstruction = retryCount === 1 ? " La première réponse était identique à la source. Produis cette fois une transformation réelle et visible, sans inventer de faits." : "";
-      const response = await fetch("https://api.openai.com/v1/responses", { method: "POST", signal: controller.signal, headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify(buildOpenAiRequestBody(minimizedInput, model, retryInstruction)) }).finally(() => clearTimeout(timer));
-      const provider = await response.json() as unknown;
+      const response = await fetch("https://api.openai.com/v1/responses", { method: "POST", signal: controller.signal, headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify(buildOpenAiRequestBody(minimizedInput, model, retryInstruction)) }).catch((error) => { clearTimeout(timer); throw error; });
+      const provider = await (response.json() as Promise<unknown>).finally(() => clearTimeout(timer));
+      addOpenAiTokens(tokens, provider);
       if (!response.ok) {
         const failure = readOpenAiFailure(response.status, provider);
         logger.error("OpenAI Responses API failure", { requestId, model, ...failure });
@@ -212,9 +214,9 @@ export const secretaryAiWritingAssistant = onCall({ region: FUNCTION_REGION, tim
   } catch (error) {
     if (!generationSucceeded) await releaseSchoolAiUsage(usageDatabase, schoolId, auth.uid, input.idempotencyKey).catch((releaseError) => logger.error("AI quota release failed", { requestId, schoolId, releaseError }));
     if (error instanceof HttpsError) throw error;
-    throw new HttpsError(error instanceof Error && error.name === "AbortError" ? "deadline-exceeded" : "unavailable", "L'assistant IA est temporairement indisponible. Votre texte n'a pas été modifié.");
+    throw new HttpsError(error instanceof Error && error.name === "AbortError" ? "deadline-exceeded" : "unavailable", AI_UNAVAILABLE_MESSAGE);
   } finally {
-    await db.collection("aiUsageLogs").doc(requestId).set({ schoolId, schoolYearId: input.academicYearId, userId: auth.uid, role, documentType: input.documentType, documentId: input.documentId ?? null, section: input.section ?? null, action: input.action, createdAt: FieldValue.serverTimestamp(), status: providerStatus, provider: "openai", model, durationMs: Date.now() - startedAt, sentCharacters, receivedCharacters: typeof result! === "object" ? JSON.stringify(result!).length : 0, accepted: null }).catch((error) => logger.error("AI usage log write failed", { requestId, error }));
+    await db.collection("aiUsageLogs").doc(requestId).set({ schoolId, schoolYearId: input.academicYearId, userId: auth.uid, role, documentType: input.documentType, documentId: input.documentId ?? null, section: input.section ?? null, action: input.action, createdAt: FieldValue.serverTimestamp(), status: providerStatus, provider: "openai", model, ...tokens, durationMs: Date.now() - startedAt, sentCharacters, receivedCharacters: typeof result! === "object" ? JSON.stringify(result!).length : 0, accepted: null }).catch((error) => logger.error("AI usage log write failed", { requestId, error }));
   }
   if (!result) throw new HttpsError("internal", "La réponse de l’Assistant IA ne contient pas de proposition exploitable.", { code: "INVALID_AI_RESPONSE" });
   return result;
