@@ -17,6 +17,7 @@ import { loadCoordinationStudentFinancialDetails } from "../../services/coordina
 import type { CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
 import type { AppData, AppUser, Coordination, ParentProfile, School, SchoolYear, Student } from "../../types";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 function detailData(model: CoordinationDashboardReadModel, parents: ParentProfile[]): AppData {
   return { users: model.personnel, schools: [], schoolYears: model.schoolYears, students: model.students, parents, feeTypes: model.feeTypes, payments: model.payments, expenses: model.expenses, messages: [], notifications: [], auditLogs: [], valves: [], disciplineSanctions: [], attendance: [], attendanceSettings: [], biometricTerminals: [] };
@@ -27,6 +28,7 @@ function fallbackYear(student: Student): SchoolYear {
 }
 
 export function CoordinationStudentRecord({ student, user, coordination, schools, years, onBack, context = "students" }: { student: Student; user: AppUser; coordination: Coordination; schools: School[]; years: SchoolYear[]; onBack: () => void; context?: "students" | "control" }) {
+  usePhoneBack(true, onBack, "fiche");
   const [parent, setParent] = useState<ParentProfile | null>(null);
   const [financial, setFinancial] = useState<Pick<CoordinationDashboardReadModel, "feeTypes" | "payments">>({ feeTypes: [], payments: [] });
   const [loading, setLoading] = useState(true);

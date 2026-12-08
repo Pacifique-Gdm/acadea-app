@@ -1,3 +1,5 @@
+import { usePhoneBack } from "../../components/ui/phoneBack";
+
 export type SecretaryDeletableDocumentKind = "correspondence" | "report";
 
 function secretaryDocumentDeleteConfirmation(kind: SecretaryDeletableDocumentKind) {
@@ -12,6 +14,7 @@ export function SecretaryDocumentDeleteDialog({ kind, value, busy, onValueChange
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  usePhoneBack(true, onCancel);
   const expected = secretaryDocumentDeleteConfirmation(kind);
   const label = kind === "correspondence" ? "courrier" : "rapport";
   return <div role="dialog" aria-modal="true" aria-labelledby="secretary-delete-title" aria-describedby="secretary-delete-description" className="fixed inset-0 z-[80] grid place-items-center bg-slate-950/50 p-4">

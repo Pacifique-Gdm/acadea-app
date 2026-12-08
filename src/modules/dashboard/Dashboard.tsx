@@ -31,6 +31,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { formatPercentFr } from "../../utils/percentFr";
 import { ReliefAmounts, ReliefTable } from "./AccueilRelief";
 import { recordedDateTime } from "../../utils/recordedTime";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type DashboardData = {
   students: Student[];
@@ -139,6 +140,7 @@ export function TransactionComboChart({
   const summary = buildCashFlowSummary(rows);
   const signedAmount = (value: number) => formatCashFlowMoney(value, currency);
   const selectedRow = selectedDate ? rows.find((row) => row.date === selectedDate) : null;
+  usePhoneBack(Boolean(selectedRow), () => setSelectedDate(null));
   const selectedTransactions = selectedRow ? [...selectedRow.transactions].sort((a, b) => (b.occurredAt ?? b.date).localeCompare(a.occurredAt ?? a.date)) : [];
 
   return (

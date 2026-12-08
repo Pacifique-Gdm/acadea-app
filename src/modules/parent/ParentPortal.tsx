@@ -42,6 +42,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
 import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -142,6 +143,7 @@ export function ParentPortal({
   const parentMessageQuotaReached = parentMessageQuota ? parentMessageQuota.messageCount >= parentMessageQuota.limit : false;
   const parentIndexes = useMemo(() => buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments), [yearData.students, yearData.feeTypes, yearData.payments]);
   const selectedParentChild = yearData.students.find((student) => student.id === selectedParentChildId);
+  usePhoneBack(activeParentTab === "children" && Boolean(selectedParentChild), () => setSelectedParentChildId(null), "fiche");
   const selectedParentChildArrearsId = selectedParentChild?.id;
   useEffect(() => {
     if (!selectedParentChildArrearsId || year.status !== "active") {

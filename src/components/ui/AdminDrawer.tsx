@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
 import { registerOpenDrawer } from "./drawerNavigation";
+import { usePhoneBack } from "./phoneBack";
+import { hasTypedText } from "./typedFields";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
@@ -19,6 +21,7 @@ export function AdminDrawer({
   adaptiveTheme = false,
   dirty = false,
   locked = false,
+  asksBeforeClose = false,
 }: {
   title: string;
   children: ReactNode;
@@ -32,6 +35,8 @@ export function AdminDrawer({
   dirty?: boolean;
   /** Enregistrement ou suppression en cours : la croix est bloquée. */
   locked?: boolean;
+  /** `onClose` pose déjà sa propre question quand une saisie est en cours. */
+  asksBeforeClose?: boolean;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -54,6 +59,9 @@ export function AdminDrawer({
     if (dirty || current.some((level) => level.dirty)) setPendingClose(() => action);
     else action();
   }
+  // Retour du téléphone : la même fonction que la croix. Si la croix fermerait sans question, un texte tapé est protégé.
+  usePhoneBack(true, onClose, "fenetre", () => !asksBeforeClose && !pendingClose && !blocked && !dirty
+    && !Array.from(levels).some((level) => level.current.dirty) && hasTypedText(drawerRef.current));
   const requestCloseRef = useRef(onClose);
   // Clic sur un onglet de la colonne de gauche (ordinateur) : ferme ce drawer, après « Abandonner la saisie ? » si besoin.
   const navigationRef = useRef({ dirty: false, blocked: false, leave });

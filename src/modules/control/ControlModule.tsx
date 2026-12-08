@@ -56,6 +56,8 @@ import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../uti
 import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
 import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
 import { recordedDateTime } from "../../utils/recordedTime";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type ControlYearData = {
   students: Student[];
@@ -379,6 +381,7 @@ export function ControlModule({
     || !expenseBeneficiary.trim()
     || !expensePaymentMethod.trim();
   const selectedHistoryStudent = controlIndexes.studentsById.get(selectedHistoryStudentId);
+  usePhoneBack(Boolean(selectedHistoryStudent), () => setSelectedHistoryStudentId(""), "fiche", () => hasTypedText());
   const paymentStudentSearch = paymentStudentQuery.trim().toLowerCase();
   const paymentStudentResults = paymentStudentSearch
     ? yearData.students.filter((student) => !isArchivedStudent(student) && `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule}`.toLowerCase().includes(paymentStudentSearch)).slice(0, 8)

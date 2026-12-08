@@ -9,6 +9,8 @@ import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { filterAdvisorStudents, saveOrientationNote, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote, type OrientationNoteInput } from "./advisorService";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -46,6 +48,9 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
   const matches = useMemo(() => studentSearch.trim() ? filterAdvisorStudents(students.value?.students ?? [], studentSearch).slice(0, 20) : [], [students.value, studentSearch]);
   const set = (patch: Partial<OrientationNoteInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
 
+  const closeForm = () => { setEditing(undefined); setSaveError(null); };
+  usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
+
   async function submit() {
     if (!editing || saving) return;
     setSaving(true); setSaveError(null); setNotice("");
@@ -59,7 +64,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
 
   if (editing) return <form className="relative grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
-    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={() => { setEditing(undefined); setSaveError(null); }}><X className="h-4 w-4" /></button>
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={closeForm}><X className="h-4 w-4" /></button>
     <p className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">Note confidentielle · visible par vous, la direction des études et l'administrateur ; jamais par les enseignants ni les parents.</p>
     <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">

@@ -80,6 +80,7 @@ import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel
 import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
 import { formatDateAtHour } from "./utils/roleLabels";
+import { phoneBack } from "./components/ui/phoneBack";
 import type {
   AppData,
   AppNotification,
@@ -528,7 +529,7 @@ export default function App() {
 
   const navigate = useCallback((nextRoute: string) => {
     setNotificationsOpen(false);
-    window.history.pushState({}, "", nextRoute);
+    phoneBack.setAddress(nextRoute);
     setRoute(nextRoute);
   }, []);
 
@@ -932,6 +933,8 @@ export default function App() {
     // P4, lot 2 : nettoyage central de l'appareil (les brouillons non envoyés ne sont jamais touchés).
     await cleanDeviceAfterSession().catch(() => undefined);
     // En ligne : rechargement complet sur /login pour vider aussi la mémoire de Firestore et de l'onglet.
+    // Retour du téléphone : les étapes de ce compte sont quittées avant le rechargement.
+    if (signedOut && reloadAfter) await phoneBack.leaveSteps();
     if (signedOut && reloadAfter && typeof window !== "undefined") { window.location.replace("/login"); return; }
     setLoggingOut(false);
   }
@@ -1066,25 +1069,25 @@ export default function App() {
 
   useEffect(() => {
     if (!pendingPushMessageId || focusedPushMessage === undefined) return;
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
     if (focusedPushMessage === null) setPendingPushMessageId("");
   }, [focusedPushMessage, pendingPushMessageId]);
   useEffect(() => {
     if (!pendingOperationalPush.id || focusedOperationalNotification === undefined) return;
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
     if (focusedOperationalNotification === null) setPendingOperationalPush({ kind: "", id: "" });
   }, [focusedOperationalNotification, pendingOperationalPush.id]);
 
   const dismissPushMessage = useCallback(() => {
     setPendingPushMessageId("");
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
   }, []);
   const dismissOperationalPush = useCallback(() => {
     setPendingOperationalPush({ kind: "", id: "" });
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
   }, []);
 

@@ -58,6 +58,8 @@ import { BackToZeroIcon, IconHintButton } from "../../components/ui/IconHintButt
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -153,6 +155,7 @@ export function PlatformModule({
   const [typeFilter, setTypeFilter] = useState<"all" | NonNullable<School["schoolType"]>>("all");
   const [sortBy, setSortBy] = useState<SchoolSort>("az");
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  usePhoneBack(adminModalOpen, () => setAdminModalOpen(false), "fenetre", () => hasTypedText());
   const [adminSaveError, setAdminSaveError] = useState("");
   const [adminSaving, setAdminSaving] = useState(false);
   const adminSavingRef = useRef(false);

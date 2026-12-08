@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { ReportsModule } from "./ReportsModule";
 import type { Expense, FeeType, ParentProfile, Payment, School, SchoolYear, Student } from "../../types";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type FinancialReportYearData = {
   students: Student[];
@@ -21,6 +22,7 @@ type FinancialReportPageProps = {
 };
 
 export function FinancialReportPage({ yearData, school, year, onBack, refreshing, refreshError }: FinancialReportPageProps) {
+  usePhoneBack(true, onBack, "fiche");
   return (
     <section className="grid min-w-0 gap-4">
       <div className="mb-4 min-w-0">

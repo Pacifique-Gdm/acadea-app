@@ -8,6 +8,8 @@ import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { emptyVisitInput, saveClassVisit, useAdvisorData, type AdvisorOverview, type ClassVisit, type ClassVisitInput } from "./advisorService";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -32,6 +34,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
   const choices = visitCourseChoices(overview, editing?.input.classId ?? "", editing?.input.teacherId ?? "");
   const set = (patch: Partial<ClassVisitInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
 
+  const closeForm = () => { setEditing(undefined); setSaveError(null); };
+  usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
+
   async function submit() {
     if (!editing || saving) return;
     setSaving(true); setSaveError(null); setNotice("");
@@ -45,7 +50,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
 
   if (editing) return <form className="relative grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
-    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux fiches" aria-label="Retour aux fiches" onClick={() => { setEditing(undefined); setSaveError(null); }}><X className="h-4 w-4" /></button>
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux fiches" aria-label="Retour aux fiches" onClick={closeForm}><X className="h-4 w-4" /></button>
     <ErrorNotice error={saveError} />
     <label className={fieldClass}>Classe<select className="input" required value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(overview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label className={fieldClass}>Enseignant<select className="input" value={editing.input.teacherId} onChange={(event) => set({ teacherId: event.target.value, subjectId: "" })}><option value="">Non précisé</option>{choices.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
