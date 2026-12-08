@@ -4,7 +4,7 @@ import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { AI_ACTIONS, AI_LENGTHS, AI_TONES, type AiAction, type AiScope, type AiScopeSelection, type AiWritingRequest, type AiWritingResponse } from "./types.js";
-import { containsForbiddenAiContent, sanitizeAiText, sanitizeSelectedSections, whitelistDocumentContext } from "./sanitize.js";
+import { containsForbiddenAiContent, sanitizeAiText, whitelistDocumentContext } from "./sanitize.js";
 import { buildStructuredWritingResponseFormat, classifyOpenAiFailure, extractOpenAiResponseText, isGeneratedContentIdentical, normalizeOpenAiSections, readOpenAiFailure, validateGeneratedSections } from "./openAiResponse.js";
 import { addOpenAiTokens, AI_UNAVAILABLE_MESSAGE, openAiAttemptTimeout, openAiModel } from "./openAiModel.js";
 import { assertSecretaryAiIdentity, assertSecretaryAiProfile } from "./schoolAiAccess.js";
@@ -97,7 +97,7 @@ export function minimizeAiRequest(input: AiWritingRequest): AiWritingRequest {
   }
   return {
     ...input,
-    sections: sanitizeSelectedSections(selectedSections),
+    sections: Object.fromEntries(Object.entries(selectedSections).map(([key, value]) => [key, sanitizeAiText(value).sanitized])),
     originalText: sanitizeAiText(input.originalText ?? "").sanitized,
     additionalInstruction: sanitizeAiText(input.additionalInstruction).sanitized,
     documentTypeLabel: sanitizeAiText(input.documentTypeLabel).sanitized,
