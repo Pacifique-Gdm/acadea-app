@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
-import { ArrowLeft, BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library } from "lucide-react";
+import { BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library, X } from "lucide-react";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { AdminDrawer, BlockSkeleton, FormPanel, Metric } from "../../components/ui";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { db } from "../../firebase";
@@ -446,8 +447,8 @@ export function ParentPortal({
                 return (
                   <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
                     <div className="mb-4 flex min-w-0 items-center gap-3">
-                      <button onClick={() => setSelectedParentChildId(null)} className="secondary-button h-10 w-10 shrink-0 px-0" type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><ArrowLeft className="h-4 w-4" /></button>
-                      <div className="min-w-0"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
+                      <button onClick={() => setSelectedParentChildId(null)} className={`order-last shrink-0 self-start ${closeButtonClass}`} type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><X className="h-4 w-4" /></button>
+                      <div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
                     </div>
                     <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
                       <h3 className="font-semibold text-ink">Arriérés des années antérieures</h3>
