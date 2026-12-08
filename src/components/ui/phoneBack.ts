@@ -25,7 +25,7 @@ export type PhoneBackNotice = { quitting: boolean; question: (() => void) | null
 /** Étapes posées au-dessus de la première : des appuis très rapides n'en sortent pas. */
 export const TOP_STEP = 3;
 /** Durée du message « Appuyez encore une fois pour quitter Acadéa ». */
-export const QUIT_DELAY_MS = 2500;
+export const QUIT_DELAY_MS = 3000;
 const STEP_KEY = "acadeaRetour";
 
 export type PhoneBackWindow = {
