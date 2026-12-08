@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.60.0] — 2026-12-08 — Fonctionnalité
+- Téléphone : le bouton ou le geste de retour fait la même chose que la croix : il ferme la fenêtre ou le tiroir, ramène à la liste, puis à l'Accueil. Une saisie en cours n'est jamais perdue sans question. À l'Accueil : « Appuyez encore une fois pour quitter Acadéa ».
+- Retour en arrière : la même croix que les tiroirs remplace les flèches, en haut à droite, dans le Contrôle (école et Coordination), l'Historique des paiements du Parent et le Rapport financier.
+
 ## [1.59.10] — 2026-12-08 — Correction
 - Parent : le détail par type de frais s'affiche à partir de deux types ; une ligne grise remplace les zéros quand aucun frais n'est défini
 
