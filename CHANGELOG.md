@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.10] — 2026-12-08 — Correction
+- Retour en arrière : la même croix que les tiroirs remplace les flèches, en haut à droite, dans le Contrôle (école et Coordination), l'Historique des paiements du Parent et le Rapport financier.
+
 ## [1.59.9] — 2026-12-08 — Correction
 - Assistant IA : nouveau modèle, message clair et demande non décomptée quand le service ne répond pas. Écran de chargement sur téléphone : le slogan garde une marge de 24 px de chaque côté.
 
