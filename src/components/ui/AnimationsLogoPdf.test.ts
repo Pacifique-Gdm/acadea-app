@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PlatformLogoSlot } from "../layout/PlatformLogoSlot";
 import { AcadeaLogo } from "./AcadeaLogo";
 import { AcadeaSplash } from "./AcadeaSplash";
-import { ACADEA_A_SVG, ACADEA_SPLASH_LINE_HTML, ACADEA_TAGLINE_SVG, ACADEA_WORDMARK_SVG } from "./acadeaWordmark";
+import { ACADEA_SPLASH_A_SVG, ACADEA_TAGLINE_SVG } from "./acadeaWordmark";
 import { pdfLoadingSplashHtml } from "../../utils/pdf";
 
 vi.mock("./acadeaWordmark", async (original) => ({ ...(await original<typeof import("./acadeaWordmark")>()), isCurrentOfficialLogo: (url: string) => url === "officiel" }));
@@ -18,13 +18,13 @@ const page = read("../../../index.html");
 const slot = (logoUrl: string, slogan = true) => renderToStaticMarkup(createElement(PlatformLogoSlot, { logoUrl, slogan }));
 
 describe("aperçu des PDF : écran de chargement d'Acadéa", () => {
-  it("anneaux, logo et slogan animé, faits des mêmes dessins que l'écran de chargement, avec « Préparation du document… »", () => {
+  it("anneaux et « A » du logo, faits du même dessin que l'écran de chargement, avec « Préparation du PDF… »", () => {
     const html = pdfLoadingSplashHtml();
-    for (const part of ["acadea-splash__ring--outer", "acadea-splash__ring--inner", ACADEA_A_SVG, ACADEA_WORDMARK_SVG, ACADEA_SPLASH_LINE_HTML]) expect(html).toContain(part);
-    expect(html).toContain('<p class="acadea-pdf-viewer__step">Préparation du document…</p>');
+    for (const part of ["acadea-splash__ring--outer", "acadea-splash__ring--inner", ACADEA_SPLASH_A_SVG]) expect(html).toContain(part);
+    expect(html).toContain('<p class="acadea-pdf-viewer__step">Préparation du PDF…</p>');
     // Même écran que celui du démarrage (AcadeaSplash), sans copie du dessin.
     const splash = renderToStaticMarkup(createElement(AcadeaSplash));
-    for (const part of ["acadea-splash__mark", "acadea-splash__name", "acadea-splash__line", ACADEA_SPLASH_LINE_HTML]) expect(splash).toContain(part);
+    for (const part of ["acadea-splash__mark", ACADEA_SPLASH_A_SVG]) expect(splash).toContain(part);
   });
 
   it("remplace « Génération du PDF… », centré dans la zone du document, mêmes couleurs en clair et en sombre", () => {
@@ -42,7 +42,7 @@ describe("aperçu des PDF : écran de chargement d'Acadéa", () => {
   it("la petite ligne bouge en opacité seulement ; immobile si l'appareil demande moins d'animations", () => {
     expect(pdf).toContain("@keyframes acadea-pdf-step { 50% { opacity: 0.35; } }");
     expect(pdf).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-pdf-viewer__step \{ animation: none; \}/);
-    expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__word g \{ animation: none;/);
+    expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__phrase \{ animation: none;/);
   });
 
   it("échec : message clair à la place du chargement, jamais un chargement sans fin", () => {

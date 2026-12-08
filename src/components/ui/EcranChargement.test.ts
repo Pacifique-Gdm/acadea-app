@@ -59,6 +59,14 @@ describe("écran de chargement", () => {
   });
 });
 
+describe("écran de chargement : aucune attente ajoutée", () => {
+  it("aucun minuteur ; l'écran suivant reprend l'heure de départ de celui déjà affiché", () => {
+    const source = read("./AcadeaSplash.tsx");
+    expect(source).not.toMatch(/setTimeout|setInterval|requestAnimationFrame|await |animationend|onAnimation/);
+    expect(source).toContain("animation.startTime = start;");
+  });
+});
+
 describe("historique des paiements pendant le chargement", () => {
   const parent = read("../../modules/parent/ParentPortal.tsx");
   const staff = read("../personnel/StaffChildrenContent.tsx");

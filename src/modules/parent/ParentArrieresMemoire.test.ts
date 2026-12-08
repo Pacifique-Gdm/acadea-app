@@ -73,7 +73,7 @@ describe("Parent et personnel : affichage", () => {
 
   it("pas de cadre sans arriéré, petit indicateur pendant la première lecture", () => {
     expect(parent).toContain('{(childArrears.debts.length > 0 || childArrears.error || year.status !== "active") && <div className="mb-4 min-w-0 rounded border border-amber-200');
-    expect(parent).toContain('{childArrears.loading && <p role="status" className="mb-3 flex items-center gap-2 text-xs text-slate-500">');
+    expect(parent).toContain('{childArrears.loading && <ArrearsSkeleton />}');
     expect(parent).not.toContain("Aucun arriéré.");
   });
 
