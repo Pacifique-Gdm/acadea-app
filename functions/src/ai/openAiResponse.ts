@@ -1,3 +1,5 @@
+import { AI_UNAVAILABLE_MESSAGE } from "./openAiModel.js";
+
 export interface OpenAiFailure {
   status: number;
   code?: string;
@@ -100,10 +102,10 @@ export function buildSingleSectionWritingResponseFormat(sectionKey: string) {
 export type OpenAiCallableErrorCode = "failed-precondition" | "resource-exhausted" | "invalid-argument" | "unavailable";
 
 export function classifyOpenAiFailure(status: number): { code: OpenAiCallableErrorCode; message: string } {
-  if (status === 401 || status === 403) return { code: "failed-precondition", message: "La configuration OpenAI a été refusée par le fournisseur." };
-  if (status === 429) return { code: "resource-exhausted", message: "La limite OpenAI est temporairement atteinte. Réessayez dans quelques instants." };
-  if (status >= 400 && status < 500) return { code: "invalid-argument", message: "OpenAI a refusé les paramètres de génération." };
-  return { code: "unavailable", message: `OpenAI est temporairement indisponible (HTTP ${status}).` };
+  if (status === 401 || status === 403) return { code: "failed-precondition", message: AI_UNAVAILABLE_MESSAGE };
+  if (status === 429) return { code: "resource-exhausted", message: AI_UNAVAILABLE_MESSAGE };
+  if (status >= 400 && status < 500) return { code: "invalid-argument", message: AI_UNAVAILABLE_MESSAGE };
+  return { code: "unavailable", message: AI_UNAVAILABLE_MESSAGE };
 }
 
 export function extractOpenAiResponseText(value: unknown) {
