@@ -30,8 +30,10 @@
       .acadea-splash__word { display: block; width: 100%; height: auto; }
       .acadea-splash__word g { opacity: 0; animation: acadea-letter 3.6s ease-out infinite; animation-delay: calc(var(--i) * 0.12s); }
       .acadea-tagline { display: block; width: 100%; height: auto; fill: #0c2e7e; }
-      /* Téléphone : la ligne grandit avec l'écran, à 4 px de chaque bord. */
+      /* La ligne grandit avec l'écran ; sur téléphone, la règle suivante garde la marge des bords. */
       .acadea-splash__line { width: 480px; max-width: calc(100% + 24px); margin: 0 -12px; }
+      /* Téléphone (8/12/2026) : au moins 24 px libres de chaque côté de l'écran, dans l'aperçu des PDF aussi. */
+      @media (max-width: 540px) { .acadea-splash__line { max-width: min(100%, calc(100vw - 48px)); margin: 0; } }
       /* Slogan animé : les traits or s'allongent depuis le texte (0,8 s), le texte apparaît en montant un peu (0,6 s), puis un
          reflet passe lentement sur les traits. Sans animation, tout est visible : le cache est replié, le texte en place.
          Le calque des traits a les mêmes coordonnées que le dessin ; la moitié gauche est retournée pour partir aussi du texte. */
