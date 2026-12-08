@@ -18,7 +18,7 @@ const page = read("../../../index.html");
 const slot = (logoUrl: string, slogan = true) => renderToStaticMarkup(createElement(PlatformLogoSlot, { logoUrl, slogan }));
 
 describe("aperçu des PDF : écran de chargement d'Acadéa", () => {
-  it("anneaux et « A » du logo, faits du même dessin que l'écran de chargement, avec « Préparation du PDF… »", () => {
+  it("anneaux, logo et slogan animé, faits des mêmes dessins que l'écran de chargement, avec « Préparation du document… »", () => {
     const html = pdfLoadingSplashHtml();
     for (const part of ["acadea-splash__ring--outer", "acadea-splash__ring--inner", ACADEA_SPLASH_A_SVG]) expect(html).toContain(part);
     expect(html).toContain('<p class="acadea-pdf-viewer__step">Préparation du PDF…</p>');
