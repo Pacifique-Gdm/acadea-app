@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { outgoingRecipientLines } from "./outgoingCorrespondencePdf";
 import type { AnnouncedCorrespondenceAttachment, Correspondence, CorrespondenceCopy, CorrespondenceStatus, OutgoingCorrespondenceData } from "./secretaryTypes";
+import type { AiKnownPeople } from "../../services/aiKnownNames";
 import { SecretaryAiAssistant } from "./SecretaryAiAssistant";
 import { PdfSettingsFields } from "../../components/pdf/PdfSettingsFields";
 import { normalizePdfSettings, pdfEditorStyle, readStoredPdfSettings, type PdfGenerationSettings } from "../../utils/pdfSettings";
@@ -32,8 +33,8 @@ function initialOutgoing(user: AppUser, school: School, year: SchoolYear): Outgo
 
 export type OutgoingSaveRequest = { item: Correspondence; status: CorrespondenceStatus };
 
-export function OutgoingCorrespondenceForm({ user, school, year, current, busy, onCancel, onSave, onPreview }: {
-  user: AppUser; users: AppUser[]; school: School; year: SchoolYear; current: Correspondence | null; busy: boolean;
+export function OutgoingCorrespondenceForm({ user, school, year, people, current, busy, onCancel, onSave, onPreview }: {
+  user: AppUser; users: AppUser[]; people?: AiKnownPeople; school: School; year: SchoolYear; current: Correspondence | null; busy: boolean;
   onCancel: () => void; onSave: (request: OutgoingSaveRequest) => Promise<void>; onPreview: (item: Correspondence) => Promise<void>;
 }) {
   const [date, setDate] = useState(current?.date ?? today());
@@ -91,7 +92,7 @@ export function OutgoingCorrespondenceForm({ user, school, year, current, busy, 
 
   return <form className="grid gap-5" onSubmit={(event) => { event.preventDefault(); void act("draft"); }}>
     <ErrorNotice error={error} />
-    {!locked && <div className="flex justify-end"><SecretaryAiAssistant user={user} schoolId={school.id} academicYearId={year.id} documentId={current?.id} documentType="outgoing_correspondence" documentCategory="courrier" documentTypeLabel={correspondenceTypeLabel} documentDate={date} schoolName={school.name} academicYearName={year.name} sections={aiSections} sectionLabels={aiSectionLabels} aiAssistant={school.aiAssistant} onAccept={acceptAi} onApplySections={applyAiSections} /></div>}
+    {!locked && <div className="flex justify-end"><SecretaryAiAssistant user={user} people={people} schoolId={school.id} academicYearId={year.id} documentId={current?.id} documentType="outgoing_correspondence" documentCategory="courrier" documentTypeLabel={correspondenceTypeLabel} documentDate={date} schoolName={school.name} academicYearName={year.name} sections={aiSections} sectionLabels={aiSectionLabels} aiAssistant={school.aiAssistant} onAccept={acceptAi} onApplySections={applyAiSections} /></div>}
     <fieldset disabled={Boolean(locked) || busy} className="grid gap-5 disabled:opacity-75">
       <FormSection title="1. Identification"><Select label="Type de courrier *" value={outgoing.correspondenceType} onChange={(value) => set("correspondenceType", value as OutgoingCorrespondenceData["correspondenceType"])} options={correspondenceTypes} />{outgoing.correspondenceType === "other" && <Field label="Préciser le type de courrier *" value={outgoing.customCorrespondenceType ?? ""} onChange={(value) => set("customCorrespondenceType", value)} />}<ReadOnly label="Référence du courrier" value={current?.referenceNumber ?? "Attribuée lors de l’enregistrement"} /><Field label="Date du courrier *" type="date" value={date} onChange={setDate} /><Field label="Lieu d’émission *" value={outgoing.issuePlace} onChange={(value) => set("issuePlace", value)} /><ReadOnly label="Année scolaire" value={year.name} /></FormSection>
       <FormSection title="2. Destinataire"><Select label="Civilité" value={recipient.salutation} onChange={(value) => set("recipient", { ...recipient, salutation: value as typeof recipient.salutation })} options={[["mr", "Monsieur"], ["mrs", "Madame"], ["ladies_gentlemen", "Mesdames et Messieurs"], ["other", "Autre"]]} />{recipient.salutation === "other" && <Field label="Préciser la civilité" value={recipient.customSalutation ?? ""} onChange={(value) => set("recipient", { ...recipient, customSalutation: value })} />}<Field label="Fonction ou qualité du destinataire *" value={recipient.functionTitle ?? ""} onChange={(value) => set("recipient", { ...recipient, functionTitle: value })} /><Field label="Nom complet du destinataire" value={recipient.fullName ?? ""} onChange={(value) => set("recipient", { ...recipient, fullName: value })} /><Field label="Institution ou organisme" value={recipient.institution ?? ""} onChange={(value) => set("recipient", { ...recipient, institution: value })} /><Area label="Adresse du destinataire" value={recipient.address ?? ""} onChange={(value) => set("recipient", { ...recipient, address: value })} /><Field label="Ville ou localité" value={recipient.city ?? ""} onChange={(value) => set("recipient", { ...recipient, city: value })} /><Field label="Pays" value={recipient.country ?? ""} onChange={(value) => set("recipient", { ...recipient, country: value })} /><div className="rounded border bg-slate-50 p-3"><strong className="text-sm">Aperçu du destinataire</strong>{outgoingRecipientLines(item()).map((line) => <div key={line}>{line}</div>)}</div></FormSection>
