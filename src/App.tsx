@@ -77,7 +77,7 @@ import { filterByAllowedSections } from "./utils/userSections";
 import { getStudentSection } from "./utils/studentClasses";
 import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
-import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "./services/staffChildren";
+import { publishStaffPaymentNotificationIds, publishStaffSchoolYears, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
 import { formatDateAtHour } from "./utils/roleLabels";
 import { phoneBack } from "./components/ui/phoneBack";
@@ -256,6 +256,7 @@ export default function App() {
   const [dataRefreshToken, setDataRefreshToken] = useState(0);
   // Écran « Enfants » du personnel : nouvelles notifications « Paiement enregistré » = vrai changement (relecture).
   useEffect(() => { publishStaffPaymentNotificationIds(staffPaymentNotificationIds(data.notifications, user?.id ?? "")); }, [data.notifications, user?.id]);
+  useEffect(() => { publishStaffSchoolYears(data.schoolYears); }, [data.schoolYears]);
   const refreshInFlightRef = useRef(false);
   const schoolRefreshRef = useRef<ReturnType<typeof startSchoolRefresh> | null>(null);
   const realtimeReadRevisions = useRef<Partial<Record<keyof AppData, number>>>({});
