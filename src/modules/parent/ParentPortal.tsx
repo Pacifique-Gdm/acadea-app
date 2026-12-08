@@ -512,7 +512,8 @@ export function ParentPortal({
                         <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
                       </div>
                     </div>
-                    <div className="min-w-0">
+                    {feeSummaries.length === 0 && <p className="mt-4 text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
+                    {feeSummaries.length > 0 && <div className="min-w-0">
                       {/* La bande est la barre : fond pâle entier, partie foncée découpée au pourcentage.
                           Le texte y est répété en presque noir : il reste lisible sur les deux parties, en clair et en sombre. */}
                       <div className={`relative mt-4 overflow-hidden rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`} data-child-progress={progress}>
@@ -524,10 +525,10 @@ export function ParentPortal({
                         <Metric label="Total payé" value={formatSchoolMoney(feeTotals.paid, school)} />
                         <Metric label="Solde" value={formatSchoolMoney(feeTotals.remaining, school)} />
                       </div>
-                      <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
+                      {/* Un seul type de frais : ce détail répéterait les trois cartes. */}
+                      {feeSummaries.length > 1 && <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
                         <p className="mb-3 text-sm font-semibold text-ink">Progression par type de frais</p>
                         <div className="grid gap-3">
-                          {feeSummaries.length === 0 && <p className="text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
                           {feeSummaries.map((summary) => {
                             const summaryProgress = summary.expected > 0 ? Math.min(100, Math.round((summary.paid / summary.expected) * 100)) : 0;
                             const summaryProgressTone = childProgressBarTone(summaryProgress);
@@ -551,8 +552,8 @@ export function ParentPortal({
                             );
                           })}
                         </div>
-                      </div>
-                    </div>
+                      </div>}
+                    </div>}
                   </div>
                 </article>
               );
