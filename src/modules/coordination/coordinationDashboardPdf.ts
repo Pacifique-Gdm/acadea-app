@@ -102,7 +102,7 @@ export async function exportCoordinationDashboardPdf({
             formerPaid: group.formerPaid ?? 0, overpaid: group.overpaid ?? 0, cashInflows: group.cashInflows,
           })),
           ...(group.feeProgressRows.length === 1 ? [] : [dashboardPdfBlock("", dashboardPdfFeeTable(group.feeProgressRows, group.currency, multiCurrency ? `Frais · ${group.currency}` : "Frais"))]),
-          dashboardPdfBlock("", dashboardPdfFeeShareChart(group.feeShares, group.currency)),
+          dashboardPdfBlock("", dashboardPdfFeeShareChart(group, group.currency)),
         ];
       }),
       ...(!stats.financialGroups.length ? [dashboardPdfBlock("Indicateurs financiers", "<p>Aucune donnée financière pour le périmètre sélectionné.</p>")] : []),

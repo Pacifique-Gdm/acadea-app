@@ -5,6 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.61.0] — 2026-12-08 — Fonctionnalité
 - Accueil plus simple et plus clair pour tous les rôles : cartes plates au lieu des boules, comme l'onglet Élèves ; une carte par ligne sur téléphone ; détail par type de frais seulement à partir de deux types, à l'écran et dans le PDF
+- Deux camemberts simples remplacent l'anneau : « Combien les parents ont payé ? » et « Qu'est devenu l'argent reçu ? », à l'écran et dans le PDF
 
 ## [1.60.0] — 2026-12-08 — Fonctionnalité
 - Téléphone : le bouton ou le geste de retour fait la même chose que la croix : il ferme la fenêtre ou le tiroir, ramène à la liste, puis à l'Accueil. À l'Accueil : « Appuyez encore une fois pour quitter Acadéa ».

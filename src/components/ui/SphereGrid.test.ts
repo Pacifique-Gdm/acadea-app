@@ -104,7 +104,6 @@ describe("sphères : chaque Accueil, lignes pleines", () => {
   it("PDF de l'école et de la Coordination : mêmes sphères, sans animation", () => {
     const school = read("../../utils/dashboardPdf.ts");
     for (const text of [school, source("coordination/coordinationDashboardPdf.ts")]) expect(text).toContain('dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([');
-    expect(school).toContain('["bleu", "vert", "violet", "orange", "ciel", "corail"]');
     expect(school).not.toContain("animation:");
   });
 });

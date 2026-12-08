@@ -1,4 +1,4 @@
-// 8/12/2026 — lot « Accueil plat » : ni ombre ni dégradé hors de l'anneau ; le détail par type de frais ne
+// 8/12/2026 — lot « Accueil plat » : ni ombre ni dégradé ; le détail par type de frais ne
 // s'affiche, à l'écran comme dans le PDF, qu'à partir de deux types.
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ const schoolPdf = (names: string[]) => exportDashboardReportPdf({
   school, year, sectionLabel: "Toutes", dateLabel: "Année", transactionsDateLabel: "08/12/2026", recoveryRate: 60, totalPayments: 60,
   arrearsCollections: [], totalExpenses: 0, official: 100, reduction: 0, expected: 100, remaining: 40, transactions: [], classRows: [],
   totalGirls: 0, totalBoys: 0, totalStudents: 0, totalClasses: 0, totalParents: 0, administrators: 0, cashiers: 0, disciplineDirectors: 0,
-  feeProgressRows: names.map(fee), feeShares: [], transactionChartRows: [], transactionPeriodLabel: "5 derniers jours",
+  feeProgressRows: names.map(fee), transactionChartRows: [], transactionPeriodLabel: "5 derniers jours",
 });
 const coordinationPdf = (groups: string[][]) => exportCoordinationDashboardPdf({
   coordination: { id: "c", name: "Coordination fictive", referenceSchoolYear: "2026-2027" } as Coordination,
@@ -31,7 +31,7 @@ const coordinationPdf = (groups: string[][]) => exportCoordinationDashboardPdf({
     totalStudents: 0, totalClasses: 0, totalParents: 0, administrators: 0, cashiers: 0, disciplineDirectors: 0, totalGirls: 0, totalBoys: 0,
     financialGroups: groups.map((names, index) => ({
       currency: index ? "USD" : "CDF", official: 100, reduction: 0, expected: 100, paid: 60, expenses: 0, cashInflows: 0, remaining: 40,
-      overpaid: 0, recoveryRate: 60, feeProgressRows: names.map(fee), feeShares: [],
+      overpaid: 0, recoveryRate: 60, feeProgressRows: names.map(fee),
     })),
   } as unknown as CoordinationDashboardStats,
   transactions: [], chartGroups: [], transactionPeriodLabel: "5 derniers jours", showTransactionCharts: true,
@@ -40,12 +40,10 @@ const coordinationPdf = (groups: string[][]) => exportCoordinationDashboardPdf({
 describe("Accueil plat", () => {
   beforeEach(() => render.mockClear());
 
-  it("aucune ombre ni dégradé hors de l'anneau, à l'écran et dans les cartes du PDF", () => {
+  it("aucune ombre ni dégradé, à l'écran et dans les cartes du PDF", () => {
     const styles = read("../../styles.css");
     const rules = styles.slice(styles.indexOf("/* « Accueil plat »")).split("\n");
-    const raised = rules.filter((rule) => /gradient|box-shadow/.test(rule) && !/anneau|relief-centre/.test(rule));
-    // Les traits fins (« inset 0 0 0 1px ») sont des bordures, pas des ombres.
-    expect(raised.filter((rule) => !rule.includes("box-shadow: inset 0 0 0 1px var(--relief-trait)") && !rule.startsWith("/*"))).toEqual([]);
+    expect(rules.filter((rule) => /gradient|box-shadow/.test(rule))).toEqual([]);
     expect(dashboardPdfStyles).not.toMatch(/gradient|shadow/);
   });
 

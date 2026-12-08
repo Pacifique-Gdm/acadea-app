@@ -1,16 +1,15 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
 import { Download, X } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
-import { buildDashboardFeeShares, buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
-import type { DashboardFeeShare } from "../../utils/dashboardStats";
+import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
+import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialPieAmounts } from "../../utils/financialPies";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
 import { buildDashboardClassRows } from "../../utils/dashboardClassStats";
 import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
 import { exportDashboardReportPdf, formatDashboardPdfDate, formerStudentsNote } from "../../utils/dashboardPdf";
-import { money } from "../../utils/pdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "../../utils/currency";
 import { CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
@@ -66,39 +65,32 @@ export type TransactionChartItem = {
   agentName?: string;
 };
 export type TransactionChartRow = { date: string; label: string; payments: number; expenses: number; transactions: TransactionChartItem[] };
-const feeShareColors = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4", "#84cc16", "#f97316"];
 
-export function FinancialFeeShareChart({ rows, formatAmount = money, totalAriaLabel }: { rows: DashboardFeeShare[]; formatAmount?: (value: number) => string; totalAriaLabel?: string }) {
-  const total = sumMoney(rows.map((row) => row.amount));
-  let cursor = 0;
-  const gradient = rows.map((row, index) => {
-    const start = cursor;
-    cursor += row.percentage;
-    return `${row.color ?? feeShareColors[index % feeShareColors.length]} ${start}% ${cursor}%`;
-  }).join(", ");
-
+/** Deux camemberts plats, avec les montants des cartes du dessus. */
+export function FinancialFeeShareChart({ amounts, formatAmount }: { amounts: FinancialPieAmounts; formatAmount: (value: number) => string }) {
   return (
-    <section className="relief-bloc relief-graphique" aria-label="Répartition des montants">
-      {rows.length === 0 ? (
-        <p className="relief-plat p-4 text-sm text-slate-500">Aucun montant encaissé pour cette sélection.</p>
-      ) : (
-        <div className="grid min-w-0 items-center gap-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-9">
-          <div className="relief-anneau relative mx-auto h-44 w-44 rounded-full" style={{ background: `conic-gradient(${gradient})` }} role="img" aria-label={totalAriaLabel ?? `Répartition de ${total.toFixed(2)} dollars attendus`}>
-            <div className="relief-centre absolute inset-8 grid place-items-center rounded-full text-center">
-              <span className="text-xs text-slate-500">Total</span>
-              <strong className="text-ink" style={{ "--relief-n": formatAmount(total).length } as CSSProperties}>{formatAmount(total)}</strong>
-            </div>
-          </div>
-          <ul className="relief-legende grid min-w-0 gap-2.5">
-            {rows.map((row, index) => (
-              <li key={row.name} className="relief-ligne grid min-w-0 gap-0.5 px-3 py-2 text-sm sm:flex sm:items-center sm:justify-between sm:gap-3">
-                <span className="flex min-w-0 items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: row.color ?? feeShareColors[index % feeShareColors.length] }} /><span className="min-w-0 break-words">{row.name}</span></span>
-                <strong className="shrink-0 pl-5 text-ink sm:pl-0">{formatAmount(row.amount)} · {formatPercentFr(row.percentage, 1)}</strong>
-              </li>
-            ))}
-          </ul>
+    <section className="relief-camemberts" aria-label="Répartition des montants">
+      {buildFinancialPies(amounts).map((pie) => (
+        <div key={pie.title} className="relief-bloc flex flex-col gap-4">
+          <h3 className="font-bold text-ink">{pie.title}</h3>
+          {pie.message ? <p className="my-auto py-4 text-center text-sm text-slate-600">{financialPieMessage(pie.message, amounts, formatAmount)}</p> : <>
+            <svg viewBox={`0 0 ${PIE_WIDTH} ${PIE_HEIGHT}`} className="mx-auto w-full max-w-[312px] text-ink" role="img" aria-label={financialPieAriaLabel(pie, formatAmount)}>
+              {pie.slices.map((slice) => <path key={slice.color} d={slice.path} fill={slice.color} />)}
+              {pie.slices.map((slice) => <text key={slice.color} x={slice.x} y={slice.y} dy="0.35em" textAnchor={slice.anchor} fontSize="14" fontWeight="700" fill={slice.textColor ?? "currentColor"}>{slice.text}</text>)}
+            </svg>
+            <dl className="grid gap-2 text-sm">
+              {pie.legend.map((row) => (
+                <div key={row.label} className="flex min-w-0 items-center justify-between gap-3">
+                  <dt className="flex min-w-0 items-center gap-2 text-slate-500"><span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />{row.label}</dt>
+                  <dd className="shrink-0 font-semibold text-ink">{formatAmount(row.amount)}</dd>
+                </div>
+              ))}
+              <div className="flex min-w-0 items-center justify-between gap-3 border-t border-slate-200 pt-2 font-bold text-ink"><dt>{pie.total.label}</dt><dd className="shrink-0">{formatAmount(pie.total.amount)}</dd></div>
+            </dl>
+          </>}
+          {pie.note && <p className="text-xs text-slate-500">{pie.note}</p>}
         </div>
-      )}
+      ))}
     </section>
   );
 }
@@ -358,7 +350,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const recoveryRate = dashboardFinancialStats.expected > 0 ? Math.round((totalPayments / dashboardFinancialStats.expected) * 100) : 0;
   const recoveryTone = recoveryRate >= 80 ? "text-mint bg-mint/10" : recoveryRate >= 50 ? "text-amber-700 bg-amber-100" : "text-red-700 bg-red-50";
   const feeProgressRows = activeFinancialAggregates.feeProgressRows;
-  const feeShares = usePersistentMemo(() => buildDashboardFeeShares(feeProgressRows), [feeProgressRows], "dashboard.feeShares");
   const totalActiveStudents = filteredStudents.length;
   const totalUniqueParents = usePersistentMemo(() => uniqueActiveParentCount(filteredParents), [filteredParents], "dashboard.totalUniqueParents");
   const personnelCounts = usePersistentMemo(() => activeDashboardPersonnelCounts(data.users, school.id), [data.users, school.id], "dashboard.personnelCounts");
@@ -512,7 +503,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       cashiers: personnelCounts.cashier,
       disciplineDirectors: personnelCounts.discipline_director,
       feeProgressRows,
-      feeShares,
       transactionChartRows,
       transactionPeriodLabel: transactionPeriodLabels[transactionPeriod],
     }).catch((error) => setPdfExportError(userFacingError(error, "La génération du PDF a échoué.")));
@@ -639,7 +629,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           {feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}
         </div>}
       </div>
-      <FinancialFeeShareChart rows={feeShares} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
+      <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
       {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length)} />
         : refreshError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Arriérés encaissés non confirmés : {refreshError}</p>
