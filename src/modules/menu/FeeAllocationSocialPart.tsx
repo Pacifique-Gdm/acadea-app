@@ -7,7 +7,7 @@ import { sameAllocationRubrics } from "../../../api/_lib/feeAllocationMath.js";
 import { applySocialLinesToAll, sameSocialLines, socialPartLines, socialPartPreview, socialPartRubrics, socialPartTotalText, type SocialPartLine as Line } from "./feeAllocationSocialPartPreview";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { toMoneyMinor } from "../../utils/money";
-import { allocationClassLabel } from "../../utils/feeAllocationView";
+import { allocationClassLabel, joinLabel } from "../../utils/feeAllocationView";
 import { AllocationActionButton as Action } from "./AllocationActionButton";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -18,7 +18,7 @@ export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
 const message = (cause: unknown) => userFacingError(cause, "Partie 2 indisponible.");
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 const decimal = /^[0-9]+(?:[.,][0-9]{1,2})?$/;
-const feeLabel = (item: Pick<SocialPartItem, "feeName" | "className" | "classOptionKey">) => `${item.feeName} · ${allocationClassLabel(item.classOptionKey || item.className || "")}`;
+const feeLabel = (item: Pick<SocialPartItem, "feeName" | "className" | "classOptionKey">) => joinLabel(" · ", item.feeName, allocationClassLabel(item.classOptionKey || item.className));
 const toInput = (rubrics: FeeAllocationRubric[]) => rubrics.map(({ id, mode, basisPoints, fixedMinor }) => ({ id, mode, ...(mode === "fixed" ? { fixedMinor } : { basisPoints }) }));
 
 /** Champ de la phrase de confirmation : tapée à la main (pas de coller, pas de glisser, pas de remplissage automatique). */

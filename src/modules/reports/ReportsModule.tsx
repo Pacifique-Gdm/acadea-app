@@ -141,7 +141,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
         <h2 className="font-bold">Paiements anciens élèves</h2>
         <p className="text-slate-600">Dettes réglées par des élèves qui ont quitté l'école, encaissées en {year.name}.{usesSectionFilterEarly(sectionFilter) ? " Rattachées à aucune section : hors de ce filtre." : " Comptées à la fois dans le prévu et dans les paiements des frais de l'année."}</p>
         {formerByCurrency.map((group) => <p key={group.currency} className="font-semibold">{formatCurrencyMoney(group.amount, group.currency)}</p>)}
-        {formerPayments.map((payment) => <p key={payment.id} className="break-words text-slate-600">{payment.paidAt} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.receiptNumber} · {formatCurrencyMoney(payment.amount, payment.currency === "CDF" ? "CDF" : "USD")}</p>)}
+        {formerPayments.map((payment) => <p key={payment.id} className="break-words text-slate-600">{payment.paidAt} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId}{payment.receiptNumber ? ` · ${payment.receiptNumber}` : ""} · {formatCurrencyMoney(payment.amount, payment.currency === "CDF" ? "CDF" : "USD")}</p>)}
       </div>}
       <div className="grid min-w-0 grid-cols-1 gap-4">
         <FormPanel title="Paiements">
@@ -186,7 +186,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
               const student = filteredStudents.find((item) => item.id === payment.currentStudentId);
               return <div key={payment.id} className="min-w-0 rounded bg-amber-50 p-3 text-sm">
                 <p className="break-words font-semibold">{student ? `${student.nom} ${student.prenom}` : "Élève"} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId}</p>
-                <p className="break-words text-slate-600">{payment.paidAt} · {formatRecordedOperation(payment)} · {payment.receiptNumber ?? payment.id}</p>
+                <p className="break-words text-slate-600">{payment.paidAt} · {formatRecordedOperation(payment)}{payment.receiptNumber ? ` · ${payment.receiptNumber}` : ""}</p>
               </div>;
             })}
           </div>

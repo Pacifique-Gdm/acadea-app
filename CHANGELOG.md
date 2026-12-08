@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.4] — 2026-12-08 — Correction
+- Petits défauts d'affichage : dates sans secondes et au format jour/mois/année, reçu absent noté « — », libellés en français, message d'échec du PDF plus lisible, et plus d'écran blanc dans la Répartition des frais quand un frais n'a pas de classe
+
 ## [1.59.3] — 2026-12-07 — Correction
 - Tiroirs sur ordinateur : boutons et filtres sur une seule ligne
 

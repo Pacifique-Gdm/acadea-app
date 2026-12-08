@@ -1618,7 +1618,7 @@ export function PlatformModule({
               <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
                 <button onClick={() => openSchoolEditDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">Modifier</button>
                 <button onClick={() => requestSchoolStatusChange(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
-                  {drawerSchool.status === "active" ? "Suspendre" : "Reactiver"}
+                  {drawerSchool.status === "active" ? "Suspendre" : "Réactiver"}
                 </button>
                 <button onClick={() => openBiometricDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
                   Terminal biométrique

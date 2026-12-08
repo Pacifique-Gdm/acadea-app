@@ -1749,7 +1749,7 @@ const MAX_VALVE_DOCUMENT_BYTES = 900 * 1024;
 
 function schoolTabLabel(tab: "overview" | "info" | "admins" | "history") {
   const labels = {
-    overview: "Overview",
+    overview: "Vue d'ensemble",
     info: "Informations",
     admins: "Administrateurs",
     history: "Historique",
