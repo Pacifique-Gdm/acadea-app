@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.9] — 2026-12-08 — Correction
+- Assistant IA : nouveau modèle, message clair et demande non décomptée quand le service ne répond pas. Écran de chargement sur téléphone : le slogan garde une marge de 24 px de chaque côté.
+
 ## [1.59.8] — 2026-12-08 — Correction
 - Fiche élève : croix de retour dans la carte, sexe en toutes lettres et adresse vide « Non renseignée ». Module Parent : photo à côté du nom et une seule barre de progression. En-tête : adresse de l'école jamais coupée.
 
