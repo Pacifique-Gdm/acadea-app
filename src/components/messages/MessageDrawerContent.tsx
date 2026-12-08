@@ -4,6 +4,7 @@ import type { AppData, AppNotification, AppUser, AuditLog, Message, ParentProfil
 import { administrativeSenderDetails, sentMessageRecipientLabel } from "../../utils/administrativeSender";
 import { MessageReplyBox } from "./MessageReplyBox";
 import { MessageAttachments } from "./MessageAttachments";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 type MessageDrawerYearData = {
   auditLogs: AuditLog[];
@@ -72,7 +73,7 @@ export function MessageDrawerContent({
 
   function formatFeedDate(value?: string) {
     const timestamp = messageTimestamp(value);
-    return timestamp > 0 ? new Date(timestamp).toLocaleString("fr-FR") : "Date non renseignée";
+    return timestamp > 0 ? formatDateAtHour(timestamp) : "Date non renseignée";
   }
 
   const notifications = [...(paginatedNotifications ?? yearData.notifications)].sort((a, b) => messageTimestamp(b.createdAt) - messageTimestamp(a.createdAt));

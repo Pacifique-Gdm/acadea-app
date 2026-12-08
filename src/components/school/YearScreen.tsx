@@ -5,6 +5,7 @@ import { EnvironmentBanner } from "../layout/EnvironmentBanner";
 import type { AppUser, SchoolYear } from "../../types";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
+import { historyDay } from "../../utils/auditLabels";
 
 export function YearScreen({
   user,
@@ -50,7 +51,7 @@ export function YearScreen({
                 <h2 className="text-xl font-bold text-ink">{year.name}</h2>
                 {year.id === activeYearId && <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Active</span>}
               </div>
-              <p className="mt-2 text-sm text-slate-500">{year.startsAt} au {year.endsAt}</p>
+              <p className="mt-2 text-sm text-slate-500">{historyDay(year.startsAt)} au {historyDay(year.endsAt)}</p>
               <p className="mt-4 text-sm font-medium text-slate-700">{schoolYearStatusLabel(year.status)}</p>
             </button>
           ))}

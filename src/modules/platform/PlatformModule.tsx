@@ -57,6 +57,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { BackToZeroIcon, IconHintButton } from "../../components/ui/IconHintButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -1943,7 +1944,7 @@ export function PlatformModule({
                       <InfoRow label="Emplacement" value={terminal.location || "-"} />
                       <InfoRow label="Terminal ID" value={terminal.terminalId} />
                       <InfoRow label="Date d'ajout" value={new Date(terminal.createdAt).toLocaleDateString("fr-FR")} />
-                      <InfoRow label="Dernière synchronisation" value={terminal.lastSyncAt ? new Date(terminal.lastSyncAt).toLocaleString("fr-FR") : "-"} />
+                      <InfoRow label="Dernière synchronisation" value={terminal.lastSyncAt ? formatDateAtHour(terminal.lastSyncAt) : "-"} />
                       {terminal.notes && <InfoRow label="Notes" value={terminal.notes} />}
                     </div>
                   </article>

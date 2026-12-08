@@ -33,6 +33,7 @@ import type { SchoolClassRecord } from "../../types";
 import type { AppData, AppNotification, AppUser, AttendanceRecord, AttendanceSettings, AttendanceStatus, AuditLog, DisciplineSanction, Message, School, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { StaffChildrenContent } from "../../components/personnel/StaffChildrenContent";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 type DisciplineTab = "status" | "attendance" | "messages" | "children" | "menu";
 
@@ -645,7 +646,7 @@ export function DisciplinePortal({
       title: "Rapport disciplinaire",
       school,
       year,
-      subtitle: `Export du ${new Date().toLocaleString("fr-FR")}`,
+      subtitle: `Export du ${formatDateAtHour(new Date())}`,
       sections: [
         pdfSection(
           "Synthèse",

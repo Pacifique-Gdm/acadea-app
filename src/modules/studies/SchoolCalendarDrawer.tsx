@@ -12,6 +12,7 @@ import { useSchoolCalendar } from "./useSchoolCalendar";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ModifiedBy } from "../../components/ui/ModifiedBy";
+import { historyDay } from "../../utils/auditLabels";
 
 const kinds: Record<CalendarEventKind, string> = { vacation: "Vacances scolaires", holiday: "Jour férié", pedagogical: "Journée pédagogique", suspension: "Suspension des cours", resumption: "Reprise des cours", meeting: "Réunion", ceremony: "Cérémonie", classCouncil: "Conseil de classe", exam: "Examen", activity: "Autre activité" };
 // Lot R4 : un compte d'une partie des sections crée ses événements pour ses sections ; sinon « toute l'école » (comme avant).
@@ -120,7 +121,7 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
   return <AdminDrawer title="Calendrier scolaire" closeLabel="Fermer le calendrier" onClose={() => !busy && onClose()}>
     <div className="grid gap-4">
       <label className="grid gap-1 text-sm font-semibold">Année scolaire<select className="input" value={year.id} onChange={(event) => { setYearId(event.target.value); setError(""); }}>{scopedYears.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <p className="rounded bg-slate-50 p-3 text-sm">Dates de l’année scolaire : {year.startsAt?.slice(0, 10) || "non définie"} — {year.endsAt?.slice(0, 10) || "non définie"}. Ces bornes proviennent de l’année scolaire existante et ne sont pas modifiées ici.</p>
+      <p className="rounded bg-slate-50 p-3 text-sm">Dates de l’année scolaire : {historyDay(year.startsAt) || "non définie"} — {historyDay(year.endsAt) || "non définie"}. Ces bornes proviennent de l’année scolaire existante et ne sont pas modifiées ici.</p>
       {loading && <LoadingSkeleton label="Chargement du calendrier…" shape="rows" />}
       <ErrorNotice error={loadError} onRetry={retryCalendar} />
       {!loading && !loadError && <>
