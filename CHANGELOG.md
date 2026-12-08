@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.7] — 2026-12-08 — Correction
+- Courrier sortant : traits sous « Réf. », « Objet » et le destinataire rapprochés du texte dans le PDF
+
 ## [1.59.6] — 2026-12-08 — Correction
 - Rapports : la vraie heure des dépenses dans le PDF, l'écran s'ouvre sur le bon jour après minuit, dates au format jour/mois/année, plus de secondes, et l'état d'une année scolaire écrit une seule fois
 
