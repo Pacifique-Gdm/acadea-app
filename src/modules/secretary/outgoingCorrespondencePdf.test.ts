@@ -65,7 +65,7 @@ describe("PDF du courrier sortant — bloc de signature", () => {
 
   it("réutilise exactement le soulignement institutionnel du Destinataire", () => {
     const html = outgoingCorrespondencePdfSections(correspondence()).join("");
-    expect(OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE).toBe("padding:0 0 6px;line-height:1.45;border-bottom:1px solid #14213d");
+    expect(OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE).toBe("padding:0 0 2px;line-height:1.45;border-bottom:1px solid #14213d");
     expect(occurrences(html, OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE)).toBe(3);
     expect(occurrences(html, 'class="outgoing-institutional-underline"')).toBe(2);
     expect(occurrences(html, "display:inline-block")).toBe(2);
