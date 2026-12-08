@@ -13,7 +13,7 @@ import { exportDashboardReportPdf, formatDashboardPdfDate, formerStudentsNote } 
 import { money } from "../../utils/pdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "../../utils/currency";
-import { classFamilyTone, CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
+import { CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
 import { feeRateLabelTone } from "../../utils/feeRateLabelTone";
 import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "../../utils/cashFlowSummary";
 import { hasCurrencyOutside } from "../../utils/operationCurrency";
@@ -193,7 +193,7 @@ export function TransactionComboChart({
                     aria-label={`Afficher les transactions du ${formatChartTooltipDate(day.date)}`}
                   >
                     <span className="min-w-0 truncate font-semibold text-slate-600">{day.label}</span>
-                    <span className="relief-creux relief-creux--double relief-creux--jour flex min-w-0" aria-hidden="true">
+                    <span className="relief-creux relief-creux--double flex min-w-0" aria-hidden="true">
                       {day.inflow > 0 && <span className="bg-emerald-600" style={{ width: `${dayShare}%` }} />}
                       {day.outflow > 0 && <span className="flex-1 bg-red-600" />}
                     </span>
@@ -611,32 +611,33 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency)],
           ["Reste", formatCurrencyMoney(remaining, currentCurrency)],
         ]} />
-        {formerPaid > 0 && <p className="mt-3.5 rounded-[10px] bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
-        {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded-[10px] bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}
-        <div className="relief-liste grid">
+        {formerPaid > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
+        {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}
+        {/* Un seul type de frais : son détail répéterait les cases du dessus. */}
+        {feeProgressRows.length !== 1 && <div className="relief-liste grid">
           {feeProgressRows.map((row) => (
             <div key={row.name} className="relief-frais">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-bold text-ink">{row.name}</p>
+                  <p className="break-words text-sm font-semibold text-ink">{row.name}</p>
                   <p className="break-words text-xs text-slate-500">Toutes les classes confondues</p>
                 </div>
-                <span className={`shrink-0 self-start rounded-lg px-2.5 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span>
+                <span className={`shrink-0 self-start rounded px-2 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span>
               </div>
-              <div className="relief-creux relief-creux--fin mt-3">
+              <div className="relief-creux mt-3">
                 <div className={progressBarTone(row.rate)} style={{ width: Math.min(100, row.rate) + "%" }} />
               </div>
-              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3 lg:grid-cols-5">
-                <span className="relief-plat px-2 py-1 text-slate-600">Officiel : <strong className="text-ink">{formatCurrencyMoney(row.official ?? row.expected, currentCurrency)}</strong></span>
-                <span className="relief-plat px-2 py-1 text-slate-600">Réductions : <strong className="text-ink">{formatCurrencyMoney(row.reduction ?? 0, currentCurrency)}</strong></span>
-                <span className="relief-plat px-2 py-1 text-slate-600">Net exigible : <strong className="text-ink">{formatCurrencyMoney(row.expected, currentCurrency)}</strong></span>
-                <span className="relief-plat px-2 py-1 text-slate-600">Payé : <strong className="text-ink">{formatCurrencyMoney(row.paid, currentCurrency)}</strong></span>
-                <span className="relief-plat px-2 py-1 text-slate-600">Solde : <strong className="text-ink">{formatCurrencyMoney(row.remaining, currentCurrency)}</strong></span>
+              <div className="relief-frais-montants">
+                <span className="text-slate-500">Officiel<strong className="text-ink">{formatCurrencyMoney(row.official ?? row.expected, currentCurrency)}</strong></span>
+                <span className="text-slate-500">Réductions<strong className="text-ink">{formatCurrencyMoney(row.reduction ?? 0, currentCurrency)}</strong></span>
+                <span className="text-slate-500">Net exigible<strong className="text-ink">{formatCurrencyMoney(row.expected, currentCurrency)}</strong></span>
+                <span className="text-slate-500">Payé<strong className="text-ink">{formatCurrencyMoney(row.paid, currentCurrency)}</strong></span>
+                <span className="text-slate-500">Solde<strong className="text-ink">{formatCurrencyMoney(row.remaining, currentCurrency)}</strong></span>
               </div>
             </div>
           ))}
           {feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}
-        </div>
+        </div>}
       </div>
       <FinancialFeeShareChart rows={feeShares} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
@@ -684,7 +685,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
             <tbody>
               {classDisplayRows.map((row) => (
                 <tr key={row.className} className="border-t border-slate-100">
-                  <td className={`py-2 font-semibold ${classFamilyTone(row.className)}`}>{row.className}</td>
+                  <td className="py-2 font-semibold text-ink">{row.className}</td>
                   <td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.girls)}</td>
                   <td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.boys)}</td>
                   <td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.total)}</td>

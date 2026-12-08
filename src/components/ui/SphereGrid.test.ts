@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { formatCount } from "../../utils/numberFormat";
 import { SPHERE_TONES } from "../../utils/sphereTones";
-import { SPHERE_REFLECTION_SECONDS, SphereGrid, sphereReflectionDelay, type SphereItem } from "./SphereGrid";
+import { SphereGrid, type SphereItem } from "./SphereGrid";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").split("\r\n").join("\n");
 const show = (items: SphereItem[]) => renderToStaticMarkup(createElement(SphereGrid, { items }));
@@ -52,21 +52,16 @@ describe("sphères de l'Accueil", () => {
     expect(html).toContain('aria-label="Visites de classe : ouvrir"');
   });
 
-  it("3 par ligne partout, téléphone compris ; le reflet est en CSS, avec transform et opacity seulement", () => {
+  it("3 par ligne partout, téléphone compris ; cartes plates, sans reflet, ombre ni dégradé", () => {
     expect(spheres.match(/grid-template-columns: repeat\(/g)).toHaveLength(1);
     expect(spheres).toContain("grid-template-columns: repeat(3, minmax(0, 1fr))");
-    expect(spheres).toContain(`animation: sphere-reflection ${SPHERE_REFLECTION_SECONDS}s ease-in-out infinite`);
-    const frames = spheres.slice(spheres.indexOf("@keyframes sphere-reflection"), spheres.indexOf(".sphere-value {"));
-    expect([...frames.matchAll(/([a-z-]+):/g)].map((match) => match[1]).every((name) => name === "transform" || name === "opacity")).toBe(true);
+    const cards = spheres.slice(0, spheres.indexOf("/* « Accueil plat »"));
+    expect(cards).toContain(".sphere-value {");
+    expect(cards).not.toMatch(/gradient|shadow|reflection/);
   });
 
-  it("les reflets ne partent pas tous ensemble ; pause onglet caché ; rien ne bouge avec moins d'animations", () => {
-    const delays = Array.from({ length: 9 }, (_, index) => sphereReflectionDelay(index));
-    expect(new Set(delays).size).toBe(9);
-    expect(read("./SphereGrid.tsx")).toContain('document.removeEventListener("visibilitychange", update)');
-    expect(spheres).toContain('.sphere-block[data-paused="true"] .sphere-reflection');
+  it("rien ne bouge avec moins d'animations", () => {
     const reduced = spheres.slice(spheres.indexOf("@media (prefers-reduced-motion: reduce)"));
-    expect(reduced).toContain(".sphere-reflection { display: none; animation: none; }");
     expect(reduced).toContain(".sphere-wait { animation: none; }");
   });
 

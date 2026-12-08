@@ -101,7 +101,7 @@ export async function exportCoordinationDashboardPdf({
             expected: group.expected, paid: group.paid, expenses: group.expenses, remaining: group.remaining,
             formerPaid: group.formerPaid ?? 0, overpaid: group.overpaid ?? 0, cashInflows: group.cashInflows,
           })),
-          dashboardPdfBlock("", dashboardPdfFeeTable(group.feeProgressRows, group.currency, multiCurrency ? `Frais · ${group.currency}` : "Frais")),
+          ...(group.feeProgressRows.length === 1 ? [] : [dashboardPdfBlock("", dashboardPdfFeeTable(group.feeProgressRows, group.currency, multiCurrency ? `Frais · ${group.currency}` : "Frais"))]),
           dashboardPdfBlock("", dashboardPdfFeeShareChart(group.feeShares, group.currency)),
         ];
       }),
