@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.60.0] — 2026-12-08 — Fonctionnalité
+- Assistant IA : noms et téléphones cachés à l'IA puis remis, montants et dates gardés, dépense limitée à 5 dollars par mois, textes tout en français
+
 ## [1.59.9] — 2026-12-08 — Correction
 - Assistant IA : nouveau modèle, message clair et demande non décomptée quand le service ne répond pas. Écran de chargement sur téléphone : le slogan garde une marge de 24 px de chaque côté.
 
