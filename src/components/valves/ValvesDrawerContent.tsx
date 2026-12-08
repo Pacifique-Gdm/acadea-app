@@ -103,7 +103,7 @@ export function ValvesDrawerContent({
   const [refreshingAudienceId, setRefreshingAudienceId] = useState("");
   const [modifyConfirmation, setModifyConfirmation] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ValvePublication | null>(null);
-  usePhoneBack(Boolean(deleteTarget), closeDeletePublication);
+  const askCloseDelete = usePhoneBack(Boolean(deleteTarget), closeDeletePublication, "fenetre", () => Boolean(deleteConfirmation));
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [feedback, setFeedback] = useState("");
   const [isPreparingAttachment, setIsPreparingAttachment] = useState(false);
@@ -648,7 +648,7 @@ export function ValvesDrawerContent({
                 </p>
               )}
               <div className="flex flex-wrap justify-end gap-2">
-                <button onClick={closeDeletePublication} type="button" className="secondary-button">Annuler</button>
+                <button onClick={askCloseDelete} type="button" className="secondary-button">Annuler</button>
                 <button
                   onClick={confirmDeletePublication}
                   type="button"

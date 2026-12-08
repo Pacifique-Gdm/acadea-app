@@ -39,7 +39,7 @@ export function StudentDetailPage({
   year,
   school,
   updateData,
-  onBack,
+  onBack: leavePage,
   formatArchiveDate,
   canLinkParent = true,
   schoolsById,
@@ -73,7 +73,8 @@ export function StudentDetailPage({
 }) {
   // Écran financier : jamais de publicité dans l'en-tête.
   useAdSuppression();
-  usePhoneBack(true, onBack, "fiche", () => hasTypedText());
+  // La croix et le retour du téléphone : même fonction, même question.
+  const onBack = usePhoneBack(true, leavePage, "fiche", () => hasTypedText());
   const [parentLinkOpen, setParentLinkOpen] = useState(false);
   const [parentLinkSearch, setParentLinkSearch] = useState("");
   const [parentLinkTarget, setParentLinkTarget] = useState<ParentProfile | null>(null);

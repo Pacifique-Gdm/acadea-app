@@ -256,7 +256,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     </section>;
   };
 
-  return <>{!showConsolidated && <AdminDrawer title="Fiche de cotation" closeLabel="Fermer la fiche de cotation" onClose={() => requestTransition({ type: "close" })} asksBeforeClose>
+  return <>{!showConsolidated && <AdminDrawer title="Fiche de cotation" closeLabel="Fermer la fiche de cotation" onClose={() => requestTransition({ type: "close" })} asksBeforeClose={hasUnsavedChanges}>
     {pendingTransition && <section className="grid gap-3 rounded border border-amber-300 bg-amber-50 p-3" role="alertdialog" aria-label="Modifications non enregistrées">
       <p>Des cotes modifiées ne sont pas enregistrées. Voulez-vous abandonner ces modifications ?</p>
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></div>

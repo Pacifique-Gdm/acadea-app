@@ -944,7 +944,7 @@ export function SocialSupportDrawer({
             )}
         </>
       ) : null}
-      {editTarget && !readOnly && <AdminDrawer title="Modifier la décision sociale" closeLabel="Fermer la modification sociale" asksBeforeClose
+      {editTarget && !readOnly && <AdminDrawer title="Modifier la décision sociale" closeLabel="Fermer la modification sociale" asksBeforeClose={editDirty}
         onClose={() => { if (!editDirty || window.confirm("Abandonner les modifications non enregistrées ?")) setEditTarget(null); }}>
         <SocialSupportDrawer key={`${editTarget.id}:${editTarget.version}`} user={user} school={school} years={years} data={data}
           editingDecision={editTarget} onDirtyChange={setEditDirty} onEdited={(decision) => {

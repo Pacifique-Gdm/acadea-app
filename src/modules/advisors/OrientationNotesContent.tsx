@@ -49,7 +49,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
   const set = (patch: Partial<OrientationNoteInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
 
   const closeForm = () => { setEditing(undefined); setSaveError(null); };
-  usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
+  const askCloseForm = usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
 
   async function submit() {
     if (!editing || saving) return;
@@ -64,7 +64,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
 
   if (editing) return <form className="relative grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
-    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={closeForm}><X className="h-4 w-4" /></button>
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={askCloseForm}><X className="h-4 w-4" /></button>
     <p className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">Note confidentielle · visible par vous, la direction des études et l'administrateur ; jamais par les enseignants ni les parents.</p>
     <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">

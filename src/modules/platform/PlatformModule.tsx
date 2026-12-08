@@ -58,8 +58,8 @@ import { BackToZeroIcon, IconHintButton } from "../../components/ui/IconHintButt
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
-import { usePhoneBack } from "../../components/ui/phoneBack";
-import { hasTypedText } from "../../components/ui/typedFields";
+import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -155,7 +155,9 @@ export function PlatformModule({
   const [typeFilter, setTypeFilter] = useState<"all" | NonNullable<School["schoolType"]>>("all");
   const [sortBy, setSortBy] = useState<SchoolSort>("az");
   const [adminModalOpen, setAdminModalOpen] = useState(false);
-  usePhoneBack(adminModalOpen, () => setAdminModalOpen(false), "fenetre", () => hasTypedText());
+  const adminModalRef = useRef<HTMLElement>(null);
+  const askCloseAdminModal = usePhoneBack(adminModalOpen, () => setAdminModalOpen(false), "fenetre", () => hasTypedText(adminModalRef.current));
+  const terminalFormRef = useRef<HTMLDivElement>(null);
   const [adminSaveError, setAdminSaveError] = useState("");
   const [adminSaving, setAdminSaving] = useState(false);
   const adminSavingRef = useRef(false);
@@ -608,6 +610,9 @@ export function PlatformModule({
     setTerminalError("");
   }
 
+  /** Croix et « Annuler » du formulaire : question si du texte a été tapé. */
+  const askCloseTerminalForm = () => phoneBack.requestClose({ close: resetTerminalForm, losesInput: () => hasTypedText(terminalFormRef.current) });
+
   function openBiometricDrawer(school: School) {
     setBiometricSchoolId(school.id);
     setTerminalMessage("");
@@ -991,6 +996,7 @@ export function PlatformModule({
       const result = await saveSchoolAiAssistantSetting(user, school, { monthlyLimit });
       updateData({ schools: data.schools.map((item) => item.id === school.id ? { ...item, aiAssistant: result.aiAssistant } : item), auditLogs: [result.auditLog, ...data.auditLogs] }, { persist: false });
       setAiAssistantMessage("Quota mensuel enregistré.");
+      typedTextSaved("[aria-label=\"Quota mensuel de l'Assistant IA\"]");
     } catch (error) {
       setAiAssistantError(userFacingError(error, "Enregistrement de la limite impossible."));
     } finally {
@@ -1869,13 +1875,13 @@ export function PlatformModule({
             </div>
 
             {terminalFormOpen && (
-              <div className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+              <div ref={terminalFormRef} className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
                     <p className="text-sm text-slate-500">Le terminal sera rattaché uniquement à cette école.</p>
                   </div>
-                  <button onClick={resetTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
+                  <button onClick={askCloseTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -1910,7 +1916,7 @@ export function PlatformModule({
                   </label>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <button onClick={resetTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
+                  <button onClick={askCloseTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
                   <button onClick={saveTerminal} className="primary-button justify-center" type="button">
                     <CheckCircle2 className="h-4 w-4" /> Enregistrer le terminal
                   </button>
@@ -2093,13 +2099,13 @@ export function PlatformModule({
 
       {adminModalOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-          <section className="max-h-[calc(100vh-2rem)] w-full max-w-lg min-w-0 overflow-y-auto rounded border border-slate-200 bg-white p-4 shadow-xl sm:p-5">
+          <section ref={adminModalRef} className="max-h-[calc(100vh-2rem)] w-full max-w-lg min-w-0 overflow-y-auto rounded border border-slate-200 bg-white p-4 shadow-xl sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-ink">{editingAdminId ? "Modifier administrateur" : "Ajouter administrateur"}</h2>
                 <p className="text-sm text-slate-500">{selectedSchool?.name}</p>
               </div>
-              <button onClick={() => setAdminModalOpen(false)} className="rounded bg-slate-100 p-2">
+              <button onClick={askCloseAdminModal} className="rounded bg-slate-100 p-2">
                 <X className="h-4 w-4" />
               </button>
             </div>

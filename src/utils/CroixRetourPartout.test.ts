@@ -15,7 +15,7 @@ describe("retour : la croix des tiroirs partout", () => {
   });
 
   it.each([
-    ["src/modules/control/ControlModule.tsx", "Retour au contrôle", 'setSelectedHistoryStudentId("")'],
+    ["src/modules/control/ControlModule.tsx", "Retour au contrôle", "onClick={askCloseHistoryStudent}"],
     ["src/modules/coordination/CoordinationStudentRecord.tsx", "Retour au contrôle", "onClick={onBack}"],
     ["src/modules/parent/ParentPortal.tsx", "Retour aux enfants", "setSelectedParentChildId(null)"],
     ["src/modules/reports/FinancialReportPage.tsx", "Retour au menu", "onClick={onBack}"],

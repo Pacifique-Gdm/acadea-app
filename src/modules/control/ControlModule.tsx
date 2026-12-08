@@ -381,7 +381,7 @@ export function ControlModule({
     || !expenseBeneficiary.trim()
     || !expensePaymentMethod.trim();
   const selectedHistoryStudent = controlIndexes.studentsById.get(selectedHistoryStudentId);
-  usePhoneBack(Boolean(selectedHistoryStudent), () => setSelectedHistoryStudentId(""), "fiche", () => hasTypedText());
+  const askCloseHistoryStudent = usePhoneBack(Boolean(selectedHistoryStudent), () => setSelectedHistoryStudentId(""), "fiche", () => hasTypedText());
   const paymentStudentSearch = paymentStudentQuery.trim().toLowerCase();
   const paymentStudentResults = paymentStudentSearch
     ? yearData.students.filter((student) => !isArchivedStudent(student) && `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule}`.toLowerCase().includes(paymentStudentSearch)).slice(0, 8)
@@ -1353,7 +1353,7 @@ export function ControlModule({
         <div className="relative flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:pr-14">
           <div className="flex min-w-0 items-start gap-3 pr-10 sm:pr-0">
             <button
-              onClick={() => setSelectedHistoryStudentId("")}
+              onClick={askCloseHistoryStudent}
               className={`absolute right-3 top-3 ${closeButtonClass}`}
               aria-label="Retour au contrôle"
               title="Retour au contrôle"

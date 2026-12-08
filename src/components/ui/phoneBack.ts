@@ -86,6 +86,11 @@ export function createPhoneBack(win: PhoneBackWindow) {
       return;
     }
     goTop();
+    requestClose(item);
+  }
+
+  /** Fermeture demandée par la croix ou par le retour : une seule question, seulement si du texte serait perdu. */
+  function requestClose(item: Pick<PhoneBackItem, "close" | "losesInput">) {
     if (item.losesInput?.()) setNotice({ question: () => item.close() });
     else item.close();
   }
@@ -150,6 +155,7 @@ export function createPhoneBack(win: PhoneBackWindow) {
         if (index >= 0) items.splice(index, 1);
       };
     },
+    requestClose,
     answer(abandon: boolean) {
       const proceed = notice.question;
       setNotice({ question: null });
@@ -177,7 +183,10 @@ export const phoneBack = createPhoneBack(typeof window === "undefined" || !windo
 /** Faux dans un onglet gardé en mémoire mais caché : il ne doit jamais capter le retour. */
 export const PhoneBackVisibleContext = createContext(true);
 
-/** Tant que `active` est vrai, le retour du téléphone appelle `close`, la même fonction que la croix. */
+/**
+ * Tant que `active` est vrai, le retour du téléphone ferme avec `close`. Rend la fonction à donner à la croix :
+ * elle pose la même question « Abandonner la saisie ? » que le retour quand `losesInput` est vrai.
+ */
 export function usePhoneBack(active: boolean, close: () => void, level: PhoneBackLevel = "fenetre", losesInput?: () => boolean) {
   const visible = useContext(PhoneBackVisibleContext);
   const latest = useRef({ close, losesInput });
@@ -187,4 +196,5 @@ export function usePhoneBack(active: boolean, close: () => void, level: PhoneBac
     close: () => latest.current.close(),
     losesInput: () => latest.current.losesInput?.() ?? false,
   }) : undefined, [active, visible, level]);
+  return () => phoneBack.requestClose({ close, losesInput });
 }

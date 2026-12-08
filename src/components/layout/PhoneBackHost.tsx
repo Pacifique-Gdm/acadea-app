@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { phoneBack, usePhoneBack } from "../ui/phoneBack";
-import { rememberField } from "../ui/typedFields";
+import { noteLeaving, noteTyping, rememberField } from "../ui/typedFields";
 
 /** Retour du téléphone : écoute le navigateur, affiche le message de sortie et la question « Abandonner la saisie ? ». */
 export function PhoneBackHost() {
@@ -13,14 +13,29 @@ export function PhoneBackHost() {
       phoneBack.gesture();
     };
     const onFocus = (event: FocusEvent) => rememberField(event.target);
+    const onInput = (event: Event) => noteTyping(event.target);
+    const onBlur = (event: FocusEvent) => noteLeaving(event.target);
+    // Échap pendant la question = « Continuer la saisie », sans fermer le tiroir du dessous.
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !phoneBack.getNotice().question) return;
+      event.preventDefault();
+      event.stopPropagation();
+      phoneBack.answer(false);
+    };
     const gestures = ["pointerup", "click", "keydown"] as const;
     window.addEventListener("popstate", onPopState);
     gestures.forEach((name) => window.addEventListener(name, onGesture, true));
     document.addEventListener("focusin", onFocus);
+    document.addEventListener("input", onInput);
+    document.addEventListener("focusout", onBlur);
+    window.addEventListener("keydown", onEscape, true);
     return () => {
       window.removeEventListener("popstate", onPopState);
       gestures.forEach((name) => window.removeEventListener(name, onGesture, true));
       document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("input", onInput);
+      document.removeEventListener("focusout", onBlur);
+      window.removeEventListener("keydown", onEscape, true);
     };
   }, []);
   usePhoneBack(Boolean(question), () => phoneBack.answer(false));

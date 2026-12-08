@@ -34,6 +34,7 @@ import {
   saveAdRotationSeconds,
 } from "../../services/adCampaigns";
 import { userFacingError } from "../../utils/userFacingError";
+import { typedTextSaved } from "../ui/typedFields";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
@@ -259,6 +260,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       const settings = await saveAdRotationSeconds({ rotationSeconds: clampRotationSeconds(value), allCampaigns: campaigns });
       setRotationSeconds(settings.rotationSeconds);
       setRotationInput(String(settings.rotationSeconds));
+      typedTextSaved("#ad-rotation-seconds");
       setFeedback(`Les bannières changent maintenant toutes les ${settings.rotationSeconds} secondes.`);
     } catch (rotationError) {
       setFeedback(userFacingError(rotationError, "Enregistrement impossible."));

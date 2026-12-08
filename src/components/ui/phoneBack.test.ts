@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { createPhoneBack, TOP_STEP, type PhoneBackLevel } from "./phoneBack";
-import { isTypedTextField } from "./typedFields";
+import { isTypedTextField, isUnsaved } from "./typedFields";
 
 /** Faux navigateur : `go` est traité plus tard, comme dans un vrai navigateur ; sortir de la liste = quitter. */
 function browser(entries: unknown[] = [null]) {
@@ -50,6 +50,8 @@ function open(app: ReturnType<typeof browser>, name: string, log: string[], leve
   const remove = app.back.register({ level, close: () => { log.push(name); remove(); } });
   return remove;
 }
+
+const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 
 function started() { const app = browser(); app.back.gesture(); return app; }
 
@@ -160,12 +162,11 @@ describe("retour du téléphone : même chose que la croix", () => {
 });
 
 describe("retour du téléphone : branchements", () => {
-  const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
   it.each([
-    ["src/components/ui/AdminDrawer.tsx", 'usePhoneBack(true, onClose, "fenetre"'],
+    ["src/components/ui/AdminDrawer.tsx", "usePhoneBack(true, onClose)"],
     ["src/components/layout/MobileBottomNavigation.tsx", "leaveDrawersThen(() => onSelect(homeId))"],
     ["src/components/layout/KeptTab.tsx", "<PhoneBackVisibleContext.Provider value={id === active}>"],
-    ["src/components/students/StudentDetailPage.tsx", 'usePhoneBack(true, onBack, "fiche"'],
+    ["src/components/students/StudentDetailPage.tsx", 'const onBack = usePhoneBack(true, leavePage, "fiche"'],
     ["src/modules/coordination/CoordinationStudentRecord.tsx", 'usePhoneBack(true, onBack, "fiche")'],
     ["src/modules/reports/FinancialReportPage.tsx", 'usePhoneBack(true, onBack, "fiche")'],
     ["src/modules/control/ControlModule.tsx", 'usePhoneBack(Boolean(selectedHistoryStudent), () => setSelectedHistoryStudentId("")'],
@@ -201,5 +202,69 @@ describe("texte tapé protégé", () => {
     expect(isTypedTextField({ tag: "INPUT", type: "search", label: "Nom" })).toBe(false);
     expect(isTypedTextField({ tag: "INPUT", type: "date", label: "Date" })).toBe(false);
     expect(isTypedTextField({ tag: "SELECT", label: "Classe" })).toBe(false);
+  });
+
+  it("ne compte pas les champs de recherche reconnus à leur seul exemple", () => {
+    for (const label of ["Nom, postnom, prénom, matricule ou classe", "Nom, téléphone, e-mail, enfant, matricule, classe...", "Nom, prénom ou matricule", "Arriérés ≥"])
+      expect(isTypedTextField({ tag: "INPUT", type: "text", label }), label).toBe(false);
+    expect(isTypedTextField({ tag: "INPUT", type: "text", label: "Matricule" })).toBe(true);
+  });
+
+  it("texte tapé = à protéger ; rien tapé, formulaire vidé ou texte enregistré = rien à protéger", () => {
+    expect(isUnsaved({ before: "", typed: "Bonjour" }, "Bonjour")).toBe(true);
+    expect(isUnsaved({ before: "", typed: "" }, "")).toBe(false);
+    expect(isUnsaved({ before: "", typed: "Bonjour" }, "")).toBe(false);
+    expect(isUnsaved({ before: "Ancien", typed: "Nouveau" }, "Valeur du serveur")).toBe(false);
+    expect(isUnsaved({ before: "Nouveau", typed: "Nouveau" }, "Nouveau")).toBe(false);
+  });
+});
+
+describe("la croix pose la même question que le retour", () => {
+  it("saisie puis croix : question ; « Continuer » garde, « Abandonner » ferme", () => {
+    const app = started(); const close = vi.fn(); const item = { close, losesInput: () => true };
+    app.back.requestClose(item);
+    expect(app.back.getNotice().question).not.toBeNull();
+    app.back.answer(false);
+    expect(close).not.toHaveBeenCalled();
+    expect(app.back.getNotice().question).toBeNull();
+    app.back.requestClose(item); app.back.answer(true);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("sans saisie, ou après un enregistrement : fermé tout de suite, sans question", () => {
+    const app = started(); const close = vi.fn();
+    app.back.requestClose({ close, losesInput: () => false });
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(app.back.getNotice().question).toBeNull();
+  });
+
+  it("tous les tiroirs : croix, Échap, appui à côté, retour et changement d'onglet passent par la même détection", () => {
+    const drawer = read("src/components/ui/AdminDrawer.tsx");
+    expect(drawer).toContain("|| typed()) setPendingClose(() => action)");
+    expect(drawer).toContain("usePhoneBack(true, onClose);");
+    expect(drawer).toContain("|| navigationRef.current.typed()");
+  });
+
+  it("une seule question là où l'écran pose déjà la sienne", () => {
+    expect(read("src/modules/menu/SocialSupportDrawer.tsx")).toContain("asksBeforeClose={editDirty}");
+    expect(read("src/modules/teacher/TeacherGradingDrawer.tsx")).toContain("asksBeforeClose={hasUnsavedChanges}");
+  });
+
+  it.each([
+    ["src/components/students/StudentDetailPage.tsx", "onClick={onBack}"],
+    ["src/modules/control/ControlModule.tsx", "onClick={askCloseHistoryStudent}"],
+    ["src/modules/advisors/ClassVisitsContent.tsx", "onClick={askCloseForm}"],
+    ["src/modules/advisors/OrientationNotesContent.tsx", "onClick={askCloseForm}"],
+    ["src/modules/platform/PlatformModule.tsx", "onClick={askCloseAdminModal}"],
+    ["src/modules/platform/PlatformModule.tsx", "onClick={askCloseTerminalForm}"],
+    ["src/modules/menu/MenuModule.tsx", "onClick={askCloseFeeAdd}"],
+    ["src/modules/menu/MenuModule.tsx", "onClick={askCloseFeeEdit}"],
+    ["src/modules/menu/MenuModule.tsx", "onClick={askCloseFeeDelete}"],
+    ["src/modules/studies/SchoolCalendarDrawer.tsx", "dirty={staged}"],
+  ])("croix hors tiroir commun : %s %s", (path, call) => { expect(read(path)).toContain(call); });
+
+  it.each(["src/components/platform/AdCampaignsDrawer.tsx", "src/modules/coordination/CoordinationMenu.tsx", "src/modules/menu/FeeAllocationSocialPart.tsx",
+    "src/modules/platform/PlatformModule.tsx", "src/modules/teacher/TeacherProgressDrawer.tsx"])("texte resté affiché après l'enregistrement : pas de question (%s)", (path) => {
+    expect(read(path)).toContain("typedTextSaved(");
   });
 });

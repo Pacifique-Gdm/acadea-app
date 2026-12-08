@@ -35,7 +35,7 @@ export function AdminDrawer({
   dirty?: boolean;
   /** Enregistrement ou suppression en cours : la croix est bloquée. */
   locked?: boolean;
-  /** `onClose` pose déjà sa propre question quand une saisie est en cours. */
+  /** Vrai quand `onClose` va poser sa propre question : pas de deuxième question ici. */
   asksBeforeClose?: boolean;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -56,21 +56,22 @@ export function AdminDrawer({
     if (blocked) return;
     const current = Array.from(levels, (level) => level.current);
     const action = current.find((level) => level.back)?.back ?? leave;
-    if (dirty || current.some((level) => level.dirty)) setPendingClose(() => action);
+    if (dirty || current.some((level) => level.dirty) || typed()) setPendingClose(() => action);
     else action();
   }
-  // Retour du téléphone : la même fonction que la croix. Si la croix fermerait sans question, un texte tapé est protégé.
-  usePhoneBack(true, onClose, "fenetre", () => !asksBeforeClose && !pendingClose && !blocked && !dirty
-    && !Array.from(levels).some((level) => level.current.dirty) && hasTypedText(drawerRef.current));
+  /** Texte tapé et pas enregistré, même si le contenu du tiroir ne le signale pas lui-même. */
+  function typed() { return !asksBeforeClose && hasTypedText(drawerRef.current); }
+  // Retour du téléphone : la même fonction que la croix, question comprise.
+  usePhoneBack(true, onClose);
   const requestCloseRef = useRef(onClose);
   // Clic sur un onglet de la colonne de gauche (ordinateur) : ferme ce drawer, après « Abandonner la saisie ? » si besoin.
-  const navigationRef = useRef({ dirty: false, blocked: false, leave });
+  const navigationRef = useRef({ dirty: false, blocked: false, leave, typed });
   useLayoutEffect(() => {
     requestCloseRef.current = onClose;
-    navigationRef.current = { dirty, blocked, leave };
+    navigationRef.current = { dirty, blocked, leave, typed };
   });
   useEffect(() => registerOpenDrawer({
-    isDirty: () => navigationRef.current.dirty || Array.from(levels).some((level) => level.current.dirty),
+    isDirty: () => navigationRef.current.dirty || Array.from(levels).some((level) => level.current.dirty) || navigationRef.current.typed(),
     isBlocked: () => navigationRef.current.blocked,
     leave: () => navigationRef.current.leave(),
     confirm: (proceed) => setPendingClose(() => proceed),

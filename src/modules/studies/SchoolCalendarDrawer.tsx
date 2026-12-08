@@ -45,7 +45,9 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
   const [analysis, setAnalysis] = useState<PdfAnalysis | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [progress, setProgress] = useState(0);
-  useEffect(() => { setEvents(calendar?.events ?? []); setEditing(null); }, [calendar]);
+  // Événements mis dans la liste mais pas encore enregistrés : la croix demande avant de les perdre.
+  const [staged, setStaged] = useState(false);
+  useEffect(() => { setEvents(calendar?.events ?? []); setEditing(null); setStaged(false); }, [calendar]);
   useEffect(() => { setMonth((year.startsAt || new Date().toISOString()).slice(0, 7)); setPdfFile(null); setAnalysis(null); setProgress(0); }, [year.id, year.startsAt]);
 
   const days = useMemo(() => {
@@ -64,13 +66,14 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
     if (!canEdit(candidate)) { setError("Choisissez au moins une de vos sections pour cet événement."); return; }
     setEvents((current) => [...current.filter((item) => item.id !== candidate.id), candidate].sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
     setEditing(null);
+    setStaged(true);
     setError("");
   }
   async function persist(status: "draft" | "validated") {
     if (busy || loading || loadError) return;
     if (status === "validated" && !window.confirm("Confirmez-vous avoir vérifié les dates de l'année, les vacances et les journées sans enseignement pour cet établissement ?")) return;
     setBusy(true); setError("");
-    try { await saveSchoolCalendar({ user, schoolId: school.id, year, expectedUpdatedAt: calendar?.updatedAt, previousEventIds: calendar?.events.map((event) => event.id) ?? [], events, status, sourcePdf: calendar?.sourcePdf, authority, previousEvents: calendar?.events ?? [] }); }
+    try { await saveSchoolCalendar({ user, schoolId: school.id, year, expectedUpdatedAt: calendar?.updatedAt, previousEventIds: calendar?.events.map((event) => event.id) ?? [], events, status, sourcePdf: calendar?.sourcePdf, authority, previousEvents: calendar?.events ?? [] }); setStaged(false); }
     catch (cause) { setError(userFacingError(cause, "Enregistrement impossible.")); }
     finally { setBusy(false); }
   }
@@ -108,7 +111,7 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
       const imported = draftEvents.map((item) => ({ ...item, sourcePdfPath: uploaded!.path }));
       await saveSchoolCalendar({ user, schoolId: school.id, year, expectedUpdatedAt: calendar?.updatedAt, previousEventIds: calendar?.events.map((item) => item.id) ?? [], events: [...events, ...imported], status: "draft", sourcePdf: uploaded });
       setEvents([...events, ...imported].sort((a, b) => a.startsAt.localeCompare(b.startsAt)));
-      setAnalysis(null); setPdfFile(null); setImportOpen(false);
+      setAnalysis(null); setPdfFile(null); setImportOpen(false); setStaged(false);
     } catch (cause) {
       if (uploaded) {
         try { await removeUnreferencedCalendarPdf(uploaded, school.id, year.id); }
@@ -118,7 +121,7 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
     } finally { setBusy(false); }
   }
 
-  return <AdminDrawer title="Calendrier scolaire" closeLabel="Fermer le calendrier" onClose={() => !busy && onClose()}>
+  return <AdminDrawer title="Calendrier scolaire" closeLabel="Fermer le calendrier" onClose={() => !busy && onClose()} dirty={staged}>
     <div className="grid gap-4">
       <label className="grid gap-1 text-sm font-semibold">Année scolaire<select className="input" value={year.id} onChange={(event) => { setYearId(event.target.value); setError(""); }}>{scopedYears.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <p className="rounded bg-slate-50 p-3 text-sm">Dates de l’année scolaire : {historyDay(year.startsAt) || "non définie"} — {historyDay(year.endsAt) || "non définie"}. Ces bornes proviennent de l’année scolaire existante et ne sont pas modifiées ici.</p>
