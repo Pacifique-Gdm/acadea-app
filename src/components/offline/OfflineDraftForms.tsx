@@ -8,6 +8,7 @@ import { formatCurrencyMoney } from "../../utils/currency";
 import { offlineEnrollmentClasses, offlineFeeChoices, sortedOfflineStudents } from "../../utils/offlineFormChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 const slots = ["period_1", "period_2", "semester_1_exam", "period_3", "period_4", "semester_2_exam"];
 const slotLabel: Record<string, string> = { period_1: "1re période", period_2: "2e période", semester_1_exam: "Examen du 1er semestre",
@@ -112,7 +113,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   if (!context) return <p className="mt-3 text-sm text-amber-800">Références locales non préchargées sur cet appareil. Reconnectez-vous pour les télécharger.</p>;
   return <section className="mt-4 grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 text-sm shadow-sm" aria-label="Préparer une opération hors connexion">
     <h3 className="font-semibold">Préparer un brouillon local</h3>
-    <p className="text-xs text-amber-800">Données préchargées le {new Date(context.savedAt).toLocaleString("fr-FR")}. Le serveur revérifiera tout à la reconnexion.</p>
+    <p className="text-xs text-amber-800">Données préchargées le {formatDateAtHour(context.savedAt)}. Le serveur revérifiera tout à la reconnexion.</p>
     {role === "teacher" && <>
       <select className="input" aria-label="Cours préchargé" value={courseId} onChange={(event) => { setCourseId(event.target.value); setStudentId(""); }}><option value="">Choisir un cours</option>{context.courses.map((item) => <option key={item.assignmentId} value={item.assignmentId}>{item.className} · {item.subjectName}</option>)}</select>
       <select className="input" aria-label="Période" value={slot} onChange={(event) => setSlot(event.target.value)}>{slots.map((item) => <option key={item} value={item}>{slotLabel[item]}</option>)}</select>

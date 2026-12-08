@@ -3,6 +3,7 @@ import type { BillingControls } from "../../services/billingControls";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 type BillingControlsDrawerProps = {
   controls: BillingControls;
@@ -55,7 +56,7 @@ export function BillingControlsDrawer({
         <p className={`mt-1 text-lg font-bold ${controls.valvesUploadsEnabled ? "text-emerald-700" : "text-red-700"}`}>
           {controls.valvesUploadsEnabled ? "Autorisé" : "Suspendu"}
         </p>
-        {controls.updatedAt && <p className="mt-1 text-xs text-slate-500">Dernière mise à jour : {new Date(controls.updatedAt).toLocaleString("fr-FR")}</p>}
+        {controls.updatedAt && <p className="mt-1 text-xs text-slate-500">Dernière mise à jour : {formatDateAtHour(controls.updatedAt)}</p>}
       </div>
 
       <ErrorNotice error={error} onRetry={onRetry} />

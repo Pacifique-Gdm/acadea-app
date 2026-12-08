@@ -54,6 +54,7 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
 import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
 import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
+import { recordedDateTime } from "../../utils/recordedTime";
 
 type ControlYearData = {
   students: Student[];
@@ -579,10 +580,7 @@ export function ControlModule({
   }
 
   function formatExpenseDateTime(expense: Expense) {
-    const value = expense.createdAt || expense.spentAt;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return expense.spentAt;
-    return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    return recordedDateTime(expense.createdAt, expense.spentAt);
   }
 
   function getExpenseField(expense: Expense, keys: string[]) {
@@ -1401,7 +1399,7 @@ export function ControlModule({
           {selectedHistoryArrearPayments.length > 0 && <div className="mt-3 grid gap-2">
             <h3 className="font-semibold">Règlements des arriérés encaissés cette année</h3>
             {selectedHistoryArrearPayments.map((payment) => <p key={payment.id} className="break-words rounded bg-white p-2 text-sm">
-              {payment.paidAt} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.currency === "CDF" || payment.currency === "USD" ? formatCurrencyMoney(payment.amount, payment.currency) : "Monnaie inconnue"}
+              {historyDay(payment.paidAt)} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.currency === "CDF" || payment.currency === "USD" ? formatCurrencyMoney(payment.amount, payment.currency) : "Monnaie inconnue"}
             </p>)}
           </div>}
         </div>

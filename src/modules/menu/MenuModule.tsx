@@ -47,6 +47,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { noChildrenMessage } from "../../utils/parentsDirectory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { historyDay } from "../../utils/auditLabels";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -1071,14 +1072,10 @@ export function MenuModule({
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-ink">{year.name}</p>
                     {year.id === selectedYear.id && <span className="rounded bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-700">Contexte actuel</span>}
-                    {year.status === "active" && <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Active</span>}
-                    {year.status === "archived" && <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-500">Archivée</span>}
+                    <p className={`rounded px-2 py-1 text-xs font-semibold ${year.status === "active" ? "bg-mint/10 text-mint" : "bg-slate-100 text-slate-500"}`}>{schoolYearStatusLabel(year.status)}</p>
                   </div>
-                  <p className="text-xs text-slate-500">{year.startsAt} au {year.endsAt}</p>
+                  <p className="text-xs text-slate-500">{historyDay(year.startsAt)} au {historyDay(year.endsAt)}</p>
                 </button>
-                <div>
-                  <p className="text-xs font-medium text-slate-500">{schoolYearStatusLabel(year.status)}</p>
-                </div>
                 {canManageYears && (
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => openYearAction("activate", year.id)} className="rounded bg-mint px-3 py-2 text-xs font-semibold text-white" type="button">Activer</button>

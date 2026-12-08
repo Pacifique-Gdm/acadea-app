@@ -30,6 +30,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { formatPercentFr } from "../../utils/percentFr";
 import { ReliefAmounts, ReliefTable } from "./AccueilRelief";
+import { recordedDateTime } from "../../utils/recordedTime";
 
 type DashboardData = {
   students: Student[];
@@ -140,13 +141,6 @@ export function TransactionComboChart({
   const selectedRow = selectedDate ? rows.find((row) => row.date === selectedDate) : null;
   const selectedTransactions = selectedRow ? [...selectedRow.transactions].sort((a, b) => (b.occurredAt ?? b.date).localeCompare(a.occurredAt ?? a.date)) : [];
 
-  function formatTransactionDateTime(value?: string) {
-    if (!value) return "-";
-    const date = new Date(value.includes("T") ? value : `${value}T00:00:00`);
-    if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-  }
-
   return (
     <section className="relief-bloc max-w-full" data-testid="cash-flow-chart">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -250,7 +244,7 @@ export function TransactionComboChart({
                           <span>Agent : {transaction.agentName ?? "—"}</span>
                         </>
                       )}
-                      <span>Date et heure : {formatTransactionDateTime(transaction.occurredAt ?? transaction.date)}</span>
+                      <span>Date et heure : {recordedDateTime(transaction.occurredAt, transaction.date)}</span>
                       {transaction.status && <span>Statut : {transaction.status}</span>}
                     </div>
                   </div>

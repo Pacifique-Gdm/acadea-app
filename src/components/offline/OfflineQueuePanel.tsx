@@ -9,6 +9,7 @@ import { OfflineDraftForms } from "./OfflineDraftForms";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -137,7 +138,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
         {(loading ? [] : operations).map((operation) => <li key={operation.id} className="rounded border border-slate-200 p-2 text-sm">
           <div className="font-semibold">{kindLabel[operation.kind]}</div>
           <div>{statusLabel[operation.status]}</div>
-          <div className="text-xs text-slate-500">Créée le {new Date(operation.createdAt).toLocaleString("fr-FR")}</div>
+          <div className="text-xs text-slate-500">Créée le {formatDateAtHour(operation.createdAt)}</div>
           {operation.error && <p className="mt-1 text-xs text-amber-800">{userFacingError(operation.error, operation.error)}</p>}
           {(operation.status === "CONFLICT" || operation.status === "REJECTED") && <div className="mt-2 grid gap-1">
             <p className="text-xs">Comparez ce brouillon avec les données serveur avant de ressaisir. Aucun écrasement automatique n'a lieu.</p>

@@ -41,6 +41,7 @@ import {
 import type { ValveAttachmentDraft } from "../../utils/valves";
 import { prepareValveAttachments, VALVE_ATTACHMENT_ACCEPT } from "../../utils/valvesMedia";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -596,7 +597,7 @@ export function ValvesDrawerContent({
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{publication.authorName} · {new Date(publication.createdAt).toLocaleString("fr-FR")}</p>
+                <p className="mt-1 text-xs text-slate-500">{publication.authorName} · {formatDateAtHour(publication.createdAt)}</p>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{publication.body}</p>
                 <div className="mt-3">
                   <AttachmentsList attachments={getPublicationDownloadAttachments(publication)} onView={setSelectedAttachment} />

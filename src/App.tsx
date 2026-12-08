@@ -79,6 +79,7 @@ import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
 import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
+import { formatDateAtHour } from "./utils/roleLabels";
 import type {
   AppData,
   AppNotification,
@@ -1785,5 +1786,5 @@ function formatArchiveDate(value?: string) {
   if (!value) return "Date non renseignée";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("fr-FR");
+  return formatDateAtHour(date);
 }

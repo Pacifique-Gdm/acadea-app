@@ -9,6 +9,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 const ADD_CONFIRMATION = "AJOUTER CETTE ÉCOLE";
 const REMOVE_CONFIRMATION = "RETIRER CETTE ÉCOLE";
@@ -17,7 +18,7 @@ type Props = { schools: School[]; coordinations: Coordination[]; coordinationErr
 function dateLabel(value?: string) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("fr-FR") : "—";
+  return Number.isFinite(date.getTime()) ? formatDateAtHour(date) : "—";
 }
 
 export function CoordinationManagement({ schools, coordinations, coordinationError = "", onSchoolUpdated }: Props) {

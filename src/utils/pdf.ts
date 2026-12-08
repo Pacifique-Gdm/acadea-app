@@ -7,6 +7,7 @@ import { formatDateAtHour } from "./roleLabels";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
 import { ACADEA_A_SVG, ACADEA_SPLASH_LINE_HTML, ACADEA_WORDMARK_SVG } from "../components/ui/acadeaWordmark";
+import { recordedDateTime } from "./recordedTime";
 
 type PdfDoc = InstanceType<typeof jsPDF>;
 
@@ -739,13 +740,6 @@ function expensePdfField(expense: Expense, keys: string[]) {
   return "";
 }
 
-function formatExpensePdfDateTime(expense: Expense) {
-  const value = expense.createdAt || expense.spentAt;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return expense.spentAt;
-  return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-}
-
 export async function generateExpensePdf(expense: Expense, school: School, year?: SchoolYear, cashierName = expense.cashierName) {
   const beneficiary = expensePdfField(expense, ["beneficiary", "beneficiaire", "supplier", "fournisseur", "providerName", "payee"]);
   const paymentMethod = expensePdfField(expense, ["paymentMethod", "modePaiement", "paymentMode", "mode"]);
@@ -760,7 +754,7 @@ export async function generateExpensePdf(expense: Expense, school: School, year?
     sections: [
       `<section class="pdf-section expense-details">
         ${pdfInfoGrid([
-          { label: "Date", value: formatExpensePdfDateTime(expense) },
+          { label: "Date", value: recordedDateTime(expense.createdAt, expense.spentAt) },
           { label: "Libellé / motif", value: expense.description || expenseCategoryLabel(expense.category, expense.categoryDetail) },
           { label: "Catégorie", value: expenseCategoryLabel(expense.category, expense.categoryDetail) },
           { label: "Montant", value: formatRecordedOperation(expense) },
