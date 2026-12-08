@@ -2,7 +2,9 @@
 // - Conseiller pédagogique : crée et modifie SES fiches.
 // - Direction des études (fiches de ses sections) et administrateur : lecture seule.
 import { useState } from "react";
+import { X } from "lucide-react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { emptyVisitInput, saveClassVisit, useAdvisorData, type AdvisorOverview, type ClassVisit, type ClassVisitInput } from "./advisorService";
@@ -41,8 +43,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     } catch (reason) { setSaveError(reason); } finally { setSaving(false); }
   }
 
-  if (editing) return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <button type="button" className="secondary-button w-full justify-center" onClick={() => { setEditing(undefined); setSaveError(null); }}>Retour aux fiches</button>
+  if (editing) return <form className="relative grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux fiches" aria-label="Retour aux fiches" onClick={() => { setEditing(undefined); setSaveError(null); }}><X className="h-4 w-4" /></button>
     <ErrorNotice error={saveError} />
     <label className={fieldClass}>Classe<select className="input" required value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(overview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label className={fieldClass}>Enseignant<select className="input" value={editing.input.teacherId} onChange={(event) => set({ teacherId: event.target.value, subjectId: "" })}><option value="">Non précisé</option>{choices.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>

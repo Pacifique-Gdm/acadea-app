@@ -493,26 +493,29 @@ export function ParentPortal({
               }
               return (
                 <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
-                  <div className="flex min-w-0 flex-col gap-4 md:flex-row">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink">
-                      <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0">
-                          <button
-                            onClick={() => setSelectedParentChildId(student.id)}
-                            className="break-words text-left text-xl font-bold text-ink transition hover:text-mint"
-                            type="button"
-                          >
-                            {student.nom} {student.postnom} {student.prenom}
-                          </button>
-                          <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
-                        </div>
-                        <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`}>{formatPercentFr(progress)} payé</span>
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink sm:h-20 sm:w-20">
+                        <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
                       </div>
-                      <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
-                        <div className={`h-full rounded transition-colors ${progressTone}`} style={{ width: `${progress}%` }} />
+                      <div className="min-w-0 flex-1">
+                        <button
+                          onClick={() => setSelectedParentChildId(student.id)}
+                          className="max-w-full break-words text-left text-sm font-bold leading-tight text-ink transition hover:text-mint min-[360px]:text-base sm:text-xl"
+                          type="button"
+                        >
+                          {student.nom} {student.postnom} {student.prenom}
+                        </button>
+                        <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      {/* Une seule barre : le texte, de la couleur de la barre, est à sa droite, sans fond. */}
+                      <div className="mt-4 flex min-w-0 items-center gap-3">
+                        <div className="h-3 min-w-0 flex-1 overflow-hidden rounded bg-slate-100">
+                          <div className={`h-full rounded transition-colors ${progressTone}`} style={{ width: `${progress}%` }} />
+                        </div>
+                        <span className={`shrink-0 whitespace-nowrap text-sm font-semibold ${childProgressLabelTone(progress)} !bg-transparent`}>{formatPercentFr(progress)} payé</span>
                       </div>
                       <div className="mt-4 grid gap-2 sm:grid-cols-3">
                         <Metric label="Total frais" value={formatSchoolMoney(feeTotals.expected, school)} />

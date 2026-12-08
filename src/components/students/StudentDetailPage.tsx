@@ -1,6 +1,6 @@
 import { useAdSuppression } from "../../services/adSuppression";
 import { useMemo, useState, type ReactNode } from "react";
-import { Download, Plus, Search, UserMinus } from "lucide-react";
+import { Download, Plus, Search, UserMinus, X } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, LoadingSkeleton, Metric } from "../ui";
 import { linkParentToStudent, unlinkParentFromStudent } from "../../services/provisioning";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
@@ -21,6 +21,11 @@ import type { AppData, AppUser, ParentProfile, School, SchoolYear } from "../../
 import { StudentPhoto } from "./StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { closeButtonClass } from "../ui/closeButton";
+
+const BACK_LABEL = "Retour à la liste des élèves";
+/** À l'écran seulement : la base, les imports et les exports gardent M / F. */
+const SEX_LABELS: Record<string, string> = { M: "Masculin", F: "Féminin" };
 
 type StudentDetailYearData = Pick<AppData, "students" | "parents" | "feeTypes" | "payments" | "auditLogs">;
 
@@ -118,8 +123,8 @@ export function StudentDetailPage({
 
   if (!student) {
     return (
-      <section className="grid gap-4">
-        <button onClick={onBack} className="secondary-button w-fit">← Retour à la liste des élèves</button>
+      <section className="relative grid gap-4">
+        <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass}`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>
         <FormPanel title="Élève introuvable">
           <p className="text-sm text-slate-500">Aucun élève ne correspond à ce dossier dans l'année scolaire sélectionnée.</p>
         </FormPanel>
@@ -224,11 +229,13 @@ export function StudentDetailPage({
 
   return (
     <section className="grid min-w-0 gap-4">
-      {!header && <button onClick={onBack} className="secondary-button w-fit">← Retour à la liste des élèves</button>}
       <ActionSnackbar message={parentFeedback} onClose={() => setParentFeedback("")} />
 
+      <div className="relative min-w-0">
+      {/* Croix dans le coin de la carte ; un en-tête fourni (Contrôle de la Coordination) a déjà son propre retour. */}
+      {!header && <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass}`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>}
       {header ?? <article className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:pr-10">
           <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-2xl font-bold text-ink">
             <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
           </div>
@@ -244,14 +251,15 @@ export function StudentDetailPage({
           </div>
         </div>
       </article>}
+      </div>
 
       {beforeDetails}
 
       <section className="grid min-w-0 gap-4">
         <FormPanel title="Informations générales">
-          <Metric label="Sexe" value={student.sexe} />
+          <Metric label="Sexe" value={SEX_LABELS[student.sexe] ?? student.sexe} />
           <Metric label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
-          <Metric label="Adresse" value={student.address} />
+          <Metric label="Adresse" value={student.address?.trim() || "Non renseignée"} />
           {parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
             <div className="min-w-0 rounded border border-slate-100 p-3">
               <p className="text-xs uppercase tracking-wide text-slate-400">Parent</p>
