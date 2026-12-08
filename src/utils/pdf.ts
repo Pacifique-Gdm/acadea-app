@@ -1724,6 +1724,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         .acadea-pdf-viewer__actions a,
         .acadea-pdf-viewer__actions button { flex: 1 1 44%; text-align: center; }
         .acadea-pdf-viewer__body { padding: 8px; }
+        .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 224px); }
         .acadea-pdf-viewer iframe { height: calc(100vh - 154px); }
       }
     </style>
