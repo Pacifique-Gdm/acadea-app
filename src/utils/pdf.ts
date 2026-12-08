@@ -6,7 +6,7 @@ import { expenseCategoryLabel } from "./expenseCategory";
 import { formatDateAtHour } from "./roleLabels";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
-import { ACADEA_A_SVG, ACADEA_SPLASH_LINE_HTML, ACADEA_WORDMARK_SVG } from "../components/ui/acadeaWordmark";
+import { ACADEA_SPLASH_A_SVG } from "../components/ui/acadeaWordmark";
 import { recordedDateTime } from "./recordedTime";
 
 type PdfDoc = InstanceType<typeof jsPDF>;
@@ -1836,13 +1836,11 @@ function showPdfInViewer({
   });
 }
 
-/** L'écran de chargement d'Acadéa (anneaux, logo, slogan animé), fait des mêmes dessins que AcadeaSplash, sans copie,
- * avec la petite ligne « Préparation du document… ». */
+/** L'écran de chargement d'Acadéa (boule, anneaux, « A » du logo), fait du même dessin que AcadeaSplash, sans copie,
+ * avec la petite phrase « Préparation du PDF… ». */
 export function pdfLoadingSplashHtml() {
-  return `<div class="acadea-splash__mark" aria-hidden="true"><span class="acadea-splash__ring acadea-splash__ring--outer"></span><span class="acadea-splash__ring acadea-splash__ring--inner"></span><span class="acadea-splash__core">${ACADEA_A_SVG}</span></div>`
-    + `<div class="acadea-splash__name" aria-hidden="true">${ACADEA_WORDMARK_SVG}</div>`
-    + `<div class="acadea-splash__line" aria-hidden="true">${ACADEA_SPLASH_LINE_HTML}</div>`
-    + `<p class="acadea-pdf-viewer__step">Préparation du document…</p>`;
+  return `<div class="acadea-splash__mark" aria-hidden="true"><span class="acadea-splash__ring acadea-splash__ring--outer"></span><span class="acadea-splash__ring acadea-splash__ring--inner"></span><span class="acadea-splash__core">${ACADEA_SPLASH_A_SVG}</span></div>`
+    + `<p class="acadea-pdf-viewer__step">Préparation du PDF…</p>`;
 }
 
 /** Le PDF n'a pas pu être fabriqué : le chargement s'arrête et laisse place à un message clair. */

@@ -66,6 +66,7 @@ import { attendanceSettingsId } from "./utils/attendance";
 import { canOpenMessageDeepLink, canOpenOperationalDeepLink } from "./utils/pushNotificationRoutes";
 import { feeTargetHasOption, formatFeeTargetValue } from "./utils/feeTargets";
 import { schoolEducationLevelChoices } from "./utils/schoolConfig";
+import { loadingPhrase, publishLoadingPhrase } from "./utils/loadingPhrase";
 import { markAuthStep, measureAuthStep } from "./utils/authPerformance";
 import { getPlatformSchoolStats } from "./utils/platformSchoolStats";
 import { firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError } from "./utils/refreshErrors";
@@ -1089,9 +1090,12 @@ export default function App() {
     setRoute("/dashboard");
   }, []);
 
+  // Écran de chargement : la phrase dit ce qui va s'afficher, aussi pendant l'arrivée du code d'une page (main.tsx).
+  publishLoadingPhrase(loadingPhrase({ route, role: user?.role, tab: activeTab, push: pendingPushMessageId ? "message" : pendingOperationalPush.id ? pendingOperationalPush.kind : "" }));
+
   if (!authReady) {
     // Esthétique, point 2 : même écran de chargement qu'avant le code (index.html), sans saut.
-    return <main><AcadeaSplash label="Préparation de votre espace Acadéa..." /></main>;
+    return <main><AcadeaSplash /></main>;
   }
 
   if (loggingOut) {
@@ -1158,7 +1162,7 @@ export default function App() {
   }
 
   if (dataLoading) {
-    return <main><AcadeaSplash label="Bienvenue, préparation de votre espace sécurisé..." /></main>;
+    return <main><AcadeaSplash /></main>;
   }
 
   if (bootstrapError) {
@@ -1350,6 +1354,7 @@ export default function App() {
         createId={uid}
         maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
         childrenUnconfirmed={isRefreshing || Boolean(refreshError)}
+        paymentsLoading={isRefreshing}
       />
     );
   }
