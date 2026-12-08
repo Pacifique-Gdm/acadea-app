@@ -1,5 +1,5 @@
 import type { AllocationRow, AllocationFinancialField, AllocationSubLine } from "./feeAllocationView";
-import { CHILD_LINES_LEGEND, MODEL_PENDING_LINE, SUB_LINES_LEGEND, allocationTreeView, treeCurrencyLabel, treePercent, allocationTotals, allocationFinancialTotals, buildAllocationTables, noAllocationConfigured, unavailableAllocation, unbreakableMoney } from "./feeAllocationView";
+import { CHILD_LINES_LEGEND, MODEL_PENDING_LINE, SUB_LINES_LEGEND, allocationTreeView, joinLabel, treeCurrencyLabel, treePercent, allocationTotals, allocationFinancialTotals, buildAllocationTables, noAllocationConfigured, unavailableAllocation, unbreakableMoney } from "./feeAllocationView";
 import { escapePdfHtml, pdfSection, pdfTable } from "./pdf";
 
 /** Version 1.20.1 : PDF réduit au titre, à l'école, à l'année, à la date (en-tête), aux tableaux et à leurs totaux.
@@ -41,7 +41,7 @@ export function feeAllocationPdfSections(rows: AllocationRow[], filterLabel: str
   // F2 (28/11/2026) : montants insécables, jamais coupés sur deux lignes.
   // 1.43.0 : un montant négatif s'écrit « −$16,67 » / « −16 670,00 FC » partout dans le PDF (lignes de rubrique et totaux aussi).
   const money = (minor: number, currency: "CDF" | "USD") => minor < 0 ? `−${unbreakableMoney(-minor, currency)}` : unbreakableMoney(minor, currency);
-  const name = (row: AllocationRow) => `${row.rubricName}${row.percentLabel && !tree ? ` (${row.percentLabel})` : ""}${row.modelName ? ` (modèle : ${row.modelName})` : ""}${multipleSchools ? ` · ${row.schoolName}` : ""}${row.percentDetail ? ` — ${row.percentDetail}` : ""}${row.financial ? "" : ` · ${row.feeName} · ${row.classLabel}`}${row.stale ? " · tarif à revérifier" : ""}`;
+  const name = (row: AllocationRow) => `${row.rubricName}${row.percentLabel && !tree ? ` (${row.percentLabel})` : ""}${row.modelName ? ` (modèle : ${row.modelName})` : ""}${multipleSchools ? ` · ${row.schoolName}` : ""}${row.percentDetail ? ` — ${row.percentDetail}` : ""}${row.financial ? "" : ` · ${joinLabel(" · ", row.feeName, row.classLabel)}`}${row.stale ? " · tarif à revérifier" : ""}`;
   const globalFields = ["openingMinor", "cumulativeReceivedMinor", "cumulativeSpentMinor", "availableMinor"] as const;
   const globalLabels = ["Ouverture", "Encaissé (cumul)", "Dépensé (cumul)", "Disponible"];
   // Lot « Arbre complet » : après l'activation, avec des lignes « ↳ », le PDF montre le même arbre que l'écran. Le pourcentage

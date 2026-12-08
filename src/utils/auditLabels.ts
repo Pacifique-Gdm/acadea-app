@@ -1,6 +1,6 @@
 import type { AppUser, AuditLog } from "../types";
 import { FEE_ALLOCATION_AUDIT_LABELS, SERVER_AUDIT_LABELS } from "../../api/_lib/auditLabels.js";
-import { roleLabel } from "./roleLabels";
+import { ROLE_LABELS, roleLabel } from "./roleLabels";
 
 // Historiques lisibles (demande de Pacifique du 7/12/2026) : jamais de code ni de numéro technique à l'écran.
 // Affichage seulement : aucune ligne enregistrée n'est changée, et aucun filtre ne décide sur ces textes.
@@ -93,6 +93,15 @@ export function auditActorName(log: Partial<Pick<AuditLog, "actorId" | "actorNam
   const name = trimmed(log.actorName), actorId = trimmed(log.actorId);
   if (name && !isAccountNumber(name, actorId)) return name;
   return trimmed(people.find((person) => person.id === actorId)?.name) || roleLabel(log.actorRole, fallback);
+}
+
+/** Personnes nommées dans des lignes déjà lues : sert à nommer leurs autres lignes enregistrées sans nom, sans aucune nouvelle lecture. */
+export function namedAuditActors(logs: readonly Partial<Pick<AuditLog, "actorId" | "actorName">>[]) {
+  const generic = Object.values(ROLE_LABELS);
+  return logs.flatMap((log) => {
+    const id = trimmed(log.actorId), name = trimmed(log.actorName);
+    return id && name && !isAccountNumber(name, id) && !generic.includes(name) ? [{ id, name }] : [];
+  });
 }
 
 /** « 2026-12-07 » ou « 2026-12-07T10:00… » devient « 07/12/2026 » ; tout autre texte reste tel quel. */

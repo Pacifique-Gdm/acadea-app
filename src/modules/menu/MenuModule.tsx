@@ -12,6 +12,7 @@ import { deleteFeeType } from "../../services/feeTypesRepository";
 import { addFeeKind as persistFeeKind, FeeTypeSaveError, saveFeeTypes, type FeeKindAddRequest, type FeeTypeSaveRequest } from "../../services/feeTypeMutations";
 import { deleteParentAccount, provisionSchoolUser } from "../../services/provisioning";
 import { STUDY_FUNCTION_LABELS, type StudyFunction } from "../../utils/studyFunction";
+import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
 import { subscribeToStudentMedicalRecords } from "../../services/studentMedicalRecords";
@@ -1076,7 +1077,7 @@ export function MenuModule({
                   <p className="text-xs text-slate-500">{year.startsAt} au {year.endsAt}</p>
                 </button>
                 <div>
-                  <p className="text-xs font-medium capitalize text-slate-500">{year.status}</p>
+                  <p className="text-xs font-medium text-slate-500">{schoolYearStatusLabel(year.status)}</p>
                 </div>
                 {canManageYears && (
                   <div className="flex flex-wrap gap-2">

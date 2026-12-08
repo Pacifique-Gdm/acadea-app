@@ -3,6 +3,7 @@ import type { Expense, Payment, School, SchoolYear, Student } from "../types";
 import { formatRecordedOperation } from "./operationCurrency";
 import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
 import { expenseCategoryLabel } from "./expenseCategory";
+import { formatDateAtHour } from "./roleLabels";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
 import { ACADEA_A_SVG, ACADEA_SPLASH_LINE_HTML, ACADEA_WORDMARK_SVG } from "../components/ui/acadeaWordmark";
@@ -211,7 +212,7 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
       ? renderPdfCanvasSinglePage(doc, element, layout)
       : renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
     await (exactTextBaseline ? withExactPdfTextBaseline(render) : render());
-    if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"), showGeneratedAt);
+    if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? formatDateAtHour(generatedAt), showGeneratedAt);
     const blob = doc.output("blob") as Blob;
     const blobReadyAt = performance.now();
     const url = URL.createObjectURL(blob);
@@ -664,7 +665,7 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
   const cashier = (cashierName ?? "").trim();
   return [
     pdfInfoGrid([
-      { label: "Reçu", value: payment.receiptNumber ?? payment.id.toUpperCase() },
+      { label: "Reçu", value: payment.receiptNumber || "—" },
       { label: "Date", value: formatPdfDate(payment.paidAt) },
       { label: "Élève", value: `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { label: "Matricule", value: student.matricule },
@@ -818,7 +819,7 @@ export function buildTwoCopyPdfHtml({ copyLabels, renderHeight, ...options }: Pd
   const renderCopy = (label: string) => `
     <article class="pdf-copy">
       <div class="pdf-copy-content">${buildPdfContentHtml(options, label)}</div>
-      <footer class="pdf-copy-footer">Généré par Acadéa | ${escapePdfHtml(options.generatedAt.toLocaleString("fr-FR"))}</footer>
+      <footer class="pdf-copy-footer">Généré par Acadéa | ${escapePdfHtml(formatDateAtHour(options.generatedAt))}</footer>
     </article>
   `;
 
@@ -888,7 +889,7 @@ function buildPdfContentHtml({
       <p>Acadéa</p>
       <h2>${escapePdfHtml(title)}</h2>
       ${subtitle ? `<span>${escapePdfHtml(subtitle)}</span>` : ""}
-      ${showGeneratedAt !== false ? `<small>Date de génération : ${escapePdfHtml(generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"))}</small>` : ""}
+      ${showGeneratedAt !== false ? `<small>Date de génération : ${escapePdfHtml(generatedAtLabel ?? formatDateAtHour(generatedAt))}</small>` : ""}
       ${studentCount !== undefined ? `<small>Nombre d'élèves : ${escapePdfHtml(studentCount)}</small>` : ""}
     </div>` : ""}
     ${sections.join("")}
@@ -1690,6 +1691,10 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         color: var(--splash-ink);
         opacity: 0.75;
         font-size: 14px;
+      }
+      @media (min-width: 1024px) {
+        .acadea-pdf-viewer__error { max-width: 640px; font-size: 24px; }
+        .acadea-pdf-viewer__error + p { max-width: 640px; font-size: 18px; }
       }
       @media (prefers-reduced-motion: reduce) {
         .acadea-pdf-viewer__step { animation: none; }

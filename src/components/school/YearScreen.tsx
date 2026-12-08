@@ -4,6 +4,7 @@ import { LogOut, Plus } from "lucide-react";
 import { EnvironmentBanner } from "../layout/EnvironmentBanner";
 import type { AppUser, SchoolYear } from "../../types";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 
 export function YearScreen({
   user,
@@ -50,7 +51,7 @@ export function YearScreen({
                 {year.id === activeYearId && <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Active</span>}
               </div>
               <p className="mt-2 text-sm text-slate-500">{year.startsAt} au {year.endsAt}</p>
-              <p className="mt-4 text-sm font-medium capitalize text-slate-700">{year.status}</p>
+              <p className="mt-4 text-sm font-medium text-slate-700">{schoolYearStatusLabel(year.status)}</p>
             </button>
           ))}
         </div>

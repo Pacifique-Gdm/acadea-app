@@ -7,7 +7,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { SOCIAL_PUBLISH_PHRASE, TypedConfirmation } from "./FeeAllocationSocialPart";
 import { pendingPublications } from "./feeAllocationPublishPlan";
-import { allocationClassLabel } from "../../utils/feeAllocationView";
+import { allocationClassLabel, joinLabel } from "../../utils/feeAllocationView";
 import { openingPlan, reasonReady } from "./feeAllocationOpeningPlan";
 import { proofPhotoProblem, uploadProofPhoto } from "../../services/feeAllocationProofPhoto";
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
@@ -203,7 +203,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   const plan = pendingPublications(workspace.configs, view?.versions ?? [], view?.status ?? 'EN_PREPARATION');
   const planSocial = plan.items.some(item => item.hasSocialPart);
   const planCount = plan.items.length;
-  const feeName = (feeTypeId: string) => { const fee = workspace.fees.find(f => f.id === feeTypeId); return fee ? `${fee.name} · ${allocationClassLabel(fee.classOptionKey || fee.className)}` : 'Frais'; };
+  const feeName = (feeTypeId: string) => { const fee = workspace.fees.find(f => f.id === feeTypeId); return fee ? joinLabel(' · ', fee.name, allocationClassLabel(fee.classOptionKey || fee.className)) : 'Frais'; };
   const planBlock = planCount > 0 && <div className="grid gap-2 rounded border p-3 text-justify text-sm" data-publish-plan>
     <p>{planCount > 1 ? `${planCount} classes à publier` : '1 classe à publier'} : {plan.items.map(item => feeName(item.feeTypeId)).join(', ')}.</p>
     {planSocial && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3" data-social-with-part-one>

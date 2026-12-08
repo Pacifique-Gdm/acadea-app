@@ -42,10 +42,10 @@ describe("petit lot d'affichage", () => {
     expect(read("src/modules/menu/SocialSupportDrawer.tsx")).toContain("max-[379px]:[&>select]:col-span-3");
   });
 
-  it("PDF de l'Accueil : date de génération sans les secondes, pour l'école et la Coordination seulement", () => {
+  it("Tous les PDF : date de génération sans les secondes, en haut et en bas de page", () => {
     expect(dashboardPdfGeneratedAt(new Date(2026, 11, 7, 14, 23, 8))).toBe("07/12/2026 14:23");
     for (const file of ["src/utils/dashboardPdf.ts", "src/modules/coordination/coordinationDashboardPdf.ts"]) expect(read(file)).toContain("generatedAtLabel: dashboardPdfGeneratedAt(new Date()),");
-    // Les autres PDF gardent la date habituelle, en haut et en bas de page.
-    expect(read("src/utils/pdf.ts").match(/generatedAtLabel \?\? generatedAt\.toLocaleString\("fr-FR"\)/g)).toHaveLength(2);
+    // Les autres PDF aussi : date sans les secondes, en haut et en bas de page.
+    expect(read("src/utils/pdf.ts").match(/generatedAtLabel \?\? formatDateAtHour\(generatedAt\)/g)).toHaveLength(2);
   });
 });

@@ -12,6 +12,7 @@ import { generateReceiptPdf } from "../../utils/pdf";
 import { MISSING_FINANCIAL_OPERATION_SCHOOL_ERROR, resolveFinancialOperationSchool } from "../../utils/financialOperationSchool";
 import { getStudentDetachedPaid, getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { formatStudentClassName } from "../../utils/studentClasses";
+import { displayStudentBirthDate } from "../../utils/studentBirthDate";
 import { formatCurrencyMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import { isArchivedStudent } from "../../utils/studentUtils";
@@ -249,7 +250,7 @@ export function StudentDetailPage({
       <section className="grid min-w-0 gap-4">
         <FormPanel title="Informations générales">
           <Metric label="Sexe" value={student.sexe} />
-          <Metric label="Date de naissance" value={student.birthDate} />
+          <Metric label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
           <Metric label="Adresse" value={student.address} />
           {parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
             <div className="min-w-0 rounded border border-slate-100 p-3">
