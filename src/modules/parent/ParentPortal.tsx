@@ -3,14 +3,14 @@ import { useEffect, useMemo, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
-import { ArrowLeft, BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library } from "lucide-react";
-import { AdminDrawer, BlockSkeleton, FormPanel, Metric } from "../../components/ui";
+import { ArrowLeft, BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LoaderCircle, LogOut, MessageSquare, UserRound, Library } from "lucide-react";
+import { AdminDrawer, FormPanel, Metric } from "../../components/ui";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { db } from "../../firebase";
 import { markConversationUnreadCountRead } from "../../services/conversations";
 import { canUseFirestoreData } from "../../services/firestoreData";
 import { useAdSuppression } from "../../services/adSuppression";
-import { loadStudentArrears, type HistoricalDebt } from "../../services/financialTransactions";
+import { useChildArrears } from "./useChildArrears";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
 import { fetchParentMessageQuota, sendParentMessageWithQuota } from "../../services/parentMessaging";
 import type { ParentMessageQuota } from "../../services/parentMessaging";
@@ -24,6 +24,7 @@ import { generateReceiptPdf } from "../../utils/pdf";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { formatCurrencyMoney, formatSchoolMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { mergeMessagesById, mergeNotificationsById } from "../../utils/realtimeMerges";
+import { formatFrenchDay } from "../../utils/frenchDay";
 import { getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { AppData, AppNotification, AppUser, AuditLog, FeeType, Message, ParentProfile, Payment, School, SchoolYear, Student, ValvePublication } from "../../types";
@@ -122,10 +123,6 @@ export function ParentPortal({
   const [selectedParentChildId, setSelectedParentChildId] = useState<string | null>(null);
   // Historique des paiements d'un enfant : jamais de publicité.
   useAdSuppression(Boolean(selectedParentChildId));
-  const [childArrears, setChildArrears] = useState<HistoricalDebt[]>([]);
-  const [childArrearsLoading, setChildArrearsLoading] = useState(false);
-  const [childArrearsError, setChildArrearsError] = useState("");
-  const childArrearsErrorRetry = useLoadRetry(Boolean(childArrearsError), () => setChildArrearsError(""));
   const [parentMessageQuota, setParentMessageQuota] = useState<ParentMessageQuota | null>(null);
   const [isParentMessageQuotaLoading, setIsParentMessageQuotaLoading] = useState(false);
   const [isSendingParentMessage, setIsSendingParentMessage] = useState(false);
@@ -141,25 +138,7 @@ export function ParentPortal({
   const parentMessageQuotaReached = parentMessageQuota ? parentMessageQuota.messageCount >= parentMessageQuota.limit : false;
   const parentIndexes = useMemo(() => buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments), [yearData.students, yearData.feeTypes, yearData.payments]);
   const selectedParentChild = yearData.students.find((student) => student.id === selectedParentChildId);
-  const selectedParentChildArrearsId = selectedParentChild?.id;
-  useEffect(() => {
-    if (!selectedParentChildArrearsId || year.status !== "active") {
-      setChildArrears([]);
-      setChildArrearsError("");
-      setChildArrearsLoading(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setChildArrears([]);
-    setChildArrearsError("");
-    setChildArrearsLoading(true);
-    void loadStudentArrears({ schoolYearId: year.id, studentId: selectedParentChildArrearsId }).then((result) => {
-      if (!cancelled) setChildArrears([...result.debts, ...result.settled]);
-    }).catch((error) => {
-      if (!cancelled) setChildArrearsError(userFacingError(error, "Chargement des arriérés impossible."));
-    }).finally(() => { if (!cancelled) setChildArrearsLoading(false); });
-    return () => { cancelled = true; };
-  }, [selectedParentChildArrearsId, year.id, year.status, childArrearsErrorRetry.token]);
+  const childArrears = useChildArrears({ userId: user.id, schoolYearId: year.id, studentId: year.status === "active" ? selectedParentChild?.id : undefined, notifications: data.notifications });
   const selectedMessageRecipients = scopedMessageRecipients.filter((recipient) => resolvedMessageRecipientIds.includes(recipient.uid));
 
   useEffect(() => {
@@ -449,19 +428,19 @@ export function ParentPortal({
                       <button onClick={() => setSelectedParentChildId(null)} className="secondary-button h-10 w-10 shrink-0 px-0" type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><ArrowLeft className="h-4 w-4" /></button>
                       <div className="min-w-0"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
                     </div>
-                    <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
+                    {childArrears.loading && <p role="status" className="mb-3 flex items-center gap-2 text-xs text-slate-500"><LoaderCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin" /> Recherche d'arriérés…</p>}
+                    {/* Aucun arriéré : pas de cadre du tout. */}
+                    {(childArrears.debts.length > 0 || childArrears.error || year.status !== "active") && <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
                       <h3 className="font-semibold text-ink">Arriérés des années antérieures</h3>
-                      {childArrearsLoading && <BlockSkeleton className="mt-2 h-12 bg-white" label="Arriérés des années antérieures" />}
-                      <ErrorNotice error={childArrearsError} onRetry={childArrearsErrorRetry.retry} />
-                      {!childArrearsLoading && !childArrearsError && year.status === "active" && childArrears.length === 0 && <p className="mt-2 text-sm">Aucun arriéré.</p>}
+                      <ErrorNotice error={childArrears.error} onRetry={childArrears.retry} />
                       {year.status !== "active" && <p className="mt-2 text-sm">Consultation disponible depuis l'année scolaire active.</p>}
-                      {!childArrearsLoading && <div className="mt-2 grid gap-2">
-                        {childArrears.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded bg-white p-3 text-sm">
+                      {childArrears.debts.length > 0 && <div className="mt-2 grid gap-2">
+                        {childArrears.debts.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded bg-white p-3 text-sm">
                           <p className="break-words font-semibold">{debt.yearName} · {debt.feeName}</p>
                           <p className="break-words">Attendu : {formatCurrencyMoney(debt.expected, debt.currency)} · Payé : {formatCurrencyMoney(debt.paid, debt.currency)} · Restant : {formatCurrencyMoney(debt.remaining, debt.currency)}</p>
                         </div>)}
                       </div>}
-                    </div>
+                    </div>}
                     <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 scrollbar-thin">
                       {payments.length === 0 && <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>}
                       {payments.map((payment) => {
@@ -471,7 +450,7 @@ export function ParentPortal({
                             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                               <div className="min-w-0">
                                 <span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))}</span>
-                                <span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {payment.paidAt}</span>
+                                <span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span>
                               </div>
                               <button
                                 aria-busy={receiptAction.isPending(payment.id)}
