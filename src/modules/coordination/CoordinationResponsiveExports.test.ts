@@ -66,7 +66,7 @@ describe("responsive et exports Coordination", () => {
     expect(drawer).toContain("shrink-0 border-t");
     expect(menu).toContain("toolbar={drawerToolbar()}");
     expect(menu).toContain("footer={drawerFooter()}");
-    expect(control).toContain('toolbar={<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"');
+    expect(control).toMatch(/data-control-history-filters[\s\S]*?<select aria-label="Type d'historique"[\s\S]*?Paiements<\/option>[\s\S]*?Dépenses<\/option>[\s\S]*?Autres entrées<\/option>[\s\S]*?Salaire\/Prime<\/option>/);
     expect(subCoordinations).toContain("sticky top-0 z-10");
   });
 

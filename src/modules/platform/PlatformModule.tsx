@@ -1599,8 +1599,9 @@ export function PlatformModule({
                 ))}
               </select>
             </label>
-            <div className="grid gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm">
-              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* Ordinateur : les 4 onglets, un trait, puis les 4 boutons sur une seule ligne (data-drawer-line, styles.css). */}
+            <div className="grid gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm" data-drawer-line>
+              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" data-line="tabs">
                 {(["overview", "info", "admins", "history"] as SchoolDetailTab[]).map((tab) => (
                   <button
                     key={tab}
@@ -1614,7 +1615,7 @@ export function PlatformModule({
                   </button>
                 ))}
               </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4">
+              <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
                 <button onClick={() => openSchoolEditDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">Modifier</button>
                 <button onClick={() => requestSchoolStatusChange(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
                   {drawerSchool.status === "active" ? "Suspendre" : "Réactiver"}

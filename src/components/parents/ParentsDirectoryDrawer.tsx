@@ -150,8 +150,10 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="shrink-0 space-y-3 border-b border-slate-100 bg-white pb-3">
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
+        {/* Ordinateur : toutes les commandes sur une seule ligne (data-drawer-line, styles.css). Téléphone : inchangé. */}
+        <div className="space-y-3" data-drawer-line="tight">
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="search">
             Recherche
             <span className="relative block min-w-0">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -167,14 +169,14 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
             </span>
           </label>
           {(onCreateParent || onDeleteParent) && (
-            <div className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end">
+            <div className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end" data-drawer-line-group>
               {onCreateParent && (
-                <button onClick={onCreateParent} type="button" className="primary-button w-full justify-center whitespace-nowrap sm:w-auto">
+                <button onClick={onCreateParent} data-line="button" type="button" className="primary-button w-full justify-center whitespace-nowrap sm:w-auto">
                   <Plus className="h-4 w-4" /> Créer un parent
                 </button>
               )}
               {onDeleteParent && (
-                <button onClick={onDeleteParent} type="button" className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 sm:w-auto">
+                <button onClick={onDeleteParent} data-line="button" type="button" className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 sm:w-auto">
                   <Trash2 className="h-4 w-4" /> Supprimer un parent
                 </button>
               )}
@@ -182,8 +184,8 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
           )}
         </div>
 
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list">
             Classe
             <select
               value={classFilter}
@@ -203,12 +205,14 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
           </label>
           <button
             onClick={printDirectory}
+            data-line="button"
             disabled={printing || filteredEntries.length === 0}
             type="button"
             className="primary-button w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             <Download className="h-4 w-4" /> {printing ? "Préparation..." : "Imprimer"}
           </button>
+        </div>
         </div>
 
         <ErrorNotice error={printError} onRetry={() => void printDirectory()} />

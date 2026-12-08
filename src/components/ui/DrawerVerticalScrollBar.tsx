@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
  * de la « Répartition des frais ». Elle est dessinée par l'application : sur téléphone, la barre du navigateur
  * disparaît, celle-ci reste. À placer en PREMIER enfant du drawer : elle suit la zone qui défile.
  * La barre du navigateur de ce drawer est alors cachée (styles.css), pour ne jamais en montrer deux.
+ * Largeur 4 px, dans la marge droite du drawer (pr-1) : elle ne touche jamais un bouton ni un tableau.
  */
 export function DrawerVerticalScrollBar() {
   const anchor = useRef<HTMLDivElement>(null);
@@ -44,7 +45,7 @@ export function DrawerVerticalScrollBar() {
     {overflow && <div role="scrollbar" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 * size.top / maxScroll)}
       aria-label="Faire défiler la liste" tabIndex={0}
       onKeyDown={(event) => { if (!scroller.current) return; if (event.key === "ArrowDown") scroller.current.scrollTop += 80; if (event.key === "ArrowUp") scroller.current.scrollTop -= 80; }}
-      onPointerDown={drag} className="pointer-events-auto absolute -right-1 top-0 w-1.5 cursor-pointer touch-none rounded-full bg-slate-200" style={{ height: size.visible }}>
+      onPointerDown={drag} className="pointer-events-auto absolute -right-1 top-0 w-1 cursor-pointer touch-none rounded-full bg-slate-200" style={{ height: size.visible }}>
       <div className="absolute inset-x-0 rounded-full bg-slate-500 hover:bg-slate-600" style={{ height: thumb, top: thumbTop }} />
     </div>}
   </div>;

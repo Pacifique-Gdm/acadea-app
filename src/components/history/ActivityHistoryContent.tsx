@@ -108,8 +108,10 @@ export function ActivityHistoryContent({
       {!loading && !error && <>
       <ErrorNotice error={pedagogicalErrorLoad} onRetry={pedagogicalErrorLoadRetry.retry} /><ErrorNotice error={pedagogicalError} />
       {pedagogicalLoading && <LoadingSkeleton label="Chargement des activités pédagogiques…" shape="rows" count={2} />}
-      <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_160px]">
-        <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
+      {/* Administrateur, sur ordinateur : les 5 filtres sur une seule ligne (data-drawer-line, styles.css). */}
+      <div className="grid min-w-0 gap-4" data-drawer-line={role === "admin" ? "tight" : undefined}>
+      <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_160px]" data-drawer-line-group>
+        <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2" data-line="search">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />
           <input
             value={query}
@@ -118,7 +120,7 @@ export function ActivityHistoryContent({
             placeholder="Rechercher dans l'historique"
           />
         </label>
-        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)} className="input min-w-0 max-w-full">
+        <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as typeof typeFilter)} className="input min-w-0 max-w-full" data-line="list-wide">
           <option value="all">Tout</option>
           <option value="activity">Activités</option>
           <option value="message">Messages</option>
@@ -129,23 +131,24 @@ export function ActivityHistoryContent({
           {role === "admin" && <option value="student">Élèves (ajouts et modifications)</option>}
         </select>
       </div>
-      {role === "admin" && <div className="grid min-w-0 gap-2 sm:grid-cols-3">
-        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+      {role === "admin" && <div className="grid min-w-0 gap-2 sm:grid-cols-3" data-drawer-line-group>
+        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" data-line="list-user">
           Utilisateur
           <select aria-label="Filtrer par utilisateur" value={actorFilter} onChange={(event) => setActorFilter(event.target.value)} className="input min-w-0 max-w-full">
             <option value="">Tous les utilisateurs</option>
             {actors.map((actor) => <option key={actor} value={actor}>{actor}</option>)}
           </select>
         </label>
-        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" data-line="date">
           Du
           <input type="date" aria-label="Début de la période" value={fromDate} onChange={(event) => setFromDate(event.target.value)} className="input min-w-0 max-w-full" />
         </label>
-        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600">
+        <label className="grid min-w-0 gap-1 text-xs font-semibold text-slate-600" data-line="date">
           Au
           <input type="date" aria-label="Fin de la période" value={toDate} onChange={(event) => setToDate(event.target.value)} className="input min-w-0 max-w-full" />
         </label>
       </div>}
+      </div>
 
       <div className="min-w-0 max-w-full space-y-2">
         {filteredItems.length === 0 && (
