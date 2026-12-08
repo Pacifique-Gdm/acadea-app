@@ -65,6 +65,21 @@ export function hasNewStaffPayment(seenPaymentIds: readonly string[], signal: st
   return Boolean(signal) && signal.split("|").some((id) => !seenPaymentIds.includes(id));
 }
 
+/** Années scolaires déjà chargées par l'application : elles donnent le nom de l'année des enfants, sans lecture ni réponse du serveur en plus. */
+type NamedYear = { id: string; name: string };
+let staffSchoolYears: readonly NamedYear[] = [];
+const staffSchoolYearsListeners = new Set<() => void>();
+export function publishStaffSchoolYears(years: readonly NamedYear[]) {
+  if (years === staffSchoolYears) return;
+  staffSchoolYears = years;
+  staffSchoolYearsListeners.forEach((listener) => listener());
+}
+export const readStaffSchoolYears = () => staffSchoolYears;
+export function subscribeStaffSchoolYears(listener: () => void) {
+  staffSchoolYearsListeners.add(listener);
+  return () => { staffSchoolYearsListeners.delete(listener); };
+}
+
 /** Ce que l'enfant paie selon la décision de l'administrateur : rien, la moitié, ou une réduction. */
 export function staffChildSupportLabel(decision: Pick<StaffChildDecision, "nature" | "lines">): string {
   if (decision.nature === "full") return "Prise en charge : rien à payer";
