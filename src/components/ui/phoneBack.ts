@@ -129,7 +129,14 @@ export function createPhoneBack(win: PhoneBackWindow) {
     leaveSteps(): Promise<void> {
       if (!step) return Promise.resolve();
       return new Promise((resolve) => {
-        const done = () => { leaving = null; resolve(); };
+        const done = () => {
+          if (leaving !== done) return;
+          leaving = null;
+          // La page rechargée repart de zéro : sans cela, elle remonterait vers les étapes de l'ancien compte.
+          step = undefined;
+          win.history.replaceState(null, "");
+          resolve();
+        };
         leaving = done;
         win.setTimeout(done, 500);
         goBase();

@@ -150,6 +150,10 @@ describe("retour du téléphone : même chose que la croix", () => {
     const left = app.back.leaveSteps(); app.settle();
     await left;
     expect(app.index).toBe(0);
+    app.reload();
+    expect(app.index).toBe(0);
+    app.back.gesture();
+    expect(app.length).toBe(TOP_STEP + 1);
     expect(log).toEqual([]);
     expect(app.back.getNotice().quitting).toBe(false);
   });
