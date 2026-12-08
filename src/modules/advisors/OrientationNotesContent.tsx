@@ -3,7 +3,9 @@
 // - Direction des études (élèves de ses sections) et administrateur : lecture seule.
 // Jamais visibles par les enseignants ni par les parents (le serveur refuse).
 import { useMemo, useState } from "react";
+import { X } from "lucide-react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { filterAdvisorStudents, saveOrientationNote, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote, type OrientationNoteInput } from "./advisorService";
@@ -55,8 +57,9 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
     } catch (reason) { setSaveError(reason); } finally { setSaving(false); }
   }
 
-  if (editing) return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <button type="button" className="secondary-button w-full justify-center" onClick={() => { setEditing(undefined); setSaveError(null); }}>Retour aux notes</button>
+  if (editing) return <form className="relative grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={() => { setEditing(undefined); setSaveError(null); }}><X className="h-4 w-4" /></button>
     <p className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">Note confidentielle · visible par vous, la direction des études et l'administrateur ; jamais par les enseignants ni les parents.</p>
     <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">
