@@ -183,6 +183,10 @@ describe("retour du téléphone : branchements", () => {
     for (const file of files) expect(read(`src/${file}.tsx`), file).toMatch(/usePhoneBack\(/);
   });
 
+  it("la zone du message n'existe que pendant le message", () => {
+    expect(read("src/components/layout/PhoneBackHost.tsx")).toContain('{quitting && <div role="status"');
+  });
+
   it("App.tsx n'ajoute plus d'étape d'historique elle-même", () => {
     expect(read("src/App.tsx")).not.toMatch(/history\.(pushState|replaceState)/);
   });

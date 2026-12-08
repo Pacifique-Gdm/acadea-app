@@ -37,8 +37,8 @@ export function PhoneBackHost() {
         </div>
       </div>
     )}
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-[1000] flex justify-center px-4">
-      {quitting && <p className="rounded-full px-4 py-3 text-center text-sm font-semibold shadow-lg" style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "1px solid #64748b" }}>Appuyez encore une fois pour quitter Acadéa</p>}
-    </div>
+    {quitting && <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-[1000] flex justify-center px-4">
+      <p className="rounded-full px-4 py-3 text-center text-sm font-semibold shadow-lg" style={{ backgroundColor: "#0f172a", color: "#ffffff", border: "1px solid #64748b" }}>Appuyez encore une fois pour quitter Acadéa</p>
+    </div>}
   </>;
 }
