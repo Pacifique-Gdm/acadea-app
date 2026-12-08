@@ -25,7 +25,7 @@ function loadTeacherNames(user: AppUser, schoolId: string, schoolYearId: string)
   const loading = getDocs(query(collection(db, "teachers"), where("schoolId", "==", schoolId), where("schoolYearId", "==", schoolYearId)))
     .then((snapshot) => {
       // Sans réseau, la base répond une liste vide gardée sur l'appareil : ne pas la retenir.
-      if (snapshot.metadata.fromCache && snapshot.empty) throw new Error("Liste des enseignants indisponible.");
+      if (snapshot.metadata?.fromCache && snapshot.docs.length === 0) throw new Error("Liste des enseignants indisponible.");
       return snapshot.docs.map((item) => String(item.data().fullName ?? ""));
     });
   teacherNames.set(key, loading);
