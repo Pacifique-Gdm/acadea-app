@@ -80,11 +80,13 @@ export function subscribeStaffSchoolYears(listener: () => void) {
   return () => { staffSchoolYearsListeners.delete(listener); };
 }
 
-/** Ce que l'enfant paie selon la décision de l'administrateur : rien, la moitié, ou une réduction. */
-export function staffChildSupportLabel(decision: Pick<StaffChildDecision, "nature" | "lines">): string {
-  if (decision.nature === "full") return "Prise en charge : rien à payer";
+/** Ce que l'enfant paie selon la décision de l'administrateur : rien, la moitié, ou une réduction.
+ * « Rien à payer » seulement si aucun autre frais de l'enfant n'est à payer : la décision peut viser un seul frais. */
+export function staffChildSupportLabel(decision: Pick<StaffChildDecision, "nature" | "lines">, otherFeesDue = false): string {
+  const nothingDue = otherFeesDue ? "Prise en charge : réduction accordée" : "Prise en charge : rien à payer";
+  if (decision.nature === "full") return nothingDue;
   const values = Object.values(decision.lines ?? {}).map((line) => line.value);
   if (decision.nature === "percent" && values.length > 0 && values.every((value) => value === 50)) return "Prise en charge : la moitié";
-  if (decision.nature === "percent" && values.length > 0 && values.every((value) => value === 100)) return "Prise en charge : rien à payer";
+  if (decision.nature === "percent" && values.length > 0 && values.every((value) => value === 100)) return nothingDue;
   return "Prise en charge : réduction accordée";
 }

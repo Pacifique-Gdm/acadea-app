@@ -80,7 +80,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
             <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)}{yearName && ` | ${yearName}`}</p>
           </div>
         </div>
-        <p className="mt-3 inline-block rounded bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">{staffChildSupportLabel(decision)}</p>
+        <p className="mt-3 inline-block rounded bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">{staffChildSupportLabel(decision, totals.expected > 0)}</p>
         {summaries.length === 0 && <p className="mt-4 text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
         {summaries.length > 0 && <>
           <div className={`relative mt-4 overflow-hidden rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`} data-child-progress={progress}>

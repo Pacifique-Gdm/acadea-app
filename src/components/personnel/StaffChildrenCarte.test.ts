@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { publishStaffSchoolYears, readStaffSchoolYears, subscribeStaffSchoolYears } from "../../services/staffChildren";
+import { publishStaffSchoolYears, readStaffSchoolYears, staffChildSupportLabel, subscribeStaffSchoolYears } from "../../services/staffChildren";
 
 // Demande de Pacifique (8/12/2026) : « Mes enfants » du personnel a la même carte que le module Parent.
 const read = (path: string) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
@@ -54,8 +54,16 @@ describe("« Mes enfants » du personnel : même carte que le Parent", () => {
     stop();
   });
 
-  it("les calculs et l'étiquette de prise en charge ne changent pas", () => {
+  it("« rien à payer » seulement si aucun frais de l'enfant n'est à payer", () => {
+    for (const decision of [{ nature: "full", lines: { a: { value: 100 } } }, { nature: "percent", lines: { a: { value: 100 } } }]) {
+      expect(staffChildSupportLabel(decision, false)).toBe("Prise en charge : rien à payer");
+      expect(staffChildSupportLabel(decision, true)).toBe("Prise en charge : réduction accordée");
+    }
+    expect(staffChildSupportLabel({ nature: "percent", lines: { a: { value: 50 } } }, true)).toBe("Prise en charge : la moitié");
+    expect(staff).toContain("{staffChildSupportLabel(decision, totals.expected > 0)}");
+  });
+
+  it("les calculs ne changent pas", () => {
     expect(staff).toContain("const progress = totals.expected > 0 ? Math.min(100, Math.round((totals.paid / totals.expected) * 100)) : 100;");
-    expect(staff).toContain("{staffChildSupportLabel(decision)}");
   });
 });
