@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.59.12] — 2026-12-08 — Correction
+- Parent : les arriérés restent en mémoire pendant la session et le cadre s'affiche seulement s'il reste quelque chose à payer. Parent et personnel : dates des paiements en jj/mm/aaaa
+
 ## [1.59.11] — 2026-12-08 — Correction
 - Personnel : « Mes enfants » a la même carte que le module Parent ; « rien à payer » s'affiche seulement si aucun frais de l'enfant n'est à payer
 
