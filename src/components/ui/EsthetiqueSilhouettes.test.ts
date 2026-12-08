@@ -43,14 +43,12 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     expect(() => postcss.parse(read("../../styles.css"))).not.toThrow();
   });
 
-  it("écran Acadéa : double anneau bleu/vert autour du « A », ACADÉA lettre par lettre (É en vert), slogan", () => {
+  it("écran Acadéa : double anneau bleu/or autour du « A » du logo, et la phrase", () => {
     const html = renderToStaticMarkup(createElement(AcadeaSplash));
     expect(html).toContain("acadea-splash__ring--outer");
     expect(html).toContain("acadea-splash__ring--inner");
-    expect(html).toContain('<span class="acadea-splash__core"><svg viewBox="0 0 96 96">');
-    expect(html.match(/<g style="--i:\d">/g)).toHaveLength(6);
-    expect(html).toContain('<g style="--i:4"><path fill-rule="evenodd" fill="url(#acadea-e)"');
-    expect(html).toContain("La gestion scolaire dans ma poche");
+    expect(html).toContain('<span class="acadea-splash__core"><svg viewBox="13 29 212 195">');
+    expect(html).toContain('<p class="acadea-splash__phrase">Chargement…</p>');
     expect(html).toContain('role="status"');
   });
 
@@ -58,10 +56,10 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     const page = read("../../../index.html");
     const root = page.slice(page.indexOf('<div id="root">'), page.indexOf("</body>"));
     expect(root).toContain('class="acadea-splash acadea-splash--full"');
-    expect(root).toContain('<g style="--i:4"><path fill-rule="evenodd" fill="url(#acadea-e)"');
-    expect(root).toContain("La gestion scolaire dans ma poche");
+    expect(root).toContain('<path fill-rule="evenodd" fill="url(#acadea-A)"');
+    expect(root).toContain('<p class="acadea-splash__phrase">Chargement…</p>');
     expect(page).not.toMatch(/<img|\.gif|lottie/i);
-    expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__word g \{ animation: none; opacity: 1; transform: none; \}/);
+    expect(page).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.acadea-splash__ring, \.acadea-splash__phrase \{ animation: none; \}/);
     expect(page).toContain("html.dark .acadea-splash {");
     expect(page).toContain("@media (prefers-color-scheme: dark)");
     expect(page).toContain("--splash-blue: #034ecb; --splash-gold: #fea709;");
@@ -70,8 +68,8 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
   it("où : démarrage et grands chargements d'écran = écran Acadéa ; panneaux = silhouettes", () => {
     expect(read("../../main.tsx")).toContain("fallback={<AcadeaSplash />}");
     const app = read("../../App.tsx");
-    expect(app).toContain('<AcadeaSplash label="Préparation de votre espace Acadéa..." />');
-    expect(app).toContain('<AcadeaSplash label="Bienvenue, préparation de votre espace sécurisé..." />');
+    expect(app.match(/<main><AcadeaSplash \/><\/main>/g)).toHaveLength(2);
+    expect(app).toContain("publishLoadingPhrase(loadingPhrase({ route, role: user?.role, tab: activeTab,");
     expect(app).toContain('fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}');
     expect(read("../../modules/teacher/TeacherPortal.tsx")).toContain('<AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />');
   });

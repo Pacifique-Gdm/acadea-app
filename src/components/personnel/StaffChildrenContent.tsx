@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Baby, Download } from "lucide-react";
 import { AdminDrawer, BlockSkeleton, Metric } from "../ui";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { PaymentListSkeleton } from "../ui/Skeleton";
 import { StudentPhoto } from "../students/StudentPhoto";
 import { hasNewStaffPayment, loadStaffChildren, readStaffChildrenRefresh, readStaffPaymentNotificationIds, readStaffSchoolYears, requestStaffChildrenRefresh, staffChildSupportLabel, subscribeStaffChildrenRefresh, subscribeStaffPaymentNotificationIds, subscribeStaffSchoolYears, type StaffChildrenResult } from "../../services/staffChildren";
 import { getStudentFeeSummaries } from "../../utils/studentFeeSummary";
@@ -61,6 +62,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
 
   return <section className="grid min-w-0 gap-4" data-staff-children>
     {loading && !data && <BlockSkeleton className="h-32" label="Chargement de vos enfants" />}
+    {loading && !data && <PaymentListSkeleton />}
     <ErrorNotice error={error} onRetry={requestStaffChildrenRefresh} />
     {!error && data && data.children.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{STAFF_NO_CHILDREN_MESSAGE}</p>}
     {data && data.children.map(({ student, decision, payments }) => {
@@ -119,7 +121,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
         </>}
         <div className="mt-4 grid gap-2">
           <p className="text-sm font-semibold text-ink">Historique des paiements</p>
-          {sorted.length === 0 && <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>}
+          {sorted.length === 0 && (loading ? <PaymentListSkeleton /> : <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>)}
           {sorted.map((payment) => {
             const fee = data.feeTypes.find((item) => item.id === payment.feeTypeId);
             return <div key={payment.id} className="flex min-w-0 flex-col gap-2 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
