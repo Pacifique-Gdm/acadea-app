@@ -62,10 +62,14 @@ describe("module Parent", () => {
     expect(card).not.toContain("truncate");
   });
 
-  it("une seule barre, avec « X % payé » sur la même ligne et sans bande de couleur", () => {
-    expect(card.match(/style=\{\{ width: `\$\{progress\}%` \}\}/g)).toHaveLength(1);
-    expect(card.match(/\{formatPercentFr\(progress\)\} payé/g)).toHaveLength(1);
-    expect(card).toContain("${childProgressLabelTone(progress)} !bg-transparent");
+  it("la bande « X % payé » est la seule barre : fond pâle, partie foncée au pourcentage, texte dedans", () => {
+    expect(card).toContain("overflow-hidden rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}");
+    expect(card).toContain("style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}");
+    expect(card).toContain("${progressTone}");
+    // Le texte répété sur la partie foncée n'est pas lu deux fois.
+    expect(card.match(/\{formatPercentFr\(progress\)\} payé/g)).toHaveLength(2);
+    expect(card.match(/aria-hidden="true"/g)).toHaveLength(1);
+    expect(card).not.toContain("style={{ width:");
   });
 });
 

@@ -510,12 +510,11 @@ export function ParentPortal({
                       </div>
                     </div>
                     <div className="min-w-0">
-                      {/* Une seule barre : le texte, de la couleur de la barre, est à sa droite, sans fond. */}
-                      <div className="mt-4 flex min-w-0 items-center gap-3">
-                        <div className="h-3 min-w-0 flex-1 overflow-hidden rounded bg-slate-100">
-                          <div className={`h-full rounded transition-colors ${progressTone}`} style={{ width: `${progress}%` }} />
-                        </div>
-                        <span className={`shrink-0 whitespace-nowrap text-sm font-semibold ${childProgressLabelTone(progress)} !bg-transparent`}>{formatPercentFr(progress)} payé</span>
+                      {/* La bande est la barre : fond pâle entier, partie foncée découpée au pourcentage.
+                          Le texte y est répété en presque noir : il reste lisible sur les deux parties, en clair et en sombre. */}
+                      <div className={`relative mt-4 overflow-hidden rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`} data-child-progress={progress}>
+                        {formatPercentFr(progress)} payé
+                        <div aria-hidden="true" className={`absolute inset-0 px-2 py-1 text-[#020617] ${progressTone}`} style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}>{formatPercentFr(progress)} payé</div>
                       </div>
                       <div className="mt-4 grid gap-2 sm:grid-cols-3">
                         <Metric label="Total frais" value={formatSchoolMoney(feeTotals.expected, school)} />
