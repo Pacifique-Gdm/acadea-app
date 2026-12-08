@@ -15,6 +15,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import type { School } from "../../types";
+import { formatFrenchDay } from "../../utils/frenchDay";
 import { formatPercentFr } from "../../utils/percentFr";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 
@@ -122,7 +123,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
           {sorted.map((payment) => {
             const fee = data.feeTypes.find((item) => item.id === payment.feeTypeId);
             return <div key={payment.id} className="flex min-w-0 flex-col gap-2 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0"><span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? currency)}</span><span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {payment.paidAt}</span></div>
+              <div className="min-w-0"><span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? currency)}</span><span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span></div>
               <button type="button" disabled={!fee || busyPaymentId === payment.id} aria-busy={busyPaymentId === payment.id} className="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto" title="Télécharger le reçu PDF"
                 onClick={() => { if (!fee) return; setBusyPaymentId(payment.id); void generateReceiptPdf(payment, student, fee, school).finally(() => setBusyPaymentId("")); }}>
                 <Download className="h-4 w-4" /> PDF

@@ -8,6 +8,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Texte tapé : la croix demande « Abandonner la saisie ? », comme le retour du téléphone. Aucune question si rien n'a été tapé, ni après un enregistrement.
 - Retour en arrière : la même croix que les tiroirs remplace les flèches, en haut à droite, dans le Contrôle (école et Coordination), l'Historique des paiements du Parent et le Rapport financier.
 
+## [1.59.12] — 2026-12-08 — Correction
+- Parent : les arriérés restent en mémoire pendant la session et le cadre s'affiche seulement s'il reste quelque chose à payer. Parent et personnel : dates des paiements en jj/mm/aaaa
+
 ## [1.59.11] — 2026-12-08 — Correction
 - Personnel : « Mes enfants » a la même carte que le module Parent ; « rien à payer » s'affiche seulement si aucun frais de l'enfant n'est à payer
 
