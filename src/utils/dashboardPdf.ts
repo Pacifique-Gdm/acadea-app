@@ -1,6 +1,6 @@
 import type { School, SchoolYear } from "../types";
 import type { DashboardFeeProgressRow } from "./dashboardStats";
-import { buildFinancialPies, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialPieAmounts } from "./financialPies";
+import { buildFinancialPies, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "./financialPies";
 import { accueilPdfFilename } from "./accueilPdfFilename";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
@@ -196,7 +196,7 @@ export function dashboardPdfClassTable(rows: (DashboardClassRow & { schoolName?:
 
 export async function exportDashboardReportPdf({
   school, year, sectionLabel, dateLabel, transactionsDateLabel, recoveryRate, totalPayments, arrearsCollections,
-  totalExpenses, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
+  totalExpenses, cash, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
   classRows, totalGirls, totalBoys, totalStudents, activeStudents, totalClasses, totalParents, administrators,
   cashiers, disciplineDirectors, feeProgressRows, transactionChartRows, transactionPeriodLabel,
 }: {
@@ -210,6 +210,7 @@ export async function exportDashboardReportPdf({
   totalPayments: number;
   arrearsCollections: { currency: SchoolCurrency; amount: number }[];
   totalExpenses: number;
+  cash?: FinancialCash;
   official: number;
   reduction: number;
   expected: number;
@@ -263,7 +264,7 @@ export async function exportDashboardReportPdf({
       })),
       // Comme l'écran : un seul type de frais répéterait les montants du dessus.
       ...(feeProgressRows.length === 1 ? [] : [dashboardPdfBlock("", dashboardPdfFeeTable(feeProgressRows, yearCurrency))]),
-      dashboardPdfBlock("", dashboardPdfFeeShareChart({ expected, paid: totalPayments, remaining, expenses: totalExpenses }, yearCurrency)),
+      dashboardPdfBlock("", dashboardPdfFeeShareChart({ expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }, yearCurrency)),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année", arrearsCollections))] : []),
       dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions)),
       dashboardPdfBlock("", `<div class="dp-chart"><h3>Entrées et sorties</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),

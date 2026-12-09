@@ -3,11 +3,12 @@ import { usePersistentMemo } from "../../hooks/usePersistentMemo";
 import { Download, X } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
-import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialPieAmounts } from "../../utils/financialPies";
+import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "../../utils/financialPies";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
 import { buildDashboardClassRows } from "../../utils/dashboardClassStats";
 import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
+import { sumCashReceived } from "../../utils/cashReceived";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
 import { exportDashboardReportPdf, formatDashboardPdfDate, formerStudentsNote } from "../../utils/dashboardPdf";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
@@ -24,7 +25,7 @@ import { canonicalOperationalClasses, subscribeToSchoolClasses } from "../../ser
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import { isArchivedStudent } from "../../utils/studentUtils";
-import type { AppUser, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
+import type { AppUser, CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { formatPercentFr } from "../../utils/percentFr";
@@ -39,6 +40,7 @@ type DashboardData = {
   feeTypes: FeeType[];
   payments: Payment[];
   expenses: Expense[];
+  cashInflows?: CashInflow[];
 };
 
 type DashboardProps = {
@@ -346,6 +348,10 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const fullYearExpenses = usePersistentMemo(() => sumMoney(resolvedExpenses.map((expense) => expense.amount)), [resolvedExpenses], "dashboard.fullYearExpenses");
   const filteredExpensesTotal = usePersistentMemo(() => sumMoney(filteredExpenses.map((expense) => expense.amount)), [filteredExpenses], "dashboard.filteredExpensesTotal");
   const totalExpenses = hasDashboardFinancialFilter ? filteredExpensesTotal : fullYearExpenses;
+  const cashReceived = usePersistentMemo(() => sumCashReceived(data.payments, data.cashInflows ?? [], {
+    yearBySchoolId: new Map([[school.id, year.id]]), currency: currentCurrency, ...(dateFilterActive ? { startDate, endDate } : {}),
+  }), [currentCurrency, data.cashInflows, data.payments, dateFilterActive, endDate, school.id, startDate, year.id], "dashboard.cashReceived");
+  const cash: FinancialCash | undefined = refreshError ? undefined : { received: cashReceived, scope: sectionFilter !== "all" ? "section" : dateFilterActive ? "period" : "year" };
   const remaining = dashboardFinancialStats.remaining;
   const recoveryRate = dashboardFinancialStats.expected > 0 ? Math.round((totalPayments / dashboardFinancialStats.expected) * 100) : 0;
   const recoveryTone = recoveryRate >= 80 ? "text-mint bg-mint/10" : recoveryRate >= 50 ? "text-amber-700 bg-amber-100" : "text-red-700 bg-red-50";
@@ -485,6 +491,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       totalPayments,
       arrearsCollections,
       totalExpenses,
+      cash,
       official: dashboardFinancialStats.official,
       reduction: dashboardFinancialStats.reduction,
       expected: dashboardFinancialStats.expected,
@@ -629,7 +636,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           {feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}
         </div>}
       </div>
-      <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
+      <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
       {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length)} />
         : refreshError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Arriérés encaissés non confirmés : {refreshError}</p>

@@ -8,6 +8,8 @@ import type { AppUser, Coordination, School, SchoolSection } from "../../types";
 import { buildDashboardTransactionDayRows } from "../../utils/dashboardStats";
 import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
+import { sumCashReceived } from "../../utils/cashReceived";
+import type { FinancialCash } from "../../utils/financialPies";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
 import { buildCoordinationDashboardStats, type DashboardCurrency, coordinationYearExclusions } from "../../utils/coordinationDashboardStats";
 import { formatCurrencyMoney, resolveSchoolCurrency } from "../../utils/currency";
@@ -142,6 +144,11 @@ export function CoordinationDashboard({
     endDate: transactionEndDate,
     applicableCurrencies: arrearsCurrencies,
   });
+  const cashYears = new Map(scopedSchools.filter((school) => stats.alignedSchoolIds.includes(school.id)).map((school) => [school.id, school.activeSchoolYearId] as const));
+  const cashOf = (currency: "CDF" | "USD"): FinancialCash => ({
+    received: sumCashReceived(model.payments, model.cashInflows ?? [], { yearBySchoolId: cashYears, currency, ...(dateFilterActive ? { startDate, endDate } : {}) }),
+    scope: sectionFilter !== "all" ? "section" : dateFilterActive ? "period" : "year",
+  });
   const visibleExpenses = stats.expenses.filter((expense) => (!transactionStartDate || expense.spentAt.slice(0, 10) >= transactionStartDate) && (!transactionEndDate || expense.spentAt.slice(0, 10) <= transactionEndDate));
   const visibleCashInflows = stats.cashInflows.filter((inflow) => (!transactionStartDate || inflow.entryDate >= transactionStartDate) && (!transactionEndDate || inflow.entryDate <= transactionEndDate));
   const transactions = [
@@ -207,7 +214,7 @@ export function CoordinationDashboard({
     setPdfExportError("");
     try {
       await exportCoordinationDashboardPdf({
-        coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections,
+        coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections, cashOf,
         exclusions: exclusionsKnown ? exclusions : [],
         schoolsLabel: selectedSchoolId ? (schools.find((school) => school.id === selectedSchoolId)?.name ?? selectedSchoolId) : `${user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})`,
         sectionLabel: sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter],
@@ -257,7 +264,7 @@ export function CoordinationDashboard({
         <ReliefAmounts items={[["Officiel", amount(financial.official)], ["Réductions", amount(financial.reduction)], ["Net exigible", amount(financial.expected)], ["Frais de l'année encaissés", amount(financial.paid)], ["Dépenses", amount(financial.expenses)], ["Reste", amount(financial.remaining)]]} />{(financial.formerPaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {amount(financial.overpaid)}</p>}
         <p className="mt-3 text-sm font-semibold">Autres entrées de caisse : {amount(financial.cashInflows)}</p>
         {financial.feeProgressRows.length !== 1 && <div className="relief-liste grid">{financial.feeProgressRows.map((row) => <div key={row.name} className="relief-frais"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-semibold text-ink">{row.name}</p><p className="break-words text-xs text-slate-500">Toutes les classes confondues</p></div><span className={`shrink-0 self-start rounded px-2 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span></div><div className="relief-creux mt-3"><div className={progressTone(row.rate)} style={{ width: `${Math.min(100, row.rate)}%` }} /></div><div className="relief-frais-montants"><span className="text-slate-500">Officiel<strong className="text-ink">{amount(row.official ?? row.expected)}</strong></span><span className="text-slate-500">Réductions<strong className="text-ink">{amount(row.reduction ?? 0)}</strong></span><span className="text-slate-500">Net exigible<strong className="text-ink">{amount(row.expected)}</strong></span><span className="text-slate-500">Payé<strong className="text-ink">{amount(row.paid)}</strong></span><span className="text-slate-500">Solde<strong className="text-ink">{amount(row.remaining)}</strong></span></div></div>)}{financial.feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}</div>}
-        </div><FinancialFeeShareChart amounts={financial} formatAmount={amount} />
+        </div><FinancialFeeShareChart amounts={{ ...financial, cash: cashOf(financial.currency) }} formatAmount={amount} />
       </Fragment>;
     })}
     {displayVerified && !stats.financialGroups.length && <div className="relief-bloc"><h2 className="font-bold text-ink">Indicateurs financiers</h2><p className="mt-3 text-sm text-slate-500">Aucune donnée financière pour le périmètre sélectionné.</p></div>}

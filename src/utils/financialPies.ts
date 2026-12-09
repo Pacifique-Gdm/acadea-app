@@ -2,14 +2,20 @@ import { remainingMoney } from "./money";
 import { formatPercentFr } from "./percentFr";
 
 /** Les deux camemberts de l'Accueil (demande de Pacifique, 9/12/2026), les mêmes à l'écran et dans le PDF.
- * Ils reprennent les montants des cartes « Indicateurs financiers » : aucun autre total n'est calculé ici. */
-export type FinancialPieAmounts = { expected: number; paid: number; remaining: number; expenses: number };
+ * Ils reprennent les montants des cartes « Indicateurs financiers » et tout l'argent reçu (sumCashReceived). */
+export type FinancialCash = {
+  /** Frais de l'année, arriérés et autres entrées de caisse. */
+  received: number;
+  /** « En caisse » n'est vrai que pour toute l'année ; les dépenses ne sont pas réparties par section. */
+  scope: "year" | "period" | "section";
+};
+export type FinancialPieAmounts = { expected: number; paid: number; remaining: number; expenses: number; cash?: FinancialCash };
 export type PieSlice = { path: string; color: string; text: string; textColor?: string; x: number; y: number; anchor: "start" | "middle" | "end" };
 export type FinancialPie = {
   title: string;
   /** Vide quand un camembert serait faux : « message » le remplace. */
   slices: PieSlice[];
-  message?: "nothing-due" | "nothing-received" | "overspent";
+  message?: "nothing-due" | "nothing-received" | "overspent" | "section" | "unconfirmed";
   legend: { label: string; amount: number; color: string }[];
   total: { label: string; amount: number };
   note?: string;
@@ -62,14 +68,14 @@ function drawSlices(first: Part, second: Part): PieSlice[] {
   });
 }
 
-export function buildFinancialPies({ expected, paid, remaining, expenses }: FinancialPieAmounts): [FinancialPie, FinancialPie] {
-  const left = remainingMoney(paid, expenses);
+export function buildFinancialPies({ expected, paid, remaining, expenses, cash }: FinancialPieAmounts): [FinancialPie, FinancialPie] {
+  const received = cash?.received ?? 0, wholeYear = cash?.scope === "year";
   const paidPart: Part = { label: "Payé", amount: paid, color: "#047857", textColor: "#ffffff", alone: "100 % payé" };
   const duePart: Part = { label: "Reste à payer", amount: remaining, color: "#cbd5e1", textColor: "#14213d", alone: "0 % payé" };
   const spentPart: Part = { label: "Dépensé", amount: expenses, color: "#dc2626", textColor: "#ffffff", alone: "100 % dépensé" };
-  const leftPart: Part = { label: "Reste en caisse", amount: left, color: "#2563eb", textColor: "#ffffff", alone: "100 % en caisse" };
+  const leftPart: Part = { label: wholeYear ? "Reste en caisse" : "Reste après dépenses", amount: remainingMoney(received, expenses), color: "#2563eb", textColor: "#ffffff", alone: wholeYear ? "100 % en caisse" : "0 % dépensé" };
   const legend = (parts: Part[]) => parts.map(({ label, amount, color }) => ({ label, amount, color }));
-  const receivedMessage = expenses > paid ? "overspent" : paid <= 0 ? "nothing-received" : undefined;
+  const receivedMessage = !cash ? "unconfirmed" : cash.scope === "section" ? "section" : expenses > received ? "overspent" : received <= 0 ? "nothing-received" : undefined;
   return [
     {
       title: "Combien les parents ont payé ?",
@@ -79,17 +85,19 @@ export function buildFinancialPies({ expected, paid, remaining, expenses }: Fina
     {
       title: "Qu'est devenu l'argent reçu ?",
       ...(receivedMessage ? { slices: [], legend: [], message: receivedMessage } : { slices: drawSlices(spentPart, leftPart), legend: legend([spentPart, leftPart]) }),
-      total: { label: "Argent reçu", amount: paid },
-      note: "Argent reçu : frais de l'année encaissés, sans les arriérés ni les autres entrées de caisse.",
+      total: { label: "Argent reçu", amount: received },
+      ...(cash && cash.scope !== "section" ? { note: `Argent reçu ${wholeYear ? "cette année" : "pendant la période"} : frais, arriérés et autres entrées de caisse.` } : {}),
     },
   ];
 }
 
 /** Phrase affichée à la place d'un camembert qui serait faux. */
-export function financialPieMessage(message: NonNullable<FinancialPie["message"]>, { paid, expenses }: FinancialPieAmounts, format: (value: number) => string) {
+export function financialPieMessage(message: NonNullable<FinancialPie["message"]>, { expenses, cash }: FinancialPieAmounts, format: (value: number) => string) {
   if (message === "nothing-due") return "Aucun frais à payer pour cette sélection.";
   if (message === "nothing-received") return "Aucun argent reçu pour cette sélection.";
-  return `Les dépenses (${format(expenses)}) dépassent l'argent reçu (${format(paid)}).`;
+  if (message === "section") return "Les dépenses ne sont pas réparties par section. Choisissez « Toutes les sections » pour voir ce calcul.";
+  if (message === "unconfirmed") return "Argent reçu non confirmé pour le moment.";
+  return `Les dépenses (${format(expenses)}) dépassent l'argent reçu (${format(cash?.received ?? 0)}).`;
 }
 
 export function financialPieAriaLabel(pie: FinancialPie, format: (value: number) => string) {

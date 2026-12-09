@@ -25,7 +25,7 @@ describe("Accueil en relief léger", () => {
   });
 
   it("les camemberts gardent les proportions exactes des parts", () => {
-    const html = renderToStaticMarkup(createElement(FinancialFeeShareChart, { amounts: { expected: 100, paid: 75, remaining: 25, expenses: 15 }, formatAmount: String }));
+    const html = renderToStaticMarkup(createElement(FinancialFeeShareChart, { amounts: { expected: 100, paid: 75, remaining: 25, expenses: 15, cash: { received: 75, scope: "year" } }, formatAmount: String }));
     expect([...html.matchAll(/<text[^>]*>([^<]*)</g)].map((match) => match[1].replace(/\s/g, " "))).toEqual(["75 %", "25 %", "20 %", "80 %"]);
   });
 
