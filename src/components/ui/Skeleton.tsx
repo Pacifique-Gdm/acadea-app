@@ -6,16 +6,15 @@ export function BlockSkeleton({ className = "h-24", label, height }: { className
   return <div data-testid="block-skeleton" aria-busy="true" aria-label={label} style={height ? { height } : undefined} className={`min-w-0 animate-pulse rounded border border-slate-200 bg-slate-100 ${className}`} />;
 }
 
-/** Place gardée pour les blocs « Indicateurs financiers » (en-tête, barre, 6 montants, 2 frais) et graphique de l'Accueil. */
+/** Place gardée pour les blocs « Indicateurs financiers » (en-tête, barre, 6 montants) et camemberts de l'Accueil. */
 export function FinancialKpiSkeleton() {
   return (<>
     <div data-testid="financial-kpi-skeleton" aria-busy="true" aria-label="Indicateurs financiers" className="relief-bloc animate-pulse">
       <div className="flex items-center justify-between gap-3"><span className="h-10 w-48 rounded bg-slate-200" /><span className="h-9 w-28 rounded bg-slate-200" /></div>
-      <div className="mt-4 h-4 rounded-full bg-slate-200" />
-      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded-xl bg-slate-200" />)}</div>
-      <div className="mt-5 grid gap-3">{Array.from({ length: 2 }, (_, index) => <span key={index} className="h-28 rounded-xl bg-slate-200" />)}</div>
+      <div className="mt-4 h-2.5 rounded-full bg-slate-200" />
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded bg-slate-200" />)}</div>
     </div>
-    <div aria-hidden="true" className="relief-bloc animate-pulse"><div className="h-52 rounded-xl bg-slate-200" /></div>
+    <div aria-hidden="true" className="relief-camemberts animate-pulse">{[0, 1].map((index) => <div key={index} className="relief-bloc"><div className="h-72 rounded bg-slate-200" /></div>)}</div>
   </>);
 }
 

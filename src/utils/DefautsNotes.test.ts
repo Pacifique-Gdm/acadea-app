@@ -22,7 +22,7 @@ const school = { id: "s", name: "École fictive", currency: "USD" } as School;
 const year = { id: "y", schoolId: "s", name: "2026-2027", status: "active", startsAt: "2026-09-01", endsAt: "2027-07-31", currency: "USD" } as SchoolYear;
 const student = { id: "e", schoolId: "s", schoolYearId: "y", nom: "ALPHA", postnom: "", prenom: "Aline", sexe: "F", className: "4ème Primaire", matricule: "M1" } as Student;
 const now = new Date();
-const today = now.toISOString().slice(0, 10);
+const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const payment = (id: string, extra: Partial<Payment> = {}) => ({ id, schoolId: "s", schoolYearId: "y", studentId: "e", feeTypeId: "f", feeName: "Minerval", amount: 10, currency: "USD", paidAt: today, cashierName: "Caissier", ...extra }) as Payment;
 const arrear = (id: string, extra: Partial<Payment> = {}) => payment(id, { schoolYearId: "ancienne", studentId: "vieux", currentStudentId: "e", collectionSchoolYearId: "y", debtSchoolYearName: "2025-2026", ...extra });
 

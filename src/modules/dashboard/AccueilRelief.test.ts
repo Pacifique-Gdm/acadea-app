@@ -24,9 +24,9 @@ describe("Accueil en relief léger", () => {
     }
   });
 
-  it("l'anneau garde les proportions exactes des parts", () => {
-    const html = renderToStaticMarkup(createElement(FinancialFeeShareChart, { rows: [{ name: "Minerval", amount: 75, percentage: 75, color: "#2563eb" }, { name: "Impayés", amount: 25, percentage: 25, color: "#dc2626" }] }));
-    expect(html).toContain("conic-gradient(#2563eb 0% 75%, #dc2626 75% 100%)");
+  it("les camemberts gardent les proportions exactes des parts", () => {
+    const html = renderToStaticMarkup(createElement(FinancialFeeShareChart, { amounts: { expected: 100, paid: 75, remaining: 25, expenses: 15, cash: { received: 75, scope: "year" } }, formatAmount: String }));
+    expect([...html.matchAll(/<text[^>]*>([^<]*)</g)].map((match) => match[1].replace(/\s/g, " "))).toEqual(["75 %", "25 %", "20 %", "80 %"]);
   });
 
   it("le tableau reste dans sa boîte, sa barre est cachée tant qu'il tient dans l'écran", () => {

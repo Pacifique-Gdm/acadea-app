@@ -34,7 +34,7 @@ describe("Dashboard — encaissements historiques à l'ouverture", () => {
     const html = renderToStaticMarkup(role.includes("coordination")
       ? createElement(CoordinationDashboard, { coordination: { id: "coord", name: "Coordination", status: "active", referenceSchoolYear: "2026-2027" } as Coordination, user: { id: "user", name: "Test", email: "test@example.test", role } as AppUser, schools: [school], selectedSchoolId: "", onSchoolChange: () => undefined, model, loading: false, loadError: "" })
       : createElement(Dashboard, { school, year, data: { ...model, parents: [], users: [] } }));
-    const historicCard = html.slice(html.indexOf('data-testid="collected-arrears-band"'));
+    const historicCard = html.slice(html.indexOf('data-testid="collected-arrears-band"')).split("</div>")[0];
     expect(html).toContain('data-testid="collected-arrears-band"');
     expect(historicCard).toContain(formatCurrencyMoney(25, "USD"));
     expect(historicCard).toContain(formatCurrencyMoney(1000, "CDF"));

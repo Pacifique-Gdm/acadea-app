@@ -26,7 +26,7 @@ const options = {
   classRows: [{ className: "1ère Humanité Sciences", girls: 1, boys: 2, total: 3 }],
   totalGirls: 1, totalBoys: 2, totalStudents: 3, totalClasses: 1, totalParents: 2,
   administrators: 1, cashiers: 1, disciplineDirectors: 1,
-  feeProgressRows: [{ name: "Minerval", official: 6000, reduction: 1000, expected: 5000, paid: 1000, remaining: 4000, rate: 20 }],
+  feeProgressRows: [{ name: "Examen", official: 0, reduction: 0, expected: 0, paid: 0, remaining: 0, rate: 0 }, { name: "Minerval", official: 6000, reduction: 1000, expected: 5000, paid: 1000, remaining: 4000, rate: 20 }],
   feeShares: [{ name: "Minerval", amount: 1000, percentage: 20 }, { name: "Impayés", amount: 4000, percentage: 80 }],
   transactionChartRows: [{ date: "2026-10-13", label: "13 oct.", payments: 1000, expenses: 200 }],
   transactionPeriodLabel: "5 derniers jours",
