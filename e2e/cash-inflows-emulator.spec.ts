@@ -99,6 +99,7 @@ test("Autres entrées : trois natures de création, précision obligatoire, comp
     context = admin.context;
     page = admin.page;
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+    await page.getByRole("button", { name: /^Argent/ }).click();
     await page.getByRole("button", { name: /Rapport financier/ }).click();
     await expect(page.getByText("Recettes de la fête scolaire", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("Frais de fonctionnement reçus", { exact: false }).first()).toBeVisible();

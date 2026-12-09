@@ -19,6 +19,7 @@ import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoadingSkeleton } from "../ui";
 import { HeaderRotation } from "./HeaderRotation";
 import { usePhoneBack } from "../ui/phoneBack";
+import { userInitials } from "../../utils/userInitials";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
@@ -172,7 +173,8 @@ export function Header({
   );
 
   const roleLabel = studyFunctionLabel(user) ?? roleLabels[user.role];
-  const logoContent = schoolLogoUrl ? <img src={schoolLogoUrl} alt="" className="h-full w-full object-cover" /> : "A";
+  // 9/12/2026 (Pacifique) : sans logo d'école, le rond montre les initiales de la personne connectée (« MK »), plus « A ».
+  const logoContent = schoolLogoUrl ? <img src={schoolLogoUrl} alt="" className="h-full w-full object-cover" /> : userInitials(user.name);
 
   // Esthétique, point 1 : outils à droite de la ligne unique (flèche ronde, cloche).
   // L'année est écrite à gauche, dans « rôle · année » : plus de pastille ici.

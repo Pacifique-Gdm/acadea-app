@@ -1,6 +1,7 @@
 // Lot 3 : onglet (ou tiroir) « Enfants » du personnel. Même présentation que l'onglet « Enfants » du parent :
 // frais attendus après la décision de l'administrateur, montant payé, solde, détail par frais et reçus.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useMenuToolTrigger, type MenuToolTrigger } from "../ui/MenuFamilies";
 import { Baby, Download } from "lucide-react";
 import { AdminDrawer, BlockSkeleton, Metric } from "../ui";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -141,10 +142,11 @@ export function StaffChildrenContent({ school }: { school: School }) {
 /** Lot 3 : bouton du Menu (modules qui ont déjà 5 onglets) qui ouvre le même contenu dans un tiroir. */
 // menu : modèle des cartes voisines. « admin » = Menu de l'administrateur d'école (carré gris, titre et texte) ;
 // « secretary » = Menu du secrétariat (carré bleu, titre seul) ; sinon (direction des études, conseillers) : cartes sans carré.
-export function StaffChildrenEntry({ school, menu }: { school: School; menu?: "admin" | "secretary" }) {
+export function StaffChildrenEntry({ school, menu, trigger: triggerProp }: { school: School; menu?: "admin" | "secretary"; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
+  const trigger = useMenuToolTrigger(triggerProp);
   return <>
-    {menu === "admin" ? <button type="button" data-staff-children-entry className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" onClick={() => setOpen(true)}>
+    {trigger ? trigger(() => setOpen(true)) : menu === "admin" ? <button type="button" data-staff-children-entry className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" onClick={() => setOpen(true)}>
       <span className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Baby className="h-5 w-5" /></span><span className="min-w-0"><span className="block break-words font-bold text-ink">Enfants</span><span className="mt-1 block break-words text-sm text-slate-500">Enfants à votre charge dans cet établissement</span></span></span>
     </button>
     : menu === "secretary" ? <button type="button" data-staff-children-entry className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40" onClick={() => setOpen(true)}>

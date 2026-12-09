@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { createPortal } from "react-dom";
 import { CalendarDays, Download } from "lucide-react";
 import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
@@ -89,12 +90,12 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   </section>;
 }
 
-export function PublishedTimetableDrawerEntry({ user, school, year }: { user: AppUser; school: School; year: SchoolYear }) {
+export function PublishedTimetableDrawerEntry({ user, school, year, trigger }: { user: AppUser; school: School; year: SchoolYear; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
 
   return <>
-    <button
+    {trigger ? trigger(() => setOpen(true)) : <button
       type="button"
       onClick={() => setOpen(true)}
       className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -104,7 +105,7 @@ export function PublishedTimetableDrawerEntry({ user, school, year }: { user: Ap
         <span className="block break-words font-bold text-ink">Horaire publié</span>
         <span className="mt-1 block break-words text-sm text-slate-500">Consulter l’horaire actif en lecture seule.</span>
       </span>
-    </button>
+    </button>}
     {open && <AdminDrawer title="Horaire publié" onClose={() => setOpen(false)} closeLabel="Fermer l’horaire publié" footer={<div ref={setFooterNode} className="min-w-0" />}>
       <PublishedTimetableReadOnly key={`${school.id}:${year.id}`} user={user} school={school} year={year} footerNode={footerNode} />
     </AdminDrawer>}

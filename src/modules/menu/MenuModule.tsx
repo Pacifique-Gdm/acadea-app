@@ -1,4 +1,8 @@
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
+import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
+import { PublishedTimetableDrawerEntry } from "../studies/PublishedTimetableReadOnly";
+import { canReadPublishedTimetable } from "../studies/publishedTimetableService";
+import { Baby, Building2, CalendarDays, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Wallet } from "lucide-react";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
@@ -39,7 +43,7 @@ import { SecretaryMedicalRecordsDrawer } from "../secretary/SecretaryMedicalTool
 import { PersonnelDrawerContent } from "./PersonnelDrawerContent";
 import { ServicePersonnelForm } from "../../components/personnel/ServicePersonnelForm";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { FeeAllocationEntry } from "./FeeAllocationDrawer";
+import { FEE_ALLOCATION_MENU_DESCRIPTION, FeeAllocationEntry } from "./FeeAllocationDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
@@ -1433,46 +1437,22 @@ export function MenuModule({
   const visibleMenuSections = menuSections.filter((section) => (section.id !== "socialSupport" || canViewSocialSupport) && (canReadAdmin || user.role === "cashier" && (section.id === "valves" || section.id === "history" || section.id === "library" || section.id === "socialSupport")));
   const activeMenuSectionConfig = visibleMenuSections.find((section) => section.id === activeMenuSection);
 
-  return (
-    <section className="grid min-w-0 gap-3">
-      {schoolSaveStatus && (
+  function openMenuSection(sectionId: MenuSection) {
+    clearMenuMessages(); if (sectionId === "medicalRecords") setMedicalRecordsOpen(true);
+    else {
+      if (sectionId === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
+      setActiveMenuSection(sectionId);
+    }
+  }
+
+  const schoolSaveNotice = schoolSaveStatus && (
         <p role={schoolSaveStatus === "success" ? "status" : "alert"} aria-live={schoolSaveStatus === "success" ? "polite" : "assertive"} className={`rounded border p-3 text-sm font-semibold ${schoolSaveStatus === "success" ? "border-mint/30 bg-mint/10 text-mint" : "border-red-200 bg-red-50 text-red-700"}`}>
           {schoolSaveMessage}
         </p>
-      )}
-      <OwnPayrollEntry user={user} school={school} />
-      {renderStaffChildren?.()}
-      <FeeAllocationEntry user={user} schools={[school]} />
-      {visibleMenuSections.filter((section) => section.id !== "years").map((section) => {
-        const Icon = section.icon;
-        const active = activeMenuSection === section.id;
-        return (
-          <button
-            key={section.id}
-            onClick={() => {
-              clearMenuMessages(); if (section.id === "medicalRecords") setMedicalRecordsOpen(true);
-              else {
-                if (section.id === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
-                setActiveMenuSection(section.id);
-              }
-            }}
-            className={`min-w-0 rounded border p-4 text-left shadow-sm transition ${
-              active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white hover:border-mint"
-            }`}
-            type="button"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                <Icon className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="break-words font-bold text-ink">{section.title}</h2>
-                <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
-              </div>
-            </div>
-          </button>
-        );
-      })}
+  );
+
+  const menuDrawers = (
+    <>
       {cashierArchiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} onClose={() => setCashierArchiveOpen(false)} />}
       {activeMenuSection === "library" && <LibraryDrawer audience={user.role === "cashier" ? "cashier" : "school_admin"} onClose={closeActiveMenuSection} />}
       {activeMenuSection && activeMenuSection !== "library" && activeMenuSectionConfig && !createPersonnelOpen && (
@@ -1560,6 +1540,99 @@ export function MenuModule({
           </div>
         </AdminDrawer>
       )}
+    </>
+  );
+
+  // Menu de l'Administrateur d'école rangé par familles (maquette verticale validée par Pacifique le 9/12/2026).
+  // Mêmes outils, mêmes noms, mêmes droits : seule la place change. Les autres rôles gardent leur Menu.
+  if (canReadAdmin) {
+    const sectionTool = (id: MenuSection): MenuTool[] => {
+      const section = visibleMenuSections.find((item) => item.id === id);
+      return section ? [{ key: section.id, title: section.title, description: section.description, icon: section.icon, onOpen: () => openMenuSection(section.id) }] : [];
+    };
+    const adminMenuFamilies: MenuFamily[] = [
+      { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'établissement, année et horaire.", icon: Building2, colorClass: "bg-ink", tools: [
+        ...sectionTool("school"),
+        { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
+        ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarDays, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
+        ...sectionTool("biometrics"),
+      ] },
+      { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
+        ...sectionTool("personnel"),
+        ...sectionTool("parentsDirectory"),
+        ...sectionTool("medicalRecords"),
+      ] },
+      { id: "argent", title: "Argent", subtitle: "Frais, répartition, rapports et prises en charge.", icon: Wallet, colorClass: "bg-mint", tools: [
+        ...sectionTool("fees"),
+        { key: "feeAllocation", title: "Répartition des frais", description: FEE_ALLOCATION_MENU_DESCRIPTION, icon: ChartPie, cardProps: { "aria-label": "Répartition des frais" }, render: (trigger: MenuToolTrigger) => <FeeAllocationEntry user={user} schools={[school]} trigger={trigger} /> },
+        ...sectionTool("financial"),
+        ...sectionTool("socialSupport"),
+      ] },
+      { id: "pedagogie", title: "Pédagogie", subtitle: "Suivi des conseillers et ressources.", icon: GraduationCap, colorClass: "bg-violet-600", tools: [
+        ...sectionTool("classVisits"),
+        ...sectionTool("orientationNotes"),
+        ...sectionTool("library"),
+      ] },
+      { id: "communication", title: "Communication et suivi", subtitle: "Ce qui est publié et ce qui a été fait.", icon: Megaphone, colorClass: "bg-coral", tools: [
+        ...sectionTool("valves"),
+        ...sectionTool("history"),
+      ] },
+      { id: "moi", title: "Mon espace", subtitle: "Ce qui vous concerne personnellement.", icon: CircleUserRound, colorClass: "bg-slate-500", tools: [
+        ...(user.schoolId === school.id ? [{ key: "ownPayroll", title: "Salaire/Prime", description: "Mes paiements.", icon: Banknote, render: (trigger: MenuToolTrigger) => <OwnPayrollEntry user={user} school={school} trigger={trigger} /> }] : []),
+        ...(renderStaffChildren ? [{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement", icon: Baby, cardProps: { "data-staff-children-entry": "" }, render: () => renderStaffChildren() }] : []),
+        { key: "ownPassword", title: "Changer mon mot de passe", description: "Mot de passe actuel, puis le nouveau deux fois.", icon: KeyRound, keywords: "mot de passe password", cardProps: { "data-own-password-entry": "" }, render: (trigger: MenuToolTrigger) => <OwnPasswordEntry email={user.email} trigger={trigger} /> },
+        { key: "appearance", title: "Apparence", description: "Clair, sombre ou automatique.", icon: SunMoon, keywords: "mode sombre clair theme", cardProps: { "data-appearance-entry": "" }, render: (trigger: MenuToolTrigger) => <AppearanceSettings trigger={trigger} /> },
+      ] },
+    ];
+    return (
+      <section className="grid min-w-0 gap-3" data-admin-menu-families>
+        {schoolSaveNotice}
+        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} />
+        {menuDrawers}
+        <div className="mt-2 border-t border-slate-200 pt-4">
+          <LogoutButton onClick={onLogout} />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="grid min-w-0 gap-3">
+      {schoolSaveNotice}
+      <OwnPayrollEntry user={user} school={school} />
+      {renderStaffChildren?.()}
+      <FeeAllocationEntry user={user} schools={[school]} />
+      {visibleMenuSections.filter((section) => section.id !== "years").map((section) => {
+        const Icon = section.icon;
+        const active = activeMenuSection === section.id;
+        return (
+          <button
+            key={section.id}
+            onClick={() => {
+              clearMenuMessages(); if (section.id === "medicalRecords") setMedicalRecordsOpen(true);
+              else {
+                if (section.id === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
+                setActiveMenuSection(section.id);
+              }
+            }}
+            className={`min-w-0 rounded border p-4 text-left shadow-sm transition ${
+              active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white hover:border-mint"
+            }`}
+            type="button"
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
+                <Icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="break-words font-bold text-ink">{section.title}</h2>
+                <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
+              </div>
+            </div>
+          </button>
+        );
+      })}
+      {menuDrawers}
       <button type="button" className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" onClick={() => user.role === "cashier" ? setCashierArchiveOpen(true) : setActiveMenuSection("years")}>
         <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">{user.role === "cashier" ? "Archives financières en lecture seule." : "Année active et archives scolaires."}</p></div></div>
       </button>

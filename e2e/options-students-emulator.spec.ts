@@ -69,6 +69,7 @@ test("PR31 : renommage réel, sessions ouvertes, références, tableaux et PDF",
       await page.screenshot({ path: test.info().outputPath(role + "-table.png"), fullPage: true });
     }
     await admin.page.getByRole("button", { name: "Menu", exact: true }).last().click();
+    await admin.page.getByRole("button", { name: /^École et organisation/ }).click();
     await admin.page.getByRole("button", { name: /Paramètres école/ }).click();
     await expect(admin.page.getByText("Technologies", { exact: true }).first()).toBeVisible();
     expect((await f.db.doc("students/" + studentId).get()).data()).toEqual(before);
