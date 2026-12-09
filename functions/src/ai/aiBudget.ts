@@ -45,8 +45,14 @@ export function estimateTokens(text: string) {
   return (text.match(/\p{L}+|\p{N}{1,3}|[^\s\p{L}\p{N}]/gu) ?? []).reduce((total, part) => total + (/^\p{L}/u.test(part) ? Math.ceil(part.length / 6) : 1), 0);
 }
 
-/** Suit le coût d'une demande, second essai compris. */
-export function createRequestCost(model: string, tooLongMessage: string) {
+/** Réponse arrêtée par la limite de 1,5 centime alors que la demande était courte (l'IA s'est égarée). */
+export const AI_ANSWER_CUT_MESSAGE = "L’assistant n’a pas pu terminer sa réponse. Réessayez.";
+
+/**
+ * Suit le coût d'une demande, second essai compris.
+ * `cutMessage` : message quand la réponse est coupée par la limite ; par défaut le même que `tooLongMessage`.
+ */
+export function createRequestCost(model: string, tooLongMessage: string, cutMessage?: string) {
   const price = Object.hasOwn(MODEL_PRICES, model) ? MODEL_PRICES[model] : undefined;
   let spent = 0, waiting = false;
   return {
@@ -67,7 +73,7 @@ export function createRequestCost(model: string, tooLongMessage: string) {
       const input = amount(usage?.input_tokens), output = amount(usage?.output_tokens);
       // Sans nombre de jetons, le coût reste inconnu : la réserve entière est gardée.
       if (price && input && output) { spent += input * price.input + output * price.output; waiting = false; }
-      if (status === "incomplete" && details?.reason === "max_output_tokens") throw new HttpsError("invalid-argument", tooLongMessage, { code: "AI_TEXT_TOO_LONG" });
+      if (status === "incomplete" && details?.reason === "max_output_tokens") throw cutMessage ? new HttpsError("unavailable", cutMessage, { code: "AI_ANSWER_CUT" }) : new HttpsError("invalid-argument", tooLongMessage, { code: "AI_TEXT_TOO_LONG" });
     },
     total: () => waiting ? Math.max(AI_REQUEST_MAX_COST, spent) : spent,
   };

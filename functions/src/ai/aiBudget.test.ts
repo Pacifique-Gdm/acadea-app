@@ -138,6 +138,13 @@ describe("coût d'une demande", () => {
     expect(total()).toBe(11_200);
   });
 
+  it("Études : réponse égarée coupée, message « Réessayez » et non « trop longue » (essai du 9/12)", async () => {
+    openAi({}, { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, usage: { input_tokens: 572, output_tokens: 2808 } });
+    await expect(ask(study)).rejects.toMatchObject({ code: "unavailable", message: "L’assistant n’a pas pu terminer sa réponse. Réessayez.", details: { code: "AI_ANSWER_CUT" } });
+    expect(total()).toBe(572 + 2808 * 5);
+    expect(total()).toBeLessThanOrEqual(AI_REQUEST_MAX_COST);
+  });
+
   it.each([
     ["réponse sans nombre de jetons : réserve gardée", async () => new Response(JSON.stringify({ output_text: JSON.stringify(interpretation) })), AI_REQUEST_MAX_COST],
     ["coupure pendant la demande : réserve gardée", async () => { throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }); }, AI_REQUEST_MAX_COST],
