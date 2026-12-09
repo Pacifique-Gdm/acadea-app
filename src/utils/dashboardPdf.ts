@@ -61,7 +61,7 @@ export const dashboardPdfStyles = `<style>
   .acadea-pdf .dashboard-pdf .dp-pie { border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; padding: 9px 12px; }
   .acadea-pdf .dashboard-pdf .dp-pie h3 { margin: 0 0 8px; color: #14213d; font-size: 11.5px; font-weight: 700; line-height: 15px; }
   .acadea-pdf .dashboard-pdf .dp-pie p { margin: 0; color: #475569; font-size: 10px; line-height: 14px; }
-  .acadea-pdf .dashboard-pdf .dp-pie svg { display: block; margin: 0 auto 8px; }
+  .acadea-pdf .dashboard-pdf .dp-pie-chart { display: flex; justify-content: center; margin-bottom: 8px; }
   .acadea-pdf .dashboard-pdf .dp-pie ul { list-style: none; margin: 0; padding: 0; }
   .acadea-pdf .dashboard-pdf .dp-pie li { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 0; color: #475569; font-size: 10px; line-height: 14px; }
   .acadea-pdf .dashboard-pdf .dp-pie li strong { color: #14213d; }
@@ -135,12 +135,12 @@ export function dashboardPdfFeeTable(rows: DashboardFeeProgressRow[], currency: 
   </table>`;
 }
 
-/** Comme l'écran : les deux camemberts plats, côte à côte. */
+/** Comme l'écran : les deux camemberts plats, côte à côte. Aucune marge sur le dessin : html2canvas la compterait deux fois. */
 export function dashboardPdfFeeShareChart(amounts: FinancialPieAmounts, currency: SchoolCurrency) {
   const amount = (value: number) => formatCurrencyMoney(value, currency);
   return `<div class="dp-pies" aria-label="Répartition des montants">${buildFinancialPies(amounts).map((pie) => `<div class="dp-pie"><h3>${escapePdfHtml(pie.title)}</h3>${pie.message
     ? `<p class="dp-pie-message">${escapePdfHtml(financialPieMessage(pie.message, amounts, amount))}</p>`
-    : `<svg width="250" height="109" viewBox="0 0 ${PIE_WIDTH} ${PIE_HEIGHT}">${pie.slices.map((slice) => `<path d="${slice.path}" fill="${slice.color}"/>`).join("")}${pie.slices.map((slice) => `<text x="${slice.x}" y="${slice.y + 5}" text-anchor="${slice.anchor}" font-size="14" font-weight="700" fill="${slice.textColor ?? "#14213d"}">${escapePdfHtml(slice.text)}</text>`).join("")}</svg>
+    : `<div class="dp-pie-chart"><svg width="250" height="109" viewBox="0 0 ${PIE_WIDTH} ${PIE_HEIGHT}">${pie.slices.map((slice) => `<path d="${slice.path}" fill="${slice.color}"/>`).join("")}${pie.slices.map((slice) => `<text x="${slice.x}" y="${slice.y + 5}" text-anchor="${slice.anchor}" font-size="14" font-weight="700" fill="${slice.textColor ?? "#14213d"}">${escapePdfHtml(slice.text)}</text>`).join("")}</svg></div>
     <ul>${pie.legend.map((row) => `<li><span><span class="dp-dot" style="background:${row.color}"></span>${escapePdfHtml(row.label)}</span><strong class="dp-nowrap">${escapePdfHtml(amount(row.amount))}</strong></li>`).join("")}<li class="dp-pie-total"><strong>${escapePdfHtml(pie.total.label)}</strong><strong class="dp-nowrap">${escapePdfHtml(amount(pie.total.amount))}</strong></li></ul>`}${pie.note ? `<p class="dp-pie-note">${escapePdfHtml(pie.note)}</p>` : ""}</div>`).join("")}</div>`;
 }
 
