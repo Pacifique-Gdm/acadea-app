@@ -50,6 +50,8 @@ export function createPhoneBack(win: PhoneBackWindow) {
   let goingDown = false;
   let timer: unknown;
   let leaving: (() => void) | null = null;
+  /** Vrai pendant « Abandonner » : la personne a déjà répondu, aucune deuxième question. */
+  let answered = false;
 
   function setNotice(next: Partial<PhoneBackNotice>) {
     notice = { ...notice, ...next };
@@ -91,7 +93,7 @@ export function createPhoneBack(win: PhoneBackWindow) {
 
   /** Fermeture demandée par la croix ou par le retour : une seule question, seulement si du texte serait perdu. */
   function requestClose(item: Pick<PhoneBackItem, "close" | "losesInput">) {
-    if (item.losesInput?.()) setNotice({ question: () => item.close() });
+    if (!answered && item.losesInput?.()) setNotice({ question: () => item.close() });
     else item.close();
   }
 
@@ -159,7 +161,9 @@ export function createPhoneBack(win: PhoneBackWindow) {
     answer(abandon: boolean) {
       const proceed = notice.question;
       setNotice({ question: null });
-      if (abandon) proceed?.();
+      if (!abandon || !proceed) return;
+      answered = true;
+      try { proceed(); } finally { answered = false; }
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
