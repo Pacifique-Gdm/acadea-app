@@ -389,7 +389,7 @@ export function StudentForm({
       </section>
       <ErrorNotice error={errorMessage} />
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving}>Réinitialiser</button>
+        <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving} data-perd-saisie>Réinitialiser</button>
         <button className="primary-button" type="submit" disabled={isSaving}>
           <CheckCircle2 className="h-4 w-4" /> {isSaving ? "Enregistrement…" : "Sauver"}
         </button>

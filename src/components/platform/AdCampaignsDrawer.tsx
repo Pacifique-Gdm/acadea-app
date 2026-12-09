@@ -35,6 +35,8 @@ import {
 } from "../../services/adCampaigns";
 import { userFacingError } from "../../utils/userFacingError";
 import { typedTextSaved } from "../ui/typedFields";
+import { useDrawerLevel } from "../ui/drawerLevel";
+import { phoneBack } from "../ui/phoneBack";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
@@ -70,6 +72,14 @@ function emptyDraft(): AdCampaignDraft {
   };
 }
 
+/** Vrai si le formulaire n'a pas bougé depuis son ouverture (texte, dates, cibles, rôles, images). */
+function sameDraft(a: AdCampaignDraft, b: AdCampaignDraft) {
+  return (Object.keys(a) as (keyof AdCampaignDraft)[]).every((key) => {
+    const left = a[key], right = b[key];
+    return Array.isArray(left) && Array.isArray(right) ? left.join("|") === right.join("|") : left === right;
+  });
+}
+
 function numberFr(value: number) {
   return new Intl.NumberFormat("fr-FR").format(value);
 }
@@ -91,6 +101,8 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AdCampaignDraft>(emptyDraft);
+  /** Le formulaire tel qu'il était à l'ouverture : quitter un formulaire changé demande « Abandonner la saisie ? ». */
+  const [openedDraft, setOpenedDraft] = useState<AdCampaignDraft>(emptyDraft);
   const [imagesChanged, setImagesChanged] = useState({ desktop: false, phone: false });
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [schoolSearch, setSchoolSearch] = useState("");
@@ -140,9 +152,19 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
     return roles.map((role) => AD_AUDIENCE_ROLE_LABELS[role]).join(", ") || "aucun";
   }
 
+  // 9/12/2026 : Annuler, un autre onglet, la croix ou le retour pendant une saisie : la question d'abord.
+  const formChanged = view === "form" && !sameDraft(draft, openedDraft);
+  useDrawerLevel({ dirty: formChanged });
+  function leaveForm(next: View) {
+    if (busy) return;
+    phoneBack.requestClose({ close: () => setView(next), losesInput: () => formChanged });
+  }
+
   function openNew() {
+    const fresh = emptyDraft();
     setEditingId(null);
-    setDraft(emptyDraft());
+    setDraft(fresh);
+    setOpenedDraft(fresh);
     setImagesChanged({ desktop: false, phone: false });
     setFormErrors([]);
     setFeedback("");
@@ -155,7 +177,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
     try {
       const images = await loadAdCampaignImages(campaign.id);
       setEditingId(campaign.id);
-      setDraft({
+      const opened: AdCampaignDraft = {
         brand: campaign.brand,
         linkUrl: campaign.linkUrl,
         startDate: campaign.startDate,
@@ -167,7 +189,9 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
         weight: campaign.weight,
         status: campaign.status,
         ...images,
-      });
+      };
+      setDraft(opened);
+      setOpenedDraft(opened);
       setImagesChanged({ desktop: false, phone: false });
       setFormErrors([]);
       setView("form");
@@ -302,7 +326,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             key={tab.id}
             type="button"
             disabled={tab.id === "stats" && !statsCampaign}
-            onClick={() => (tab.id === "form" && view !== "form" ? openNew() : setView(tab.id))}
+            onClick={() => (tab.id === "form" && view !== "form" ? openNew() : view === "form" && tab.id !== "form" ? leaveForm(tab.id) : setView(tab.id))}
             className={`min-w-[110px] flex-1 rounded px-2 py-1.5 text-sm font-bold transition disabled:opacity-40 ${view === tab.id ? "bg-white text-ink shadow-sm" : "text-slate-500 hover:text-ink"}`}
           >
             {tab.label}
@@ -464,7 +488,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           )}
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
-            <button type="button" className="secondary-button" onClick={() => setView("list")} disabled={busy}>Annuler</button>
+            <button type="button" className="secondary-button" onClick={() => leaveForm("list")} disabled={busy}>Annuler</button>
             <button type="button" className="secondary-button" onClick={() => void persist("draft")} disabled={busy}>Enregistrer en brouillon</button>
             <button type="submit" className="primary-button" disabled={busy}>{busy ? "Enregistrement…" : "Programmer la campagne"}</button>
           </div>

@@ -23,12 +23,21 @@ export function registerOpenDrawer(drawer: OpenDrawer): () => void {
   };
 }
 
-/** Ferme tous les drawers ouverts (du dernier ouvert au premier), puis lance `next`. */
-export function leaveDrawersThen(next: () => void): void {
-  if (openDrawers.length === 0) {
-    next();
-    return;
-  }
+/** La page sous les drawers (9/12/2026) : du texte tapé y serait perdu en changeant d'onglet. */
+export type PageInput = { isDirty: () => boolean; confirm: (proceed: () => void) => void };
+let pageInput: PageInput | null = null;
+
+/** Branche la page (une seule barre d'onglets à la fois) ; rend la fonction qui la débranche. */
+export function registerPageInput(page: PageInput): () => void {
+  pageInput = page;
+  return () => { if (pageInput === page) pageInput = null; };
+}
+
+/**
+ * Ferme tous les drawers ouverts (du dernier ouvert au premier), puis lance `next`.
+ * Une seule question « Abandonner la saisie ? » : celle du drawer en saisie, sinon celle de la page.
+ */
+export function leaveDrawersThen(next: () => void, page: PageInput | null = pageInput): void {
   const newestFirst = [...openDrawers].reverse();
   if (newestFirst.some((drawer) => drawer.isBlocked())) return;
   const closeAll = () => {
@@ -37,5 +46,6 @@ export function leaveDrawersThen(next: () => void): void {
   };
   const dirty = newestFirst.find((drawer) => drawer.isDirty());
   if (dirty) dirty.confirm(closeAll);
+  else if (page?.isDirty()) page.confirm(closeAll);
   else closeAll();
 }

@@ -107,7 +107,7 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       </button>)}</div>}
       {selected && <div className="flex min-w-0 items-center gap-2 rounded bg-mint/10 py-1.5 pl-3 pr-1.5 text-sm font-semibold text-mint">
         <span className="min-w-0 flex-1 break-words">Ancien élève sélectionné : {selected.name}</span>
-        <button type="button" aria-label="Effacer l’ancien élève sélectionné" title="Effacer l’ancien élève sélectionné" onClick={clear} disabled={busy} className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-mint/10 disabled:opacity-50"><X className="h-4 w-4" aria-hidden="true" /></button>
+        <button type="button" aria-label="Effacer l’ancien élève sélectionné" title="Effacer l’ancien élève sélectionné" data-perd-saisie onClick={clear} disabled={busy} className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-mint/10 disabled:opacity-50"><X className="h-4 w-4" aria-hidden="true" /></button>
       </div>}
     </div>
     {selected && debt && <div className="grid gap-2 text-sm">

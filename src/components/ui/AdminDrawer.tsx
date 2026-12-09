@@ -22,6 +22,7 @@ export function AdminDrawer({
   dirty = false,
   locked = false,
   asksBeforeClose = false,
+  onDiscard,
 }: {
   title: string;
   children: ReactNode;
@@ -37,6 +38,11 @@ export function AdminDrawer({
   locked?: boolean;
   /** Vrai quand `onClose` va poser sa propre question : pas de deuxième question ici. */
   asksBeforeClose?: boolean;
+  /**
+   * Fermeture sans la question de `onClose`, après « Abandonner » (9/12/2026). Clic sur un onglet pendant une saisie
+   * signalée par `asksBeforeClose` (cotes, décision sociale) : « Abandonner la saisie ? » ici, puis `onDiscard`.
+   */
+  onDiscard?: () => void;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -65,10 +71,11 @@ export function AdminDrawer({
   usePhoneBack(true, onClose);
   const requestCloseRef = useRef(onClose);
   // Clic sur un onglet de la colonne de gauche (ordinateur) : ferme ce drawer, après « Abandonner la saisie ? » si besoin.
+  const discards = asksBeforeClose && onDiscard !== undefined;
   const navigationRef = useRef({ dirty: false, blocked: false, leave, typed });
   useLayoutEffect(() => {
     requestCloseRef.current = onClose;
-    navigationRef.current = { dirty, blocked, leave, typed };
+    navigationRef.current = { dirty: dirty || discards, blocked, leave: discards ? onDiscard : leave, typed };
   });
   useEffect(() => registerOpenDrawer({
     isDirty: () => navigationRef.current.dirty || Array.from(levels).some((level) => level.current.dirty) || navigationRef.current.typed(),
