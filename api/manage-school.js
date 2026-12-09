@@ -13,6 +13,7 @@ import { isSafeSchoolScopeId, readSchoolDrawerSummary, readSchoolHistoryPage } f
 import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_lib/loginImage.js";
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
+import { listSchoolAccounts, readUserAccount, updateUserAccount } from "./_lib/userAccountAdmin.js";
 
 export const YEAR_CURRENCY_LOCKED_MESSAGE = "La monnaie ne peut plus changer : cette année a déjà des paiements, des dépenses ou des entrées de caisse.";
 
@@ -216,6 +217,25 @@ export default async function handler(req, res) {
         sort: choice(body.sort, ["az", "recent", "users"]),
         page: Number.isInteger(body.page) && body.page >= 0 && body.page < 10_000 ? body.page : 0,
       }));
+      return;
+    }
+    if (requestedAction === "school-accounts" || requestedAction === "user-account" || requestedAction === "update-user-account") {
+      // 9/12/2026 : comptes d'une école, tiroir « Modifier l'utilisateur » (nom, adresse, mot de passe).
+      // Six champs par compte seulement : aucune donnée financière ne sort d'ici.
+      const update = requestedAction === "update-user-account";
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: `platform.${requestedAction}`, ...(update ? API_RATE_LIMITS.SCHOOL_ADMIN : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
+      try {
+        if (requestedAction === "school-accounts") sendJson(res, 200, { accounts: await listSchoolAccounts(db, normalizeText(body.schoolId)) });
+        else if (requestedAction === "user-account") sendJson(res, 200, await readUserAccount(db, normalizeText(body.userId)));
+        else sendJson(res, 200, await updateUserAccount({ auth, db, caller, body }));
+      } catch (error) {
+        // Refus prévus (adresse déjà prise, compte introuvable…) : message clair tel quel ; le reste suit la voie commune.
+        if (typeof error?.statusCode === "number" && typeof error?.code === "string" && !error.code.startsWith("auth/")) {
+          sendJson(res, error.statusCode, { error: error.message, code: error.code });
+          return;
+        }
+        throw error;
+      }
       return;
     }
     if (requestedAction === "school-drawer" || requestedAction === "school-history") {
