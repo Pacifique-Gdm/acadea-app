@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { TreeArrowName } from "./TreeArrowName";
 import { ChartPie } from "lucide-react";
 import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
@@ -70,16 +71,16 @@ const mergedNote = (sub: AllocationSubLine, rows: AllocationRow[]) => !allocatio
   {sub.tree.modelName && <span className="ml-1 inline-block text-xs text-slate-500" data-model-name>(modèle : {sub.tree.modelName})</span>}
   {sub.tree.merged && <span className="block text-[11px] text-slate-500" data-merged-lines><span className="inline-block">regroupe : {sub.tree.merged.replace(/ %/g, "\u00a0%")}</span></span>}</>;
 const message = (cause: unknown) => userFacingError(cause, "Répartition indisponible.");
-type Props = { user: AppUser; schools: School[]; selectedSchoolId?: string; onSchoolChange?: (id: string) => void; institution?: School };
-export function FeeAllocationEntry({ user, schools, selectedSchoolId = "", onSchoolChange, institution }: Props) {
+type Props = { user: AppUser; schools: School[]; selectedSchoolId?: string; onSchoolChange?: (id: string) => void; institution?: School; trigger?: MenuToolTrigger };
+export function FeeAllocationEntry({ user, schools, selectedSchoolId = "", onSchoolChange, institution, trigger }: Props) {
   const [open, setOpen] = useState(false);
   const shared = useHasSharedRubrics(user);
   if (!roles.has(user.role) && !shared) return null;
   const selected = schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId);
   return <>
-    <button type="button" aria-label="Répartition des frais" aria-describedby="menu-repartition-description" className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-mint" onClick={() => setOpen(true)}>
+    {trigger ? trigger(() => setOpen(true)) : <button type="button" aria-label="Répartition des frais" aria-describedby="menu-repartition-description" className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm hover:border-mint" onClick={() => setOpen(true)}>
       <span className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><ChartPie className="h-5 w-5" /></span><span className="min-w-0"><span className="block break-words font-bold text-ink">Répartition des frais</span><span id="menu-repartition-description" className="mt-1 block break-words text-sm text-slate-500">{FEE_ALLOCATION_MENU_DESCRIPTION}</span></span></span>
-    </button>
+    </button>}
     {open && <AdminDrawer title="Répartition des frais" closeLabel="Fermer Répartition des frais" width="wide" onClose={() => setOpen(false)}
       toolbar={onSchoolChange && <label className="grid gap-1 text-sm">Établissement<select className="input" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">Toutes les écoles autorisées</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>}>
       <FeeAllocationContent key={`${user.id}:${selected.map((school) => school.id).sort().join("|")}`} user={user} schools={selected} institution={institution} />

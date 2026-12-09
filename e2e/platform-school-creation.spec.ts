@@ -166,6 +166,7 @@ test("propage le niveau canonique et les options jusqu'aux formulaires Admin et 
     const adminPage = await adminContext.newPage();
     await login(adminPage, adminEmail, adminPassword, /\/dashboard/);
     await adminPage.getByRole("button", { name: "Menu", exact: true }).click();
+    await adminPage.getByRole("button", { name: /^École et organisation/ }).click();
     await adminPage.getByRole("button", { name: /^Paramètres école/ }).click();
     const settings = adminPage.getByRole("dialog", { name: "Paramètres école" });
     await expect(settings.getByText(expectedOption, { exact: true })).toBeVisible();

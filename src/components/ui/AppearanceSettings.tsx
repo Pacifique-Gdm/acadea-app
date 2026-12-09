@@ -5,6 +5,7 @@
 // pose la question « Passer en mode … ? » (Annuler / Confirmer, 50/50). Confirmer : changement immédiat et gardé.
 // Annuler ou ✕ : rien ne change. Toucher le mode déjà allumé : rien, pas de question.
 import { useEffect, useRef, useState } from "react";
+import type { MenuToolTrigger } from "./MenuFamilies";
 import { createPortal } from "react-dom";
 import { Monitor, Moon, SunMoon, Sun, X } from "lucide-react";
 import { AdminDrawer } from "./AdminDrawer";
@@ -65,13 +66,13 @@ function AppearanceConfirm({ value, onCancel, onConfirm }: { value: Appearance; 
   );
 }
 
-export function AppearanceSettings() {
+export function AppearanceSettings({ trigger }: { trigger?: MenuToolTrigger } = {}) {
   const appearance = useAppearance();
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<Appearance | null>(null);
   const current = appearanceChoices.find((choice) => choice.value === appearance)?.label ?? "Automatique";
   return <>
-    <button type="button" data-appearance-entry onClick={() => { setAsked(null); setOpen(true); }}
+    {trigger ? trigger(() => { setAsked(null); setOpen(true); }, { description: `Clair, sombre ou automatique. Actuellement : ${current}.` }) : <button type="button" data-appearance-entry onClick={() => { setAsked(null); setOpen(true); }}
       className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
       <span className="flex min-w-0 items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><SunMoon className="h-5 w-5" /></span>
@@ -80,7 +81,7 @@ export function AppearanceSettings() {
           <span className="mt-1 block break-words text-sm text-slate-500">Clair, sombre ou automatique. Actuellement : {current}.</span>
         </span>
       </span>
-    </button>
+    </button>}
     {open && <AdminDrawer title="Apparence" closeLabel="Fermer l'apparence" onClose={() => setOpen(false)}>
       <div className="grid min-w-0 gap-3" data-appearance-settings>
         <p className="text-sm text-slate-600">Le choix reste gardé sur cet appareil. Les PDF restent toujours clairs.</p>

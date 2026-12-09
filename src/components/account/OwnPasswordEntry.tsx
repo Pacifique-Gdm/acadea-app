@@ -2,11 +2,12 @@
 // Mot de passe actuel, puis le nouveau deux fois. Rien d'obligatoire : la personne le change quand elle veut.
 // Firebase vérifie l'ancien et enregistre le nouveau dans le navigateur ; le serveur écrit seulement la trace.
 import { useRef, useState } from "react";
+import type { MenuToolTrigger } from "../ui/MenuFamilies";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { AdminDrawer, ErrorNotice, PasswordField } from "../ui";
 import { changeOwnPassword, ownPasswordProblem, PASSWORD_MIN_LENGTH } from "../../services/userAccounts";
 
-export function OwnPasswordEntry({ email }: { email?: string }) {
+export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -37,7 +38,7 @@ export function OwnPasswordEntry({ email }: { email?: string }) {
 
   const dirty = !done && Boolean(current || next || confirmation);
   return <>
-    <button type="button" data-own-password-entry onClick={() => { reset(); setOpen(true); }}
+    {trigger ? trigger(() => { reset(); setOpen(true); }) : <button type="button" data-own-password-entry onClick={() => { reset(); setOpen(true); }}
       className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
       <span className="flex min-w-0 items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><KeyRound className="h-5 w-5" /></span>
@@ -46,7 +47,7 @@ export function OwnPasswordEntry({ email }: { email?: string }) {
           <span className="mt-1 block break-words text-sm text-slate-500">Mot de passe actuel, puis le nouveau deux fois.</span>
         </span>
       </span>
-    </button>
+    </button>}
     {open && <AdminDrawer title="Changer mon mot de passe" closeLabel="Fermer le changement de mot de passe" onClose={close} dirty={dirty} locked={saving}
       footer={done
         ? <button type="button" className="primary-button w-full justify-center" onClick={close}>Fermer</button>

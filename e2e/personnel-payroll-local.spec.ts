@@ -141,6 +141,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         page.setDefaultTimeout(10_000);
         await login(page, account, authStatuses, authCodes, remoteRequests, authProjects, firestoreProjects);
         await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+        if (kind === "admin") await page.getByRole("button", { name: /^Personnes/ }).click();
         if (kind === "admin") await page.getByRole("button", { name: /Personnels/ }).click();
         await page.getByRole("button", { name: "Créer un personnel", exact: true }).click();
         const drawer = page.getByRole("dialog", { name: "Créer un personnel" });
@@ -195,6 +196,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
       await page.setViewportSize({ width, height: 844 });
       await login(page, accounts.admin, authStatuses, authCodes, remoteRequests, authProjects, firestoreProjects);
       await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+      await page.getByRole("button", { name: /^Personnes/ }).click();
       await page.getByRole("button", { name: /Personnels/ }).click();
       const drawer = page.getByRole("dialog", { name: "Personnels" });
       const actions = [drawer.getByRole("button", { name: "Créer un personnel" }), drawer.getByRole("button", { name: /Statut :/ }), drawer.getByRole("button", { name: "Imprimer", exact: true })];
@@ -218,6 +220,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         page.setDefaultTimeout(10_000);
         await login(page, account, authStatuses, authCodes, remoteRequests, authProjects, firestoreProjects);
         await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+        if (account.role === "school_admin") await page.getByRole("button", { name: /^Mon espace/ }).click();
         const payroll = page.getByRole("button", { name: /Salaire\/Prime/ }).first();
         await expect(payroll).toBeVisible();
         await payroll.click();
@@ -234,6 +237,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         await drawer.getByRole("button", { name: "Fermer mes salaires et primes" }).click();
         await expect(drawer).toBeHidden();
         if (account.role === "school_admin") {
+          await page.getByRole("button", { name: /^École et organisation/ }).click();
           await page.getByRole("button", { name: /Paramètres école/ }).click();
           const school = page.getByRole("dialog", { name: "Paramètres école" });
           await expect(school).toBeVisible();

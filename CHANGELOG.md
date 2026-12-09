@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.66.0] — 2026-12-09 — Fonctionnalité
+- Menu de l'Administrateur rangé en 6 familles qu'on ouvre et ferme, avec la recherche « Rechercher un outil… » ; « Changer mon mot de passe » dans « Mon espace » ; initiales de la personne connectée dans le rond de l'en-tête
+
 ## [1.65.1] — 2026-12-09 — Correction
 - Tiroirs : Valves un champ par ligne ; Cas sociaux sur une ligne sur ordinateur ; un champ seul ne laisse plus de trou (élève, entrées de caisse, paiement du personnel, personnel sans compte, campagnes, fiches de visite, Coordination, informations de l'école)
 
