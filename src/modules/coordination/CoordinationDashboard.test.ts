@@ -74,7 +74,7 @@ describe("alignement du Dashboard Coordination", () => {
     expect(description).toBeGreaterThan(title);
     expect(actions).toBeGreaterThan(description);
     expect(dashboard).not.toContain("lg:flex-row lg:items-end lg:justify-between");
-    expect(dashboard).toContain("grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-");
+    expect(dashboard).toContain("grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-");
     for (const control of ["Filtrer par école", "Filtrer par section", "Date de début", "Date de fin", "Réinitialiser", "Exporter PDF"]) {
       expect(dashboard).toContain(control);
     }
