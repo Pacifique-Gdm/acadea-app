@@ -1,5 +1,5 @@
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
@@ -16,6 +16,8 @@ import { markNotificationsReadTargeted } from "../../services/notificationsPagin
 import { fetchParentMessageQuota, sendParentMessageWithQuota } from "../../services/parentMessaging";
 import type { ParentMessageQuota } from "../../services/parentMessaging";
 import { loadSchoolMessageRecipients, type SchoolMessageRecipient } from "../../services/schoolMessaging";
+import { fetchSchoolMessageRecipients, peekSchoolMessageRecipients, recipientsAreFresh, recipientsMemoryKey } from "../../hooks/useSchoolMessageRecipients";
+import { readStaffChildrenRefresh as readHeaderRefresh, subscribeStaffChildrenRefresh as subscribeHeaderRefresh } from "../../services/staffChildren";
 import { medicalRecordReadErrorMessage, subscribeToParentMedicalRecords } from "../../services/studentMedicalRecords";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
 import { resolvePaymentCashierName } from "../../utils/finance";
@@ -119,7 +121,10 @@ export function ParentPortal({
   const [messageRecipientMode, setMessageRecipientMode] = useState<AdministrativeRecipientMode>("all");
   const [messageRecipientKind, setMessageRecipientKind] = useState<RecipientDirectoryKind>("administrative");
   const [messageRecipientSearch, setMessageRecipientSearch] = useState("");
-  const [messageRecipients, setMessageRecipients] = useState<SchoolMessageRecipient[]>([]);
+  // Petit lot « Message » : destinataires gardés en mémoire pendant la session (comme les arriérés) ; relus seulement par ↻.
+  const parentRecipientsKey = recipientsMemoryKey(user.id, school.id);
+  const headerRefresh = useSyncExternalStore(subscribeHeaderRefresh, readHeaderRefresh, readHeaderRefresh);
+  const [messageRecipients, setMessageRecipients] = useState<SchoolMessageRecipient[]>(() => peekSchoolMessageRecipients(parentRecipientsKey) ?? []);
   const [messageRecipientsLoading, setMessageRecipientsLoading] = useState(false);
   const receiptAction = useAsyncAction();
   const [messageRecipientsError, setMessageRecipientsError] = useState("");
@@ -191,9 +196,12 @@ export function ParentPortal({
   useEffect(() => {
     if (activeParentTab !== "messages" || !canUseFirestoreData()) return undefined;
     let cancelled = false;
-    setMessageRecipientsLoading(true);
+    const kept = peekSchoolMessageRecipients(parentRecipientsKey);
+    // Blocs flous seulement au tout premier chargement ; une liste gardée s'affiche tout de suite, sans lecture.
+    if (kept) { setMessageRecipients(kept); setMessageRecipientsLoading(false); if (recipientsAreFresh(parentRecipientsKey, headerRefresh)) return undefined; }
+    else setMessageRecipientsLoading(true);
     setMessageRecipientsError("");
-    loadSchoolMessageRecipients()
+    fetchSchoolMessageRecipients(parentRecipientsKey, undefined, () => loadSchoolMessageRecipients())
       .then((recipients) => {
         if (cancelled) return;
         setMessageRecipients(recipients);
@@ -202,7 +210,7 @@ export function ParentPortal({
       .catch((error) => { if (!cancelled) setMessageRecipientsError(userFacingError(error, "Destinataires indisponibles.")); })
       .finally(() => { if (!cancelled) setMessageRecipientsLoading(false); });
     return () => { cancelled = true; };
-  }, [activeParentTab, user.id]);
+  }, [activeParentTab, parentRecipientsKey, headerRefresh]);
 
   // Lot 26b : « Cotes de mes enfants » préparé dès l'affichage du Menu.
   useEffect(() => { if (activeParentTab === "menu") prefetchParentPublishedGrades(school.id, year.id); }, [activeParentTab, school.id, year.id]);
