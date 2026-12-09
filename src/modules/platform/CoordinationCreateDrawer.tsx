@@ -35,12 +35,12 @@ export function CoordinationCreateDrawer({ schools, onClose, onSuccess }: { scho
   }
 
   return <AdminDrawer title="Créer Coordination" closeLabel="Fermer la création de Coordination" onClose={() => !busy && onClose()}>
-    <div className="grid min-w-0 gap-3">
+    <div className="grid min-w-0 gap-3" data-form-grid>
       <label className="grid gap-1 text-sm font-medium">Nom<input className="input" value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">Code / sigle<input className="input" value={code} onChange={(event) => setCode(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">Téléphone<input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">E-mail institutionnel<input className="input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm font-medium">Adresse<input className="input" value={address} onChange={(event) => setAddress(event.target.value)} /></label>
+      <label className="col-span-full grid gap-1 text-sm font-medium">Adresse<input className="input" value={address} onChange={(event) => setAddress(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">Nom Coordinateur<input className="input" value={coordinatorName} onChange={(event) => setCoordinatorName(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-medium">E-mail Coordinateur<input className="input" type="email" value={coordinatorEmail} onChange={(event) => setCoordinatorEmail(event.target.value)} /></label>
       <PasswordField label="Mot de passe temporaire" value={coordinatorPassword} onChange={setCoordinatorPassword} minLength={6}/>
