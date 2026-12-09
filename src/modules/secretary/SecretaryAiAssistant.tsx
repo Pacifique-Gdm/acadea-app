@@ -64,7 +64,7 @@ export function SecretaryAiAssistant({ user, people = NO_PEOPLE, schoolId, acade
         ...(documentDate ? { documentDate } : {}), ...(documentTime ? { documentTime } : {}), scope: effectiveScope, sections: sectionsSent, documentContext,
         action, originalText: original, context: sectionsSent, tone, length, additionalInstruction: instruction, consentConfirmed: true, knownNames,
       });
-      const normalizedSections = Object.fromEntries(Object.entries(response.sections ?? {}).filter((entry): entry is [string, string] => entry[0] in sections && typeof entry[1] === "string" && entry[1].trim().length > 0));
+      const normalizedSections = Object.fromEntries(Object.entries(response.sections ?? {}).filter((entry): entry is [string, string] => entry[0] in sections && typeof entry[1] === "string" && (entry[1].trim().length > 0 || entry[0] in sectionsSent)));
       if (!validateAiSectionsForScope(effectiveScope, sectionsSent, normalizedSections)) throw new Error("INVALID_AI_RESPONSE: La réponse de l’Assistant IA est incomplète ou ne respecte pas la portée demandée.");
       if (Object.keys(normalizedSections).length === 0 && !response.proposedText?.trim()) throw new Error("INVALID_AI_RESPONSE: La réponse de l’Assistant IA ne contient pas de proposition exploitable.");
       if (import.meta.env.VITE_APP_ENV !== "production") console.info("Secretary AI report response", { event: "secretary_ai_response_received", requestDurationMs: Date.now() - requestStartedAt, generatedLength: Object.values(normalizedSections).join("").length || response.proposedText?.length || 0, sectionKeysReceived: Object.keys(response.sections ?? {}), generatedSectionKeys: Object.keys(normalizedSections) });
