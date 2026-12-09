@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.63.1] — 2026-12-09 — Correction
+- Tiroirs : Valves un champ par ligne ; Cas sociaux sur une ligne sur ordinateur ; un champ seul ne laisse plus de trou (élève, entrées de caisse, paiement du personnel, personnel sans compte, campagnes, fiches de visite, Coordination, informations de l'école)
+
 ## [1.63.0] — 2026-12-09 — Fonctionnalité
 - Messagerie entre Administrateurs : un Administrateur écrit aux autres Administrateurs de sa propre école et leur répond (nom et fonction, badge, notification), jamais à une autre école
 

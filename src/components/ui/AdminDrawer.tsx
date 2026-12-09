@@ -5,6 +5,7 @@ import { DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "
 import { registerOpenDrawer } from "./drawerNavigation";
 import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
+import { useLoneFormFields } from "./formGridLoneFields";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
@@ -45,6 +46,7 @@ export function AdminDrawer({
   onDiscard?: () => void;
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
+  useLoneFormFields(drawerRef);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   // La croix, Échap et le clic à côté passent tous par ici : retour d'un niveau, sinon fermeture.
