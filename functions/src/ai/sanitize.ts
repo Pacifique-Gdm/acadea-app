@@ -21,7 +21,8 @@ const SENSITIVE_PATTERNS: Array<{ code: string; expression: RegExp; replacement?
 ];
 
 const FORBIDDEN_CONTENT_PATTERNS = [
-  { code: "medical", expression: /\b(diagnostic|groupe sanguin|rhésus|allergie|maladie chronique|traitement médical|vaccination|handicap médical|fiche médicale)\b/i },
+  // « Le diagnostic de la situation » est un mot banal : seuls « Diagnostic : … », « diagnostic médical » et « diagnostiqué » restent refusés (essai du 9/12/2026).
+  { code: "medical", expression: /\b(?:groupe sanguin|rhésus|allergie|maladie chronique|traitement médical|vaccination|handicap médical|fiche médicale)\b|\bdiagnostic\s*[:=]|\bdiagnostics?\s+(?:médica(?:l|ux)|de\s+santé)|\bdiagnostiqu(?:é|ée|és|ées)(?![a-zà-ÿ])/i },
   { code: "biometric", expression: /\b(empreinte digitale|donnée biométrique|biométrie|modèle biométrique)\b/i },
 ];
 

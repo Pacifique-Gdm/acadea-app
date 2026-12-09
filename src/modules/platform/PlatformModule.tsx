@@ -37,6 +37,10 @@ import { orderSchoolYears } from "../../utils/schoolYears";
 import { SchoolInformationEditDrawer } from "./SchoolInformationEditDrawer";
 import { primeSchoolLogo } from "../../services/schoolLogo";
 import { SchoolAcronymEditDrawer } from "./SchoolAcronymEditDrawer";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
+import { SchoolAccountsDrawer } from "../../components/account/SchoolAccountsDrawer";
+import { UserAccountDrawer } from "../../components/account/UserAccountDrawer";
+import type { ManagedAccount } from "../../services/userAccounts";
 import { schoolInformationPatch } from "./schoolInformation";
 import type { SchoolInformationDraft } from "./schoolInformation";
 import { canonicalSchoolOption, normalizeSchoolOptions, schoolOptionDisplayName, SCHOOL_OPTION_RENAME_CONFIRMATION } from "../../utils/schoolOptions";
@@ -196,6 +200,9 @@ export function PlatformModule({
   const [schoolEditSaving, setSchoolEditSaving] = useState(false);
   const [schoolEditError, setSchoolEditError] = useState("");
   const [schoolAcronymTargetId, setSchoolAcronymTargetId] = useState("");
+  // 9/12/2026 : comptes et mots de passe (tiroirs « Comptes et mots de passe » et « Modifier l'utilisateur »).
+  const [accountsSchool, setAccountsSchool] = useState<{ id: string; name: string } | null>(null);
+  const [accountEdit, setAccountEdit] = useState<{ userId: string; schoolName: string } | null>(null);
   const [schoolAcronymSaving, setSchoolAcronymSaving] = useState(false);
   const [schoolAcronymError, setSchoolAcronymError] = useState("");
   const [optionRenameTarget, setOptionRenameTarget] = useState("");
@@ -839,16 +846,9 @@ export function PlatformModule({
     setAdminModalOpen(true);
   }
 
-  function openEditAdminModal(admin: AppUser) {
-    setAdminSaveError("");
-    setEditingAdminId(admin.id);
-    setAdminName(admin.name);
-    setAdminPhone(admin.phone ?? "");
-    setModalAdminEmail(admin.email);
-    setModalAdminPassword("");
-    setModalAdminPasswordConfirm("");
-    setShowModalPassword(false);
-    setAdminModalOpen(true);
+  // 9/12/2026 : le nom et l'adresse changés par le serveur sont repris tout de suite dans la liste affichée.
+  function applySavedAccount(account: ManagedAccount) {
+    updateData({ users: data.users.map((item) => (item.id === account.id ? { ...item, name: account.name, email: account.email } : item)) }, { persist: false });
   }
 
   async function saveAdmin() {
@@ -1545,6 +1545,7 @@ export function PlatformModule({
                 )}
               </div>
 
+              <OwnPasswordEntry email={user.email} />
               <AppearanceSettings />
               <div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">
                 <LogoutButton onClick={onLogout} />
@@ -1797,6 +1798,9 @@ export function PlatformModule({
                 >
                   <Plus className="h-4 w-4" /> Ajouter un admin
                 </button>
+                <button onClick={() => setAccountsSchool({ id: drawerSchool.id, name: drawerSchool.name })} className="secondary-button w-full justify-center" type="button" data-open-school-accounts>
+                  <UsersRound className="h-4 w-4" /> Comptes et mots de passe
+                </button>
                 {drawerAdmins.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun administrateur pour cette école.</p>}
                 {drawerAdmins.map((admin) => (
                   <div key={admin.id} className="rounded border border-slate-200 p-3">
@@ -1809,7 +1813,7 @@ export function PlatformModule({
                       <StatusPill active={admin.status !== "inactive"} />
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => openEditAdminModal(admin)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
+                      <button onClick={() => setAccountEdit({ userId: admin.id, schoolName: drawerSchool.name })} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
                         Modifier
                       </button>
                       <button onClick={() => void toggleAdminStatus(admin)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
@@ -1851,6 +1855,9 @@ export function PlatformModule({
           onSave={(draft, confirmation) => void saveSchoolInformation(draft, confirmation)}
         />
       )}
+
+      {accountsSchool && <SchoolAccountsDrawer key={accountsSchool.id} schoolId={accountsSchool.id} schoolName={accountsSchool.name} onClose={() => setAccountsSchool(null)} onAccountSaved={applySavedAccount} />}
+      {accountEdit && <UserAccountDrawer key={accountEdit.userId} userId={accountEdit.userId} context={accountEdit.schoolName} onClose={() => setAccountEdit(null)} onSaved={applySavedAccount} />}
 
       {schoolAcronymTarget && <SchoolAcronymEditDrawer key={schoolAcronymTarget.id} school={schoolAcronymTarget} saving={schoolAcronymSaving} error={schoolAcronymError} onClose={() => !schoolAcronymSaving && setSchoolAcronymTargetId("")} onSave={(acronym, confirmation) => void saveSchoolAcronym(acronym, confirmation)} />}
 

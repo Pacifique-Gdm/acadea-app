@@ -140,13 +140,29 @@ export function isGeneratedContentIdentical(source: Record<string, string>, gene
   return keys.length > 0 && keys.every((key) => normalizeForComparison(generated[key] ?? "") === normalizeForComparison(source[key] ?? ""));
 }
 
-export function validateGeneratedSections(expectedKeys: string[], generated: Record<string, string>) {
+const isEmptyText = (value: string | undefined) => !value || /^[\p{P}\p{S}\s]*$/u.test(value);
+
+/**
+ * Chaque rubrique demandée doit revenir. Une rubrique que la personne avait laissée vide peut revenir vide :
+ * l'IA ne doit pas inventer ce qui manque (essai du 9/12/2026 : 12 lettres sur 13 refusées à tort).
+ */
+export function validateGeneratedSections(expectedKeys: string[], generated: Record<string, string>, source: Record<string, string> = {}) {
   const keys = Object.keys(generated);
   if (keys.length !== expectedKeys.length || keys.some((key) => !expectedKeys.includes(key)) || expectedKeys.some((key) => !(key in generated))) return false;
-  return expectedKeys.every((key) => {
-    const value = generated[key];
-    return typeof value === "string" && value.trim().length > 0 && !/^[\p{P}\p{S}\s]+$/u.test(value);
-  });
+  if (expectedKeys.every((key) => isEmptyText(generated[key]))) return false;
+  return expectedKeys.every((key) => typeof generated[key] === "string" && (!isEmptyText(generated[key]) || isEmptyText(source[key])));
+}
+
+/** Rubriques laissées vides par l'IA parce que rien n'était fourni : vidées proprement et signalées « à compléter ». */
+export function markSectionsToComplete(expectedKeys: string[], generated: Record<string, string>, missing: { field: string; message: string }[]) {
+  const sections = { ...generated };
+  const added = [...missing];
+  for (const key of expectedKeys) {
+    if (!isEmptyText(sections[key])) continue;
+    sections[key] = "";
+    if (!added.some((item) => item.field === key)) added.push({ field: key, message: "À compléter : aucune information fournie." });
+  }
+  return { sections, missingInformation: added };
 }
 
 export function readOpenAiFailure(status: number, value: unknown): OpenAiFailure {

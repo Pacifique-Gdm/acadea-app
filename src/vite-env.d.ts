@@ -80,6 +80,9 @@ declare module "firebase/auth" {
   ): () => void;
   export function sendPasswordResetEmail(auth: unknown, email: string): Promise<void>;
   export function signOut(auth: unknown): Promise<void>;
+  export const EmailAuthProvider: { credential(email: string, password: string): unknown };
+  export function reauthenticateWithCredential(user: unknown, credential: unknown): Promise<unknown>;
+  export function updatePassword(user: unknown, newPassword: string): Promise<void>;
 }
 
 declare module "firebase/firestore" {
