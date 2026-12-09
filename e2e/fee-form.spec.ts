@@ -39,6 +39,7 @@ test("Types de frais — persistance, confirmations, classement et responsive is
     } catch { throw new Error("Saisie E2E impossible, identifiants non affichés."); }
     await expect(target).not.toHaveURL(/\/login/, { timeout: 60000 });
     await target.getByRole("button", { name: "Menu", exact: true }).click();
+    await target.getByRole("button", { name: /^Argent/ }).click();
     await target.getByRole("button", { name: /Types de frais/ }).click();
   }
   const drawer = () => page.getByRole("dialog", { name: "Types de frais", exact: true });
@@ -161,6 +162,7 @@ test("Types de frais — persistance, confirmations, classement et responsive is
     expect((await db.doc(`feeTypes/${id}`).get()).data()!.amount).toBe(2500000.75);
     await page.reload();
     await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("button", { name: /^Argent/ }).click();
     await page.getByRole("button", { name: /Types de frais/ }).click();
     await expect(row()).toContainText(/2[\s\u00a0\u202f]500[\s\u00a0\u202f]000,75 FC/);
     await page.getByRole("button", { name: "Fermer Types de frais", exact: true }).click();

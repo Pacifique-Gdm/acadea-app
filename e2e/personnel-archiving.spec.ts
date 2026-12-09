@@ -18,6 +18,7 @@ async function login(page: Page, email: string, password: string, route: RegExp)
 async function openPersonnel(page: Page) {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+  await page.getByRole("button", { name: /^Personnes/ }).click();
   await page.getByRole("button", { name: /Personnels/ }).click();
   await expect(page.getByRole("dialog", { name: "Personnels" })).toBeVisible();
 }
