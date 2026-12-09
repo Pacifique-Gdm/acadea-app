@@ -15,6 +15,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
   const scope = `${user.id}:${user.role}:${schoolId}:${schoolYearId}:${userSectionIds(user).join(",")}`;
   const [dataScope, setDataScope] = useState(scope);
   const [teachers,setTeachers]=useState<StudyTeacher[]>([]),[subjects,setSubjects]=useState<StudySubject[]>([]),[classes,setClasses]=useState<StudyClass[]>([]),[students,setStudents]=useState<Student[]>([]),[assignments,setAssignments]=useState<PedagogicalAssignment[]>([]),[titulars,setTitulars]=useState<ClassTitular[]>([]),[availabilities,setAvailabilities]=useState<TeacherAvailability[]>([]),[periods,setPeriods]=useState<SchedulePeriod[]>([]),[timetables,setTimetables]=useState<Timetable[]>([]),[timetableEntries,setTimetableEntries]=useState<TimetableEntry[]>([]),[rooms,setRooms]=useState<StudyRoom[]>([]);
+  const [studentsReady,setStudentsReady]=useState(false);
   const [attendanceSettings,setAttendanceSettings]=useState<AttendanceSettings>();
   const [error,setError]=useState("");
   const { token: loadRetryToken } = useLoadRetry(Boolean(error));
@@ -57,9 +58,10 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
   useEffect(() => {
     let active = true;
     setStudents([]);
+    setStudentsReady(false);
     if (!includeStudents) return;
     const stop = subscribeToStudyStudents(user, schoolId, schoolYearId,
-      (rows) => { if (active) setStudents(rows); }, (cause) => { if (active) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+      (rows) => { if (active) { setStudents(rows); setStudentsReady(true); } }, (cause) => { if (active) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
     return () => { active = false; stop(); };
   }, [includeStudents, refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
   const scopedClasses = useMemo(() => canonicalOperationalClasses(classes, students, schoolId, schoolYearId, userSectionIds(user)), [classes, schoolId, schoolYearId, students, user]);
@@ -77,6 +79,6 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
   const schedulesReady = ["timetables", "timetableEntries"].every((source) => loadedSources.has(source));
   const workflowReady = generationReady && schedulesReady && loadedSources.has("rooms") && !error;
   // Effects run after paint: never expose the previous scope during that render.
-  if (dataScope !== scope) return {teachers:[],subjects:[],classes:[],sourceClasses:[],students:[],assignments:[],titulars:[],availabilities:[],periods:[],timetables:[],timetableEntries:[],rooms:[],attendanceSettings:undefined,error:"",generationReady:false,schedulesReady:false,workflowReady:false};
-  return {teachers:scopedTeachers,subjects:scopedSubjects,classes:scopedClasses,sourceClasses:classes,students:scopedStudents,assignments:scopedAssignments,titulars:scopedTitulars,availabilities,periods,timetables,timetableEntries:activeTimetableEntries,rooms,attendanceSettings,error,generationReady,schedulesReady,workflowReady};
+  if (dataScope !== scope) return {teachers:[],subjects:[],classes:[],sourceClasses:[],students:[],assignments:[],titulars:[],availabilities:[],periods:[],timetables:[],timetableEntries:[],rooms:[],attendanceSettings:undefined,error:"",studentsReady:false,generationReady:false,schedulesReady:false,workflowReady:false};
+  return {teachers:scopedTeachers,subjects:scopedSubjects,classes:scopedClasses,sourceClasses:classes,students:scopedStudents,assignments:scopedAssignments,titulars:scopedTitulars,availabilities,periods,timetables,timetableEntries:activeTimetableEntries,rooms,attendanceSettings,error,studentsReady,generationReady,schedulesReady,workflowReady};
 }
