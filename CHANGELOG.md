@@ -3,8 +3,8 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.61.3] — 2026-12-09 — Correction
-- Message : la liste des destinataires reste en mémoire pendant la session, dans tous les rôles (0 lecture en revenant sur l'onglet ou en changeant de choix) ; mise à jour par la flèche ↻ ou après un vrai changement
+## [1.62.0] — 2026-12-09 — Fonctionnalité
+- Assistant IA : noms et téléphones cachés à l'IA puis remis, montants et dates gardés, dépense limitée à 5 dollars par mois, textes tout en français
 
 ## [1.61.2] — 2026-12-09 — Correction
 - Tiroirs sur ordinateur : champs courts côte à côte dans 10 autres formulaires (grille commune), téléphone inchangé

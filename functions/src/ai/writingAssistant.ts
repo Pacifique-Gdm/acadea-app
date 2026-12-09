@@ -4,9 +4,11 @@ import { logger } from "firebase-functions";
 import { defineSecret } from "firebase-functions/params";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { AI_ACTIONS, AI_LENGTHS, AI_TONES, type AiAction, type AiScope, type AiScopeSelection, type AiWritingRequest, type AiWritingResponse } from "./types.js";
-import { containsForbiddenAiContent, sanitizeAiText, sanitizeSelectedSections, whitelistDocumentContext } from "./sanitize.js";
+import { containsForbiddenAiContent, sanitizeAiText, whitelistDocumentContext } from "./sanitize.js";
 import { buildStructuredWritingResponseFormat, classifyOpenAiFailure, extractOpenAiResponseText, isGeneratedContentIdentical, normalizeOpenAiSections, readOpenAiFailure, validateGeneratedSections } from "./openAiResponse.js";
 import { addOpenAiTokens, AI_UNAVAILABLE_MESSAGE, openAiAttemptTimeout, openAiModel } from "./openAiModel.js";
+import { createPersonalDataMask, MASK_INSTRUCTION, readKnownNames, type PersonalDataMask } from "./personalData.js";
+import { createRequestCost, reserveAiBudget, settleAiBudget } from "./aiBudget.js";
 import { assertSecretaryAiIdentity, assertSecretaryAiProfile } from "./schoolAiAccess.js";
 import { enforceCallableRateLimit, FUNCTION_RATE_LIMITS, type RateLimitDatabase } from "../security/rateLimit.js";
 import { completeSchoolAiUsage, prepareSchoolAiUsage, releaseSchoolAiUsage, reserveSchoolAiUsage, type AiUsageDatabase } from "./schoolAiUsage.js";
@@ -15,6 +17,11 @@ import { assertActiveSchoolYear, type SchoolYearDatabase } from "../security/sch
 const openAiApiKey = defineSecret("OPENAI_API_KEY");
 export const AI_ASSISTANT_VERSION = "2026-07-30-actions-v2";
 const FUNCTION_REGION = "europe-west1";
+/** Jamais remis dans la réponse, contrairement aux noms et aux coordonnées. */
+const REMOVED_SECRETS = new Set(["password", "api_key", "uid", "financial", "private_url"]);
+const TOO_LONG_MESSAGE = "Le texte dépasse la longueur permise. Choisissez moins de rubriques.";
+/** Reformuler rend un texte presque aussi long : inutile de payer une réponse qui serait coupée. */
+const REFORMULATED_TOKENS_PER_LETTER = 0.17;
 const coreActions = new Set<AiAction>(AI_ACTIONS);
 const allowedScopes = new Set(["full_document", "location", "subject", "participants", "discussedPoints", "decisions", "recommendations", "salutation", "introduction", "mainMessage", "details", "justification", "expectedFollowUp", "conclusion", "closingFormula"]);
 const allowedDocuments = new Set(["outgoing_correspondence", "meeting_minutes", "activity_report", "incident_report", "official_minutes", "administrative_note", "other"]);
@@ -80,7 +87,10 @@ export function validateInput(value: unknown): AiWritingRequest {
   return input as AiWritingRequest;
 }
 
-export function minimizeAiRequest(input: AiWritingRequest): AiWritingRequest {
+const requestTexts = (input: AiWritingRequest) => [...Object.values(input.sections), input.additionalInstruction, input.originalText ?? "", input.documentTypeLabel];
+export const requestMask = (input: AiWritingRequest) => createPersonalDataMask(readKnownNames(input.knownNames), requestTexts(input));
+
+export function minimizeAiRequest(input: AiWritingRequest, { mask }: Pick<PersonalDataMask, "mask"> = requestMask(input)): AiWritingRequest {
   const selectedKeys = input.scope === "full_document"
     ? Object.keys(input.sections)
     : typeof input.scope === "string"
@@ -97,12 +107,13 @@ export function minimizeAiRequest(input: AiWritingRequest): AiWritingRequest {
   }
   return {
     ...input,
-    sections: sanitizeSelectedSections(selectedSections),
-    originalText: sanitizeAiText(input.originalText ?? "").sanitized,
-    additionalInstruction: sanitizeAiText(input.additionalInstruction).sanitized,
-    documentTypeLabel: sanitizeAiText(input.documentTypeLabel).sanitized,
+    sections: Object.fromEntries(Object.entries(selectedSections).map(([key, value]) => [key, mask(value)])),
+    originalText: mask(input.originalText ?? ""),
+    additionalInstruction: mask(input.additionalInstruction),
+    documentTypeLabel: mask(input.documentTypeLabel),
     documentContext: whitelistDocumentContext(input.documentContext) as AiWritingRequest["documentContext"],
     context: {},
+    knownNames: undefined,
   };
 }
 
@@ -115,9 +126,9 @@ export function buildInstructions(input: AiWritingRequest) {
   const lengthInstructions: Record<AiWritingRequest["length"], string> = { short: "Produis une version courte et directe.", standard: "Produis une version équilibrée.", developed: "Produis une version détaillée, structurée et approfondie sans élargir la portée." };
   const context = input.documentContext;
   const scopeKeys = requestedSectionKeys(input);
-  const scopeInstruction = `Traite séparément et retourne exactement les sections suivantes, dans cet ordre : ${scopeKeys.join(", ")}. Ne retourne aucune autre section. Ne fusionne pas les sections et ne déplace jamais une information d'une section vers une autre.${input.documentCategory === "rapport" ? " La section decisions contient uniquement les décisions prises ; recommendations contient uniquement les suites conseillées. N'invente jamais de signataire." : ""}`;
+  const scopeInstruction = `Traite séparément et retourne exactement les sections suivantes, dans cet ordre : ${scopeKeys.join(", ")}. Ne retourne aucune autre section. Laisse proposedText vide : tout le texte va dans sections. Ne fusionne pas les sections et ne déplace jamais une information d'une section vers une autre.${input.documentCategory === "rapport" ? " La section decisions contient uniquement les décisions prises ; recommendations contient uniquement les suites conseillées. N'invente jamais de signataire." : ""}`;
   const structuredReportInstruction = ` ${ACADEA_AI_IDENTITY} ${ACADEA_AI_SECTION_EXPERTISE} ${scopeInstruction}`;
-  return `Tu es l'assistant rédactionnel administratif d'Acadéa. Écris uniquement en français correct. Tu proposes un brouillon à vérifier humainement. N'invente jamais de fait, personne, date, référence, montant, décision, sanction, vote ou signature. Préserve strictement les informations explicitement fournies. Ne génère jamais l'en-tête, la référence automatique, le statut, le signataire, la signature, le cachet ou les données d'envoi. La proposition doit refléter clairement l'action demandée. Ne recopie jamais simplement le texte source : une réponse identique est invalide pour toutes les actions, y compris la correction. Portée : ${JSON.stringify(input.scope)}. Action : ${input.action}. Ton : ${input.tone}. Longueur : ${input.length}. Instruction complémentaire : ${input.additionalInstruction}. ${actionInstructions[input.action]} ${toneInstructions[input.tone]} ${lengthInstructions[input.length]}${structuredReportInstruction} Informations du document : catégorie=${input.documentCategory}; type=${input.documentTypeLabel}; date=${context.date || input.documentDate || "non fournie"}; heure=${context.time || input.documentTime || "non fournie"}; heure de fin=${context.endTime || "non fournie"}; établissement=${context.schoolName || "non fourni"}; année scolaire=${context.academicYearName || "non fournie"}. Utilise les date et heure fournies. Ne déclare pas qu'elles sont manquantes lorsqu'elles existent. Ne les invente pas lorsqu'elles sont absentes.`;
+  return `Tu es l'assistant rédactionnel administratif d'Acadéa. Écris uniquement en français correct. Tu proposes un brouillon à vérifier humainement. N'invente jamais de fait, personne, date, référence, montant, décision, sanction, vote ou signature. Préserve strictement les informations explicitement fournies. Ne génère jamais l'en-tête, la référence automatique, le statut, le signataire, la signature, le cachet ou les données d'envoi. La proposition doit refléter clairement l'action demandée. Ne recopie jamais simplement le texte source : une réponse identique est invalide pour toutes les actions, y compris la correction. Portée : ${JSON.stringify(input.scope)}. Action : ${input.action}. Ton : ${input.tone}. Longueur : ${input.length}. Instruction complémentaire : ${input.additionalInstruction}. ${actionInstructions[input.action]} ${toneInstructions[input.tone]} ${lengthInstructions[input.length]}${structuredReportInstruction}${MASK_INSTRUCTION} Informations du document : catégorie=${input.documentCategory}; type=${input.documentTypeLabel}; date=${context.date || input.documentDate || "non fournie"}; heure=${context.time || input.documentTime || "non fournie"}; heure de fin=${context.endTime || "non fournie"}; établissement=${context.schoolName || "non fourni"}; année scolaire=${context.academicYearName || "non fournie"}. Utilise les date et heure fournies. Ne déclare pas qu'elles sont manquantes lorsqu'elles existent. Ne les invente pas lorsqu'elles sont absentes.`;
 }
 
 export function buildOpenAiRequestBody(input: AiWritingRequest, model: string, instructionSuffix = "") {
@@ -161,10 +172,11 @@ export const secretaryAiWritingAssistant = onCall({ region: FUNCTION_REGION, tim
   const projectId = firebaseProjectId();
   if (diagnosticLoggingEnabled(projectId)) logger.info("Secretary AI request diagnostic", { version: AI_ASSISTANT_VERSION, action: rawInput.action ?? null, scope: rawInput.scope ?? null, documentCategory: rawInput.documentCategory ?? null, documentType: rawInput.documentType ?? null, documentTypeLabel: rawInput.documentTypeLabel ?? null, sectionKeysReceived: rawInput.sections && typeof rawInput.sections === "object" ? Object.keys(rawInput.sections) : [], projectId, region: FUNCTION_REGION });
   const input = validateInput(request.data);
-  const minimizedInput = minimizeAiRequest(input);
   if (diagnosticLoggingEnabled(projectId)) logger.info("Secretary AI validated request", { event: "secretary_ai_backend_request", action: input.action, scope: input.scope, tone: input.tone, length: input.length, targetSectionKey: input.targetSection?.key ?? null, sourceLength: Object.values(input.sections).join("").length, sectionKeysReceived: Object.keys(input.sections) });
   const db = getFirestore();
   const { auth, schoolId } = assertSecretaryAiIdentity(request.auth, input.schoolId);
+  const personalData = requestMask(input);
+  const minimizedInput = minimizeAiRequest(input, personalData);
   await assertActiveSchoolYear(db as unknown as SchoolYearDatabase, schoolId, input.academicYearId);
   const usageDatabase = db as unknown as AiUsageDatabase;
   const profileSnapshot = await db.doc(`users/${auth.uid}`).get();
@@ -175,18 +187,21 @@ export const secretaryAiWritingAssistant = onCall({ region: FUNCTION_REGION, tim
   const settings = (schoolData.aiSettings ?? {}) as Record<string, unknown>;
   if ((Array.isArray(settings.allowedRoles) && !settings.allowedRoles.includes("secretary")) || (Array.isArray(settings.allowedActions) && !settings.allowedActions.includes(input.action))) throw new HttpsError("permission-denied", "L'assistant IA n'est pas autorisé pour cette action.");
   const maxCharacters = typeof settings.maxInputCharacters === "number" ? Math.min(settings.maxInputCharacters, 20000) : 12000;
-  const detectedSensitiveData = [...new Set([...Object.values(input.sections), input.additionalInstruction, input.originalText ?? ""].flatMap((value) => sanitizeAiText(value).detected))];
+  const removedSecrets = [...Object.values(input.sections), input.additionalInstruction, input.originalText ?? ""].some((value) => sanitizeAiText(value).detected.some((code) => REMOVED_SECRETS.has(code)));
   const sentCharacters = JSON.stringify({ sections: minimizedInput.sections, documentContext: minimizedInput.documentContext }).length;
   if (sentCharacters > maxCharacters) throw new HttpsError("invalid-argument", `Le texte dépasse la limite de ${maxCharacters} caractères.`);
   const apiKey = openAiApiKey.value(); if (!apiKey) throw new HttpsError("failed-precondition", "L'assistant IA n'est pas configuré.");
   await reserveSchoolAiUsage(usageDatabase, { schoolId, userId: auth.uid, idempotencyKey: input.idempotencyKey });
-  let generationSucceeded = false;
-  let result: AiWritingResponse | undefined; let providerStatus = "failed"; const model = openAiModel(); const tokens = { inputTokens: 0, outputTokens: 0 };
+  let generationSucceeded = false; let budgetMonth: string | undefined;
+  let result: AiWritingResponse | undefined; let providerStatus = "failed"; const model = openAiModel(); const tokens = { inputTokens: 0, outputTokens: 0 }; const cost = createRequestCost(model, TOO_LONG_MESSAGE);
+  const sourceLetters = Object.values(minimizedInput.sections).join("").length;
   try {
+    budgetMonth = await reserveAiBudget(usageDatabase);
     const transformation = await runTransformationAttempts(minimizedInput, async (retryCount) => {
+      const body = cost.limit(buildOpenAiRequestBody(minimizedInput, model, retryCount === 1 ? " La première réponse était identique à la source. Produis cette fois une transformation réelle et visible, sans inventer de faits." : ""), input.action === "reformulate" ? sourceLetters * REFORMULATED_TOKENS_PER_LETTER : 0);
       const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), openAiAttemptTimeout(startedAt));
-      const retryInstruction = retryCount === 1 ? " La première réponse était identique à la source. Produis cette fois une transformation réelle et visible, sans inventer de faits." : "";
-      const response = await fetch("https://api.openai.com/v1/responses", { method: "POST", signal: controller.signal, headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify(buildOpenAiRequestBody(minimizedInput, model, retryInstruction)) }).catch((error) => { clearTimeout(timer); throw error; });
+      const response = await fetch("https://api.openai.com/v1/responses", { method: "POST", signal: controller.signal, headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch((error) => { clearTimeout(timer); cost.failed(error); throw error; });
+      if (!response.ok) cost.refused();
       const provider = await (response.json() as Promise<unknown>).finally(() => clearTimeout(timer));
       addOpenAiTokens(tokens, provider);
       if (!response.ok) {
@@ -195,6 +210,7 @@ export const secretaryAiWritingAssistant = onCall({ region: FUNCTION_REGION, tim
         const callableError = classifyOpenAiFailure(response.status);
         throw new HttpsError(callableError.code, callableError.message, failure);
       }
+      cost.received(provider);
       const outputText = extractOpenAiResponseText(provider);
       if (!outputText) throw new HttpsError("internal", "La réponse de l’Assistant IA ne contient pas de proposition exploitable.", { code: "INVALID_AI_RESPONSE" });
       try { result = parseProviderResponse(JSON.parse(outputText), minimizedInput, requestId); }
@@ -210,13 +226,18 @@ export const secretaryAiWritingAssistant = onCall({ region: FUNCTION_REGION, tim
     generationSucceeded = true;
     await completeSchoolAiUsage(usageDatabase, schoolId, auth.uid, input.idempotencyKey);
     providerStatus = "success";
-    if (detectedSensitiveData.length) result.warnings.unshift({ code: "sensitive_data_masked", severity: "warning", title: "Données sensibles masquées", message: "Certaines informations sensibles ont été retirées avant l'envoi.", field: input.section ?? "document" });
+    const { lost, invented } = personalData.compare(input.action === "reformulate" ? Object.values(minimizedInput.sections) : [], [...Object.values(result.sections ?? {}), result.proposedText ?? ""]);
+    result = personalData.restoreAll(result);
+    if (lost.length) result.warnings.unshift({ code: "personal_data_lost", severity: "warning", title: "À vérifier", message: `La proposition ne reprend pas : ${lost.join(", ")}.` });
+    if (invented) result.warnings.unshift({ code: "personal_data_unknown", severity: "warning", title: "À compléter", message: "Remplacez les mots entre crochets par le bon nom ou la bonne coordonnée." });
+    if (removedSecrets) result.warnings.unshift({ code: "sensitive_data_masked", severity: "warning", title: "Données sensibles masquées", message: "Certaines informations sensibles ont été retirées avant l'envoi.", field: input.section ?? "document" });
   } catch (error) {
     if (!generationSucceeded) await releaseSchoolAiUsage(usageDatabase, schoolId, auth.uid, input.idempotencyKey).catch((releaseError) => logger.error("AI quota release failed", { requestId, schoolId, releaseError }));
     if (error instanceof HttpsError) throw error;
     throw new HttpsError(error instanceof Error && error.name === "AbortError" ? "deadline-exceeded" : "unavailable", AI_UNAVAILABLE_MESSAGE);
   } finally {
-    await db.collection("aiUsageLogs").doc(requestId).set({ schoolId, schoolYearId: input.academicYearId, userId: auth.uid, role, documentType: input.documentType, documentId: input.documentId ?? null, section: input.section ?? null, action: input.action, createdAt: FieldValue.serverTimestamp(), status: providerStatus, provider: "openai", model, ...tokens, durationMs: Date.now() - startedAt, sentCharacters, receivedCharacters: typeof result! === "object" ? JSON.stringify(result!).length : 0, accepted: null }).catch((error) => logger.error("AI usage log write failed", { requestId, error }));
+    if (budgetMonth) await settleAiBudget(usageDatabase, budgetMonth, cost.total()).catch((error) => logger.error("AI budget settlement failed", { requestId, error }));
+    await db.collection("aiUsageLogs").doc(requestId).set({ schoolId, schoolYearId: input.academicYearId, userId: auth.uid, role, documentType: input.documentType, documentId: input.documentId ?? null, section: input.section ?? null, action: input.action, createdAt: FieldValue.serverTimestamp(), status: providerStatus, provider: "openai", model, ...tokens, costMicroUsd: cost.total(), durationMs: Date.now() - startedAt, sentCharacters, receivedCharacters: typeof result! === "object" ? JSON.stringify(result!).length : 0, accepted: null }).catch((error) => logger.error("AI usage log write failed", { requestId, error }));
   }
   if (!result) throw new HttpsError("internal", "La réponse de l’Assistant IA ne contient pas de proposition exploitable.", { code: "INVALID_AI_RESPONSE" });
   return result;

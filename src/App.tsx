@@ -1436,8 +1436,8 @@ export default function App() {
         renderBottomNavigation={(tab, onTab) => (
           <SecretaryBottomNavigation activeTab={tab} showInstallButton={showInstallPwaButton} onInstallPwa={installPwa} onTab={onTab} />
         )}
-        renderCorrespondence={() => <NestedScreen><SecretaryCorrespondenceModule user={user} users={data.users} school={school} year={selectedYear} /></NestedScreen>}
-        renderReports={() => <NestedScreen><SecretaryReportsModule user={user} school={school} year={selectedYear} /></NestedScreen>}
+        renderCorrespondence={() => <NestedScreen><SecretaryCorrespondenceModule user={user} users={data.users} school={school} year={selectedYear} people={yearData} /></NestedScreen>}
+        renderReports={() => <NestedScreen><SecretaryReportsModule user={user} school={school} year={selectedYear} people={yearData} /></NestedScreen>}
         renderMessages={() => (
           <NestedScreen><MessagesModule
             user={user}
