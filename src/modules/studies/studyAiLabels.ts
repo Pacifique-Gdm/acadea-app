@@ -29,13 +29,16 @@ const CODES: Record<string, string> = {
 };
 const CODE = new RegExp(`\\b(?:${Object.keys(CODES).sort((a, b) => b.length - a.length).join("|")})\\b`, "gi");
 
-const dayLabel = (value: string) => DAYS[value.trim().toLowerCase()] ?? value.trim().toLowerCase();
+const FRENCH_DAYS = new Set(Object.values(DAYS));
+/** Seuls les 7 jours s'affichent ; un autre texte (« mercredi Dɛn? ») n'est jamais montré (essai du 9/12/2026). */
+const dayLabel = (value: string) => { const text = value.trim().toLowerCase(); return DAYS[text] ?? (FRENCH_DAYS.has(text) ? text : ""); };
 const timeLabel = (value: string) => value.trim().replace(/^0?(\d{1,2})\s*[:h]\s*(\d{2})?.*$/i, (_match, hour: string, minutes?: string) => `${hour} h${minutes && minutes !== "00" ? ` ${minutes}` : ""}`);
 
 export const studyIntentLabel = (intent: StudyAiInterpretation["intent"]) => INTENTS[intent];
 export const studyPreferenceLabel = ({ type }: { type: keyof typeof RULES }) => RULES[type] ?? "autre souhait";
 export function studyConstraintLabel({ type, dayOfWeek, time }: StudyAiInterpretation["constraints"][number]) {
-  const day = dayOfWeek?.trim() ? ` le ${dayLabel(dayOfWeek)}` : "";
+  const label = dayOfWeek ? dayLabel(dayOfWeek) : "";
+  const day = label ? ` le ${label}` : "";
   if (type === "UNAVAILABLE_AFTER" && time?.trim()) return `absent après ${timeLabel(time)}${day}`;
   return `${RULES[type] ?? "autre règle"}${day}`;
 }
