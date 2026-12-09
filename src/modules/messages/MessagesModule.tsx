@@ -21,7 +21,7 @@ import {
 } from "./administrativeRecipientSelection";
 import { AdministrativeRecipientSelector } from "./AdministrativeRecipientSelector";
 import { formatMessageAttachmentSize, MAX_MESSAGE_ATTACHMENTS_TOTAL_SIZE, MESSAGE_ATTACHMENT_ACCEPT, validateMessageAttachments } from "../../utils/messageAttachments";
-import { useSchoolMessageRecipients } from "../../hooks/useSchoolMessageRecipients";
+import { useSchoolMessageRecipients, useSchoolStaffChangeSignal } from "../../hooks/useSchoolMessageRecipients";
 import { userFacingError } from "../../utils/userFacingError";
 
 type MessagesYearData = {
@@ -81,6 +81,8 @@ export function MessagesModule({
   const isSecretary = user.role === "secretary";
   const disciplineMessageSubjects = ["Avertissement disciplinaire", "Convocation", "Décision disciplinaire", "Notification de fin de sanction"];
   const { recipients: secureDirectory, loading: isLoadingAdministrativeRecipients, error: administrativeLoadError, retry: retryAdministrativeRecipients, hasCoordination } = useSchoolMessageRecipients(user, school, year.id);
+  // Petit lot « Message » : un vrai changement du personnel déjà chargé (nouveau membre…) relit la liste gardée.
+  useSchoolStaffChangeSignal(user, school.id, year.id, data.users);
   const recipientCategories = useMemo(() => schoolMessageRecipientCategories(secureDirectory, isSchoolAdmin, hasCoordination, !isLoadingAdministrativeRecipients)
     .filter(({ value }) => !isAdvisorRole(user.role) || value !== "parents"),
     [isSchoolAdmin, secureDirectory, hasCoordination, isLoadingAdministrativeRecipients, user.role]);

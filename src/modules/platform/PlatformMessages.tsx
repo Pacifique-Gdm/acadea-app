@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { collection, doc, limit, onSnapshot, query, updateDoc, where, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../../firebase";
 import { clearPlatformRecipientCache, searchPlatformRecipients, sendPlatformMessage, type PlatformRecipient, type PlatformRecipientPage, type PlatformRecipientRole } from "../../services/schoolMessaging";
+import { peekPlatformRecipientPage } from "../../services/platformRecipientMemory";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { administrativeSenderDetails } from "../../utils/administrativeSender";
 import { activityTimestamp } from "../../utils/activityHistory";
@@ -67,6 +68,9 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
   }, [key, refreshToken]);
   useEffect(() => {
     if (!enabled) return undefined;
+    // Petit lot « Message » : une liste déjà reçue (retour sur un choix) s'affiche tout de suite, sans attente ni lecture.
+    const kept = page === 0 ? peekPlatformRecipientPage(role, text, 0) : undefined;
+    if (kept) { setLoading(false); setError(""); setResult((current) => current.key === key ? current : { key, pages: [kept] }); return undefined; }
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true); setError("");
@@ -77,7 +81,8 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
     }, page === 0 ? RECIPIENT_SEARCH_DELAY_MS : 0);
     return () => { active = false; window.clearTimeout(timer); };
   }, [key, role, text, page, round, enabled]);
-  const pages = result.key === key ? result.pages : [];
+  const keptFirst = result.key === key ? undefined : peekPlatformRecipientPage(role, text, 0);
+  const pages = result.key === key ? result.pages : keptFirst ? [keptFirst] : [];
   const last = pages[pages.length - 1];
   return {
     recipients: pages.flatMap((item) => item.recipients),

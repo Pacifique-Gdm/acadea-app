@@ -5,11 +5,14 @@ import { SUCCESS_MESSAGE_DURATION_MS, useAutoDismissMessage } from "../../hooks/
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { coordinationRecipientKey, coordinationRecipientMemory } from "./coordinationRecipientMemory";
 
 const roleLabels: Record<string, string> = { school_admin: "Administrateurs", discipline_director: "Directeurs de discipline", study_director: "Directeurs des études", cashier: "Caissiers", teacher: "Enseignants", parent: "Parents", secretary: "Secrétaires" };
 
 export function CoordinationMessage({ schools, schoolId, refreshToken = 0 }: { schools: School[]; schoolId: string; refreshToken?: number }) {
-  const [recipients, setRecipients] = useState<CoordinationRecipient[]>([]);
+  // Petit lot « Message » : liste gardée en mémoire ; « Chargement… » seulement au tout premier chargement de l'école.
+  const staffKey = coordinationRecipientKey(schoolId, "staff", refreshToken);
+  const [recipients, setRecipients] = useState<CoordinationRecipient[]>(() => coordinationRecipientMemory.peek(staffKey) ?? []);
   const [selectedRole, setSelectedRole] = useState("school_admin");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   // Lot 23 : « Tous les … » de la catégorie et de l'école choisies (ou de toutes les écoles).
@@ -26,11 +29,14 @@ export function CoordinationMessage({ schools, schoolId, refreshToken = 0 }: { s
   useAutoDismissMessage(success, () => setSuccess(""), SUCCESS_MESSAGE_DURATION_MS);
 
   useEffect(() => {
-    let cancelled = false; setLoading(true); setErrorLoad(""); setSelectedIds([]); setAllOfRole(false); setConfirming(false);
+    let cancelled = false; setErrorLoad(""); setSelectedIds([]); setAllOfRole(false); setConfirming(false);
+    const kept = coordinationRecipientMemory.peek(staffKey);
+    if (kept) { setRecipients(kept); setLoading(false); return undefined; }
+    setLoading(true);
     // Lot lectures 2 : le personnel seulement ; les parents (la grande majorité des comptes) sont lus à part, plus bas.
-    loadCoordinationRecipients(schoolId, "staff").then((items) => { if (!cancelled) setRecipients(items); }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setLoading(false); });
+    coordinationRecipientMemory.load(staffKey, () => loadCoordinationRecipients(schoolId, "staff")).then((items) => { if (!cancelled) setRecipients(items); }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [refreshToken, schoolId, errorLoadRetry.token]);
+  }, [staffKey, schoolId, errorLoadRetry.token]);
 
   // Lot lectures 2 : les parents ne sont lus que lorsque le groupe « Parents » est choisi, une fois par école et par actualisation.
   const wantsParents = selectedRole === "parent";
@@ -40,10 +46,13 @@ export function CoordinationMessage({ schools, schoolId, refreshToken = 0 }: { s
   const loadedParentsKey = parents?.key;
   useEffect(() => {
     if (!wantsParents || loadedParentsKey === parentsKey) return undefined;
+    const memoryKey = coordinationRecipientKey(schoolId, "parents", refreshToken);
+    const kept = coordinationRecipientMemory.peek(memoryKey);
+    if (kept) { setParents({ key: parentsKey, items: kept }); return undefined; }
     let cancelled = false; setParentsLoading(true); setErrorLoad("");
-    loadCoordinationRecipients(schoolId, "parents").then((items) => { if (!cancelled) setParents({ key: parentsKey, items }); }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setParentsLoading(false); });
+    coordinationRecipientMemory.load(memoryKey, () => loadCoordinationRecipients(schoolId, "parents")).then((items) => { if (!cancelled) setParents({ key: parentsKey, items }); }).catch((cause) => { if (!cancelled) setErrorLoad(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (!cancelled) setParentsLoading(false); });
     return () => { cancelled = true; };
-  }, [wantsParents, parentsKey, loadedParentsKey, schoolId]);
+  }, [wantsParents, parentsKey, loadedParentsKey, schoolId, refreshToken]);
   const listLoading = wantsParents ? parentsLoading || loading : loading;
 
   const visible = useMemo(() => wantsParents

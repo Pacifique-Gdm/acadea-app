@@ -3,6 +3,7 @@ import { auth } from "../firebase";
 import { resolveApiUrl } from "../config/apiUrl";
 import type { Message } from "../types";
 import type { PendingMessageAttachment } from "./messageStorage";
+import { clearPlatformRecipientValues, rememberPlatformRecipientPage } from "./platformRecipientMemory";
 
 export type SchoolMessageRecipientRole = "school_admin" | "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "parent" | "coordination_admin" | "sub_coordination_admin" | "pedagogical_advisor" | "orientation_advisor";
 export type SchoolMessageRecipient = { uid: string; name: string; role: SchoolMessageRecipientRole; studyFunction?: string };
@@ -66,7 +67,8 @@ export function parsePlatformRecipientPage(value: unknown): PlatformRecipientPag
 /** Pages déjà chargées pendant la session : rouvrir l'onglet ou refaire la même recherche ne relit rien. */
 const recipientPages = new Map<string, Promise<PlatformRecipientPage>>();
 export const platformRecipientKey = (role: PlatformRecipientRole, query: string, page: number) => `${role}|${query.trim().toLowerCase()}|${page}`;
-export function clearPlatformRecipientCache() { recipientPages.clear(); }
+// Petit lot « Message » : pages déjà reçues gardées à part (platformRecipientMemory), pour un affichage immédiat.
+export function clearPlatformRecipientCache() { recipientPages.clear(); clearPlatformRecipientValues(); }
 
 export function searchPlatformRecipients(role: PlatformRecipientRole, query: string, page: number): Promise<PlatformRecipientPage> {
   const key = platformRecipientKey(role, query, page);
@@ -79,6 +81,7 @@ export function searchPlatformRecipients(role: PlatformRecipientRole, query: str
     return parsePlatformRecipientPage(payload);
   });
   recipientPages.set(key, request);
+  void request.then((value) => { if (recipientPages.get(key) === request) rememberPlatformRecipientPage(key, value); }, () => undefined);
   // Un échec n'est pas gardé : la prochaine demande réessaie.
   request.catch(() => { if (recipientPages.get(key) === request) recipientPages.delete(key); });
   return request;
