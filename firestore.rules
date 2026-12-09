@@ -789,7 +789,7 @@ service cloud.firestore {
           && !('storageAssignmentKeys' in request.resource.data));
       allow update: if signedIn()
         && request.auth.uid == userId
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["id", "role", "schoolId", "coordinationId", "subCoordinationId", "parentId", "studentIds", "section", "sectionIds", "status", "active", "archivedAt", "archivedBy", "reactivatedAt", "reactivatedBy", "storageAssignmentKeys"]);
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["id", "name", "email", "role", "schoolId", "coordinationId", "subCoordinationId", "parentId", "studentIds", "section", "sectionIds", "status", "active", "archivedAt", "archivedBy", "reactivatedAt", "reactivatedBy", "storageAssignmentKeys"]);
       allow delete: if false;
 
       match /pushTokens/{tokenId} {

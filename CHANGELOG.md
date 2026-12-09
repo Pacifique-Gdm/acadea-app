@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.65.0] — 2026-12-09 — Fonctionnalité
+- Super admin : dans le tiroir d'une école, « Comptes et mots de passe » liste les comptes (nom, rôle, adresse, état) ; « Modifier l'utilisateur » change le nom (Nom, Postnom, Prénom pour le personnel : un seul nom dans le compte et dans la fiche), l'adresse de connexion et donne un nouveau mot de passe (bouton Générer). L'ancien mot de passe n'est jamais visible. Même chose pour les coordinateurs.
+- Chaque utilisateur : « Changer mon mot de passe » dans son Menu (mot de passe actuel, puis le nouveau deux fois). Rien d'obligatoire à la connexion.
+- Chaque changement est tracé dans le journal (qui, quand, quoi), jamais le mot de passe. Aucune donnée financière n'est montrée au Super admin.
+- Règles de la base : chacun ne peut plus modifier lui-même son nom ni son adresse de connexion dans sa fiche (oui de Pacifique).
+
 ## [1.64.0] — 2026-12-09 — Fonctionnalité
 - Assistant IA : une rubrique vide n'empêche plus la lettre (« À compléter », rien d'inventé) ; « diagnostic » et « supprime » plus refusés à tort ; jours limités aux 7 jours ; même nom = l'IA demande lequel ; elle dit ce qui manque ; « Confirmation IA incohérente » disparaît (le serveur fixe la confirmation)
 

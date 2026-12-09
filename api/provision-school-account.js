@@ -14,6 +14,7 @@ import { findProvisioningReceipt, provisioningReceipt, provisioningRequestId } f
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import { prepareManagerCleanup, setSectionSettingsManager } from "./_lib/sectionSettingsManagers.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
+import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -921,6 +922,12 @@ export default async function handler(req, res) {
     const body = await readBody(req);
     await requireActiveApiUser(db, caller);
     const action = normalizeText(body.action);
+    if (action === "own-password-changed") {
+      // 9/12/2026 : trace du changement de son propre mot de passe (Menu). Le mot de passe ne vient jamais ici.
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? "platform"), action: "account.own-password", ...API_RATE_LIMITS.PROVISION_ACCOUNT });
+      sendJson(res, 200, await recordOwnPasswordChange({ auth, db, caller }));
+      return;
+    }
     if (action === "recover-creation") {
       const role = normalizeText(body.role);
       const schoolId = normalizeText(body.schoolId);
