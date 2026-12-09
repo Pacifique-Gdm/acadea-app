@@ -5,7 +5,8 @@ import { requireActiveSchoolYear } from "./schoolYear.js";
 const ALLOWED_SENDERS = new Set(["school_admin", "admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "parent", "pedagogical_advisor", "orientation_advisor"]);
 
 const RECIPIENTS_BY_ROLE = Object.freeze({
-  school_admin: new Set(["cashier", "secretary", "discipline_director", "study_director", "teacher", "parent", "coordination_admin", "sub_coordination_admin", "pedagogical_advisor", "orientation_advisor"]),
+  // 9/12/2026 : un Administrateur écrit aussi aux AUTRES Administrateurs de SA propre école (jamais lui-même, jamais une autre école).
+  school_admin: new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "parent", "coordination_admin", "sub_coordination_admin", "pedagogical_advisor", "orientation_advisor"]),
   cashier: new Set(["school_admin", "secretary", "discipline_director", "study_director", "teacher", "parent"]),
   discipline_director: new Set(["school_admin", "cashier", "secretary", "study_director", "teacher", "parent"]),
   study_director: new Set(["school_admin", "cashier", "secretary", "discipline_director", "teacher", "parent", "pedagogical_advisor", "orientation_advisor"]),

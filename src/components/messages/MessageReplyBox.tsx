@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import type { AppUser, Message } from "../../types";
-import { sendMessageReply } from "../../services/schoolMessaging";
+import { sendMessageReply, sendSchoolMessage } from "../../services/schoolMessaging";
 import { replyAsCoordination } from "../../services/coordinationMessaging";
-import { canReplyToMessage } from "../../utils/messageReplies";
+import { canReplyToMessage, isSchoolAdminToSchoolAdmin } from "../../utils/messageReplies";
 import { userFacingError } from "../../utils/userFacingError";
 
 /** Lot 23 : « Répondre » sous un message de la Coordination, de la Sous-coordination
@@ -24,6 +24,8 @@ export function MessageReplyBox({ message, user, schoolYearId }: { message: Mess
     try {
       const input = { replyToMessageId: message.id, body: text, subject: `Re : ${message.subject ?? ""}`.trim(), idempotencyKey: key };
       if (user.role === "coordination_admin" || user.role === "sub_coordination_admin") await replyAsCoordination(input);
+      // 9/12/2026 : entre Administrateurs de la même école, envoi normal (le serveur revérifie la même école).
+      else if (isSchoolAdminToSchoolAdmin(message, user) && schoolYearId) await sendSchoolMessage({ schoolYearId, recipientRoles: ["school_admin"], recipientIds: [message.senderId], subject: input.subject, body: text, draftId: crypto.randomUUID(), attachments: [], idempotencyKey: key });
       else await sendMessageReply({ ...input, schoolYearId });
       attempt.current = null; setBody(""); setOpen(false); setStatus("Réponse envoyée.");
     } catch (cause) {
