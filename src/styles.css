@@ -406,13 +406,6 @@ html.dark .acadea-shimmer::after {
     [data-drawer-panel] [data-drawer-line="tight"] [data-line="search"] input::placeholder { font-size: 0.8125rem; }
   }
 }
-/* Onglets à gauche : de 1024 à 1439 px, la colonne laisse moins de place au contenu. Les filtres du tableau de bord
-   (sections, dates, Réinitialiser, Exporter PDF) passent sous le titre, sur deux colonnes : plus rien ne dépasse à droite. */
-@media screen and (min-width: 1024px) and (max-width: 1439px) {
-  body:has(.mobile-bottom-navigation) div:has(> [data-testid="dashboard-date-controls"]) { flex-direction: column; align-items: stretch; }
-  body:has(.mobile-bottom-navigation) [data-testid="dashboard-date-controls"] { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
 /* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
    cellules qui contiennent seulement un montant (marquées par src/utils/moneyLayout.ts) sont
    alignées à droite et jamais coupées ; les lignes de total ont leurs montants en gras avec un

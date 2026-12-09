@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.61.1] — 2026-12-09 — Correction
+- Ordinateur (1024 à 1440 px, zoom 100 % et 125 %) : les filtres et boutons de l'Accueil et des pages Accueil, Élèves et Contrôle de la Coordination restent sur une seule ligne
+
 ## [1.61.0] — 2026-12-08 — Fonctionnalité
 - Accueil plus simple et plus clair pour tous les rôles : cartes plates au lieu des boules, comme l'onglet Élèves ; une carte par ligne sur téléphone ; détail par type de frais seulement à partir de deux types, à l'écran et dans le PDF
 - Deux camemberts simples remplacent l'anneau : « Combien les parents ont payé ? » et « Qu'est devenu l'argent reçu ? », à l'écran et dans le PDF
