@@ -28,9 +28,9 @@ describe("responsive et exports Coordination", () => {
     expect(control).toContain('headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]}');
   });
 
-  it("empile les commandes mobiles et réserve les colonnes denses au très grand écran", () => {
-    expect(students).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 xl:grid-cols-");
-    expect(control).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-");
+  it("empile les commandes mobiles et met les commandes sur une ligne dès l'ordinateur (1024 px)", () => {
+    expect(students).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-");
+    expect(control).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))");
     expect(control).not.toContain("lg:flex lg:flex-nowrap");
   });
 

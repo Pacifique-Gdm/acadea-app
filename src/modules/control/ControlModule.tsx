@@ -1504,7 +1504,7 @@ export function ControlModule({
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5">
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line>
               <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" aria-label="Classe">
                 <option value="" disabled hidden>Classe</option>
                 <option value="all">Toutes</option>

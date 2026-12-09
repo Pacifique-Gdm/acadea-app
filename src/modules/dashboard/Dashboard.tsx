@@ -541,12 +541,14 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
 
   return (
     <section className="relief-page grid min-w-0">
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+      {/* Ordinateur (demande de Pacifique, 9/12/2026) : de 1024 à 1279 px, filtres et boutons sur UNE ligne sous le titre ;
+          à 1280 px et plus, sur une ligne à droite du titre. */}
+      <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
-        <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:w-auto lg:grid-cols-[180px_150px_150px_auto_auto]">
+        <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:grid-cols-[160px_140px_140px_auto_auto] min-[1440px]:grid-cols-[180px_150px_150px_auto_auto]">
           <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input">
             <option value="all">Toutes les sections</option>
             {dashboardSectionChoices.map((section) => (
