@@ -56,3 +56,10 @@ describe("même nom et information manquante", () => {
     expect(buildInstructions(writing)).toContain("dis précisément ce qui manque dans missingInformation");
   });
 });
+
+describe("confirmation fixée par le serveur (fin de « Confirmation IA incohérente »)", () => {
+  it("une modification demande toujours confirmation, une simple explication jamais", () => {
+    expect(validateStudyAiResponse(answer({ requiresConfirmation: false })).requiresConfirmation).toBe(true);
+    expect(validateStudyAiResponse(answer({ intent: "SUMMARIZE_SCHEDULE", entityType: "none", entityQuery: "", constraints: [], requiresConfirmation: true })).requiresConfirmation).toBe(false);
+  });
+});
