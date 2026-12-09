@@ -4,6 +4,7 @@ import { classifyValveAttachmentReference } from "../../utils/valvesMedia";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../ui";
+import { usePhoneBack } from "../ui/phoneBack";
 
 export type ValveAttachmentViewerItem = {
   name: string;
@@ -45,6 +46,7 @@ export function AttachmentViewer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const errorRetry = useLoadRetry(Boolean(error), () => setError(""));
+  usePhoneBack(Boolean(attachment), onClose);
 
   const kind = attachment ? getAttachmentKind(attachment) : "unsupported";
   const referenceKind = attachment ? classifyValveAttachmentReference(attachment) : "blocked";

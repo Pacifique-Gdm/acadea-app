@@ -7,6 +7,7 @@ import {
   dashboardPdfArrearsBand, dashboardPdfBlock, dashboardPdfClassTable, dashboardPdfFeeShareChart, dashboardPdfFeeTable, dashboardPdfGeneratedAt, dashboardPdfKpi,
   dashboardPdfSpheres, dashboardPdfStyles, dashboardPdfTransactionChart, dashboardPdfTransactionsTable, type DashboardPdfChartRow,
 } from "../../utils/dashboardPdf";
+import type { FinancialCash } from "../../utils/financialPies";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 
 type DashboardPdfTransaction = { id: string; type: string; label: string; amount: number; currency?: DashboardCurrency; date: string };
@@ -31,6 +32,7 @@ export async function exportCoordinationDashboardPdf({
   selectedSchoolId,
   stats,
   arrearsCollections = [],
+  cashOf,
   exclusions = [],
   schoolsLabel,
   sectionLabel,
@@ -46,6 +48,8 @@ export async function exportCoordinationDashboardPdf({
   selectedSchoolId: string;
   stats: CoordinationDashboardStats;
   arrearsCollections?: { currency: DashboardCurrency; amount: number }[];
+  /** Argent reçu par monnaie, tel qu'affiché à l'écran. */
+  cashOf?: (currency: DashboardCurrency) => FinancialCash;
   /** Écoles exclues, avec la raison, comme à l'écran. */
   exclusions?: CoordinationPdfExclusion[];
   /** Choix « École » de l'écran : « Toutes les écoles (N) », « Toutes mes écoles (N) » ou le nom de l'école. */
@@ -101,8 +105,8 @@ export async function exportCoordinationDashboardPdf({
             expected: group.expected, paid: group.paid, expenses: group.expenses, remaining: group.remaining,
             formerPaid: group.formerPaid ?? 0, overpaid: group.overpaid ?? 0, cashInflows: group.cashInflows,
           })),
-          dashboardPdfBlock("", dashboardPdfFeeTable(group.feeProgressRows, group.currency, multiCurrency ? `Frais · ${group.currency}` : "Frais")),
-          dashboardPdfBlock("", dashboardPdfFeeShareChart(group.feeShares, group.currency)),
+          ...(group.feeProgressRows.length === 1 ? [] : [dashboardPdfBlock("", dashboardPdfFeeTable(group.feeProgressRows, group.currency, multiCurrency ? `Frais · ${group.currency}` : "Frais"))]),
+          dashboardPdfBlock("", dashboardPdfFeeShareChart({ ...group, cash: cashOf?.(group.currency) }, group.currency)),
         ];
       }),
       ...(!stats.financialGroups.length ? [dashboardPdfBlock("Indicateurs financiers", "<p>Aucune donnée financière pour le périmètre sélectionné.</p>")] : []),

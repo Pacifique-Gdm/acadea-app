@@ -48,6 +48,7 @@ import { noChildrenMessage } from "../../utils/parentsDirectory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { historyDay } from "../../utils/auditLabels";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -182,6 +183,11 @@ export function MenuModule({
   const [feeAddConfirmation, setFeeAddConfirmation] = useState("");
   const [feeEditPending, setFeeEditPending] = useState(false);
   const [feeEditConfirmation, setFeeEditConfirmation] = useState("");
+  const closeFeeEditDialog = () => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } };
+  const closeFeeAddDialog = () => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } };
+  const askCloseFeeDelete = usePhoneBack(Boolean(feeDeleteTarget), closeFeeDeleteDialog, "fenetre", () => !feeDeleteSaving && Boolean(feeDeleteConfirmation));
+  const askCloseFeeEdit = usePhoneBack(feeEditPending, closeFeeEditDialog, "fenetre", () => !feeSubmitting && Boolean(feeEditConfirmation));
+  const askCloseFeeAdd = usePhoneBack(feeAddPending, closeFeeAddDialog, "fenetre", () => !feeSubmitting && Boolean(feeAddConfirmation));
   const [activeMenuSection, setActiveMenuSection] = useState<MenuSection | null>(initialBiometricsOpen ? "biometrics" : null);
   const [createPersonnelOpen, setCreatePersonnelOpen] = useState(false);
   const [personnelCreationKind, setPersonnelCreationKind] = useState<"account" | "service">("account");
@@ -1289,14 +1295,14 @@ export function MenuModule({
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <h2 id="fee-edit-title" className="break-words text-lg font-bold text-ink">Modifier le type de frais</h2>
-                  <button onClick={() => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } }} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
+                  <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
                   <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</p>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeEditConfirmation} onChange={(event) => setFeeEditConfirmation(event.target.value)} className="input" placeholder="MODIFIER CE FRAIS" /></label>
                   {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</p>}
                   <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } }} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
+                    <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
                   </div>
                 </div>
@@ -1313,7 +1319,7 @@ export function MenuModule({
                       {feeDeleteTarget.name} - {formatFeeTargetLabel(feeDeleteTarget)}
                     </p>
                   </div>
-                   <button onClick={closeFeeDeleteDialog} disabled={feeDeleteSaving} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la suppression du frais">
+                   <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la suppression du frais">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -1336,7 +1342,7 @@ export function MenuModule({
                     </p>
                   )}
                   <div className="grid gap-2 sm:grid-cols-2">
-                     <button onClick={closeFeeDeleteDialog} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
+                     <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
                       Annuler
                     </button>
                     <button
@@ -1357,14 +1363,14 @@ export function MenuModule({
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <h2 id="fee-add-title" className="break-words text-lg font-bold text-ink">Ajouter le type de frais</h2>
-                  <button onClick={() => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } }} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
+                  <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
                   <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</p>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeAddConfirmation} onChange={(event) => setFeeAddConfirmation(event.target.value)} className="input" placeholder="AJOUTER CE FRAIS" /></label>
                   {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</p>}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <button onClick={() => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } }} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
+                    <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
                   </div>
                 </div>

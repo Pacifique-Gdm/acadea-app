@@ -23,7 +23,7 @@ const schoolOptions = {
   transactions: [], classRows: [{ className: "1ère", girls: 1, boys: 1, total: 3 }],
   totalGirls: 1, totalBoys: 1, totalStudents: 2, activeStudents: 3, totalClasses: 1, totalParents: 2,
   administrators: 1, cashiers: 1, disciplineDirectors: 1,
-  feeProgressRows: [{ name: "Frais scolaires", official: 98_400_000, reduction: 6_200_000, expected: 92_200_000, paid: 61_850_000, remaining: 30_350_000, rate: 67 }],
+  feeProgressRows: [{ name: "Frais scolaires", official: 98_400_000, reduction: 6_200_000, expected: 92_200_000, paid: 61_850_000, remaining: 30_350_000, rate: 67 }, { name: "Frais d'examen", official: 24_600_000, reduction: 500_000, expected: 24_100_000, paid: 19_265_500, remaining: 4_834_500, rate: 80 }],
   feeShares: [], transactionChartRows: [], transactionPeriodLabel: "5 derniers jours",
 };
 const sectionsOf = () => (render.mock.calls[0]?.[0].sections as string[]).join(" ");

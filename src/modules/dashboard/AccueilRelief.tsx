@@ -1,20 +1,19 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-/** « Accueil en relief léger » (validé par Pacifique le 7/12/2026) : petites pièces communes à l'Accueil de
+/** « Accueil plat » (demande de Pacifique, 8/12/2026) : petites pièces communes à l'Accueil de
  * l'école et à celui de la Coordination. Le style est dans styles.css (classes « relief- »).
  * Aucun calcul ici : les montants arrivent déjà écrits. */
 
 const MONEY = /^(.*\d)(\s)(FC|\$)$/;
 
-/** Les 6 montants, toujours 3 par ligne. Sur téléphone, la taille suit le plus long montant et la monnaie
- * passe sous le nombre s'il est long : jamais de montant coupé. */
+/** Les 6 montants : 3 par ligne sur ordinateur, où la taille suit le plus long montant ; un par ligne sur téléphone.
+ * Jamais de montant coupé. */
 export function ReliefAmounts({ items }: { items: [label: string, value: string][] }) {
   const parts = items.map(([label, value]) => ({ label, value, match: MONEY.exec(value) }));
   const longest = Math.max(9, ...parts.map((item) => (item.match?.[1] ?? item.value).length));
-  const short = longest <= 10;
   return (
     <div className="relief-montants">
-      <div className={short ? "relief-court" : undefined} style={{ "--relief-n": short ? longest + 2 : longest, "--relief-total": longest + 3 } as CSSProperties}>
+      <div style={{ "--relief-total": longest + 3 } as CSSProperties}>
         {parts.map(({ label, value, match }) => (
           <div key={label} className="relief-case">
             <p className="text-slate-500">{label}</p>

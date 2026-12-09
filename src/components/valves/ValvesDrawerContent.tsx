@@ -42,6 +42,7 @@ import type { ValveAttachmentDraft } from "../../utils/valves";
 import { prepareValveAttachments, VALVE_ATTACHMENT_ACCEPT } from "../../utils/valvesMedia";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { usePhoneBack } from "../ui/phoneBack";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -102,6 +103,7 @@ export function ValvesDrawerContent({
   const [refreshingAudienceId, setRefreshingAudienceId] = useState("");
   const [modifyConfirmation, setModifyConfirmation] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ValvePublication | null>(null);
+  const askCloseDelete = usePhoneBack(Boolean(deleteTarget), closeDeletePublication, "fenetre", () => Boolean(deleteConfirmation));
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [feedback, setFeedback] = useState("");
   const [isPreparingAttachment, setIsPreparingAttachment] = useState(false);
@@ -646,7 +648,7 @@ export function ValvesDrawerContent({
                 </p>
               )}
               <div className="flex flex-wrap justify-end gap-2">
-                <button onClick={closeDeletePublication} type="button" className="secondary-button">Annuler</button>
+                <button onClick={askCloseDelete} type="button" className="secondary-button">Annuler</button>
                 <button
                   onClick={confirmDeletePublication}
                   type="button"

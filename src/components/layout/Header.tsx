@@ -18,6 +18,7 @@ import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoadingSkeleton } from "../ui";
 import { HeaderRotation } from "./HeaderRotation";
+import { usePhoneBack } from "../ui/phoneBack";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
@@ -69,6 +70,7 @@ export function Header({
   // Esthétique, point 1 : fiche « École » ouverte en touchant le logo.
   const [schoolCardOpen, setSchoolCardOpen] = useState(false);
   const schoolCardRef = useRef<HTMLDivElement | null>(null);
+  usePhoneBack(schoolCardOpen, () => setSchoolCardOpen(false));
   useEffect(() => {
     if (!schoolCardOpen) return undefined;
     const closeOutside = (event: PointerEvent) => {

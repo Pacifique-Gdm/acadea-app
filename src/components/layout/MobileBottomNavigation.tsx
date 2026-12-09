@@ -7,6 +7,8 @@ import { useInstallPwa } from "../../pwaInstallContext";
 import { AcadeaLogo } from "../ui/AcadeaLogo";
 import { DEFAULT_OFFICIAL_LOGO, useOfficialLogoUrl } from "./officialLogo";
 import { leaveDrawersThen } from "../ui/drawerNavigation";
+import { usePhoneBack } from "../ui/phoneBack";
+import { hasTypedText } from "../ui/typedFields";
 import type { LucideIcon } from "lucide-react";
 
 export type MobileBottomNavigationItem<T extends string> = {
@@ -57,6 +59,10 @@ export function MobileBottomNavigation<T extends string>({
     previousActiveId.current = activeId;
     resetTabScroll();
   }, [activeId]);
+
+  // Retour du téléphone : comme toucher le premier onglet, l'Accueil du rôle.
+  const homeId = items[0]?.id;
+  usePhoneBack(homeId !== undefined && activeId !== homeId, () => leaveDrawersThen(() => onSelect(homeId)), "onglet", () => hasTypedText());
 
   return (
     <nav ref={navRef} aria-label={ariaLabel} className="mobile-bottom-navigation">

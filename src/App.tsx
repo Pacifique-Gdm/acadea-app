@@ -66,6 +66,7 @@ import { attendanceSettingsId } from "./utils/attendance";
 import { canOpenMessageDeepLink, canOpenOperationalDeepLink } from "./utils/pushNotificationRoutes";
 import { feeTargetHasOption, formatFeeTargetValue } from "./utils/feeTargets";
 import { schoolEducationLevelChoices } from "./utils/schoolConfig";
+import { loadingPhrase, publishLoadingPhrase } from "./utils/loadingPhrase";
 import { markAuthStep, measureAuthStep } from "./utils/authPerformance";
 import { getPlatformSchoolStats } from "./utils/platformSchoolStats";
 import { firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError } from "./utils/refreshErrors";
@@ -77,9 +78,10 @@ import { filterByAllowedSections } from "./utils/userSections";
 import { getStudentSection } from "./utils/studentClasses";
 import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
-import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "./services/staffChildren";
+import { publishStaffPaymentNotificationIds, publishStaffSchoolYears, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
 import { formatDateAtHour } from "./utils/roleLabels";
+import { phoneBack } from "./components/ui/phoneBack";
 import type {
   AppData,
   AppNotification,
@@ -255,6 +257,7 @@ export default function App() {
   const [dataRefreshToken, setDataRefreshToken] = useState(0);
   // Écran « Enfants » du personnel : nouvelles notifications « Paiement enregistré » = vrai changement (relecture).
   useEffect(() => { publishStaffPaymentNotificationIds(staffPaymentNotificationIds(data.notifications, user?.id ?? "")); }, [data.notifications, user?.id]);
+  useEffect(() => { publishStaffSchoolYears(data.schoolYears); }, [data.schoolYears]);
   const refreshInFlightRef = useRef(false);
   const schoolRefreshRef = useRef<ReturnType<typeof startSchoolRefresh> | null>(null);
   const realtimeReadRevisions = useRef<Partial<Record<keyof AppData, number>>>({});
@@ -528,7 +531,7 @@ export default function App() {
 
   const navigate = useCallback((nextRoute: string) => {
     setNotificationsOpen(false);
-    window.history.pushState({}, "", nextRoute);
+    phoneBack.setAddress(nextRoute);
     setRoute(nextRoute);
   }, []);
 
@@ -932,6 +935,8 @@ export default function App() {
     // P4, lot 2 : nettoyage central de l'appareil (les brouillons non envoyés ne sont jamais touchés).
     await cleanDeviceAfterSession().catch(() => undefined);
     // En ligne : rechargement complet sur /login pour vider aussi la mémoire de Firestore et de l'onglet.
+    // Retour du téléphone : les étapes de ce compte sont quittées avant le rechargement.
+    if (signedOut && reloadAfter) await phoneBack.leaveSteps();
     if (signedOut && reloadAfter && typeof window !== "undefined") { window.location.replace("/login"); return; }
     setLoggingOut(false);
   }
@@ -1066,31 +1071,34 @@ export default function App() {
 
   useEffect(() => {
     if (!pendingPushMessageId || focusedPushMessage === undefined) return;
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
     if (focusedPushMessage === null) setPendingPushMessageId("");
   }, [focusedPushMessage, pendingPushMessageId]);
   useEffect(() => {
     if (!pendingOperationalPush.id || focusedOperationalNotification === undefined) return;
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
     if (focusedOperationalNotification === null) setPendingOperationalPush({ kind: "", id: "" });
   }, [focusedOperationalNotification, pendingOperationalPush.id]);
 
   const dismissPushMessage = useCallback(() => {
     setPendingPushMessageId("");
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
   }, []);
   const dismissOperationalPush = useCallback(() => {
     setPendingOperationalPush({ kind: "", id: "" });
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
   }, []);
 
+  // Écran de chargement : la phrase dit ce qui va s'afficher, aussi pendant l'arrivée du code d'une page (main.tsx).
+  publishLoadingPhrase(loadingPhrase({ route, role: user?.role, tab: activeTab, push: pendingPushMessageId ? "message" : pendingOperationalPush.id ? pendingOperationalPush.kind : "" }));
+
   if (!authReady) {
     // Esthétique, point 2 : même écran de chargement qu'avant le code (index.html), sans saut.
-    return <main><AcadeaSplash label="Préparation de votre espace Acadéa..." /></main>;
+    return <main><AcadeaSplash /></main>;
   }
 
   if (loggingOut) {
@@ -1157,7 +1165,7 @@ export default function App() {
   }
 
   if (dataLoading) {
-    return <main><AcadeaSplash label="Bienvenue, préparation de votre espace sécurisé..." /></main>;
+    return <main><AcadeaSplash /></main>;
   }
 
   if (bootstrapError) {
@@ -1349,6 +1357,7 @@ export default function App() {
         createId={uid}
         maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
         childrenUnconfirmed={isRefreshing || Boolean(refreshError)}
+        paymentsLoading={isRefreshing}
       />
     );
   }

@@ -22,6 +22,8 @@ import { StudentPhoto } from "./StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { closeButtonClass } from "../ui/closeButton";
+import { usePhoneBack } from "../ui/phoneBack";
+import { hasTypedText } from "../ui/typedFields";
 
 const BACK_LABEL = "Retour à la liste des élèves";
 /** À l'écran seulement : la base, les imports et les exports gardent M / F. */
@@ -37,7 +39,7 @@ export function StudentDetailPage({
   year,
   school,
   updateData,
-  onBack,
+  onBack: leavePage,
   formatArchiveDate,
   canLinkParent = true,
   schoolsById,
@@ -71,6 +73,8 @@ export function StudentDetailPage({
 }) {
   // Écran financier : jamais de publicité dans l'en-tête.
   useAdSuppression();
+  // La croix et le retour du téléphone : même fonction, même question.
+  const onBack = usePhoneBack(true, leavePage, "fiche", () => hasTypedText());
   const [parentLinkOpen, setParentLinkOpen] = useState(false);
   const [parentLinkSearch, setParentLinkSearch] = useState("");
   const [parentLinkTarget, setParentLinkTarget] = useState<ParentProfile | null>(null);

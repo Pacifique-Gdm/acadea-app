@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Baby, Download } from "lucide-react";
 import { AdminDrawer, BlockSkeleton, Metric } from "../ui";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { PaymentListSkeleton } from "../ui/Skeleton";
 import { StudentPhoto } from "../students/StudentPhoto";
-import { hasNewStaffPayment, loadStaffChildren, readStaffChildrenRefresh, readStaffPaymentNotificationIds, requestStaffChildrenRefresh, staffChildSupportLabel, subscribeStaffChildrenRefresh, subscribeStaffPaymentNotificationIds, type StaffChildrenResult } from "../../services/staffChildren";
+import { hasNewStaffPayment, loadStaffChildren, readStaffChildrenRefresh, readStaffPaymentNotificationIds, readStaffSchoolYears, requestStaffChildrenRefresh, staffChildSupportLabel, subscribeStaffChildrenRefresh, subscribeStaffPaymentNotificationIds, subscribeStaffSchoolYears, type StaffChildrenResult } from "../../services/staffChildren";
 import { getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { sumMoney } from "../../utils/money";
@@ -15,6 +16,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import type { School } from "../../types";
+import { formatFrenchDay } from "../../utils/frenchDay";
 import { formatPercentFr } from "../../utils/percentFr";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 
@@ -38,6 +40,8 @@ export function StaffChildrenContent({ school }: { school: School }) {
   const paymentSignal = useSyncExternalStore(subscribeStaffPaymentNotificationIds, readStaffPaymentNotificationIds);
   const paymentSignalRef = useRef(paymentSignal);
   paymentSignalRef.current = paymentSignal;
+  const schoolYears = useSyncExternalStore(subscribeStaffSchoolYears, readStaffSchoolYears);
+  const yearName = schoolYears.find((year) => year.id === data?.schoolYearId)?.name;
   const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
   useEffect(() => {
     const cached = staffChildrenCache.peek(cacheKey);
@@ -58,6 +62,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
 
   return <section className="grid min-w-0 gap-4" data-staff-children>
     {loading && !data && <BlockSkeleton className="h-32" label="Chargement de vos enfants" />}
+    {loading && !data && <PaymentListSkeleton />}
     <ErrorNotice error={error} onRetry={requestStaffChildrenRefresh} />
     {!error && data && data.children.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{STAFF_NO_CHILDREN_MESSAGE}</p>}
     {data && data.children.map(({ student, decision, payments }) => {
@@ -68,57 +73,65 @@ export function StaffChildrenContent({ school }: { school: School }) {
       const progress = totals.expected > 0 ? Math.min(100, Math.round((totals.paid / totals.expected) * 100)) : 100;
       const sorted = [...payments].sort((a, b) => String(b.createdAt ?? b.paidAt).localeCompare(String(a.createdAt ?? a.paidAt)));
       return <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4" data-staff-child={student.id}>
-        <div className="flex min-w-0 flex-col gap-4 md:flex-row">
-          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink">
+        {/* Même carte que l'onglet « Enfants » du parent (ParentPortal) : photo à gauche du nom, une seule bande remplie au pourcentage. */}
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink sm:h-20 sm:w-20">
             <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <p className="break-words text-xl font-bold text-ink">{student.nom} {student.postnom} {student.prenom}</p>
-                <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)}</p>
-              </div>
-              <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`}>{formatPercentFr(progress)} payé</span>
-            </div>
-            <p className="mt-2 inline-block rounded bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">{staffChildSupportLabel(decision)}</p>
-            <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className={`h-full rounded transition-colors ${childProgressBarTone(progress)}`} style={{ width: `${progress}%` }} /></div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              <Metric label="Total frais" value={money(totals.expected)} />
-              <Metric label="Total payé" value={money(totals.paid)} />
-              <Metric label="Solde" value={money(totals.remaining)} />
-            </div>
-            <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
-              <p className="mb-3 text-sm font-semibold text-ink">Progression par type de frais</p>
-              <div className="grid gap-3">
-                {summaries.length === 0 && <p className="text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
-                {summaries.map((summary) => <div key={summary.feeTypeId} className="min-w-0 rounded bg-white p-3 shadow-sm">
-                  <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="break-words text-sm font-bold text-ink">{summary.feeName}</p>
-                    <p className="break-words text-xs font-semibold text-slate-500">{money(summary.paid)} / {money(summary.expected)}</p>
-                  </div>
-                  <div className="mt-2 grid gap-2 text-xs text-slate-600 sm:grid-cols-3">
-                    <span>Attendu : <strong>{money(summary.expected)}</strong></span>
-                    <span>Payé : <strong>{money(summary.paid)}</strong></span>
-                    <span>Solde : <strong>{money(summary.remaining)}</strong></span>
-                  </div>
-                </div>)}
-              </div>
-            </div>
-            <div className="mt-4 grid gap-2">
-              <p className="text-sm font-semibold text-ink">Historique des paiements</p>
-              {sorted.length === 0 && <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>}
-              {sorted.map((payment) => {
-                const fee = data.feeTypes.find((item) => item.id === payment.feeTypeId);
-                return <div key={payment.id} className="flex min-w-0 flex-col gap-2 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0"><span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? currency)}</span><span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {payment.paidAt}</span></div>
-                  <button type="button" disabled={!fee || busyPaymentId === payment.id} aria-busy={busyPaymentId === payment.id} className="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto" title="Télécharger le reçu PDF"
-                    onClick={() => { if (!fee) return; setBusyPaymentId(payment.id); void generateReceiptPdf(payment, student, fee, school).finally(() => setBusyPaymentId("")); }}>
-                    <Download className="h-4 w-4" /> PDF
-                  </button>
-                </div>;
+            <p className="break-words text-sm font-bold leading-tight text-ink min-[360px]:text-base sm:text-xl">{student.nom} {student.postnom} {student.prenom}</p>
+            <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)}{yearName && ` | ${yearName}`}</p>
+          </div>
+        </div>
+        <p className="mt-3 inline-block rounded bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">{staffChildSupportLabel(decision, totals.expected > 0)}</p>
+        {summaries.length === 0 && <p className="mt-4 text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
+        {summaries.length > 0 && <>
+          <div className={`relative mt-4 overflow-hidden rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`} data-child-progress={progress}>
+            {formatPercentFr(progress)} payé
+            <div aria-hidden="true" className={`absolute inset-0 px-2 py-1 text-[#020617] ${childProgressBarTone(progress)}`} style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}>{formatPercentFr(progress)} payé</div>
+          </div>
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            <Metric label="Total frais" value={money(totals.expected)} />
+            <Metric label="Total payé" value={money(totals.paid)} />
+            <Metric label="Solde" value={money(totals.remaining)} />
+          </div>
+          {summaries.length > 1 && <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
+            <p className="mb-3 text-sm font-semibold text-ink">Progression par type de frais</p>
+            <div className="grid gap-3">
+              {summaries.map((summary) => {
+                // Frais entièrement pris en charge : rien à payer, donc barre pleine, comme la grande bande.
+                const summaryProgress = summary.expected > 0 ? Math.min(100, Math.round((summary.paid / summary.expected) * 100)) : 100;
+                return <div key={summary.feeTypeId} className="min-w-0 rounded bg-white p-3 shadow-sm">
+                <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="break-words text-sm font-bold text-ink">{summary.feeName}</p>
+                  <p className="break-words text-xs font-semibold text-slate-500">{money(summary.paid)} / {money(summary.expected)}</p>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded bg-slate-100">
+                  <div className={`h-full rounded transition-colors ${childProgressBarTone(summaryProgress)}`} style={{ width: `${summaryProgress}%` }} />
+                </div>
+                <div className="mt-2 grid gap-2 text-xs text-slate-600 sm:grid-cols-3">
+                  <span>Attendu : <strong>{money(summary.expected)}</strong></span>
+                  <span>Payé : <strong>{money(summary.paid)}</strong></span>
+                  <span>Solde : <strong>{money(summary.remaining)}</strong></span>
+                </div>
+              </div>;
               })}
             </div>
-          </div>
+          </div>}
+        </>}
+        <div className="mt-4 grid gap-2">
+          <p className="text-sm font-semibold text-ink">Historique des paiements</p>
+          {sorted.length === 0 && (loading ? <PaymentListSkeleton /> : <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>)}
+          {sorted.map((payment) => {
+            const fee = data.feeTypes.find((item) => item.id === payment.feeTypeId);
+            return <div key={payment.id} className="flex min-w-0 flex-col gap-2 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0"><span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? currency)}</span><span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span></div>
+              <button type="button" disabled={!fee || busyPaymentId === payment.id} aria-busy={busyPaymentId === payment.id} className="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto" title="Télécharger le reçu PDF"
+                onClick={() => { if (!fee) return; setBusyPaymentId(payment.id); void generateReceiptPdf(payment, student, fee, school).finally(() => setBusyPaymentId("")); }}>
+                <Download className="h-4 w-4" /> PDF
+              </button>
+            </div>;
+          })}
         </div>
       </article>;
     })}

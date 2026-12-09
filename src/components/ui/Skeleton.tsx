@@ -6,16 +6,15 @@ export function BlockSkeleton({ className = "h-24", label, height }: { className
   return <div data-testid="block-skeleton" aria-busy="true" aria-label={label} style={height ? { height } : undefined} className={`min-w-0 animate-pulse rounded border border-slate-200 bg-slate-100 ${className}`} />;
 }
 
-/** Place gardée pour les blocs « Indicateurs financiers » (en-tête, barre, 6 montants, 2 frais) et graphique de l'Accueil. */
+/** Place gardée pour les blocs « Indicateurs financiers » (en-tête, barre, 6 montants) et camemberts de l'Accueil. */
 export function FinancialKpiSkeleton() {
   return (<>
     <div data-testid="financial-kpi-skeleton" aria-busy="true" aria-label="Indicateurs financiers" className="relief-bloc animate-pulse">
       <div className="flex items-center justify-between gap-3"><span className="h-10 w-48 rounded bg-slate-200" /><span className="h-9 w-28 rounded bg-slate-200" /></div>
-      <div className="mt-4 h-4 rounded-full bg-slate-200" />
-      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded-xl bg-slate-200" />)}</div>
-      <div className="mt-5 grid gap-3">{Array.from({ length: 2 }, (_, index) => <span key={index} className="h-28 rounded-xl bg-slate-200" />)}</div>
+      <div className="mt-4 h-2.5 rounded-full bg-slate-200" />
+      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded bg-slate-200" />)}</div>
     </div>
-    <div aria-hidden="true" className="relief-bloc animate-pulse"><div className="h-52 rounded-xl bg-slate-200" /></div>
+    <div aria-hidden="true" className="relief-camemberts animate-pulse">{[0, 1].map((index) => <div key={index} className="relief-bloc"><div className="h-72 rounded bg-slate-200" /></div>)}</div>
   </>);
 }
 
@@ -29,6 +28,37 @@ export function FinancialKpiSkeleton() {
 export type LoadingShape = "rows" | "cards" | "screen" | "line";
 
 const bar = "block rounded bg-slate-200";
+
+/** Historique des paiements : blocs gris flous, avec un léger reflet, à la forme du cadre des arriérés. */
+export function ArrearsSkeleton() {
+  return (
+    <div role="status" data-testid="arrears-skeleton" className="mb-4 min-w-0">
+      <span className="sr-only">Recherche d'arriérés…</span>
+      <div aria-hidden="true" className="acadea-shimmer min-w-0 rounded border border-slate-200 bg-slate-50 p-3">
+        <span className={`${bar} h-5 w-56 max-w-full blur-[2px]`} />
+        <div className="mt-2 grid gap-2 rounded bg-white p-3">
+          <span className={`${bar} h-3.5 w-1/2 blur-[2px]`} />
+          <span className={`${bar} h-3.5 w-4/5 blur-[2px]`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Liste des paiements en cours de chargement : mêmes blocs, à la forme des lignes (montant, frais, date, bouton PDF). */
+export function PaymentListSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div role="status" data-testid="payment-list-skeleton" className="min-w-0">
+      <span className="sr-only">Chargement de l'historique des paiements…</span>
+      <div aria-hidden="true" className="acadea-shimmer grid min-w-0 gap-2">{Array.from({ length: count }, (_, index) => (
+        <div key={index} className="flex min-w-0 flex-col gap-2 rounded bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className={`${bar} h-4 w-3/5 blur-[2px] sm:w-64`} />
+          <span className={`${bar} h-8 w-full blur-[2px] sm:w-20`} />
+        </div>
+      ))}</div>
+    </div>
+  );
+}
 
 function SkeletonRows({ count }: { count: number }) {
   return <div className="grid gap-2">{Array.from({ length: count }, (_, index) => (
