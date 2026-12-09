@@ -111,7 +111,7 @@ export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduc
   const colors = recoveryColors(recoveryRate);
   const metrics = [
     ["Officiel", official], ["Réductions", reduction], ["Net exigible", expected],
-    ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste", remaining],
+    ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste à payer", remaining],
   ] as const;
   return `<div class="dp-kpi">
     <div class="dp-kpi-head"><div>${title ? `<strong>${escapePdfHtml(title)}</strong>` : ""}<p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>

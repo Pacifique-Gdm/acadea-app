@@ -606,7 +606,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ["Net exigible", formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency)],
           ["Frais de l'année encaissés", formatCurrencyMoney(totalPayments, currentCurrency)],
           ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency)],
-          ["Reste", formatCurrencyMoney(remaining, currentCurrency)],
+          ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency)],
         ]} />
         {formerPaid > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
         {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}

@@ -83,6 +83,13 @@ describe("camemberts de l'Accueil", () => {
     expect(sumCashReceived(payments, inflows, { yearBySchoolId, currency: "USD", startDate: "2026-11-01", endDate: "2026-11-30" })).toBe(50.05);
   });
 
+  it("un trop-perçu remboursé ne gonfle pas « Reste en caisse » : il est reçu, puis sorti du même montant", () => {
+    const row = { schoolId: "s", schoolYearId: "y", currency: "USD", paidAt: "2026-10-01" };
+    const received = sumCashReceived([{ ...row, id: "garde", amount: 500 }, { ...row, id: "rembourse", amount: 90, refundedAmount: 90 }] as Payment[], [], { yearBySchoolId: new Map([["s", "y"]]), currency: "USD" });
+    const pie = pies(500, 90, 1000, { received, scope: "year" })[1];
+    expect(pie.legend).toMatchObject([{ label: "Dépensé", amount: 90 }, { label: "Reste en caisse", amount: 500 }]);
+  });
+
   it("jamais chez le Super admin", () => {
     expect(readFileSync(new URL("../modules/platform/PlatformModule.tsx", import.meta.url), "utf8")).not.toMatch(/FinancialFeeShareChart|financialPies/);
   });
