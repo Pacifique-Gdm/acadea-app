@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.61.2] — 2026-12-09 — Correction
+- Tiroirs sur ordinateur : champs courts côte à côte dans 10 autres formulaires (grille commune), téléphone inchangé
+
 ## [1.61.1] — 2026-12-09 — Correction
 - Ordinateur (1024 à 1440 px, zoom 100 % et 125 %) : les filtres et boutons de l'Accueil et des pages Accueil, Élèves et Contrôle de la Coordination restent sur une seule ligne
 

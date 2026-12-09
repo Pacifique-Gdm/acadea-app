@@ -48,7 +48,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     } catch (reason) { setSaveError(reason); } finally { setSaving(false); }
   }
 
-  if (editing) return <form className="relative grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+  if (editing) return <form className="relative grid gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(); }}>
     {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
     <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux fiches" aria-label="Retour aux fiches" onClick={askCloseForm}><X className="h-4 w-4" /></button>
     <ErrorNotice error={saveError} />
