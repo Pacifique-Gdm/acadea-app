@@ -38,7 +38,7 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     } finally { setBusy(false); }
   }
 
-  return <form onSubmit={(event) => void submit(event)} className="grid min-w-0 gap-4">
+  return <form onSubmit={(event) => void submit(event)} className="grid min-w-0 gap-4" data-form-grid>
     <Field label="Nom complet" value={name} onChange={setName}/>
     <Field label="Téléphone" value={phone} onChange={setPhone}/>
     <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Fonction professionnelle

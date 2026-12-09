@@ -47,7 +47,7 @@ export function SchoolInformationEditDrawer({
         </div>
       )}
     >
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 gap-4" data-form-grid>
         <ImageUploadField
           label="Logo de l'école"
           value={draft.logoChanged ? draft.logoUrl : currentLogo}
@@ -61,7 +61,7 @@ export function SchoolInformationEditDrawer({
         />
         <Field label="Nom de l'école" value={draft.name} onChange={(name) => setDraft((current) => ({ ...current, name }))} disabled={saving} />
         <Field label="Devise" value={draft.motto} onChange={(motto) => setDraft((current) => ({ ...current, motto }))} disabled={saving} />
-        <Field label="Adresse" value={draft.address} onChange={(address) => setDraft((current) => ({ ...current, address }))} disabled={saving} />
+        <div className="min-w-0"><Field label="Adresse" value={draft.address} onChange={(address) => setDraft((current) => ({ ...current, address }))} disabled={saving} /></div>
         <SchoolTimeZonePicker value={draft.timeZone} onChange={(timeZone) => setDraft((current) => ({ ...current, timeZone }))} disabled={saving} />
         <Field label="Téléphone" value={draft.phone} onChange={(phone) => setDraft((current) => ({ ...current, phone }))} disabled={saving} />
         <Field label="E-mail" value={draft.email} onChange={(email) => setDraft((current) => ({ ...current, email }))} type="email" disabled={saving} />
@@ -71,7 +71,7 @@ export function SchoolInformationEditDrawer({
             {schoolLevelChoices.map((level) => <option key={level} value={level}>{level}</option>)}
           </select>
         </label>
-        <label className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+        <label className="col-span-full grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
           Saisissez exactement « {SCHOOL_INFORMATION_CONFIRMATION} »
           <input
             className="input min-w-0 w-full bg-white"
