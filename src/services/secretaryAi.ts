@@ -5,6 +5,12 @@ import type { AiWritingRequest, AiWritingResponse } from "../modules/secretary/a
 import { reportClientFailure } from "./clientFailureTelemetry";
 import { userFacingError } from "../utils/userFacingError";
 
+/** Firebase ajoute le code HTTP au message (« … [429] ») : jamais affiché. */
+export function withoutHttpStatus(error: unknown) {
+  if (error instanceof Error) error.message = error.message.replace(/\s*\[\d{3}\]$/, "");
+  return error;
+}
+
 export function assertSecretaryAiAccess(user: AppUser, schoolId: string) {
   if (!app || !auth?.currentUser || auth.currentUser.uid !== user.id || user.role !== "secretary" || user.status === "inactive" || user.schoolId !== schoolId) throw new Error("Vous ne disposez pas de l'autorisation nécessaire.");
 }
@@ -18,7 +24,7 @@ export async function requestSecretaryAi(user: AppUser, input: AiWritingRequest)
   const startedAt = Date.now();
   const result = await callable({ ...input, idempotencyKey: crypto.randomUUID() }).catch((error) => {
     void reportClientFailure("ai.secretary", error, startedAt);
-    throw error;
+    throw withoutHttpStatus(error);
   });
   if (!result.data?.success || !Array.isArray(result.data.warnings) || !Array.isArray(result.data.missingInformation)) throw new Error("La réponse de l'assistant IA est invalide.");
   return result.data;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STUDY_AI_INTENTS } from "./studyAssistant";
 import { frenchStudyText, studyConstraintLabel, studyIntentLabel, studyPreferenceLabel } from "./studyAiLabels";
-import { aiErrorMessage } from "../../services/secretaryAi";
+import { aiErrorMessage, withoutHttpStatus } from "../../services/secretaryAi";
 import { userFacingError } from "../../utils/userFacingError";
 
 describe("aucun code anglais dans l'assistant de la Direction des études", () => {
@@ -27,6 +27,7 @@ describe("aucun code anglais dans l'assistant de la Direction des études", () =
       const error = Object.assign(new Error(message), { code });
       expect(userFacingError(error, "")).toBe(message);
       expect(userFacingError(aiErrorMessage(error), "")).toBe(message);
+      expect(aiErrorMessage(withoutHttpStatus(Object.assign(new Error(`${message} [429]`), { code })))).toBe(message);
     }
   });
 });
