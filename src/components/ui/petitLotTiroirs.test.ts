@@ -41,7 +41,7 @@ describe("Cas sociaux et prises en charge : une seule ligne sur ordinateur", () 
     expect(tiroir).toContain('<div role="tablist" data-social-tabs');
     expect(tiroir).toContain("<div data-social-filters className=");
     const css = lire("styles.css");
-    const bloc = css.slice(css.indexOf("@media screen and (min-width: 1024px) {\n  [data-social-line]"));
+    const bloc = css.slice(css.indexOf("@media screen and (min-width: 1024px) {\n  [data-drawer-panel]:has([data-social-line])"));
     expect(bloc).toContain("[data-social-line] > [data-social-tabs] { grid-column: 1; grid-row: 1; }");
     expect(bloc).toContain("[data-social-line] > [data-social-filters] { grid-column: 2; grid-row: 1; }");
     expect(bloc).toContain("[data-drawer-panel]:has([data-social-line]) { max-width: min(56rem, calc(100vw - 1.5rem)); }");
