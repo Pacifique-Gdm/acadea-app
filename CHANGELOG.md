@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.63.0] — 2026-12-09 — Fonctionnalité
+- Messagerie entre Administrateurs : un Administrateur écrit aux autres Administrateurs de sa propre école et leur répond (nom et fonction, badge, notification), jamais à une autre école
+
 ## [1.62.2] — 2026-12-09 — Correction
 - Saisie perdue : « Abandonner la saisie ? » aussi avant le bouton Annuler des formulaires, le changement d'onglet depuis une page, les cotes et la décision sociale au changement d'onglet, Campagnes et « Effacer l'élève sélectionné » ; rien n'est demandé si rien n'a été tapé ou changé
 
