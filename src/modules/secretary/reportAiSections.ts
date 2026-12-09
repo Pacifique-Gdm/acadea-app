@@ -75,7 +75,10 @@ export function validateAiSectionsForScope(scope: AiScope, expectedSections: Rec
   const expectedKeys = selectedAiScopeKeys(scope, Object.keys(expectedSections));
   const generatedKeys = Object.keys(generated);
   if (generatedKeys.length !== expectedKeys.length || generatedKeys.some((key) => !expectedKeys.includes(key)) || expectedKeys.some((key) => !(key in generated))) return false;
-  return expectedKeys.every((key) => typeof generated[key] === "string" && generated[key].trim().length > 0 && !/^[\p{P}\p{S}\s]+$/u.test(generated[key]));
+  const empty = (value: string | undefined) => !value || /^[\p{P}\p{S}\s]*$/u.test(value);
+  if (expectedKeys.every((key) => empty(generated[key]))) return false;
+  // Une rubrique laissée vide par la personne peut revenir vide : l'IA ne doit pas inventer ce qui manque.
+  return expectedKeys.every((key) => typeof generated[key] === "string" && (!empty(generated[key]) || empty(expectedSections[key])));
 }
 
 export function editedReportSectionsToApply(scope: AiScope, current: Record<string, string>, edited: Record<string, string>) {

@@ -9,6 +9,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Chaque changement est tracé dans le journal (qui, quand, quoi), jamais le mot de passe. Aucune donnée financière n'est montrée au Super admin.
 - Règles de la base : chacun ne peut plus modifier lui-même son nom ni son adresse de connexion dans sa fiche (oui de Pacifique).
 
+## [1.64.0] — 2026-12-09 — Fonctionnalité
+- Assistant IA : une rubrique vide n'empêche plus la lettre (« À compléter », rien d'inventé) ; « diagnostic » et « supprime » plus refusés à tort ; jours limités aux 7 jours ; même nom = l'IA demande lequel ; elle dit ce qui manque ; « Confirmation IA incohérente » disparaît (le serveur fixe la confirmation)
+
 ## [1.63.0] — 2026-12-09 — Fonctionnalité
 - Messagerie entre Administrateurs : un Administrateur écrit aux autres Administrateurs de sa propre école et leur répond (nom et fonction, badge, notification), jamais à une autre école
 
