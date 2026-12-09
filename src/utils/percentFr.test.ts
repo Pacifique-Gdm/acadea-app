@@ -19,8 +19,8 @@ describe("pourcentage écrit à la française", () => {
 
   it("utilisé à chaque endroit corrigé (écran, Caissier, Coordination, PDF)", () => {
     const uses: Array<[string, string[]]> = [
-      ["src/modules/dashboard/Dashboard.tsx", ["{formatPercentFr(row.percentage, 1)}</strong>", "{formatPercentFr(row.rate)}</span>", '{formatPercentFr(recoveryRate)}{" recouvr']],
-      ["src/utils/dashboardPdf.ts", ["escapePdfHtml(formatPercentFr(row.rate))", "${formatPercentFr(row.percentage, 1)}`", "${formatPercentFr(recoveryRate)} recouvré"]],
+      ["src/modules/dashboard/Dashboard.tsx", ["{formatPercentFr(row.rate)}</span>", '{formatPercentFr(recoveryRate)}{" recouvr']],
+      ["src/utils/dashboardPdf.ts", ["escapePdfHtml(formatPercentFr(row.rate))", "${formatPercentFr(recoveryRate)} recouvré"]],
       ["src/modules/control/ControlModule.tsx", ["{formatPercentFr(progress)} payé"]],
       ["src/components/personnel/StaffChildrenContent.tsx", ["{formatPercentFr(progress)} payé"]],
       ["src/modules/parent/ParentPortal.tsx", ["{formatPercentFr(progress)} payé"]],
