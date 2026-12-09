@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { resetTabScroll } from "./tabScrollReset";
 import { InstallPwaNavButton } from "./InstallPwaNavButton";
 import { NavItemLabel } from "./NavItemLabel";
@@ -6,10 +6,16 @@ import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
 import { AcadeaLogo } from "../ui/AcadeaLogo";
 import { DEFAULT_OFFICIAL_LOGO, useOfficialLogoUrl } from "./officialLogo";
-import { leaveDrawersThen } from "../ui/drawerNavigation";
-import { usePhoneBack } from "../ui/phoneBack";
-import { hasTypedText } from "../ui/typedFields";
+import { leaveDrawersThen, registerPageInput, type PageInput } from "../ui/drawerNavigation";
+import { phoneBack, usePhoneBack } from "../ui/phoneBack";
+import { hasTypedText, pageHasTypedText } from "../ui/typedFields";
 import type { LucideIcon } from "lucide-react";
+
+/** Texte tapé sur la page visible (hors drawers et onglets gardés en mémoire) : même question avant de changer d'onglet. */
+const pageInput: PageInput = {
+  isDirty: pageHasTypedText,
+  confirm: (proceed) => phoneBack.requestClose({ close: proceed, losesInput: () => true }),
+};
 
 export type MobileBottomNavigationItem<T extends string> = {
   id: T;
@@ -59,6 +65,8 @@ export function MobileBottomNavigation<T extends string>({
     previousActiveId.current = activeId;
     resetTabScroll();
   }, [activeId]);
+
+  useEffect(() => registerPageInput(pageInput), []);
 
   // Retour du téléphone : comme toucher le premier onglet, l'Accueil du rôle.
   const homeId = items[0]?.id;

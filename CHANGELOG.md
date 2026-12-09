@@ -4,7 +4,7 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.62.2] — 2026-12-09 — Correction
-- Assistant IA du Secrétariat : une rubrique laissée vide n'empêche plus la lettre ; elle reste vide et est signalée « À compléter », sans rien inventer
+- Saisie perdue : « Abandonner la saisie ? » aussi avant le bouton Annuler des formulaires, le changement d'onglet depuis une page, les cotes et la décision sociale au changement d'onglet, Campagnes et « Effacer l'élève sélectionné » ; rien n'est demandé si rien n'a été tapé ou changé
 
 ## [1.62.1] — 2026-12-09 — Correction
 - Message : la liste des destinataires reste en mémoire pendant la session, dans tous les rôles (0 lecture en revenant sur l'onglet ou en changeant de choix) ; mise à jour par la flèche ↻ ou après un vrai changement

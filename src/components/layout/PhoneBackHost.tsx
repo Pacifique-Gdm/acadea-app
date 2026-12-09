@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { phoneBack, usePhoneBack } from "../ui/phoneBack";
-import { noteLeaving, noteTyping, rememberField } from "../ui/typedFields";
+import { clickLosesTypedText, noteLeaving, noteTyping, rememberField } from "../ui/typedFields";
 
 /** Retour du téléphone : écoute le navigateur, affiche le message de sortie et la question « Abandonner la saisie ? ». */
 export function PhoneBackHost() {
@@ -22,6 +22,20 @@ export function PhoneBackHost() {
       event.stopPropagation();
       phoneBack.answer(false);
     };
+    // Bouton « Annuler » (ou marqué `data-perd-saisie`) avec du texte tapé : la question d'abord ; « Abandonner »
+    // refait le même clic. Un bouton bloqué pendant un enregistrement ne reçoit aucun clic : rien ne change.
+    let replaying: Element | null = null;
+    const onCancelClick = (event: MouseEvent) => {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      if (!button || button.disabled || button === replaying || !clickLosesTypedText(button)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      phoneBack.requestClose({ losesInput: () => true, close: () => {
+        if (!button.isConnected || button.disabled) return;
+        replaying = button;
+        try { button.click(); } finally { replaying = null; }
+      } });
+    };
     const gestures = ["pointerup", "click", "keydown"] as const;
     window.addEventListener("popstate", onPopState);
     gestures.forEach((name) => window.addEventListener(name, onGesture, true));
@@ -29,6 +43,7 @@ export function PhoneBackHost() {
     document.addEventListener("input", onInput);
     document.addEventListener("focusout", onBlur);
     window.addEventListener("keydown", onEscape, true);
+    window.addEventListener("click", onCancelClick, true);
     return () => {
       window.removeEventListener("popstate", onPopState);
       gestures.forEach((name) => window.removeEventListener(name, onGesture, true));
@@ -36,6 +51,7 @@ export function PhoneBackHost() {
       document.removeEventListener("input", onInput);
       document.removeEventListener("focusout", onBlur);
       window.removeEventListener("keydown", onEscape, true);
+      window.removeEventListener("click", onCancelClick, true);
     };
   }, []);
   usePhoneBack(Boolean(question), () => phoneBack.answer(false));
