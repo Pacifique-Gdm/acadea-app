@@ -357,7 +357,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       )}
 
       {view === "form" && (
-        <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void persist("scheduled"); }}>
+        <form className="grid gap-4" data-form-grid onSubmit={(event) => { event.preventDefault(); void persist("scheduled"); }}>
           <label className="grid gap-1 text-sm font-medium text-slate-700">Marque
             <input className="input" value={draft.brand} maxLength={60} onChange={(event) => setDraft({ ...draft, brand: event.target.value })} />
           </label>

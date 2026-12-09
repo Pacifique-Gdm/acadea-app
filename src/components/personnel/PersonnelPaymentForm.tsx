@@ -151,7 +151,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     finally { busyRef.current = false; setBusy(false); }
   }
 
-  return <form className="grid min-w-0 gap-3 text-sm" onSubmit={(event) => void submit(event)}>
+  return <form className="grid min-w-0 gap-3 text-sm" data-form-grid onSubmit={(event) => void submit(event)}>
     <AllocationRubricSelect schoolId={school.id} schoolYearId={year.id} value={allocationRubricId} onChange={(value) => { setAllocationRubricId(value); setAllocationSubRubricId(""); }} spend={spend}/>
     <AllocationSubRubricSelect spend={spend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={validNet ? netCents : 0}/>
     {loading && <LoadingSkeleton label="Chargement du personnel…" shape="rows" />}
