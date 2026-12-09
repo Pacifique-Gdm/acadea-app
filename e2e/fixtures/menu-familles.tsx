@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Header } from "../../src/components/layout/Header";
 import { BottomNavigation } from "../../src/components/layout/BottomNavigation";
 import { MenuModule } from "../../src/modules/menu/MenuModule";
+import { StaffChildrenEntry } from "../../src/components/personnel/StaffChildrenContent";
 import type { AppData, AppUser, School, SchoolYear } from "../../src/types";
 import "../../src/styles.css";
 
@@ -22,7 +23,8 @@ function Fixture() {
         <MenuModule user={user} data={data} yearData={data} school={school} years={[year]} selectedYear={year} onYearChange={noop} updateData={noop} onLogout={noop}
           valvesUploadsEnabled onCreateParentFromDirectory={noop} onEditParentFromDirectory={noop} createId={() => "id-essai"}
           nextSchoolYearDefaults={() => ({ name: "2027-2028", startsAt: "", endsAt: "" })} schoolEducationLevelChoices={[]} feeTargetHasOption={() => false}
-          formatFeeTargetLabel={() => "Classe"} renderFinancialReport={() => null} renderActivityHistory={() => null} maxValveDocumentBytes={1000} onOpenBiometrics={noop} />
+          formatFeeTargetLabel={() => "Classe"} renderFinancialReport={() => null} renderActivityHistory={() => null} maxValveDocumentBytes={1000} onOpenBiometrics={noop}
+          renderStaffChildren={() => <StaffChildrenEntry school={school} menu="admin" />} />
       </div>
     </main>
     <BottomNavigation user={user} activeTab="menu" showInstallButton={false} onInstallPwa={noop} onTab={noop} />
