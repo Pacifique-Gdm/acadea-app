@@ -406,6 +406,19 @@ html.dark .acadea-shimmer::after {
     [data-drawer-panel] [data-drawer-line="tight"] [data-line="search"] input::placeholder { font-size: 0.8125rem; }
   }
 }
+/* Barres d'outils des pages Élèves et Contrôle sur ordinateur (demande de Pacifique, 9/12/2026) : une seule ligne,
+   largeurs ajustées. Les boutons prennent la largeur de leur texte, la recherche est plus large, les listes et le filtre
+   se partagent le reste. Si la place manque vraiment (petit écran, page agrandie), l'élément passe dessous au lieu
+   d'être coupé. En dessous de 1024 px : rien ne change. */
+@media screen and (min-width: 1024px) {
+  div[data-page-line] { flex-wrap: wrap; }
+  div[data-page-line] > * { flex: 1 1 6.5rem; }
+  div[data-page-line] > button { flex: 0 0 auto; white-space: nowrap; }
+  div[data-page-line] > label { flex: 1.5 1 10.5rem; }
+  div[data-page-line] > div { flex: 1.2 1 8rem; }
+  div[data-page-line] > input { flex: 0.8 1 5rem; }
+}
+
 /* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
    cellules qui contiennent seulement un montant (marquées par src/utils/moneyLayout.ts) sont
    alignées à droite et jamais coupées ; les lignes de total ont leurs montants en gras avec un
