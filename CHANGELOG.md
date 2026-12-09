@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.66.0] — 2026-12-09 — Fonctionnalité
 - Menu de l'Administrateur rangé en 6 familles qu'on ouvre et ferme, avec la recherche « Rechercher un outil… » ; « Changer mon mot de passe » dans « Mon espace » ; initiales de la personne connectée dans le rond de l'en-tête
 
+## [1.65.1] — 2026-12-09 — Correction
+- Tiroirs : Valves un champ par ligne ; Cas sociaux sur une ligne sur ordinateur ; un champ seul ne laisse plus de trou (élève, entrées de caisse, paiement du personnel, personnel sans compte, campagnes, fiches de visite, Coordination, informations de l'école)
+
 ## [1.65.0] — 2026-12-09 — Fonctionnalité
 - Super admin : dans le tiroir d'une école, « Comptes et mots de passe » liste les comptes (nom, rôle, adresse, état) ; « Modifier l'utilisateur » change le nom (Nom, Postnom, Prénom pour le personnel : un seul nom dans le compte et dans la fiche), l'adresse de connexion et donne un nouveau mot de passe (bouton Générer). L'ancien mot de passe n'est jamais visible. Même chose pour les coordinateurs.
 - Chaque utilisateur : « Changer mon mot de passe » dans son Menu (mot de passe actuel, puis le nouveau deux fois). Rien d'obligatoire à la connexion.

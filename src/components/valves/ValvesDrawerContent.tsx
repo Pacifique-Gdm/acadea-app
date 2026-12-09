@@ -487,7 +487,7 @@ export function ValvesDrawerContent({
       {canManage && (
         <>
         {isPublishing && <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-700">Publication en cours. Veuillez patienter...</p>}
-        <fieldset disabled={isPublishing} aria-busy={isPublishing} data-form-grid className={`grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3 transition ${isPublishing ? "pointer-events-none opacity-60 blur-[1px]" : ""}`}>
+        <fieldset disabled={isPublishing} aria-busy={isPublishing} data-form-grid="single" className={`grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3 transition ${isPublishing ? "pointer-events-none opacity-60 blur-[1px]" : ""}`}>
           <p className="text-sm font-bold text-ink">{editingId ? "Modifier la publication" : "Ajouter une publication"}</p>
           {feedback && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{feedback}</p>}
           <Field label="Titre" value={title} onChange={setTitle} />

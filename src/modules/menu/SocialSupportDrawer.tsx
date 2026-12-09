@@ -470,8 +470,8 @@ export function SocialSupportDrawer({
     setEditTarget(d);
   }
   return (
-    <div className="grid min-w-0 gap-4">
-      {!editingDecision && <div role="tablist" className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
+    <div className="grid min-w-0 gap-4" data-social-line>
+      {!editingDecision && <div role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
         {(readOnly ? ["Bénéficiaires", "Historique"] : ["Bénéficiaires", "Nouveau", "Historique"]).map(
           (t) => (
             <button
@@ -730,7 +730,7 @@ export function SocialSupportDrawer({
       ) : tab !== "Nouveau" || readOnly ? (
         <>
           {/* Moins de 380 px : chaque liste sur sa ligne, sinon « Par année scolaire » est coupé. */}
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 max-[379px]:[&>select]:col-span-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <div data-social-filters className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 max-[379px]:[&>select]:col-span-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input
               aria-label="Rechercher les décisions"
               className="input col-span-2 min-w-0 flex-1 sm:col-span-1"
