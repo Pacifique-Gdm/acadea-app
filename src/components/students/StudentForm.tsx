@@ -201,6 +201,7 @@ export function StudentForm({
   return (
     <form
       className="grid gap-3"
+      data-form-grid
       aria-busy={isSaving}
       onSubmit={(event) => {
         event.preventDefault();
@@ -268,7 +269,7 @@ export function StudentForm({
         />
         {birthDateError && <span id="student-birth-date-error" role="alert" className="text-sm font-medium text-red-700">{birthDateError}</span>}
       </label>
-      <Field label="Adresse" value={form.address} onChange={(value) => setForm({ ...form, address: value })} />
+      <div className="min-w-0"><Field label="Adresse" value={form.address} onChange={(value) => setForm({ ...form, address: value })} /></div>
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Classe
         <select value={form.className} disabled={subclassAddSaving || subclassDeletePending} onChange={(event) => { const selected = structuredClasses.find((item) => !item.parentClassId && item.active !== false && item.name === event.target.value); resetSubclassContext(); setForm({ ...form, classId: selected?.id, className: event.target.value as SchoolClass, option: undefined, classOptionKey: undefined, subClassId: undefined }); }} className="input">

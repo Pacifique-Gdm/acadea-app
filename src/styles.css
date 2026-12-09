@@ -406,6 +406,15 @@ html.dark .acadea-shimmer::after {
     [data-drawer-panel] [data-drawer-line="tight"] [data-line="search"] input::placeholder { font-size: 0.8125rem; }
   }
 }
+/* Formulaires dans les tiroirs sur ordinateur (précision de Pacifique, 9/12/2026) : les champs courts côte à côte,
+   2 par ligne ; tout le reste (champ long dans un bloc, messages, boutons, sections) sur toute la largeur. L'ordre de
+   saisie ne change pas. Opt-in : data-form-grid sur le formulaire. En dessous de 1024 px : rien ne change. */
+@media screen and (min-width: 1024px) {
+  [data-drawer-panel] form[data-form-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+  [data-drawer-panel] form[data-form-grid] > :not(label),
+  [data-drawer-panel] form[data-form-grid] > label:has(textarea) { grid-column: 1 / -1; }
+}
+
 /* Barres d'outils des pages Élèves et Contrôle sur ordinateur (demande de Pacifique, 9/12/2026) : une seule ligne,
    largeurs ajustées. Les boutons prennent la largeur de leur texte, la recherche est plus large, les listes et le filtre
    se partagent le reste. Si la place manque vraiment (petit écran, page agrandie), l'élément passe dessous au lieu
