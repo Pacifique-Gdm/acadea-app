@@ -12,7 +12,7 @@ import {
  * erreur. Sinon `null` : l'écran garde le calcul actuel (aucun chiffre deviné, aucun chiffre à moitié juste).
  */
 export type SummaryScope = { schoolId: string; schoolYearId: string; currency: SummaryCurrency };
-export type SummaryDoc = { schoolId?: unknown; schoolYearId?: unknown; calcVersion?: unknown; complete?: unknown; c?: unknown; names?: unknown };
+export type SummaryDoc = { schoolId?: unknown; schoolYearId?: unknown; calcVersion?: unknown; complete?: unknown; screens?: unknown; c?: unknown; names?: unknown };
 /** Au-delà, le filtre de dates relirait trop de fiches : calcul actuel. */
 export const MAX_SUMMARY_DAYS = 62;
 
