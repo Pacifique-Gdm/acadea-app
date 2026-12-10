@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.69.0] — 2026-12-10 — Fonctionnalité
+- Lot A : le tableau de bord de la Coordination lit les résumés calculés par le serveur (derrière l'interrupteur de bascule, sans changement tant qu'il est éteint)
+
 ## [1.68.6] — 2026-12-10 — Correction
 - Super admin : outils du Menu au style « Apparence » (icône à gauche, rien à droite), « uploads » remplacé par « envois de fichiers », « Coordinations » écrit en entier dans la barre du bas, 6 cartes de l'Accueil 3 par ligne sur téléphone et sans lignes d'explication
 
