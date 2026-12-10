@@ -1,3 +1,4 @@
+import { countLabel, isPluralCount } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { AdminDrawer, Metric } from "../ui";
@@ -115,7 +116,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {status && !status.complete && <AnnualDecisions status={status} decisions={decisions} retained={retained} locked={locked}
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} onToggleRetained={toggleRetained} />}
             {status && !status.complete && status.sourceCount > 0 && <AnnualSummary review={review} />}
-            {status?.complete ? <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Transition terminée : ${status.promotedCount ?? status.importedCount} élève(s) promu(s), ${status.terminalExitCount ?? 0} fin(s) de cycle terminal, ${status.schoolCycleExitCount ?? 0} fin(s) de cycle dans l’établissement, ${status.skippedCount ?? 0} élève(s) non réimporté(s).` : `Les données de l’année sélectionnée ont déjà été importées vers ${year.name}.`}</p> : <>
+            {status?.complete ? <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Transition terminée : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Les données de l’année sélectionnée ont déjà été importées vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">L'import précédent est incomplet. La reprise conserve les élèves déjà présents et leurs données.</p>}
               <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
                 <input className="input" placeholder="IMPORTER LES ÉLÈVES" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
@@ -180,7 +181,7 @@ export function AnnualDecisions({ status, decisions, retained, locked, onDecide,
       const decision = effectiveDecision(group, decisions);
       return <fieldset key={group.key} className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm">
         <legend className="font-semibold">{group.sourceClassName}{group.option ? ` (option ${group.option})` : ""} → {group.targetClassName} : {KIND_LABELS[group.kind]}{group.kind === "missing-cycle" ? ` (${group.section})` : ""}</legend>
-        <p>{group.students.length} élève(s). {group.kind === "missing-cycle" ? "Sans décision, les élèves quittent l'école." : "Décision obligatoire."}</p>
+        <p>{countLabel(group.students.length, "élève")}. {group.kind === "missing-cycle" ? "Sans décision, les élèves quittent l'école." : "Décision obligatoire."}</p>
         <label className="flex items-center gap-2"><input type="radio" name={`decision-${group.key}`} checked={decision === "open"} disabled={locked || !group.canOpen} onChange={() => onDecide(group.key, "open")} />Ouvrir la classe suivante{group.kind === "missing-option" ? " (et son option)" : ""}</label>
         {!group.canOpen && group.openBlockedReason && <p className="text-xs">{group.openBlockedReason}</p>}
         <label className="flex items-center gap-2"><input type="radio" name={`decision-${group.key}`} checked={decision === "leave"} disabled={locked} onChange={() => onDecide(group.key, "leave")} />Les élèves quittent l'école</label>
@@ -201,9 +202,9 @@ export function AnnualDecisions({ status, decisions, retained, locked, onDecide,
 export function AnnualSummary({ review }: { review: Review }) {
   return <div className="grid gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm" aria-label="Résumé avant confirmation">
     <p className="font-semibold">Résumé avant confirmation</p>
-    <p><strong>{review.promoted}</strong> élève(s) montent dans la classe suivante.</p>
+    <p><strong>{review.promoted}</strong> {isPluralCount(review.promoted) ? "élèves montent" : "élève monte"} dans la classe suivante.</p>
     {review.openedClasses.length > 0 && <p>Classes ouvertes : {review.openedClasses.join(", ")}.</p>}
-    <p><strong>{review.departures.length}</strong> élève(s) archivé(s) (quittent l'école).</p>
+    <p><strong>{review.departures.length}</strong> {isPluralCount(review.departures.length) ? "élèves archivés (quittent l'école)" : "élève archivé (quitte l'école)"}.</p>
     {review.departures.length > 0 && <ul className="grid gap-1 text-xs">{review.departures.map((student) => <li key={student.id}>{student.name} ({student.className}) : {student.reason}</li>)}</ul>}
     {review.withoutOption.length > 0 && <>
       <p>Élèves entrant en 1ère Humanité sans option ({review.withoutOption.length}) :</p>

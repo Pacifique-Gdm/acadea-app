@@ -4,6 +4,9 @@ import { feeAllocationPaymentRequestId } from "./feeAllocationReceipts.js";
 import { retryPendingFeeAllocations } from "./feeAllocationPending.js";
 import { toMoneyMinor } from "./money.js";
 
+// Petit lot 2 (10/12/2026) : plus de « (s) » ; 0 et 1 au singulier.
+const pluralFr = (count, one, many = `${one}s`) => (Math.abs(Number(count)) >= 2 ? many : one);
+
 /** Lot 27a-bis — protections de la répartition des frais (décision du propriétaire, 17/11/2026).
  * Appelé par une tâche programmée Firebase (toutes les 10 minutes, et chaque nuit), jamais par un écran.
  * Économe : une seule lecture quand rien n'est en attente ; le contrôle de nuit utilise les soldes
@@ -41,8 +44,8 @@ export async function runAllocationMaintenance({ db, now = new Date().toISOStrin
     const items = late.filter((doc) => doc.data().schoolId === schoolId);
     const school = { id: schoolId, ...(await db.doc(`schools/${schoolId}`).get()).data() };
     const people = await recipients(db, schoolId);
-    const title = "Répartition des frais : paiement(s) en attente";
-    const body = `${items.length} paiement(s) de ${school.name ?? "l'école"} sont encaissés mais pas encore répartis depuis plus d'une heure. Ouvrez « Répartition des frais » pour le détail.`;
+    const title = `Répartition des frais : ${pluralFr(items.length, "paiement")} en attente`;
+    const body = `${items.length} ${pluralFr(items.length, "paiement")} de ${school.name ?? "l'école"} ${pluralFr(items.length, "est encaissé mais pas encore réparti", "sont encaissés mais pas encore répartis")} depuis plus d'une heure. Ouvrez « Répartition des frais » pour le détail.`;
     const batch = db.batch();
     for (const userId of people.admins) batch.set(db.doc(`notifications/allocation_alert_${hash([schoolId, userId, items.map((d) => d.id)])}`),
       notification({ id: `allocation_alert_${hash([schoolId, userId, items.map((d) => d.id)])}`, userId, school, schoolYearId: school.activeSchoolYearId ?? null, title, body, platform: false, now }));

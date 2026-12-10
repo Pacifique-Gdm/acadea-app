@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -979,7 +980,7 @@ export function ControlModule({
     });
     setWarningFeedback({
       type: "success",
-      message: `${affectedStudents.length} élève(s) concerné(s), ${notifiedParents.size} parent(s) notifié(s), ${warnings.length} avertissement(s) envoyé(s).`,
+      message: `${countLabel(affectedStudents.length, "élève concerné", "élèves concernés")}, ${countLabel(notifiedParents.size, "parent notifié", "parents notifiés")}, ${countLabel(warnings.length, "avertissement envoyé", "avertissements envoyés")}.`,
     });
   }
 

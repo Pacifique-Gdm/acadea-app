@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, query, updateDoc, where, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../../firebase";
@@ -142,7 +143,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
     finally { setSending(false); }
   }
 
-  const foundLabel = found.unit === "schools" ? `${found.total} école(s) trouvée(s)` : `${found.total} destinataire(s) trouvé(s)`;
+  const foundLabel = found.unit === "schools" ? countLabel(found.total, "école trouvée", "écoles trouvées") : countLabel(found.total, "destinataire trouvé", "destinataires trouvés");
 
   return <section className="grid min-w-0 gap-4">
     {section === "compose" && <div className="grid min-w-0 gap-3 rounded border bg-white p-5 shadow-sm">
@@ -157,7 +158,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
       <fieldset className="grid max-h-72 min-w-0 gap-2 overflow-y-auto rounded border p-3">
         <legend className="px-1 text-sm font-semibold">Destinataires</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>{found.loaded ? foundLabel : "Chargement…"}{selected.length > 0 ? ` · ${selected.length} choisi(s)` : ""}</span>
+          <span>{found.loaded ? foundLabel : "Chargement…"}{selected.length > 0 ? ` · ${countLabel(selected.length, "choisi")}` : ""}</span>
         </div>
         {found.recipients.map((recipient) => <label key={recipient.uid} className="flex min-w-0 items-center gap-2 text-sm">
           <input type="checkbox" checked={selectedIds.includes(recipient.uid)} disabled={!selectedIds.includes(recipient.uid) && selected.length >= MAX_PLATFORM_RECIPIENTS} onChange={() => toggle(recipient)} />
@@ -177,7 +178,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
     {section === "inbox" && <div className="grid gap-2 rounded border bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">Messages et réponses</h2>
-        {notifications.length > 0 && <button type="button" className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => void markRead()}>{notifications.length} non lu(s) · marquer comme lus</button>}
+        {notifications.length > 0 && <button type="button" className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => void markRead()}>{notifications.length} non {plural(notifications.length, "lu")} · marquer comme lus</button>}
       </div>
       {inbox?.messages === null && <LoadingSkeleton label="Chargement…" shape="rows" count={3} />}
       {inbox?.messages && sorted.length === 0 && <p className="text-sm text-slate-500">Aucun message.</p>}

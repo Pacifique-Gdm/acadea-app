@@ -108,7 +108,7 @@ test.describe("Phase 2 — archivage Personnels", () => {
       console.log(`PHASE2_ARCHIVE_PROPAGATION_MS=${Date.now() - archivedAt}`);
       await expect(directorPage.getByText(/Historique des enseignants archivés/)).toBeVisible();
       await directorPage.getByText(/Historique des enseignants archivés/).click();
-      await expect(directorPage.getByRole("button", { name: new RegExp(teacherName) })).toContainText("affectation(s) historique(s)");
+      await expect(directorPage.getByRole("button", { name: new RegExp(teacherName) })).toContainText(/affectations? historiques?/);
       await expect(teacherPage).toHaveURL(/\/login/, { timeout: 30_000 });
 
       await teacherPage.getByPlaceholder("email@ecole.com").fill(teacherEmail!);

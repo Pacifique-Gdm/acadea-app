@@ -135,7 +135,7 @@ test("coupure réseau : rien n'est confirmé, le nouvel essai garde la même cl�
   await page.getByLabel("Motif de l’avantage *").selectOption("scholarship");
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
   await expect(page.getByRole("alert").first()).toBeVisible();
-  await expect(page.getByText("0 décision(s) confirmée(s) par le serveur.")).toBeVisible();
+  await expect(page.getByText("0 décision confirmée par le serveur.")).toBeVisible();
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
   await expect(page.getByText("Prise en charge confirmée par le serveur.")).toBeVisible();
   const sent = await page.evaluate(() => (window as unknown as { __requests: { clientRequestId: string; nature: string; reason: string }[] }).__requests);

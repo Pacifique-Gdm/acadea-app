@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
 import { Download, X } from "lucide-react";
@@ -205,7 +206,7 @@ export function TransactionComboChart({
             <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="min-w-0">
                 <p className="break-words font-bold text-ink">{formatChartTooltipDate(selectedRow.date)}</p>
-                <p className="text-xs text-slate-500">{selectedTransactions.length} transaction(s)</p>
+                <p className="text-xs text-slate-500">{countLabel(selectedTransactions.length, "transaction")}</p>
               </div>
               <button onClick={() => setSelectedDate(null)} type="button" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-ink" aria-label="Fermer le détail des transactions">
                 <X className="h-4 w-4" />

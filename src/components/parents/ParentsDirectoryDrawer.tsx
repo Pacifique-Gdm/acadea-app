@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Edit3, Mail, Phone, Plus, Search, Trash2, UsersRound } from "lucide-react";
@@ -93,7 +94,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="break-words text-lg font-bold text-ink">{fallbackText(selectedEntry.parent.fullName)}</p>
-              <p className="mt-1 text-sm text-slate-500">{selectedEntry.children.length} enfant(s) lié(s)</p>
+              <p className="mt-1 text-sm text-slate-500">{countLabel(selectedEntry.children.length, "enfant lié", "enfants liés")}</p>
             </div>
             <span className="w-fit rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600">
               {selectedEntry.parent.status === "active" ? "Compte actif" : "Compte inactif"}
@@ -218,7 +219,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
         <ErrorNotice error={printError} onRetry={() => void printDirectory()} />
 
         <div className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3">
-          <p className="text-sm font-semibold text-slate-700">{filteredEntries.length} parent(s) / tuteur(s)</p>
+          <p className="text-sm font-semibold text-slate-700">{countLabel(filteredEntries.length, "parent / tuteur", "parents / tuteurs")}</p>
           <p className="text-xs font-medium text-slate-500">{entries.length} au total</p>
         </div>
       </div>
@@ -239,7 +240,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
               >
                 {fallbackText(entry.parent.fullName)}
               </button>
-              <p className="mt-1 text-sm text-slate-500">{entry.children.length} enfant(s) lié(s)</p>
+              <p className="mt-1 text-sm text-slate-500">{countLabel(entry.children.length, "enfant lié", "enfants liés")}</p>
             </div>
             <div className="grid min-w-0 gap-2 text-sm text-slate-600 sm:grid-cols-2">
               <p className="flex min-w-0 items-center gap-2">

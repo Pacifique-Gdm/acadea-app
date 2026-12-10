@@ -1,3 +1,4 @@
+import { countLabel, isPluralCount } from "../../utils/plural";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, RotateCcw, Search } from "lucide-react";
 import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -392,7 +393,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         })),
       );
       if (result.created === 0 && result.existing === 0 && result.failed > 0) {
-        setError(`${result.failed} présence(s) n'ont pas pu être enregistrée(s).`);
+        setError(`${countLabel(result.failed, "présence")} ${isPluralCount(result.failed) ? "n'ont pas pu être enregistrées" : "n'a pas pu être enregistrée"}.`);
         return;
       }
       setManualStudentIds([]);
@@ -401,9 +402,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       setManualStatus("present");
       setManualReason("");
       const summaryParts = [];
-      if (result.created > 0) summaryParts.push(`${result.created} présence(s) enregistrée(s) avec succès`);
-      if (result.existing > 0) summaryParts.push(`${result.existing} présence(s) déjà enregistrée(s)`);
-      if (result.failed > 0) summaryParts.push(`${result.failed} échec(s)`);
+      if (result.created > 0) summaryParts.push(`${countLabel(result.created, "présence enregistrée", "présences enregistrées")} avec succès`);
+      if (result.existing > 0) summaryParts.push(countLabel(result.existing, "présence déjà enregistrée", "présences déjà enregistrées"));
+      if (result.failed > 0) summaryParts.push(countLabel(result.failed, "échec"));
       setSuccess(summaryParts.length > 0 ? `${summaryParts.join(". ")}.` : "Présence enregistrée avec succès.");
     } catch (saveError) {
       setError(userFacingError(saveError, "Impossible d'enregistrer la présence manuelle."));
@@ -608,7 +609,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           <article key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white shadow-sm" style={OFFSCREEN_CLASS_STYLE} data-attendance-class>
             <div className="border-b border-slate-200 p-4">
               <h2 className="break-words font-bold text-ink">{group.className}{group.option !== "—" ? ` - ${group.option}` : ""}</h2>
-              <p className="mt-1 text-sm font-semibold text-slate-500">{group.students.length} élève(s)</p>
+              <p className="mt-1 text-sm font-semibold text-slate-500">{countLabel(group.students.length, "élève")}</p>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-[980px] w-full text-left text-sm">

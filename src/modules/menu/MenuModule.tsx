@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { PublishedTimetableDrawerEntry } from "../studies/PublishedTimetableReadOnly";
@@ -1502,7 +1503,7 @@ export function MenuModule({
                   <p className="break-words text-slate-500">Compte utilisateur : {parentDeleteTarget.userId || "Non renseigné"}</p>
                 </div>
                 <div className="rounded bg-slate-50 p-3">
-                  <p className="font-semibold text-slate-700">{parentDeleteChildren.length} enfant(s) lié(s)</p>
+                  <p className="font-semibold text-slate-700">{countLabel(parentDeleteChildren.length, "enfant lié", "enfants liés")}</p>
                   <p className="mt-1 break-words text-slate-500">
                     {parentDeleteChildren.length
                       ? parentDeleteChildren.map((student) => `${student.nom} ${student.prenom} (${formatStudentClassName(student)})`).join(", ")

@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { deleteDoc, doc } from "firebase/firestore";
@@ -422,7 +423,7 @@ export function ValvesDrawerContent({
       const persisted = await persistFirestorePatch({ valves: [{ ...publication, ...audience, updatedAt: new Date().toISOString() }] }, { throwOnError: true });
       if (!persisted) throw new Error("Service indisponible. Veuillez réessayer.");
       updateData({ valves: data.valves.map((item) => (item.id === publication.id ? { ...item, ...audience } : item)) }, { persist: false });
-      setFeedback(audience.audienceAll ? "Public mis à jour : tous les parents." : `Public mis à jour : ${audience.audienceParentIds.length} famille(s).`);
+      setFeedback(audience.audienceAll ? "Public mis à jour : tous les parents." : `Public mis à jour : ${countLabel(audience.audienceParentIds.length, "famille")}.`);
     } catch (error) {
       setFeedback(getValvePublicationErrorMessage(error, "Mise à jour du public impossible. Veuillez réessayer."));
     } finally {

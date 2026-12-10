@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { isAdvisorRole } from "../../utils/advisorRoles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, MessageSquare, Search, X } from "lucide-react";
@@ -185,7 +186,7 @@ export function MessagesModule({
         updateData({ messages: [...sentMessages, ...data.messages.filter((item) => !sentIds.has(item.id))] }, { persist: false });
       }
       if (failedBatches.length) {
-        setMessageFeedback(`${sentMessages.length} lot(s) envoyé(s), ${failedBatches.length} échec(s). Vous pouvez réessayer.`);
+        setMessageFeedback(`${countLabel(sentMessages.length, "lot envoyé", "lots envoyés")}, ${countLabel(failedBatches.length, "échec")}. Vous pouvez réessayer.`);
         return;
       }
       setSelectedAdministrativeIds([]);
@@ -411,13 +412,13 @@ export function MessagesModule({
           setSubject("");
           setBody("");
           setSelectedDisciplineParentIds([]);
-          setMessageFeedback(`${savedMessages.length} message(s) envoyé(s).`);
+          setMessageFeedback(`${countLabel(savedMessages.length, "message envoyé", "messages envoyés")}.`);
           return;
         }
         setSelectedDisciplineParentIds(failedParentIds);
         setMessageFeedback(
           savedMessages.length > 0
-            ? `${savedMessages.length} message(s) envoyé(s), ${failedParentIds.length} échec(s).`
+            ? `${countLabel(savedMessages.length, "message envoyé", "messages envoyés")}, ${countLabel(failedParentIds.length, "échec")}.`
             : "Message non envoyé. Veuillez réessayer.",
         );
         return;
@@ -448,7 +449,7 @@ export function MessagesModule({
     setBody("");
     if (isDisciplineDirector) {
       setSelectedDisciplineParentIds([]);
-      setMessageFeedback(`${messages.length} message(s) envoyé(s).`);
+      setMessageFeedback(`${countLabel(messages.length, "message envoyé", "messages envoyés")}.`);
       return;
     }
     if (isSchoolAdmin || isSecretary) {
@@ -559,11 +560,11 @@ export function MessagesModule({
                 )}
                 {(isDisciplineDirector || isStudyDirector) && selectedDirectorParentIds.length > 0 ? (
                   <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                    <p>{selectedDirectorParentIds.length} parent(s) sélectionné(s)</p>
+                    <p>{countLabel(selectedDirectorParentIds.length, "parent sélectionné", "parents sélectionnés")}</p>
                   </div>
                 ) : selectedAdminParents.length > 0 && (
                   <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                    <p>{selectedAdminParents.length} parent(s) sélectionné(s)</p>
+                    <p>{countLabel(selectedAdminParents.length, "parent sélectionné", "parents sélectionnés")}</p>
                     <div className="flex flex-wrap gap-2">
                       {selectedAdminParents.map((parent) => (
                         <span key={parent.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-blue-700">
@@ -622,7 +623,7 @@ export function MessagesModule({
             )}
             {isDisciplineDirector && selectedDisciplineParents.length > 0 && (
               <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                <p>{selectedDisciplineParents.length} parent(s) sélectionné(s)</p>
+                <p>{countLabel(selectedDisciplineParents.length, "parent sélectionné", "parents sélectionnés")}</p>
                 <div className="flex flex-wrap gap-2">
                   {selectedDisciplineParents.map((parent) => (
                     <span key={parent.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-blue-700">
@@ -673,7 +674,7 @@ export function MessagesModule({
           {messageFeedback && (
             <p
               className={`rounded px-3 py-2 text-sm font-semibold ${
-                messageFeedback === "Message envoyé avec succès." || messageFeedback.endsWith("message(s) envoyé(s).")
+                messageFeedback === "Message envoyé avec succès." || / messages? envoyés?\.$/.test(messageFeedback)
                   ? "bg-mint/10 text-mint"
                   : messageFeedback.includes("échec")
                     ? "border border-amber-200 bg-amber-50 text-amber-700"

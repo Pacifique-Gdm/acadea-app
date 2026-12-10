@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { AdminDrawer, ErrorNotice, PasswordField } from "../ui";
 import { roleLabel } from "../../utils/roleLabels";
+import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
 
 const inputClass = "input min-w-0 w-full";
@@ -27,6 +28,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
   const [loadError, setLoadError] = useState<unknown>(null);
   const [name, setName] = useState("");
   const [parts, setParts] = useState<NameParts>({ lastName: "", middleName: "", firstName: "" });
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -42,6 +44,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
       setDetail(loaded);
       setName(loaded.account.name);
       setEmail(loaded.account.email);
+      setPhone(loaded.phone);
       if (loaded.nameParts) setParts(loaded.nameParts);
     }).catch((cause) => { if (active) setLoadError(cause); });
     return () => { active = false; };
@@ -52,10 +55,13 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
   const nameChanged = personnel
     ? (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== (initialParts?.[key] ?? ""))
     : name.trim() !== (detail?.account.name ?? "");
+  // Petit lot 2 : téléphone remis ; vide au départ et laissé vide = inchangé.
+  const phoneChanged = phone.trim() !== (detail?.phone ?? "");
   const emailChanged = email.trim().toLowerCase() !== (detail?.account.email ?? "").toLowerCase();
-  const dirty = Boolean(detail) && (nameChanged || emailChanged || Boolean(password));
+  const dirty = Boolean(detail) && (nameChanged || phoneChanged || emailChanged || Boolean(password));
   const nameMissing = personnel ? !parts.lastName.trim() && !parts.middleName.trim() && !parts.firstName.trim() : !name.trim();
   const problem = !detail ? "" : nameMissing ? "Le nom est requis."
+    : phoneChanged && !isValidProvisioningPhone(phone) ? "Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678)."
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "Adresse de connexion invalide."
       : password && password.length < PASSWORD_MIN_LENGTH ? `Le mot de passe doit avoir au moins ${PASSWORD_MIN_LENGTH} caractères.`
         : "";
@@ -64,9 +70,9 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
     if (!detail || inFlight.current || problem || !dirty) return;
     inFlight.current = true; setSaving(true); setError(""); setSuccess("");
     try {
-      const saved = await saveManagedAccount({ userId, email: email.trim(), ...(personnel ? { nameParts: { lastName: parts.lastName.trim(), middleName: parts.middleName.trim(), firstName: parts.firstName.trim() } } : { name: name.trim() }), ...(password ? { password } : {}) });
-      setDetail({ ...detail, account: saved.account, nameParts: saved.nameParts ?? detail.nameParts, history: [{ at: new Date().toISOString(), actorName: "Vous", byOwner: false, changes: saved.changes }, ...detail.history].slice(0, 5) });
-      setName(saved.account.name); setEmail(saved.account.email); if (saved.nameParts) setParts(saved.nameParts);
+      const saved = await saveManagedAccount({ userId, email: email.trim(), ...(personnel ? { nameParts: { lastName: parts.lastName.trim(), middleName: parts.middleName.trim(), firstName: parts.firstName.trim() } } : { name: name.trim() }), ...(phoneChanged ? { phone: phone.trim() } : {}), ...(password ? { password } : {}) });
+      setDetail({ ...detail, account: saved.account, nameParts: saved.nameParts ?? detail.nameParts, phone: saved.phone || phone.trim(), history: [{ at: new Date().toISOString(), actorName: "Vous", byOwner: false, changes: saved.changes }, ...detail.history].slice(0, 5) });
+      setName(saved.account.name); setEmail(saved.account.email); setPhone(saved.phone || phone.trim()); if (saved.nameParts) setParts(saved.nameParts);
       setPassword(""); setPasswordVisible(false);
       setSuccess(password ? "Modification enregistrée. Donnez le nouveau mot de passe à la personne." : "Modification enregistrée.");
       onSaved(saved.account);
@@ -98,6 +104,8 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
               <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>
             </>
           : <TextField label="Nom" value={name} disabled={saving} onChange={setName} />}
+        <TextField label="Téléphone" type="tel" value={phone} disabled={saving} onChange={setPhone} />
+        {phoneChanged && !isValidProvisioningPhone(phone) && <p className="break-words text-xs font-semibold text-red-700" data-user-account-phone-error>Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678).</p>}
         <TextField label="Adresse de connexion" type="email" value={email} disabled={saving} onChange={setEmail}
           help="C'est l'adresse tapée sur l'écran de connexion. Elle n'a pas besoin d'être une vraie boîte mail." />
         <div className="grid min-w-0 gap-1">
