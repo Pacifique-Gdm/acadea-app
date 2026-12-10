@@ -10,6 +10,7 @@ import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerS
 import { syncAppBadge } from "../../utils/appBadge";
 import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
@@ -20,13 +21,12 @@ import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavi
 import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
 import { reconcileRealtimeSchoolUsers, useRealtimeSchoolUsers } from "../../hooks/useRealtimeSchoolUsers";
-import { formatCount } from "../../utils/numberFormat";
 import { savePlatformSettings } from "../../services/firestoreData";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
 import { loadAllPlatformSchools, loadPlatformSchoolWithYears } from "../../services/superAdminData";
 import { appendSchoolHistoryPage, loadSchoolDrawerDetail, loadSchoolHistoryPage } from "../../services/schoolDrawerSummary";
-import { platformStatsTimeLabel, type PlatformStats } from "../../services/platformStats";
+import type { PlatformStats } from "../../services/platformStats";
 import { manageSchool, provisionSchoolAdmin, provisionSchoolUser, removeSchoolAdmin, setSchoolAdminStatus } from "../../services/provisioning";
 import { isSchoolAiAssistantEnabled, loadSchoolAiAssistantSetting, resetSchoolAiMonthlyUsage, saveSchoolAiAssistantSetting, schoolAiUsageThisMonth, validateSchoolAiMonthlyLimit } from "../../services/schoolAiAssistant";
 import { ADMIN_REMOVAL_CONFIRMATION, canConfirmAdminRemoval, markAdminRemoved } from "../../utils/adminRemoval";
@@ -273,10 +273,6 @@ export function PlatformModule({
   const totalAdmins = platformStats?.admins ?? "—";
   // Sphères : attente pendant la lecture ; « — » seulement si la lecture a échoué.
   const statsReady = Boolean(platformStats || platformLoadError);
-  const schoolCardDescription = platformStats
-    ? `${platformStats.schools.active} actives, ${platformStats.schools.suspended} suspendues`
-    : "Chiffres en cours de chargement";
-  const statsTimeDescription = platformStats ? ` · chiffres de ${platformStatsTimeLabel(platformStats)}` : "";
   const schoolStatusChart = platformStats ? schoolStatusDistribution(platformStats.schools) : null;
   const coordinationStatusChart = coordinationStatusDistribution(coordinations);
   const schoolSections = educationLevelsForSchoolLevel(schoolLevel);
@@ -1390,15 +1386,16 @@ export function PlatformModule({
           {schoolActionSuccess && <p className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{schoolActionSuccess}</p>}
 
           {platformView === "dashboard" && (
-            <SphereGrid items={[
-              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise", detail: schoolCardDescription },
-              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu", detail: `Chiffre agrégé, sans détail individuel${statsTimeDescription}` },
-              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet", detail: `Comptes rattachés aux écoles${statsTimeDescription}` },
-              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange", detail: "Comptes administrateurs école" },
+            // 10/12/2026 (demande de Pacifique) : 3 cartes par ligne sur téléphone aussi ; plus aucune ligne d'explication sous les cartes.
+            <div className="sphere-trois"><SphereGrid items={[
+              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise" },
+              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu" },
+              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet" },
+              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange" },
               // Deux chiffres déjà lus pour les répartitions plus bas : aucune lecture en plus, deux lignes pleines.
-              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo", detail: "Toutes les Coordinations" },
-              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert", detail: platformStats ? `Sur ${formatCount(platformStats.schools.total)} écoles` : undefined },
-            ]} />
+              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo" },
+              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert" },
+            ]} /></div>
           )}
 
           {platformView === "dashboard" && (
@@ -1477,73 +1474,14 @@ export function PlatformModule({
             <section className="grid min-w-0 gap-4">
               <PushNotificationSettings user={user} />
               <div className="grid min-w-0 gap-3">
-                <button
-                  onClick={() => setPlatformMenuDrawer("create-coordination")}
-                  className="group flex min-w-0 items-center justify-between gap-3 rounded border border-blue-200 bg-blue-50 p-4 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-100"
-                  type="button"
-                >
-                  <span className="min-w-0"><span className="block break-words font-bold text-ink">Créer Coordination</span><span className="mt-1 block break-words text-sm text-slate-600">Créer une Coordination multi-écoles depuis un formulaire sécurisé.</span></span>
-                  <Plus className="h-5 w-5 shrink-0 text-blue-700" />
-                </button>
-                <button
-                  onClick={() => setPlatformMenuDrawer("create-school")}
-                  className="group flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:bg-blue-50/40"
-                  type="button"
-                >
-                  <span className="min-w-0">
-                    <span className="block break-words font-bold text-ink">Créer une école</span>
-                    <span className="mt-1 block break-words text-sm text-slate-500">Ajouter une école et son administrateur principal.</span>
-                  </span>
-                  <Plus className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-blue-700" />
-                </button>
-                <button
-                  onClick={() => setPlatformMenuDrawer("logo")}
-                  className="group flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:bg-blue-50/40"
-                  type="button"
-                >
-                  <span className="min-w-0">
-                    <span className="block break-words font-bold text-ink">Logo de l'application</span>
-                    <span className="mt-1 block break-words text-sm text-slate-500">Gérer le logo affiché sur l'écran de connexion.</span>
-                  </span>
-                  <Upload className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-blue-700" />
-                </button>
-                {user.role === "super_admin" && (
-                  <button
-                    onClick={() => setPlatformMenuDrawer("login-image")}
-                    className="group flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:bg-blue-50/40"
-                    type="button"
-                  >
-                    <span className="min-w-0">
-                      <span className="block break-words font-bold text-ink">Image de connexion</span>
-                      <span className="mt-1 block break-words text-sm text-slate-500">Changer la photo de l'écran de connexion, avec aperçu ordinateur et téléphone.</span>
-                    </span>
-                    <ImageIcon className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-blue-700" />
-                  </button>
-                )}
-                <button
-                  onClick={() => setPlatformMenuDrawer("billing-controls")}
-                  className="group flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:bg-blue-50/40"
-                  type="button"
-                >
-                  <span className="min-w-0">
-                    <span className="block break-words font-bold text-ink">Contrôle des pièces jointes Valves</span>
-                    <span className="mt-1 block break-words text-sm text-slate-500">Suspendre ou réactiver les nouveaux uploads Valves.</span>
-                  </span>
-                  <ShieldCheck className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-blue-700" />
-                </button>
-                {user.role === "super_admin" && (
-                  <button
-                    onClick={() => setPlatformMenuDrawer("ad-campaigns")}
-                    className="group flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-200 hover:bg-blue-50/40"
-                    type="button"
-                  >
-                    <span className="min-w-0">
-                      <span className="block break-words font-bold text-ink">Campagnes publicitaires</span>
-                      <span className="mt-1 block break-words text-sm text-slate-500">Bannières dans l'en-tête des écoles, dates, ciblage et statistiques.</span>
-                    </span>
-                    <Megaphone className="h-5 w-5 shrink-0 text-slate-400 transition group-hover:text-blue-700" />
-                  </button>
-                )}
+                {/* 10/12/2026 (demande de Pacifique) : chaque outil a le style d'« Apparence » : icône à gauche dans un petit
+                    carré gris clair, puis le nom et la description ; plus aucune icône à droite. */}
+                <PlatformMenuTool icon={Plus} title="Créer Coordination" description="Créer une Coordination multi-écoles depuis un formulaire sécurisé." onClick={() => setPlatformMenuDrawer("create-coordination")} />
+                <PlatformMenuTool icon={Plus} title="Créer une école" description="Ajouter une école et son administrateur principal." onClick={() => setPlatformMenuDrawer("create-school")} />
+                <PlatformMenuTool icon={Upload} title="Logo de l'application" description="Gérer le logo affiché sur l'écran de connexion." onClick={() => setPlatformMenuDrawer("logo")} />
+                {user.role === "super_admin" && <PlatformMenuTool icon={ImageIcon} title="Image de connexion" description="Changer la photo de l'écran de connexion, avec aperçu ordinateur et téléphone." onClick={() => setPlatformMenuDrawer("login-image")} />}
+                <PlatformMenuTool icon={ShieldCheck} title="Contrôle des pièces jointes Valves" description="Suspendre ou réactiver les nouveaux envois de fichiers dans les Valves." onClick={() => setPlatformMenuDrawer("billing-controls")} />
+                {user.role === "super_admin" && <PlatformMenuTool icon={Megaphone} title="Campagnes publicitaires" description="Bannières dans l'en-tête des écoles, dates, ciblage et statistiques." onClick={() => setPlatformMenuDrawer("ad-campaigns")} />}
               </div>
 
               <OwnPasswordEntry email={user.email} />
@@ -1556,7 +1494,7 @@ export function PlatformModule({
         </main>
       </div>
 
-      <MobileBottomNavigation ariaLabel="Navigation Super Administrateur" items={platformTabs} activeId={platformView} onSelect={setPlatformView} maxWidthClass="max-w-2xl" trailingItem={showInstallButton ? <InstallPwaNavButton onInstall={onInstallPwa} /> : undefined} />
+      <MobileBottomNavigation ariaLabel="Navigation Super Administrateur" items={platformTabs} activeId={platformView} onSelect={setPlatformView} maxWidthClass="max-w-2xl" fitLabels trailingItem={showInstallButton ? <InstallPwaNavButton onInstall={onInstallPwa} /> : undefined} />
 
       {platformMenuDrawer === "create-school" && (
         <AdminDrawer title="Créer une école" onClose={() => setPlatformMenuDrawer(null)} closeLabel="Fermer la création d'école">
@@ -2213,6 +2151,22 @@ export function PlatformModule({
         </AdminDrawer>
       )}
     </div>
+  );
+}
+
+/** Outil du Menu du Super admin, même style que « Apparence » (10/12/2026). */
+function PlatformMenuTool({ icon: Icon, title, description, onClick }: { icon: LucideIcon; title: string; description: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
+      <span className="flex min-w-0 items-start gap-3">
+        {/* size-10 (40 px, comme h-10 w-10) : toujours gris clair, sans la couleur par famille d'icône (styles.css). */}
+        <span className="flex size-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Icon className="h-5 w-5" /></span>
+        <span className="min-w-0">
+          <span className="block break-words font-bold text-ink">{title}</span>
+          <span className="mt-1 block break-words text-sm text-slate-500">{description}</span>
+        </span>
+      </span>
+    </button>
   );
 }
 
