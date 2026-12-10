@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
 import { validateOtherSanctionDescriptions } from "../../utils/disciplineValidation";
+import { frenchLongDate } from "../../utils/frenchDate";
 import { ErrorNotice } from "../ui/ErrorNotice";
 
 type NewSanctionInput = {
@@ -255,7 +256,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
         </div>
         <div className="rounded border border-slate-200 bg-slate-50 p-3 text-sm">
           <p className="font-semibold text-ink">Date prévue de fin</p>
-          <p className="mt-1 text-slate-600">{expectedEndDate || "Durée invalide"}</p>
+          <p className="mt-1 text-slate-600">{frenchLongDate(expectedEndDate) || "Durée invalide"}</p>
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">

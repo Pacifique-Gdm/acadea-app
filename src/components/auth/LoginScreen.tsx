@@ -228,7 +228,9 @@ export function LoginScreen({
       </aside>
       {/* Téléphone : le slogan est déjà écrit sous le logo ; ce titre reste seulement pour les lecteurs d'écran. */}
       <h1 className="sr-only lg:hidden">{LOGIN_SLOGAN}</h1>
-      <div className={`relative flex min-h-0 flex-1 basis-0 flex-col items-center justify-center overflow-y-auto ${blurred ? "bg-transparent px-4 py-3.5 max-lg:-mt-[62px]" : "bg-white px-5 py-2"} lg:mt-0 lg:basis-auto lg:overflow-visible lg:rounded-none ${blurred ? "" : "lg:bg-[#F5F7FB] "}lg:px-10 lg:py-6`}>
+      {/* Petit lot 10/12/2026 : sur petit écran, la zone de la carte garde toujours la hauteur de la carte (max-lg:min-h-fit) ;
+          c'est la photo du haut qui rétrécit. Avant, la carte était coupée en haut et en bas. */}
+      <div className={`relative flex min-h-0 flex-1 basis-0 flex-col items-center justify-center overflow-y-auto max-lg:min-h-fit ${blurred ? "bg-transparent px-4 py-3.5 max-lg:-mt-[62px]" : "bg-white px-5 py-2"} lg:mt-0 lg:basis-auto lg:overflow-visible lg:rounded-none ${blurred ? "" : "lg:bg-[#F5F7FB] "}lg:px-10 lg:py-6`}>
       <section className={`flex w-full max-w-[460px] flex-1 flex-col justify-evenly gap-1 bg-white [animation:loginCardIn_520ms_ease-out] lg:block lg:flex-none lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-white/80 lg:p-6 lg:shadow-[0_24px_80px_rgba(15,23,42,0.10)]${blurred ? " relative z-[2] rounded-[24px] border border-white/80 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)]" : ""}`}>
         <div className="max-lg:[&>div]:min-h-0 max-lg:[@media(max-height:800px)]:[&_img]:max-h-16 max-lg:[@media(max-height:700px)]:[&_img]:max-h-12">
           <PlatformLogoSlot logoUrl={platformLogoUrl} shadow={false} slogan />
