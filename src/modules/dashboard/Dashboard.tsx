@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { Download, X } from "lucide-react";
+import { BadgePercent, Calculator, Download, Gavel, GraduationCap, HandCoins, Hourglass, ReceiptText, School as SchoolIcon, ShieldCheck, TrendingDown, Users, Wallet, X } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
 import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "../../utils/financialPies";
@@ -459,12 +459,12 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const transactionsDateLabel = transactionStartDate === transactionEndDate ? formatDashboardPdfDate(transactionStartDate) : `${transactionStartDate ? formatDashboardPdfDate(transactionStartDate) : "Début"} au ${transactionEndDate ? formatDashboardPdfDate(transactionEndDate) : "Fin"}`;
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
   const cards: SphereItem[] = [
-    { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, tone: "bleu" },
-    { label: "Nombre de classes", value: operationalClassCount, tone: "vert" },
-    { label: "Nombre total de parents", value: totalUniqueParents, tone: "violet" },
-    { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange" },
-    { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel" },
-    { label: "Directeurs de discipline", value: personnelCounts.discipline_director, tone: "corail" },
+    { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
+    { label: "Nombre de classes", value: operationalClassCount, tone: "vert", icon: SchoolIcon },
+    { label: "Nombre total de parents", value: totalUniqueParents, tone: "violet", icon: Users },
+    { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
+    { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
+    { label: "Directeurs de discipline", value: personnelCounts.discipline_director, tone: "corail", icon: Gavel },
   ];
 
   function progressBarTone(rate: number) {
@@ -603,12 +603,12 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <div className={progressBarTone(recoveryRate)} style={{ width: Math.min(100, recoveryRate) + "%" }} />
         </div>
         <ReliefAmounts items={[
-          ["Officiel", formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency)],
-          ["Réductions", formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency)],
-          ["Net exigible", formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency)],
-          ["Frais de l'année encaissés", formatCurrencyMoney(totalPayments, currentCurrency)],
-          ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency)],
-          ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency)],
+          ["Officiel", formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency), ReceiptText],
+          ["Réductions", formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency), BadgePercent],
+          ["Net exigible", formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency), Calculator],
+          ["Frais de l'année encaissés", formatCurrencyMoney(totalPayments, currentCurrency), HandCoins],
+          ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency), TrendingDown],
+          ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency), Hourglass],
         ]} />
         {formerPaid > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
         {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}

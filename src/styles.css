@@ -1154,3 +1154,23 @@ html.dark {
   .relief-frais-montants { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
   .relief-frais-montants > span { flex-direction: column; justify-content: flex-start; gap: 0; }
 }
+
+/* Icônes des 12 cartes de l'Accueil de l'école (10/12/2026, demande de Pacifique) : petit carré gris clair comme les outils
+   du Menu, devant le nom. Téléphone : 3 cartes par ligne, l'icône au-dessus du nom ; chiffres un peu plus petits ;
+   un montant n'est jamais coupé, sa monnaie passe à la ligne en dessous s'il le faut. Affichage seulement. */
+.sphere-icone, .relief-icone { display: flex; flex: none; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 4px; background: #f1f5f9; color: #14213d; }
+html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f9; }
+:is(.sphere-icone, .relief-icone) > svg { width: 20px; height: 20px; }
+.sphere-block--icones .sphere-label, .relief-montants--icones .relief-case > p:first-child { display: flex; align-items: center; gap: 10px; }
+.sphere-block--icones .sphere-content { gap: 8px; }
+.relief-chiffre { white-space: nowrap; }
+@media (max-width: 639px) {
+  .sphere-block--icones .sphere-grid, .relief-montants--icones > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .sphere-block--icones .sphere-content, .relief-montants--icones .relief-case { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 8px 6px; }
+  .sphere-block--icones .sphere-label, .relief-montants--icones .relief-case > p:first-child { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 14px; overflow-wrap: anywhere; }
+  .sphere-block--icones :is(.sphere-icone, .relief-icone), .relief-montants--icones .relief-icone { width: 28px; height: 28px; }
+  .sphere-block--icones .sphere-icone > svg, .relief-montants--icones .relief-icone > svg { width: 16px; height: 16px; }
+  .sphere-block--icones .sphere-value { margin-top: auto; font-size: 18px; line-height: 22px; }
+  .sphere-block--icones .sphere-value small { margin-left: 3px; font-size: 11px; }
+  .relief-montants--icones .relief-case > p:last-child { margin-top: auto; white-space: normal; font-size: clamp(8px, calc(((100cqi - 12px) / 3 - 14px) / (var(--relief-chiffres) * 0.6)), 14px); line-height: 1.3; }
+}

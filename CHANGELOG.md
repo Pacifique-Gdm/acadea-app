@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.67.0] — 2026-12-10 — Fonctionnalité
+- Accueil de l'école : petite icône devant le nom des 6 cartes du haut et des 6 Indicateurs financiers ; sur téléphone, ces cartes passent à 3 par ligne, montants jamais coupés
+
 ## [1.66.2] — 2026-12-10 — Correction
 - Menu de l'Administrateur : nouvel ordre dans École et organisation, Argent et Mon espace ; point final à « Enfants à votre charge dans cet établissement. » ; icône d'« Horaire publié » différente de celle d'« Année scolaire »
 
