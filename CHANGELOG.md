@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.70.0] — 2026-12-10 — Fonctionnalité
+- Noms en 4 cases (Nom, Post-nom, Prénom, Sexe) et adresse de connexion proposée par le nom ; la fiche parent modifiée change aussi le compte de connexion
+
 ## [1.69.0] — 2026-12-10 — Fonctionnalité
 - Lot A : le tableau de bord de la Coordination lit les résumés calculés par le serveur (derrière l'interrupteur de bascule, sans changement tant qu'il est éteint)
 
