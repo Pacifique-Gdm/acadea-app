@@ -9,7 +9,7 @@ export type CoordinationDashboardReadModel = { students: Student[]; feeTypes: Fe
 const emptyModel = (): CoordinationReadModel => ({ students: [], feeTypes: [], payments: [], expenses: [], cashInflows: [], personnel: [], schoolYears: [], auditLogs: [] });
 const emptyDashboardModel = (): CoordinationDashboardReadModel => ({ students: [], feeTypes: [], payments: [], expenses: [], cashInflows: [], personnel: [], schoolYears: [] });
 
-async function loadBySchools<T>(name: string, schoolIds: string[], isDelegate: boolean) {
+export async function loadBySchools<T>(name: string, schoolIds: string[], isDelegate: boolean) {
   if (!db || schoolIds.length === 0) return [];
   const database = db as unknown as Firestore;
   const batches = await mapCoordinationSchoolBatches(schoolIds, isDelegate, async (ids) => {
@@ -29,7 +29,7 @@ async function loadBySchools<T>(name: string, schoolIds: string[], isDelegate: b
 /** Personnel des écoles (solution 4) : seuls les 6 rôles du personnel sont lus, jamais les comptes
  * parents (aucun écran de la Coordination ne s'en sert). Une requête par école : Firestore refuse
  * plus de 30 combinaisons (6 écoles × 6 rôles = 36). Le filtre isInternalPersonnel reste appliqué. */
-async function loadPersonnelBySchools(schoolIds: string[]) {
+export async function loadPersonnelBySchools(schoolIds: string[]) {
   if (!db || schoolIds.length === 0) return [];
   const database = db as unknown as Firestore;
   // Même requête que l'écran Personnel de l'école (personnel.ts) : aucun nouvel index, même règle.
@@ -55,7 +55,7 @@ export async function loadCoordinationReadModel(coordinationId: string, schoolId
 
 /** Lignes de l'année active de chaque école (lot 11) : une requête par école,
  * filtrée par école ET par année, au lieu de toutes les années de toutes les écoles. */
-async function loadActiveYearRows<T extends { id: string }>(name: string, activeYears: Readonly<Record<string, string>>, field = "schoolYearId") {
+export async function loadActiveYearRows<T extends { id: string }>(name: string, activeYears: Readonly<Record<string, string>>, field = "schoolYearId") {
   if (!db) return [];
   const database = db as unknown as Firestore;
   const perSchool = await Promise.all(Object.entries(activeYears).filter(([, yearId]) => Boolean(yearId)).map(async ([schoolId, yearId]) => {

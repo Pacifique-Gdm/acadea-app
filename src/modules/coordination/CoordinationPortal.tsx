@@ -20,7 +20,9 @@ import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerS
 import { MessageDrawerContent } from "../../components/messages/MessageDrawerContent";
 import { runRefreshTask } from "../../utils/refreshTask";
 import { coordinationSchoolBatches } from "../../services/coordinationSchoolBatches";
-import { subscribeCoordinationDashboardUpdates } from "../../services/coordinationDashboardUpdates";
+import { subscribeCoordinationDashboardUpdates, subscribeCoordinationSummaryUpdates } from "../../services/coordinationDashboardUpdates";
+import { coordinationSummaryScreensOn, loadCoordinationSummaryModel, loadSummarySchoolRows, mergeSummaryState } from "../../services/coordinationSummaryModel";
+import { summaryWindowKey, type CoordinationSummaryState, type SummaryWindow } from "../../utils/coordinationSummaryFigures";
 import { KeptTab } from "../../components/layout/KeptTab";
 import { usePrefetchAllocation } from "../../services/feeAllocationStore";
 import { useFrozenWhileHidden, useVisitedTabs } from "../../components/layout/keptTabState";
@@ -59,6 +61,15 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   const loadedSupervisionKeyRef = useRef("");
   loadedSupervisionKeyRef.current = loadedSupervisionKey;
   const [listenersReadyKey, setListenersReadyKey] = useState("");
+  // Lot A, choix A : « summary » seulement si l'interrupteur de bascule est posé pour TOUTES les écoles ;
+  // sinon « full » = calcul actuel, inchangé. Décidé avant d'écouter, pour chaque liste d'écoles et d'années.
+  const [supervisionMode, setSupervisionMode] = useState<{ key: string; mode: "summary" | "full" }>({ key: "", mode: "full" });
+  const supervisionModeRef = useRef(supervisionMode);
+  supervisionModeRef.current = supervisionMode;
+  const [summaryState, setSummaryState] = useState<CoordinationSummaryState | null>(null);
+  const summaryWindowRef = useRef<SummaryWindow | null>(null);
+  // Retour au calcul actuel en cours : le Dashboard montre des squelettes, jamais des chiffres partiels.
+  const [summaryFallback, setSummaryFallback] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   // Lot 19 : version des données, augmentée à chaque vrai changement (y compris par un autre
   // utilisateur) reçu par l'écoute en temps réel, gardée active pendant toute la session.
@@ -162,8 +173,21 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     const requestId = ++supervisionRequestRef.current;
     setSupervisionLoading(true); setSupervisionError("");
     try {
+      const summaryWindow = summaryWindowRef.current;
+      if (supervisionModeRef.current.mode === "summary" && supervisionModeRef.current.key === `${supervisionScope}#${JSON.stringify(activeYears)}`) {
+        const light = summaryWindow ? await loadCoordinationSummaryModel(activeSchoolsRef.current, activeYears, user.role === "sub_coordination_admin", summaryWindow) : null;
+        if (requestId !== supervisionRequestRef.current || supervisionScopeRef.current !== supervisionScope) return;
+        if (light) {
+          setSupervisionModel(light.model); setSummaryState(light.summary); setLoadedSupervisionScope(supervisionScope); setLoadedSupervisionKey(`${supervisionScope}#${JSON.stringify(activeYears)}`);
+          return;
+        }
+        if (summaryWindow) { refuseSummaryRef.current(); return; }
+        // Période pas encore connue (Dashboard pas encore affiché) : on attend qu'il la donne.
+        return;
+      }
       const model = await loadCoordinationDashboardReadModel(activeSchoolsRef.current.map((school) => school.id), user.role === "sub_coordination_admin", activeYears);
       if (requestId === supervisionRequestRef.current && supervisionScopeRef.current === supervisionScope) {
+        setSummaryState(null); setSummaryFallback(false);
         setSupervisionModel(model); setLoadedSupervisionScope(supervisionScope); setLoadedSupervisionKey(`${supervisionScope}#${JSON.stringify(activeYears)}`);
       }
     } catch {
@@ -182,6 +206,20 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     if (loadedSupervisionKeyRef.current !== key || !schoolIds.every((schoolId) => scope.includes(schoolId))) { await loadSupervision(); return; }
     const requestId = ++supervisionRequestRef.current;
     setSupervisionLoading(true); setSupervisionError("");
+    if (supervisionModeRef.current.mode === "summary") {
+      try {
+        const window = summaryWindowRef.current;
+        const fresh = window ? await loadSummarySchoolRows(schoolIds, activeYears, window) : null;
+        if (requestId !== supervisionRequestRef.current || supervisionScopeRef.current !== supervisionScope || loadedSupervisionKeyRef.current !== key) return;
+        if (!fresh) { refuseSummaryRef.current(); return; }
+        const order = activeSchoolsRef.current.map((school) => school.id);
+        setSupervisionModel((model) => mergeCoordinationChangedSchoolRows(model, fresh, order, activeYears));
+        setSummaryState((state) => state ? mergeSummaryState(state, fresh) : state);
+      } catch {
+        if (requestId === supervisionRequestRef.current) refuseSummaryRef.current();
+      } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
+      return;
+    }
     try {
       const fresh = await loadCoordinationChangedSchoolRows(schoolIds, activeYears);
       if (requestId !== supervisionRequestRef.current || supervisionScopeRef.current !== supervisionScope || loadedSupervisionKeyRef.current !== key) return;
@@ -192,8 +230,38 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
   };
 
+  // Lot A : choix du mode (1 lecture par école), refait quand la liste des écoles ou leurs années changent.
+  useEffect(() => {
+    if (!db || !supervisionScope) { setSupervisionMode({ key: supervisionKey, mode: "full" }); return undefined; }
+    let cancelled = false;
+    void coordinationSummaryScreensOn(activeSchoolsRef.current, activeYears).then((on) => {
+      if (!cancelled) setSupervisionMode({ key: supervisionKey, mode: on ? "summary" : "full" });
+    });
+    return () => { cancelled = true; };
+  }, [activeYears, supervisionKey, supervisionScope]);
+  const summaryMode = supervisionMode.key === supervisionKey ? supervisionMode.mode : undefined;
+
+  // Garde-fou refusé (résumé incomplet, période trop longue, monnaie inconnue…) : retour au calcul actuel,
+  // relu une seule fois quand l'écoute habituelle est prête.
+  const refuseSummaryRef = useRef<() => void>(() => undefined);
+  refuseSummaryRef.current = () => {
+    if (supervisionModeRef.current.mode !== "summary") return;
+    supervisionRequestRef.current++;
+    setSummaryState(null); setSummaryFallback(true); setSupervisionModel(emptySupervisionModel);
+    setListenersReadyKey(""); setLoadedSupervisionScope(""); setLoadedSupervisionKey("");
+    setSupervisionMode({ key: supervisionModeRef.current.key, mode: "full" });
+  };
+  const onSummaryRefused = useCallback(() => refuseSummaryRef.current(), []);
+  // Période du Dashboard (dates, jour) : en mode résumés, une nouvelle période relit résumés et opérations.
+  const onSummaryWindowChange = useCallback((window: SummaryWindow) => {
+    const changed = !summaryWindowRef.current || summaryWindowKey(summaryWindowRef.current) !== summaryWindowKey(window);
+    summaryWindowRef.current = window;
+    if (changed && supervisionModeRef.current.mode === "summary" && tabRef.current === "dashboard") void loadSupervision().catch(() => undefined);
+  }, [loadSupervision]);
+
   useEffect(() => {
     if (!db || !supervisionScope) return;
+    if (!summaryMode) return; // Lot A : mode (résumés ou calcul actuel) pas encore choisi
     // Écoute gardée sur tous les onglets : un changement réel augmente la version (les onglets
     // Élèves et Contrôle se rechargent alors) ; le Dashboard se recharge tout de suite s'il est
     // affiché, sinon à son prochain affichage.
@@ -218,11 +286,16 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       if (loadedSupervisionKeyRef.current === listenKey) void onChange(true).catch(() => undefined);
       setListenersReadyKey(listenKey);
     };
+    if (summaryMode === "summary") {
+      return subscribeCoordinationSummaryUpdates(db as unknown as Firestore, supervisionScope.split("|"), reload,
+        () => setSupervisionError("Actualisation automatique indisponible. Utilisez Actualiser ou vérifiez votre connexion et vos droits."),
+        activeYears, onReady);
+    }
     return subscribeCoordinationDashboardUpdates(db as unknown as Firestore, supervisionScope.split("|"),
       user.role === "sub_coordination_admin", reload,
       () => setSupervisionError("Actualisation automatique indisponible. Utilisez Actualiser ou vérifiez votre connexion et vos droits."),
       activeYears, onReady);
-  }, [activeYears, loadSupervision, supervisionScope, user.role]);
+  }, [activeYears, loadSupervision, summaryMode, supervisionScope, user.role]);
 
   useEffect(() => {
     if (supervisionScope) return;
@@ -301,7 +374,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     <section data-testid="coordination-content" className="grid gap-4 px-4 py-5">
       {tab !== "dashboard" && tab !== "control" && tab !== "students" && <div className="rounded border border-blue-100 bg-blue-50 p-4 text-sm"><b>École</b><select className="input mt-2 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => setSelectedSchoolId(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({activeSchools.length})</option>{activeSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
-      {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={!schoolsReady || supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} /></KeptTab>}
+      {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={!schoolsReady || supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} summary={summaryMode === "summary" ? summaryState : null} summaryFallback={summaryFallback} onSummaryWindowChange={onSummaryWindowChange} onSummaryRefused={onSummaryRefused} /></KeptTab>}
       {coordination && <KeptTab id="students" active={tab} visited={visitedTabs}>
         <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} manualRefreshToken={studentsManualToken} refreshToken={studentsToken} active={tab === "students"}/>
       </KeptTab>}
