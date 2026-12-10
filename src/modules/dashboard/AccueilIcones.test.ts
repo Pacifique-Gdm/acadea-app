@@ -37,14 +37,17 @@ describe("Accueil de l'école : icônes des cartes", () => {
   });
 
   it("grands montants écrits exactement pareil, en dollars et en francs, sans mot collé", () => {
-    for (const [value, currency, written] of [[98_400, "USD", "98 400,00 $"], [250_000_000, "CDF", "250 000 000,00 FC"]] as const) {
+    // Espaces spéciales écrites par leur code : fine insécable (0x202f) entre les milliers, insécable (0xa0) avant la monnaie.
+    const nbsp = String.fromCharCode(0xa0), thin = String.fromCharCode(0x202f);
+    const cases = [[98_400, "USD", `98${thin}400,00${nbsp}$`], [250_000_000, "CDF", `250${thin}000${thin}000,00${nbsp}FC`]] as const;
+    for (const [value, currency, written] of cases) {
       const amount = formatCurrencyMoney(value, currency);
       const html = renderToStaticMarkup(createElement(ReliefAmounts, { items: [["Officiel", amount, ReceiptText]] }));
       expect(html).toContain('class="relief-montants relief-montants--icones"');
       expect(text(html)).toBe(`Officiel${amount}`);
       expect(amount.replace(/\s/g, " ")).toBe(written.replace(/\s/g, " "));
       // Le chiffre ne se coupe jamais ; seule la monnaie peut passer à la ligne.
-      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(" "))}</span> <wbr/><small>`);
+      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(nbsp))}</span>${nbsp}<wbr/><small>`);
     }
   });
 
