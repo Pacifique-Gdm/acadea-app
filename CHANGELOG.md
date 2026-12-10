@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.68.0] — 2026-12-10 — Fonctionnalité
+- Page Message : 1er champ « Envoyer à », 2e champ nommé selon le choix (« Quels parents ? », « Quelles écoles ? »…) et compte avec le bon singulier et le bon pluriel, dans tous les rôles
+
 ## [1.67.1] — 2026-12-10 — Correction
 - Petit lot 2 : plus de « (s) » (1 jour / 3 jours partout), téléphone dans Modifier l'utilisateur, trace du mot de passe avec un jeton neuf, « Tous » lisible à 320 dans la Répartition, nouveau texte du cadre gris de Changer mon mot de passe
 

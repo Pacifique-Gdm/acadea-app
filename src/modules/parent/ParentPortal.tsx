@@ -36,7 +36,7 @@ import type { AppData, AppNotification, AppUser, AuditLog, FeeType, Message, Par
 import { formatMedicalRecordValue, medicalRecordSections } from "../secretary/medicalRecordFields";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
 import { AdministrativeRecipientSelector } from "../messages/AdministrativeRecipientSelector";
-import { filterRecipientsByDirectoryKind, resolveAdministrativeRecipientIds, type AdministrativeRecipientMode, type RecipientDirectoryKind } from "../messages/administrativeRecipientSelection";
+import { filterRecipientsByDirectoryKind, recipientDirectoryQuestion, resolveAdministrativeRecipientIds, SEND_TO_LABEL, type AdministrativeRecipientMode, type RecipientDirectoryKind } from "../messages/administrativeRecipientSelection";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { ParentPublishedGradesDrawer, prefetchParentPublishedGrades } from "./ParentPublishedGradesDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
@@ -557,13 +557,14 @@ export function ParentPortal({
           {activeParentTab === "messages" && (
             <FormPanel title="Message">
               <form onSubmit={sendParentMessage} className="grid min-w-0 gap-4">
-                <fieldset className="grid min-w-0 gap-2"><legend className="text-sm font-semibold text-slate-700">Destinataires</legend>
-                  <select aria-label="Catégorie de destinataires" value={messageRecipientKind} onChange={(event) => { setMessageRecipientKind(event.target.value as RecipientDirectoryKind); setMessageRecipientIds([]); setMessageRecipientSearch(""); setMessageRecipientMode("all"); }} className="input">
+                <div className="grid min-w-0 gap-2"><label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">{SEND_TO_LABEL}
+                  <select aria-label={SEND_TO_LABEL} value={messageRecipientKind} onChange={(event) => { setMessageRecipientKind(event.target.value as RecipientDirectoryKind); setMessageRecipientIds([]); setMessageRecipientSearch(""); setMessageRecipientMode("all"); }} className="input">
                     <option value="administrative">Administratifs</option>
                     <option value="teacher">Enseignants</option>
-                  </select>
+                  </select></label>
+                  <p className="text-sm font-semibold text-slate-700">{recipientDirectoryQuestion(messageRecipientKind)}</p>
                   <AdministrativeRecipientSelector kind={messageRecipientKind} showLabel={false} mode={messageRecipientMode} onModeChange={setMessageRecipientMode} search={messageRecipientSearch} onSearchChange={setMessageRecipientSearch} recipients={messageRecipients} selectedIds={messageRecipientIds} onSelectedIdsChange={setMessageRecipientIds} isLoading={messageRecipientsLoading} error={messageRecipientsError} />
-                </fieldset>
+                </div>
                 <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
                   Objet
                   <input
