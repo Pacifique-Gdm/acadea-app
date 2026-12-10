@@ -1586,6 +1586,11 @@ export function MenuModule({
     ];
     return (
       <section className="grid min-w-0 gap-3" data-admin-menu-families>
+        {/* Petit lot 10/12/2026 : titre de la maquette verticale (« Menu » + phrase) remis en haut. */}
+        <div className="min-w-0" data-admin-menu-title>
+          <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
+          <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
+        </div>
         {schoolSaveNotice}
         <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} />
         {menuDrawers}

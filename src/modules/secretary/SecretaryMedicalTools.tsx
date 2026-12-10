@@ -15,6 +15,7 @@ import { medicalRecordPdfSections } from "./medicalRecordPdf";
 import { buildSecretaryStatistics, filterSecretaryStatisticsStudents, secretaryStatisticsScopeLabel, type SecretaryStatisticsFilter } from "./secretaryStatistics";
 import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { withPhotoForPdf } from "../../services/studentPhotoStorage";
+import { loneHalfIndexes } from "../../components/ui/formGridLoneFields";
 
 const statusPresentation = {
   complete: { label: "Complète", className: "bg-emerald-100 text-emerald-800" },
@@ -31,6 +32,13 @@ type MedicalRecordFieldsProps =
   | { mode: "edit"; input: MedicalRecordInput; onChange: (input: MedicalRecordInput) => void }
   | { mode: "view"; record?: Partial<MedicalRecordInput> };
 
+/** Petit lot 10/12/2026 : fiche consultée, plus de trou. Un texte long (zone de texte) prend toute la ligne,
+ * et un champ court resté seul sur sa ligne aussi (même règle que les tiroirs, formGridLoneFields). */
+export function wideMedicalField(fields: ReadonlyArray<{ control: string }>, index: number) {
+  if (fields[index]?.control === "textarea") return true;
+  return loneHalfIndexes(fields.map((field) => (field.control === "textarea" ? "full" : "half"))).includes(index);
+}
+
 function MedicalRecordFields(props: MedicalRecordFieldsProps) {
   return <>{medicalRecordSections.map((section) => props.mode === "edit"
     ? <fieldset className="grid gap-3" key={section.title}><legend className="mb-2 font-bold">{section.title}</legend>
@@ -38,7 +46,7 @@ function MedicalRecordFields(props: MedicalRecordFieldsProps) {
           ? <textarea key={field.key} className="input" placeholder={field.label} aria-label={field.label} required={field.required} value={props.input[field.key]} onChange={(event) => props.onChange({ ...props.input, [field.key]: event.target.value })} />
           : <input key={field.key} className="input" placeholder={field.label} aria-label={field.label} required={field.required} value={props.input[field.key]} onChange={(event) => props.onChange({ ...props.input, [field.key]: event.target.value })} />)}
       </fieldset>
-    : <section className="rounded border bg-white p-4" key={section.title}><h3 className="font-bold">{section.title}</h3><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(props.record?.[field.key])}</dd></div>)}</dl></section>)}</>;
+    : <section className="rounded border bg-white p-4" key={section.title}><h3 className="font-bold">{section.title}</h3><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field, index) => <div className={`min-w-0${wideMedicalField(section.fields, index) ? " sm:col-span-2" : ""}`} data-medical-field-wide={wideMedicalField(section.fields, index) ? "" : undefined} key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(props.record?.[field.key])}</dd></div>)}</dl></section>)}</>;
 }
 
 export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, records, school, year }: {
@@ -122,10 +130,11 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
         <div className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain pr-1">
           {visibleStudents.map((student) => {
             const record = recordsByStudent.get(student.id);
-            return <article key={student.id} className="grid gap-3 rounded border bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+            // Petit lot 10/12/2026 : sur téléphone aussi, la photo reste à gauche du nom (plus de ligne vide sous la photo).
+            return <article key={student.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded border bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center" data-medical-student-row>
               <StudentPhoto student={student} className="h-12 w-12 rounded-full object-cover" fallback={<div className="grid h-12 w-12 place-items-center rounded-full bg-slate-100 font-bold text-slate-600">{student.prenom?.[0] ?? student.nom?.[0] ?? "É"}</div>} />
               <div className="min-w-0"><button type="button" onClick={() => setViewingStudent(student)} className="rounded text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Consulter la fiche médicale de ${student.nom} ${student.postnom} ${student.prenom}`}>{student.nom} {student.postnom} {student.prenom}</button><p className="text-sm text-slate-500">{student.matricule} · {formatStudentClassName(student)}</p><div className="mt-2"><MedicalStatusBadge record={record} /></div></div>
-              {canEditMedicalRecords && !record && !savedStudentIds.has(student.id) && <div className="flex flex-wrap gap-2"><button className="primary-button" type="button" onClick={() => openForm(student)}><Pencil className="h-4 w-4" /> Créer</button></div>}
+              {canEditMedicalRecords && !record && !savedStudentIds.has(student.id) && <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-auto"><button className="primary-button" type="button" onClick={() => openForm(student)}><Pencil className="h-4 w-4" /> Créer</button></div>}
             </article>;
           })}
           {visibleStudents.length === 0 && <p className="rounded border bg-white p-6 text-center text-sm text-slate-500">Aucun élève trouvé.</p>}
