@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.68.4] — 2026-12-10 — Correction
+- Petit lot 4 : le bandeau « Des opérations nécessitent votre intervention (N) » ne s'affiche que s'il y a au moins 1 opération et disparaît tout seul à 0
+
 ## [1.68.3] — 2026-12-10 — Correction
 - Menu : ouvrir une famille fait défiler l'écran jusqu'à elle (vers le haut ou le bas), titre juste sous l'en-tête, défilement doux (immédiat si « réduire les animations ») ; aussi depuis la recherche ; fermer une famille ne fait plus bouger l'écran
 
