@@ -287,7 +287,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
             { primary: `Bonjour, ${user.name}`, secondary: isSubCoordinator ? "Sous-coordinateur" : "Coordinateur principal" },
             { primary: institutionName, secondary: [isSubCoordinator && coordination?.name ? `Coordination : ${coordination.name}` : "", coordination?.code ? `Code Coordination : ${coordination.code}` : ""].filter(Boolean).join(" · ") },
             { primary: coordination?.address, secondary: [coordination?.phone, coordination?.email].filter(Boolean).join(" · ") },
-          ]} />
+          ]} address={coordination?.address} /* Petit lot 10/12/2026 : adresse entière, jamais coupée par « … » (comme les écoles). */ />
         </div>
         <div data-testid="coordination-institution-actions" className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => void refreshCoordination()} disabled={refreshing} className="inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Actualiser" title="Actualiser"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/></button>
