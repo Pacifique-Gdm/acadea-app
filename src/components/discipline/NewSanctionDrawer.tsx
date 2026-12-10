@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
 import { validateOtherSanctionDescriptions } from "../../utils/disciplineValidation";
@@ -216,7 +217,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
         )}
         {selectedStudents.length > 0 && (
           <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-            <p className="font-semibold text-ink">{selectedStudents.length} élève(s) sélectionné(s)</p>
+            <p className="font-semibold text-ink">{countLabel(selectedStudents.length, "élève sélectionné", "élèves sélectionnés")}</p>
             <div className="grid gap-2">
               {selectedStudents.map((student) => (
                 <div key={student.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-white px-3 py-2">

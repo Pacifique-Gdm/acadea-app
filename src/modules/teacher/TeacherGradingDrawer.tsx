@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { userFacingError } from "../../utils/userFacingError";
@@ -250,7 +251,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       {data.titulars.length > 1 && <label className="grid gap-1 text-sm font-semibold">Classe titulaire<select className="input" value={titular?.classId} onChange={(event) => { setTitularClassId(event.target.value); setShowConsolidated(false); }}>{data.titulars.map((item) => <option key={item.id} value={item.classId}>{data.classes.find((candidate) => candidate.id === item.classId)?.name ?? item.classId}</option>)}</select></label>}
       <article className="rounded border bg-white p-3">
         <b>{className}</b>
-        {consolidatedReport && <p className="mt-2 text-sm">{consolidatedReport.students.length} élève(s) · {consolidatedReport.courses.length} cours</p>}
+        {consolidatedReport && <p className="mt-2 text-sm">{countLabel(consolidatedReport.students.length, "élève")} · {consolidatedReport.courses.length} cours</p>}
         <button type="button" className="secondary-button mt-3 w-full justify-center" onClick={() => setShowConsolidated(true)}>Voir la fiche consolidée</button>
       </article>
     </section>;

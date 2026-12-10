@@ -24,6 +24,9 @@ import { prepareFeeAllocationExpense } from "./feeAllocationExpenses.js";
 import { CashBalanceError, protectCashMutation } from "./cashBalance.js";
 import { UNALLOCATED_RUBRIC_ID } from "./feeAllocationMath.js";
 
+// Petit lot 2 (10/12/2026) : plus de « (s) » ; 0 et 1 au singulier.
+const pluralFr = (count, one, many = `${one}s`) => (Math.abs(Number(count)) >= 2 ? many : one);
+
 export const CLASS_CHANGE_KEYS = ["action", "schoolYearId", "studentId", "className", "classId", "subClassId", "classOptionKey", "section", "option", "expectedUpdatedAt", "clientRequestId", "refund"];
 /** Lot F : modes de remboursement acceptés (liste unique, partagée avec l'écran). */
 export const REFUND_METHODS = Object.freeze({ cash: "Espèces" });
@@ -242,7 +245,7 @@ export async function changeStudentClass(transaction, db, caller, body, hash, no
   transaction.set(db.doc(`auditLogs/audit_${logId}`), buildServerAudit({ id: `audit_${logId}`, eventType: AUDIT_EVENT_TYPES.STUDENT_CLASS_CHANGED,
     actor: { ...caller, name: actorName }, schoolId: caller.schoolId, schoolYearId, resourceType: "student", resourceId: studentId,
     metadata: { matricule: student.matricule ?? "", student: changeLog.studentName, fields: changeLog.fields.join(", "),
-      changes: `${summarizeStudentChanges(changeLog)} · ${plan.moves.length} paiement(s) rattaché(s) à la nouvelle classe (${money(movedMinor, currency)})`,
+      changes: `${summarizeStudentChanges(changeLog)} · ${plan.moves.length} ${pluralFr(plan.moves.length, "paiement rattaché", "paiements rattachés")} à la nouvelle classe (${money(movedMinor, currency)})`,
       classChangeId, movedPayments: plan.moves.length } }));
   // Pas de fiche complète dans la réponse : elle est gardée pour la reprise d'un double clic (taille limitée).
   return { classChange: { id: classChangeId, studentId, fromClassName: text(student.className, 120), toClassName: className, updatedAt: now, stays: plan.stays, moves: summary,

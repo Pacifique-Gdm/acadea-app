@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { HeaderRotation } from "../../components/layout/HeaderRotation";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1404,8 +1405,8 @@ export function PlatformModule({
             <section className="grid min-w-0 gap-4">
               <ErrorNotice error={coordinationLoadError} onRetry={retryCoordinations} />
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-                <PlatformStatusDistributionCard title="Répartition des écoles par statut" description="État global des établissements de la plateforme." total={platformStats?.schools.total ?? "—"} totalLabel="école(s)" items={schoolStatusChart} />
-                <PlatformStatusDistributionCard title="Répartition des Coordinations par statut" description="État global des Coordinations de la plateforme." total={coordinationsLoaded ? coordinations.length : "—"} totalLabel="Coordination(s)" items={coordinationsLoaded ? coordinationStatusChart : null} />
+                <PlatformStatusDistributionCard title="Répartition des écoles par statut" description="État global des établissements de la plateforme." total={platformStats?.schools.total ?? "—"} totalLabel={plural(platformStats?.schools.total ?? 0, "école")} items={schoolStatusChart} />
+                <PlatformStatusDistributionCard title="Répartition des Coordinations par statut" description="État global des Coordinations de la plateforme." total={coordinationsLoaded ? coordinations.length : "—"} totalLabel={plural(coordinationsLoaded ? coordinations.length : 0, "Coordination")} items={coordinationsLoaded ? coordinationStatusChart : null} />
               </div>
             </section>
           )}
@@ -1459,7 +1460,7 @@ export function PlatformModule({
                     onSelect={() => openSchoolDrawer(school.id)}
                   />
                 ))}
-                {serverSearch.hasMore && <button type="button" className="secondary-button justify-center" disabled={serverSearch.loading} onClick={serverSearch.loadMore}>{serverSearch.loading ? "Chargement…" : `Voir plus (${serverSearch.total - (serverSearch.schools?.length ?? 0)} restante(s))`}</button>}
+                {serverSearch.hasMore && <button type="button" className="secondary-button justify-center" disabled={serverSearch.loading} onClick={serverSearch.loadMore}>{serverSearch.loading ? "Chargement…" : `Voir plus (${countLabel(serverSearch.total - (serverSearch.schools?.length ?? 0), "restante")})`}</button>}
               </div>
             </section>
           )}
@@ -1874,7 +1875,7 @@ export function PlatformModule({
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-bold text-ink">Terminaux liés</p>
-                <p className="text-sm text-slate-500">{biometricSchoolTerminals.length} terminal(aux) enregistré(s)</p>
+                <p className="text-sm text-slate-500">{countLabel(biometricSchoolTerminals.length, "terminal enregistré", "terminaux enregistrés")}</p>
               </div>
               <button onClick={openCreateTerminalForm} className="primary-button justify-center" type="button">
                 <Plus className="h-4 w-4" /> Ajouter un terminal

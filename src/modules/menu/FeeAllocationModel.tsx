@@ -1,3 +1,4 @@
+import { plural } from "../../utils/plural";
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useMemo, useRef, useState } from "react";
 import { AllocationApiError } from "../../services/feeAllocation";
@@ -107,7 +108,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     try {
       const result = await applyAllocationModel(request.current);
       request.current = null;
-      const skipped = result.skippedCount ? ` ${result.skippedCount} frais non préparé(s) : montant fixe plus grand que le frais.` : "";
+      const skipped = result.skippedCount ? ` ${result.skippedCount} frais non ${plural(result.skippedCount, "préparé")} : montant fixe plus grand que le frais.` : "";
       onSaved((result.draftCount ? `Brouillon créé pour ${result.draftCount} frais. Publiez-le pour qu'il s'applique aux paiements suivants.`
         : "Modèle enregistré. Il vaut pour les paiements suivants seulement.") + skipped);
     } catch (cause) {

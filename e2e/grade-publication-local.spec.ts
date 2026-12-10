@@ -261,7 +261,7 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
       await expect(page.getByRole("alert")).not.toContainText("Failed to fetch");
       expect(state.lost).toBe(true);
       await page.getByRole("button", { name: "Publier", exact: true }).click();
-      await expect(page.getByText("Publication confirmée : 1 élève(s), 1 notification(s).")).toBeVisible();
+      await expect(page.getByText("Publication confirmée : 1 élève, 1 notification.")).toBeVisible();
       const runs = await db.collection("gradePublicationRuns").where("schoolId", "==", schoolId).get();
       const notices = await db.collection("notifications").where("schoolId", "==", schoolId).get();
       expect(runs.size).toBe(1); expect(notices.size).toBe(1);

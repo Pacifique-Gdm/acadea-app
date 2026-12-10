@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
 import { beneficiariesPdfHeading, beneficiariesPdfTable, historyPdfHeading, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
@@ -369,7 +370,7 @@ export function SocialSupportDrawer({
         failures.push(`${pupil ? `${pupil.nom} ${pupil.prenom}` : "Élève indisponible"} : ${userFacingError(cause, "Confirmation indisponible")}`);
       }
     }
-    setSuccess(requests.length === 1 && completed === 1 ? "Prise en charge confirmée par le serveur." : `${completed} décision(s) confirmée(s) par le serveur.`);
+    setSuccess(requests.length === 1 && completed === 1 ? "Prise en charge confirmée par le serveur." : `${countLabel(completed, "décision confirmée", "décisions confirmées")} par le serveur.`);
     setError(failures.join("\n"));
     if (!failures.length) { setCreateFormKey((key) => key + 1); setTab("Bénéficiaires"); }
     setBusy(false);

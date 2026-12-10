@@ -1,3 +1,4 @@
+import { countLabel, isPluralCount } from "../../utils/plural";
 import type { Coordination, School } from "../../types";
 import type { CoordinationDashboardStats, DashboardCurrency } from "../../utils/coordinationDashboardStats";
 import { accueilPdfFilename } from "../../utils/accueilPdfFilename";
@@ -76,7 +77,7 @@ export async function exportCoordinationDashboardPdf({
   ];
   const excludedHtml = exclusions.length
     ? exclusionsHtml(exclusions, coordination.referenceSchoolYear)
-    : stats.excludedSchoolIds.length ? `<div class="dp-exclusions"><p>${stats.excludedSchoolIds.length} école(s) non alignée(s) sur l'année de référence sont exclues des statistiques.</p></div>` : "";
+    : stats.excludedSchoolIds.length ? `<div class="dp-exclusions"><p>${countLabel(stats.excludedSchoolIds.length, "école non alignée", "écoles non alignées")} sur l'année de référence ${isPluralCount(stats.excludedSchoolIds.length) ? "sont exclues" : "est exclue"} des statistiques.</p></div>` : "";
   await renderAcadPdfPreview({
     filename: accueilPdfFilename(selectedSchoolId ? contextSchool.name : coordination.name),
     title: "Accueil – Résumé de la Coordination",

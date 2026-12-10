@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onAuthStateChanged } from "firebase/auth";
@@ -131,7 +132,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <ErrorNotice error={error} />
       <ErrorNotice error={action.error} />
       {authRequired && <p role="status" className="mt-2 text-sm text-amber-800">Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.</p>}
-      {unreadableCount > 0 && <p role="alert" className="mt-2 text-sm text-red-700">{unreadableCount} opération(s) ancienne(s) ou illisible(s) sont conservées localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</p>}
+      {unreadableCount > 0 && <p role="alert" className="mt-2 text-sm text-red-700">{countLabel(unreadableCount, "opération ancienne ou illisible est conservée", "opérations anciennes ou illisibles sont conservées")} localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</p>}
       {loading && <p role="status">Lecture des opérations locales…</p>}
       {!loading && !error && !operations.length && unreadableCount === 0 && <p className="mt-3 text-sm">Aucune opération locale pour ce compte et cette année.</p>}
       <ul className="mt-3 grid gap-2">

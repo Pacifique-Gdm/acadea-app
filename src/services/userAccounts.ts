@@ -10,10 +10,10 @@ export const PASSWORD_MIN_LENGTH = 6;
 export type ManagedAccount = { id: string; name: string; email: string; role: string; status: "active" | "inactive"; lastLoginAt: string | null };
 export type NameParts = { lastName: string; middleName: string; firstName: string };
 export type AccountHistoryLine = { at: string; actorName: string; byOwner: boolean; changes: string };
-export type ManagedAccountDetail = { account: ManagedAccount; nameParts: NameParts | null; history: AccountHistoryLine[] };
+export type ManagedAccountDetail = { account: ManagedAccount; nameParts: NameParts | null; phone: string; history: AccountHistoryLine[] };
 
-async function post<T>(endpoint: string, body: Record<string, unknown>, fallback: string): Promise<T> {
-  const token = await getCurrentFirebaseIdToken();
+async function post<T>(endpoint: string, body: Record<string, unknown>, fallback: string, idToken?: string): Promise<T> {
+  const token = idToken ?? await getCurrentFirebaseIdToken();
   let response: Response;
   try {
     response = await fetch(resolveApiUrl(endpoint), {
@@ -49,21 +49,22 @@ function parseNameParts(value: unknown): NameParts | null {
 }
 
 export async function loadManagedAccount(userId: string): Promise<ManagedAccountDetail> {
-  const payload = await post<{ account?: unknown; nameParts?: unknown; history?: unknown[] }>("/api/manage-school", { action: "user-account", userId }, "Impossible d'ouvrir ce compte.");
+  const payload = await post<{ account?: unknown; nameParts?: unknown; phone?: unknown; history?: unknown[] }>("/api/manage-school", { action: "user-account", userId }, "Impossible d'ouvrir ce compte.");
   const history = (payload.history ?? []).map((item) => {
     const line = (item ?? {}) as Record<string, unknown>;
     return { at: text(line.at), actorName: text(line.actorName), byOwner: line.byOwner === true, changes: text(line.changes) };
   });
-  return { account: parseManagedAccount(payload.account), nameParts: parseNameParts(payload.nameParts), history };
+  return { account: parseManagedAccount(payload.account), nameParts: parseNameParts(payload.nameParts), phone: text(payload.phone), history };
 }
 
-export async function saveManagedAccount(input: { userId: string; name?: string; nameParts?: NameParts; email: string; password?: string }) {
+export async function saveManagedAccount(input: { userId: string; name?: string; nameParts?: NameParts; phone?: string; email: string; password?: string }) {
   const body: Record<string, unknown> = { action: "update-user-account", userId: input.userId, email: input.email };
   if (input.nameParts) body.nameParts = input.nameParts;
   else body.name = input.name ?? "";
+  if (input.phone !== undefined) body.phone = input.phone;
   if (input.password) body.password = input.password;
-  const payload = await post<{ account?: unknown; nameParts?: unknown; changes?: string }>("/api/manage-school", body, "Modification impossible.");
-  return { account: parseManagedAccount(payload.account), nameParts: parseNameParts(payload.nameParts), changes: text(payload.changes) };
+  const payload = await post<{ account?: unknown; nameParts?: unknown; phone?: unknown; changes?: string }>("/api/manage-school", body, "Modification impossible.");
+  return { account: parseManagedAccount(payload.account), nameParts: parseNameParts(payload.nameParts), phone: text(payload.phone), changes: text(payload.changes) };
 }
 
 /** Mot de passe proposé par « Générer » : 10 caractères sans lettres ambiguës (0/O, 1/l/I), tirés au hasard sûr. */
@@ -108,5 +109,18 @@ export async function changeOwnPassword(current: string, next: string) {
     throw new Error(OWN_PASSWORD_ERRORS[code] ?? "Le mot de passe n'a pas pu être changé. Réessayez.");
   }
   // La trace ne bloque jamais : le mot de passe est déjà changé.
-  await post("/api/provision-school-account", { action: "own-password-changed" }, "Trace non écrite.").catch(() => undefined);
+  // Petit lot 2 (10/12/2026) : changer le mot de passe annule les anciens jetons, et le serveur refuse un jeton annulé
+  // (verifyIdToken(token, true)). La trace part donc avec un jeton NEUF pris après le changement ; si le serveur le refuse
+  // encore (même seconde que l'annulation), un second jeton neuf est pris un peu plus tard, une seule fois.
+  await sendOwnPasswordTrace(() => authModule.getIdToken(user as Parameters<typeof authModule.getIdToken>[0], true)).catch(() => undefined);
+}
+
+/** Envoie la trace « changé par la personne elle-même » avec un jeton neuf ; une seule nouvelle tentative. */
+export async function sendOwnPasswordTrace(freshToken: () => Promise<string>, waitMs = 1500) {
+  try {
+    return await post("/api/provision-school-account", { action: "own-password-changed" }, "Trace non écrite.", await freshToken());
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+    return post("/api/provision-school-account", { action: "own-password-changed" }, "Trace non écrite.", await freshToken());
+  }
 }

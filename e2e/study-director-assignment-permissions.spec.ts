@@ -85,7 +85,7 @@ test("enregistre atomiquement les affectations sur classes legacy sans permissio
 
     await login(page);
     const { assignmentDrawer } = await openTeacherAssignment(page, teacherName);
-    await expect(assignmentDrawer.getByText("Section(s) attribuée(s) : Secondaire", { exact: true })).toBeVisible();
+    await expect(assignmentDrawer.getByText("Section attribuée : Secondaire", { exact: true })).toBeVisible();
     const selectors = assignmentDrawer.locator('button[aria-haspopup="listbox"]');
     await selectors.nth(0).click();
     await page.getByRole("listbox").getByRole("option", { name: subjectName, exact: true }).click();

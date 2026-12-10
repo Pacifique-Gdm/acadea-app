@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Link2, X } from "lucide-react";
@@ -364,7 +365,7 @@ export function ParentFormEditor({
         )}
         {selectedLinkedStudents.length > 0 && (
           <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-            <p className="font-semibold text-ink">{selectedLinkedStudents.length} élève(s) lié(s)</p>
+            <p className="font-semibold text-ink">{countLabel(selectedLinkedStudents.length, "élève lié", "élèves liés")}</p>
             <div className="grid gap-2">
               {selectedLinkedStudents.map((student) => {
                 const classLabel = student.option?.trim() ? `${student.className} ${schoolOptionDisplayName(school, student.option)}` : student.className;

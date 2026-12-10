@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import type { ComponentType, ReactNode } from "react";
@@ -431,12 +432,12 @@ export function DisciplinePortal({
     }
 
     const summaryParts = [];
-    if (createdSanctions.length > 0) summaryParts.push(`${createdSanctions.length} sanction(s) enregistrée(s)`);
-    if (notifiedParents > 0) summaryParts.push(`${notifiedParents} parent(s) notifié(s)`);
-    if (existingSignals > 0) summaryParts.push(`${existingSignals} signalement(s) déjà existant(s)`);
-    if (missingParents > 0) summaryParts.push(`${missingParents} parent(s) introuvable(s)`);
-    if (failedSignals > 0) summaryParts.push(`${failedSignals} signalement(s) en échec`);
-    if (failedStudentIds.length > 0) summaryParts.push(`${failedStudentIds.length} échec(s) de création`);
+    if (createdSanctions.length > 0) summaryParts.push(countLabel(createdSanctions.length, "sanction enregistrée", "sanctions enregistrées"));
+    if (notifiedParents > 0) summaryParts.push(countLabel(notifiedParents, "parent notifié", "parents notifiés"));
+    if (existingSignals > 0) summaryParts.push(countLabel(existingSignals, "signalement déjà existant", "signalements déjà existants"));
+    if (missingParents > 0) summaryParts.push(countLabel(missingParents, "parent introuvable", "parents introuvables"));
+    if (failedSignals > 0) summaryParts.push(`${countLabel(failedSignals, "signalement")} en échec`);
+    if (failedStudentIds.length > 0) summaryParts.push(`${countLabel(failedStudentIds.length, "échec")} de création`);
     setFeedback(summaryParts.length > 0 ? `${summaryParts.join(", ")}.` : "Sanction non enregistrée. Veuillez réessayer.");
 
     if (failedStudentIds.length === 0) {
@@ -673,7 +674,7 @@ export function DisciplinePortal({
               { header: "Début", render: (sanction) => frenchLongDate(sanction.startDate) },
               { header: "Fin prévue", render: (sanction) => frenchLongDate(sanction.expectedEndDate) },
               { header: "Fin réelle", render: (sanction) => frenchLongDate(sanction.actualEndDate) || "—" },
-              { header: "Durée", render: (sanction) => `${sanction.duration} jour(s)`, align: "center" },
+              { header: "Durée", render: (sanction) => countLabel(sanction.duration, "jour"), align: "center" },
               { header: "Statut", render: (sanction) => (sanction.status === "completed" ? "Purgée" : "Sanction en cours") },
               { header: "Récidive", render: (sanction) => sanction.recurrenceNumber, align: "center" },
               { header: "Auteur", render: (sanction) => sanction.createdByName },
@@ -686,7 +687,7 @@ export function DisciplinePortal({
       ],
     });
     if (canUseFirestoreData()) {
-      const auditLog = createDisciplineAudit("Export PDF discipline", `${sortedSanctions.length} sanction(s) exportée(s)`);
+      const auditLog = createDisciplineAudit("Export PDF discipline", countLabel(sortedSanctions.length, "sanction exportée", "sanctions exportées"));
       try {
         await saveDisciplineAuditLog(auditLog);
         updateData({ auditLogs: [auditLog, ...data.auditLogs] }, { persist: false });
@@ -865,7 +866,7 @@ export function DisciplinePortal({
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Motif</span><p className="mt-1 break-words text-ink">{sanction.reason}</p></div>
                   <div className="rounded bg-slate-50 p-3 sm:col-span-2"><span className="font-semibold text-slate-600">Description</span><p className="mt-1 whitespace-pre-wrap break-words text-ink">{sanction.description || "Non renseigné"}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Type</span><p className="mt-1 break-words text-ink">{sanction.sanctionType}</p></div>
-                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Durée</span><p className="mt-1 break-words text-ink">{sanction.duration} jour(s)</p></div>
+                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Durée</span><p className="mt-1 break-words text-ink">{countLabel(sanction.duration, "jour")}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date de début</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.startDate)}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date prévue de fin</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.expectedEndDate)}</p></div>
                   {sanction.actualEndDate && <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date réelle de fin</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.actualEndDate)}</p></div>}

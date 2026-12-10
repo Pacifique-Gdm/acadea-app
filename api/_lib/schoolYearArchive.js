@@ -1,6 +1,9 @@
 import { authoritySectionsFor, comparableSection } from "./studySectionScope.js";
 import { GradingApiError } from "./teacherGrading.js";
 
+// Petit lot 2 (10/12/2026) : plus de « (s) » ; 0 et 1 au singulier.
+const pluralFr = (count, one, many = `${one}s`) => (Math.abs(Number(count)) >= 2 ? many : one);
+
 const roles = new Set(["study_director", "cashier", "parent", "discipline_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 const docs = (snapshot) => snapshot.docs.map((document) => ({ id: document.id, ...document.data() }));
 const required = (value) => typeof value === "string" && value.trim() ? value.trim() : "";
@@ -44,8 +47,8 @@ export async function executeSchoolYearArchive({ db, caller, body }) {
     ]);
     const payments = [...new Map([...originPayments, ...collectedPayments].map((item) => [item.id, item])).values()];
     return { year: { id: schoolYearId, name: year.name }, title: "Archives financières", items: [
-      { label: "Paiements", detail: `${payments.length} opération(s) enregistrée(s)` },
-      { label: "Dépenses", detail: `${expenses.length} opération(s) enregistrée(s)` },
+      { label: "Paiements", detail: `${payments.length} ${pluralFr(payments.length, "opération enregistrée", "opérations enregistrées")}` },
+      { label: "Dépenses", detail: `${expenses.length} ${pluralFr(expenses.length, "opération enregistrée", "opérations enregistrées")}` },
       ...payments.slice(0, 100).map((item) => ({ label: `Paiement · ${String(item.paidAt ?? "Date non renseignée").slice(0, 10)}`,
         detail: `${item.amount} ${item.currency === "USD" || item.currency === "CDF" ? item.currency : "devise non renseignée"} · ${item.feeName ?? "Frais"}` })),
       ...expenses.slice(0, 100).map((item) => ({ label: `Dépense · ${String(item.spentAt ?? "Date non renseignée").slice(0, 10)}`,
@@ -91,7 +94,7 @@ export async function executeSchoolYearArchive({ db, caller, body }) {
   }
   const students = await scope(db, "students", schoolId, schoolYearId);
   return { year: { id: schoolYearId, name: year.name }, title: "Archives administratives", items: [
-    { label: "Élèves", detail: `${students.length} dossier(s) pour cette année` },
+    { label: "Élèves", detail: `${students.length} ${pluralFr(students.length, "dossier")} pour cette année` },
     ...students.slice(0, 100).map((item) => ({ label: [item.nom, item.postnom, item.prenom].filter(Boolean).join(" "), detail: item.className ?? "Classe non renseignée" })),
   ], truncated: students.length > 100 };
 }

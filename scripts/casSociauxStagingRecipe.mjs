@@ -308,7 +308,7 @@ try {
           await context.setOffline(true);
           await page.getByRole('button', { name: 'Confirmer la prise en charge' }).click();
           // Comme e2e/social-support-responsible-local.spec.ts : on attend le bilan de l'envoi (pas « une alerte quelconque »).
-          await page.getByText('0 décision(s) confirmée(s) par le serveur.').waitFor({ timeout: 60000 });
+          await page.getByText('0 décision confirmée par le serveur.').waitFor({ timeout: 60000 });
           await page.waitForTimeout(3000);
           const offlineCount = (await s.db.collection('socialSupportDecisions').where('schoolId', '==', m.school).where('studentId', '==', m.students.mbuyi).get()).size;
           ok('Coupure réseau : rien d\'enregistré', offlineCount === 0, `${offlineCount}`);

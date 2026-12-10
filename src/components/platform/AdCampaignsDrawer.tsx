@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { useEffect, useMemo, useState } from "react";
 import { ImageUploadField } from "../ui/ImageUploadField";
 import type { Coordination, School } from "../../types";
@@ -136,9 +137,9 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
 
   function targetSummary(campaign: Pick<AdCampaign, "targetMode" | "schoolIds" | "coordinationId">) {
     if (campaign.targetMode === "all") return "toutes les écoles";
-    if (campaign.targetMode === "schools") return `${campaign.schoolIds.length} école(s) choisie(s)`;
+    if (campaign.targetMode === "schools") return countLabel(campaign.schoolIds.length, "école choisie", "écoles choisies");
     const count = activeSchools.filter((school) => school.activeCoordinationId === campaign.coordinationId).length;
-    return `${coordinationNames.get(campaign.coordinationId) ?? "Coordination"} (${count} école(s))`;
+    return `${coordinationNames.get(campaign.coordinationId) ?? "Coordination"} (${countLabel(count, "école")})`;
   }
 
   function targetedSchoolCount(value: Pick<AdCampaign, "targetMode" | "schoolIds" | "coordinationId">) {
@@ -340,7 +341,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       {view === "list" && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-slate-500">{loading ? "Chargement…" : `${campaigns.length} campagne(s). Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>
+            <p className="text-sm text-slate-500">{loading ? "Chargement…" : `${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>
             <button type="button" className="primary-button" onClick={openNew} disabled={busy}>Nouvelle campagne</button>
           </div>
 
@@ -452,7 +453,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
               <option value="">Choisir une Coordination…</option>
               {coordinations.filter((coordination) => coordination.status === "active").map((coordination) => (
                 <option key={coordination.id} value={coordination.id}>
-                  {coordination.name} — {activeSchools.filter((school) => school.activeCoordinationId === coordination.id).length} école(s)
+                  {coordination.name} — {countLabel(activeSchools.filter((school) => school.activeCoordinationId === coordination.id).length, "école")}
                 </option>
               ))}
             </select>
@@ -477,7 +478,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           </label>
 
           <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-            <b>Résumé :</b> {numberFr(targetedSchoolCount(draft))} école(s), rôles {rolesSummary(draft.roles)}
+            <b>Résumé :</b> {numberFr(targetedSchoolCount(draft))} {plural(targetedSchoolCount(draft), "école")}, rôles {rolesSummary(draft.roles)}
             {draft.startDate && draft.endDate ? `, du ${formatAdDay(draft.startDate)} au ${formatAdDay(draft.endDate)} (heure de Kinshasa)` : ""}.
           </p>
 
@@ -526,7 +527,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
                         <div key={entry.day} className="grid grid-cols-[72px_1fr_auto] items-center gap-2 text-xs">
                           <span className="text-slate-500">{formatAdDay(entry.day).slice(0, 5)}</span>
                           <span className="h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full bg-blue-600" style={{ width: `${(entry.views / max) * 100}%` }} /></span>
-                          <span className="font-semibold text-ink">{numberFr(entry.views)} · {numberFr(entry.clicks)} clic(s)</span>
+                          <span className="font-semibold text-ink">{numberFr(entry.views)} · {numberFr(entry.clicks)} {plural(entry.clicks, "clic")}</span>
                         </div>
                       );
                     })}

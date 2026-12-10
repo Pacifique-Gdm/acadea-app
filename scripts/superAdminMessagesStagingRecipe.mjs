@@ -244,7 +244,7 @@ async function run() {
         await page.getByLabel("Catégorie de destinataires").selectOption("school_admin");
         const search = page.getByLabel("Rechercher un destinataire");
         await search.fill(`messages ${m.short} alpha`);
-        await expect(page.getByText("1 école(s) trouvée(s)")).toBeVisible();
+        await expect(page.getByText("1 école trouvée")).toBeVisible();
         await page.getByLabel(new RegExp(`Admin fictif ${m.short} A`)).check();
         await search.fill(`messages ${m.short} bravo`);
         await page.getByLabel(new RegExp(`Admin fictif ${m.short} B`)).check();
@@ -287,7 +287,7 @@ async function run() {
       if (mode === "apres") {
         await phone.page.getByLabel("Catégorie de destinataires").selectOption("school_admin");
         await phone.page.getByLabel("Rechercher un destinataire").fill(`messages ${m.short}`);
-        await expect(phone.page.getByText("3 école(s) trouvée(s)")).toBeVisible();
+        await expect(phone.page.getByText("3 écoles trouvées")).toBeVisible();
       }
       const overflow = await phone.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       await phone.page.screenshot({ path: `${output}/telephone-nouveau-message.png`, fullPage: true });

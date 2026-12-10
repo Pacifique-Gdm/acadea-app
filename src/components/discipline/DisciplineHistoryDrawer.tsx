@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useState } from "react";
 import type { DisciplineSanction } from "../../types";
 import { frenchLongDate } from "../../utils/frenchDate";
@@ -41,7 +42,7 @@ export function DisciplineHistoryDrawer({ sanctions }: DisciplineHistoryDrawerPr
             <div className="mt-3 grid gap-2 text-xs font-semibold text-slate-500 sm:grid-cols-2">
               <span className="rounded bg-slate-50 p-2">Début : {frenchLongDate(sanction.startDate)}</span>
               <span className="rounded bg-slate-50 p-2">Fin prévue : {frenchLongDate(sanction.expectedEndDate)}</span>
-              <span className="rounded bg-slate-50 p-2">Durée : {sanction.duration} jour(s)</span>
+              <span className="rounded bg-slate-50 p-2">Durée : {countLabel(sanction.duration, "jour")}</span>
               <span className="rounded bg-slate-50 p-2">Récidive : {sanction.recurrenceNumber}</span>
               <span className="rounded bg-slate-50 p-2">Auteur : {sanction.createdByName}</span>
               {sanction.completedByName && <span className="rounded bg-slate-50 p-2">Clôturée par : {sanction.completedByName}</span>}
