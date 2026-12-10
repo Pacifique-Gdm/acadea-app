@@ -2,7 +2,7 @@
 // ?ecran=entete | messages
 import { createRoot } from "react-dom/client";
 import { auth } from "../../src/firebase";
-import { HeaderPhoneName, HeaderRotation } from "../../src/components/layout/HeaderRotation";
+import { HeaderRotation } from "../../src/components/layout/HeaderRotation";
 import { PlatformMessages } from "../../src/modules/platform/PlatformMessages";
 import type { AppUser } from "../../src/types";
 import "../../src/styles.css";
@@ -26,11 +26,11 @@ function Fixture() {
     const school = { name: "Complexe Scolaire Les Étoiles de Lubumbashi", motto: "Travail, Discipline, Excellence", address: "12, avenue des Écoles, Lubumbashi", phone: "+243 900 000 000" };
     return <div className="bg-[#F5F7FB]"><header className="border-b border-slate-200 bg-white py-2"><div className="flex items-center gap-3 px-4">
       <div className="h-9 w-9 shrink-0 rounded bg-slate-100" />
-      <HeaderPhoneName name={school.name}><HeaderRotation items={[
+      <HeaderRotation items={[
         { primary: "Bonjour, Marie KABILA", secondary: "Administrateur · 2026-2027" },
         { primary: school.name, secondary: school.motto },
         { primary: school.address, secondary: school.phone },
-      ]} address={school.address} /></HeaderPhoneName>
+      ]} address={school.address} />
       <div className="flex shrink-0 gap-2"><span className="h-9 w-9 rounded bg-slate-100" /><span className="h-9 w-9 rounded bg-slate-100" /></div>
     </div></header></div>;
   }
