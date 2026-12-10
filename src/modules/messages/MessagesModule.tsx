@@ -12,8 +12,12 @@ import { schoolSectionLabels, schoolSectionOrder } from "../../utils/schoolConfi
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import type { AppData, AppNotification, AppUser, Message, ParentProfile, School, SchoolClass, SchoolSection, SchoolYear, Student } from "../../types";
 import {
+  pluralWord,
+  recipientCountLabel,
   resolveAdministrativeRecipientIds,
+  schoolCategoryQuestion,
   schoolMessageRecipientCategories,
+  SEND_TO_LABEL,
   schoolMessageRecipientsForCategory,
   type AdministrativeRecipientMode,
   type RecipientDirectoryKind,
@@ -469,20 +473,26 @@ export function MessagesModule({
         <FormPanel title="Envoyer un message">
           <div className="grid min-w-0 gap-2">
             <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
-              Destinataires
-              <select value={recipientCategory} onChange={(event) => { setRecipientCategory(event.target.value as SchoolMessageRecipientCategory); setSubject(""); setAdministrativeRecipientMode("all"); setAdministrativeSearch(""); setTeacherRecipientMode("all"); setTeacherSearch(""); changeAdminRecipientMode("all"); setSelectedAdministrativeIds([]); setSelectedTeacherIds([]); }} className="input">
+              {SEND_TO_LABEL}
+              <select aria-label={SEND_TO_LABEL} value={recipientCategory} onChange={(event) => { setRecipientCategory(event.target.value as SchoolMessageRecipientCategory); setSubject(""); setAdministrativeRecipientMode("all"); setAdministrativeSearch(""); setTeacherRecipientMode("all"); setTeacherSearch(""); changeAdminRecipientMode("all"); setSelectedAdministrativeIds([]); setSelectedTeacherIds([]); }} className="input">
                 {recipientCategories.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             {recipientCategory === "administrative" || recipientCategory === "coordination" || recipientCategory === "subCoordination" ? (
-              <AdministrativeRecipientSelector kind={activeAdministrativeKind} showRecipientsWithoutSearch={isSchoolAdmin} mode={administrativeRecipientMode} onModeChange={setAdministrativeRecipientMode} search={administrativeSearch} onSearchChange={setAdministrativeSearch} recipients={activeAdministrativeRecipients} selectedIds={selectedAdministrativeIds} onSelectedIdsChange={setSelectedAdministrativeIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} onRetry={retryAdministrativeRecipients} />
+              <>
+              <p className="text-sm font-semibold text-slate-700">{schoolCategoryQuestion(recipientCategory)}</p>
+              <AdministrativeRecipientSelector kind={activeAdministrativeKind} showLabel={false} showRecipientsWithoutSearch={isSchoolAdmin} mode={administrativeRecipientMode} onModeChange={setAdministrativeRecipientMode} search={administrativeSearch} onSearchChange={setAdministrativeSearch} recipients={activeAdministrativeRecipients} selectedIds={selectedAdministrativeIds} onSelectedIdsChange={setSelectedAdministrativeIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} onRetry={retryAdministrativeRecipients} />
+              </>
             ) : recipientCategory === "teachers" ? (
-              <AdministrativeRecipientSelector kind="teacher" mode={teacherRecipientMode} onModeChange={setTeacherRecipientMode} search={teacherSearch} onSearchChange={setTeacherSearch} recipients={teacherRecipients} selectedIds={selectedTeacherIds} onSelectedIdsChange={setSelectedTeacherIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} />
+              <>
+              <p className="text-sm font-semibold text-slate-700">{schoolCategoryQuestion("teachers")}</p>
+              <AdministrativeRecipientSelector kind="teacher" showLabel={false} mode={teacherRecipientMode} onModeChange={setTeacherRecipientMode} search={teacherSearch} onSearchChange={setTeacherSearch} recipients={teacherRecipients} selectedIds={selectedTeacherIds} onSelectedIdsChange={setSelectedTeacherIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} />
+              </>
             ) : isSchoolAdmin || isSecretary || isCashier || isDisciplineDirector || isStudyDirector ? (
               <>
                 <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
-                  Destinataires
-                  <select value={adminRecipientMode} onChange={(event) => changeAdminRecipientMode(event.target.value as "all" | "parents" | "sections" | "classes")} className="input">
+                  {schoolCategoryQuestion("parents")}
+                  <select aria-label={schoolCategoryQuestion("parents")} value={adminRecipientMode} onChange={(event) => changeAdminRecipientMode(event.target.value as "all" | "parents" | "sections" | "classes")} className="input">
                     <option value="all">Tous les parents</option>
                     <option value="parents">Sélection parent</option>
                     {!isCashier && !isDisciplineDirector && !isStudyDirector && <option value="sections">Sections</option>}
@@ -559,11 +569,11 @@ export function MessagesModule({
                 )}
                 {(isDisciplineDirector || isStudyDirector) && selectedDirectorParentIds.length > 0 ? (
                   <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                    <p>{selectedDirectorParentIds.length} parent(s) sélectionné(s)</p>
+                    <p>{selectedDirectorParentIds.length} {pluralWord(selectedDirectorParentIds.length, "parent sélectionné", "parents sélectionnés")}</p>
                   </div>
                 ) : selectedAdminParents.length > 0 && (
                   <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                    <p>{selectedAdminParents.length} parent(s) sélectionné(s)</p>
+                    <p>{selectedAdminParents.length} {pluralWord(selectedAdminParents.length, "parent sélectionné", "parents sélectionnés")}</p>
                     <div className="flex flex-wrap gap-2">
                       {selectedAdminParents.map((parent) => (
                         <span key={parent.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-blue-700">
@@ -582,7 +592,7 @@ export function MessagesModule({
                   </div>
                 )}
                 <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">
-                  {(isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length} parent{((isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length) > 1 ? "s" : ""} destinataire{((isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length) > 1 ? "s" : ""}
+                  {recipientCountLabel((isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length, "parent")}
                 </p>
               </>
             ) : (
@@ -622,7 +632,7 @@ export function MessagesModule({
             )}
             {isDisciplineDirector && selectedDisciplineParents.length > 0 && (
               <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                <p>{selectedDisciplineParents.length} parent(s) sélectionné(s)</p>
+                <p>{selectedDisciplineParents.length} {pluralWord(selectedDisciplineParents.length, "parent sélectionné", "parents sélectionnés")}</p>
                 <div className="flex flex-wrap gap-2">
                   {selectedDisciplineParents.map((parent) => (
                     <span key={parent.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-blue-700">

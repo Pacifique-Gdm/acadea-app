@@ -92,3 +92,22 @@ export function filterRecipientsByDirectoryKind(recipients: SchoolMessageRecipie
   if (kind === "subCoordination") return recipients.filter(({ role }) => role === "sub_coordination_admin");
   return recipients.filter(({ role }) => role !== "parent" && role !== "teacher");
 }
+
+/* 10/12/2026 (demande de Pacifique) : page Message, champs nommés « Envoyer à » puis une question qui suit le choix,
+ * et ligne du compte avec le bon singulier et le bon pluriel (0 et 1 au singulier). Seulement l'affichage. */
+export const SEND_TO_LABEL = "Envoyer à";
+export const pluralWord = (count: number, singular: string, plural = `${singular}s`) => (count > 1 ? plural : singular);
+export function recipientCountLabel(count: number, singular: string, plural = `${singular}s`) {
+  return `${count} ${pluralWord(count, singular, plural)} ${pluralWord(count, "destinataire")}`;
+}
+export function recipientDirectoryQuestion(kind: RecipientDirectoryKind) {
+  return `Quels ${recipientDirectoryLabel(kind)}s ?`;
+}
+const schoolCategoryQuestions: Record<SchoolMessageRecipientCategory, string> = {
+  parents: "Quels parents ?",
+  administrative: "Quels administratifs ?",
+  teachers: "Quels enseignants ?",
+  coordination: "Quels coordinateurs ?",
+  subCoordination: "Quels sous-coordinateurs ?",
+};
+export const schoolCategoryQuestion = (category: SchoolMessageRecipientCategory) => schoolCategoryQuestions[category];

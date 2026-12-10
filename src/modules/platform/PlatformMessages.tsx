@@ -9,6 +9,7 @@ import { activityTimestamp } from "../../utils/activityHistory";
 import type { AppNotification, AppUser, Message } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../../components/ui";
+import { pluralWord, recipientCountLabel, SEND_TO_LABEL } from "../messages/administrativeRecipientSelection";
 
 const roleLabels: Record<PlatformRecipientRole, string> = { coordination_admin: "Coordinations", sub_coordination_admin: "Sous-coordinations", school_admin: "Administrateurs d'école" };
 const searchPlaceholders: Record<PlatformRecipientRole, string> = {
@@ -16,6 +17,9 @@ const searchPlaceholders: Record<PlatformRecipientRole, string> = {
   sub_coordination_admin: "Rechercher un nom ou une coordination…",
   school_admin: "Rechercher une école (nom, sigle, ville)…",
 };
+/** 10/12/2026 : question du 2e champ et mots de la ligne du compte, selon le choix « Envoyer à ». */
+const recipientQuestions: Record<PlatformRecipientRole, string> = { coordination_admin: "Quelles coordinations ?", sub_coordination_admin: "Quelles sous-coordinations ?", school_admin: "Quelles écoles ?" };
+const recipientWords: Record<PlatformRecipientRole, [string, string]> = { coordination_admin: ["coordination", "coordinations"], sub_coordination_admin: ["sous-coordination", "sous-coordinations"], school_admin: ["école", "écoles"] };
 /** Délai avant d'envoyer la recherche pendant la frappe (une seule demande pour un mot tapé d'un trait). */
 export const RECIPIENT_SEARCH_DELAY_MS = 300;
 /** Le serveur refuse au-delà de 200 destinataires par envoi. */
@@ -142,22 +146,26 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
     finally { setSending(false); }
   }
 
-  const foundLabel = found.unit === "schools" ? `${found.total} école(s) trouvée(s)` : `${found.total} destinataire(s) trouvé(s)`;
+  // Une école (ou une coordination) compte une fois, même si elle a plusieurs comptes destinataires.
+  const chosenPlaces = new Set(selected.map((recipient) => role === "school_admin" ? recipient.schoolId ?? recipient.uid : role === "coordination_admin" ? recipient.coordinationId ?? recipient.uid : recipient.place || recipient.uid)).size;
+  const foundLabel = found.unit === "schools" ? `${found.total} ${pluralWord(found.total, "école trouvée", "écoles trouvées")}` : `${found.total} ${pluralWord(found.total, "destinataire trouvé", "destinataires trouvés")}`;
 
   return <section className="grid min-w-0 gap-4">
     {section === "compose" && <div className="grid min-w-0 gap-3 rounded border bg-white p-5 shadow-sm">
       <h2 className="text-lg font-bold">Nouveau message</h2>
-      <select className="input" aria-label="Catégorie de destinataires" value={role} onChange={(event) => { setRole(event.target.value as PlatformRecipientRole); setSearch(""); setSelected([]); }}>
-        {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">{SEND_TO_LABEL}
+        <select className="input" aria-label={SEND_TO_LABEL} value={role} onChange={(event) => { setRole(event.target.value as PlatformRecipientRole); setSearch(""); setSelected([]); }}>
+          {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
       <input className="input" type="search" aria-label="Rechercher un destinataire" placeholder={searchPlaceholders[role]} value={search} onChange={(event) => setSearch(event.target.value)} />
       {selected.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Destinataires choisis">
         {selected.map((recipient) => <button key={recipient.uid} type="button" className="max-w-full truncate rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700" title="Retirer" onClick={() => toggle(recipient)}>{recipient.name} ×</button>)}
       </div>}
       <fieldset className="grid max-h-72 min-w-0 gap-2 overflow-y-auto rounded border p-3">
-        <legend className="px-1 text-sm font-semibold">Destinataires</legend>
+        <legend className="px-1 text-sm font-semibold">{recipientQuestions[role]}</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>{found.loaded ? foundLabel : "Chargement…"}{selected.length > 0 ? ` · ${selected.length} choisi(s)` : ""}</span>
+          <span>{found.loaded ? foundLabel : "Chargement…"}</span>
         </div>
         {found.recipients.map((recipient) => <label key={recipient.uid} className="flex min-w-0 items-center gap-2 text-sm">
           <input type="checkbox" checked={selectedIds.includes(recipient.uid)} disabled={!selectedIds.includes(recipient.uid) && selected.length >= MAX_PLATFORM_RECIPIENTS} onChange={() => toggle(recipient)} />
@@ -168,6 +176,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         {found.error && <p role="alert" className="text-sm font-semibold text-red-700">{found.error}</p>}
         {found.hasMore && <button type="button" className="secondary-button justify-center" disabled={found.loading} onClick={found.loadMore}>{found.loading ? "Chargement…" : "Voir plus"}</button>}
       </fieldset>
+      <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenPlaces, recipientWords[role][0], recipientWords[role][1])}</p>
       {selected.length >= MAX_PLATFORM_RECIPIENTS && <p className="text-xs text-slate-500">200 destinataires au plus par envoi.</p>}
       <input className="input" placeholder="Objet" value={subject} onChange={(event) => setSubject(event.target.value)} />
       <textarea className="input min-h-32" placeholder="Message" value={body} onChange={(event) => setBody(event.target.value)} />
