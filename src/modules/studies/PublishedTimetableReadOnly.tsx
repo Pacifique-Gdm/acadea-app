@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { createPortal } from "react-dom";
-import { CalendarDays, Download } from "lucide-react";
+import { CalendarClock, Download } from "lucide-react";
 import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { subscribeToActivePublishedTimetable } from "./publishedTimetableService";
@@ -100,7 +100,7 @@ export function PublishedTimetableDrawerEntry({ user, school, year, trigger }: {
       onClick={() => setOpen(true)}
       className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-blue-50 text-blue-700"><CalendarDays className="h-5 w-5" /></span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-blue-50 text-blue-700"><CalendarClock className="h-5 w-5" /></span>
       <span className="min-w-0">
         <span className="block break-words font-bold text-ink">Horaire publié</span>
         <span className="mt-1 block break-words text-sm text-slate-500">Consulter l’horaire actif en lecture seule.</span>
