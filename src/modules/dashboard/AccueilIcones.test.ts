@@ -1,0 +1,57 @@
+// 10/12/2026 — icônes des 12 cartes de l'Accueil de l'école et 3 cartes par ligne sur téléphone (affichage seulement).
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { GraduationCap, ReceiptText } from "lucide-react";
+import { SphereGrid } from "../../components/ui/SphereGrid";
+import { formatCount } from "../../utils/numberFormat";
+import { formatCurrencyMoney } from "../../utils/currency";
+import { ReliefAmounts } from "./AccueilRelief";
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").split("\r\n").join("\n");
+const text = (html: string) => html.replace(/<[^>]*>/g, "");
+const styles = read("../../styles.css");
+const icons = styles.slice(styles.indexOf("/* Icônes des 12 cartes"));
+
+describe("Accueil de l'école : icônes des cartes", () => {
+  it("12 icônes, toutes différentes, devant les 6 cartes et les 6 montants", () => {
+    const source = read("./Dashboard.tsx");
+    const cards = source.slice(source.indexOf("const cards: SphereItem[] = ["), source.indexOf("];", source.indexOf("const cards: SphereItem[] = [")));
+    const amounts = source.slice(source.indexOf("<ReliefAmounts items={["), source.indexOf("]} />", source.indexOf("<ReliefAmounts items={[")));
+    const cardIcons = [...cards.matchAll(/icon: (\w+) \}/g)].map((match) => match[1]);
+    const amountIcons = [...amounts.matchAll(/currentCurrency\), (\w+)\]/g)].map((match) => match[1]);
+    expect(cardIcons).toHaveLength(6);
+    expect(amountIcons).toHaveLength(6);
+    expect(new Set([...cardIcons, ...amountIcons]).size).toBe(12);
+  });
+
+  it("le chiffre reste le même, l'icône est décorative ; sans icône, rien ne change", () => {
+    const html = renderToStaticMarkup(createElement(SphereGrid, { items: [{ label: "Nombre total d'élèves", value: 18642, tone: "bleu", icon: GraduationCap }] }));
+    expect(html).toContain('class="sphere-block sphere-block--icones"');
+    expect(html).toContain('<span class="sphere-icone" aria-hidden="true"><svg');
+    expect(html).toContain(`<span class="sphere-value">${formatCount(18642)}</span>`);
+    const plain = renderToStaticMarkup(createElement(SphereGrid, { items: [{ label: "Caissiers", value: 3, tone: "ciel" }] }));
+    expect(plain).toContain('<div class="sphere-block" data-testid="sphere-grid">');
+    expect(plain).not.toContain("sphere-icone");
+  });
+
+  it("grands montants écrits exactement pareil, en dollars et en francs, sans mot collé", () => {
+    for (const [value, currency, written] of [[98_400, "USD", "98 400,00 $"], [250_000_000, "CDF", "250 000 000,00 FC"]] as const) {
+      const amount = formatCurrencyMoney(value, currency);
+      const html = renderToStaticMarkup(createElement(ReliefAmounts, { items: [["Officiel", amount, ReceiptText]] }));
+      expect(html).toContain('class="relief-montants relief-montants--icones"');
+      expect(text(html)).toBe(`Officiel${amount}`);
+      expect(amount.replace(/\s/g, " ")).toBe(written.replace(/\s/g, " "));
+      // Le chiffre ne se coupe jamais ; seule la monnaie peut passer à la ligne.
+      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(" "))}</span> <wbr/><small>`);
+    }
+  });
+
+  it("téléphone : 3 cartes par ligne pour les deux groupes, chiffre jamais coupé", () => {
+    const phone = icons.slice(icons.indexOf("@media (max-width: 639px)"));
+    expect(phone).toContain(".sphere-block--icones .sphere-grid, .relief-montants--icones > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);");
+    expect(icons).toContain(".relief-chiffre { white-space: nowrap; }");
+    expect(icons).toContain("background: #f1f5f9;");
+  });
+});
