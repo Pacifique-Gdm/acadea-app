@@ -1169,6 +1169,13 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
 @media (min-width: 640px) {
   .sphere-block--icones .sphere-value, .sphere-block--icones .sphere-wait { margin-left: 46px; }
 }
+/* Accueil du Super admin (10/12/2026, demande de Pacifique) : 3 cartes par ligne sur téléphone aussi, même sans icône. */
+@media (max-width: 639px) {
+  .sphere-trois .sphere-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .sphere-trois .sphere-content { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 8px 6px; }
+  .sphere-trois .sphere-label { font-size: 11px; line-height: 14px; overflow-wrap: anywhere; }
+  .sphere-trois .sphere-value { margin-top: auto; font-size: 18px; line-height: 22px; }
+}
 /* Petit lot 3 (accord de Pacifique, 11/12/2026) : sur petit téléphone, le chiffre peut passer à la ligne entre deux groupes de milliers. */
 @media (max-width: 399px) { .relief-montants--icones .relief-chiffre { white-space: normal; } }
 @media (max-width: 639px) {

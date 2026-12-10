@@ -3,8 +3,17 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.69.0] — 2026-12-10 — Fonctionnalité
-- Lot A : le tableau de bord de la Coordination lit les résumés calculés par le serveur (derrière l'interrupteur de bascule, sans changement tant qu'il est éteint)
+## [1.68.6] — 2026-12-10 — Correction
+- Super admin : outils du Menu au style « Apparence » (icône à gauche, rien à droite), « uploads » remplacé par « envois de fichiers », « Coordinations » écrit en entier dans la barre du bas, 6 cartes de l'Accueil 3 par ligne sur téléphone et sans lignes d'explication
+
+## [1.68.5] — 2026-12-10 — Correction
+- Petit lot 5 : en-tête sur téléphone remis exactement comme en 1.68.0 (informations en alternance avec fondu doux)
+
+## [1.68.4] — 2026-12-10 — Correction
+- Petit lot 4 : le bandeau « Des opérations nécessitent votre intervention (N) » ne s'affiche que s'il y a au moins 1 opération et disparaît tout seul à 0
+
+## [1.68.3] — 2026-12-10 — Correction
+- Menu : ouvrir une famille fait défiler l'écran jusqu'à elle (vers le haut ou le bas), titre juste sous l'en-tête, défilement doux (immédiat si « réduire les animations ») ; aussi depuis la recherche ; fermer une famille ne fait plus bouger l'écran
 
 ## [1.68.2] — 2026-12-10 — Correction
 - Accueil de l'école : plus d'icône sur les 6 Indicateurs financiers (toujours 3 par ligne sur téléphone) ; sur ordinateur, le nombre des 6 cartes du haut commence sous le début du titre

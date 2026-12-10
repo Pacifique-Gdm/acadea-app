@@ -11,6 +11,7 @@ import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { offlineInterventionNeeded } from "./offlineIntervention";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -21,6 +22,10 @@ const statusLabel: Record<OfflineOperation["status"], string> = {
   SERVER_CONFIRMED: "Confirmée par le serveur", CONFLICT: "Conflit — intervention nécessaire",
   REJECTED: "Refusée — intervention nécessaire", RETRYABLE_ERROR: "En attente de reprise automatique",
 };
+
+const AUTH_NOTICE = "Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.";
+const INTERVENTION_NOTICE = "Des opérations nécessitent votre intervention.";
+const OPERATION_NOTICES = [AUTH_NOTICE, INTERVENTION_NOTICE];
 
 export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }: { scope: OfflineScope; autoSync: boolean; role: OfflineAccess["role"]; initialOpen?: boolean }) {
   const stableScope = useMemo(() => ({ userId: scope.userId, schoolId: scope.schoolId,
@@ -64,7 +69,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       const after = await inspectOfflineOperations(stableScope);
       if (result === "AUTH_REQUIRED") {
         setAuthRequired(true);
-        setNotice("Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.");
+        setNotice(AUTH_NOTICE);
         refresh();
         return;
       }
@@ -72,7 +77,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       const prior = before.operations;
       const current = after.operations;
       if (current.some((item) => item.status === "CONFLICT" || item.status === "REJECTED")) {
-        setNotice("Des opérations nécessitent votre intervention.");
+        setNotice(INTERVENTION_NOTICE);
       } else if (current.some((item) => item.status === "SERVER_CONFIRMED" && prior.find((old) => old.id === item.id)?.status !== "SERVER_CONFIRMED")) {
         setNotice("Opérations synchronisées et confirmées par le serveur.");
       } else if (current.some((item) => item.status === "RETRYABLE_ERROR")) {
@@ -113,13 +118,17 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     return () => window.clearTimeout(timer);
   }, [autoSync, online, authRequired, loading, operations, sync]);
   const hasRetryable = !loading && operations.some((item) => item.status === "RETRYABLE_ERROR");
-  const needsIntervention = (!loading && (operations.some((item) => item.status === "CONFLICT" || item.status === "REJECTED") || unreadableCount > 0 || authRequired)) || Boolean(error || action.error);
+  const outstanding = loading ? 0 : operations.filter((operation) => operation.status !== "SERVER_CONFIRMED").length + unreadableCount;
+  const needsIntervention = offlineInterventionNeeded({ loading, operations, unreadableCount, authRequired, readError: error, syncError: action.error });
   useEffect(() => {
     if (!notice || needsIntervention || !online) return;
     const timer = window.setTimeout(() => setNotice(""), 5000);
     return () => window.clearTimeout(timer);
   }, [notice, needsIntervention, online]);
-  const outstanding = loading ? 0 : operations.filter((operation) => operation.status !== "SERVER_CONFIRMED").length + unreadableCount;
+  // Petit lot 4 : plus aucune opération → les avis qui parlent d'opérations à traiter disparaissent aussitôt.
+  useEffect(() => {
+    if (!loading && outstanding === 0 && OPERATION_NOTICES.includes(notice)) setNotice("");
+  }, [loading, outstanding, notice]);
   const content = <div>
     {(notice || needsIntervention) && !open && <div role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-4 z-[80] rounded border border-amber-200 bg-white p-3 text-sm text-ink shadow-lg sm:left-auto sm:right-4 sm:max-w-sm">
       <span>{needsIntervention ? error || action.error || `Des opérations nécessitent votre intervention (${outstanding}).` : notice}</span>

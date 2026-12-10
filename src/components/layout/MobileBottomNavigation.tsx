@@ -30,6 +30,7 @@ export function MobileBottomNavigation<T extends string>({
   onSelect,
   maxWidthClass = "max-w-4xl",
   trailingItem,
+  fitLabels = false,
 }: {
   ariaLabel: string;
   items: readonly MobileBottomNavigationItem<T>[];
@@ -37,6 +38,8 @@ export function MobileBottomNavigation<T extends string>({
   onSelect: (id: T) => void;
   maxWidthClass?: string;
   trailingItem?: ReactNode;
+  /** Chaque case au moins aussi large que son nom (Super admin, 10/12/2026) : « Coordinations » écrit en entier à 320 et 360. */
+  fitLabels?: boolean;
 }) {
   // Le bouton « Installer Acadéa » est ajouté ici à tous les rôles qui n'en fournissent pas déjà un.
   const { showInstallButton, installPwa } = useInstallPwa();
@@ -91,7 +94,7 @@ export function MobileBottomNavigation<T extends string>({
       </div>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}
-        style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: fitLabels ? `repeat(${columnCount}, minmax(max-content, 1fr))` : `repeat(${columnCount}, minmax(0, 1fr))` }}
       >
         {items.map((item) => {
           const Icon = item.icon;
