@@ -2,7 +2,7 @@ import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { PublishedTimetableDrawerEntry } from "../studies/PublishedTimetableReadOnly";
 import { canReadPublishedTimetable } from "../studies/publishedTimetableService";
-import { Baby, Building2, CalendarDays, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Wallet } from "lucide-react";
+import { Baby, Building2, CalendarClock, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Wallet } from "lucide-react";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
@@ -1552,10 +1552,10 @@ export function MenuModule({
     };
     const adminMenuFamilies: MenuFamily[] = [
       { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'établissement, année et horaire.", icon: Building2, colorClass: "bg-ink", tools: [
-        ...sectionTool("school"),
-        { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
-        ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarDays, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
+        ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
         ...sectionTool("biometrics"),
+        { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
+        ...sectionTool("school"),
       ] },
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
         ...sectionTool("personnel"),
@@ -1563,10 +1563,10 @@ export function MenuModule({
         ...sectionTool("medicalRecords"),
       ] },
       { id: "argent", title: "Argent", subtitle: "Frais, répartition, rapports et prises en charge.", icon: Wallet, colorClass: "bg-mint", tools: [
+        ...sectionTool("socialSupport"),
+        ...sectionTool("financial"),
         ...sectionTool("fees"),
         { key: "feeAllocation", title: "Répartition des frais", description: FEE_ALLOCATION_MENU_DESCRIPTION, icon: ChartPie, cardProps: { "aria-label": "Répartition des frais" }, render: (trigger: MenuToolTrigger) => <FeeAllocationEntry user={user} schools={[school]} trigger={trigger} /> },
-        ...sectionTool("financial"),
-        ...sectionTool("socialSupport"),
       ] },
       { id: "pedagogie", title: "Pédagogie", subtitle: "Suivi des conseillers et ressources.", icon: GraduationCap, colorClass: "bg-violet-600", tools: [
         ...sectionTool("classVisits"),
@@ -1579,9 +1579,9 @@ export function MenuModule({
       ] },
       { id: "moi", title: "Mon espace", subtitle: "Ce qui vous concerne personnellement.", icon: CircleUserRound, colorClass: "bg-slate-500", tools: [
         ...(user.schoolId === school.id ? [{ key: "ownPayroll", title: "Salaire/Prime", description: "Mes paiements.", icon: Banknote, render: (trigger: MenuToolTrigger) => <OwnPayrollEntry user={user} school={school} trigger={trigger} /> }] : []),
-        ...(renderStaffChildren ? [{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement", icon: Baby, cardProps: { "data-staff-children-entry": "" }, render: () => renderStaffChildren() }] : []),
-        { key: "ownPassword", title: "Changer mon mot de passe", description: "Mot de passe actuel, puis le nouveau deux fois.", icon: KeyRound, keywords: "mot de passe password", cardProps: { "data-own-password-entry": "" }, render: (trigger: MenuToolTrigger) => <OwnPasswordEntry email={user.email} trigger={trigger} /> },
+        ...(renderStaffChildren ? [{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement.", icon: Baby, cardProps: { "data-staff-children-entry": "" }, render: () => renderStaffChildren() }] : []),
         { key: "appearance", title: "Apparence", description: "Clair, sombre ou automatique.", icon: SunMoon, keywords: "mode sombre clair theme", cardProps: { "data-appearance-entry": "" }, render: (trigger: MenuToolTrigger) => <AppearanceSettings trigger={trigger} /> },
+        { key: "ownPassword", title: "Changer mon mot de passe", description: "Mot de passe actuel, puis le nouveau deux fois.", icon: KeyRound, keywords: "mot de passe password", cardProps: { "data-own-password-entry": "" }, render: (trigger: MenuToolTrigger) => <OwnPasswordEntry email={user.email} trigger={trigger} /> },
       ] },
     ];
     return (

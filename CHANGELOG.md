@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.66.1] — 2026-12-10 — Correction
+- Menu de l'Administrateur : nouvel ordre dans École et organisation, Argent et Mon espace ; point final à « Enfants à votre charge dans cet établissement. » ; icône d'« Horaire publié » différente de celle d'« Année scolaire »
+
 ## [1.66.0] — 2026-12-09 — Fonctionnalité
 - Menu de l'Administrateur rangé en 6 familles qu'on ouvre et ferme, avec la recherche « Rechercher un outil… » ; « Changer mon mot de passe » dans « Mon espace » ; initiales de la personne connectée dans le rond de l'en-tête
 
