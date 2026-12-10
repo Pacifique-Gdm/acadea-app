@@ -19,7 +19,7 @@ export function BottomNavigation({
   onTab: (tab: Tab) => void;
 }) {
   const tabs = [
-    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard", label: "Accueil", icon: LayoutDashboard },
     { id: "students", label: "Élèves", icon: GraduationCap },
     { id: "control", label: "Contrôle", icon: Banknote },
     { id: "messages", label: "Message", icon: MessageSquare },

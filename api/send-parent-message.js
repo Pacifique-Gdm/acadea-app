@@ -36,7 +36,7 @@ function normalizeText(value) {
 export async function resolveParentMessageRecipients(db, caller, recipientIds) {
   const uniqueIds = [...new Set(recipientIds.map((value) => normalizeText(value)).filter(Boolean))];
   if (!uniqueIds.length || uniqueIds.length > 50) {
-    throw Object.assign(new Error("Selection de destinataires invalide."), { statusCode: 400, code: "invalid-recipient" });
+    throw Object.assign(new Error("Sélection de destinataires invalide."), { statusCode: 400, code: "invalid-recipient" });
   }
   const allowedRoles = allowedRecipientRoles("parent");
   const snapshots = await db.getAll(...uniqueIds.map((id) => db.doc(`users/${id}`)));
@@ -47,7 +47,7 @@ export async function resolveParentMessageRecipients(db, caller, recipientIds) {
   for (const recipient of recipients) {
     const role = normalizedMessagingRole(recipient.role);
     if (recipient.schoolId !== caller.schoolId || recipient.active === false || recipient.status === "inactive" || !allowedRoles.has(role)) {
-      throw Object.assign(new Error("Destinataire non autorise."), { statusCode: 403, code: "invalid-recipient" });
+      throw Object.assign(new Error("Destinataire non autorisé."), { statusCode: 403, code: "invalid-recipient" });
     }
   }
   return recipients.map((recipient) => ({ ...recipient, role: normalizedMessagingRole(recipient.role) }));
@@ -99,7 +99,7 @@ async function requireParentContext({ auth, db, token }) {
   const caller = await verifyActorIdToken(auth, token);
   await requireActiveApiUser(db, caller);
   if (caller.role !== "parent" || !caller.schoolId || !caller.parentId) {
-    throw Object.assign(new Error("Action reservee a un parent autorise."), { statusCode: 403, code: "not-authorized" });
+    throw Object.assign(new Error("Action réservée à un parent autorisé."), { statusCode: 403, code: "not-authorized" });
   }
 
   const userSnapshot = await db.doc(`users/${caller.uid}`).get();
@@ -108,7 +108,7 @@ async function requireParentContext({ auth, db, token }) {
   }
   const user = userSnapshot.data();
   if (user.role !== "parent" || user.schoolId !== caller.schoolId || user.parentId !== caller.parentId || user.status === "inactive" || user.active === false) {
-    throw Object.assign(new Error("Profil parent non autorise."), { statusCode: 403, code: "not-authorized" });
+    throw Object.assign(new Error("Profil parent non autorisé."), { statusCode: 403, code: "not-authorized" });
   }
 
   const parentSnapshot = await db.doc(`parents/${caller.parentId}`).get();
@@ -176,15 +176,15 @@ function publicError(error) {
   if (error?.statusCode === 400 && !error?.code) return { statusCode: 400, body: { error: "invalid-argument", message: "Corps JSON invalide." } };
   if (error?.code === "unauthenticated") return { statusCode: 401, body: { error: "unauthenticated", message: error.message } };
   if (error?.code === "quota-exceeded") return { statusCode: 429, body: { error: "quota-exceeded", message: "Vous avez atteint la limite de 3 messages pour 12 heures." } };
-  if (error?.code === "not-authorized") return { statusCode: error.statusCode ?? 403, body: { error: "not-authorized", message: "Action non autorisee." } };
+  if (error?.code === "not-authorized") return { statusCode: error.statusCode ?? 403, body: { error: "not-authorized", message: "Action non autorisée." } };
   if (error?.code === "invalid-recipient") return { statusCode: 400, body: { error: "invalid-recipient", message: "Destinataire invalide." } };
   if (error?.code === "invalid-argument" || error?.code === "failed-precondition") return { statusCode: error.statusCode, body: { error: error.code, message: error.message } };
-  return { statusCode: error?.statusCode ?? 500, body: { error: "server-error", message: "Message non envoye. Veuillez reessayer." } };
+  return { statusCode: error?.statusCode ?? 500, body: { error: "server-error", message: "Message non envoyé. Veuillez réessayer." } };
 }
 
 export default async function handler(req, res) {
   if (req.method !== "POST" && req.method !== "GET") {
-    sendJson(res, 405, { error: "method-not-allowed", message: "Methode non autorisee." });
+    sendJson(res, 405, { error: "method-not-allowed", message: "Méthode non autorisée." });
     return;
   }
 
@@ -202,7 +202,7 @@ export default async function handler(req, res) {
     const query = req.query ?? {};
     const schoolYearId = normalizeText(req.method === "POST" ? body.schoolYearId : query.schoolYearId);
     if (!schoolYearId) {
-      sendJson(res, 400, { error: "missing-school-year", message: "Annee scolaire requise." });
+      sendJson(res, 400, { error: "missing-school-year", message: "Année scolaire requise." });
       return;
     }
 

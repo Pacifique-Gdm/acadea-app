@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+import { usePhoneBack } from "../ui/phoneBack";
 
 /** P4, lot 1 : texte de l'avertissement (les brouillons ne sont jamais supprimés par la déconnexion). */
 export function logoutDraftsMessage(count: number) {
@@ -10,6 +11,7 @@ export function logoutDraftsMessage(count: number) {
 
 export function LogoutDraftsDialog({ count, onStay, onLogout }: { count: number; onStay: () => void; onLogout: () => void }) {
   const stayRef = useRef<HTMLButtonElement>(null);
+  usePhoneBack(true, onStay);
   useEffect(() => {
     stayRef.current?.focus();
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onStay(); };

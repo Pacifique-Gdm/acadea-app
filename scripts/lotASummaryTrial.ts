@@ -6,9 +6,13 @@
 //                                                               (résumé tenu par les fonctions ↔ calcul actuel du Dashboard),
 //                                                               vérifie qu'aucune fiche existante n'a été modifiée et les droits de lecture
 //   npx tsx scripts/lotASummaryTrial.ts charge [--ecoles=200]    même chose en charge : 200 écoles écrites d'un coup ; délai et justesse
+//   npx tsx scripts/lotASummaryTrial.ts en-direct                remplissage (bloc 2) de 3 écoles PENDANT que 30 paiements arrivent : ni perdu ni compté 2 fois
+//   npx tsx scripts/lotASummaryTrial.ts anciennes                fiches anciennes ou mal écrites : aucune fonction ne plante, école « à vérifier »,
+//                                                               puis juste au centime une fois les fiches retirées
 //   npx tsx scripts/lotASummaryTrial.ts effacer                  TOUJOURS, même après un échec (résumés compris)
 // Variables : ACADEA_SOCIAL_STAGING=YES GOOGLE_CLOUD_PROJECT=acadea-staging ACADEA_STAGING_ACCESS_TOKEN=$(gcloud auth print-access-token)
 import { randomUUID } from "node:crypto";
+import { Timestamp } from "@google-cloud/firestore";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 // @ts-expect-error -- modules .mjs des recettes existantes (sans déclaration de types)
 import { guard, services, projectId } from "./socialFinanceStagingFixture.mjs";
@@ -20,7 +24,7 @@ import { summaryCore } from "./lotASummaryCore";
 import type { School, SchoolYear } from "../src/types";
 
 const [phase, ...flags] = process.argv.slice(2);
-if (!["preparer", "comparer", "charge", "effacer"].includes(phase ?? "")) throw new Error("Usage : preparer [--ecoles=20] | comparer | charge [--ecoles=200] | effacer");
+if (!["preparer", "comparer", "charge", "en-direct", "anciennes", "effacer"].includes(phase ?? "")) throw new Error("Usage : preparer [--ecoles=20] | comparer | charge [--ecoles=200] | en-direct | anciennes | effacer");
 const count = Number(flags.find((flag) => flag.startsWith("--ecoles="))?.split("=")[1] ?? (phase === "charge" ? 200 : 20));
 guard();
 if (projectId !== "acadea-staging" || process.env.GOOGLE_CLOUD_PROJECT !== "acadea-staging") throw new Error("Refusé : projet autre que acadea-staging.");
@@ -199,6 +203,66 @@ try {
       ok("Remplissage d'une école déjà juste : toujours juste au centime", (await core.compare(school, year, await core.source(school, year))).status === "juste");
       await checkReadRights(m);
     }
+  } else if (phase === "en-direct" || phase === "anciennes") {
+    const m = readManifest();
+    if (m.retired) throw new Error("Essai déjà effacé.");
+    const core = summaryCore(s.db, { prefix: m.tag });
+    const all = await core.schools();
+    const compareAll = async (ids: string[]) => {
+      const rows: { ecole: string; resultat: string; details: unknown[] }[] = [];
+      for (const { school, year } of all.filter(({ school }: { school: School }) => ids.includes(school.id))) {
+        const result = await core.compare(school, year, await core.source(school, year));
+        rows.push({ ecole: school.id, resultat: result.status, details: result.details });
+      }
+      return rows;
+    };
+    if (phase === "en-direct") {
+      const ids = m.schools.slice(0, 3);
+      // Départ de zéro (comme le vrai remplissage) : les résumés de ces 3 écoles fictives sont retirés.
+      for (const collection of Object.values(SUMMARY_PATHS)) for (const school of ids) {
+        for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (school.startsWith(`${m.tag}-`)) await doc.ref.delete();
+      }
+      const run = Date.now().toString(36); // noms neufs à chaque passage
+      const payments = Array.from({ length: 30 }, (_, n) => {
+        const school = ids[n % 3]!;
+        return { path: `payments/${school}-e${n % 14}-live${run}-${n}`, data: { id: `${school}-e${n % 14}-live${run}-${n}`, fixtureId: m.tag, schoolId: school, studentId: `${school}-e${n % 14}`, feeTypeId: `${school}-f${n % 5}`,
+          schoolYearId: `${school}-y`, currency: n % 4 ? "USD" : "CDF", amount: Math.round((n * 7.31 + 0.07) * 100) / 100, paidAt: "2026-11-05T10:00:00.000Z", cashierName: "Caissier fictif", receiptNumber: `LIVE-${run}-${n}` } };
+      });
+      const writing = (async () => { for (const row of payments) { await s.db.doc(row.path).create(row.data); await new Promise((resolve) => setTimeout(resolve, 300)); } })();
+      const rebuilding = Promise.all(all.filter(({ school }: { school: School }) => ids.includes(school.id))
+        .map(async ({ school, year }: { school: School; year: SchoolYear }) => core.rebuildSchool(school, year, await core.source(school, year))));
+      await Promise.all([writing, rebuilding]);
+      report.delaiResumesSecondes = await settle(ids);
+      const rows = await compareAll(ids);
+      report.resultats = rows;
+      ok("Remplissage pendant 30 paiements : 3 écoles justes au centime (aucun paiement perdu ni compté 2 fois)", rows.length === 3 && rows.every((row) => row.resultat === "juste"), JSON.stringify(rows));
+    } else {
+      const school = m.schools[3]!, year = `${school}-y`;
+      const base = { fixtureId: m.tag, schoolId: school, schoolYearId: year, feeTypeId: `${school}-f0`, cashierName: "Caissier fictif" };
+      const bad = [
+        { path: `payments/${school}-e0-old1`, data: { ...base, studentId: `${school}-e0`, amount: "12.50", currency: "USD", paidAt: "2026-10-01T10:00:00.000Z" } },
+        { path: `payments/${school}-e1-old2`, data: { ...base, studentId: `${school}-e1`, currency: "USD", paidAt: "2026-10-01T10:00:00.000Z" } },
+        { path: `payments/${school}-e2-old3`, data: { ...base, studentId: `${school}-e2`, amount: 5, currency: "USD", paidAt: Timestamp.fromDate(new Date("2026-10-01T10:00:00Z")) } },
+        { path: `payments/${school}-e3-old4`, data: { ...base, studentId: `${school}-e3`, amount: 0, currency: "USD", paidAt: "2026-10-01T10:00:00.000Z" } },
+        { path: `payments/${school}-e4-old5`, data: { ...base, studentId: `${school}-e4`, amount: 3, paidAt: "2026-10-01T10:00:00.000Z" } },
+        { path: `expenses/${school}-old6`, data: { ...base, amount: "abc", currency: "USD", spentAt: "2026-10-02T08:00:00.000Z", category: "Fournitures" } },
+        { path: `expenses/${school}-old7`, data: { ...base, amount: 4, spentAt: "2026-10-02T08:00:00.000Z", category: "Fournitures" } },
+      ];
+      for (const row of bad) await s.db.doc(row.path).create(row.data);
+      await settle([school]);
+      const summary = (await s.db.doc(`${SUMMARY_PATHS.school}/${school}__${year}`).get()).data() ?? {};
+      const counters = (summary.c ?? {}) as Record<string, number>;
+      report.anciennes = { lignesEnErreur: counters[JSON.stringify(["err"])] ?? 0, depensesSansMonnaie: counters[JSON.stringify(["exq"])] ?? 0, marquePermanente: Boolean(summary.aVerifier) };
+      ok("Fiches mal écrites mises de côté : 4 lignes « à vérifier » (montant en texte, montant manquant, date Firestore, dépense illisible)", counters[JSON.stringify(["err"])] === 4, JSON.stringify(report.anciennes));
+      ok("Ancienne dépense sans monnaie repérée", counters[JSON.stringify(["exq"])] === 1);
+      ok("Aucune erreur permanente (aucune marque posée par une fonction en échec)", !summary.aVerifier);
+      ok("L'école garde le calcul actuel tant que des fiches sont à vérifier (aucun chiffre deviné)", (await compareAll([school]))[0]?.resultat === "calcul-actuel");
+      for (const row of bad) await s.db.doc(row.path).delete();
+      await settle([school]);
+      const rows = await compareAll([school]);
+      report.resultats = rows;
+      ok("Fiches retirées : l'école redevient juste au centime", rows[0]?.resultat === "juste", JSON.stringify(rows));
+    }
   } else {
     if (!existsSync(manifestPath)) { console.log("Aucun manifeste : rien à effacer."); }
     else {
@@ -210,7 +274,7 @@ try {
       let removed = 0;
       for (const collection of Object.values(SUMMARY_PATHS)) {
         for (const school of schools) {
-          for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (doc.id.startsWith(`${m.tag}-`)) { await doc.ref.delete(); removed += 1; }
+          for (const doc of (await s.db.collection(collection).where("schoolId", "==", school).get()).docs) if (school.startsWith(`${m.tag}-`)) { await doc.ref.delete(); removed += 1; }
         }
       }
       const leftovers = await fixtureLeftovers(s.db, m.tag, schools);

@@ -1,5 +1,6 @@
 import type { CardStatus, FingerprintStatus, Student, StudentBiometric } from "../types";
 import { defaultStudentBiometric } from "./studentUtils";
+import { formatDateAtHour } from "./roleLabels";
 
 export const fingerprintStatusLabels: Record<FingerprintStatus, string> = {
   not_enrolled: "Non enregistrée",
@@ -41,5 +42,5 @@ export function maskCardUid(uid: string | null) {
 export function formatBiometricDate(value: string | null) {
   if (!value) return "Jamais";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Non renseignée" : date.toLocaleString("fr-CD");
+  return Number.isNaN(date.getTime()) ? "Non renseignée" : formatDateAtHour(date);
 }

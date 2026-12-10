@@ -1,6 +1,8 @@
+import { countLabel } from "../../utils/plural";
 import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
 import { validateOtherSanctionDescriptions } from "../../utils/disciplineValidation";
+import { frenchLongDate } from "../../utils/frenchDate";
 import { ErrorNotice } from "../ui/ErrorNotice";
 
 type NewSanctionInput = {
@@ -215,7 +217,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
         )}
         {selectedStudents.length > 0 && (
           <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-            <p className="font-semibold text-ink">{selectedStudents.length} élève(s) sélectionné(s)</p>
+            <p className="font-semibold text-ink">{countLabel(selectedStudents.length, "élève sélectionné", "élèves sélectionnés")}</p>
             <div className="grid gap-2">
               {selectedStudents.map((student) => (
                 <div key={student.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-white px-3 py-2">
@@ -255,7 +257,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
         </div>
         <div className="rounded border border-slate-200 bg-slate-50 p-3 text-sm">
           <p className="font-semibold text-ink">Date prévue de fin</p>
-          <p className="mt-1 text-slate-600">{expectedEndDate || "Durée invalide"}</p>
+          <p className="mt-1 text-slate-600">{frenchLongDate(expectedEndDate) || "Durée invalide"}</p>
         </div>
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">

@@ -6,6 +6,7 @@ import { payrollWritesSuspended } from "./payrollRollbackMode.js";
 import { FieldValue } from "firebase-admin/firestore";
 import { protectCashMutation, readCashBalance } from "./cashBalance.js";
 import { prepareFeeAllocationExpense } from "./feeAllocationExpenses.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 // Lots 10 et 11 : un conseiller voit seulement SA paie (list-own-payroll), comme les autres personnels.
 const STAFF_ROLES = new Set(["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
@@ -218,7 +219,7 @@ export async function updatePersonnelPayment({ db, caller, body, now = new Date(
     const current = currentSnapshot.data();
     if (!currentSnapshot.exists) invalid("Paiement du personnel introuvable.", "not-found", 404);
     if (current.schoolId !== caller.schoolId) invalid("Paiement hors établissement.", "permission-denied", 403);
-    if (body.confirmation !== CONFIRMATION[current.kind]) invalid(`Saisissez exactement ${CONFIRMATION[current.kind] ?? "la confirmation demandée"}.`);
+    if (!confirmationMatches(body.confirmation, CONFIRMATION[current.kind])) invalid(`Saisissez exactement ${CONFIRMATION[current.kind] ?? "la confirmation demandée"}.`);
     if (!field(body.expectedUpdatedAt, 80) || body.expectedUpdatedAt !== (current.updatedAt ?? current.createdAt)) invalid("Ce paiement a changé depuis son ouverture. Actualisez l'historique.", "conflict", 409);
     if (!schoolSnapshot.exists || ["inactive", "deleting", "suspended"].includes(schoolSnapshot.data()?.status)) invalid("Établissement inactif.", "failed-precondition", 409);
     const actor = actorSnapshot.data();
@@ -259,7 +260,7 @@ export async function updatePersonnelPayment({ db, caller, body, now = new Date(
     const payment = { ...current, id: paymentId, amount: nextCents / 100, deduction: deductionCents / 100, deductionReason, cnss: cnssCents / 100, tax: taxCents / 100, description, paidAt,
       ...(current.kind === "advance" ? {} : { periodMonth, periodYear }), netPaid: netCents / 100, updatedAt: now, updatedBy: caller.uid, correctionReason: reason };
     const yearCurrency = yearSnapshot.data()?.currency === "CDF" || yearSnapshot.data()?.currency === "USD" ? yearSnapshot.data().currency : schoolSnapshot.data()?.currency === "CDF" ? "CDF" : "USD";
-    if (current.currency !== "CDF" && current.currency !== "USD") invalid("Devise historique inconnue : correction bloquée jusqu'à réconciliation.", "currency-reconciliation-required", 409);
+    if (current.currency !== "CDF" && current.currency !== "USD") invalid("Monnaie inconnue : correction impossible. Contactez l'équipe Acadéa.", "currency-reconciliation-required", 409);
     const currency = current.currency;
     // A legacy linked expense inherits only its immutable payroll record's currency,
     // never the mutable currency currently configured on the school year.

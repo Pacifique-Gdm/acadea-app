@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AdminDrawer } from "../../components/ui";
 import type { FeeAllocationRubric } from "../../types/feeAllocation";
@@ -7,9 +8,10 @@ import { sameAllocationRubrics } from "../../../api/_lib/feeAllocationMath.js";
 import { applySocialLinesToAll, sameSocialLines, socialPartLines, socialPartPreview, socialPartRubrics, socialPartTotalText, type SocialPartLine as Line } from "./feeAllocationSocialPartPreview";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { toMoneyMinor } from "../../utils/money";
-import { allocationClassLabel } from "../../utils/feeAllocationView";
+import { allocationClassLabel, joinLabel } from "../../utils/feeAllocationView";
 import { AllocationActionButton as Action } from "./AllocationActionButton";
 import { userFacingError } from "../../utils/userFacingError";
+import { typedTextSaved } from "../../components/ui/typedFields";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
@@ -18,7 +20,7 @@ export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
 const message = (cause: unknown) => userFacingError(cause, "Partie 2 indisponible.");
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 const decimal = /^[0-9]+(?:[.,][0-9]{1,2})?$/;
-const feeLabel = (item: Pick<SocialPartItem, "feeName" | "className" | "classOptionKey">) => `${item.feeName} · ${allocationClassLabel(item.classOptionKey || item.className || "")}`;
+const feeLabel = (item: Pick<SocialPartItem, "feeName" | "className" | "classOptionKey">) => joinLabel(" · ", item.feeName, allocationClassLabel(item.classOptionKey || item.className));
 const toInput = (rubrics: FeeAllocationRubric[]) => rubrics.map(({ id, mode, basisPoints, fixedMinor }) => ({ id, mode, ...(mode === "fixed" ? { fixedMinor } : { basisPoints }) }));
 
 /** Champ de la phrase de confirmation : tapée à la main (pas de coller, pas de glisser, pas de remplissage automatique). */
@@ -140,8 +142,8 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
     try {
       const published = await publishSocialParts(request.current);
       const subCount = Object.keys(request.current.socialSubRubrics ?? {}).length;
-      request.current = null; setUncertain(false); setConfirmation(""); setMissing([]);
-      setNotice(`Partie 2 publiée pour ${published.length} frais${subCount ? `, sous-rubriques des cas sociaux de ${subCount} rubrique(s)` : ""}. Elle s'applique aux prochains paiements des cas sociaux ; les paiements déjà répartis ne changent pas.`);
+      request.current = null; setUncertain(false); setConfirmation(""); setMissing([]); typedTextSaved();
+      setNotice(`Partie 2 publiée pour ${published.length} frais${subCount ? `, sous-rubriques des cas sociaux de ${countLabel(subCount, "rubrique")}` : ""}. Elle s'applique aux prochains paiements des cas sociaux ; les paiements déjà répartis ne changent pas.`);
       setReload((n) => n + 1); onPublished();
     } catch (cause) {
       const pending = !(cause instanceof AllocationApiError && cause.confirmedRejection);

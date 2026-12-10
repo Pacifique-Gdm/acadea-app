@@ -10,6 +10,7 @@ export function PasswordField({
   placeholder,
   disabled = false,
   minLength,
+  autoComplete,
 }: {
   label: string;
   value: string;
@@ -19,6 +20,7 @@ export function PasswordField({
   placeholder?: string;
   disabled?: boolean;
   minLength?: number;
+  autoComplete?: string;
 }) {
   const [internalVisible, setInternalVisible] = useState(false);
   const isVisible = visible ?? internalVisible;
@@ -34,6 +36,7 @@ export function PasswordField({
           type={isVisible ? "text" : "password"}
           disabled={disabled}
           minLength={minLength}
+          autoComplete={autoComplete}
           className="input pr-10 disabled:bg-slate-100"
           placeholder={placeholder}
         />

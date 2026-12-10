@@ -22,11 +22,11 @@ const cells = (html: string) => [...html.matchAll(/<td class="[^"]*"><span class
 
 describe("F2 — affichage des soldes des sous-rubriques", () => {
   it("libellé court : « 30 % » reste, un montant fixe devient « $2/élève » (« 2 000 FC/élève » en francs)", () => {
-    expect(perStudentLabel(200, "USD")).toBe("$2/⁠élève");
-    expect(perStudentLabel(250, "USD")).toBe("$2,50/⁠élève");
+    expect(perStudentLabel(200, "USD")).toBe("2 $/⁠élève");
+    expect(perStudentLabel(250, "USD")).toBe("2,50 $/⁠élève");
     expect(perStudentLabel(200000, "CDF")).toMatch(/^2.000\u00a0FC\/⁠élève$/);
     const lines = allocationSubLines({ openingMinor: 0, subView: subView(1) }, "USD")!;
-    expect(lines.map((l) => l.name)).toEqual(["Craies (30 %)", "Entretien ($2/⁠élève)", "Non affecté (Fonctionnement)"]);
+    expect(lines.map((l) => l.name)).toEqual(["Craies (30 %)", "Entretien (2 $/⁠élève)", "Non affecté (Fonctionnement)"]);
     // Ni espace ordinaire ni passage à la ligne possible à l'intérieur de « $2/élève » (U+2060 après « / »).
     expect(perStudentLabel(500000, "CDF")).not.toMatch(/ |\/(?!⁠)/);
     expect(lines.map((l) => l.name).join(" ")).not.toContain("fixe");

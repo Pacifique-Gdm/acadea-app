@@ -94,7 +94,7 @@ test("Coordination finances et gestion Super Admin — validation finale Staging
           const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
           await writeFile(testInfo.outputPath(`${role}-arrears.pdf`), Buffer.from(bytes));
           expect(bytes.length).toBeGreaterThan(1000); await page.locator("[data-pdf-close]").click();
-          await page.reload(); await expect(page.getByRole("button", { name: "Dashboard", exact: true }).last()).toBeVisible({ timeout: 60000 });
+          await page.reload(); await expect(page.getByRole("button", { name: "Accueil", exact: true }).last()).toBeVisible({ timeout: 60000 });
         }
         expect(pageFailures).toEqual([]);
         await context.close(); console.log(JSON.stringify({ scenario: role, result: "PASS" }));
@@ -236,7 +236,7 @@ test("Coordination finances et gestion Super Admin — validation finale Staging
       await page.goto("https://acadea-staging.vercel.app/login"); await page.getByPlaceholder("email@ecole.com").fill(account.email);
       await page.getByPlaceholder("Votre mot de passe").evaluate((input, value) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); }, account.password);
       await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "CETTE ÉCOLE A ÉTÉ SUSPENDUE, VEUILLEZ CONTACTER L'ÉQUIPE ACADÉA. MERCI", exact: true })).toBeVisible({ timeout: 60000 });
+      await expect(page.getByRole("heading", { name: "Cette école a été suspendue. Veuillez contacter l'équipe Acadéa. Merci.", exact: true })).toBeVisible({ timeout: 60000 });
       await page.getByRole("button", { name: "Déconnexion", exact: true }).click();
       await expect(page.getByRole("button", { name: "Se connecter", exact: true })).toBeVisible(); await context.close();
     });

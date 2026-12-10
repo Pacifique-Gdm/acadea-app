@@ -60,7 +60,7 @@ describe("gouvernance Coordination — régression clôture/réactivation", () =
     };
   });
 
-  it.each(["cloturer les annees scolaires", "CLOTURER LES ANNÉES SCOLAIRES", " CLOTURER LES ANNEES SCOLAIRES", "CLOTURER LES ANNEES SCOLAIRES ", ""])("refuse la clôture sans phrase exacte : %s", async (confirmation) => {
+  it.each(["cloturer les annees scolaires", " CLOTURER LES ANNEES SCOLAIRES", "CLOTURER LES ANNEES SCOLAIRES ", ""])("refuse la clôture sans phrase exacte : %s", async (confirmation) => {
     expect((await call("close", { confirmation })).statusCode).toBe(400);
     expect(state.commits).toBe(0);
   });
@@ -76,7 +76,7 @@ describe("gouvernance Coordination — régression clôture/réactivation", () =
     expect(state.records.get("users/teacher-a")?.storageAssignmentKeys).toEqual(["school-a/old-archive/teacher-profile/assignment-old"]);
     expect(state.records.get("schoolYears/year-a")?.status).toBe("archived");
   });
-  it.each(["reactiver les annees scolaires", "RÉACTIVER LES ANNÉES SCOLAIRES", " REACTIVER LES ANNEES SCOLAIRES", "REACTIVER LES ANNEES SCOLAIRES "])("refuse la réactivation non exacte : %s", async (confirmation) => {
+  it.each(["reactiver les annees scolaires", " REACTIVER LES ANNEES SCOLAIRES", "REACTIVER LES ANNEES SCOLAIRES "])("refuse la réactivation non exacte : %s", async (confirmation) => {
     await call("close");
     expect((await call("reactivate", { confirmation, operationId: governance()?.operationId })).statusCode).toBe(400);
     expect(state.records.get("schoolYears/year-a")?.status).toBe("archived");

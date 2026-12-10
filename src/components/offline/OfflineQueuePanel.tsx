@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onAuthStateChanged } from "firebase/auth";
@@ -9,6 +10,7 @@ import { OfflineDraftForms } from "./OfflineDraftForms";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -130,14 +132,14 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <ErrorNotice error={error} />
       <ErrorNotice error={action.error} />
       {authRequired && <p role="status" className="mt-2 text-sm text-amber-800">Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.</p>}
-      {unreadableCount > 0 && <p role="alert" className="mt-2 text-sm text-red-700">{unreadableCount} opération(s) ancienne(s) ou illisible(s) sont conservées localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</p>}
+      {unreadableCount > 0 && <p role="alert" className="mt-2 text-sm text-red-700">{countLabel(unreadableCount, "opération ancienne ou illisible est conservée", "opérations anciennes ou illisibles sont conservées")} localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</p>}
       {loading && <p role="status">Lecture des opérations locales…</p>}
       {!loading && !error && !operations.length && unreadableCount === 0 && <p className="mt-3 text-sm">Aucune opération locale pour ce compte et cette année.</p>}
       <ul className="mt-3 grid gap-2">
         {(loading ? [] : operations).map((operation) => <li key={operation.id} className="rounded border border-slate-200 p-2 text-sm">
           <div className="font-semibold">{kindLabel[operation.kind]}</div>
           <div>{statusLabel[operation.status]}</div>
-          <div className="text-xs text-slate-500">Créée le {new Date(operation.createdAt).toLocaleString("fr-FR")}</div>
+          <div className="text-xs text-slate-500">Créée le {formatDateAtHour(operation.createdAt)}</div>
           {operation.error && <p className="mt-1 text-xs text-amber-800">{userFacingError(operation.error, operation.error)}</p>}
           {(operation.status === "CONFLICT" || operation.status === "REJECTED") && <div className="mt-2 grid gap-1">
             <p className="text-xs">Comparez ce brouillon avec les données serveur avant de ressaisir. Aucun écrasement automatique n'a lieu.</p>

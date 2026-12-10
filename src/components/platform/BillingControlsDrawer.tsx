@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { BillingControls } from "../../services/billingControls";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
 type BillingControlsDrawerProps = {
   controls: BillingControls;
@@ -13,8 +15,8 @@ type BillingControlsDrawerProps = {
   onSetValvesUploadsEnabled: (enabled: boolean, updatedBy?: string) => Promise<void>;
 };
 
-const suspendConfirmation = "SUSPENDRE LES PIECES JOINTES";
-const reactivateConfirmation = "REACTIVER LES PIECES JOINTES";
+const suspendConfirmation = "SUSPENDRE LES PIÈCES JOINTES";
+const reactivateConfirmation = "RÉACTIVER LES PIÈCES JOINTES";
 
 export function BillingControlsDrawer({
   controls,
@@ -29,7 +31,7 @@ export function BillingControlsDrawer({
   const [feedback, setFeedback] = useState("");
   const [saving, setSaving] = useState(false);
   const expectedConfirmation = mode === "suspend" ? suspendConfirmation : reactivateConfirmation;
-  const actionDisabled = !mode || confirmation !== expectedConfirmation || saving || loading;
+  const actionDisabled = !mode || !confirmationMatches(confirmation, expectedConfirmation) || saving || loading;
 
   async function confirmAction() {
     if (!mode || actionDisabled) return;
@@ -54,7 +56,7 @@ export function BillingControlsDrawer({
         <p className={`mt-1 text-lg font-bold ${controls.valvesUploadsEnabled ? "text-emerald-700" : "text-red-700"}`}>
           {controls.valvesUploadsEnabled ? "Autorisé" : "Suspendu"}
         </p>
-        {controls.updatedAt && <p className="mt-1 text-xs text-slate-500">Dernière mise à jour : {new Date(controls.updatedAt).toLocaleString("fr-FR")}</p>}
+        {controls.updatedAt && <p className="mt-1 text-xs text-slate-500">Dernière mise à jour : {formatDateAtHour(controls.updatedAt)}</p>}
       </div>
 
       <ErrorNotice error={error} onRetry={onRetry} />

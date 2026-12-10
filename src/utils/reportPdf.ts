@@ -8,6 +8,8 @@ import { cashInflowNatureLabel } from "./cashInflowCategory";
 import { formatOperationalStudentClassName } from "../services/schoolSubclasses";
 import { schoolOptionDisplayName } from "./schoolOptions";
 import { formatPercentFr } from "./percentFr";
+import { historyDay } from "./auditLabels";
+import { recordedHour } from "./recordedTime";
 
 /** Données pour la colonne « Classe » : classes (sous-classes) des années concernées
  * et fiches des anciens élèves qui ne sont pas dans la liste de l'année. */
@@ -36,7 +38,7 @@ export async function exportReportPdf(
   classContext: ReportClassContext = {},
 ) {
   if (paid.unknownCount || spent.unknownCount || cashInflows.some((inflow) => inflow.currency !== "CDF" && inflow.currency !== "USD") || arrearsPayments.some((payment) => payment.currency !== "CDF" && payment.currency !== "USD")) {
-    throw new Error("Export bloqué : devise historique inconnue.");
+    throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const defaultCurrency = resolveSchoolYearCurrency(year, school);
   const studentById = new Map([...(classContext.extraStudents ?? []), ...students].map((student) => [student.id, student]));
@@ -87,19 +89,13 @@ export async function exportReportPdf(
   };
   const totalFooter = (label: string, columnsBefore: number, columnsAfter: number, totals: ReturnType<typeof totalsByRecordedCurrency>) =>
     `<tr><td colspan="${columnsBefore}"><strong>${escapePdfHtml(label)}</strong></td><td class="align-right"><strong>${escapePdfHtml(formatRecordedTotals(totals, defaultCurrency))}</strong></td>${columnsAfter ? `<td colspan="${columnsAfter}"></td>` : ""}</tr>`;
-  const timeFromDate = (value?: string) => {
-    if (!value) return fallback;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return fallback;
-    return new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
-  };
 
   await renderAcadPdfPreview({
     filename: `rapport-${startDate}-${endDate}.pdf`,
     title: "Rapport Financier",
     school,
     year,
-    subtitle: `Période : ${startDate} au ${endDate}`,
+    subtitle: `Période : ${historyDay(startDate)} au ${historyDay(endDate)}`,
     sections: [
       pdfSection(
         "Synthèse",
@@ -116,7 +112,7 @@ export async function exportReportPdf(
         ]),
       ),
       pdfSection("Autres entrées de caisse", pdfTable([
-        { header: "Date", render: (inflow: CashInflow) => inflow.entryDate },
+        { header: "Date", render: (inflow: CashInflow) => historyDay(inflow.entryDate) },
         { header: "Nature", render: (inflow: CashInflow) => escapePdfHtml(cashInflowNatureLabel(inflow)) },
         { header: "Provenance", render: (inflow: CashInflow) => inflow.source },
         { header: "Description", render: (inflow: CashInflow) => inflow.description },
@@ -127,12 +123,12 @@ export async function exportReportPdf(
         "Paiements",
         pdfTable(
           [
-            { header: "Date", render: (payment) => payment.paidAt },
+            { header: "Date", render: (payment) => historyDay(payment.paidAt) },
             { header: "Nom de l'élève", render: studentNameForPayment },
             { header: "Classe", render: classForPayment },
             { header: "Caissier", render: (payment) => payment.cashierName },
             { header: "Montant", render: (payment) => formatCurrencyMoney(payment.amount, payment.currency!), align: "right" },
-            { header: "Reçu", render: (payment) => payment.receiptNumber ?? payment.id },
+            { header: "Reçu", render: (payment) => payment.receiptNumber || "—" },
           ],
           sortedPayments,
           "Aucun paiement pour cette période.",
@@ -143,12 +139,12 @@ export async function exportReportPdf(
         "Arriérés encaissés pendant la période — hors recouvrement courant",
         pdfTable(
           [
-            { header: "Date", render: (payment: Payment) => payment.paidAt },
+            { header: "Date", render: (payment: Payment) => historyDay(payment.paidAt) },
             { header: "Élève", render: studentNameForPayment },
             { header: "Frais d'origine", render: (payment: Payment) => payment.feeName ?? fallback },
             { header: "Année d'origine", render: (payment: Payment) => payment.debtSchoolYearName ?? payment.schoolYearId },
             { header: "Montant", render: (payment: Payment) => formatCurrencyMoney(payment.amount, payment.currency!), align: "right" },
-            { header: "Reçu", render: (payment: Payment) => payment.receiptNumber ?? payment.id },
+            { header: "Reçu", render: (payment: Payment) => payment.receiptNumber || "—" },
           ],
           arrearsPayments,
           "Aucun règlement d'arriéré.",
@@ -158,8 +154,8 @@ export async function exportReportPdf(
         "Dépenses",
         pdfTable(
           [
-            { header: "Date", render: (expense) => expense.spentAt },
-            { header: "Heure", render: (expense) => timeFromDate(expense.spentAt), align: "center" },
+            { header: "Date", render: (expense) => historyDay(expense.spentAt) },
+            { header: "Heure", render: (expense) => recordedHour(expense.createdAt), align: "center" },
             { header: "Catégorie", render: (expense) => expenseCategoryLabel(expense.category, expense.categoryDetail) },
             { header: "Caissier", render: (expense) => expense.cashierName || fallback },
             { header: "Montant", render: (expense) => formatCurrencyMoney(expense.amount, expense.currency!), align: "right" },

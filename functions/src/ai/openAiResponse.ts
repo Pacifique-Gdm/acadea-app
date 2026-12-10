@@ -1,3 +1,5 @@
+import { AI_UNAVAILABLE_MESSAGE } from "./openAiModel.js";
+
 export interface OpenAiFailure {
   status: number;
   code?: string;
@@ -100,10 +102,10 @@ export function buildSingleSectionWritingResponseFormat(sectionKey: string) {
 export type OpenAiCallableErrorCode = "failed-precondition" | "resource-exhausted" | "invalid-argument" | "unavailable";
 
 export function classifyOpenAiFailure(status: number): { code: OpenAiCallableErrorCode; message: string } {
-  if (status === 401 || status === 403) return { code: "failed-precondition", message: "La configuration OpenAI a été refusée par le fournisseur." };
-  if (status === 429) return { code: "resource-exhausted", message: "La limite OpenAI est temporairement atteinte. Réessayez dans quelques instants." };
-  if (status >= 400 && status < 500) return { code: "invalid-argument", message: "OpenAI a refusé les paramètres de génération." };
-  return { code: "unavailable", message: `OpenAI est temporairement indisponible (HTTP ${status}).` };
+  if (status === 401 || status === 403) return { code: "failed-precondition", message: AI_UNAVAILABLE_MESSAGE };
+  if (status === 429) return { code: "resource-exhausted", message: AI_UNAVAILABLE_MESSAGE };
+  if (status >= 400 && status < 500) return { code: "invalid-argument", message: AI_UNAVAILABLE_MESSAGE };
+  return { code: "unavailable", message: AI_UNAVAILABLE_MESSAGE };
 }
 
 export function extractOpenAiResponseText(value: unknown) {
@@ -138,13 +140,29 @@ export function isGeneratedContentIdentical(source: Record<string, string>, gene
   return keys.length > 0 && keys.every((key) => normalizeForComparison(generated[key] ?? "") === normalizeForComparison(source[key] ?? ""));
 }
 
-export function validateGeneratedSections(expectedKeys: string[], generated: Record<string, string>) {
+const isEmptyText = (value: string | undefined) => !value || /^[\p{P}\p{S}\s]*$/u.test(value);
+
+/**
+ * Chaque rubrique demandée doit revenir. Une rubrique que la personne avait laissée vide peut revenir vide :
+ * l'IA ne doit pas inventer ce qui manque (essai du 9/12/2026 : 12 lettres sur 13 refusées à tort).
+ */
+export function validateGeneratedSections(expectedKeys: string[], generated: Record<string, string>, source: Record<string, string> = {}) {
   const keys = Object.keys(generated);
   if (keys.length !== expectedKeys.length || keys.some((key) => !expectedKeys.includes(key)) || expectedKeys.some((key) => !(key in generated))) return false;
-  return expectedKeys.every((key) => {
-    const value = generated[key];
-    return typeof value === "string" && value.trim().length > 0 && !/^[\p{P}\p{S}\s]+$/u.test(value);
-  });
+  if (expectedKeys.every((key) => isEmptyText(generated[key]))) return false;
+  return expectedKeys.every((key) => typeof generated[key] === "string" && (!isEmptyText(generated[key]) || isEmptyText(source[key])));
+}
+
+/** Rubriques laissées vides par l'IA parce que rien n'était fourni : vidées proprement et signalées « à compléter ». */
+export function markSectionsToComplete(expectedKeys: string[], generated: Record<string, string>, missing: { field: string; message: string }[]) {
+  const sections = { ...generated };
+  const added = [...missing];
+  for (const key of expectedKeys) {
+    if (!isEmptyText(sections[key])) continue;
+    sections[key] = "";
+    if (!added.some((item) => item.field === key)) added.push({ field: key, message: "À compléter : aucune information fournie." });
+  }
+  return { sections, missingInformation: added };
 }
 
 export function readOpenAiFailure(status: number, value: unknown): OpenAiFailure {

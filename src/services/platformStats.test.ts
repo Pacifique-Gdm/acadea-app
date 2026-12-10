@@ -29,7 +29,7 @@ describe("lot SA-3 : chiffres du Dashboard Super administrateur", () => {
   });
 
   it("affiche « en cours de chargement » au lieu de zéros tant que les chiffres ne sont pas arrivés", () => {
-    const markup = renderToStaticMarkup(createElement(PlatformStatusDistributionCard, { title: "Répartition des écoles par statut", description: "Test", total: "—", totalLabel: "école(s)", items: null }));
+    const markup = renderToStaticMarkup(createElement(PlatformStatusDistributionCard, { title: "Répartition des écoles par statut", description: "Test", total: "—", totalLabel: "école", items: null }));
     expect(markup).toContain("Chiffres en cours de chargement");
     expect(markup).not.toMatch(/>0</);
   });

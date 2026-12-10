@@ -1,3 +1,4 @@
+import { countLabel } from "./plural";
 import type { School, SchoolClass, SchoolClassRecord, SchoolYear, Student } from "../types";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
 import type { PdfTableColumn } from "./pdf";
@@ -249,7 +250,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
           { label: "Date de calcul", value: new Intl.DateTimeFormat("fr-FR").format(new Date()) },
           {
             label: "Données manquantes",
-            value: missingBirthDateCount > 0 ? `${missingBirthDateCount} élève(s) sans date de naissance exploitable` : "Aucune",
+            value: missingBirthDateCount > 0 ? `${countLabel(missingBirthDateCount, "élève")} sans date de naissance exploitable` : "Aucune",
           },
         ], { className: "age-calculation-info-grid", columns: 7 }),
       ),

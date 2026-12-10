@@ -24,17 +24,17 @@ describe("Dashboard — encaissements historiques à l'ouverture", () => {
     const html = renderToStaticMarkup(createElement(Dashboard, {
       school, year, data: { ...model, payments: [historicalPayment], parents: [], users: [] },
     }));
-    expect(html).toContain("Synthèse financière et PDF indisponibles");
+    expect(html).toContain("pas la bonne monnaie");
     expect(html).toContain("disabled=\"\"");
     expect(html).not.toContain("+$500,00");
-    expect(html).toContain(currency === "CDF" ? "500,00 FC" : "Devise historique inconnue");
+    expect(html).toContain(currency === "CDF" ? "500,00\u00a0FC" : "Monnaie inconnue");
   });
   it.each(["school_admin", "cashier", "coordination_admin", "sub_coordination_admin"] as const)("%s respecte aujourd'hui même avant le premier changement de date", (role) => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-10-03T12:00:00"));
     const html = renderToStaticMarkup(role.includes("coordination")
       ? createElement(CoordinationDashboard, { coordination: { id: "coord", name: "Coordination", status: "active", referenceSchoolYear: "2026-2027" } as Coordination, user: { id: "user", name: "Test", email: "test@example.test", role } as AppUser, schools: [school], selectedSchoolId: "", onSchoolChange: () => undefined, model, loading: false, loadError: "" })
       : createElement(Dashboard, { school, year, data: { ...model, parents: [], users: [] } }));
-    const historicCard = html.slice(html.indexOf('data-testid="collected-arrears-band"'));
+    const historicCard = html.slice(html.indexOf('data-testid="collected-arrears-band"')).split("</div>")[0];
     expect(html).toContain('data-testid="collected-arrears-band"');
     expect(historicCard).toContain(formatCurrencyMoney(25, "USD"));
     expect(historicCard).toContain(formatCurrencyMoney(1000, "CDF"));

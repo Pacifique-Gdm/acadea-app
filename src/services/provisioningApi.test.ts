@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../api/_lib/firebaseAdmin.js", () => ({
   initAdmin: () => ({ auth: mocks.auth, db: mocks.db }),
   firebaseAdminPublicError: (error: { code?: string }) => error?.code === "auth/email-already-exists"
-    ? { code: error.code, message: "Cette adresse email est déjà utilisée" }
+    ? { code: error.code, message: "Cette adresse e-mail est déjà utilisée" }
     : { code: "internal", message: "Service indisponible.", correlationId: "acadea-test" },
 }));
 vi.mock("../../api/_lib/rateLimit.js", () => ({
@@ -301,7 +301,7 @@ describe("API de provisionnement Acadéa", () => {
     await expect(linkParentToStudent({
       db: mocks.db,
       caller: { uid: "actor-1", role: "secretary", schoolId: "school-1" },
-      body: { schoolId: "school-1", schoolYearId: "year-1", studentId: "student-1", parentId: "parent-1", confirmation: "LIER A CE PARENT" },
+      body: { schoolId: "school-1", schoolYearId: "year-1", studentId: "student-1", parentId: "parent-1", confirmation: "LIER AU PARENT" },
     })).rejects.toMatchObject({ code: "invalid-confirmation", statusCode: 400 });
     expect(mocks.db.runTransaction).not.toHaveBeenCalled();
   });
@@ -550,7 +550,7 @@ describe("API de provisionnement Acadéa", () => {
     await provisionSchoolAccount(request({ role: "cashier", schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test", email: " USER@ECOLE.CD ", password: "test-password", phone: "0991234567" }), res);
     expect(mocks.auth.createUser).toHaveBeenCalledWith(expect.objectContaining({ email: "user@ecole.cd" }));
     expect(res.statusCode).toBe(409);
-    expect(res.body).toMatchObject({ error: "Cette adresse email est déjà utilisée", code: "auth/email-already-exists" });
+    expect(res.body).toMatchObject({ error: "Cette adresse e-mail est déjà utilisée", code: "auth/email-already-exists" });
     expect(mocks.db.doc).not.toHaveBeenCalledWith("users/created-user");
   });
 

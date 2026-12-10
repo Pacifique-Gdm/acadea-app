@@ -13,7 +13,7 @@ test.use({ actionTimeout: 20_000 });
 
 async function login(page: Page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  const emailField = page.getByRole("textbox", { name: "Email", exact: true });
+  const emailField = page.getByRole("textbox", { name: "E-mail", exact: true });
   await expect(emailField).toBeEditable({ timeout: 60_000 });
   await emailField.fill(directorEmail!);
   await page.getByPlaceholder("Votre mot de passe").fill(directorPassword!);
@@ -85,7 +85,7 @@ test("enregistre atomiquement les affectations sur classes legacy sans permissio
 
     await login(page);
     const { assignmentDrawer } = await openTeacherAssignment(page, teacherName);
-    await expect(assignmentDrawer.getByText("Section(s) attribuée(s) : Secondaire", { exact: true })).toBeVisible();
+    await expect(assignmentDrawer.getByText("Section attribuée : Secondaire", { exact: true })).toBeVisible();
     const selectors = assignmentDrawer.locator('button[aria-haspopup="listbox"]');
     await selectors.nth(0).click();
     await page.getByRole("listbox").getByRole("option", { name: subjectName, exact: true }).click();

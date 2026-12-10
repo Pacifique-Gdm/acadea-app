@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { plural } from "../../utils/plural";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
-import { ArrowLeft, BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library } from "lucide-react";
-import { AdminDrawer, BlockSkeleton, FormPanel, Metric } from "../../components/ui";
+import { BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library, X } from "lucide-react";
+import { closeButtonClass } from "../../components/ui/closeButton";
+import { AdminDrawer, FormPanel, Metric } from "../../components/ui";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { db } from "../../firebase";
 import { markConversationUnreadCountRead } from "../../services/conversations";
 import { canUseFirestoreData } from "../../services/firestoreData";
 import { useAdSuppression } from "../../services/adSuppression";
-import { loadStudentArrears, type HistoricalDebt } from "../../services/financialTransactions";
+import { useChildArrears } from "./useChildArrears";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
 import { fetchParentMessageQuota, sendParentMessageWithQuota } from "../../services/parentMessaging";
 import type { ParentMessageQuota } from "../../services/parentMessaging";
 import { loadSchoolMessageRecipients, type SchoolMessageRecipient } from "../../services/schoolMessaging";
+import { fetchSchoolMessageRecipients, peekSchoolMessageRecipients, recipientsAreFresh, recipientsMemoryKey } from "../../hooks/useSchoolMessageRecipients";
+import { readStaffChildrenRefresh as readHeaderRefresh, subscribeStaffChildrenRefresh as subscribeHeaderRefresh } from "../../services/staffChildren";
 import { medicalRecordReadErrorMessage, subscribeToParentMedicalRecords } from "../../services/studentMedicalRecords";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
 import { resolvePaymentCashierName } from "../../utils/finance";
@@ -23,21 +29,26 @@ import { generateReceiptPdf } from "../../utils/pdf";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { formatCurrencyMoney, formatSchoolMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { mergeMessagesById, mergeNotificationsById } from "../../utils/realtimeMerges";
+import { formatFrenchDay } from "../../utils/frenchDay";
 import { getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { AppData, AppNotification, AppUser, AuditLog, FeeType, Message, ParentProfile, Payment, School, SchoolYear, Student, ValvePublication } from "../../types";
 import { formatMedicalRecordValue, medicalRecordSections } from "../secretary/medicalRecordFields";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
 import { AdministrativeRecipientSelector } from "../messages/AdministrativeRecipientSelector";
-import { filterRecipientsByDirectoryKind, resolveAdministrativeRecipientIds, type AdministrativeRecipientMode, type RecipientDirectoryKind } from "../messages/administrativeRecipientSelection";
+import { filterRecipientsByDirectoryKind, recipientDirectoryQuestion, resolveAdministrativeRecipientIds, SEND_TO_LABEL, type AdministrativeRecipientMode, type RecipientDirectoryKind } from "../messages/administrativeRecipientSelection";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { ParentPublishedGradesDrawer, prefetchParentPublishedGrades } from "./ParentPublishedGradesDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { ArrearsSkeleton, PaymentListSkeleton } from "../../components/ui/Skeleton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
+import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -76,6 +87,10 @@ type ParentPortalProps = {
   renderActivityHistory: () => ReactNode;
   createId: (prefix: string) => string;
   maxValveDocumentBytes: number;
+  /** Actualisation en cours ou en erreur : la liste des enfants n'est pas confirmée. */
+  childrenUnconfirmed?: boolean;
+  /** Lecture en cours : une liste de paiements vide n'est pas encore confirmée. */
+  paymentsLoading?: boolean;
 };
 
 export function ParentPortal({
@@ -92,6 +107,8 @@ export function ParentPortal({
   renderActivityHistory,
   createId,
   maxValveDocumentBytes,
+  childrenUnconfirmed = false,
+  paymentsLoading = false,
 }: ParentPortalProps) {
   const [activeParentTab, setActiveParentTab] = useState<ParentTab>("children");
   const [parentAccountOpen, setParentAccountOpen] = useState(false);
@@ -106,7 +123,10 @@ export function ParentPortal({
   const [messageRecipientMode, setMessageRecipientMode] = useState<AdministrativeRecipientMode>("all");
   const [messageRecipientKind, setMessageRecipientKind] = useState<RecipientDirectoryKind>("administrative");
   const [messageRecipientSearch, setMessageRecipientSearch] = useState("");
-  const [messageRecipients, setMessageRecipients] = useState<SchoolMessageRecipient[]>([]);
+  // Petit lot « Message » : destinataires gardés en mémoire pendant la session (comme les arriérés) ; relus seulement par ↻.
+  const parentRecipientsKey = recipientsMemoryKey(user.id, school.id);
+  const headerRefresh = useSyncExternalStore(subscribeHeaderRefresh, readHeaderRefresh, readHeaderRefresh);
+  const [messageRecipients, setMessageRecipients] = useState<SchoolMessageRecipient[]>(() => peekSchoolMessageRecipients(parentRecipientsKey) ?? []);
   const [messageRecipientsLoading, setMessageRecipientsLoading] = useState(false);
   const receiptAction = useAsyncAction();
   const [messageRecipientsError, setMessageRecipientsError] = useState("");
@@ -116,10 +136,6 @@ export function ParentPortal({
   const [selectedParentChildId, setSelectedParentChildId] = useState<string | null>(null);
   // Historique des paiements d'un enfant : jamais de publicité.
   useAdSuppression(Boolean(selectedParentChildId));
-  const [childArrears, setChildArrears] = useState<HistoricalDebt[]>([]);
-  const [childArrearsLoading, setChildArrearsLoading] = useState(false);
-  const [childArrearsError, setChildArrearsError] = useState("");
-  const childArrearsErrorRetry = useLoadRetry(Boolean(childArrearsError), () => setChildArrearsError(""));
   const [parentMessageQuota, setParentMessageQuota] = useState<ParentMessageQuota | null>(null);
   const [isParentMessageQuotaLoading, setIsParentMessageQuotaLoading] = useState(false);
   const [isSendingParentMessage, setIsSendingParentMessage] = useState(false);
@@ -135,33 +151,9 @@ export function ParentPortal({
   const parentMessageQuotaReached = parentMessageQuota ? parentMessageQuota.messageCount >= parentMessageQuota.limit : false;
   const parentIndexes = useMemo(() => buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments), [yearData.students, yearData.feeTypes, yearData.payments]);
   const selectedParentChild = yearData.students.find((student) => student.id === selectedParentChildId);
-  const selectedParentChildArrearsId = selectedParentChild?.id;
-  useEffect(() => {
-    if (!selectedParentChildArrearsId || year.status !== "active") {
-      setChildArrears([]);
-      setChildArrearsError("");
-      setChildArrearsLoading(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setChildArrears([]);
-    setChildArrearsError("");
-    setChildArrearsLoading(true);
-    void loadStudentArrears({ schoolYearId: year.id, studentId: selectedParentChildArrearsId }).then((result) => {
-      if (!cancelled) setChildArrears([...result.debts, ...result.settled]);
-    }).catch((error) => {
-      if (!cancelled) setChildArrearsError(userFacingError(error, "Chargement des arriérés impossible."));
-    }).finally(() => { if (!cancelled) setChildArrearsLoading(false); });
-    return () => { cancelled = true; };
-  }, [selectedParentChildArrearsId, year.id, year.status, childArrearsErrorRetry.token]);
+  usePhoneBack(activeParentTab === "children" && Boolean(selectedParentChild), () => setSelectedParentChildId(null), "fiche");
+  const childArrears = useChildArrears({ userId: user.id, schoolYearId: year.id, studentId: year.status === "active" ? selectedParentChild?.id : undefined, notifications: data.notifications });
   const selectedMessageRecipients = scopedMessageRecipients.filter((recipient) => resolvedMessageRecipientIds.includes(recipient.uid));
-
-  function progressBarTone(percent: number) {
-    if (percent >= 100) return "bg-mint";
-    if (percent >= 75) return "bg-lime-400";
-    if (percent >= 50) return "bg-amber-400";
-    return "bg-red-500";
-  }
 
   useEffect(() => {
     if (!canUseFirestoreData() || !user.parentId || !year.id) {
@@ -206,9 +198,12 @@ export function ParentPortal({
   useEffect(() => {
     if (activeParentTab !== "messages" || !canUseFirestoreData()) return undefined;
     let cancelled = false;
-    setMessageRecipientsLoading(true);
+    const kept = peekSchoolMessageRecipients(parentRecipientsKey);
+    // Blocs flous seulement au tout premier chargement ; une liste gardée s'affiche tout de suite, sans lecture.
+    if (kept) { setMessageRecipients(kept); setMessageRecipientsLoading(false); if (recipientsAreFresh(parentRecipientsKey, headerRefresh)) return undefined; }
+    else setMessageRecipientsLoading(true);
     setMessageRecipientsError("");
-    loadSchoolMessageRecipients()
+    fetchSchoolMessageRecipients(parentRecipientsKey, undefined, () => loadSchoolMessageRecipients())
       .then((recipients) => {
         if (cancelled) return;
         setMessageRecipients(recipients);
@@ -217,7 +212,7 @@ export function ParentPortal({
       .catch((error) => { if (!cancelled) setMessageRecipientsError(userFacingError(error, "Destinataires indisponibles.")); })
       .finally(() => { if (!cancelled) setMessageRecipientsLoading(false); });
     return () => { cancelled = true; };
-  }, [activeParentTab, user.id]);
+  }, [activeParentTab, parentRecipientsKey, headerRefresh]);
 
   // Lot 26b : « Cotes de mes enfants » préparé dès l'affichage du Menu.
   useEffect(() => { if (activeParentTab === "menu") prefetchParentPublishedGrades(school.id, year.id); }, [activeParentTab, school.id, year.id]);
@@ -389,6 +384,8 @@ export function ParentPortal({
     setMessageFeedback("Message envoyé avec succès.");
   }
 
+  const emptyChildrenMessage = parentEmptyChildrenMessage(data, yearData.students.length, user.parentId, childrenUnconfirmed);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
       {renderEnvironmentBanner()}
@@ -414,21 +411,16 @@ export function ParentPortal({
           setParentGradesOpen(true);
         },
       })}
-      <main className="mx-auto grid w-full max-w-7xl min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+      <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {activeParentTab === "children" && !selectedParentChild && (
-          <section className="min-w-0 rounded border border-slate-200 bg-white p-4">
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold text-ink">Mes enfants</h1>
-                <p className="break-words text-sm text-slate-500">Consultation limitée aux élèves rattachés à ce parent.</p>
-              </div>
-            </div>
-          </section>
+          // Titre gardé seulement pour les lecteurs d'écran : la liste commence sous l'en-tête.
+          <h1 className="sr-only">Mes enfants</h1>
         )}
 
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
+            {emptyChildrenMessage && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{emptyChildrenMessage}</p>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(
@@ -440,7 +432,7 @@ export function ParentPortal({
                 { expected: 0, paid: 0, remaining: 0 },
               );
               const progress = feeTotals.expected > 0 ? Math.min(100, Math.round((feeTotals.paid / feeTotals.expected) * 100)) : 0;
-              const progressTone = progressBarTone(progress);
+              const progressTone = childProgressBarTone(progress);
               const payments = [...(parentIndexes.paymentsByStudentId.get(student.id) ?? [])].sort((first, second) => {
                 const firstTime = new Date(first.createdAt ?? first.paidAt).getTime();
                 const secondTime = new Date(second.createdAt ?? second.paidAt).getTime();
@@ -450,24 +442,24 @@ export function ParentPortal({
                 return (
                   <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
                     <div className="mb-4 flex min-w-0 items-center gap-3">
-                      <button onClick={() => setSelectedParentChildId(null)} className="secondary-button h-10 w-10 shrink-0 px-0" type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><ArrowLeft className="h-4 w-4" /></button>
-                      <div className="min-w-0"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
+                      <button onClick={() => setSelectedParentChildId(null)} className={`order-last shrink-0 self-start ${closeButtonClass}`} type="button" aria-label="Retour aux enfants" title="Retour aux enfants"><X className="h-4 w-4" /></button>
+                      <div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-ink">Historique des paiements</h2><p className="break-words text-sm text-slate-500">{student.nom} {student.postnom} {student.prenom}</p></div>
                     </div>
-                    <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
+                    {childArrears.loading && <ArrearsSkeleton />}
+                    {/* Aucun arriéré : pas de cadre du tout. */}
+                    {(childArrears.debts.length > 0 || childArrears.error || year.status !== "active") && <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
                       <h3 className="font-semibold text-ink">Arriérés des années antérieures</h3>
-                      {childArrearsLoading && <BlockSkeleton className="mt-2 h-12 bg-white" label="Arriérés des années antérieures" />}
-                      <ErrorNotice error={childArrearsError} onRetry={childArrearsErrorRetry.retry} />
-                      {!childArrearsLoading && !childArrearsError && year.status === "active" && childArrears.length === 0 && <p className="mt-2 text-sm">Aucun arriéré.</p>}
+                      <ErrorNotice error={childArrears.error} onRetry={childArrears.retry} />
                       {year.status !== "active" && <p className="mt-2 text-sm">Consultation disponible depuis l'année scolaire active.</p>}
-                      {!childArrearsLoading && <div className="mt-2 grid gap-2">
-                        {childArrears.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded bg-white p-3 text-sm">
+                      {childArrears.debts.length > 0 && <div className="mt-2 grid gap-2">
+                        {childArrears.debts.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded bg-white p-3 text-sm">
                           <p className="break-words font-semibold">{debt.yearName} · {debt.feeName}</p>
                           <p className="break-words">Attendu : {formatCurrencyMoney(debt.expected, debt.currency)} · Payé : {formatCurrencyMoney(debt.paid, debt.currency)} · Restant : {formatCurrencyMoney(debt.remaining, debt.currency)}</p>
                         </div>)}
                       </div>}
-                    </div>
+                    </div>}
                     <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 scrollbar-thin">
-                      {payments.length === 0 && <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>}
+                      {payments.length === 0 && (paymentsLoading ? <PaymentListSkeleton /> : <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>)}
                       {payments.map((payment) => {
                         const fee = parentIndexes.feeTypesById.get(payment.feeTypeId);
                         return (
@@ -475,7 +467,7 @@ export function ParentPortal({
                             <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                               <div className="min-w-0">
                                 <span className="font-semibold text-ink">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))}</span>
-                                <span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {payment.paidAt}</span>
+                                <span className="break-words text-slate-500"> | {fee?.name ?? "Frais"} | {formatFrenchDay(payment.paidAt)}</span>
                               </div>
                               <button
                                 aria-busy={receiptAction.isPending(payment.id)}
@@ -497,39 +489,42 @@ export function ParentPortal({
               }
               return (
                 <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
-                  <div className="flex min-w-0 flex-col gap-4 md:flex-row">
-                    <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink">
-                      <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0">
-                          <button
-                            onClick={() => setSelectedParentChildId(student.id)}
-                            className="break-words text-left text-xl font-bold text-ink transition hover:text-mint"
-                            type="button"
-                          >
-                            {student.nom} {student.postnom} {student.prenom}
-                          </button>
-                          <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
-                        </div>
-                        <span className="shrink-0 rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">{formatPercentFr(progress)} payé</span>
+                  <div className="min-w-0">
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-xl font-bold text-ink sm:h-20 sm:w-20">
+                        <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
                       </div>
-                      <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100">
-                        <div className={`h-full rounded transition-colors ${progressTone}`} style={{ width: `${progress}%` }} />
+                      <div className="min-w-0 flex-1">
+                        <button
+                          onClick={() => setSelectedParentChildId(student.id)}
+                          className="max-w-full break-words text-left text-sm font-bold leading-tight text-ink transition hover:text-mint min-[360px]:text-base sm:text-xl"
+                          type="button"
+                        >
+                          {student.nom} {student.postnom} {student.prenom}
+                        </button>
+                        <p className="break-words text-sm text-slate-500">{formatStudentClassName(student)} | {year.name}</p>
+                      </div>
+                    </div>
+                    {feeSummaries.length === 0 && <p className="mt-4 text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
+                    {feeSummaries.length > 0 && <div className="min-w-0">
+                      {/* La bande est la barre : fond pâle entier, partie foncée découpée au pourcentage.
+                          Le texte y est répété en presque noir : il reste lisible sur les deux parties, en clair et en sombre. */}
+                      <div className={`relative mt-4 overflow-hidden rounded px-2 py-1 text-xs font-semibold ${childProgressLabelTone(progress)}`} data-child-progress={progress}>
+                        {formatPercentFr(progress)} payé
+                        <div aria-hidden="true" className={`absolute inset-0 px-2 py-1 text-[#020617] ${progressTone}`} style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }}>{formatPercentFr(progress)} payé</div>
                       </div>
                       <div className="mt-4 grid gap-2 sm:grid-cols-3">
                         <Metric label="Total frais" value={formatSchoolMoney(feeTotals.expected, school)} />
                         <Metric label="Total payé" value={formatSchoolMoney(feeTotals.paid, school)} />
                         <Metric label="Solde" value={formatSchoolMoney(feeTotals.remaining, school)} />
                       </div>
-                      <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
+                      {/* Un seul type de frais : ce détail répéterait les trois cartes. */}
+                      {feeSummaries.length > 1 && <div className="mt-4 rounded border border-slate-100 bg-slate-50 p-3">
                         <p className="mb-3 text-sm font-semibold text-ink">Progression par type de frais</p>
                         <div className="grid gap-3">
-                          {feeSummaries.length === 0 && <p className="text-sm text-slate-500">Aucun frais défini pour cette classe.</p>}
                           {feeSummaries.map((summary) => {
                             const summaryProgress = summary.expected > 0 ? Math.min(100, Math.round((summary.paid / summary.expected) * 100)) : 0;
-                            const summaryProgressTone = progressBarTone(summaryProgress);
+                            const summaryProgressTone = childProgressBarTone(summaryProgress);
                             return (
                               <div key={summary.feeTypeId} className="min-w-0 rounded bg-white p-3 shadow-sm">
                                 <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -550,8 +545,8 @@ export function ParentPortal({
                             );
                           })}
                         </div>
-                      </div>
-                    </div>
+                      </div>}
+                    </div>}
                   </div>
                 </article>
               );
@@ -562,13 +557,14 @@ export function ParentPortal({
           {activeParentTab === "messages" && (
             <FormPanel title="Message">
               <form onSubmit={sendParentMessage} className="grid min-w-0 gap-4">
-                <fieldset className="grid min-w-0 gap-2"><legend className="text-sm font-semibold text-slate-700">Destinataires</legend>
-                  <select aria-label="Catégorie de destinataires" value={messageRecipientKind} onChange={(event) => { setMessageRecipientKind(event.target.value as RecipientDirectoryKind); setMessageRecipientIds([]); setMessageRecipientSearch(""); setMessageRecipientMode("all"); }} className="input">
+                <div className="grid min-w-0 gap-2"><label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">{SEND_TO_LABEL}
+                  <select aria-label={SEND_TO_LABEL} value={messageRecipientKind} onChange={(event) => { setMessageRecipientKind(event.target.value as RecipientDirectoryKind); setMessageRecipientIds([]); setMessageRecipientSearch(""); setMessageRecipientMode("all"); }} className="input">
                     <option value="administrative">Administratifs</option>
                     <option value="teacher">Enseignants</option>
-                  </select>
+                  </select></label>
+                  <p className="text-sm font-semibold text-slate-700">{recipientDirectoryQuestion(messageRecipientKind)}</p>
                   <AdministrativeRecipientSelector kind={messageRecipientKind} showLabel={false} mode={messageRecipientMode} onModeChange={setMessageRecipientMode} search={messageRecipientSearch} onSearchChange={setMessageRecipientSearch} recipients={messageRecipients} selectedIds={messageRecipientIds} onSelectedIdsChange={setMessageRecipientIds} isLoading={messageRecipientsLoading} error={messageRecipientsError} />
-                </fieldset>
+                </div>
                 <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
                   Objet
                   <input
@@ -685,6 +681,7 @@ export function ParentPortal({
                 <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">Archives de mes enfants en lecture seule.</p></div></div>
               </button>
               <PushNotificationSettings user={user} />
+              <OwnPasswordEntry email={user.email} /><AppearanceSettings />
               <button onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100" type="button">
                 <LogOut className="h-4 w-4" /> Déconnexion
               </button>
@@ -699,11 +696,11 @@ export function ParentPortal({
           <div className="rounded border border-slate-200 bg-white p-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <Metric label="Parent" value={parent?.fullName ?? user.name} />
-              <Metric label="Email" value={user.email} />
+              <Metric label="E-mail" value={user.email} />
               <Metric label="École" value={school.name} />
               <Metric label="Année scolaire" value={year.name} />
-              <Metric label="Enfant(s)" value={String(yearData.students.length)} />
-              <Metric label="Notification(s)" value={String(unread)} />
+              <Metric label={plural(yearData.students.length, "Enfant")} value={String(yearData.students.length)} />
+              <Metric label={plural(unread, "Notification")} value={String(unread)} />
             </div>
           </div>
         </AdminDrawer>

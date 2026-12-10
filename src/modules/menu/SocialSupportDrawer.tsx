@@ -1,13 +1,14 @@
+import { countLabel } from "../../utils/plural";
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
-import { beneficiariesPdfHeading, beneficiariesPdfTable, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
+import { beneficiariesPdfHeading, beneficiariesPdfTable, historyPdfHeading, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
 import { supportHistoryActionLabel, toSupportPeople } from "./supportPersonnel";
 import { SUPPORT_BEFORE_TITLE, SUPPORT_DETAIL_CLOSE_LABEL, SUPPORT_DETAIL_TITLE, SupportDetailGuard, SupportHistoryDetail } from "./supportHistoryDetail";
 import { supportStatusLabel } from "./supportHistoryDetailView";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { AdminDrawer, MoneyInput } from "../../components/ui";
+import { AdminDrawer, MoneyInput, LoadingSkeleton } from "../../components/ui";
 import {
   subscribeSupport,
   subscribeSupportContext,
@@ -369,7 +370,7 @@ export function SocialSupportDrawer({
         failures.push(`${pupil ? `${pupil.nom} ${pupil.prenom}` : "Élève indisponible"} : ${userFacingError(cause, "Confirmation indisponible")}`);
       }
     }
-    setSuccess(requests.length === 1 && completed === 1 ? "Prise en charge confirmée par le serveur." : `${completed} décision(s) confirmée(s) par le serveur.`);
+    setSuccess(requests.length === 1 && completed === 1 ? "Prise en charge confirmée par le serveur." : `${countLabel(completed, "décision confirmée", "décisions confirmées")} par le serveur.`);
     setError(failures.join("\n"));
     if (!failures.length) { setCreateFormKey((key) => key + 1); setTab("Bénéficiaires"); }
     setBusy(false);
@@ -384,30 +385,36 @@ export function SocialSupportDrawer({
       : school;
     // 01/12/2026 (décision de Pacifique, 1.52.2) : Bénéficiaires = « Liste des cas sociaux et prises en charge »,
     // année scolaire en cours sous le titre, seulement les filtres choisis, date sans les secondes.
-    const heading = beneficiariesPdfHeading({
-      schoolName: pdfSchool.name,
-      yearNames: scopedSchools
-        .filter((item) => !filterSchool || item.id === filterSchool)
-        .map((item) => years.find((y) => y.id === activeYearOf(item.id))?.name ?? ""),
-      filters: [
-        { label: "Établissement", value: scopedSchools.length > 1 ? scopedSchools.find((item) => item.id === filterSchool)?.name : "" },
-        { label: "Recherche", value: search },
-        { label: "Classe", value: filterClass },
-        { label: "Frais", value: filterFee ? data.feeTypes.find((item) => item.id === filterFee)?.name ?? filterFee : "" },
-        { label: "Motif", value: supportReasons[filterReason] },
-        { label: "Statut", value: filterStatus },
-      ],
-    });
+    // 07/12/2026 : l'Historique suit la même présentation ; son année est celle de son filtre (toutes par défaut).
+    const filters = [
+      { label: "Établissement", value: scopedSchools.length > 1 ? scopedSchools.find((item) => item.id === filterSchool)?.name : "" },
+      { label: "Recherche", value: search },
+      { label: "Classe", value: filterClass },
+      { label: "Frais", value: filterFee ? data.feeTypes.find((item) => item.id === filterFee)?.name ?? filterFee : "" },
+      { label: "Motif", value: supportReasons[filterReason] },
+      { label: "Statut", value: filterStatus },
+    ];
+    const heading = tab === "Historique"
+      ? historyPdfHeading({
+          schoolName: pdfSchool.name,
+          yearName: filterYear ? years.find((y) => y.id === filterYear)?.name ?? "" : null,
+          filters: [...filters, { label: "Opération", value: filterAction ? supportHistoryActionLabel(filterAction) : "" }],
+        })
+      : beneficiariesPdfHeading({
+          schoolName: pdfSchool.name,
+          yearNames: scopedSchools
+            .filter((item) => !filterSchool || item.id === filterSchool)
+            .map((item) => years.find((y) => y.id === activeYearOf(item.id))?.name ?? ""),
+          filters,
+        });
     try {
       await renderAcadPdfPreview({
-        filename: tab === "Historique" ? `prises-en-charge-${tab}.pdf` : heading.filename,
-        title: tab === "Historique" ? "Historique des prises en charge" : heading.title,
+        filename: heading.filename,
+        title: heading.title,
         school: pdfSchool,
         year: years.find((y) => y.id === (tab === "Historique" ? filterYear : activeYearOf(filterSchool || school.id))),
-        subtitle: tab === "Historique"
-          ? `Recherche : ${search || "Toutes"} · Classe : ${filterClass || "Toutes"} · Frais : ${filterFee || "Tous"} · Motif : ${supportReasons[filterReason] || "Tous"} · Statut : ${filterStatus || "Tous"} · Année : ${years.find((y) => y.id === filterYear)?.name || "Toutes"} · Opération : ${filterAction ? supportHistoryActionLabel(filterAction) : "Toutes"}`
-          : heading.subtitle,
-        ...(tab === "Historique" ? {} : { generatedAtLabel: formatDateAtHour(new Date()) }),
+        subtitle: heading.subtitle,
+        generatedAtLabel: formatDateAtHour(new Date()),
         throwOnError: true,
         orientation: "landscape",
         sections: [
@@ -464,8 +471,8 @@ export function SocialSupportDrawer({
     setEditTarget(d);
   }
   return (
-    <div className="grid min-w-0 gap-4">
-      {!editingDecision && <div role="tablist" className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
+    <div className="grid min-w-0 gap-4" data-social-line>
+      {!editingDecision && <div role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
         {(readOnly ? ["Bénéficiaires", "Historique"] : ["Bénéficiaires", "Nouveau", "Historique"]).map(
           (t) => (
             <button
@@ -723,7 +730,8 @@ export function SocialSupportDrawer({
         </>
       ) : tab !== "Nouveau" || readOnly ? (
         <>
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          {/* Moins de 380 px : chaque liste sur sa ligne, sinon « Par année scolaire » est coupé. */}
+          <div data-social-filters className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 max-[379px]:[&>select]:col-span-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input
               aria-label="Rechercher les décisions"
               className="input col-span-2 min-w-0 flex-1 sm:col-span-1"
@@ -853,7 +861,7 @@ export function SocialSupportDrawer({
             ].map((item, index) => item.value && <button key={index} className="rounded bg-slate-100 px-2 py-1" onClick={item.clear} aria-label={`Retirer le filtre ${item.label}`}>{item.label || "Filtre actif"} ×</button>)}
           </div>
           {loading ? (
-            <p>Chargement…</p>
+            <LoadingSkeleton label="Chargement…" shape="rows" />
           ) : tab === "Historique" ? (
             history.map(({ decision, event }) => (
               <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">
@@ -937,7 +945,7 @@ export function SocialSupportDrawer({
             )}
         </>
       ) : null}
-      {editTarget && !readOnly && <AdminDrawer title="Modifier la décision sociale" closeLabel="Fermer la modification sociale"
+      {editTarget && !readOnly && <AdminDrawer title="Modifier la décision sociale" closeLabel="Fermer la modification sociale" asksBeforeClose={editDirty} onDiscard={() => setEditTarget(null)}
         onClose={() => { if (!editDirty || window.confirm("Abandonner les modifications non enregistrées ?")) setEditTarget(null); }}>
         <SocialSupportDrawer key={`${editTarget.id}:${editTarget.version}`} user={user} school={school} years={years} data={data}
           editingDecision={editTarget} onDirtyChange={setEditDirty} onEdited={(decision) => {

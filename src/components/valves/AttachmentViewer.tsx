@@ -3,6 +3,8 @@ import { FileText, X } from "lucide-react";
 import { classifyValveAttachmentReference } from "../../utils/valvesMedia";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { LoadingSkeleton } from "../ui";
+import { usePhoneBack } from "../ui/phoneBack";
 
 export type ValveAttachmentViewerItem = {
   name: string;
@@ -44,6 +46,7 @@ export function AttachmentViewer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const errorRetry = useLoadRetry(Boolean(error), () => setError(""));
+  usePhoneBack(Boolean(attachment), onClose);
 
   const kind = attachment ? getAttachmentKind(attachment) : "unsupported";
   const referenceKind = attachment ? classifyValveAttachmentReference(attachment) : "blocked";
@@ -108,7 +111,7 @@ export function AttachmentViewer({
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-4">
-          {loading && <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-600">Chargement du document...</p>}
+          {loading && <LoadingSkeleton label="Chargement du document..." shape="rows" count={3} />}
           <ErrorNotice error={error} onRetry={errorRetry.retry} />
 
           {referenceKind === "blocked" && <p role="alert" className="rounded border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">Ce lien de pièce jointe est invalide ou non sécurisé.</p>}

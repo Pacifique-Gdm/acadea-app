@@ -4,13 +4,15 @@ import { feeAllocationPaymentRequestId } from "./feeAllocationReceipts.js";
 import { retryPendingFeeAllocations } from "./feeAllocationPending.js";
 import { toMoneyMinor } from "./money.js";
 
+// Petit lot 2 (10/12/2026) : plus de « (s) » ; 0 et 1 au singulier.
+const pluralFr = (count, one, many = `${one}s`) => (Math.abs(Number(count)) >= 2 ? many : one);
+
 /** Lot 27a-bis — protections de la répartition des frais (décision du propriétaire, 17/11/2026).
  * Appelé par une tâche programmée Firebase (toutes les 10 minutes, et chaque nuit), jamais par un écran.
  * Économe : une seule lecture quand rien n'est en attente ; le contrôle de nuit utilise les soldes
  * déjà calculés et des sommes faites par Firestore (aucune relecture des paiements un par un). */
 const HOUR_MS = 60 * 60 * 1000;
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32);
-const money = (minor, currency) => `${(minor / 100).toFixed(2)} ${currency}`;
 
 async function recipients(db, schoolId) {
   const [admins, superAdmins] = await Promise.all([
@@ -42,8 +44,8 @@ export async function runAllocationMaintenance({ db, now = new Date().toISOStrin
     const items = late.filter((doc) => doc.data().schoolId === schoolId);
     const school = { id: schoolId, ...(await db.doc(`schools/${schoolId}`).get()).data() };
     const people = await recipients(db, schoolId);
-    const title = "Répartition des frais : paiement(s) en attente";
-    const body = `${items.length} paiement(s) de ${school.name ?? "l'école"} sont encaissés mais pas encore répartis depuis plus d'une heure. Ouvrez « Répartition des frais » pour le détail.`;
+    const title = `Répartition des frais : ${pluralFr(items.length, "paiement")} en attente`;
+    const body = `${items.length} ${pluralFr(items.length, "paiement")} de ${school.name ?? "l'école"} ${pluralFr(items.length, "est encaissé mais pas encore réparti", "sont encaissés mais pas encore répartis")} depuis plus d'une heure. Ouvrez « Répartition des frais » pour le détail.`;
     const batch = db.batch();
     for (const userId of people.admins) batch.set(db.doc(`notifications/allocation_alert_${hash([schoolId, userId, items.map((d) => d.id)])}`),
       notification({ id: `allocation_alert_${hash([schoolId, userId, items.map((d) => d.id)])}`, userId, school, schoolYearId: school.activeSchoolYearId ?? null, title, body, platform: false, now }));
@@ -102,7 +104,8 @@ export async function runAllocationNightlyCheck({ db, now = new Date().toISOStri
       for (const userId of superAdmins) {
         const id = `allocation_check_${hash([schoolId, schoolYearId, currency, now.slice(0, 10), userId])}`;
         batch.set(db.doc(`notifications/${id}`), notification({ id, userId, school, title: "Répartition des frais : écart au contrôle de nuit",
-          body: `${school.name ?? schoolId} (${currency}) : encaissé ${money(collected, currency)}, réparti ${money(allocated, currency)}, en attente ${money(waiting, currency)} (${pending.docs.length} paiement(s)), écart ${money(gap, currency)}.`,
+          // Le Super admin ne voit JAMAIS les données financières des écoles : ni montant, ni chiffre. Le détail reste côté serveur (feeAllocationChecks, journaux).
+          body: `Le contrôle de nuit de la répartition des frais demande une vérification pour ${school.name ?? "une école"}.`,
           platform: true, now }));
       }
       await batch.commit();

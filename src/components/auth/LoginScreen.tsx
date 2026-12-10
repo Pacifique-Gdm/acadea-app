@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { FormEvent } from "react";
 import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
@@ -10,7 +10,7 @@ import { ARCHIVED_TEACHER_LOGIN_MARKER } from "../../services/auth";
 import { ErrorNotice } from "../ui/ErrorNotice";
 
 // Textes de la proposition B : slogan sur la photo et 4 avantages.
-export const LOGIN_SLOGAN = "La gestion scolaire dans ma poche";
+export const LOGIN_SLOGAN = "La gestion scolaire dans ma poche"; // le même que ACADEA_SLOGAN (un test le vérifie)
 const LOGIN_ADVANTAGES = [
   "Paiements et reçus en quelques secondes",
   "Suivi des élèves, des présences et des dettes",
@@ -79,6 +79,12 @@ const LOGIN_BLUR_STYLES = `
     .login-blur-fade { -webkit-mask-image: ${PHONE_BLUR_FADE_MASK}; mask-image: ${PHONE_BLUR_FADE_MASK}; }
   }
 `;
+// Champs (7/12/2026) : toujours blancs, en clair comme en sombre. Leurs couleurs sont donc fixes : « text-ink » devient
+// clair en mode sombre et le texte tapé était illisible. « color-scheme: light » garde aussi en noir sur bleu pâle
+// le texte rempli automatiquement par le navigateur.
+const LOGIN_FIELD = "flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 [color-scheme:light] transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4";
+const LOGIN_INPUT = "min-w-0 flex-1 bg-transparent text-base text-[#14213d] outline-none placeholder:text-[#64748b]";
+const LOGIN_FIELD_ICON = "h-5 w-5 shrink-0 text-[#94a3b8] transition group-focus-within:text-blue-600 dark:text-[#64748b]";
 // Téléphone : voile blanc léger derrière le formulaire (la photo floue reste bien visible).
 export const PHONE_BLUR_VEIL = "linear-gradient(180deg,rgba(255,255,255,0) 0,rgba(255,255,255,0) 60px,rgba(255,255,255,.2) 160px,rgba(255,255,255,.26))";
 
@@ -110,6 +116,28 @@ export function LoginScreen({
   // Fond flou seulement si la copie floue existe et se charge ; sinon l'écran d'aujourd'hui.
   const blurred = Boolean(blurSrc) && !blurFailed;
   const onBlurError = () => setBlurFailed(true);
+  // Ajout de Pacifique (10/12/2026), ordinateur seulement : le bas du bloc de gauche (slogan + 4 lignes cochées)
+  // s'arrête à la hauteur du bas de la carte blanche, la dernière ligne alignée sur son bord bas (1280 à 1920).
+  // Mesuré à l'écran, refait à chaque changement de taille ; téléphone inchangé (ce bloc y est caché).
+  const asideRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const [desktopTextBottom, setDesktopTextBottom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const aside = asideRef.current, card = cardRef.current;
+    if (!aside || !card) return undefined;
+    const align = () => {
+      if (!window.matchMedia?.("(min-width: 1024px)").matches) { setDesktopTextBottom(null); return; }
+      const gap = Math.round(aside.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom);
+      setDesktopTextBottom(gap > 0 ? gap : 0);
+    };
+    align();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(align);
+    observer?.observe(aside); observer?.observe(card);
+    window.addEventListener("resize", align);
+    // La carte arrive en glissant : la mesure est refaite à la fin de son animation d'entrée.
+    card.addEventListener("animationend", align);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", align); card.removeEventListener("animationend", align); };
+  }, []);
 
   useEffect(() => {
     const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
@@ -133,13 +161,13 @@ export function LoginScreen({
       return "Votre compte n’est plus actif dans cet établissement.";
     }
     if (message.includes("auth/invalid-credential") || message.includes("auth/user-not-found") || message.includes("auth/wrong-password")) {
-      return "Email ou mot de passe incorrect.";
+      return "E-mail ou mot de passe incorrect.";
     }
     if (message.includes("auth/too-many-requests")) {
       return "Trop de tentatives de connexion. Réessayez plus tard.";
     }
     if (message.includes("auth/network-request-failed")) return userFacingError(loginError, "Connexion impossible.");
-    return "Email ou mot de passe incorrect.";
+    return "E-mail ou mot de passe incorrect.";
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -176,7 +204,7 @@ export function LoginScreen({
           <div className="absolute inset-0" style={{ background: DESKTOP_BLUR_VEIL }} />
         </div>
       )}
-      <aside className={`relative min-h-[120px] flex-[0_1_50%] overflow-hidden [border-radius:0_0_50%_50%/0_0_22px_22px] lg:h-auto lg:w-[55%] lg:flex-none lg:rounded-none${blurred ? " z-[1] max-lg:overflow-visible max-lg:[border-radius:0]" : ""}`}>
+      <aside ref={asideRef} className={`relative min-h-[120px] flex-[0_1_50%] overflow-hidden [border-radius:0_0_50%_50%/0_0_22px_22px] lg:h-auto lg:w-[55%] lg:flex-none lg:rounded-none${blurred ? " z-[1] max-lg:overflow-visible max-lg:[border-radius:0]" : ""}`}>
         {blurred && (
           // Téléphone : dessous, la même photo entière en flou léger, À L'ENDROIT (jusqu'en bas de l'écran), avec un voile blanc léger ;
           // par-dessus, la copie floue au même endroit que la photo nette, qui s'efface doucement sur elle.
@@ -208,7 +236,8 @@ export function LoginScreen({
             </li>
           ))}
         </ul>
-        <div className="absolute inset-x-0 bottom-0 hidden p-5 pb-10 text-white lg:block lg:p-14">
+        <div data-login-desktop-text className={`absolute inset-x-0 bottom-0 hidden p-5 pb-10 text-white lg:block lg:p-14${desktopTextBottom === null ? "" : " lg:pb-0"}`}
+          style={desktopTextBottom === null ? undefined : { bottom: desktopTextBottom }}>
           <h1 className="text-[1.65rem] font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-5xl">{LOGIN_SLOGAN}</h1>
           <ul className="mt-6 hidden gap-3 text-lg lg:grid">
             {LOGIN_ADVANTAGES.map((advantage, index) => (
@@ -220,12 +249,14 @@ export function LoginScreen({
           </ul>
         </div>
       </aside>
-      {/* Téléphone : le slogan est déjà dans le logo ; ce titre reste seulement pour les lecteurs d'écran. */}
+      {/* Téléphone : le slogan est déjà écrit sous le logo ; ce titre reste seulement pour les lecteurs d'écran. */}
       <h1 className="sr-only lg:hidden">{LOGIN_SLOGAN}</h1>
-      <div className={`relative flex min-h-0 flex-1 basis-0 flex-col items-center justify-center overflow-y-auto ${blurred ? "bg-transparent px-4 py-3.5 max-lg:-mt-[62px]" : "bg-white px-5 py-2"} lg:mt-0 lg:basis-auto lg:overflow-visible lg:rounded-none ${blurred ? "" : "lg:bg-[#F5F7FB] "}lg:px-10 lg:py-6`}>
-      <section className={`flex w-full max-w-[460px] flex-1 flex-col justify-evenly gap-1 bg-white [animation:loginCardIn_520ms_ease-out] lg:block lg:flex-none lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-white/80 lg:p-6 lg:shadow-[0_24px_80px_rgba(15,23,42,0.10)]${blurred ? " relative z-[2] rounded-[24px] border border-white/80 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)]" : ""}`}>
+      {/* Petit lot 10/12/2026 : sur petit écran, la zone de la carte garde toujours la hauteur de la carte (max-lg:min-h-fit) ;
+          c'est la photo du haut qui rétrécit. Avant, la carte était coupée en haut et en bas. */}
+      <div className={`relative flex min-h-0 flex-1 basis-0 flex-col items-center justify-center overflow-y-auto max-lg:min-h-fit ${blurred ? "bg-transparent px-4 py-3.5 max-lg:-mt-[62px]" : "bg-white px-5 py-2"} lg:mt-0 lg:basis-auto lg:overflow-visible lg:rounded-none ${blurred ? "" : "lg:bg-[#F5F7FB] "}lg:px-10 lg:py-6`}>
+      <section ref={cardRef} className={`flex w-full max-w-[460px] flex-1 flex-col justify-evenly gap-1 bg-white [animation:loginCardIn_520ms_ease-out] lg:block lg:flex-none lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-white/80 lg:p-6 lg:shadow-[0_24px_80px_rgba(15,23,42,0.10)]${blurred ? " relative z-[2] rounded-[24px] border border-white/80 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)]" : ""}`}>
         <div className="max-lg:[&>div]:min-h-0 max-lg:[@media(max-height:800px)]:[&_img]:max-h-16 max-lg:[@media(max-height:700px)]:[&_img]:max-h-12">
-          <PlatformLogoSlot logoUrl={platformLogoUrl} shadow={false} />
+          <PlatformLogoSlot logoUrl={platformLogoUrl} shadow={false} slogan />
         </div>
 
         {error === ARCHIVED_TEACHER_LOGIN_MARKER ? <div className="mt-5 grid gap-4 text-center sm:mt-7">
@@ -239,15 +270,15 @@ export function LoginScreen({
 
         <form onSubmit={submit} className="grid min-w-0 gap-2 lg:mt-6 lg:gap-4">
           <label className="group grid gap-1 text-[13px] font-semibold text-slate-700 lg:gap-2 lg:text-sm">
-            Email
-            <span className="flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4">
-              <Mail className="h-5 w-5 shrink-0 text-slate-400 transition group-focus-within:text-blue-600" />
+            E-mail
+            <span className={LOGIN_FIELD}>
+              <Mail className={LOGIN_FIELD_ICON} />
               <input
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 type="email"
                 required
-                className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400"
+                className={LOGIN_INPUT}
                 placeholder="email@ecole.com"
               />
             </span>
@@ -255,20 +286,20 @@ export function LoginScreen({
 
           <label className="group grid gap-1 text-[13px] font-semibold text-slate-700 lg:gap-2 lg:text-sm">
             Mot de passe
-            <span className="flex h-11 min-w-0 items-center gap-3 rounded-2xl border border-slate-200 bg-[#F8FAFC] px-3 transition duration-200 group-focus-within:border-blue-500 group-focus-within:bg-white group-focus-within:shadow-[0_0_0_4px_rgba(59,130,246,0.12)] lg:h-14 lg:px-4">
-              <Lock className="h-5 w-5 shrink-0 text-slate-400 transition group-focus-within:text-blue-600" />
+            <span className={LOGIN_FIELD}>
+              <Lock className={LOGIN_FIELD_ICON} />
               <input
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 type={showPassword ? "text" : "password"}
                 required
-                className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-slate-400"
+                className={LOGIN_INPUT}
                 placeholder="Votre mot de passe"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-ink"
+                className="rounded-full p-1.5 text-[#94a3b8] transition hover:bg-[#f1f5f9] hover:text-[#14213d] dark:text-[#64748b]"
                 aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
               >
                 {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
@@ -280,7 +311,7 @@ export function LoginScreen({
 
           <button
             disabled={loading}
-            className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-ink font-semibold text-white transition duration-200 hover:bg-[#0f1a30] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
+            className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] font-semibold text-white transition duration-200 hover:bg-[#1e40af] active:scale-[0.98] active:bg-[#1e40af] disabled:cursor-not-allowed disabled:bg-[#4a6bd0] lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
           >
             {loading ? "Connexion..." : "Se connecter"}
           </button>

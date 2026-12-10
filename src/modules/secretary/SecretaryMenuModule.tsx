@@ -1,3 +1,5 @@
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import type { ReactNode } from "react";
@@ -129,6 +131,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       <button type="button" onClick={() => setSocialSupportOpen(true)} className={menuButtonClass}><span className={menuIconClass}><HeartPulse className="h-5 w-5" /></span><span className="font-bold text-ink">Cas sociaux et prises en charge</span></button>
       <button type="button" onClick={() => setHistoryDrawerOpen(true)} className={menuButtonClass}><span className={menuIconClass}><Clock3 className="h-5 w-5" /></span><span className="font-bold text-ink">Historique</span></button>
       <button type="button" onClick={() => setArchiveDrawerOpen(true)} className={menuButtonClass}><span className={menuIconClass}><CalendarRange className="h-5 w-5" /></span><span className="font-bold text-ink">Année scolaire</span></button>
+      <OwnPasswordEntry email={user.email} /><AppearanceSettings />
       <button onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100" type="button"><LogOut className="h-4 w-4" /> Déconnexion</button>
       <AppVersion />
     </div>

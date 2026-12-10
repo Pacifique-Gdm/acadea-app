@@ -56,7 +56,7 @@ test("encaissements répartis : Auth réel, concurrence, arriérés, social, cor
       currency: "USD", status: "EN_PREPARATION", phase3FixtureId: f.tag, cutoffAt });
     for (const [suffix, configured] of [["old1", true], ["old2", false]] as const) {
       const oldYear = `${f.tag}-${suffix}`, oldStudent = `${oldYear}-student`, oldFee = `${oldYear}-fee`, oldVersion = `${oldYear}-version`;
-      await f.put(`schoolYears/${oldYear}`, { schoolId: f.school, name: configured ? "2025-2026" : "2024-2025", status: "archived", startsAt: configured ? "2025-09-01" : "2024-09-01", currency: configured ? "CDF" : "USD" });
+      await f.put(`schoolYears/${oldYear}`, { schoolId: f.school, name: configured ? "2025-2026" : "2024-2025", status: "archived", startsAt: configured ? "2025-09-01" : "2024-09-01", currency: "CDF" });
       await f.put(`students/${oldStudent}`, { schoolId: f.school, schoolYearId: oldYear, className: "1ère Secondaire", status: "ACTIVE",
         ...(!configured ? {} : { importedFromStudentId: `${f.tag}-old2-student` }) });
       await f.put(`feeTypes/${oldFee}`, { schoolId: f.school, schoolYearId: oldYear, name: "Ancien minerval", className: "1ère Secondaire", amount: 100 });
@@ -77,12 +77,23 @@ test("encaissements répartis : Auth réel, concurrence, arriérés, social, cor
       const entries = (await ledger()).filter(m => m.originSchoolYearId === oldYear);
       expect(entries).toHaveLength(2); expect(entries.reduce((n, m) => n + m.amountMinor, 0)).toBe(10000);
       expect(entries.every(m => m.collectionSchoolYearId === f.year)).toBe(true);
-      expect(entries.every(m => m.currency === (suffix === "old1" ? "CDF" : "USD"))).toBe(true);
+      expect(entries.every(m => m.currency === "CDF")).toBe(true);
       // Lot 27c-3a : un arriéré va dans les lignes « … (arriéré AAAA-AAAA) » de son année d'origine, jamais dans les rubriques de l'année.
       expect(entries.every(m => m.lines.every((line: { rubricId: string }) => line.rubricId.startsWith(`ARR__${oldYear}__`)))).toBe(true);
       if (suffix === "old1") expect(entries.every(m => m.configVersionId === `${oldYear}-version`)).toBe(true);
       else expect(entries.every(m => m.configVersionId === null && m.lines.length === 1 && m.lines[0].rubricId === `ARR__${oldYear}__UNALLOCATED`)).toBe(true);
     }
+    // Une école = une seule monnaie : une ancienne dette d'une année en USD n'est pas encaissée dans l'année en CDF (409), rien n'est enregistré.
+    const old3 = `${f.tag}-old3`;
+    await f.put(`schoolYears/${old3}`, { schoolId: f.school, name: "2023-2024", status: "archived", startsAt: "2023-09-01", currency: "USD" });
+    await f.put(`students/${old3}-student`, { schoolId: f.school, schoolYearId: old3, className: "1ère Secondaire", status: "ACTIVE" });
+    await f.put(`feeTypes/${old3}-fee`, { schoolId: f.school, schoolYearId: old3, name: "Ancien minerval", className: "1ère Secondaire", amount: 100 });
+    await f.db.doc(`students/${f.tag}-old2-student`).update({ importedFromStudentId: `${old3}-student` });
+    const beforeOld3 = (await ledger()).length;
+    const refusedOld3 = await invoke(handler, token, request(30, { feeTypeId: `${old3}-fee`, debtSchoolYearId: old3 }));
+    expect(refusedOld3.status).toBe(409); expect(refusedOld3.payload.code).toBe("debt-currency-mismatch");
+    expect((await ledger()).length).toBe(beforeOld3);
+    expect((await f.db.collection("payments").where("schoolYearId", "==", old3).get()).size).toBe(0);
 
     // School reduction and unpaid commitments create no ledger entry.
     const socialStudent = `${f.tag}-social`;

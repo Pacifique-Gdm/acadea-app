@@ -36,7 +36,7 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("formate les compteurs des cartes et tableaux sans toucher aux montants stockés", () => {
-    expect(dashboard).toContain('typeof card.value === "number" ? formatCount(card.value) : card.value');
+    expect(readFileSync("src/components/ui/SphereGrid.tsx", "utf8")).toContain('typeof value === "number" ? formatCount(value) : value');
     expect(dashboard).toContain("formatCount(row.total)");
     expect(dashboard).toContain("formatCount(stats.totalStudents)");
     expect(adminDashboard).toContain("formatCount(row.total)");
@@ -44,21 +44,21 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("conserve dans les deux vues les mêmes blocs et la grille responsive des cartes", () => {
-    for (const label of ["KPI financier", "Transactions du jour"]) {
+    for (const label of ["Indicateurs financiers", "Transactions du jour"]) {
       expect(adminDashboard).toContain(label);
       expect(dashboard).toContain(label);
     }
-    expect(adminDashboard).toContain("Mouvement des transactions par jour");
+    expect(adminDashboard).toContain("Entrées et sorties");
     expect(dashboard).toContain("<TransactionComboChart");
     expect(adminDashboard).toContain("buildDashboardClassRows(filteredStudents)");
     expect(dashboard).toContain("stats.classRows.map");
-    expect(adminDashboard).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"');
-    expect(dashboard).toContain('className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3"');
+    expect(adminDashboard).toContain("<SphereGrid items={cards} />");
+    expect(dashboard).toContain("<SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />");
     expect(dashboard).toContain('className="mt-3 overflow-x-auto"');
   });
 
   it("expose tous les blocs, périodes, reset et filtre école attendus", () => {
-    for (const label of ["KPI financier", "Recouvrement selon les filtres sélectionnés.", "Transactions du jour", "Élèves par classe", "Réinitialiser", "Exporter PDF", "Toutes les écoles", "Toutes mes écoles"]) expect(dashboard).toContain(label);
+    for (const label of ["Indicateurs financiers", "Recouvrement selon les filtres sélectionnés.", "Transactions du jour", "Élèves par classe", "Réinitialiser", "Exporter PDF", "Toutes les écoles", "Toutes mes écoles"]) expect(dashboard).toContain(label);
     expect(dashboard).toContain("transactionPeriod");
     expect(dashboard).toContain("onSchoolChange(\"\")");
     expect(portal).toContain("<CoordinationDashboard");
@@ -66,7 +66,7 @@ describe("alignement du Dashboard Coordination", () => {
 
   it("place le titre et sa description avant la barre responsive complète", () => {
     const heading = dashboard.indexOf('data-testid="coordination-dashboard-heading"');
-    const title = dashboard.indexOf(">Dashboard</h1>", heading);
+    const title = dashboard.indexOf(">Accueil</h1>", heading);
     const description = dashboard.indexOf("Statistiques limitées aux années actives alignées", title);
     const actions = dashboard.indexOf('data-testid="coordination-dashboard-actions"');
     expect(heading).toBeGreaterThan(-1);
@@ -74,7 +74,7 @@ describe("alignement du Dashboard Coordination", () => {
     expect(description).toBeGreaterThan(title);
     expect(actions).toBeGreaterThan(description);
     expect(dashboard).not.toContain("lg:flex-row lg:items-end lg:justify-between");
-    expect(dashboard).toContain("grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-");
+    expect(dashboard).toContain("grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-");
     for (const control of ["Filtrer par école", "Filtrer par section", "Date de début", "Date de fin", "Réinitialiser", "Exporter PDF"]) {
       expect(dashboard).toContain(control);
     }
@@ -106,7 +106,7 @@ describe("alignement du Dashboard Coordination", () => {
     // 30/11/2026 (accord de l'utilisateur) : même choix d'écoles et mêmes noms de blocs que l'écran.
     expect(pdf).toContain('selectedSchoolId ? contextSchool.name : `Toutes les écoles (${formatCount(schools.length)})`');
     expect(dashboard).toContain('user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})');
-    for (const section of ["Indicateurs", "KPI financier", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Mouvement des transactions par jour", "Élèves par classe"]) expect(pdf).toContain(section);
+    for (const section of ["Indicateurs", "Indicateurs financiers", "dashboardPdfFeeTable", "dashboardPdfFeeShareChart", "Transactions du jour", "Entrées et sorties", "Élèves par classe"]) expect(pdf).toContain(section);
   });
 
   it("rend les cartes multi-devises sur des lignes distinctes et un graphique par devise", () => {

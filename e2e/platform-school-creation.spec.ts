@@ -143,7 +143,7 @@ test("propage le niveau canonique et les options jusqu'aux formulaires Admin et 
 
     await drawer.getByLabel("Nom de l'école").fill(schoolName);
     await drawer.getByLabel("Nom de l'Administrateur").fill("Administrateur secondaire E2E");
-    await drawer.getByLabel("Email admin école").fill(adminEmail);
+    await drawer.getByLabel("E-mail admin école").fill(adminEmail);
     await drawer.getByLabel("Mot de passe admin").fill(adminPassword);
     await drawer.getByLabel(expectedOption, { exact: true }).check();
 
@@ -166,6 +166,7 @@ test("propage le niveau canonique et les options jusqu'aux formulaires Admin et 
     const adminPage = await adminContext.newPage();
     await login(adminPage, adminEmail, adminPassword, /\/dashboard/);
     await adminPage.getByRole("button", { name: "Menu", exact: true }).click();
+    await adminPage.getByRole("button", { name: /^École et organisation/ }).click();
     await adminPage.getByRole("button", { name: /^Paramètres école/ }).click();
     const settings = adminPage.getByRole("dialog", { name: "Paramètres école" });
     await expect(settings.getByText(expectedOption, { exact: true })).toBeVisible();

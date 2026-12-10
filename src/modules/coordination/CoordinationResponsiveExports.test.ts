@@ -28,9 +28,9 @@ describe("responsive et exports Coordination", () => {
     expect(control).toContain('headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]}');
   });
 
-  it("empile les commandes mobiles et réserve les colonnes denses au très grand écran", () => {
-    expect(students).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 xl:grid-cols-");
-    expect(control).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-");
+  it("empile les commandes mobiles et met les commandes sur une ligne dès l'ordinateur (1024 px)", () => {
+    expect(students).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-");
+    expect(control).toContain("grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))");
     expect(control).not.toContain("lg:flex lg:flex-nowrap");
   });
 
@@ -53,7 +53,7 @@ describe("responsive et exports Coordination", () => {
 
   it("garde les tableaux dans leur propre zone de défilement et les formulaires mobiles sur une colonne", () => {
     expect(menu).toContain('className="max-w-full overflow-x-auto"');
-    expect(control).toContain('className="max-w-full overflow-x-auto"');
+    expect(control).toContain("<StickyScrollGroup><StickyScrollTable><table");
     expect(menu).toContain('className="grid min-w-0 gap-2 sm:grid-cols-2"');
     expect(subCoordinations).toContain('className="grid grid-cols-1 gap-2 sm:grid-cols-2"');
     expect(subCoordinations).toContain("min-w-0 break-words");
@@ -66,7 +66,7 @@ describe("responsive et exports Coordination", () => {
     expect(drawer).toContain("shrink-0 border-t");
     expect(menu).toContain("toolbar={drawerToolbar()}");
     expect(menu).toContain("footer={drawerFooter()}");
-    expect(control).toContain('toolbar={<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"');
+    expect(control).toMatch(/data-control-history-filters[\s\S]*?<select aria-label="Type d'historique"[\s\S]*?Paiements<\/option>[\s\S]*?Dépenses<\/option>[\s\S]*?Autres entrées<\/option>[\s\S]*?Salaire\/Prime<\/option>/);
     expect(subCoordinations).toContain("sticky top-0 z-10");
   });
 

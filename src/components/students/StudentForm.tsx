@@ -201,6 +201,7 @@ export function StudentForm({
   return (
     <form
       className="grid gap-3"
+      data-form-grid
       aria-busy={isSaving}
       onSubmit={(event) => {
         event.preventDefault();
@@ -268,7 +269,7 @@ export function StudentForm({
         />
         {birthDateError && <span id="student-birth-date-error" role="alert" className="text-sm font-medium text-red-700">{birthDateError}</span>}
       </label>
-      <Field label="Adresse" value={form.address} onChange={(value) => setForm({ ...form, address: value })} />
+      <div className="min-w-0"><Field label="Adresse" value={form.address} onChange={(value) => setForm({ ...form, address: value })} /></div>
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Classe
         <select value={form.className} disabled={subclassAddSaving || subclassDeletePending} onChange={(event) => { const selected = structuredClasses.find((item) => !item.parentClassId && item.active !== false && item.name === event.target.value); resetSubclassContext(); setForm({ ...form, classId: selected?.id, className: event.target.value as SchoolClass, option: undefined, classOptionKey: undefined, subClassId: undefined }); }} className="input">
@@ -354,7 +355,7 @@ export function StudentForm({
             const phone = event.target.value;
             setQuickParent({ ...quickParent, phone, password: !quickParent.password || quickParent.password === quickParent.phone ? phone : quickParent.password });
           }} className="input" placeholder="Téléphone" />
-          <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value })} className="input" placeholder="Email" />
+          <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value })} className="input" placeholder="E-mail" />
           <PasswordField label="Mot de passe temporaire" value={quickParent.password} onChange={(value) => setQuickParent({ ...quickParent, password: value })} visible={showQuickParentPassword} onToggle={() => setShowQuickParentPassword(!showQuickParentPassword)} placeholder="Mot de passe temporaire" />
           {quickParentFeedback && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm font-semibold text-emerald-700">{quickParentFeedback}</p>}
           <button onClick={onCreateParent} className="primary-button" type="button"><Plus className="h-4 w-4" /> Créer et sélectionner</button>
@@ -388,7 +389,7 @@ export function StudentForm({
       </section>
       <ErrorNotice error={errorMessage} />
       <div className="grid grid-cols-2 gap-2">
-        <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving}>Réinitialiser</button>
+        <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving} data-perd-saisie>Réinitialiser</button>
         <button className="primary-button" type="submit" disabled={isSaving}>
           <CheckCircle2 className="h-4 w-4" /> {isSaving ? "Enregistrement…" : "Sauver"}
         </button>

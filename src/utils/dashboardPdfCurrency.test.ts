@@ -26,7 +26,7 @@ const options = {
   classRows: [{ className: "1ère Humanité Sciences", girls: 1, boys: 2, total: 3 }],
   totalGirls: 1, totalBoys: 2, totalStudents: 3, totalClasses: 1, totalParents: 2,
   administrators: 1, cashiers: 1, disciplineDirectors: 1,
-  feeProgressRows: [{ name: "Minerval", official: 6000, reduction: 1000, expected: 5000, paid: 1000, remaining: 4000, rate: 20 }],
+  feeProgressRows: [{ name: "Examen", official: 0, reduction: 0, expected: 0, paid: 0, remaining: 0, rate: 0 }, { name: "Minerval", official: 6000, reduction: 1000, expected: 5000, paid: 1000, remaining: 4000, rate: 20 }],
   feeShares: [{ name: "Minerval", amount: 1000, percentage: 20 }, { name: "Impayés", amount: 4000, percentage: 80 }],
   transactionChartRows: [{ date: "2026-10-13", label: "13 oct.", payments: 1000, expenses: 200 }],
   transactionPeriodLabel: "5 derniers jours",
@@ -58,9 +58,9 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(sections).not.toContain("Dettes historiques");
     expect(sections).not.toContain("Arriérés des années antérieures");
     expect(sections).toContain("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année");
-    expect(sections).toContain("$12,00");
+    expect(sections).toContain("12,00 $");
     expect(sections).toContain("Minerval");
-    expect(sections).toContain("Mouvement des transactions par jour");
+    expect(sections).toContain("Entrées et sorties");
     expect(sections).toContain("Répartition des montants");
     expect(sections).toContain("1ère Humanité Sciences");
     expect(sections).not.toContain("$1 000,00");
@@ -69,7 +69,7 @@ describe("Dashboard PDF — couverture et devises", () => {
   it("refuse l'export si une transaction a une devise différente de l'année", async () => {
     await expect(exportDashboardReportPdf({
       ...options, transactions: [{ ...options.transactions[0], currency: "USD" }],
-    })).rejects.toThrow("devise différente");
+    })).rejects.toThrow("n'a pas la bonne monnaie");
     expect(render).not.toHaveBeenCalled();
   });
 
@@ -85,7 +85,7 @@ describe("Dashboard PDF — couverture et devises", () => {
   it("n'ajoute aucun saut de page forcé", async () => {
     await exportDashboardReportPdf(options);
     const sections: string[] = render.mock.calls[0]?.[0].sections ?? [];
-    expect(sections.some((section) => section.includes("Mouvement des transactions par jour"))).toBe(true);
+    expect(sections.some((section) => section.includes("Entrées et sorties"))).toBe(true);
     expect(sections.some((section) => section.includes("Élèves par classe"))).toBe(true);
     expect(sections.join(" ")).not.toContain("[PAGE_BREAK]");
   });

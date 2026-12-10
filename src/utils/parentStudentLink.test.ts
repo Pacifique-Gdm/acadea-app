@@ -18,7 +18,7 @@ describe("liaison Parent ↔ Élève", () => {
   it("sépare les confirmations exactes de liaison et de déliaison depuis la fiche Parent", () => {
     expect(isExactParentLinkConfirmation(PARENT_LINK_CONFIRMATION)).toBe(true);
     expect(isExactParentStudentUnlinkConfirmation(PARENT_STUDENT_UNLINK_CONFIRMATION)).toBe(true);
-    for (const value of ["lier à ce parent", "LIER A CE PARENT", "LIER À CE PARENT ", "DÉLIER À CET ÉLÈVE ", "DÉLIER A CET ELEVE"]) {
+    for (const value of ["lier à ce parent", "LIER À CE PARENT ", "DÉLIER À CET ÉLÈVE "]) {
       expect(isExactParentLinkConfirmation(value)).toBe(false);
       expect(isExactParentStudentUnlinkConfirmation(value)).toBe(false);
     }

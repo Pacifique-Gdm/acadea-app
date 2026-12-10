@@ -110,7 +110,7 @@ describe("finalisation du module Coordination", () => {
   });
 
   it("réutilise les champs et helpers Acadéa pour créer une Sous-coordination", () => {
-    for (const label of ["Nom", "Postnom", "Prénom", "Téléphone", "Email", "Mot de passe temporaire", "Circonscription", "Écoles à superviser"]) expect(subManagement).toContain(label);
+    for (const label of ["Nom", "Postnom", "Prénom", "Téléphone", "E-mail", "Mot de passe temporaire", "Circonscription", "Écoles à superviser"]) expect(subManagement).toContain(label);
     expect(subManagement).toContain("temporaryPasswordAfterPhoneChange");
     expect(subManagement).toContain("MultiSelectDropdown");
     expect(subManagement).toContain("schoolIds.length");
@@ -139,7 +139,7 @@ describe("finalisation du module Coordination", () => {
 
   it("maintient un en-tête Coordination fixe avec actualisation et boîte temps réel", () => {
     expect(portal).toContain('className="sticky top-0 z-20 w-full border-b');
-    expect(portal).toContain('className="mx-auto flex max-w-6xl flex-wrap');
+    expect(portal).toContain('className="flex flex-wrap');
     expect(portal).toContain('aria-label="Actualiser"');
     expect(portal).toContain('aria-label="Boîte à Messagerie"');
     expect(portal).toContain("useCoordinationInbox");

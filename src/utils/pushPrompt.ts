@@ -32,6 +32,16 @@ export const ANDROID_BLOCKED_STEPS = [
   "Trouvez Acadéa dans « Bloqué » et choisissez « Autoriser ».",
   "Revenez dans Acadéa et touchez « Activer ».",
 ];
+/** Lot « attente » (6/12/2026) : sur ordinateur (ni iPhone ni Android), étapes du navigateur, pas du téléphone. */
+export function isComputerDevice(device: PushDevice) {
+  return !device.ios && !device.android;
+}
+export const COMPUTER_BLOCKED_STEPS = [
+  "Cliquez sur le cadenas (ou l'icône des réglages) à gauche de l'adresse du site.",
+  "Choisissez « Paramètres du site » (ou « Autorisations »).",
+  "À la ligne « Notifications », choisissez « Autoriser ».",
+  "Revenez dans Acadéa et cliquez sur « Activer ».",
+];
 export const IOS_BLOCKED_STEPS = [
   "Ouvrez l'application Réglages de l'iPhone.",
   "Touchez « Notifications », puis « Acadéa ».",

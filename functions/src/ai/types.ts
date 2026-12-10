@@ -29,6 +29,8 @@ export interface AiWritingRequest {
   length: AiLength;
   additionalInstruction: string;
   consentConfirmed: boolean;
+  /** Noms de l'école présents dans le texte, pour les masquer. Absent des pages ouvertes avant la mise en ligne. */
+  knownNames?: unknown;
 }
 
 export interface AiWarning { code: string; severity: "info" | "warning" | "critical"; title: string; message: string; field?: string }

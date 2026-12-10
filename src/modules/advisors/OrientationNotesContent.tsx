@@ -3,10 +3,14 @@
 // - Direction des études (élèves de ses sections) et administrateur : lecture seule.
 // Jamais visibles par les enseignants ni par les parents (le serveur refuse).
 import { useMemo, useState } from "react";
-import { ErrorNotice } from "../../components/ui";
+import { X } from "lucide-react";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { filterAdvisorStudents, saveOrientationNote, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote, type OrientationNoteInput } from "./advisorService";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -44,6 +48,9 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
   const matches = useMemo(() => studentSearch.trim() ? filterAdvisorStudents(students.value?.students ?? [], studentSearch).slice(0, 20) : [], [students.value, studentSearch]);
   const set = (patch: Partial<OrientationNoteInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
 
+  const closeForm = () => { setEditing(undefined); setSaveError(null); };
+  const askCloseForm = usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
+
   async function submit() {
     if (!editing || saving) return;
     setSaving(true); setSaveError(null); setNotice("");
@@ -55,8 +62,9 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
     } catch (reason) { setSaveError(reason); } finally { setSaving(false); }
   }
 
-  if (editing) return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <button type="button" className="secondary-button w-full justify-center" onClick={() => { setEditing(undefined); setSaveError(null); }}>Retour aux notes</button>
+  if (editing) return <form className="relative grid gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={askCloseForm}><X className="h-4 w-4" /></button>
     <p className="rounded border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">Note confidentielle · visible par vous, la direction des études et l'administrateur ; jamais par les enseignants ni les parents.</p>
     <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">
@@ -75,7 +83,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
     {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{notice}</p>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</button>}
     <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des notes…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des notes…" shape="rows" />}
     {value && value.notes.length === 0 && <p className={card}>Aucune note de suivi.</p>}
     {value?.notes.map((note) => <article key={note.id} className={card}>
       <p className="font-semibold text-ink">{note.studentName} <span className="text-xs font-normal text-slate-500">· {note.className}</span> <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">confidentielle</span></p>

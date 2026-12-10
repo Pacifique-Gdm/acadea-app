@@ -58,8 +58,8 @@ describe("contrôle Super Administrateur de l’Assistant IA", () => {
   });
 
   it("confirme et audite la remise à zéro sans modifier limite ni activation", () => {
-    expect(platform).toContain('aria-label="Réinitialiser le quota mensuel"');
-    expect(platform).toContain('title="Réinitialiser le quota mensuel"');
+    expect(platform).toContain('<IconHintButton label="Remettre à zéro"');
+    expect(platform).toContain("><BackToZeroIcon /></IconHintButton>");
     expect(platform).toContain("setAiQuotaResetTarget(drawerSchool)");
     expect(platform).toContain("confirmSchoolAiQuotaReset");
     expect(service).toContain('"platformAiResetMonthlyUsage"');

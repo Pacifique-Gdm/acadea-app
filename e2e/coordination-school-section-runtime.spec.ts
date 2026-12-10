@@ -23,6 +23,7 @@ test("une section activée dans Paramètres école apparaît dans les filtres Co
     const adminPage = await adminContext.newPage();
     await fixture.login(adminPage, "school_admin");
     await adminPage.getByRole("button", { name: "Menu", exact: true }).last().click();
+    await adminPage.getByRole("button", { name: /^École et organisation/ }).click();
     await adminPage.getByRole("button", { name: /^Paramètres école/ }).click();
     const settings = adminPage.getByRole("dialog", { name: "Paramètres école" });
     await settings.getByLabel("Maternelle", { exact: true }).click();

@@ -1,3 +1,6 @@
+import { countLabel, plural } from "../../utils/plural";
+import { HeaderRotation } from "../../components/layout/HeaderRotation";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
@@ -7,16 +10,17 @@ import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerS
 import { syncAppBadge } from "../../utils/appBadge";
 import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
-import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, GraduationCap, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, RotateCcw, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
-import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, PlatformCard, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
+import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
 import { PlatformStatusDistributionCard } from "../../components/platform/PlatformStatusDistributionCard";
-import { AdminDrawer, Field, ImageUploadField, LogoutButton, PasswordField } from "../../components/ui";
+import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField, SphereGrid } from "../../components/ui";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
 import { reconcileRealtimeSchoolUsers, useRealtimeSchoolUsers } from "../../hooks/useRealtimeSchoolUsers";
+import { formatCount } from "../../utils/numberFormat";
 import { savePlatformSettings } from "../../services/firestoreData";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
@@ -34,6 +38,10 @@ import { orderSchoolYears } from "../../utils/schoolYears";
 import { SchoolInformationEditDrawer } from "./SchoolInformationEditDrawer";
 import { primeSchoolLogo } from "../../services/schoolLogo";
 import { SchoolAcronymEditDrawer } from "./SchoolAcronymEditDrawer";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
+import { SchoolAccountsDrawer } from "../../components/account/SchoolAccountsDrawer";
+import { UserAccountDrawer } from "../../components/account/UserAccountDrawer";
+import type { ManagedAccount } from "../../services/userAccounts";
 import { schoolInformationPatch } from "./schoolInformation";
 import type { SchoolInformationDraft } from "./schoolInformation";
 import { canonicalSchoolOption, normalizeSchoolOptions, schoolOptionDisplayName, SCHOOL_OPTION_RENAME_CONFIRMATION } from "../../utils/schoolOptions";
@@ -48,8 +56,15 @@ import { counterAsksReload, mergeSchoolHistory, needsSchoolDrawerLoad, schoolCla
 import { schoolCountLabel, useSlowFlag } from "./schoolSearchStatus";
 import type { AppData, AppUser, AuditLog, BiometricTerminal, BiometricTerminalStatus, School, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
+import { AcadeaLogo } from "../../components/ui/AcadeaLogo";
+import { isCurrentOfficialLogo } from "../../components/ui/acadeaWordmark";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { BackToZeroIcon, IconHintButton } from "../../components/ui/IconHintButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
+import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -145,6 +160,9 @@ export function PlatformModule({
   const [typeFilter, setTypeFilter] = useState<"all" | NonNullable<School["schoolType"]>>("all");
   const [sortBy, setSortBy] = useState<SchoolSort>("az");
   const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const adminModalRef = useRef<HTMLElement>(null);
+  const askCloseAdminModal = usePhoneBack(adminModalOpen, () => setAdminModalOpen(false), "fenetre", () => hasTypedText(adminModalRef.current));
+  const terminalFormRef = useRef<HTMLDivElement>(null);
   const [adminSaveError, setAdminSaveError] = useState("");
   const [adminSaving, setAdminSaving] = useState(false);
   const adminSavingRef = useRef(false);
@@ -183,6 +201,9 @@ export function PlatformModule({
   const [schoolEditSaving, setSchoolEditSaving] = useState(false);
   const [schoolEditError, setSchoolEditError] = useState("");
   const [schoolAcronymTargetId, setSchoolAcronymTargetId] = useState("");
+  // 9/12/2026 : comptes et mots de passe (tiroirs « Comptes et mots de passe » et « Modifier l'utilisateur »).
+  const [accountsSchool, setAccountsSchool] = useState<{ id: string; name: string } | null>(null);
+  const [accountEdit, setAccountEdit] = useState<{ userId: string; schoolName: string } | null>(null);
   const [schoolAcronymSaving, setSchoolAcronymSaving] = useState(false);
   const [schoolAcronymError, setSchoolAcronymError] = useState("");
   const [optionRenameTarget, setOptionRenameTarget] = useState("");
@@ -250,6 +271,8 @@ export function PlatformModule({
   const totalStudents = platformStats?.students ?? "—";
   const totalParents = platformStats?.parents ?? "—";
   const totalAdmins = platformStats?.admins ?? "—";
+  // Sphères : attente pendant la lecture ; « — » seulement si la lecture a échoué.
+  const statsReady = Boolean(platformStats || platformLoadError);
   const schoolCardDescription = platformStats
     ? `${platformStats.schools.active} actives, ${platformStats.schools.suspended} suspendues`
     : "Chiffres en cours de chargement";
@@ -487,7 +510,7 @@ export function PlatformModule({
     if (!school || schoolStatusSavingRef.current) return;
     const action = school.status === "active" ? "suspend" : "reactivate";
     const expectedConfirmation = action === "suspend" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE";
-    if (schoolStatusConfirmation !== expectedConfirmation) return;
+    if (!confirmationMatches(schoolStatusConfirmation, expectedConfirmation)) return;
 
     schoolStatusSavingRef.current = true;
     setSchoolStatusSaving(true);
@@ -594,6 +617,9 @@ export function PlatformModule({
     setTerminalFormOpen(false);
     setTerminalError("");
   }
+
+  /** Croix et « Annuler » du formulaire : question si du texte a été tapé. */
+  const askCloseTerminalForm = () => phoneBack.requestClose({ close: resetTerminalForm, losesInput: () => hasTypedText(terminalFormRef.current) });
 
   function openBiometricDrawer(school: School) {
     setBiometricSchoolId(school.id);
@@ -731,9 +757,9 @@ export function PlatformModule({
     if (!schoolDeleteTarget || schoolDeleteLoading) return;
     const school = schoolDeleteTarget;
     const normalizedConfirmation = schoolDeleteConfirmation.trim();
-    if (normalizedConfirmation !== "SUPPRIMER ECOLE") {
+    if (!confirmationMatches(normalizedConfirmation, "SUPPRIMER ÉCOLE")) {
       setSchoolActionSuccess("");
-      setSchoolActionError("Confirmation de suppression invalide. Tapez exactement SUPPRIMER ECOLE.");
+      setSchoolActionError("Confirmation de suppression invalide. Tapez exactement SUPPRIMER ÉCOLE.");
       return;
     }
 
@@ -821,16 +847,9 @@ export function PlatformModule({
     setAdminModalOpen(true);
   }
 
-  function openEditAdminModal(admin: AppUser) {
-    setAdminSaveError("");
-    setEditingAdminId(admin.id);
-    setAdminName(admin.name);
-    setAdminPhone(admin.phone ?? "");
-    setModalAdminEmail(admin.email);
-    setModalAdminPassword("");
-    setModalAdminPasswordConfirm("");
-    setShowModalPassword(false);
-    setAdminModalOpen(true);
+  // 9/12/2026 : le nom et l'adresse changés par le serveur sont repris tout de suite dans la liste affichée.
+  function applySavedAccount(account: ManagedAccount) {
+    updateData({ users: data.users.map((item) => (item.id === account.id ? { ...item, name: account.name, email: account.email } : item)) }, { persist: false });
   }
 
   async function saveAdmin() {
@@ -978,6 +997,7 @@ export function PlatformModule({
       const result = await saveSchoolAiAssistantSetting(user, school, { monthlyLimit });
       updateData({ schools: data.schools.map((item) => item.id === school.id ? { ...item, aiAssistant: result.aiAssistant } : item), auditLogs: [result.auditLog, ...data.auditLogs] }, { persist: false });
       setAiAssistantMessage("Quota mensuel enregistré.");
+      typedTextSaved("[aria-label=\"Quota mensuel de l'Assistant IA\"]");
     } catch (error) {
       setAiAssistantError(userFacingError(error, "Enregistrement de la limite impossible."));
     } finally {
@@ -1214,7 +1234,7 @@ export function PlatformModule({
   }
 
   const platformTabs = [
-    { id: "dashboard" as const, label: "Dashboard", icon: LayoutDashboard },
+    { id: "dashboard" as const, label: "Accueil", icon: LayoutDashboard },
     { id: "students" as const, label: "Écoles", icon: Building2 },
     { id: "coordinations" as const, label: "Coordinations", icon: UsersRound },
     { id: "messages" as const, label: "Messages", icon: MessageSquare },
@@ -1239,6 +1259,7 @@ export function PlatformModule({
           maxBytes={250 * 1024}
           acceptSvg
           previewFit="contain"
+          preview={isCurrentOfficialLogo(platformLogoDraft) ? <AcadeaLogo logoUrl={platformLogoDraft} className="w-32 shrink-0">{null}</AcadeaLogo> : undefined}
         />
         {platformLogoMessage && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{platformLogoMessage}</p>}
         <ErrorNotice error={platformLogoError} />
@@ -1262,7 +1283,7 @@ export function PlatformModule({
       <>
         <Field label="Nom de l'école" value={schoolName} onChange={setSchoolName} />
         <Field label="Nom de l'Administrateur" value={mainAdminName} onChange={setMainAdminName} />
-        <Field label="Email admin école" value={adminEmail} onChange={setAdminEmail} type="email" />
+        <Field label="E-mail admin école" value={adminEmail} onChange={setAdminEmail} type="email" />
         <PasswordField label="Mot de passe admin" value={adminPassword} onChange={setAdminPassword} />
         <label className="grid gap-1 text-sm font-medium text-slate-700">Devise
           <select className="input" value={schoolCurrency} onChange={(event) => setSchoolCurrency(event.target.value as "USD" | "CDF")}>
@@ -1337,15 +1358,19 @@ export function PlatformModule({
       <EnvironmentBanner />
       <div className="min-w-0 pt-[68px]">
         <header className={`fixed inset-x-0 ${showStagingBanner ? "top-9 sm:top-10" : "top-0"} z-20 max-w-full border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur`}>
-          <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
+          <div className="flex w-full min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-white font-bold text-ink">
-              {platformLogoUrl ? <img src={platformLogoUrl} alt="" className="h-full w-full object-contain p-1" /> : "A"}
+            {/* Ordinateur (1024 px et plus) : le logo est déjà en haut du menu de gauche. */}
+            <div className="flex h-10 shrink-0 items-center lg:hidden">
+              <AcadeaLogo logoUrl={platformLogoUrl} className="w-20 sm:w-28">
+                <img src={platformLogoUrl || "/acadea-icon.png"} alt="" className="h-10 w-10 object-contain" />
+              </AcadeaLogo>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="break-words text-lg font-bold text-ink">Plateforme Acadéa</p>
-              <p className="break-words text-xs text-slate-500">{roleLabels[user.role]} | dashboard SaaS anonymisé</p>
-            </div>
+            {/* Lot Accueil (5/12/2026) : informations en alternance, comme les écoles (Super admin : « Acadéa »). */}
+            <HeaderRotation items={[
+              { primary: user.name ? `Bonjour, ${user.name}` : "", secondary: roleLabels[user.role] },
+              { primary: "Plateforme Acadéa", secondary: "dashboard SaaS anonymisé" },
+            ]} />
             {/* Lot 25 : actualisation et cloche, comme chez l'Administrateur. */}
             <button type="button" onClickCapture={() => setHeaderRefreshToken((value) => value + 1)} onClick={() => onRefresh?.()} className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser"><RefreshCw className="h-4 w-4" /></button>
             <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
@@ -1358,27 +1383,30 @@ export function PlatformModule({
         <PushNotificationPrompt user={user} />
         {messagingOpen && <MessagingDrawerShell onClose={() => setMessagingOpen(false)}><PlatformMessages user={user} section="inbox" inbox={platformInbox} /></MessagingDrawerShell>}
 
-        <main className="mx-auto grid w-full max-w-7xl min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
+        <main className="grid w-full min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
           <ErrorNotice error={platformLoadError} onRetry={platformRetry.retry} />
           <ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} />
           <ErrorNotice error={schoolActionError} onRetry={schoolActionRetry?.message === schoolActionError ? schoolActionRetry.run : undefined} />
           {schoolActionSuccess && <p className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{schoolActionSuccess}</p>}
 
           {platformView === "dashboard" && (
-            <section className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <PlatformCard label="Écoles" value={totalSchools} icon={BookOpen} description={schoolCardDescription} tone="mint" />
-              <PlatformCard label="Élèves totalisés" value={totalStudents} icon={GraduationCap} description={`Chiffre agrégé, sans détail individuel${statsTimeDescription}`} tone="sky" />
-              <PlatformCard label="Parents" value={totalParents} icon={UsersRound} description={`Comptes rattachés aux écoles${statsTimeDescription}`} tone="violet" />
-              <PlatformCard label="Administrateurs" value={totalAdmins} icon={ShieldCheck} description="Comptes administrateurs école" tone="amber" />
-            </section>
+            <SphereGrid items={[
+              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise", detail: schoolCardDescription },
+              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu", detail: `Chiffre agrégé, sans détail individuel${statsTimeDescription}` },
+              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet", detail: `Comptes rattachés aux écoles${statsTimeDescription}` },
+              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange", detail: "Comptes administrateurs école" },
+              // Deux chiffres déjà lus pour les répartitions plus bas : aucune lecture en plus, deux lignes pleines.
+              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo", detail: "Toutes les Coordinations" },
+              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert", detail: platformStats ? `Sur ${formatCount(platformStats.schools.total)} écoles` : undefined },
+            ]} />
           )}
 
           {platformView === "dashboard" && (
             <section className="grid min-w-0 gap-4">
               <ErrorNotice error={coordinationLoadError} onRetry={retryCoordinations} />
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-                <PlatformStatusDistributionCard title="Répartition des écoles par statut" description="État global des établissements de la plateforme." total={platformStats?.schools.total ?? "—"} totalLabel="école(s)" items={schoolStatusChart} />
-                <PlatformStatusDistributionCard title="Répartition des Coordinations par statut" description="État global des Coordinations de la plateforme." total={coordinationsLoaded ? coordinations.length : "—"} totalLabel="Coordination(s)" items={coordinationsLoaded ? coordinationStatusChart : null} />
+                <PlatformStatusDistributionCard title="Répartition des écoles par statut" description="État global des établissements de la plateforme." total={platformStats?.schools.total ?? "—"} totalLabel={plural(platformStats?.schools.total ?? 0, "école")} items={schoolStatusChart} />
+                <PlatformStatusDistributionCard title="Répartition des Coordinations par statut" description="État global des Coordinations de la plateforme." total={coordinationsLoaded ? coordinations.length : "—"} totalLabel={plural(coordinationsLoaded ? coordinations.length : 0, "Coordination")} items={coordinationsLoaded ? coordinationStatusChart : null} />
               </div>
             </section>
           )}
@@ -1432,7 +1460,7 @@ export function PlatformModule({
                     onSelect={() => openSchoolDrawer(school.id)}
                   />
                 ))}
-                {serverSearch.hasMore && <button type="button" className="secondary-button justify-center" disabled={serverSearch.loading} onClick={serverSearch.loadMore}>{serverSearch.loading ? "Chargement…" : `Voir plus (${serverSearch.total - (serverSearch.schools?.length ?? 0)} restante(s))`}</button>}
+                {serverSearch.hasMore && <button type="button" className="secondary-button justify-center" disabled={serverSearch.loading} onClick={serverSearch.loadMore}>{serverSearch.loading ? "Chargement…" : `Voir plus (${countLabel(serverSearch.total - (serverSearch.schools?.length ?? 0), "restante")})`}</button>}
               </div>
             </section>
           )}
@@ -1518,6 +1546,8 @@ export function PlatformModule({
                 )}
               </div>
 
+              <OwnPasswordEntry email={user.email} />
+              <AppearanceSettings />
               <div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">
                 <LogoutButton onClick={onLogout} />
               </div>
@@ -1581,8 +1611,9 @@ export function PlatformModule({
                 ))}
               </select>
             </label>
-            <div className="grid gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm">
-              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            {/* Ordinateur : les 4 onglets, un trait, puis les 4 boutons sur une seule ligne (data-drawer-line, styles.css). */}
+            <div className="grid gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm" data-drawer-line>
+              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" data-line="tabs">
                 {(["overview", "info", "admins", "history"] as SchoolDetailTab[]).map((tab) => (
                   <button
                     key={tab}
@@ -1596,10 +1627,10 @@ export function PlatformModule({
                   </button>
                 ))}
               </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4">
+              <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
                 <button onClick={() => openSchoolEditDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">Modifier</button>
                 <button onClick={() => requestSchoolStatusChange(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
-                  {drawerSchool.status === "active" ? "Suspendre" : "Reactiver"}
+                  {drawerSchool.status === "active" ? "Suspendre" : "Réactiver"}
                 </button>
                 <button onClick={() => openBiometricDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
                   Terminal biométrique
@@ -1610,9 +1641,7 @@ export function PlatformModule({
               </div>
             </div>
             {schoolDetailLoading && (
-              <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                Chargement des données de cette école...
-              </p>
+              <LoadingSkeleton label="Chargement des données de cette école..." shape="cards" count={6} />
             )}
             {schoolDetailError && (
               <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
@@ -1676,7 +1705,7 @@ export function PlatformModule({
                   </div>
                   <div className="flex items-center justify-between gap-3 rounded border border-slate-200 bg-white p-3 text-sm text-slate-700">
                     <span><strong>Utilisation ce mois</strong><br />{drawerAiUsage.monthlyUsage} / {drawerAiUsage.monthlyLimit}</span>
-                    <button type="button" title="Réinitialiser le quota mensuel" aria-label="Réinitialiser le quota mensuel" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700 transition hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><RotateCcw className="h-4 w-4" /></button>
+                    <IconHintButton label="Remettre à zéro" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><BackToZeroIcon /></IconHintButton>
                   </div>
                   {aiQuotaLoading && <p role="status" className="text-sm text-slate-500">Actualisation du quota…</p>}
                   {aiQuotaWarning && <p role="alert" className="text-sm text-amber-800">{aiQuotaWarning} <button type="button" className="underline" disabled={aiQuotaLoading} onClick={() => void refreshSchoolQuota(drawerSchool.id, schoolDetailRequestRef.current)}>Réessayer</button></p>}
@@ -1716,7 +1745,7 @@ export function PlatformModule({
                 <div className="grid gap-2"><InfoRow label="Sigle" value={drawerSchool.acronym ?? "-"} /><button type="button" className="secondary-button justify-center" onClick={() => { setSchoolAcronymError(""); setSchoolAcronymTargetId(drawerSchool.id); }}>Modifier le sigle</button></div>
                 <InfoRow label="Adresse" value={drawerSchool.address || "-"} />
                 <InfoRow label="Téléphone" value={drawerSchool.phone || "-"} />
-                <InfoRow label="Email" value={drawerSchool.email || "-"} />
+                <InfoRow label="E-mail" value={drawerSchool.email || "-"} />
                 <InfoRow label="Devise" value={drawerSchool.motto?.trim() || "-"} />
                 <label className="grid gap-1 rounded bg-slate-50 p-3 text-sm">
                   <span className="font-semibold text-slate-500">Devise monétaire de l'année sélectionnée</span>
@@ -1770,6 +1799,9 @@ export function PlatformModule({
                 >
                   <Plus className="h-4 w-4" /> Ajouter un admin
                 </button>
+                <button onClick={() => setAccountsSchool({ id: drawerSchool.id, name: drawerSchool.name })} className="secondary-button w-full justify-center" type="button" data-open-school-accounts>
+                  <UsersRound className="h-4 w-4" /> Comptes et mots de passe
+                </button>
                 {drawerAdmins.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun administrateur pour cette école.</p>}
                 {drawerAdmins.map((admin) => (
                   <div key={admin.id} className="rounded border border-slate-200 p-3">
@@ -1782,7 +1814,7 @@ export function PlatformModule({
                       <StatusPill active={admin.status !== "inactive"} />
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => openEditAdminModal(admin)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
+                      <button onClick={() => setAccountEdit({ userId: admin.id, schoolName: drawerSchool.name })} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
                         Modifier
                       </button>
                       <button onClick={() => void toggleAdminStatus(admin)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
@@ -1825,6 +1857,9 @@ export function PlatformModule({
         />
       )}
 
+      {accountsSchool && <SchoolAccountsDrawer key={accountsSchool.id} schoolId={accountsSchool.id} schoolName={accountsSchool.name} onClose={() => setAccountsSchool(null)} onAccountSaved={applySavedAccount} />}
+      {accountEdit && <UserAccountDrawer key={accountEdit.userId} userId={accountEdit.userId} context={accountEdit.schoolName} onClose={() => setAccountEdit(null)} onSaved={applySavedAccount} />}
+
       {schoolAcronymTarget && <SchoolAcronymEditDrawer key={schoolAcronymTarget.id} school={schoolAcronymTarget} saving={schoolAcronymSaving} error={schoolAcronymError} onClose={() => !schoolAcronymSaving && setSchoolAcronymTargetId("")} onSave={(acronym, confirmation) => void saveSchoolAcronym(acronym, confirmation)} />}
 
       {biometricSchool && (
@@ -1840,7 +1875,7 @@ export function PlatformModule({
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="font-bold text-ink">Terminaux liés</p>
-                <p className="text-sm text-slate-500">{biometricSchoolTerminals.length} terminal(aux) enregistré(s)</p>
+                <p className="text-sm text-slate-500">{countLabel(biometricSchoolTerminals.length, "terminal enregistré", "terminaux enregistrés")}</p>
               </div>
               <button onClick={openCreateTerminalForm} className="primary-button justify-center" type="button">
                 <Plus className="h-4 w-4" /> Ajouter un terminal
@@ -1848,13 +1883,13 @@ export function PlatformModule({
             </div>
 
             {terminalFormOpen && (
-              <div className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+              <div ref={terminalFormRef} className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
                     <p className="text-sm text-slate-500">Le terminal sera rattaché uniquement à cette école.</p>
                   </div>
-                  <button onClick={resetTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
+                  <button onClick={askCloseTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -1889,7 +1924,7 @@ export function PlatformModule({
                   </label>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <button onClick={resetTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
+                  <button onClick={askCloseTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
                   <button onClick={saveTerminal} className="primary-button justify-center" type="button">
                     <CheckCircle2 className="h-4 w-4" /> Enregistrer le terminal
                   </button>
@@ -1926,7 +1961,7 @@ export function PlatformModule({
                       <InfoRow label="Emplacement" value={terminal.location || "-"} />
                       <InfoRow label="Terminal ID" value={terminal.terminalId} />
                       <InfoRow label="Date d'ajout" value={new Date(terminal.createdAt).toLocaleDateString("fr-FR")} />
-                      <InfoRow label="Dernière synchronisation" value={terminal.lastSyncAt ? new Date(terminal.lastSyncAt).toLocaleString("fr-FR") : "-"} />
+                      <InfoRow label="Dernière synchronisation" value={terminal.lastSyncAt ? formatDateAtHour(terminal.lastSyncAt) : "-"} />
                       {terminal.notes && <InfoRow label="Notes" value={terminal.notes} />}
                     </div>
                   </article>
@@ -2025,7 +2060,7 @@ export function PlatformModule({
             <ErrorNotice error={schoolActionError} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
-              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || schoolStatusConfirmation !== (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE")}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
+              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
             </div>
           </div>
         </AdminDrawer>
@@ -2034,7 +2069,7 @@ export function PlatformModule({
       {schoolDeleteTarget && (
         <AdminDrawer title="Supprimer l'école" onClose={closeDeleteSchoolDialog} closeLabel="Annuler la suppression de l'école">
           <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
-            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ECOLE
+            Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ÉCOLE
           </p>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
@@ -2045,13 +2080,13 @@ export function PlatformModule({
                 setSchoolActionError("");
               }}
               className="input"
-              placeholder="SUPPRIMER ECOLE"
+              placeholder="SUPPRIMER ÉCOLE"
               disabled={schoolDeleteLoading}
             />
           </label>
-          {schoolDeleteConfirmation && schoolDeleteConfirmation.trim() !== "SUPPRIMER ECOLE" && (
+          {schoolDeleteConfirmation && !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE") && (
             <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-700">
-              Confirmation incorrecte. Saisissez exactement : SUPPRIMER ECOLE
+              Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
             </p>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -2060,7 +2095,7 @@ export function PlatformModule({
             </button>
             <button
               onClick={() => void deleteSchool()}
-              disabled={schoolDeleteLoading || schoolDeleteConfirmation.trim() !== "SUPPRIMER ECOLE"}
+              disabled={schoolDeleteLoading || !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE")}
               className="inline-flex min-w-0 items-center justify-center rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               type="button"
             >
@@ -2072,19 +2107,19 @@ export function PlatformModule({
 
       {adminModalOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4">
-          <section className="max-h-[calc(100vh-2rem)] w-full max-w-lg min-w-0 overflow-y-auto rounded border border-slate-200 bg-white p-4 shadow-xl sm:p-5">
+          <section ref={adminModalRef} className="max-h-[calc(100vh-2rem)] w-full max-w-lg min-w-0 overflow-y-auto rounded border border-slate-200 bg-white p-4 shadow-xl sm:p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-ink">{editingAdminId ? "Modifier administrateur" : "Ajouter administrateur"}</h2>
                 <p className="text-sm text-slate-500">{selectedSchool?.name}</p>
               </div>
-              <button onClick={() => setAdminModalOpen(false)} className="rounded bg-slate-100 p-2">
+              <button onClick={askCloseAdminModal} className="rounded bg-slate-100 p-2">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-5 grid gap-3">
               <Field label="Nom" value={adminName} onChange={setAdminName} />
-              <Field label="Email" value={modalAdminEmail} onChange={setModalAdminEmail} type="email" />
+              <Field label="E-mail" value={modalAdminEmail} onChange={setModalAdminEmail} type="email" />
               <Field label="Téléphone" value={adminPhone} onChange={setAdminPhone} />
               {!editingAdminId && (
                 <>

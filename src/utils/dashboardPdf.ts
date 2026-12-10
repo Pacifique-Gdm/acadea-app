@@ -1,15 +1,26 @@
 import type { School, SchoolYear } from "../types";
-import type { DashboardFeeProgressRow, DashboardFeeShare } from "./dashboardStats";
+import type { DashboardFeeProgressRow } from "./dashboardStats";
+import { buildFinancialPies, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "./financialPies";
+import { accueilPdfFilename } from "./accueilPdfFilename";
 import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./pdf";
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
+import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "./cashFlowSummary";
 import { formatCount } from "./numberFormat";
-import { sumMoney } from "./money";
 import { formatPercentFr } from "./percentFr";
+
+/** Date de génération des PDF de l'Accueil, sans les secondes : « 07/12/2026 14:23 » (en haut et en bas de page). */
+export function dashboardPdfGeneratedAt(date: Date) {
+  return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+}
 
 type DashboardTransaction = { id: string; type: string; label: string; amount: number; currency: SchoolCurrency; date: string };
 export type DashboardPdfChartRow = { date: string; label: string; payments: number; expenses: number };
 type DashboardClassRow = { className: string; girls: number; boys: number; total: number };
-const chartColors = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4", "#84cc16", "#f97316"];
+
+/** Les 6 chiffres de l'Accueil, dans les mêmes cartes que l'écran. */
+export function dashboardPdfSpheres(rows: { label: string; value: string }[]) {
+  return pdfInfoGrid(rows, { columns: 3, className: "dp-spheres" });
+}
 
 /**
  * Le PDF du Dashboard suit l'écran : mêmes blocs, mêmes noms, même ordre, mêmes chiffres.
@@ -18,15 +29,20 @@ const chartColors = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#06
  * son contenu (bloc « pdf-keep-together »), aucun saut de page forcé.
  */
 export const dashboardPdfStyles = `<style>
+  .acadea-pdf .dashboard-pdf .dp-spheres { gap: 8px; margin: 8px 0 6px; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box { min-height: 0; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; text-align: left; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box span { display: block; margin: 0 0 4px; color: #64748b; font-size: 10.5px; font-weight: 600; line-height: 14px; text-transform: none; letter-spacing: normal; }
+  .acadea-pdf .dashboard-pdf .dp-spheres .info-box strong { display: block; color: #14213d; font-size: 18px; font-weight: 700; line-height: 22px; white-space: nowrap; overflow-wrap: normal; }
+  .acadea-pdf .dashboard-pdf.pdf-section { margin-bottom: 12px; }
   .acadea-pdf .dashboard-pdf .dp-nowrap, .acadea-pdf .dashboard-pdf .dp-nowrap * { white-space: nowrap !important; overflow-wrap: normal !important; word-break: keep-all !important; }
-  .acadea-pdf .dashboard-pdf .dp-kpi { border: 1px solid #dbe4ef; padding: 10px 12px; }
+  .acadea-pdf .dashboard-pdf .dp-kpi { border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; padding: 10px 14px; }
   .acadea-pdf .dashboard-pdf .dp-kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .acadea-pdf .dashboard-pdf .dp-kpi-head p { margin: 0; color: #64748b; font-size: 9px; }
-  .acadea-pdf .dashboard-pdf .dp-badge { font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 4px; }
-  .acadea-pdf .dashboard-pdf .dp-bar { height: 8px; background: #f1f5f9; border-radius: 4px; margin: 8px 0; overflow: hidden; }
-  .acadea-pdf .dashboard-pdf .dp-bar i { display: block; height: 8px; border-radius: 4px; }
-  .acadea-pdf .dashboard-pdf .dp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .acadea-pdf .dashboard-pdf .dp-metric { background: #f8fafc; border: 1px solid #eef2f7; padding: 6px 8px; }
+  .acadea-pdf .dashboard-pdf .dp-badge { font-size: 11px; font-weight: 800; padding: 4px 11px; border-radius: 4px; }
+  .acadea-pdf .dashboard-pdf .dp-bar { height: 10px; background: #e8eef5; border-radius: 5px; margin: 8px 0 10px; overflow: hidden; }
+  .acadea-pdf .dashboard-pdf .dp-bar i { display: block; height: 10px; border-radius: 5px; }
+  .acadea-pdf .dashboard-pdf .dp-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .acadea-pdf .dashboard-pdf .dp-metric { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 7px 10px; }
   .acadea-pdf .dashboard-pdf .dp-metric span { display: block; color: #64748b; font-size: 8.5px; }
   .acadea-pdf .dashboard-pdf .dp-metric strong { display: block; color: #14213d; font-size: 11.5px; }
   .acadea-pdf .dashboard-pdf .dp-note { margin-top: 6px; padding: 4px 8px; border-radius: 4px; font-size: 9.5px; }
@@ -41,14 +57,22 @@ export const dashboardPdfStyles = `<style>
   .acadea-pdf .dashboard-pdf table.dp-table .dp-center { text-align: center !important; }
   .acadea-pdf .dashboard-pdf table.dp-table tr.dp-total td { font-weight: 800; background: #f0fdf4; }
   .acadea-pdf .dashboard-pdf .dp-chart p { font-size: 9.5px; color: #475569; }
-  .acadea-pdf .dashboard-pdf .dp-share { display: flex; gap: 14px; align-items: center; margin-top: 10px; background: #f8fafc; border: 1px solid #eef2f7; padding: 8px; }
-  .acadea-pdf .dashboard-pdf .dp-share ul { flex: 1; list-style: none; margin: 0; padding: 0; }
-  .acadea-pdf .dashboard-pdf .dp-share li { display: flex; justify-content: space-between; gap: 8px; font-size: 9.5px; background: #ffffff; padding: 3px 6px; margin-bottom: 4px; }
+  .acadea-pdf .dashboard-pdf .dp-pies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+  .acadea-pdf .dashboard-pdf .dp-pie { border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; padding: 9px 12px; }
+  .acadea-pdf .dashboard-pdf .dp-pie h3 { margin: 0 0 8px; color: #14213d; font-size: 11.5px; font-weight: 700; line-height: 15px; }
+  .acadea-pdf .dashboard-pdf .dp-pie p { margin: 0; color: #475569; font-size: 10px; line-height: 14px; }
+  .acadea-pdf .dashboard-pdf .dp-pie-chart { display: flex; justify-content: center; margin-bottom: 8px; }
+  .acadea-pdf .dashboard-pdf .dp-pie ul { list-style: none; margin: 0; padding: 0; }
+  .acadea-pdf .dashboard-pdf .dp-pie li { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 2px 0; color: #475569; font-size: 10px; line-height: 14px; }
+  .acadea-pdf .dashboard-pdf .dp-pie li strong { color: #14213d; }
+  .acadea-pdf .dashboard-pdf .dp-pie li.dp-pie-total { margin-top: 3px; padding-top: 5px; border-top: 1px solid #e2e8f0; }
+  .acadea-pdf .dashboard-pdf .dp-pie p.dp-pie-message { padding: 60px 0; text-align: center; }
+  .acadea-pdf .dashboard-pdf .dp-pie p.dp-pie-note { margin-top: 6px; color: #64748b; font-size: 8.5px; line-height: 12px; }
   .acadea-pdf .dashboard-pdf .dp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; margin-right: 5px; }
   .acadea-pdf .dashboard-pdf .dp-arrears { border: 1px solid #fde68a; background: #fffbeb; padding: 8px 10px; font-size: 10.5px; }
   .acadea-pdf .dashboard-pdf .dp-arrears p { margin: 0; }
   .acadea-pdf .dashboard-pdf .dp-arrears strong { display: block; margin-top: 2px; }
-  .acadea-pdf .dashboard-pdf .dp-chart { border: 1px solid #e2e8f0; background: #f8fafc; padding: 8px; margin-top: 8px; }
+  .acadea-pdf .dashboard-pdf .dp-chart { border: 1px solid #e2e8f0; border-radius: 4px; background: #ffffff; padding: 8px; margin-top: 8px; }
   .acadea-pdf .dashboard-pdf .dp-chart h3 { margin: 0 0 4px; font-size: 11px; color: #14213d; }
   .acadea-pdf .dashboard-pdf .dp-exclusions { border: 1px solid #fcd34d; background: #fffbeb; padding: 8px 10px; font-size: 10px; color: #78350f; }
   .acadea-pdf .dashboard-pdf .dp-exclusions p { margin: 2px 0; }
@@ -87,10 +111,10 @@ export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduc
   const colors = recoveryColors(recoveryRate);
   const metrics = [
     ["Officiel", official], ["Réductions", reduction], ["Net exigible", expected],
-    ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste", remaining],
+    ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste à payer", remaining],
   ] as const;
   return `<div class="dp-kpi">
-    <div class="dp-kpi-head"><div><strong>${escapePdfHtml(title)}</strong><p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
+    <div class="dp-kpi-head"><div>${title ? `<strong>${escapePdfHtml(title)}</strong>` : ""}<p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
     <div class="dp-bar"><i style="width:${Math.max(0, Math.min(100, recoveryRate))}%;background:${colors.bar}"></i></div>
     <div class="dp-metrics">${metrics.map(([label, value]) => `<div class="dp-metric"><span>${escapePdfHtml(label)}</span><strong class="dp-nowrap">${escapePdfHtml(amount(value))}</strong></div>`).join("")}</div>
     ${formerPaid > 0 ? `<div class="dp-note former">${escapePdfHtml(formerStudentsNote(amount(formerPaid)))}</div>` : ""}
@@ -111,44 +135,36 @@ export function dashboardPdfFeeTable(rows: DashboardFeeProgressRow[], currency: 
   </table>`;
 }
 
-/** Comme l'écran : un anneau avec le total au centre, puis la liste des montants. */
-export function dashboardPdfFeeShareChart(rows: DashboardFeeShare[], currency: SchoolCurrency) {
-  if (!rows.length) return `<div class="dp-share" aria-label="Répartition des montants"><p>Aucun montant encaissé pour cette sélection.</p></div>`;
-  const total = sumMoney(rows.map((row) => row.amount));
-  const circumference = 2 * Math.PI * 46;
-  let offset = 0;
-  const color = (row: DashboardFeeShare, index: number) => row.color && /^#[0-9a-f]{6}$/i.test(row.color) ? row.color : chartColors[index % chartColors.length];
-  const arcs = rows.map((row, index) => {
-    const length = Math.max(0, Math.min(100, row.percentage)) / 100 * circumference;
-    const arc = `<circle cx="60" cy="60" r="46" fill="none" stroke="${color(row, index)}" stroke-width="12" stroke-dasharray="${length.toFixed(2)} ${(circumference - length).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 60 60)"/>`;
-    offset += length;
-    return arc;
-  }).join("");
-  return `<div class="dp-share" aria-label="Répartition des montants">
-    <svg width="120" height="120" viewBox="0 0 120 120"><circle cx="60" cy="60" r="46" fill="none" stroke="#e2e8f0" stroke-width="12"/>${arcs}<text x="60" y="56" text-anchor="middle" font-size="9" fill="#64748b">Total</text><text x="60" y="69" text-anchor="middle" font-size="7.2" font-weight="700" fill="#14213d">${escapePdfHtml(formatCurrencyMoney(total, currency))}</text></svg>
-    <ul>${rows.map((row, index) => `<li><span><span class="dp-dot" style="background:${color(row, index)}"></span>${escapePdfHtml(row.name)}</span><strong class="dp-nowrap">${escapePdfHtml(`${formatCurrencyMoney(row.amount, currency)} · ${formatPercentFr(row.percentage, 1)}`)}</strong></li>`).join("")}</ul>
-  </div>`;
+/** Comme l'écran : les deux camemberts plats, côte à côte. Aucune marge sur le dessin : html2canvas la compterait deux fois. */
+export function dashboardPdfFeeShareChart(amounts: FinancialPieAmounts, currency: SchoolCurrency) {
+  const amount = (value: number) => formatCurrencyMoney(value, currency);
+  return `<div class="dp-pies" aria-label="Répartition des montants">${buildFinancialPies(amounts).map((pie) => `<div class="dp-pie"><h3>${escapePdfHtml(pie.title)}</h3>${pie.message
+    ? `<p class="dp-pie-message">${escapePdfHtml(financialPieMessage(pie.message, amounts, amount))}</p>`
+    : `<div class="dp-pie-chart"><svg width="250" height="109" viewBox="0 0 ${PIE_WIDTH} ${PIE_HEIGHT}">${pie.slices.map((slice) => `<path d="${slice.path}" fill="${slice.color}"/>`).join("")}${pie.slices.map((slice) => `<text x="${slice.x}" y="${slice.y + 5}" text-anchor="${slice.anchor}" font-size="14" font-weight="700" fill="${slice.textColor ?? "#14213d"}">${escapePdfHtml(slice.text)}</text>`).join("")}</svg></div>
+    <ul>${pie.legend.map((row) => `<li><span><span class="dp-dot" style="background:${row.color}"></span>${escapePdfHtml(row.label)}</span><strong class="dp-nowrap">${escapePdfHtml(amount(row.amount))}</strong></li>`).join("")}<li class="dp-pie-total"><strong>${escapePdfHtml(pie.total.label)}</strong><strong class="dp-nowrap">${escapePdfHtml(amount(pie.total.amount))}</strong></li></ul>`}${pie.note ? `<p class="dp-pie-note">${escapePdfHtml(pie.note)}</p>` : ""}</div>`).join("")}</div>`;
 }
 
-/** « Mouvement des transactions par jour » : barres comme l'écran, et chaque montant écrit dessous. */
+/** « Entrées et sorties » : modèle C « Entrées contre sorties », comme l'écran (5/12/2026).
+ * Mêmes lignes par jour, une seule monnaie par appel, calcul en centimes (buildCashFlowSummary). */
 export function dashboardPdfTransactionChart(rows: DashboardPdfChartRow[], currency: SchoolCurrency, periodLabel: string) {
-  if (!rows.length) return "<p>Aucune donnée pour cette période.</p>";
-  const maximum = Math.max(1, ...rows.flatMap((row) => [row.payments, row.expenses]));
-  const width = 700;
-  const groupWidth = (width - 20) / rows.length;
-  const bars = rows.map((row, index) => {
-    const center = 10 + groupWidth * index + groupWidth / 2;
-    const payment = row.payments / maximum * 85;
-    const expense = row.expenses / maximum * 85;
-    return `<rect x="${(center - 16).toFixed(1)}" y="${(100 - payment).toFixed(1)}" width="14" height="${payment.toFixed(1)}" rx="3" fill="#2a9d8f"/><rect x="${(center + 2).toFixed(1)}" y="${(100 - expense).toFixed(1)}" width="14" height="${expense.toFixed(1)}" rx="3" fill="#dc2626"/><text x="${center.toFixed(1)}" y="114" text-anchor="middle" font-size="9" fill="#475569">${escapePdfHtml(row.label || row.date)}</text>`;
-  }).join("");
-  const amount = (value: number) => escapePdfHtml(formatCurrencyMoney(value, currency));
-  return `<p style="margin:0 0 8px;line-height:1.4">Période : ${escapePdfHtml(periodLabel)}. Paiements en vert ; dépenses en rouge.</p>
+  const period = `<p style="margin:0 0 8px;line-height:1.4">Période : ${escapePdfHtml(periodLabel)}.</p>`;
+  const summary = buildCashFlowSummary(rows);
+  if (summary.empty) return `${period}<p>${escapePdfHtml(CASH_FLOW_EMPTY_TEXT)}</p>`;
+  const amount = (value: number) => escapePdfHtml(formatCashFlowMoney(value, currency));
+  const green = "#047857";
+  const red = "#dc2626";
+  const bar = (inflow: number, outflow: number, height: number) => {
+    const total = inflow + outflow;
+    const share = total > 0 ? (inflow / total) * 100 : 0;
+    return `<div style="display:flex;height:${height}px;border-radius:${height}px;overflow:hidden;background:#f1f5f9">${inflow > 0 ? `<span style="display:block;width:${share.toFixed(2)}%;background:${green}"></span>` : ""}${outflow > 0 ? `<span style="display:block;flex:1;background:${red}"></span>` : ""}</div>`;
+  };
+  const days = summary.days.map((day) => `<tr><td class="dp-nowrap">${escapePdfHtml(day.label)}</td><td style="width:45%">${bar(day.inflow, day.outflow, 8)}</td><td class="dp-right dp-nowrap" style="color:${day.balance < 0 ? red : "#475569"}">${amount(day.balance)}</td></tr>`).join("");
+  return `${period}
     <div aria-label="Graphique des transactions">
-      <svg width="100%" viewBox="0 0 ${width} 120"><line x1="10" x2="${width - 10}" y1="100" y2="100" stroke="#cbd5e1"/>${bars}</svg>
-      <table class="dp-table"><thead><tr><th>Jour</th>${rows.map((row) => `<th class="dp-right dp-nowrap">${escapePdfHtml(row.label || row.date)}</th>`).join("")}</tr></thead>
-      <tbody><tr><td>Paiements</td>${rows.map((row) => `<td class="dp-right dp-nowrap">${amount(row.payments)}</td>`).join("")}</tr>
-      <tr><td>Dépenses</td>${rows.map((row) => `<td class="dp-right dp-nowrap">${amount(row.expenses)}</td>`).join("")}</tr></tbody></table>
+      <div style="display:flex;justify-content:space-between;gap:12px;font-weight:700;margin-bottom:6px"><span class="dp-nowrap" style="color:${green}">Entrées · ${amount(summary.inflow)}</span><span class="dp-nowrap" style="color:${red}">Sorties · ${amount(summary.outflow)}</span></div>
+      ${bar(summary.inflow, summary.outflow, 14)}
+      <div style="text-align:center;margin:8px 0 18px"><div style="color:#64748b">Il reste</div><div class="dp-nowrap" style="font-size:20px;font-weight:700;color:${summary.balance < 0 ? red : "#14213d"}">${amount(summary.balance)}</div><div style="color:#475569">${escapePdfHtml(cashFlowSentence(summary, currency))}</div></div>
+      <table class="dp-table"><thead><tr><th>Jour</th><th></th><th class="dp-right">Solde du jour</th></tr></thead><tbody>${days}</tbody></table>
     </div>`;
 }
 
@@ -161,7 +177,7 @@ export function dashboardPdfTransactionsTable(transactions: { id: string; type: 
   return `<table class="dp-table">
     <colgroup><col style="width:15%"><col style="width:19%"><col style="width:44%"><col style="width:22%"></colgroup>
     <thead><tr><th>Date</th><th>Type</th><th>${escapePdfHtml(labelHeader)}</th><th class="dp-right">Montant</th></tr></thead>
-    <tbody>${transactions.length ? transactions.map((transaction) => `<tr><td class="dp-nowrap">${escapePdfHtml(formatDashboardPdfDate(transaction.date))}</td><td>${escapePdfHtml(transaction.type)}</td><td>${escapePdfHtml(transaction.label)}</td><td class="dp-right dp-nowrap" style="color:${transaction.amount >= 0 ? "#2a9d8f" : "#dc2626"}">${escapePdfHtml(`${transaction.amount >= 0 ? "+" : "-"}${transaction.currency ? formatCurrencyMoney(Math.abs(transaction.amount), transaction.currency) : "Devise historique inconnue"}`)}</td></tr>`).join("")
+    <tbody>${transactions.length ? transactions.map((transaction) => `<tr><td class="dp-nowrap">${escapePdfHtml(formatDashboardPdfDate(transaction.date))}</td><td>${escapePdfHtml(transaction.type)}</td><td>${escapePdfHtml(transaction.label)}</td><td class="dp-right dp-nowrap" style="color:${transaction.amount >= 0 ? "#2a9d8f" : "#dc2626"}">${escapePdfHtml(`${transaction.amount >= 0 ? "+" : "-"}${transaction.currency ? formatCurrencyMoney(Math.abs(transaction.amount), transaction.currency) : "Monnaie inconnue"}`)}</td></tr>`).join("")
       : `<tr><td colspan="4">Aucune transaction pour cette période.</td></tr>`}</tbody>
   </table>`;
 }
@@ -180,9 +196,9 @@ export function dashboardPdfClassTable(rows: (DashboardClassRow & { schoolName?:
 
 export async function exportDashboardReportPdf({
   school, year, sectionLabel, dateLabel, transactionsDateLabel, recoveryRate, totalPayments, arrearsCollections,
-  totalExpenses, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
+  totalExpenses, cash, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
   classRows, totalGirls, totalBoys, totalStudents, activeStudents, totalClasses, totalParents, administrators,
-  cashiers, disciplineDirectors, feeProgressRows, feeShares, transactionChartRows, transactionPeriodLabel,
+  cashiers, disciplineDirectors, feeProgressRows, transactionChartRows, transactionPeriodLabel,
 }: {
   school: School;
   year: SchoolYear;
@@ -194,6 +210,7 @@ export async function exportDashboardReportPdf({
   totalPayments: number;
   arrearsCollections: { currency: SchoolCurrency; amount: number }[];
   totalExpenses: number;
+  cash?: FinancialCash;
   official: number;
   reduction: number;
   expected: number;
@@ -206,7 +223,7 @@ export async function exportDashboardReportPdf({
   classRows: DashboardClassRow[];
   totalGirls: number;
   totalBoys: number;
-  /** Total du tableau « Élèves par classe » (filles + garçons), comme à l'écran. */
+  /** Total du tableau « Élèves par classe » : tous les élèves actifs, même sans sexe renseigné, comme à l'écran. */
   totalStudents: number;
   /** Carte « Nombre total d'élèves » : élèves actifs, le même chiffre que la carte de l'écran. */
   activeStudents?: number;
@@ -216,38 +233,41 @@ export async function exportDashboardReportPdf({
   cashiers: number;
   disciplineDirectors: number;
   feeProgressRows: DashboardFeeProgressRow[];
-  feeShares: DashboardFeeShare[];
   transactionChartRows: DashboardPdfChartRow[];
   transactionPeriodLabel: string;
 }) {
   const yearCurrency = resolveSchoolYearCurrency(year, school);
   if (transactions.some((transaction) => transaction.currency !== yearCurrency)) {
-    throw new Error("Export bloqué : une transaction porte une devise différente de l'année scolaire.");
+    throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const filters = [`Section : ${sectionLabel}`, `Dates : ${dateLabel}`, ...(transactionsDateLabel ? [`Transactions du jour : ${transactionsDateLabel}`] : []), `Graphique : ${transactionPeriodLabel}`];
   await renderAcadPdfPreview({
-    filename: `dashboard-${year.name}.pdf`, title: "Dashboard", school, year,
+    filename: accueilPdfFilename(school.name), title: "Accueil – Résumé de l'école", school, year,
     subtitle: filters.join(" | "),
+    generatedAtLabel: dashboardPdfGeneratedAt(new Date()),
     throwOnError: true,
+    exactTextBaseline: true,
     sections: [
       dashboardPdfStyles,
-      dashboardPdfBlock("Indicateurs", pdfInfoGrid([
+      dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Nombre total d'élèves", value: formatCount(activeStudents ?? totalStudents) },
         { label: "Nombre de classes", value: formatCount(totalClasses) },
         { label: "Nombre total de parents", value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
-      ], { columns: 3 })),
-      dashboardPdfBlock("KPI financier", dashboardPdfKpi({
-        title: "KPI financier", recoveryRate, currency: yearCurrency, official, reduction, expected,
+      ])),
+      // Lot Accueil : un seul titre « Indicateurs financiers » (celui du bloc), plus de titre répété dans la carte.
+      dashboardPdfBlock("Indicateurs financiers", dashboardPdfKpi({
+        title: "", recoveryRate, currency: yearCurrency, official, reduction, expected,
         paid: totalPayments, expenses: totalExpenses, remaining, formerPaid, overpaid,
       })),
-      dashboardPdfBlock("", dashboardPdfFeeTable(feeProgressRows, yearCurrency)),
-      dashboardPdfBlock("", dashboardPdfFeeShareChart(feeShares, yearCurrency)),
+      // Comme l'écran : un seul type de frais répéterait les montants du dessus.
+      ...(feeProgressRows.length === 1 ? [] : [dashboardPdfBlock("", dashboardPdfFeeTable(feeProgressRows, yearCurrency))]),
+      dashboardPdfBlock("", dashboardPdfFeeShareChart({ expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }, yearCurrency)),
       ...(arrearsCollections.length ? [dashboardPdfBlock("", dashboardPdfArrearsBand("Arriérés encaissés pendant la période, hors recouvrement des frais de l'année", arrearsCollections))] : []),
       dashboardPdfBlock("Transactions du jour", dashboardPdfTransactionsTable(transactions)),
-      dashboardPdfBlock("", `<div class="dp-chart"><h3>Mouvement des transactions par jour</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),
+      dashboardPdfBlock("", `<div class="dp-chart"><h3>Entrées et sorties</h3>${dashboardPdfTransactionChart(transactionChartRows, yearCurrency, transactionPeriodLabel)}</div>`),
       pdfSection("Élèves par classe", dashboardPdfClassTable(classRows, { girls: totalGirls, boys: totalBoys, students: totalStudents }), { className: "dashboard-pdf" }),
     ],
   });

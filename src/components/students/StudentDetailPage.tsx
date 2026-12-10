@@ -1,9 +1,10 @@
 import { useAdSuppression } from "../../services/adSuppression";
 import { useMemo, useState, type ReactNode } from "react";
-import { Download, Plus, Search, UserMinus } from "lucide-react";
-import { ActionSnackbar, AdminDrawer, FormPanel, Metric } from "../ui";
+import { Download, Plus, Search, UserMinus, X } from "lucide-react";
+import { ActionSnackbar, AdminDrawer, FormPanel, LoadingSkeleton, Metric } from "../ui";
 import { linkParentToStudent, unlinkParentFromStudent } from "../../services/provisioning";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
+import { historyDay } from "../../utils/auditLabels";
 import { resolvePaymentCashierName } from "../../utils/finance";
 import { sumMoney } from "../../utils/money";
 import { activityTimestamp } from "../../utils/activityHistory";
@@ -11,6 +12,7 @@ import { generateReceiptPdf } from "../../utils/pdf";
 import { MISSING_FINANCIAL_OPERATION_SCHOOL_ERROR, resolveFinancialOperationSchool } from "../../utils/financialOperationSchool";
 import { getStudentDetachedPaid, getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { formatStudentClassName } from "../../utils/studentClasses";
+import { displayStudentBirthDate } from "../../utils/studentBirthDate";
 import { formatCurrencyMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import { isArchivedStudent } from "../../utils/studentUtils";
@@ -19,6 +21,13 @@ import type { AppData, AppUser, ParentProfile, School, SchoolYear } from "../../
 import { StudentPhoto } from "./StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { closeButtonClass } from "../ui/closeButton";
+import { usePhoneBack } from "../ui/phoneBack";
+import { hasTypedText } from "../ui/typedFields";
+
+const BACK_LABEL = "Retour à la liste des élèves";
+/** À l'écran seulement : la base, les imports et les exports gardent M / F. */
+const SEX_LABELS: Record<string, string> = { M: "Masculin", F: "Féminin" };
 
 type StudentDetailYearData = Pick<AppData, "students" | "parents" | "feeTypes" | "payments" | "auditLogs">;
 
@@ -30,7 +39,7 @@ export function StudentDetailPage({
   year,
   school,
   updateData,
-  onBack,
+  onBack: leavePage,
   formatArchiveDate,
   canLinkParent = true,
   schoolsById,
@@ -64,6 +73,8 @@ export function StudentDetailPage({
 }) {
   // Écran financier : jamais de publicité dans l'en-tête.
   useAdSuppression();
+  // La croix et le retour du téléphone : même fonction, même question.
+  const onBack = usePhoneBack(true, leavePage, "fiche", () => hasTypedText());
   const [parentLinkOpen, setParentLinkOpen] = useState(false);
   const [parentLinkSearch, setParentLinkSearch] = useState("");
   const [parentLinkTarget, setParentLinkTarget] = useState<ParentProfile | null>(null);
@@ -116,8 +127,8 @@ export function StudentDetailPage({
 
   if (!student) {
     return (
-      <section className="grid gap-4">
-        <button onClick={onBack} className="secondary-button w-fit">← Retour à la liste des élèves</button>
+      <section className="relative grid gap-4">
+        <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass}`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>
         <FormPanel title="Élève introuvable">
           <p className="text-sm text-slate-500">Aucun élève ne correspond à ce dossier dans l'année scolaire sélectionnée.</p>
         </FormPanel>
@@ -222,11 +233,13 @@ export function StudentDetailPage({
 
   return (
     <section className="grid min-w-0 gap-4">
-      {!header && <button onClick={onBack} className="secondary-button w-fit">← Retour à la liste des élèves</button>}
       <ActionSnackbar message={parentFeedback} onClose={() => setParentFeedback("")} />
 
+      <div className="relative min-w-0">
+      {/* Croix dans le coin de la carte ; un en-tête fourni (Contrôle de la Coordination) a déjà son propre retour. */}
+      {!header && <button onClick={onBack} className={`absolute right-3 top-3 ${closeButtonClass}`} title={BACK_LABEL} aria-label={BACK_LABEL} type="button"><X className="h-4 w-4" /></button>}
       {header ?? <article className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:pr-10">
           <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100 text-2xl font-bold text-ink">
             <StudentPhoto student={student} className="h-full w-full object-cover" fallback={student.prenom?.slice(0, 1) || student.nom?.slice(0, 1) || "?"} />
           </div>
@@ -242,15 +255,16 @@ export function StudentDetailPage({
           </div>
         </div>
       </article>}
+      </div>
 
       {beforeDetails}
 
       <section className="grid min-w-0 gap-4">
         <FormPanel title="Informations générales">
-          <Metric label="Sexe" value={student.sexe} />
-          <Metric label="Date de naissance" value={student.birthDate} />
-          <Metric label="Adresse" value={student.address} />
-          {parentLoading ? <p role="status">Chargement du parent…</p> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
+          <Metric label="Sexe" value={SEX_LABELS[student.sexe] ?? student.sexe} />
+          <Metric label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
+          <Metric label="Adresse" value={student.address?.trim() || "Non renseignée"} />
+          {parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
             <div className="min-w-0 rounded border border-slate-100 p-3">
               <p className="text-xs uppercase tracking-wide text-slate-400">Parent</p>
               <div className="mt-1 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -282,10 +296,10 @@ export function StudentDetailPage({
         </FormPanel>
 
         {showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} /> : <FormPanel title="Paiements">
-          <Metric label="Total frais" value={`$${balance.expected}`} />
-          <Metric label="Total payé" value={`$${balance.paid}`} />
-          <Metric label="Solde" value={`$${balance.remaining}`} />
-          {balance.overpaid > 0 && <Metric label="Trop-perçu" value={`$${balance.overpaid}`} />}
+          <Metric label="Total frais" value={formatCurrencyMoney(balance.expected, resolveSchoolYearCurrency(year, school))} />
+          <Metric label="Total payé" value={formatCurrencyMoney(balance.paid, resolveSchoolYearCurrency(year, school))} />
+          <Metric label="Solde" value={formatCurrencyMoney(balance.remaining, resolveSchoolYearCurrency(year, school))} />
+          {balance.overpaid > 0 && <Metric label="Trop-perçu" value={formatCurrencyMoney(balance.overpaid, resolveSchoolYearCurrency(year, school))} />}
           <div className="h-3 overflow-hidden rounded bg-slate-100">
             <div className="h-full rounded bg-mint" style={{ width: `${progress}%` }} />
           </div>
@@ -301,11 +315,11 @@ export function StudentDetailPage({
                 <div key={payment.id} className="min-w-0 rounded border border-slate-100 p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <p className="font-semibold text-ink">{fee?.name ?? "Frais"}</p>
-                    <button type="button" onClick={() => void generatePaymentReceipt(payment)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? payment.id}`}>
+                    <button type="button" onClick={() => void generatePaymentReceipt(payment)} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`}>
                       <Download className="h-4 w-4" />
                     </button>
                   </div>
-                  <p className="break-words text-slate-500">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))} | {payment.paidAt} | {payment.cashierName}</p>
+                  <p className="break-words text-slate-500">{formatCurrencyMoney(payment.amount, payment.currency ?? resolveSchoolYearCurrency(year, school))} | {historyDay(payment.paidAt)} | {payment.cashierName}</p>
                 </div>
               );
             })}
@@ -324,7 +338,7 @@ export function StudentDetailPage({
                 placeholder="Rechercher un parent"
               />
             </label>
-            {!parentLinkSearch.trim() && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone, email ou adresse pour rechercher un parent.</p>}
+            {!parentLinkSearch.trim() && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone, e-mail ou adresse pour rechercher un parent.</p>}
             {parentLinkSearch.trim() && parentLinkResults.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun parent trouvé.</p>}
             <div className="grid gap-2">
               {parentLinkResults.map((parentItem) => (
@@ -339,7 +353,7 @@ export function StudentDetailPage({
                   type="button"
                 >
                   <span className="block break-words font-semibold text-ink">{parentItem.fullName}</span>
-                  <span className="mt-1 block break-words text-sm text-slate-500">{parentItem.phone || "Téléphone non renseigné"} · {parentItem.email || "Email non renseigné"}</span>
+                  <span className="mt-1 block break-words text-sm text-slate-500">{parentItem.phone || "Téléphone non renseigné"} · {parentItem.email || "E-mail non renseigné"}</span>
                   {parentItem.address && <span className="mt-1 block break-words text-xs text-slate-400">{parentItem.address}</span>}
                 </button>
               ))}

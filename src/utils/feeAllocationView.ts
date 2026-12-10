@@ -123,12 +123,16 @@ export const noAllocationConfigured = (canAdd: boolean) => canAdd ? `${noAllocat
 export const allocationConfigured = (workspaces: Pick<AllocationWorkspace, "configs">[]) => workspaces.some((w) => w.configs.length > 0);
 export const allocationFeeKey = (schoolId: string, feeId: string) => JSON.stringify([schoolId, feeId]);
 export const allocationClassKey = (schoolId: string, classKey: string) => JSON.stringify([schoolId, classKey]);
-export const allocationClassLabel = (value: string) => value.replace("::option::", " — ");
+/** Un type de frais peut ne pas avoir de classe : le libellé est alors vide. */
+export const allocationClassLabel = (value?: string | null) => (value ?? "").replace("::option::", " — ");
+/** Assemble un libellé en sautant les parties vides : jamais de séparateur seul. */
+export const joinLabel = (separator: string, ...parts: string[]) => parts.filter(Boolean).join(separator);
 export function allocationFilterChoices(workspaces: AllocationWorkspace[], kind: AllocationFilter['kind']) {
   const multiple = workspaces.length > 1;
-  const pairs = workspaces.flatMap(w => w.fees.map(f => [
+  // Filtre « Classe » : un frais sans classe n'y ajoute pas de choix vide ; il reste dans le filtre « Frais ».
+  const pairs = workspaces.flatMap(w => w.fees.filter(f => kind !== 'class' || f.classOptionKey || f.className).map(f => [
     kind === 'class' ? allocationClassKey(w.school.id, f.classOptionKey || f.className) : allocationFeeKey(w.school.id, f.id),
-    `${multiple ? w.school.name + ' · ' : ''}${kind === 'class' ? '' : f.name + ' — '}${allocationClassLabel(f.classOptionKey || f.className)}`,
+    `${multiple ? w.school.name + ' · ' : ''}${joinLabel(' — ', kind === 'class' ? '' : f.name, allocationClassLabel(f.classOptionKey || f.className))}`,
   ] as const));
   return [...new Map(pairs)];
 }

@@ -18,6 +18,7 @@ async function login(page: Page, email: string, password: string, route: RegExp)
 async function openPersonnel(page: Page) {
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+  await page.getByRole("button", { name: /^Personnes/ }).click();
   await page.getByRole("button", { name: /Personnels/ }).click();
   await expect(page.getByRole("dialog", { name: "Personnels" })).toBeVisible();
 }
@@ -79,7 +80,7 @@ test.describe("Phase 2 — archivage Personnels", () => {
       await teacherCard.getByRole("button", { name: "Fermer la fiche pédagogique" }).click();
 
       await login(teacherPage, teacherEmail!, teacherPassword, /\/teacher/);
-      await expect(teacherPage.getByRole("heading", { name: "Dashboard Enseignant" })).toBeVisible();
+      await expect(teacherPage.getByRole("heading", { name: "Accueil" })).toBeVisible();
 
       await openPersonnel(adminPage);
       const personnelDialog = adminPage.getByRole("dialog", { name: "Personnels" });
@@ -107,7 +108,7 @@ test.describe("Phase 2 — archivage Personnels", () => {
       console.log(`PHASE2_ARCHIVE_PROPAGATION_MS=${Date.now() - archivedAt}`);
       await expect(directorPage.getByText(/Historique des enseignants archivés/)).toBeVisible();
       await directorPage.getByText(/Historique des enseignants archivés/).click();
-      await expect(directorPage.getByRole("button", { name: new RegExp(teacherName) })).toContainText("affectation(s) historique(s)");
+      await expect(directorPage.getByRole("button", { name: new RegExp(teacherName) })).toContainText(/affectations? historiques?/);
       await expect(teacherPage).toHaveURL(/\/login/, { timeout: 30_000 });
 
       await teacherPage.getByPlaceholder("email@ecole.com").fill(teacherEmail!);
@@ -127,7 +128,7 @@ test.describe("Phase 2 — archivage Personnels", () => {
 
       await expect(directorPage.getByRole("button", { name: teacherName, exact: true })).toBeVisible({ timeout: 30_000 });
       await login(teacherPage, teacherEmail!, teacherPassword, /\/teacher/);
-      await expect(teacherPage.getByRole("heading", { name: "Dashboard Enseignant" })).toBeVisible();
+      await expect(teacherPage.getByRole("heading", { name: "Accueil" })).toBeVisible();
     } finally {
       if (archived) {
         await openPersonnel(adminPage).catch(() => undefined);

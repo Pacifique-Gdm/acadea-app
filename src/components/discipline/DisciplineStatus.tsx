@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { Download, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
@@ -144,7 +145,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
                   {statusLabel(student.status)}
                 </span>
                 <span className="rounded bg-slate-50 px-2 py-1 text-xs font-bold text-slate-600">
-                  {student.sanctionsCount} sanction(s)
+                  {countLabel(student.sanctionsCount, "sanction")}
                 </span>
               </div>
             </div>

@@ -7,6 +7,7 @@ import { isHiddenSchoolYear } from "../utils/schoolYears";
 import { schoolYearStartOf } from "../../api/_lib/schoolYearOpening.js";
 import type { CoordinationStudentStatus } from "../utils/coordinationSupervision";
 import { mapCoordinationSchoolBatches } from "./coordinationSchoolBatches";
+import { historyDay } from "../utils/auditLabels";
 
 export const COORDINATION_STUDENT_PAGE_SIZE = 50;
 export const COORDINATION_ACTIVE_YEAR = "active";
@@ -16,7 +17,7 @@ export function coordinationYearPeriod(year: SchoolYear) {
   const standard = name.match(/^(\d{4})\s*[-\u2010-\u2015/]\s*(\d{4})$/);
   const label = standard ? `${standard[1]}-${standard[2]}` : name;
   if (label) return { value: `period:${label.toLocaleLowerCase("fr")}`, label };
-  if (year.startsAt && year.endsAt) return { value: `dates:${year.startsAt}:${year.endsAt}`, label: `${year.startsAt} – ${year.endsAt}` };
+  if (year.startsAt && year.endsAt) return { value: `dates:${year.startsAt}:${year.endsAt}`, label: `${historyDay(year.startsAt)} – ${historyDay(year.endsAt)}` };
   return { value: `document:${year.schoolId}:${year.id}`, label: year.id };
 }
 

@@ -1,12 +1,17 @@
 import type { School, SchoolYear } from "../../types";
 import { escapePdfHtml, renderAcadPdfPreview } from "../../utils/pdf";
+import { frenchLongDate } from "../../utils/frenchDate";
 import type { Correspondence } from "./secretaryTypes";
 import { normalizeCorrespondenceSignatories } from "./reportSignatories";
 
 const text = (value?: string) => value?.trim() ?? "";
 const paragraph = (value?: string) => text(value) ? `<p class="secretary-pdf-main-text outgoing-correspondence-paragraph" style="text-align:justify;text-justify:inter-word;margin:0 0 8pt;text-indent:50%">${escapePdfHtml(text(value)).replaceAll("\n", "<br />")}</p>` : "";
-export const OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE = "padding:0 0 6px;line-height:1.45;border-bottom:1px solid #14213d";
+export const OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE = "padding:0 0 2px;line-height:1.45;border-bottom:1px solid #14213d";
 const underlinedValue = (value: string) => `<span class="outgoing-institutional-underline" style="display:inline-block;${OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE}">${escapePdfHtml(value)}</span>`;
+
+// Petit lot 10/12/2026 : mentions du PDF en français (« TRÈS URGENT », plus « VERY URGENT » ; le cadre les écrit en majuscules).
+export const OUTGOING_PRIORITY_MENTIONS: Record<string, string> = { important: "Important", urgent: "Urgent", very_urgent: "Très urgent" };
+export const OUTGOING_CONFIDENTIALITY_MENTIONS: Record<string, string> = { internal: "Usage interne", confidential: "Confidentiel", strictly_confidential: "Strictement confidentiel" };
 
 export function outgoingRecipientLines(item: Correspondence) {
   const recipient = item.outgoing?.recipient;
@@ -20,12 +25,12 @@ export function outgoingCorrespondencePdfSections(item: Correspondence) {
   if (!outgoing) return [];
   const announced = outgoing.announcedAttachments.filter((entry) => entry.includeInPdf && text(entry.title));
   const copies = outgoing.copies.filter((entry) => entry.includeInPdf && text(entry.nameOrFunction));
-  const mention = [outgoing.specialMention === "other" ? outgoing.customSpecialMention : outgoing.specialMention, outgoing.priority !== "normal" ? outgoing.priority.replaceAll("_", " ") : "", outgoing.confidentiality !== "public" ? outgoing.confidentiality.replaceAll("_", " ") : ""].map(text).filter(Boolean).join(" · ");
+  const mention = [outgoing.specialMention === "other" ? outgoing.customSpecialMention : outgoing.specialMention, outgoing.priority !== "normal" ? OUTGOING_PRIORITY_MENTIONS[outgoing.priority] ?? "" : "", outgoing.confidentiality !== "public" ? OUTGOING_CONFIDENTIALITY_MENTIONS[outgoing.confidentiality] ?? "" : ""].map(text).filter(Boolean).join(" · ");
   const signatories = normalizeCorrespondenceSignatories(outgoing.signatories, outgoing.signer);
   const signatureHeight = { small: 36, medium: 55, large: 75 }[outgoing.signer.signatureSpace];
   const reference = text(item.referenceNumber);
   return [
-    `<section style="display:flex;justify-content:space-between;margin-bottom:12px">${reference ? `<strong>Réf. : ${underlinedValue(reference)}</strong>` : "<span></span>"}<span>${escapePdfHtml(outgoing.issuePlace)}, le ${escapePdfHtml(item.date)}</span></section>`,
+    `<section style="display:flex;justify-content:space-between;margin-bottom:12px">${reference ? `<strong>Réf. : ${underlinedValue(reference)}</strong>` : "<span></span>"}<span>${escapePdfHtml(outgoing.issuePlace)}, le ${escapePdfHtml(frenchLongDate(item.date))}</span></section>`,
     mention ? `<p style="font-weight:700;text-transform:uppercase;border:1px solid #334155;padding:5px;display:inline-block">${escapePdfHtml(mention)}</p>` : "",
     `<section class="outgoing-correspondence-content" style="width:50%;margin:10px 0 16px 50%;${OUTGOING_INSTITUTIONAL_UNDERLINE_STYLE};text-align:left">${outgoingRecipientLines(item).map((line) => `<div>${escapePdfHtml(line)}</div>`).join("")}</section>`,
     `<p class="secretary-pdf-main-text outgoing-correspondence-paragraph" style="margin:8px 0;text-indent:0"><strong>Objet :</strong> ${underlinedValue(item.subject)}</p>`,

@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReturnCount } from "./coordinationTabReturn";
 import { Download, RotateCcw } from "lucide-react";
-import { AdminDrawer, Metric, MoneyInput, SectionTitle } from "../../components/ui";
+import { AdminDrawer, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
 import type { AppUser, CashInflow, Coordination, Expense, Payment, School, Student } from "../../types";
 import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { activityTimestamp } from "../../utils/activityHistory";
+import { historyDay } from "../../utils/auditLabels";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { resolveExpenseCashierName, resolvePaymentCashierName } from "../../utils/finance";
 import { MISSING_FINANCIAL_OPERATION_SCHOOL_ERROR, resolveFinancialOperationSchool } from "../../utils/financialOperationSchool";
 import type { CoordinationStudentStatus } from "../../utils/coordinationSupervision";
 import { formatStudentClassName } from "../../utils/studentClasses";
+import { SCOPE_FILTER_LABEL, SCOPE_FILTER_SELECT } from "./coordinationScopeFilters";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 import { CoordinationStudentRecord } from "./CoordinationStudentRecord";
 import { useCoordinationControlPage } from "./useCoordinationControlPage";
@@ -28,6 +30,9 @@ import { collectPayrollHistoryForExport, personnelPayrollHistoryPdfSections } fr
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
+import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
+import { StickyScrollGroup, StickyScrollTable } from "../menu/StickyScrollTable";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
@@ -69,7 +74,11 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     setHistory({ students: [], payments: [], expenses: [], cashInflows: [] }); setHistoryLoading(true); setDocumentErrorLoad("");
     loadCoordinationControlHistory(historyScope ? historyScope.split("|") : [], user.role === "sub_coordination_admin", historyKind)
       .then((value) => { if (!cancelled) setHistory(value); })
-      .catch(() => { if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle."); })
+      .catch((cause) => {
+        // Cause d'origine gardée pour le diagnostic (droits, limite des règles, réseau…).
+        console.error("Historique du contrôle : chargement impossible.", cause);
+        if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle.");
+      })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
   }, [historyKind, historyOpen, historyScope, refreshToken, user.role, documentErrorLoadRetry.token]);
@@ -96,7 +105,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   const historyCashInflows = useMemo(() => history.cashInflows.filter((inflow) => matchesControlHistory(inflow, historyFilters)).sort((first, second) => activityTimestamp(second.createdAt ?? second.entryDate) - activityTimestamp(first.createdAt ?? first.entryDate)), [history.cashInflows, historyFilters]);
   const historyMoney = (operation: Payment | Expense | CashInflow) => {
     const currency = controlHistoryCurrency(operation);
-    return currency ? formatCurrencyMoney(operation.amount, currency) : "Devise historique inconnue";
+    return currency ? formatCurrencyMoney(operation.amount, currency) : "Monnaie inconnue";
   };
   const rowMoney = (student: Student, amount: number) => formatCurrencyMoney(amount, resolveSchoolYearCurrency(
     page.years.find((year) => year.id === student.schoolYearId && year.schoolId === student.schoolId),
@@ -119,12 +128,12 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     if (!contextSchool || historyLoading || historyKind === "payroll") return;
     const title = historyKind === "payments" ? "Paiements" : historyKind === "expenses" ? "Dépenses" : "Autres entrées";
     const reportRows = historyKind === "payments" ? historyPayments.map((payment) => {
-      const student = studentsById.get(payment.studentId);
-      return { school: schoolName(payment.schoolId), date: payment.paidAt.slice(0, 10), label: `${student ? `${student.nom} ${student.prenom}` : payment.studentId} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
-    }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: expense.spentAt.slice(0, 10), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
-      : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: inflow.entryDate.slice(0, 10), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
+      const student = findHistoryPaymentStudent(payment, studentsById);
+      return { school: schoolName(payment.schoolId), date: historyDay(payment.paidAt), label: `${controlHistoryStudentLabel(payment, student)} — ${feeTypesById.get(payment.feeTypeId)?.name ?? payment.feeName ?? "Frais"}`, amount: historyMoney(payment) };
+    }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: historyDay(expense.spentAt), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
+      : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: historyDay(inflow.entryDate), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
-      await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyStart || "Début"} au ${historyEnd || "Fin"}`, sections: [pdfSection(title, pdfTable([
+      await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
         { header: "École", render: (row) => escapePdfHtml(row.school) }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => escapePdfHtml(row.label) }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
       ], reportRows, "Aucune opération pour ces filtres."))] });
     } catch { setDocumentError("Impossible d’exporter l’historique."); }
@@ -136,7 +145,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     const payments = await collectPayrollHistoryForExport(historySchoolId, historyStart, historyEnd);
     await renderAcadPdfPreview({ filename: "historique-salaire-prime.pdf", title: "HISTORIQUE SALAIRE/PRIME",
       school: coordinationPdfInstitution(coordination, contextSchool),
-      subtitle: "École : " + (historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles") + " | Période : " + (historyStart || "Début") + " au " + (historyEnd || "Fin"),
+      subtitle: "École : " + (historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles") + " | Période : " + (historyDay(historyStart) || "Début") + " au " + (historyDay(historyEnd) || "Fin"),
       sections: personnelPayrollHistoryPdfSections(payments, schools) });
   }
 
@@ -182,8 +191,8 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   async function downloadPaymentReceipt(payment: Payment) {
     const school = operationSchool(payment);
     if (!school) return;
-    const student = studentsById.get(payment.studentId);
-    const feeType = feeTypesById.get(payment.feeTypeId);
+    const student = findHistoryPaymentStudent(payment, studentsById);
+    const feeType = feeTypesById.get(payment.feeTypeId) ?? (payment.feeName ? { name: payment.feeName } : undefined);
     if (!student || !feeType) {
       setDocumentError("Impossible de générer le document : les données liées à ce paiement sont introuvables.");
       return;
@@ -204,40 +213,45 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
 
   return <section className="grid min-w-0 gap-4">
     <div className="grid min-w-0 grid-cols-2 gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm sm:p-4">
-      <label className="grid min-w-0 gap-1"><span className="font-bold">École</span><select className="input min-w-0 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({schools.length})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
-      <label className="grid min-w-0 gap-1"><span className="font-bold">Année scolaire</span><select className="input min-w-0 w-full" aria-label="Année scolaire" value={page.selectedYearId} onChange={(event) => page.setSelectedYearId(event.target.value)}><option value={COORDINATION_ACTIVE_YEAR}>{coordinationActiveYearLabel(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId))}</option>{coordinationYearChoices(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId)).map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}</select></label>
+      <label className={SCOPE_FILTER_LABEL}><span className="font-bold">École</span><select className={SCOPE_FILTER_SELECT} aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({schools.length})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
+      <label className={SCOPE_FILTER_LABEL}><span className="font-bold">Année scolaire</span><select className={SCOPE_FILTER_SELECT} aria-label="Année scolaire" value={page.selectedYearId} onChange={(event) => page.setSelectedYearId(event.target.value)}><option value={COORDINATION_ACTIVE_YEAR}>{coordinationActiveYearLabel(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId))}</option>{coordinationYearChoices(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId)).map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}</select></label>
     </div>
     <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants en lecture seule."/>
-    <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(7rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
+    <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,.7fr)_repeat(3,max-content)] xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(7rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
       <select className="input min-w-0 w-full" aria-label="Statut des élèves" value={page.status} onChange={(event) => page.setStatus(event.target.value as CoordinationStudentStatus)}><option value="all">Tous</option><option value="active">Actifs</option><option value="archived">Archivés</option></select>
       <select aria-label="Classe" className="input min-w-0 w-full" value={classKey} disabled={!page.classChoicesReady} onChange={(event) => setClassKey(event.target.value)}><option value="">Toutes</option>{classChoices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
       <select className="input min-w-0 w-full" aria-label="Option" value={page.option} disabled={!page.classChoicesReady} onChange={(event) => page.setOption(event.target.value)}><option value="">Toutes les options</option>{page.options.map((option) => <option key={option}>{option}</option>)}</select>
       <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions}/>
       <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full" placeholder="Filtre" ariaLabel="Filtre" />
-      <button type="button" className="pdf-export-button min-w-0 w-full xl:w-auto" disabled={pdfExporting || loading || Boolean(loadError)} onClick={() => void runPdfExport(exportPdf)}><Download className="h-4 w-4"/> {pdfExporting ? "En cours..." : "Exporter PDF"}</button>
-      <button type="button" className="secondary-button min-w-0 w-full justify-center xl:w-auto" onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }}><RotateCcw className="h-4 w-4"/> Réinitialiser</button>
-      <button type="button" className="secondary-button min-w-0 w-full justify-center xl:w-auto" onClick={() => { const today = defaultControlHistoryDate(); setHistoryStart(today); setHistoryEnd(today); setHistoryKind("payments"); }}>Historique</button>
+      <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={pdfExporting || loading || Boolean(loadError)} onClick={() => void runPdfExport(exportPdf)}><Download className="h-4 w-4"/> {pdfExporting ? "En cours..." : "Exporter PDF"}</button>
+      <button type="button" className="secondary-button min-w-0 w-full justify-center lg:w-auto" onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }}><RotateCcw className="h-4 w-4"/> Réinitialiser</button>
+      <button type="button" className="secondary-button min-w-0 w-full justify-center lg:w-auto" onClick={() => { const today = defaultControlHistoryDate(); setHistoryStart(today); setHistoryEnd(today); setHistoryKind("payments"); }}>Historique</button>
     </div>
     <div ref={resultsRef} aria-busy={loading} style={loading && resultsHeight ? { minHeight: resultsHeight } : undefined}>
-    {loading && <p role="status" className="rounded bg-blue-50 p-3 text-sm text-blue-700">{amountComparator && amountThreshold ? "Recherche..." : "Chargement du contrôle…"}</p>}
+    {loading && <LoadingSkeleton label={amountComparator && amountThreshold ? "Recherche..." : "Chargement du contrôle…"} shape="rows" />}
     <ErrorNotice error={loadError} onRetry={page.retry} />
     {!historyKind && documentError && <ErrorNotice error={documentError} />}
     {!loading && <div className="grid min-w-0 gap-3">{rows.map(({ student, balance, progress, feeSummaries }) => <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:justify-between"><div className="min-w-0"><button type="button" className="break-words text-left font-bold text-ink hover:text-blue-700 hover:underline" onClick={() => setSelectedStudentId(student.id)}>{student.nom} {student.prenom}</button><p className="break-words text-sm text-slate-500">{student.matricule} | {formatStudentClassName(student)} | {schoolName(student.schoolId)}</p></div><span className={`w-fit shrink-0 rounded px-2 py-1 text-xs font-semibold ${balance.expected > 0 && balance.remaining === 0 ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>{balance.expected > 0 && balance.remaining === 0 ? "En ordre" : "Non en ordre"}</span></div><div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"><Metric label="Prévu" value={rowMoney(student, balance.expected)}/><Metric label="Payé" value={rowMoney(student, balance.paid)}/><Metric label="Solde" value={rowMoney(student, balance.remaining)}/></div><div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className="h-full rounded bg-blue-700" style={{ width: `${progress}%` }}/></div>{feeSummaries.length === 0 && <p className="mt-2 text-xs text-slate-500">Aucun frais défini pour cette classe.</p>}</article>)}{rows.length === 0 && <p className="rounded bg-white p-5 text-sm text-slate-500">Aucune donnée de contrôle dans le périmètre sélectionné.</p>}</div>}
     </div>
     <nav aria-label="Pagination du contrôle" className="flex flex-wrap items-center justify-between gap-2"><span>Page {formatCount(page.pageIndex + 1)} · {formatCount(rows.length)} élèves · 50 maximum par page</span><div className="flex gap-2"><button type="button" className="secondary-button" disabled={loading || page.pageIndex === 0} onClick={page.previous}>Précédente</button><button type="button" className="secondary-button" disabled={loading || !page.hasNext} onClick={page.next}>Suivante</button></div></nav>
-    {historyKind && <AdminDrawer width="wide" title="Historique du contrôle" closeLabel="Fermer l’historique" toolbar={<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"><button type="button" className={historyKind === "payments" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("payments")}>Paiements</button><button type="button" className={historyKind === "expenses" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("expenses")}>Dépenses</button><button type="button" className={historyKind === "cashInflows" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("cashInflows")}>Autres entrées</button><button type="button" className={historyKind === "payroll" ? "primary-button justify-center" : "secondary-button justify-center"} onClick={() => setHistoryKind("payroll")}>Salaire/Prime</button></div>} onClose={() => { setHistoryKind(null); setDocumentError(""); }}>
-      <div className="mb-3 grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
-        <label className="col-span-2 grid min-w-0 gap-1 text-sm sm:col-span-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
-        <label className="col-span-2 grid min-w-0 gap-1 text-sm sm:col-span-1">Date début<input type="date" aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)}/></label>
-        <label className="grid min-w-0 gap-1 text-sm">Date fin<input type="date" aria-label="Date fin historique" className="input min-w-0" value={historyEnd} onChange={(event) => setHistoryEnd(event.target.value)}/></label>
-        <button type="button" className="pdf-export-button min-w-0 self-end justify-center" disabled={pdfExporting || historyKind !== "payroll" && (historyLoading || Boolean(documentError))} onClick={() => void runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)}><Download className="h-4 w-4"/>{pdfExporting ? "En cours..." : "Exporter PDF"}</button>
+    {historyKind && <AdminDrawer width="wide" title="Historique du contrôle" closeLabel="Fermer l’historique" onClose={() => { setHistoryKind(null); setDocumentError(""); }}>
+      <DrawerVerticalScrollBar />
+      {/* Téléphone : un filtre par ligne, sur toute la largeur. Ordinateur : la liste, École, les dates et l'export sur une seule ligne. */}
+      <div className="mb-3 grid min-w-0 grid-cols-1 gap-2 lg:flex lg:items-end lg:pr-2" data-control-history-filters>
+        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Type d'historique<select aria-label="Type d'historique" className="input" value={historyKind} onChange={(event) => setHistoryKind(event.target.value as HistoryKind)}><option value="payments">Paiements</option><option value="expenses">Dépenses</option><option value="cashInflows">Autres entrées</option><option value="payroll">Salaire/Prime</option></select></label>
+        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
+        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date début<input type="date" aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)}/></label>
+        <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date fin<input type="date" aria-label="Date fin historique" className="input min-w-0" value={historyEnd} onChange={(event) => setHistoryEnd(event.target.value)}/></label>
+        <button type="button" className="pdf-export-button w-full min-w-0 justify-center lg:w-auto lg:shrink-0" disabled={pdfExporting || historyKind !== "payroll" && (historyLoading || Boolean(documentError))} onClick={() => void runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)}><Download className="h-4 w-4"/>{pdfExporting ? "En cours..." : "Exporter PDF"}</button>
       </div>
-      {historyLoading && <p role="status">Chargement de l’historique…</p>}
+      {historyLoading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
       <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} /><ErrorNotice error={documentError} />
-      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = studentsById.get(payment.studentId); return [student ? `${student.nom} ${student.prenom}` : payment.studentId, schoolName(payment.schoolId), historyMoney(payment), payment.paidAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? payment.id}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), inflow.entryDate, cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), expense.spentAt, <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? expense.id}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
+      {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = findHistoryPaymentStudent(payment, studentsById); return [controlHistoryStudentLabel(payment, student), schoolName(payment.schoolId), historyMoney(payment), historyDay(payment.paidAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), historyDay(inflow.entryDate), cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), historyDay(expense.spentAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? `du ${historyDay(expense.spentAt)}`}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
   </section>;
 }
 
+/** Tableau des historiques du Contrôle : il défile de côté avec la barre toujours visible de la « Répartition des frais »,
+ * collée en bas du drawer (ordinateur et téléphone). Rendu sans boîte autour, pour que la barre suive tout le drawer. */
 function ReadOnlyTable({ headers, rows }: { headers: string[]; rows: ReactNode[][] }) {
-  return <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b">{headers.map((header) => <th key={header} className="p-2">{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-b">{row.map((cell, cellIndex) => <td key={cellIndex} className="break-words p-2">{cell}</td>)}</tr>)}</tbody></table>{rows.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune donnée.</p>}</div>;
+  return <StickyScrollGroup><StickyScrollTable><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b">{headers.map((header) => <th key={header} className="p-2">{header}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={index} className="border-b">{row.map((cell, cellIndex) => <td key={cellIndex} className="break-words p-2">{cell}</td>)}</tr>)}</tbody></table></StickyScrollTable>{rows.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune donnée.</p>}</StickyScrollGroup>;
 }

@@ -15,6 +15,7 @@ import { medicalRecordPdfSections } from "./medicalRecordPdf";
 import { buildSecretaryStatistics, filterSecretaryStatisticsStudents, secretaryStatisticsScopeLabel, type SecretaryStatisticsFilter } from "./secretaryStatistics";
 import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { withPhotoForPdf } from "../../services/studentPhotoStorage";
+import { loneHalfIndexes } from "../../components/ui/formGridLoneFields";
 
 const statusPresentation = {
   complete: { label: "Complète", className: "bg-emerald-100 text-emerald-800" },
@@ -31,6 +32,13 @@ type MedicalRecordFieldsProps =
   | { mode: "edit"; input: MedicalRecordInput; onChange: (input: MedicalRecordInput) => void }
   | { mode: "view"; record?: Partial<MedicalRecordInput> };
 
+/** Petit lot 10/12/2026 : fiche consultée, plus de trou. Un texte long (zone de texte) prend toute la ligne,
+ * et un champ court resté seul sur sa ligne aussi (même règle que les tiroirs, formGridLoneFields). */
+export function wideMedicalField(fields: ReadonlyArray<{ control: string }>, index: number) {
+  if (fields[index]?.control === "textarea") return true;
+  return loneHalfIndexes(fields.map((field) => (field.control === "textarea" ? "full" : "half"))).includes(index);
+}
+
 function MedicalRecordFields(props: MedicalRecordFieldsProps) {
   return <>{medicalRecordSections.map((section) => props.mode === "edit"
     ? <fieldset className="grid gap-3" key={section.title}><legend className="mb-2 font-bold">{section.title}</legend>
@@ -38,7 +46,7 @@ function MedicalRecordFields(props: MedicalRecordFieldsProps) {
           ? <textarea key={field.key} className="input" placeholder={field.label} aria-label={field.label} required={field.required} value={props.input[field.key]} onChange={(event) => props.onChange({ ...props.input, [field.key]: event.target.value })} />
           : <input key={field.key} className="input" placeholder={field.label} aria-label={field.label} required={field.required} value={props.input[field.key]} onChange={(event) => props.onChange({ ...props.input, [field.key]: event.target.value })} />)}
       </fieldset>
-    : <section className="rounded border bg-white p-4" key={section.title}><h3 className="font-bold">{section.title}</h3><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(props.record?.[field.key])}</dd></div>)}</dl></section>)}</>;
+    : <section className="rounded border bg-white p-4" key={section.title}><h3 className="font-bold">{section.title}</h3><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field, index) => <div className={`min-w-0${wideMedicalField(section.fields, index) ? " sm:col-span-2" : ""}`} data-medical-field-wide={wideMedicalField(section.fields, index) ? "" : undefined} key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(props.record?.[field.key])}</dd></div>)}</dl></section>)}</>;
 }
 
 export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, records, school, year }: {
@@ -122,10 +130,11 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
         <div className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain pr-1">
           {visibleStudents.map((student) => {
             const record = recordsByStudent.get(student.id);
-            return <article key={student.id} className="grid gap-3 rounded border bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
+            // Petit lot 10/12/2026 : sur téléphone aussi, la photo reste à gauche du nom (plus de ligne vide sous la photo).
+            return <article key={student.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded border bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center" data-medical-student-row>
               <StudentPhoto student={student} className="h-12 w-12 rounded-full object-cover" fallback={<div className="grid h-12 w-12 place-items-center rounded-full bg-slate-100 font-bold text-slate-600">{student.prenom?.[0] ?? student.nom?.[0] ?? "É"}</div>} />
               <div className="min-w-0"><button type="button" onClick={() => setViewingStudent(student)} className="rounded text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Consulter la fiche médicale de ${student.nom} ${student.postnom} ${student.prenom}`}>{student.nom} {student.postnom} {student.prenom}</button><p className="text-sm text-slate-500">{student.matricule} · {formatStudentClassName(student)}</p><div className="mt-2"><MedicalStatusBadge record={record} /></div></div>
-              {canEditMedicalRecords && !record && !savedStudentIds.has(student.id) && <div className="flex flex-wrap gap-2"><button className="primary-button" type="button" onClick={() => openForm(student)}><Pencil className="h-4 w-4" /> Créer</button></div>}
+              {canEditMedicalRecords && !record && !savedStudentIds.has(student.id) && <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-auto"><button className="primary-button" type="button" onClick={() => openForm(student)}><Pencil className="h-4 w-4" /> Créer</button></div>}
             </article>;
           })}
           {visibleStudents.length === 0 && <p className="rounded border bg-white p-6 text-center text-sm text-slate-500">Aucun élève trouvé.</p>}
@@ -184,10 +193,13 @@ export function SecretaryStatisticsDrawer({ open, onClose, students, records, sc
   function selectFilterType(value: typeof filterType) { setFilterType(value); setSelectedSection(""); setSelectedClassKey(""); }
 
   return open ? <AdminDrawer title="Statistiques" onClose={onClose} closeLabel="Fermer"><div className="grid min-w-0 gap-4">
-    <div className="sticky top-0 z-20 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.5rem] gap-2 border-b border-slate-100 bg-white pb-3 shadow-sm sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(9rem,auto)]"><select aria-label="Type de filtre" className="input h-10 min-w-0 w-full" value={filterType} onChange={(event) => selectFilterType(event.target.value as typeof filterType)}><option value="all">Toutes</option><option value="section">Section</option><option value="class">Classe précise</option></select><button type="button" title="Réinitialiser le filtre" aria-label="Réinitialiser le filtre" className="secondary-button h-10 w-10 shrink-0 justify-center px-0" onClick={resetFilter}><RotateCcw aria-hidden="true" className="h-4 w-4" /></button><button type="button" className="pdf-export-button col-span-2 h-10 w-full sm:col-span-1" onClick={() => void exportPdf()}><Download className="h-4 w-4" /> Exporter PDF</button></div>
-    <div className="grid min-w-0 gap-3">
-      {filterType === "section" && <label className="grid gap-1 text-sm font-semibold">Section<select className="input" value={selectedSection} onChange={(event) => setSelectedSection(event.target.value as SchoolSection)}><option value="">Sélectionner une section</option>{sections.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>{sections.length === 0 && <span className="text-sm text-slate-500">Aucune section disponible.</span>}</label>}
-      {filterType === "class" && <label className="grid gap-1 text-sm font-semibold">Classe précise<select className="input" value={selectedClassKey} onChange={(event) => setSelectedClassKey(event.target.value)}><option value="">Sélectionner une classe</option>{classes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>{classes.length === 0 && <span className="text-sm text-slate-500">Aucune classe disponible.</span>}</label>}
+    {/* Téléphone : « contents », ce bloc n'existe pas à l'écran, rien ne change. Ordinateur : tout sur une ligne fixe en haut (data-drawer-line, styles.css). */}
+    <div className="contents sticky top-0 z-20 border-b border-slate-100 bg-white pb-3 shadow-sm" data-drawer-line>
+    <div className="sticky top-0 z-20 grid w-full min-w-0 grid-cols-[minmax(0,1fr)_2.5rem] gap-2 border-b border-slate-100 bg-white pb-3 shadow-sm sm:grid-cols-[minmax(0,1fr)_2.5rem_minmax(9rem,auto)]" data-drawer-line-group><select aria-label="Type de filtre" data-line="list" className="input h-10 min-w-0 w-full" value={filterType} onChange={(event) => selectFilterType(event.target.value as typeof filterType)}><option value="all">Toutes</option><option value="section">Section</option><option value="class">Classe précise</option></select><button type="button" title="Réinitialiser le filtre" aria-label="Réinitialiser le filtre" className="secondary-button h-10 w-10 shrink-0 justify-center px-0" onClick={resetFilter}><RotateCcw aria-hidden="true" className="h-4 w-4" /></button><button type="button" data-line="button" className="pdf-export-button col-span-2 h-10 w-full sm:col-span-1" onClick={() => void exportPdf()}><Download className="h-4 w-4" /> Exporter PDF</button></div>
+    <div className="grid min-w-0 gap-3" data-drawer-line-group>
+      {filterType === "section" && <label className="grid gap-1 text-sm font-semibold" data-line="list">Section<select className="input" value={selectedSection} onChange={(event) => setSelectedSection(event.target.value as SchoolSection)}><option value="">Sélectionner une section</option>{sections.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>{sections.length === 0 && <span className="text-sm text-slate-500">Aucune section disponible.</span>}</label>}
+      {filterType === "class" && <label className="grid gap-1 text-sm font-semibold" data-line="list">Classe précise<select className="input" value={selectedClassKey} onChange={(event) => setSelectedClassKey(event.target.value)}><option value="">Sélectionner une classe</option>{classes.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select>{classes.length === 0 && <span className="text-sm text-slate-500">Aucune classe disponible.</span>}</label>}
+    </div>
     </div>
     {filteredStudents.length === 0 ? <p className="rounded border border-dashed bg-white p-6 text-center text-sm text-slate-500">Aucune donnée statistique pour le filtre sélectionné.</p> : <><div className="grid gap-3 sm:grid-cols-2">{statistics.cards.map(([label, value]) => <article className="rounded border bg-white p-4" key={label}><p className="text-sm text-slate-500">{label}</p><p className="text-2xl font-bold">{value}</p></article>)}</div><section className="rounded border bg-white p-4"><h3 className="font-bold">Répartition par classe</h3>{statistics.classRows.map((row) => <p className="mt-2 flex justify-between" key={`${row.section}-${row.className}-${row.option}`}><span>{row.className}{row.option && row.option !== "—" ? ` · ${schoolOptionDisplayName(school, row.option)}` : ""}</span><strong>{row.count}</strong></p>)}</section><section className="rounded border bg-white p-4"><h3 className="font-bold">Répartition par niveau</h3>{statistics.sectionRows.map((row) => <p className="mt-2 flex justify-between" key={row.section}><span>{row.section}</span><strong>{row.count}</strong></p>)}</section></>}
   </div></AdminDrawer> : null;

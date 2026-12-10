@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { InstallInstructions } from "../../pwaInstall";
+import { usePhoneBack } from "../ui/phoneBack";
 
 export function InstallHelpDialog({ instructions, onClose }: { instructions: InstallInstructions; onClose: () => void }) {
+  usePhoneBack(true, onClose);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

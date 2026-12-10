@@ -14,13 +14,13 @@ describe("devises enregistrées des opérations", () => {
       { amount: 100.5, currency: "CDF" }, { amount: 50.25, currency: "CDF" },
     ]);
     expect(totals).toEqual({ USD: 0.3, CDF: 150.75, unknownCount: 0 });
-    expect(formatRecordedOperation({ amount: 50.25, currency: "USD" })).toBe("$50,25");
+    expect(formatRecordedOperation({ amount: 50.25, currency: "USD" })).toBe("50,25 $");
   });
 
   it("signale une opération sans devise sans la classer arbitrairement", () => {
     const totals = totalsByRecordedCurrency([{ amount: 100 }]);
     expect(totals).toEqual({ CDF: 0, USD: 0, unknownCount: 1 });
-    expect(formatRecordedOperation({ amount: 100 })).toBe("Devise historique inconnue");
+    expect(formatRecordedOperation({ amount: 100 })).toBe("Monnaie inconnue");
   });
 
   it("débloque la synthèse seulement après résolution probante de la dépense liée", () => {

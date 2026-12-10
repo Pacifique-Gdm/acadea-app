@@ -20,6 +20,8 @@ import type { CashInflow, Expense, FeeType, ParentProfile, Payment, School, Scho
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { formatPercentFr } from "../../utils/percentFr";
+import { getTransactionPeriodDates } from "../../utils/dashboardDates";
+import { historyDay } from "../../utils/auditLabels";
 
 type ReportsYearData = {
   students: Student[];
@@ -42,7 +44,8 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
   // Écran financier : jamais de publicité dans l'en-tête.
   useAdSuppression();
   const resolvedExpenses = useResolvedExpenseCurrencies(yearData.expenses);
-  const today = new Date().toISOString().slice(0, 10);
+  // Jour local : entre minuit et 1 h à Kinshasa, l'heure universelle donne encore la veille.
+  const today = getTransactionPeriodDates("today")[0];
   const [startDate, setStartDate] = useState(today);
   const [endDate, setEndDate] = useState(today);
   const [sectionFilter, setSectionFilter] = useState<"all" | SchoolSection>("all");
@@ -117,7 +120,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
           </button>
         </div>
         <ErrorNotice error={exportError} onRetry={() => void exportPdf()} />
-        {hasUnknownCurrency && <p className="mt-3 rounded bg-red-50 p-3 text-sm font-semibold text-red-700">Rapport et export bloqués : des opérations historiques sans devise exigent une réconciliation.</p>}
+        {hasUnknownCurrency && <p className="mt-3 rounded bg-red-50 p-3 text-sm font-semibold text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
         {(refreshing || refreshError) && <p role="status" className="mt-3 rounded bg-amber-50 p-3 text-sm">{refreshing ? "Vérification des données financières auprès du serveur…" : refreshError} Les chiffres affichés sont conservés ; export suspendu jusqu’à confirmation.</p>}
         {usesSectionFilter && (
           <p className="mt-3 rounded bg-amber-50 p-3 text-sm font-semibold text-amber-700">
@@ -141,7 +144,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
         <h2 className="font-bold">Paiements anciens élèves</h2>
         <p className="text-slate-600">Dettes réglées par des élèves qui ont quitté l'école, encaissées en {year.name}.{usesSectionFilterEarly(sectionFilter) ? " Rattachées à aucune section : hors de ce filtre." : " Comptées à la fois dans le prévu et dans les paiements des frais de l'année."}</p>
         {formerByCurrency.map((group) => <p key={group.currency} className="font-semibold">{formatCurrencyMoney(group.amount, group.currency)}</p>)}
-        {formerPayments.map((payment) => <p key={payment.id} className="break-words text-slate-600">{payment.paidAt} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.receiptNumber} · {formatCurrencyMoney(payment.amount, payment.currency === "CDF" ? "CDF" : "USD")}</p>)}
+        {formerPayments.map((payment) => <p key={payment.id} className="break-words text-slate-600">{historyDay(payment.paidAt)} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId}{payment.receiptNumber ? ` · ${payment.receiptNumber}` : ""} · {formatCurrencyMoney(payment.amount, payment.currency === "CDF" ? "CDF" : "USD")}</p>)}
       </div>}
       <div className="grid min-w-0 grid-cols-1 gap-4">
         <FormPanel title="Paiements">
@@ -151,7 +154,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
               return (
                 <div key={payment.id} className="min-w-0 rounded bg-slate-50 p-3 text-sm">
                   <p className="break-words font-semibold text-ink">{student ? `${student.nom} ${student.prenom}` : "Élève"}</p>
-                  <p className="break-words text-slate-500">{formatRecordedOperation(payment)} | {payment.paidAt} | {payment.cashierName}</p>
+                  <p className="break-words text-slate-500">{formatRecordedOperation(payment)} | {historyDay(payment.paidAt)} | {payment.cashierName}</p>
                 </div>
               );
             })}
@@ -163,7 +166,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
             {expenses.map((expense) => (
               <div key={expense.id} className="min-w-0 rounded bg-slate-50 p-3 text-sm">
                 <p className="break-words font-semibold text-ink">{expenseCategoryLabel(expense.category, expense.categoryDetail)}</p>
-                <p className="break-words text-slate-500">{formatRecordedOperation(expense)} | {expense.spentAt} | {expense.cashierName}</p>
+                <p className="break-words text-slate-500">{formatRecordedOperation(expense)} | {historyDay(expense.spentAt)} | {expense.cashierName}</p>
                 <p className="break-words text-slate-500">{expense.description}</p>
               </div>
             ))}
@@ -174,7 +177,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
           <div className="max-h-96 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
             {cashInflows.map((inflow) => <div key={inflow.id} className="min-w-0 rounded bg-slate-50 p-3 text-sm">
               <p className="break-words font-semibold text-ink">{cashInflowNatureLabel(inflow)} · {formatRecordedOperation(inflow)}</p>
-              <p className="break-words text-slate-500">{inflow.entryDate} · {inflow.source} · {inflow.cashierName}</p>
+              <p className="break-words text-slate-500">{historyDay(inflow.entryDate)} · {inflow.source} · {inflow.cashierName}</p>
               <p className="break-words text-slate-500">{inflow.description}</p>
             </div>)}
             {cashInflows.length === 0 && <p className="text-sm text-slate-500">Aucune autre entrée de caisse sur cette période.</p>}
@@ -186,7 +189,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
               const student = filteredStudents.find((item) => item.id === payment.currentStudentId);
               return <div key={payment.id} className="min-w-0 rounded bg-amber-50 p-3 text-sm">
                 <p className="break-words font-semibold">{student ? `${student.nom} ${student.prenom}` : "Élève"} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId}</p>
-                <p className="break-words text-slate-600">{payment.paidAt} · {formatRecordedOperation(payment)} · {payment.receiptNumber ?? payment.id}</p>
+                <p className="break-words text-slate-600">{historyDay(payment.paidAt)} · {formatRecordedOperation(payment)}{payment.receiptNumber ? ` · ${payment.receiptNumber}` : ""}</p>
               </div>;
             })}
           </div>

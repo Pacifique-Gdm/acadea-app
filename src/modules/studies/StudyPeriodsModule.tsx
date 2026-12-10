@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { useMemo, useState } from "react";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { hasSectionSchoolDays, resolveAllAttendanceSchoolDays, resolveAttendanceSchoolDays } from "../../utils/attendance";
@@ -8,6 +9,7 @@ import type { SchedulePeriod, StudyClass, StudyDay, StudyDayVacation, StudyVacat
 import type { useStudyData } from "./useStudyData";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
 
@@ -54,7 +56,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
 
   async function save() {
     if (busy) return;
-    if (editing && confirmation !== "MODIFIER CETTE PÉRIODE") return setError("Saisissez exactement « MODIFIER CETTE PÉRIODE ».");
+    if (editing && !confirmationMatches(confirmation, "MODIFIER CETTE PÉRIODE")) return setError("Saisissez exactement « MODIFIER CETTE PÉRIODE ».");
     const now = new Date().toISOString();
     if (!editing && !selectedPairs.length) return setError("Choisissez des classes et une vacation avec au moins un jour de cours.");
     if (editing && periodHasEstablishedEntries(editing.id)) return setError("Cette période figure dans un horaire validé ou publié. Créez une nouvelle version sans modifier cet horaire.");
@@ -70,7 +72,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
 
   async function deactivate(item: SchedulePeriod) {
     if (busy) return;
-    if (deactivationConfirmation !== "DÉSACTIVER CETTE PÉRIODE") return setDeactivationError("Saisissez exactement « DÉSACTIVER CETTE PÉRIODE ».");
+    if (!confirmationMatches(deactivationConfirmation, "DÉSACTIVER CETTE PÉRIODE")) return setDeactivationError("Saisissez exactement « DÉSACTIVER CETTE PÉRIODE ».");
     if (periodHasEstablishedEntries(item.id)) return setDeactivationError("Cette période figure dans un horaire validé ou publié. Désactivation bloquée.");
     setBusy(true); setDeactivationError(""); setSuccess("");
     try {
@@ -95,7 +97,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   }
 
   const editor = editorOpen && <div data-testid="period-editor" className="grid min-w-0 gap-3 rounded border bg-white p-4">
-    <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${selectedPairs.length} couple(s) classe/jour concernés.`}</p>}</div>
+    <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p>}</div>
     {!editing && <p className="text-sm text-slate-600">Une seule période sera créée pour tout le groupe {studyVacationLabels[vacation]} sélectionné.</p>}
     <input className="input" placeholder="Libellé" value={label} onChange={(event) => setLabel(event.target.value)} />
     <div className="grid gap-2 sm:grid-cols-2"><input className="input" aria-label="Heure de début" type="time" value={start} onChange={(event) => setStart(event.target.value)} /><input className="input" aria-label="Heure de fin" type="time" value={end} onChange={(event) => setEnd(event.target.value)} /></div>

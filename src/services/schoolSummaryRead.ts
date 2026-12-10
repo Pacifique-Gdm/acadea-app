@@ -21,7 +21,9 @@ const counters = (value: unknown): Counters => (value && typeof value === "objec
 /** Le résumé d'une école est-il utilisable par un écran ? */
 export function summaryUsable(scope: Pick<SummaryScope, "schoolId" | "schoolYearId">, data: SummaryDoc | undefined): data is SummaryDoc {
   return Boolean(data) && data!.schoolId === scope.schoolId && data!.schoolYearId === scope.schoolYearId
-    && data!.calcVersion === SUMMARY_CALC_VERSION && data!.complete === true && typeof data!.c === "object" && data!.c !== null;
+    && data!.calcVersion === SUMMARY_CALC_VERSION && data!.complete === true && typeof data!.c === "object" && data!.c !== null
+    // Erreur permanente d'une fonction (consigne 2 de Pacifique) : école « à vérifier », l'écran garde le calcul actuel.
+    && !(data as { aVerifier?: unknown }).aVerifier;
 }
 
 /** Jours « AAAA-MM-JJ » de `from` à `to` compris ; vide si la période est invalide ou trop longue. */

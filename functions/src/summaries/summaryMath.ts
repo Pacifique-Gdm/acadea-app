@@ -25,6 +25,8 @@ export type LineContribution = {
   d: Record<string, Counters>;
   /** Nom affiché de chaque frais (clé = nom en minuscules). */
   names: Record<string, string>;
+  /** Ligne en erreur seulement : la fiche à vérifier et pourquoi (jamais un montant). */
+  e?: { fiche: string; raison: string };
 };
 export type SummaryCurrency = "CDF" | "USD";
 type Doc = Record<string, unknown> & { id: string };
@@ -111,8 +113,17 @@ export function isCountedStudent(student: Doc | undefined, schoolId: string, sch
 }
 
 const emptyLine = (): LineContribution => ({ c: {}, d: {}, names: {} });
-/** Ligne en erreur (montant illisible…) : comptée à part ; les écrans reviennent alors au calcul actuel. */
-const errorLine = (): LineContribution => ({ c: { [key("err")]: 1 }, d: {}, names: {} });
+/** Ligne en erreur (montant illisible…) : comptée à part (compteur « err » = école « à vérifier ») ; les écrans
+ * reviennent alors au calcul actuel. La fiche fautive et la raison sont gardées pour les journaux. */
+const errorLine = (fiche: string, raison: string): LineContribution => ({ c: { [key("err")]: 1 }, d: {}, names: {}, e: { fiche, raison } });
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).slice(0, 200);
+/** Quelle fiche a mis la ligne en erreur : le premier paiement illisible, sinon l'élève (frais ou réduction). */
+function faultyFiche(payments: Doc[], fallback: string) {
+  for (const payment of payments) {
+    try { dayOf(payment.paidAt); toMinor(payment.amount); } catch (error) { return { fiche: `payments/${payment.id}`, raison: reasonOf(error) }; }
+  }
+  return { fiche: fallback, raison: "" };
+}
 
 /**
  * Contribution d'UN élève à SON école pour UNE année.
@@ -186,8 +197,10 @@ export function studentLine({ schoolId, schoolYearId, studentId, student, feeTyp
     }
     for (const currency of CURRENCIES) add(line.c, key("ov", className, option, currency), overpaid[currency]);
     return line;
-  } catch {
-    return errorLine();
+  } catch (error) {
+    const own = payments.filter((payment) => payment.schoolId === schoolId && payment.studentId === studentId);
+    const found = faultyFiche(own, `students/${studentId}`);
+    return errorLine(found.fiche, found.raison || reasonOf(error));
   }
 }
 
@@ -210,8 +223,8 @@ export function operationLine(kind: "expense" | "cashInflow", operation: Doc | u
       addDay(line, day, key("unk"), 1);
     }
     return line;
-  } catch {
-    return errorLine();
+  } catch (error) {
+    return errorLine(`${kind === "expense" ? "expenses" : "cashInflows"}/${operation.id}`, reasonOf(error));
   }
 }
 
@@ -233,7 +246,7 @@ export function lineDelta(before: Pick<LineContribution, "c" | "d"> | undefined,
   return { c: diff(before?.c, after.c), d: days };
 }
 
-export const isEmptyLine = (line: LineContribution) => !Object.keys(line.c).length && !Object.keys(line.d).length;
+export const isEmptyLine = (line: Pick<LineContribution, "c" | "d">) => !Object.keys(line.c).length && !Object.keys(line.d).length;
 
 // ---------------------------------------------------------------------------------------------
 // Lecture d'un ou de plusieurs résumés d'école : mêmes chiffres que buildCoordinationDashboardStats.
@@ -428,7 +441,7 @@ export function lineWrites(linePath: string, scope: { schoolId: string; schoolYe
   if (!Object.keys(delta.c).length && !Object.keys(delta.d).length && !namesChanged) return [];
   const writes: SummaryWrite[] = [isEmptyLine(next)
     ? { kind: "delete", path: linePath }
-    : { kind: "set", path: linePath, data: { ...extra, ...scope, calcVersion: SUMMARY_CALC_VERSION, c: next.c, d: next.d, names: next.names, updatedAt: now } }];
+    : { kind: "set", path: linePath, data: { ...extra, ...scope, calcVersion: SUMMARY_CALC_VERSION, c: next.c, d: next.d, names: next.names, ...(next.e ? { e: next.e } : {}), updatedAt: now } }];
   const base = `${scope.schoolId}__${scope.schoolYearId}`;
   if (Object.keys(delta.c).length || (namesChanged && Object.keys(next.names).length)) {
     writes.push({ kind: "increment", path: `${SUMMARY_PATHS.school}/${base}`, fields: { ...scope, calcVersion: SUMMARY_CALC_VERSION, updatedAt: now, names: next.names }, increments: delta.c });

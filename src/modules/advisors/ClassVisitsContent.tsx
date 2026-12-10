@@ -2,10 +2,14 @@
 // - Conseiller pédagogique : crée et modifie SES fiches.
 // - Direction des études (fiches de ses sections) et administrateur : lecture seule.
 import { useState } from "react";
-import { ErrorNotice } from "../../components/ui";
+import { X } from "lucide-react";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
 import { emptyVisitInput, saveClassVisit, useAdvisorData, type AdvisorOverview, type ClassVisit, type ClassVisitInput } from "./advisorService";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -30,6 +34,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
   const choices = visitCourseChoices(overview, editing?.input.classId ?? "", editing?.input.teacherId ?? "");
   const set = (patch: Partial<ClassVisitInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
 
+  const closeForm = () => { setEditing(undefined); setSaveError(null); };
+  const askCloseForm = usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
+
   async function submit() {
     if (!editing || saving) return;
     setSaving(true); setSaveError(null); setNotice("");
@@ -41,8 +48,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     } catch (reason) { setSaveError(reason); } finally { setSaving(false); }
   }
 
-  if (editing) return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    <button type="button" className="secondary-button w-full justify-center" onClick={() => { setEditing(undefined); setSaveError(null); }}>Retour aux fiches</button>
+  if (editing) return <form className="relative grid gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+    {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
+    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux fiches" aria-label="Retour aux fiches" onClick={askCloseForm}><X className="h-4 w-4" /></button>
     <ErrorNotice error={saveError} />
     <label className={fieldClass}>Classe<select className="input" required value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(overview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
     <label className={fieldClass}>Enseignant<select className="input" value={editing.input.teacherId} onChange={(event) => set({ teacherId: event.target.value, subjectId: "" })}><option value="">Non précisé</option>{choices.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -60,7 +68,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{notice}</p>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setEditing({ input: emptyVisitInput(localDateKey()) }); }}>Nouvelle fiche de visite</button>}
     <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des fiches…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}
     {value && value.visits.length === 0 && <p className={card}>Aucune fiche de visite.</p>}
     {value?.visits.map((visit) => <article key={visit.id} className={card}>
       <p className="font-semibold text-ink">{visit.className}{visit.subjectName ? ` · ${visit.subjectName}` : ""}{visit.teacherName ? ` · ${visit.teacherName}` : ""}</p>

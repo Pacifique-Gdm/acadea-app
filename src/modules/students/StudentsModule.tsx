@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
-import { AdminDrawer, IconButton, SectionTitle } from "../../components/ui";
+import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { requestTerminalStudentCompletion, requestTerminalStudentReenrollment } from "../../services/provisioning";
 import { createAuditLog } from "../../utils/audit";
 import { getSchoolClassChoices, getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
@@ -20,6 +20,7 @@ import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentS
 import { studentOptionFilterChoices } from "./studentOptionFilterChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -164,8 +165,8 @@ export function StudentsModule({
   }
 
   async function decideTerminal() {
-    const expected = terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITE" : "REINSCRIRE CET ELEVE";
-    if (!terminalStudent || !canDecide(terminalStudent) || terminalConfirmation !== expected || !terminalExamConfirmed || terminalBusy) return;
+    const expected = terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE";
+    if (!terminalStudent || !canDecide(terminalStudent) || !confirmationMatches(terminalConfirmation, expected) || !terminalExamConfirmed || terminalBusy) return;
     setTerminalBusy(true); setTerminalError(""); setTerminalFeedback("");
     try {
       const result = terminalAction === "complete"
@@ -312,7 +313,7 @@ export function StudentsModule({
         <SectionTitle title="Élèves" subtitle="Ajouter, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full">
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center">
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line>
           {studentCapabilities.canCreate && (
             <button onClick={openAddStudentForm} type="button" className="primary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
               <Plus className="h-4 w-4" /> Ajouter un élève
@@ -361,7 +362,7 @@ export function StudentsModule({
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
         {missingSexNotice(statusCounts) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{missingSexNotice(statusCounts)}</p>}
         {studentPage.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Impossible de charger les élèves : {studentPage.error}</p>}
-        {studentPage.loading && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-500">Chargement des élèves…</p>}
+        {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
         <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className="min-w-[980px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
@@ -584,11 +585,11 @@ export function StudentsModule({
             <ErrorNotice error={terminalError} onRetry={() => void decideTerminal()} />
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={terminalExamConfirmed} disabled={terminalBusy} onChange={(event) => setTerminalExamConfirmed(event.target.checked)} /><span>Je confirme avoir vérifié {terminalAction === "complete" ? "la réussite" : "l’échec"} de cet élève à l’Examen d’État.</span></label>
             <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
-              <input className="input" value={terminalConfirmation} disabled={terminalBusy} placeholder={terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITE" : "REINSCRIRE CET ELEVE"} onChange={(event) => setTerminalConfirmation(event.target.value)} />
+              <input className="input" value={terminalConfirmation} disabled={terminalBusy} placeholder={terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"} onChange={(event) => setTerminalConfirmation(event.target.value)} />
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={terminalBusy} onClick={() => setTerminalStudent(undefined)}>Annuler</button>
-              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || terminalConfirmation !== (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITE" : "REINSCRIRE CET ELEVE")} onClick={() => void decideTerminal()}>{terminalBusy ? "Enregistrement…" : terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</button>
+              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}>{terminalBusy ? "Enregistrement…" : terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</button>
             </div>
           </div>
         </AdminDrawer>

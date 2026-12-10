@@ -45,7 +45,7 @@ import { Dashboard } from "./modules/dashboard/Dashboard";
 import { MenuModule } from "./modules/menu/MenuModule";
 import { ReportsModule } from "./modules/reports/ReportsModule";
 import { FinancialReportPage } from "./modules/reports/FinancialReportPage";
-import { AdminDrawer } from "./components/ui";
+import { AcadeaSplash, AdminDrawer, LoadingSkeleton } from "./components/ui";
 import { useBillingControls } from "./hooks/useBillingControls";
 import { reconcileRealtimeValves, useRealtimeValves } from "./hooks/useRealtimeValves";
 import { reconcileRealtimeFeeTypes, useRealtimeFeeTypes } from "./hooks/useRealtimeFeeTypes";
@@ -66,6 +66,7 @@ import { attendanceSettingsId } from "./utils/attendance";
 import { canOpenMessageDeepLink, canOpenOperationalDeepLink } from "./utils/pushNotificationRoutes";
 import { feeTargetHasOption, formatFeeTargetValue } from "./utils/feeTargets";
 import { schoolEducationLevelChoices } from "./utils/schoolConfig";
+import { loadingPhrase, publishLoadingPhrase } from "./utils/loadingPhrase";
 import { markAuthStep, measureAuthStep } from "./utils/authPerformance";
 import { getPlatformSchoolStats } from "./utils/platformSchoolStats";
 import { firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError } from "./utils/refreshErrors";
@@ -77,8 +78,10 @@ import { filterByAllowedSections } from "./utils/userSections";
 import { getStudentSection } from "./utils/studentClasses";
 import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
-import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "./services/staffChildren";
+import { publishStaffPaymentNotificationIds, publishStaffSchoolYears, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
+import { formatDateAtHour } from "./utils/roleLabels";
+import { phoneBack } from "./components/ui/phoneBack";
 import type {
   AppData,
   AppNotification,
@@ -113,7 +116,7 @@ const BiometricStudentsPage = lazy(loadScreen(() => import("./modules/biometrics
 // onglets du secrétariat) attend sur place : sans cela, toute l'application était
 // masquée le temps du chargement et le panneau ouvert se refermait.
 const NestedScreen = ({ children }: { children: ReactNode }) => (
-  <Suspense fallback={<p role="status" className="p-6 text-center text-sm text-slate-500">Chargement…</p>}>{children}</Suspense>
+  <Suspense fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}>{children}</Suspense>
 );
 
 type Tab = "dashboard" | "students" | "parents" | "control" | "reports" | "messages" | "children" | "menu";
@@ -254,6 +257,7 @@ export default function App() {
   const [dataRefreshToken, setDataRefreshToken] = useState(0);
   // Écran « Enfants » du personnel : nouvelles notifications « Paiement enregistré » = vrai changement (relecture).
   useEffect(() => { publishStaffPaymentNotificationIds(staffPaymentNotificationIds(data.notifications, user?.id ?? "")); }, [data.notifications, user?.id]);
+  useEffect(() => { publishStaffSchoolYears(data.schoolYears); }, [data.schoolYears]);
   const refreshInFlightRef = useRef(false);
   const schoolRefreshRef = useRef<ReturnType<typeof startSchoolRefresh> | null>(null);
   const realtimeReadRevisions = useRef<Partial<Record<keyof AppData, number>>>({});
@@ -527,7 +531,7 @@ export default function App() {
 
   const navigate = useCallback((nextRoute: string) => {
     setNotificationsOpen(false);
-    window.history.pushState({}, "", nextRoute);
+    phoneBack.setAddress(nextRoute);
     setRoute(nextRoute);
   }, []);
 
@@ -931,6 +935,8 @@ export default function App() {
     // P4, lot 2 : nettoyage central de l'appareil (les brouillons non envoyés ne sont jamais touchés).
     await cleanDeviceAfterSession().catch(() => undefined);
     // En ligne : rechargement complet sur /login pour vider aussi la mémoire de Firestore et de l'onglet.
+    // Retour du téléphone : les étapes de ce compte sont quittées avant le rechargement.
+    if (signedOut && reloadAfter) await phoneBack.leaveSteps();
     if (signedOut && reloadAfter && typeof window !== "undefined") { window.location.replace("/login"); return; }
     setLoggingOut(false);
   }
@@ -1065,37 +1071,34 @@ export default function App() {
 
   useEffect(() => {
     if (!pendingPushMessageId || focusedPushMessage === undefined) return;
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
     if (focusedPushMessage === null) setPendingPushMessageId("");
   }, [focusedPushMessage, pendingPushMessageId]);
   useEffect(() => {
     if (!pendingOperationalPush.id || focusedOperationalNotification === undefined) return;
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
     if (focusedOperationalNotification === null) setPendingOperationalPush({ kind: "", id: "" });
   }, [focusedOperationalNotification, pendingOperationalPush.id]);
 
   const dismissPushMessage = useCallback(() => {
     setPendingPushMessageId("");
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
   }, []);
   const dismissOperationalPush = useCallback(() => {
     setPendingOperationalPush({ kind: "", id: "" });
-    window.history.replaceState({}, "", "/dashboard");
+    phoneBack.setAddress("/dashboard");
     setRoute("/dashboard");
   }, []);
 
+  // Écran de chargement : la phrase dit ce qui va s'afficher, aussi pendant l'arrivée du code d'une page (main.tsx).
+  publishLoadingPhrase(loadingPhrase({ route, role: user?.role, tab: activeTab, push: pendingPushMessageId ? "message" : pendingOperationalPush.id ? pendingOperationalPush.kind : "" }));
+
   if (!authReady) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
-        <div>
-          <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
-          <p className="font-semibold text-ink">Préparation de votre espace Acadéa...</p>
-        </div>
-      </main>
-    );
+    // Esthétique, point 2 : même écran de chargement qu'avant le code (index.html), sans saut.
+    return <main><AcadeaSplash /></main>;
   }
 
   if (loggingOut) {
@@ -1162,14 +1165,7 @@ export default function App() {
   }
 
   if (dataLoading) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
-        <div>
-          <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
-          <p className="font-semibold text-ink">Bienvenue, préparation de votre espace sécurisé...</p>
-        </div>
-      </main>
-    );
+    return <main><AcadeaSplash /></main>;
   }
 
   if (bootstrapError) {
@@ -1360,6 +1356,8 @@ export default function App() {
         renderActivityHistory={() => <ActivityHistoryContent user={user} data={data} yearData={yearData} role="parent" />}
         createId={uid}
         maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
+        childrenUnconfirmed={isRefreshing || Boolean(refreshError)}
+        paymentsLoading={isRefreshing}
       />
     );
   }
@@ -1438,8 +1436,8 @@ export default function App() {
         renderBottomNavigation={(tab, onTab) => (
           <SecretaryBottomNavigation activeTab={tab} showInstallButton={showInstallPwaButton} onInstallPwa={installPwa} onTab={onTab} />
         )}
-        renderCorrespondence={() => <NestedScreen><SecretaryCorrespondenceModule user={user} users={data.users} school={school} year={selectedYear} /></NestedScreen>}
-        renderReports={() => <NestedScreen><SecretaryReportsModule user={user} school={school} year={selectedYear} /></NestedScreen>}
+        renderCorrespondence={() => <NestedScreen><SecretaryCorrespondenceModule user={user} users={data.users} school={school} year={selectedYear} people={yearData} /></NestedScreen>}
+        renderReports={() => <NestedScreen><SecretaryReportsModule user={user} school={school} year={selectedYear} people={yearData} /></NestedScreen>}
         renderMessages={() => (
           <NestedScreen><MessagesModule
             user={user}
@@ -1524,7 +1522,7 @@ export default function App() {
         focusedMessageId={focusedPushMessage?.id}
       />
 
-      <main className={`mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8 ${user.role === "school_admin" ? "acadea-mobile-tables" : ""}`}>
+      <main className={`w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8 ${user.role === "school_admin" ? "acadea-mobile-tables" : ""}`}>
         {studentDetailMatch ? (
           <StudentDetailPage
             studentId={studentDetailMatch[1]}
@@ -1605,7 +1603,7 @@ export default function App() {
             <PushNotificationSettings user={user} />
             {secondaryRefreshIssues.valves && <p className="text-sm text-amber-800" role="status">Valves non actualisées. {secondaryRefreshIssues.valves}</p>}
             {secondaryRefreshIssues.attendance && <p className="text-sm text-amber-800" role="status">Présences non actualisées. {secondaryRefreshIssues.attendance}</p>}
-            {canReadPublishedTimetable(user) && <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />}<MenuModule
+            {/* Administrateur : « Horaire publié » est dans la famille « École et organisation » du Menu. */}{canReadPublishedTimetable(user) && user.role !== "school_admin" && <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />}<MenuModule
             user={user}
             data={data}
             yearData={yearData}
@@ -1761,7 +1759,7 @@ const MAX_VALVE_DOCUMENT_BYTES = 900 * 1024;
 
 function schoolTabLabel(tab: "overview" | "info" | "admins" | "history") {
   const labels = {
-    overview: "Overview",
+    overview: "Vue d'ensemble",
     info: "Informations",
     admins: "Administrateurs",
     history: "Historique",
@@ -1797,5 +1795,5 @@ function formatArchiveDate(value?: string) {
   if (!value) return "Date non renseignée";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("fr-FR");
+  return formatDateAtHour(date);
 }

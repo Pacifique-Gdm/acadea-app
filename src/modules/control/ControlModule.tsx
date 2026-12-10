@@ -1,14 +1,16 @@
+import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
-import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle } from "../../components/ui";
+import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../../components/AllocationSubRubricSelect";
 import { OtherCashInflowForm } from "../../components/finance/OtherCashInflowForm";
 import { FormerStudentPaymentForm } from "../../components/finance/FormerStudentPaymentForm";
 import { isArchivedStudent } from "../../utils/formerStudents";
+import { historyDay } from "../../utils/auditLabels";
 import { loadExpenseCashBalance, type PayrollCashBalance } from "../../services/personnelPayroll";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
@@ -48,8 +50,15 @@ import { cashierStudentRecordCapabilities } from "../../utils/cashierStudentReco
 import { getSchoolClassChoices } from "../../utils/schoolConfig";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { closeButtonClass } from "../../components/ui/closeButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
+import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../utils/controlHistoryStudent";
+import { historyPaymentStudentIds, readSchoolStudentsByIds } from "../../services/controlHistoryStudents";
+import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
+import { recordedDateTime } from "../../utils/recordedTime";
+import { usePhoneBack } from "../../components/ui/phoneBack";
+import { hasTypedText } from "../../components/ui/typedFields";
 
 type ControlYearData = {
   students: Student[];
@@ -117,6 +126,8 @@ export function ControlModule({
   const [controlClassKey, setControlClassKey] = useState("");
   const [paymentError, setPaymentError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyExtraStudents, setHistoryExtraStudents] = useState<Student[]>([]);
+  const historyStudentReadIds = useRef(new Set<string>());
   const [historyKind, setHistoryKind] = useState<"expenses" | "payments" | "cashInflows" | "payroll">("payments");
   const [expenseEditTarget, setExpenseEditTarget] = useState<Expense | null>(null);
   const [expenseEditAmount, setExpenseEditAmount] = useState("");
@@ -371,6 +382,7 @@ export function ControlModule({
     || !expenseBeneficiary.trim()
     || !expensePaymentMethod.trim();
   const selectedHistoryStudent = controlIndexes.studentsById.get(selectedHistoryStudentId);
+  const askCloseHistoryStudent = usePhoneBack(Boolean(selectedHistoryStudent), () => setSelectedHistoryStudentId(""), "fiche", () => hasTypedText());
   const paymentStudentSearch = paymentStudentQuery.trim().toLowerCase();
   const paymentStudentResults = paymentStudentSearch
     ? yearData.students.filter((student) => !isArchivedStudent(student) && `${student.nom} ${student.postnom} ${student.prenom} ${student.matricule}`.toLowerCase().includes(paymentStudentSearch)).slice(0, 8)
@@ -425,13 +437,33 @@ export function ControlModule({
   const paginatedControlRows = visibleRows.slice((controlPage - 1) * CONTROL_PAGE_SIZE, controlPage * CONTROL_PAGE_SIZE);
   useEffect(() => { setControlPage(1); }, [amountComparator, amountThreshold, controlClassKey, controlStudentSearch, year.id]);
   useEffect(() => { if (controlPage > controlPageCount) setControlPage(controlPageCount); }, [controlPage, controlPageCount]);
-  const historyPayments = [...new Map([...paymentHistory.items, ...yearData.payments.filter((payment) => payment.collectionSchoolYearId === year.id)].map((payment) => [payment.id, payment])).values()]
+  const rawHistoryPayments = useMemo(() => [...new Map([...paymentHistory.items, ...yearData.payments.filter((payment) => payment.collectionSchoolYearId === year.id)].map((payment) => [payment.id, payment])).values()], [paymentHistory.items, yearData.payments, year.id]);
+  // Paiement d'un ancien élève : sa fiche archivée peut venir d'une année passée. Elle est lue à part ;
+  // une fiche illisible ne fait manquer que ce nom (« Ancien élève » seul), jamais la ligne.
+  const historyKnownStudents = useMemo(() => new Map([...data.students.filter((student) => student.schoolId === school.id), ...yearData.students, ...historyExtraStudents].map((student) => [student.id, student])), [data.students, yearData.students, historyExtraStudents, school.id]);
+  const historyMissingStudentIds = useMemo(() => historyPaymentStudentIds(rawHistoryPayments.filter((payment) => payment.formerStudent === true))
+    .filter((id) => !historyKnownStudents.has(id)).sort().join("|"), [rawHistoryPayments, historyKnownStudents]);
+  useEffect(() => { historyStudentReadIds.current.clear(); setHistoryExtraStudents([]); }, [school.id]);
+  useEffect(() => {
+    if (!historyOpen || historyKind !== "payments" || !historyMissingStudentIds) return;
+    // Chaque fiche n'est demandée qu'une fois ; la réponse n'est jamais jetée quand la liste se recharge
+    // (seule une réponse d'une autre école est ignorée).
+    const ids = historyMissingStudentIds.split("|").filter((id) => !historyStudentReadIds.current.has(id));
+    if (!ids.length) return;
+    ids.forEach((id) => historyStudentReadIds.current.add(id));
+    const schoolId = school.id;
+    void readSchoolStudentsByIds(schoolId, ids).then((students) => {
+      const fresh = students.filter((student) => student.schoolId === schoolId);
+      if (fresh.length) setHistoryExtraStudents((current) => [...current.filter((student) => student.schoolId === schoolId), ...fresh]);
+    });
+  }, [historyOpen, historyKind, historyMissingStudentIds, school.id]);
+  const historyPayments = rawHistoryPayments
     .map((payment) => {
-      const student = controlIndexes.studentsById.get(payment.currentStudentId ?? payment.studentId);
+      const student = findHistoryPaymentStudent(payment, historyKnownStudents);
       const fee = controlIndexes.feeTypesById.get(payment.feeTypeId) ?? (payment.feeName ? { name: payment.feeName } : undefined);
-      return student && fee ? { payment, student, fee } : null;
+      return fee ? { payment, student, fee, studentLabel: controlHistoryStudentLabel(payment, student) } : null;
     })
-    .filter((item): item is { payment: Payment; student: Student; fee: { name: string } } => Boolean(item));
+    .filter((item): item is { payment: Payment; student: Student | undefined; fee: { name: string }; studentLabel: string } => Boolean(item));
   function historyTimestamp(dateValue?: string, fallbackDateValue?: string) {
     const primaryDate = dateValue ? new Date(dateValue) : null;
     if (primaryDate && !Number.isNaN(primaryDate.getTime())) return primaryDate.getTime();
@@ -441,15 +473,14 @@ export function ControlModule({
   }
 
   const filteredHistoryPayments = historyPayments
-    .filter(({ payment, student, fee }) => {
+    .filter(({ payment, student, fee, studentLabel }) => {
       const query = historyQuery.trim().toLowerCase();
       if (!query) return true;
       const searchableText = [
-        student.nom,
-        student.postnom,
-        student.prenom,
-        student.matricule,
-        formatStudentClassName(student),
+        studentLabel,
+        student?.postnom ?? "",
+        student?.matricule ?? "",
+        student ? formatStudentClassName(student) : "",
         fee.name,
         String(payment.amount),
         payment.paidAt,
@@ -526,7 +557,7 @@ export function ControlModule({
         <p>Disponible après opération : <strong>{rubricMoney(rubric.availableMinor - debit)}</strong></p>
         {rubric.over && <p role="alert" className="rounded bg-red-50 p-2 font-semibold text-red-700">Montant supérieur au disponible de la rubrique : {rubricMoney(rubric.availableMinor)}</p>}
         {balance && debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}.</p>}
-      </> : expenseCashLoading ? <p role="status">Chargement du solde disponible…</p> : expenseCashError ? <ErrorNotice error={expenseCashError} /> : balance ? <>
+      </> : expenseCashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : expenseCashError ? <ErrorNotice error={expenseCashError} /> : balance ? <>
         <p>Solde disponible : <strong>{format(balance.availableCents)}</strong></p>
         <p>{label} : <strong>{format(Math.max(0, debitCents))}</strong></p>
         <p>Solde après opération : <strong>{format(balance.availableCents - Math.max(0, debitCents))}</strong></p>
@@ -554,10 +585,7 @@ export function ControlModule({
   }
 
   function formatExpenseDateTime(expense: Expense) {
-    const value = expense.createdAt || expense.spentAt;
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return expense.spentAt;
-    return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+    return recordedDateTime(expense.createdAt, expense.spentAt);
   }
 
   function getExpenseField(expense: Expense, keys: string[]) {
@@ -952,7 +980,7 @@ export function ControlModule({
     });
     setWarningFeedback({
       type: "success",
-      message: `${affectedStudents.length} élève(s) concerné(s), ${notifiedParents.size} parent(s) notifié(s), ${warnings.length} avertissement(s) envoyé(s).`,
+      message: `${countLabel(affectedStudents.length, "élève concerné", "élèves concernés")}, ${countLabel(notifiedParents.size, "parent notifié", "parents notifiés")}, ${countLabel(warnings.length, "avertissement envoyé", "avertissements envoyés")}.`,
     });
   }
 
@@ -1249,7 +1277,7 @@ export function ControlModule({
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Recherche appliquée aux paiements déjà chargés. Utilisez Charger plus pour afficher les pages suivantes.
         </p>
-        {paymentHistory.isInitialLoading && <p className="rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">Chargement de l'historique...</p>}
+        {paymentHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
         <ErrorNotice error={paymentHistory.loadError} onRetry={() => void paymentHistory.loadFirstPage()} />
         {paymentHistory.hasMore && (
           <button
@@ -1268,14 +1296,10 @@ export function ControlModule({
   function renderExpenseHistoryContent() {
     return (
       <div className="space-y-2">
-        <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input value={expenseHistoryQuery} onChange={(event) => setExpenseHistoryQuery(event.target.value)} className="min-w-0 flex-1 outline-none" placeholder="Rechercher une dépense" aria-label="Rechercher dans l'historique des dépenses" />
-        </label>
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Historique chargé par pages de 50 éléments, du plus récent au plus ancien.
         </p>
-        {expenseHistory.isInitialLoading && <p className="rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">Chargement de l'historique...</p>}
+        {expenseHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
         <ErrorNotice error={expenseHistory.loadError} onRetry={() => void expenseHistory.loadFirstPage()} />
         {sortedExpenses.length === 0 && !expenseHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{normalizedExpenseQuery ? "Aucune dépense trouvée." : "Aucune dépense enregistrée."}</p>}
         {sortedExpenses.map((expense) => {
@@ -1327,15 +1351,16 @@ export function ControlModule({
   if (selectedHistoryStudent) {
     return (
       <section className="grid min-w-0 gap-4">
-        <div className="flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
+        <div className="relative flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:pr-14">
+          <div className="flex min-w-0 items-start gap-3 pr-10 sm:pr-0">
             <button
-              onClick={() => setSelectedHistoryStudentId("")}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-slate-700 transition hover:bg-slate-200 hover:text-ink"
-              aria-label="Retour au controle"
-              title="Retour"
+              onClick={askCloseHistoryStudent}
+              className={`absolute right-3 top-3 ${closeButtonClass}`}
+              aria-label="Retour au contrôle"
+              title="Retour au contrôle"
+              type="button"
             >
-              <ArrowLeft className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
             <div className="min-w-0">
               <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
@@ -1380,7 +1405,7 @@ export function ControlModule({
           {selectedHistoryArrearPayments.length > 0 && <div className="mt-3 grid gap-2">
             <h3 className="font-semibold">Règlements des arriérés encaissés cette année</h3>
             {selectedHistoryArrearPayments.map((payment) => <p key={payment.id} className="break-words rounded bg-white p-2 text-sm">
-              {payment.paidAt} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.currency === "CDF" || payment.currency === "USD" ? formatCurrencyMoney(payment.amount, payment.currency) : "Devise historique inconnue"}
+              {historyDay(payment.paidAt)} · {payment.feeName ?? "Frais"} · {payment.debtSchoolYearName ?? payment.schoolYearId} · {payment.currency === "CDF" || payment.currency === "USD" ? formatCurrencyMoney(payment.amount, payment.currency) : "Monnaie inconnue"}
             </p>)}
           </div>}
         </div>
@@ -1433,8 +1458,8 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-4 min-w-0">
-            <h2 className="break-words text-lg font-bold text-ink">Paiements de l'eleve</h2>
-            <p className="text-sm text-slate-500">Liste chronologique limitee a cet eleve.</p>
+            <h2 className="break-words text-lg font-bold text-ink">Paiements de l'élève</h2>
+            <p className="text-sm text-slate-500">Liste chronologique limitée à cet élève.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
@@ -1442,7 +1467,7 @@ export function ControlModule({
                 <tr>
                   <th className="px-3 py-2">Date</th>
                   <th className="px-3 py-2">Type de frais</th>
-                  <th className="px-3 py-2">Montant paye</th>
+                  <th className="px-3 py-2">Montant payé</th>
                   <th className="px-3 py-2">Solde restant</th>
                 </tr>
               </thead>
@@ -1458,7 +1483,7 @@ export function ControlModule({
                 {selectedHistoryRows.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-3 py-6 text-center text-slate-500">
-                      Aucun paiement enregistre pour cet eleve.
+                      Aucun paiement enregistré pour cet élève.
                     </td>
                   </tr>
                 )}
@@ -1480,7 +1505,7 @@ export function ControlModule({
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5">
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line>
               <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" aria-label="Classe">
                 <option value="" disabled hidden>Classe</option>
                 <option value="all">Toutes</option>
@@ -1678,7 +1703,7 @@ export function ControlModule({
                   <div role="group" aria-label="Élève sélectionné" className="flex min-w-0 items-center gap-2 rounded bg-mint/10 py-1.5 pl-3 pr-1.5 text-sm font-semibold text-mint">
                     <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{selectedPaymentStudent.nom} {selectedPaymentStudent.postnom} {selectedPaymentStudent.prenom}</span>
                     {paymentStudentRecordRights.canEdit && <button type="button" aria-label="Modifier la fiche de l’élève" title="Modifier la fiche de l’élève" onClick={() => setPaymentStudentRecord({ mode: "edit", student: selectedPaymentStudent })} disabled={paymentSubmitting} className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-mint/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint disabled:opacity-50"><Edit3 className="h-4 w-4" aria-hidden="true" /></button>}
-                    <button type="button" aria-label="Effacer l’élève sélectionné" title="Effacer l’élève sélectionné" onClick={clearPaymentStudent} disabled={paymentSubmitting} className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-mint/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint disabled:opacity-50"><X className="h-4 w-4" aria-hidden="true" /></button>
+                    <button type="button" aria-label="Effacer l’élève sélectionné" title="Effacer l’élève sélectionné" data-perd-saisie onClick={clearPaymentStudent} disabled={paymentSubmitting} className="flex h-9 w-9 shrink-0 items-center justify-center rounded hover:bg-mint/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mint disabled:opacity-50"><X className="h-4 w-4" aria-hidden="true" /></button>
                   </div>
                 )}
               </div>
@@ -1816,9 +1841,12 @@ export function ControlModule({
       )}
       {historyOpen && (
         <AdminDrawer title="Historique" onClose={() => setHistoryOpen(false)} closeLabel="Fermer l'historique">
+          <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
-          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
+          {/* Ordinateur : le type et la recherche sur une seule ligne (data-drawer-line, styles.css). Téléphone : un par ligne. */}
+          <div className="space-y-3" data-drawer-line>
+          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list-wide">
             Type d'historique
             <select aria-label="Type d'historique" className="input min-w-0 w-full" value={historyKind} onChange={(event) => setHistoryKind(event.target.value as typeof historyKind)}>
               <option value="payments">Historique des paiements</option>
@@ -1828,8 +1856,8 @@ export function ControlModule({
             </select>
           </label>
           {historyKind === "payments" && <>
-            {paymentEditFeedback && <p role="status" className="rounded bg-green-50 p-3 text-sm text-green-800">{paymentEditFeedback}</p>}
-            <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
+            {paymentEditFeedback && <p role="status" data-line="full" className="rounded bg-green-50 p-3 text-sm text-green-800">{paymentEditFeedback}</p>}
+            <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2" data-line="search">
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
               <input
                 value={historyQuery}
@@ -1838,29 +1866,36 @@ export function ControlModule({
                 placeholder="Rechercher par nom ou matricule"
               />
             </label>
+          </>}
+          {historyKind === "expenses" && <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 !-mb-1 lg:!mb-0" data-line="search">
+            <Search className="h-4 w-4 shrink-0 text-slate-400" />
+            <input value={expenseHistoryQuery} onChange={(event) => setExpenseHistoryQuery(event.target.value)} className="min-w-0 flex-1 outline-none" placeholder="Rechercher une dépense" aria-label="Rechercher dans l'historique des dépenses" />
+          </label>}
+          </div>
+          {historyKind === "payments" && <>
             <div className="space-y-2">
               {filteredHistoryPayments.length === 0 && !paymentHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun paiement trouvé</p>}
-              {filteredHistoryPayments.map(({ payment, student, fee }) => {
+              {filteredHistoryPayments.map(({ payment, student, fee, studentLabel }) => {
                 return (
                   <div key={payment.id} className="rounded border border-slate-100 p-3 text-sm">
                     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="min-w-0 break-words font-semibold text-ink">{student.nom} {student.prenom}</p>
+                      <p className="min-w-0 break-words font-semibold text-ink">{studentLabel}</p>
                       <div className="flex shrink-0 flex-wrap gap-1">
-                        <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
+                        {student && <button disabled={receiptAction.isPending(payment.id)} aria-busy={receiptAction.isPending(payment.id)} onClick={() => void receiptAction.run(payment.id, () => generateReceiptPdf(payment, student, fee, school, resolvePaymentCashierName(payment, yearData.auditLogs)))} className="rounded bg-slate-100 p-2" title="Voir le reçu PDF">
                           <Download className="h-4 w-4" />
-                        </button>
+                        </button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => correctPayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-slate-100 p-2 disabled:opacity-50" title="Corriger"><Edit3 className="h-4 w-4" /></button>}
                         {canCorrectPayments && !payment.collectionSchoolYearId && <button onClick={() => deletePayment(payment)} disabled={financialMutationId === payment.id} className="rounded bg-red-50 p-2 text-red-700 disabled:opacity-50" title="Supprimer"><Trash2 className="h-4 w-4" /></button>}
                       </div>
                     </div>
-                    <p className="break-words text-slate-500">{fee.name} {payment.collectionSchoolYearId ? `| Arriéré ${payment.debtSchoolYearName ?? payment.schoolYearId}` : ""} | {payment.currency ? formatCurrencyMoney(payment.amount, payment.currency) : formatMoney(payment.amount)} | {payment.paidAt}</p>
+                    <p className="break-words text-slate-500">{fee.name} {payment.collectionSchoolYearId ? `| Arriéré ${payment.debtSchoolYearName ?? "d'une année précédente"}` : ""} | {payment.currency ? formatCurrencyMoney(payment.amount, payment.currency) : formatMoney(payment.amount)} | {historyDay(payment.paidAt)}</p>
                     {payment.note && <p className="mt-1 break-words text-slate-600">Description : {payment.note}</p>}
                   </div>
                 );
               })}
             </div>
             {paymentEditTarget && <div className="grid min-w-0 gap-3 rounded border border-slate-300 bg-white p-3 text-sm">
-              <strong>Modifier le paiement — {paymentEditTarget.receiptNumber ?? paymentEditTarget.id}</strong>
+              <strong>Modifier le paiement — {paymentEditTarget.receiptNumber ?? `du ${historyDay(paymentEditTarget.paidAt)}`}</strong>
               <label className="grid gap-1">Ancien montant<input className="input" readOnly value={String(paymentEditTarget.amount)} /></label>
               <label className="grid gap-1">Nouveau montant<MoneyInput value={paymentEditAmount} onChange={setPaymentEditAmount} /></label>
               <label className="grid gap-1">Raison obligatoire<textarea className="input" maxLength={500} value={paymentEditReason} onChange={(event) => setPaymentEditReason(event.target.value)} /></label>
@@ -1872,11 +1907,11 @@ export function ControlModule({
           </>}
           {historyKind === "expenses" && renderExpenseHistoryContent()}
           {historyKind === "cashInflows" && <div className="grid gap-2">
-            {cashInflowHistory.isInitialLoading && <p>Chargement des entrées de caisse…</p>}
+            {cashInflowHistory.isInitialLoading && <LoadingSkeleton label="Chargement des entrées de caisse…" shape="rows" />}
             <ErrorNotice error={cashInflowHistory.loadError} onRetry={() => void cashInflowHistory.loadFirstPage()} />
             {cashInflowHistory.items.map((inflow) => <article key={inflow.id} className="rounded border border-slate-200 p-3 text-sm">
               <p className="font-semibold text-ink">Autres entrées de caisse · {cashInflowNatureLabel(inflow)}</p>
-              <p>{formatCurrencyMoney(inflow.amount, inflow.currency)} · {inflow.entryDate} · {inflow.source}</p>
+              <p>{formatCurrencyMoney(inflow.amount, inflow.currency)} · {historyDay(inflow.entryDate)} · {inflow.source}</p>
               <p className="break-words">Description : {inflow.description}</p>
               <p>Mode de paiement : {inflow.paymentMethod}{inflow.reference ? ` · Référence : ${inflow.reference}` : ""}</p>
               <p>Enregistré par : {inflow.cashierName}</p>

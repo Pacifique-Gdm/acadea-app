@@ -5,6 +5,7 @@ import { AllocationApiError, revokeShare, setRubricShare, setRubricShares, staff
 import { allocationViewers, shareRuleLabel, shareTreeLines, type Viewer } from "./feeAllocationSharingState";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 /** Lot « Deux onglets et partage des rubriques » (maquette validée le 19/11). */
 const message = (cause: unknown) => userFacingError(cause, "Partage indisponible.");
@@ -38,6 +39,7 @@ function PhraseField({ phrase, value, onChange }: { phrase: string; value: strin
 /** Petite fenêtre : à côté du bouton cliqué sur ordinateur, par le bas de l'écran sur téléphone (même contenu). */
 export function SidePopover({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  usePhoneBack(true, onClose);
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     document.addEventListener("keydown", close); box.current?.focus();

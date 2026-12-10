@@ -22,7 +22,7 @@ describe("représentation multi-devise de la Coordination", () => {
   it("sépare synthèse, frais, paiements et dépenses par devise à l'écran et dans les PDF", () => {
     for (const label of ["Synthèse financière —", "Types de frais —", "Paiements —", "Dépenses —"]) expect(menu).toContain(label);
     // 30/11/2026 (accord de l'utilisateur) : le PDF du Dashboard reprend les noms de l'écran, un bloc par devise.
-    for (const label of ["KPI financier · ${group.currency}", "Frais · ${group.currency}", "Mouvement des transactions par jour · ${group.currency}"]) expect(dashboardPdf).toContain(label);
+    for (const label of ["Indicateurs financiers · ${group.currency}", "Frais · ${group.currency}", "Entrées et sorties · ${group.currency}"]) expect(dashboardPdf).toContain(label);
     expect(financialExports).toContain("`Paiements — ${currency}`");
     expect(financialExports).toContain("`Dépenses — ${currency}`");
     expect(menu).not.toContain("financialByCurrency");

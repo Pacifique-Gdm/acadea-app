@@ -47,7 +47,7 @@ export async function sendMessageToDevices(
     }
   }
   if (retryableFailureCount > 0) {
-    throw new Error(`Échec FCM temporaire pour ${retryableFailureCount} appareil(s).`);
+    throw new Error(`Échec FCM temporaire pour ${retryableFailureCount} ${Math.abs(retryableFailureCount) >= 2 ? "appareils" : "appareil"}.`);
   }
   return { successCount, failureCount };
 }

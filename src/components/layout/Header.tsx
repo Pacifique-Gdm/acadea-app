@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { syncAppBadge } from "../../utils/appBadge";
 import { PushNotificationPrompt } from "../notifications/PushNotificationPrompt";
-import { Bell, RefreshCw } from "lucide-react";
+import { Bell, Mail, MapPin, Phone, RefreshCw, X } from "lucide-react";
 import { MessageDrawerContent } from "../messages/MessageDrawerContent";
 import { MessagingDrawerShell } from "../messages/MessagingDrawerShell";
 import { usePaginatedNotifications } from "../../hooks/usePaginatedNotifications";
@@ -16,6 +16,10 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
+import { LoadingSkeleton } from "../ui";
+import { HeaderRotation } from "./HeaderRotation";
+import { usePhoneBack } from "../ui/phoneBack";
+import { userInitials } from "../../utils/userInitials";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
@@ -64,6 +68,23 @@ export function Header({
 }: HeaderProps) {
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
   const [manualRefreshing, setManualRefreshing] = useState(false);
+  // Esthétique, point 1 : fiche « École » ouverte en touchant le logo.
+  const [schoolCardOpen, setSchoolCardOpen] = useState(false);
+  const schoolCardRef = useRef<HTMLDivElement | null>(null);
+  usePhoneBack(schoolCardOpen, () => setSchoolCardOpen(false));
+  useEffect(() => {
+    if (!schoolCardOpen) return undefined;
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (target && schoolCardRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest('[aria-controls="school-card"]')) return;
+      setSchoolCardOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setSchoolCardOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => { document.removeEventListener("pointerdown", closeOutside); document.removeEventListener("keydown", closeOnEscape); };
+  }, [schoolCardOpen]);
   const schoolLogoUrl = useSchoolLogo(school).trim();
   const userDisplayName = user.name.trim();
   const schoolMotto = school.motto?.trim();
@@ -135,7 +156,7 @@ export function Header({
       <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
         Notifications chargées par pages de 30 éléments, du plus récent au plus ancien.
       </p>
-      {notificationHistory.isInitialLoading && <p className="rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">Chargement des notifications...</p>}
+      {notificationHistory.isInitialLoading && <LoadingSkeleton label="Chargement des notifications..." shape="rows" />}
       <ErrorNotice error={notificationHistory.loadError} onRetry={() => void notificationHistory.loadFirstPage()} />
       {realtimeMessages.error && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-700">{userFacingError(realtimeMessages.error, realtimeMessages.error)}</p>}
       {notificationHistory.hasMore && (
@@ -151,30 +172,30 @@ export function Header({
     </div>
   );
 
-  const headerTools = (compact: boolean) => (
-    <div className={`flex items-center justify-end ${compact ? "gap-2" : "gap-3"}`}>
-      <span className={`rounded bg-slate-100 font-semibold text-slate-600 ${compact ? "hidden px-2 py-1 text-xs sm:inline" : "px-3 py-2 text-sm"}`}>{compact ? year.name : `Année scolaire : ${year.name}`}</span>
+  const roleLabel = studyFunctionLabel(user) ?? roleLabels[user.role];
+  // 9/12/2026 (Pacifique) : sans logo d'école, le rond montre les initiales de la personne connectée (« MK »), plus « A ».
+  const logoContent = schoolLogoUrl ? <img src={schoolLogoUrl} alt="" className="h-full w-full object-cover" /> : userInitials(user.name);
+
+  // Esthétique, point 1 : outils à droite de la ligne unique (flèche ronde, cloche).
+  // L'année est écrite à gauche, dans « rôle · année » : plus de pastille ici.
+  const headerTools = () => (
+    <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
       {offlineAccessEligible(user)
         && <OfflineQueuePanel scope={{ userId: user.id, schoolId: school.id, schoolYearId: year.id }} role={user.role} autoSync={year.status === "active" && school.status === "active"} />}
       <button
         onClick={() => void refreshHeaderData()}
         disabled={isRefreshing || manualRefreshing}
-        className="inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+        className="inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         title="Actualiser"
         aria-label="Actualiser"
       >
-        <RefreshCw className={`h-4 w-4 ${isRefreshing || manualRefreshing ? "animate-spin" : ""}`} />
+        <RefreshCw className={`h-5 w-5 ${isRefreshing || manualRefreshing ? "animate-spin" : ""}`} />
         {isRefreshing && <span className="sr-only">Actualisation en cours</span>}
       </button>
-      {refreshStatus && (
-        <span className={`text-xs font-semibold ${refreshError ? "text-red-600" : "text-slate-500"}`}>
-          {userFacingError(refreshStatus, refreshStatus)}
-        </span>
-      )}
-      {messagingEnabled && <button onClick={onToggleNotifications} className="relative inline-flex h-8 w-8 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
-        <Bell className="h-4 w-4" />
+      {messagingEnabled && <button onClick={onToggleNotifications} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
+        <Bell className="h-5 w-5" />
         {displayedUnreadNotifications > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">
+          <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">
             {displayedUnreadNotifications}
           </span>
         )}
@@ -182,48 +203,80 @@ export function Header({
     </div>
   );
 
+  // Esthétique, point 1 : en-tête compact sur une seule ligne, téléphone et ordinateur :
+  // logo (touché = fiche « École ») + informations en alternance, outils à droite.
+  const compactRow = (
+    <div className="flex min-w-0 items-center gap-2 sm:gap-3" data-testid="compact-header">
+      <button
+        type="button"
+        onClick={() => setSchoolCardOpen((open) => !open)}
+        aria-expanded={schoolCardOpen}
+        aria-controls="school-card"
+        aria-label="Fiche de l'école"
+        title="Fiche de l'école"
+        className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-ink font-bold text-white ring-offset-2 transition hover:ring-2 hover:ring-slate-300 lg:h-10 lg:w-10"
+      >
+        {logoContent}
+      </button>
+      {/* Lot Accueil : les informations reviennent, en alternance (voir HeaderRotation). */}
+      <HeaderRotation items={[
+        { primary: userDisplayName ? `Bonjour, ${userDisplayName}` : "", secondary: `${roleLabel} · ${year.name}` },
+        { primary: school.name, secondary: schoolMotto },
+        { primary: school.address, secondary: school.phone },
+      ]} address={school.address} />
+      {headerTools()}
+    </div>
+  );
+
+  // Fiche « École » : ce qui chargeait l'en-tête (devise, adresse, téléphones, e-mail).
+  const schoolCard = schoolCardOpen && (
+    <div
+      id="school-card"
+      ref={schoolCardRef}
+      role="dialog"
+      aria-label="École"
+      className="absolute left-2 right-2 top-full z-30 mt-1 grid gap-3 rounded border border-slate-200 bg-white p-4 text-sm shadow-lg sm:left-6 sm:right-auto sm:w-96 lg:left-8"
+      data-testid="school-card"
+    >
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded bg-ink text-lg font-bold text-white">{logoContent}</div>
+        <div className="min-w-0 flex-1">
+          <p className="break-words font-bold text-ink">{school.name}</p>
+          {schoolMotto && <p className="break-words text-xs italic text-slate-500">{schoolMotto}</p>}
+        </div>
+        <button type="button" onClick={() => setSchoolCardOpen(false)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-ink" aria-label="Fermer la fiche de l'école">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      <dl className="grid gap-2 text-slate-700">
+        {school.address && <div className="flex min-w-0 gap-2"><dt className="sr-only">Adresse</dt><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><dd className="min-w-0 break-words">{school.address}</dd></div>}
+        {school.phone && <div className="flex min-w-0 gap-2"><dt className="sr-only">Téléphones</dt><Phone className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><dd className="min-w-0 break-words">{school.phone}</dd></div>}
+        {school.email && <div className="flex min-w-0 gap-2"><dt className="sr-only">E-mail</dt><Mail className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" /><dd className="min-w-0 break-all">{school.email}</dd></div>}
+        {!school.address && !school.phone && !school.email && <dd className="text-slate-500">Aucune coordonnée enregistrée pour cette école.</dd>}
+      </dl>
+      <p className="border-t border-slate-100 pt-2 text-xs text-slate-500">{userDisplayName ? `Connecté : ${userDisplayName} · ` : ""}{roleLabel} · Année scolaire {year.name}</p>
+    </div>
+  );
+
   return (
     <>
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
       {headerAd ? (
-        <div className="mx-auto flex max-w-7xl flex-col gap-1.5 px-4 pb-2 pt-1.5 sm:px-6 lg:px-8" data-testid="header-ad-mode">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded bg-ink text-[11px] font-bold text-white">
-                {schoolLogoUrl ? <img src={schoolLogoUrl} alt="" className="h-full w-full object-cover" /> : "A"}
-              </div>
-              <p className="truncate text-sm font-bold text-ink">{school.name}</p>
-              <p className="hidden truncate text-xs text-slate-500 md:block">· {userDisplayName ? `${userDisplayName}, ` : ""}{studyFunctionLabel(user) ?? roleLabels[user.role]}</p>
-            </div>
-            {headerTools(true)}
-          </div>
+        <div className="flex flex-col gap-1.5 px-3 pb-2 pt-1.5 sm:px-6 lg:px-8" data-testid="header-ad-mode">
+          {compactRow}
           <HeaderAdBanner ad={headerAd} />
         </div>
       ) : (
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-ink font-bold text-white">
-              {schoolLogoUrl ? <img src={schoolLogoUrl} alt="" className="h-full w-full object-cover" /> : "A"}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-lg font-bold text-ink">{userDisplayName ? `Bonjour, ${userDisplayName}` : "Bonjour !"}</p>
-              <p className="text-xs text-slate-500">{studyFunctionLabel(user) ?? roleLabels[user.role]}</p>
-              <p className="mt-1 truncate text-sm font-semibold text-ink">{school.name}</p>
-              {schoolMotto && <p className="truncate text-xs italic text-slate-500">{schoolMotto}</p>}
-              <div className="mt-1 flex max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium leading-4 text-slate-500">
-                {school.address && <span className="max-w-full truncate">{school.address}</span>}
-                {school.phone && <span className="shrink-0">{school.phone}</span>}
-                {school.email && <span className="max-w-full break-all">{school.email}</span>}
-              </div>
-            </div>
-          </div>
-          <div className="relative flex flex-col gap-2 sm:flex-row sm:items-center">
-            {headerTools(false)}
-          </div>
-        </div>
+      <div className="px-3 py-2 sm:px-6 lg:px-8">
+        {compactRow}
       </div>
       )}
+      {refreshStatus && (
+        <p className="px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
+          {userFacingError(refreshStatus, refreshStatus)}
+        </p>
+      )}
+      {schoolCard}
       {messagingEnabled && notificationsOpen && (
         <MessagingDrawerShell onClose={onCloseNotifications ?? onToggleNotifications}>
           <MessageDrawerContent
@@ -234,6 +287,7 @@ export function Header({
             notifications={notificationHistory.items}
             realtimeMessages={realtimeMessages.messages}
             notificationPagination={notificationPagination}
+            loading={notificationHistory.isInitialLoading}
             roleLabels={roleLabels}
             focusedMessageId={focusedMessageId}
             onOpenAvailabilityRequests={onOpenAvailabilityRequests ? (requestId) => {

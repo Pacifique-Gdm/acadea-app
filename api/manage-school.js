@@ -12,6 +12,10 @@ import { cachedSchoolSearchEntries, searchSchoolEntries } from "./_lib/schoolSea
 import { isSafeSchoolScopeId, readSchoolDrawerSummary, readSchoolHistoryPage } from "./_lib/schoolDrawerSummary.js";
 import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_lib/loginImage.js";
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
+import { confirmationMatches } from "./_lib/confirmationPhrase.js";
+import { listSchoolAccounts, readUserAccount, updateUserAccount } from "./_lib/userAccountAdmin.js";
+
+export const YEAR_CURRENCY_LOCKED_MESSAGE = "La monnaie ne peut plus changer : cette année a déjà des paiements, des dépenses ou des entrées de caisse.";
 
 export const maxDuration = 300;
 
@@ -44,6 +48,7 @@ function normalizeText(value) {
 
 const SCHOOL_INFORMATION_CONFIRMATION = "MODIFIER INFORMATIONS ÉCOLE";
 const SCHOOL_OPTION_RENAME_CONFIRMATION = "CHANGER LE NOM DE CETTE OPTION";
+const SCHOOL_DELETE_CONFIRMATION = "SUPPRIMER ÉCOLE";
 
 function optionNameKey(value) {
   return canonicalSchoolOption(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
@@ -158,7 +163,7 @@ export default async function handler(req, res) {
     return;
   }
   if (req.method !== "POST") {
-    sendJson(res, 405, { error: "Methode non autorisee." });
+    sendJson(res, 405, { error: "Méthode non autorisée." });
     return;
   }
 
@@ -174,7 +179,7 @@ export default async function handler(req, res) {
     const { auth, db, bucket } = initAdmin();
     const caller = await verifyActorIdToken(auth, token);
     if (caller.role !== "super_admin") {
-      sendJson(res, 403, { error: "Action reservee au super administrateur.", code: "permission-denied" });
+      sendJson(res, 403, { error: "Action réservée au super administrateur.", code: "permission-denied" });
       return;
     }
     await requireActiveApiUser(db, caller);
@@ -214,6 +219,25 @@ export default async function handler(req, res) {
       }));
       return;
     }
+    if (requestedAction === "school-accounts" || requestedAction === "user-account" || requestedAction === "update-user-account") {
+      // 9/12/2026 : comptes d'une école, tiroir « Modifier l'utilisateur » (nom, adresse, mot de passe).
+      // Six champs par compte seulement : aucune donnée financière ne sort d'ici.
+      const update = requestedAction === "update-user-account";
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: `platform.${requestedAction}`, ...(update ? API_RATE_LIMITS.SCHOOL_ADMIN : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
+      try {
+        if (requestedAction === "school-accounts") sendJson(res, 200, { accounts: await listSchoolAccounts(db, normalizeText(body.schoolId)) });
+        else if (requestedAction === "user-account") sendJson(res, 200, await readUserAccount(db, normalizeText(body.userId)));
+        else sendJson(res, 200, await updateUserAccount({ auth, db, caller, body }));
+      } catch (error) {
+        // Refus prévus (adresse déjà prise, compte introuvable…) : message clair tel quel ; le reste suit la voie commune.
+        if (typeof error?.statusCode === "number" && typeof error?.code === "string" && !error.code.startsWith("auth/")) {
+          sendJson(res, error.statusCode, { error: error.message, code: error.code });
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
     if (requestedAction === "school-drawer" || requestedAction === "school-history") {
       // Lot SA-4 : drawer d'école léger. Nombres calculés par le serveur ; historique page par page.
       const drawerSchoolId = normalizeText(body.schoolId);
@@ -249,11 +273,11 @@ export default async function handler(req, res) {
     const schoolRef = db.doc(`schools/${schoolId}`);
     const schoolSnapshot = await schoolRef.get();
     if (!schoolSnapshot.exists) {
-      if (action === "delete" && body.confirmation === "SUPPRIMER ECOLE") {
+      if (action === "delete" && confirmationMatches(body.confirmation, SCHOOL_DELETE_CONFIRMATION)) {
         sendJson(res, 200, { schoolId, status: "complete", alreadyDeleted: true, deletedCount: 0, firestoreDeletedCount: 0, authDeleted: 0, storageDeleted: 0, collections: [] });
         return;
       }
-      sendJson(res, 404, { error: "Ecole introuvable.", code: "not-found" });
+      sendJson(res, 404, { error: "École introuvable.", code: "not-found" });
       return;
     }
 
@@ -291,7 +315,7 @@ export default async function handler(req, res) {
       const acronym = body.acronym.trim();
       const domainLabel = acronym.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
       if (!domainLabel || domainLabel.length > 63) {
-        sendJson(res, 400, { error: "Le sigle doit produire un domaine email valide (1 à 63 caractères).", code: "invalid-argument" });
+        sendJson(res, 400, { error: "Le sigle doit produire un domaine e-mail valide (1 à 63 caractères).", code: "invalid-argument" });
         return;
       }
       if (acronym === schoolSnapshot.data()?.acronym) {
@@ -309,7 +333,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "update") {
-      if (body.confirmation !== SCHOOL_INFORMATION_CONFIRMATION) {
+      if (!confirmationMatches(body.confirmation, SCHOOL_INFORMATION_CONFIRMATION)) {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -391,8 +415,19 @@ export default async function handler(req, res) {
         }
       }
       if (ambiguousCount > 0) {
-        sendJson(res, 409, { error: "Changement de devise bloqué : des opérations historiques sans devise exigent une réconciliation préalable.", code: "currency-reconciliation-required", affectedCount: ambiguousCount });
+        sendJson(res, 409, { error: "La monnaie ne peut pas changer : une ancienne opération n'a pas de monnaie. Contactez l'équipe Acadéa.", code: "currency-reconciliation-required", affectedCount: ambiguousCount });
         return;
+      }
+      // Une école = une seule monnaie (décision de Pacifique, 5/12/2026) : dès que l'année active a une opération
+      // (paiement, dépense — salaires compris — ou entrée de caisse), sa monnaie ne change plus.
+      if (currency !== previousCurrency) {
+        const inActiveYear = (data) => data?.schoolYearId === schoolYearId || data?.collectionSchoolYearId === schoolYearId;
+        const inflowSnapshot = await db.collection("cashInflows").where("schoolId", "==", schoolId).get();
+        const operationCount = [...paymentSnapshot.docs, ...expenseSnapshot.docs, ...inflowSnapshot.docs].filter((snapshot) => inActiveYear(snapshot.data())).length;
+        if (operationCount > 0) {
+          sendJson(res, 409, { error: YEAR_CURRENCY_LOCKED_MESSAGE, code: "year-currency-locked", affectedCount: operationCount });
+          return;
+        }
       }
       const now = new Date().toISOString();
       const auditRef = db.collection("auditLogs").doc(`school-currency-${randomUUID()}`);
@@ -428,7 +463,7 @@ export default async function handler(req, res) {
 
     if (action === "suspend" || action === "reactivate") {
       const expectedConfirmation = action === "suspend" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE";
-      if (body.confirmation !== expectedConfirmation) {
+      if (!confirmationMatches(body.confirmation, expectedConfirmation)) {
         sendJson(res, 400, { error: "Confirmation exacte requise.", code: "invalid-argument" });
         return;
       }
@@ -450,7 +485,7 @@ export default async function handler(req, res) {
     }
 
     if (action === "delete") {
-      if (body.confirmation !== "SUPPRIMER ECOLE") {
+      if (!confirmationMatches(body.confirmation, SCHOOL_DELETE_CONFIRMATION)) {
         sendJson(res, 400, { error: "Confirmation de suppression invalide.", code: "invalid-argument" });
         return;
       }

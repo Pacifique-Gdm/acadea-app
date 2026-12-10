@@ -8,15 +8,17 @@ import { CoordinationAdminActions } from "./CoordinationAdminActions";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { formatDateAtHour } from "../../utils/roleLabels";
 
-const ADD_CONFIRMATION = "AJOUTER CETTE ECOLE";
-const REMOVE_CONFIRMATION = "RETIRER CETTE ECOLE";
+const ADD_CONFIRMATION = "AJOUTER CETTE ÉCOLE";
+const REMOVE_CONFIRMATION = "RETIRER CETTE ÉCOLE";
 type Props = { schools: School[]; coordinations: Coordination[]; coordinationError?: string; onSchoolUpdated: (school: School) => void };
 
 function dateLabel(value?: string) {
   if (!value) return "—";
   const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? date.toLocaleString("fr-FR") : "—";
+  return Number.isFinite(date.getTime()) ? formatDateAtHour(date) : "—";
 }
 
 export function CoordinationManagement({ schools, coordinations, coordinationError = "", onSchoolUpdated }: Props) {
@@ -80,7 +82,7 @@ export function CoordinationManagement({ schools, coordinations, coordinationErr
   async function confirmRelation() {
     if (!selected || !pendingRelation) return;
     const expected = pendingRelation.action === "add" ? ADD_CONFIRMATION : REMOVE_CONFIRMATION;
-    if (confirmation !== expected || busy) return;
+    if (!confirmationMatches(confirmation, expected) || busy) return;
     setBusy(true); setError(""); setMessage("");
     try {
       if (pendingRelation.action === "add") await addCoordinationSchool(selected.id, pendingRelation.school.id);

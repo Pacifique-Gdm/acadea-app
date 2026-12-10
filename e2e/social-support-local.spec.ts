@@ -274,15 +274,15 @@ test("sélection multiple persistante, sans doublon, avec retrait", async ({ pag
   await page.getByRole("tab", { name: "Nouveau" }).click();
   await selectPupil(page);
   await page.getByRole("option", { name: /LOCAL-1/ }).click();
-  await expect(page.getByText("1 élève(s) sélectionné(s)", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 élève sélectionné", { exact: true })).toBeVisible();
   await page.getByRole("combobox", { name: "Rechercher un élève" }).fill("Marie");
   await page.getByRole("option", { name: /LOCAL-2/ }).click();
-  await expect(page.getByText("2 élève(s) sélectionné(s)", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 élèves sélectionnés", { exact: true })).toBeVisible();
   // 30/11/2026 : tous les élèves choisis en liste, chacun avec sa croix.
   const list = page.getByRole("list", { name: "Élèves sélectionnés" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await page.getByRole("button", { name: "Retirer Marie Local Test" }).click();
-  await expect(page.getByText("1 élève(s) sélectionné(s)", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 élève sélectionné", { exact: true })).toBeVisible();
   await expect(list.getByRole("listitem")).toHaveCount(1);
 });
 
@@ -302,9 +302,9 @@ test("création groupée : échec individuel visible et clés de réessai conser
   await page.getByLabel("Motif de l’avantage *").selectOption("social");
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
   await expect(page.getByRole("alert")).toContainText("Refus fictif individuel");
-  await expect(page.getByText("1 décision(s) confirmée(s) par le serveur.")).toBeVisible();
+  await expect(page.getByText("1 décision confirmée par le serveur.")).toBeVisible();
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
-  await expect(page.getByText("2 décision(s) confirmée(s) par le serveur.")).toBeVisible();
+  await expect(page.getByText("2 décisions confirmées par le serveur.")).toBeVisible();
   const requests = await page.evaluate(() => (window as unknown as { __requests: { studentId: string; clientRequestId: string }[] }).__requests);
   expect(requests.map((row) => row.studentId)).toEqual(["p", "p2", "p", "p2"]);
   expect(requests[0].clientRequestId).toBe(requests[2].clientRequestId);

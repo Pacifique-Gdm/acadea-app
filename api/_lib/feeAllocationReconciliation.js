@@ -205,7 +205,7 @@ async function declare(db, tx, { schoolId, schoolYearId, caller, body, now }) {
   const currency = knownCurrency ?? body.currency ?? null;
   const reason = body.reason.trim(), photoPath = body.photoPath ?? null, sourcePath = `${body.collection}/${body.sourceId}`;
   if (!readable || !currency || (knownCurrency && body.currency && body.currency !== knownCurrency)) {
-    const refused = !readable ? 'Montant illisible : cette écriture doit être corrigée avant la répartition.' : !currency ? 'Devise inconnue : choisissez la devise de cette écriture.' : 'La devise choisie ne correspond pas à celle de l’écriture.';
+    const refused = !readable ? 'Montant illisible : cette écriture doit être corrigée avant la répartition.' : !currency ? 'Monnaie inconnue : choisissez la monnaie de cette écriture.' : 'La devise choisie ne correspond pas à celle de l’écriture.';
     tx.create(auditRef, { schoolId, schoolYearId, sourcePath, sourceDigest: hash(source), evidencePath: null, evidenceDigest: null, kind: 'declaration',
       actorId: caller.uid, decidedAt: now, decision: 'rejected', reason: refused, submittedReason: reason, photoPath, requestHash });
     return { operational: false, decision: 'rejected', reason: refused, idempotent: false };

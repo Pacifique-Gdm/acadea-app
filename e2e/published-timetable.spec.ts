@@ -23,6 +23,7 @@ async function login(context: BrowserContext, prefix: string) {
 
 async function openMenu(page: Page) {
   await page.getByRole("button", { name: /Menu/i }).last().click();
+  const school = page.getByRole("button", { name: /^École et organisation/ }); if (await school.count()) await school.click();
   await page.getByRole("button", { name: /Horaire publié/ }).click();
   await expect(page.getByRole("dialog", { name: "Horaire publié" })).toBeVisible({ timeout: 30_000 });
 }

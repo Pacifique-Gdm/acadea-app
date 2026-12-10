@@ -46,7 +46,8 @@ describe("SEC-005 audit immuable", () => {
     await assertSucceeds(getDoc(doc(admin, "auditLogs", "legacy-a")));
   });
   it("refuse la lecture inter-écoles", async () => assertFails(getDoc(doc(auth("admin", "school_admin", "school-a"), "auditLogs", "canonical-b"))));
-  it("autorise la lecture globale au Super Administrateur", async () => assertSucceeds(getDoc(doc(auth("super", "super_admin"), "auditLogs", "canonical-b"))));
+  // Accord de Pacifique (7/12/2026) : le Super admin ne lit plus l'historique des écoles depuis son navigateur.
+  it("refuse la lecture de l'historique des écoles au Super Administrateur", async () => assertFails(getDoc(doc(auth("super", "super_admin"), "auditLogs", "canonical-b"))));
   it("autorise le Secrétaire à interroger uniquement ses propres audits tenantés", async () => {
     const secretary = auth("secretary", "secretary", "school-a");
     await assertSucceeds(getDocs(query(collection(secretary, "auditLogs"), where("schoolId", "==", "school-a"), where("schoolYearId", "==", "year-a"), where("actorId", "==", "secretary"))));

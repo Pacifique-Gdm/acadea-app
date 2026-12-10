@@ -3,10 +3,12 @@
 // Ajouté : notes de suivi confidentielles, résultats en lecture.
 // Retiré : Enseignants, Horaires, création d'enseignant, publication des cotes, périodes, écriture du calendrier,
 // demandes d'indisponibilité. AUCUN accès à l'argent. Rechargement par la flèche ronde de l'en-tête.
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useMemo, useState, type ReactNode } from "react";
-import { BellRing, BookOpen, CalendarDays, GraduationCap, LogOut, MessageSquare, NotebookPen, TrendingDown, UsersRound, Library } from "lucide-react";
+import { CalendarDays, LogOut, MessageSquare, Library } from "lucide-react";
 import { AppVersion } from "../../components/ui/AppVersion";
-import { AdminDrawer, DashboardCard, ErrorNotice } from "../../components/ui";
+import { AdminDrawer, ErrorNotice, LoadingSkeleton, SphereGrid } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
@@ -19,7 +21,6 @@ import { MessagesModule } from "../messages/MessagesModule";
 import { localDateKey } from "../studies/prefectDashboard";
 import { AdvisorCalendarContent, AdvisorStudentsContent, sectionsNote } from "./AdvisorContents";
 import { OrientationNotesContent, orientationDashboard, orientationPriorities, ORIENTATION_DIFFICULTY_THRESHOLD } from "./OrientationNotesContent";
-import { DashboardCardButton } from "./DashboardCardButton";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote } from "./advisorService";
 import { orientationAdvisorTabs, type OrientationAdvisorTab } from "./advisorNavigation";
 
@@ -40,7 +41,7 @@ function AdvisorResultsContent({ scope }: { scope: { uid: string; schoolId: stri
     <p className="text-sm text-slate-600">Résultats en lecture seule (dernière période complète de la classe) · {sectionsNote(value?.sections)}</p>
     <input className="input" placeholder="Rechercher un élève ou une classe" aria-label="Rechercher un résultat" value={search} onChange={(event) => setSearch(event.target.value)} />
     <ErrorNotice error={error} fallback="Résultats indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des résultats…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des résultats…" shape="rows" />}
     {value && shown.length === 0 && <p className={card}>Aucun résultat.</p>}
     {shown.slice(0, 300).map((row) => <article key={`${row.className}-${row.studentId}`} className={card}>
       <p className="font-semibold text-ink">{row.studentName} <span className="text-xs font-normal text-slate-500">· {row.className}</span></p>
@@ -60,20 +61,22 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   const students = useAdvisorData<{ students: AdvisorStudent[] }>("advisor-students", scope, activeTab === "dashboard");
   const results = useAdvisorData<{ sections: string[]; results: AdvisorResult[] }>("advisor-results", scope, activeTab === "dashboard");
   const priorities = orientationPriorities(students.value?.students, results.value?.results, notes.value?.notes);
+  // Chiffre absent : sphère d'attente pendant la lecture, « — » si la lecture a échoué.
+  const notesMissing = notes.error ? "—" : undefined;
   const close = () => setDrawer(null);
-  return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="mx-auto w-full max-w-7xl min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+  return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4"><div><h1 className="text-2xl font-bold text-ink">Conseiller d'orientation</h1><p className="mt-1 break-words text-sm text-slate-600">{school.name} · Année scolaire {year.name}</p></div>
       <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} />
       <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} />
       <ErrorNotice error={results.error} fallback="Résultats indisponibles." onRetry={results.retry} />
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <DashboardCard title="Élèves suivis" value={figures?.followedStudents ?? "—"} icon={UsersRound} tone="bg-blue-50 text-blue-700" />
-        <DashboardCard title="Notes de suivi du mois" value={figures?.notesThisMonth ?? "—"} icon={NotebookPen} tone="bg-amber-50 text-amber-700" />
-        <DashboardCard title="Notes de suivi (année)" value={figures?.totalNotes ?? "—"} icon={BookOpen} tone="bg-emerald-50 text-emerald-700" />
-        <DashboardCardButton title="Élèves de mes sections" value={priorities.students ?? "—"} icon={GraduationCap} tone="bg-violet-50 text-violet-700" onClick={() => setActiveTab("students")} />
-        <DashboardCardButton title="Élèves en difficulté" value={priorities.struggling ?? "—"} icon={TrendingDown} tone="bg-red-50 text-red-700" onClick={() => setActiveTab("results")}><p className="text-xs text-slate-500">moyenne &lt; {ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète</p></DashboardCardButton>
-        <DashboardCardButton title="En difficulté, sans suivi" value={priorities.strugglingWithoutNote ?? "—"} icon={BellRing} tone="bg-orange-50 text-orange-700" onClick={() => setActiveTab("notes")}><p className="text-xs text-slate-500">aucune note de suivi cette année</p></DashboardCardButton>
-      </div></section>}
+      <SphereGrid items={[
+        { label: "Élèves suivis", value: figures?.followedStudents ?? notesMissing, tone: "turquoise" },
+        { label: "Notes de suivi du mois", value: figures?.notesThisMonth ?? notesMissing, tone: "indigo" },
+        { label: "Notes de suivi (année)", value: figures?.totalNotes ?? notesMissing, tone: "rose" },
+        { label: "Élèves de mes sections", value: priorities.students ?? (students.error ? "—" : undefined), tone: "bleu", onClick: () => setActiveTab("students") },
+        { label: "Élèves en difficulté", value: priorities.struggling ?? (results.error ? "—" : undefined), tone: "ambre", detail: `moyenne < ${ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète`, onClick: () => setActiveTab("results") },
+        { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote ?? (results.error ? "—" : notesMissing), tone: "corail", detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
+      ]} /></section>}
     {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} /></section>}
     {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} /></section>}
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
@@ -86,6 +89,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
       <button type="button" className={menuButton} onClick={() => setDrawer("messages")}><MessageSquare className="h-5 w-5 shrink-0"/><strong>Message</strong></button>
       <button type="button" className={menuButton} onClick={() => setDrawer("calendar")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Calendrier scolaire</strong></button>
       <button type="button" className={menuButton + " w-full"} onClick={() => setDrawer("school-years")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Année scolaire</strong></button>
+      <OwnPasswordEntry email={user.email} /><AppearanceSettings />
       <button type="button" onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500"><LogOut className="h-4 w-4"/> Déconnexion</button>
       <AppVersion />
     </section>}

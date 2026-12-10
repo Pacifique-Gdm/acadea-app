@@ -53,7 +53,7 @@ export function OtherCashInflowForm({ year, onRecorded }: { year: SchoolYear; on
     }
   }
 
-  return <form onSubmit={(event) => void submit(event)} className="grid min-w-0 gap-3" aria-label="Autres entrées de caisse">
+  return <form onSubmit={(event) => void submit(event)} className="grid min-w-0 gap-3" data-form-grid aria-label="Autres entrées de caisse">
     <p className="text-sm text-slate-600">Cette recette n'est confirmée qu'après validation par le serveur Acadéa.</p>
     <label className="grid gap-1 text-sm font-semibold">Nature de l'entrée
       <select aria-label="Nature de l'entrée" className="input w-full" value={category} onChange={(event) => { setCategory(event.target.value as CashInflow["category"]); setCategoryDetail(""); }} disabled={saving}>

@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { deleteDoc, doc } from "firebase/firestore";
@@ -41,6 +42,8 @@ import {
 import type { ValveAttachmentDraft } from "../../utils/valves";
 import { prepareValveAttachments, VALVE_ATTACHMENT_ACCEPT } from "../../utils/valvesMedia";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
+import { formatDateAtHour } from "../../utils/roleLabels";
+import { usePhoneBack } from "../ui/phoneBack";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -101,6 +104,7 @@ export function ValvesDrawerContent({
   const [refreshingAudienceId, setRefreshingAudienceId] = useState("");
   const [modifyConfirmation, setModifyConfirmation] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<ValvePublication | null>(null);
+  const askCloseDelete = usePhoneBack(Boolean(deleteTarget), closeDeletePublication, "fenetre", () => Boolean(deleteConfirmation));
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [feedback, setFeedback] = useState("");
   const [isPreparingAttachment, setIsPreparingAttachment] = useState(false);
@@ -419,7 +423,7 @@ export function ValvesDrawerContent({
       const persisted = await persistFirestorePatch({ valves: [{ ...publication, ...audience, updatedAt: new Date().toISOString() }] }, { throwOnError: true });
       if (!persisted) throw new Error("Service indisponible. Veuillez réessayer.");
       updateData({ valves: data.valves.map((item) => (item.id === publication.id ? { ...item, ...audience } : item)) }, { persist: false });
-      setFeedback(audience.audienceAll ? "Public mis à jour : tous les parents." : `Public mis à jour : ${audience.audienceParentIds.length} famille(s).`);
+      setFeedback(audience.audienceAll ? "Public mis à jour : tous les parents." : `Public mis à jour : ${countLabel(audience.audienceParentIds.length, "famille")}.`);
     } catch (error) {
       setFeedback(getValvePublicationErrorMessage(error, "Mise à jour du public impossible. Veuillez réessayer."));
     } finally {
@@ -484,7 +488,7 @@ export function ValvesDrawerContent({
       {canManage && (
         <>
         {isPublishing && <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-700">Publication en cours. Veuillez patienter...</p>}
-        <fieldset disabled={isPublishing} aria-busy={isPublishing} className={`grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3 transition ${isPublishing ? "pointer-events-none opacity-60 blur-[1px]" : ""}`}>
+        <fieldset disabled={isPublishing} aria-busy={isPublishing} data-form-grid="single" className={`grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3 transition ${isPublishing ? "pointer-events-none opacity-60 blur-[1px]" : ""}`}>
           <p className="text-sm font-bold text-ink">{editingId ? "Modifier la publication" : "Ajouter une publication"}</p>
           {feedback && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{feedback}</p>}
           <Field label="Titre" value={title} onChange={setTitle} />
@@ -596,7 +600,7 @@ export function ValvesDrawerContent({
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{publication.authorName} · {new Date(publication.createdAt).toLocaleString("fr-FR")}</p>
+                <p className="mt-1 text-xs text-slate-500">{publication.authorName} · {formatDateAtHour(publication.createdAt)}</p>
                 <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">{publication.body}</p>
                 <div className="mt-3">
                   <AttachmentsList attachments={getPublicationDownloadAttachments(publication)} onView={setSelectedAttachment} />
@@ -645,7 +649,7 @@ export function ValvesDrawerContent({
                 </p>
               )}
               <div className="flex flex-wrap justify-end gap-2">
-                <button onClick={closeDeletePublication} type="button" className="secondary-button">Annuler</button>
+                <button onClick={askCloseDelete} type="button" className="secondary-button">Annuler</button>
                 <button
                   onClick={confirmDeletePublication}
                   type="button"

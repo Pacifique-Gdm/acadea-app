@@ -1,8 +1,9 @@
+import { countLabel } from "../../utils/plural";
 // Lots 10 et 11 : écrans des conseillers. Tout est en LECTURE SEULE, sauf les fiches de visite
 // (Conseiller pédagogique). Aucune donnée d'argent n'est demandée au serveur ni affichée.
 import { useMemo, useState } from "react";
 import type { AppUser, School, SchoolYear } from "../../types";
-import { ErrorNotice } from "../../components/ui";
+import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { useSchoolCalendar } from "../studies/useSchoolCalendar";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent } from "./advisorService";
 
@@ -18,11 +19,11 @@ export function AdvisorTeachersContent({ overview, loading, error, onRetry }: { 
   return <section className="grid gap-3">
     <div><h1 className="text-2xl font-bold text-ink">Enseignants</h1><p className="text-sm text-slate-600">Affectations en lecture seule · {sectionsNote(overview?.sections)}</p></div>
     <ErrorNotice error={error} fallback="Enseignants indisponibles." onRetry={onRetry} />
-    {!overview && loading && <p className="text-sm text-slate-500">Chargement des enseignants…</p>}
+    {!overview && loading && <LoadingSkeleton label="Chargement des enseignants…" shape="rows" />}
     {overview && overview.teachers.length === 0 && <p className={card}>Aucun enseignant dans votre périmètre.</p>}
     {overview?.teachers.map((teacher) => <article key={teacher.id} className={card}>
       <p className="font-semibold text-ink">{teacher.teacherName}</p>
-      <p className="text-xs text-slate-500">{teacher.courses.length} cours · {teacher.weeklyPeriods} période(s) par semaine</p>
+      <p className="text-xs text-slate-500">{teacher.courses.length} cours · {countLabel(teacher.weeklyPeriods, "période")} par semaine</p>
       {teacher.courses.length > 0 ? <ul className="mt-2 grid gap-1 text-sm">{teacher.courses.map((course) => <li key={`${course.classId}-${course.subjectId}`}>{course.className} · {course.subjectName} · {course.weeklyPeriods} p/sem.</li>)}</ul> : <p className="mt-1 text-sm text-slate-500">Sans affectation.</p>}
     </article>)}
   </section>;
@@ -36,8 +37,8 @@ export function AdvisorStudentsContent({ scope }: { scope: Scope }) {
     <p className="text-sm text-slate-600">Lecture seule, sans aucune information d'argent · {sectionsNote(value?.sections)}</p>
     <input className="input" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
     <ErrorNotice error={error} fallback="Élèves indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des élèves…</p>}
-    {value && <p className="text-xs text-slate-500">{shown.length} élève(s)</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
+    {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
     {shown.slice(0, 300).map((student) => <article key={student.id} className={card}>
       <p className="font-semibold text-ink">{student.name}</p>
       <p className="text-sm text-slate-600">{[student.className, student.section, student.matricule && `Matricule ${student.matricule}`, student.gender].filter(Boolean).join(" · ")}</p>
@@ -51,11 +52,11 @@ export function AdvisorGradesContent({ scope }: { scope: Scope }) {
   return <div className="grid gap-3">
     <p className="text-sm text-slate-600">Cotes en lecture seule (moyenne de la classe par période) · {sectionsNote(value?.sections)}</p>
     <ErrorNotice error={error} fallback="Cotes indisponibles." onRetry={retry} />
-    {!value && loading && <p className="text-sm text-slate-500">Chargement des cotes…</p>}
+    {!value && loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
     {value && value.classes.length === 0 && <p className={card}>Aucune cote complète pour le moment.</p>}
     {value?.classes.map((item) => <article key={item.classId} className={card}>
-      <p className="font-semibold text-ink">{item.className} <span className="text-xs font-normal text-slate-500">· {item.section} · {item.students} élève(s)</span></p>
-      {item.slots.length === 0 ? <p className="text-sm text-slate-500">Aucune période complète.</p> : <ul className="mt-1 grid gap-1 text-sm">{item.slots.map((slot) => <li key={slot.slot}>{slot.label} · moyenne {slot.average ?? "—"} % · {slot.evaluated} évalué(s)</li>)}</ul>}
+      <p className="font-semibold text-ink">{item.className} <span className="text-xs font-normal text-slate-500">· {item.section} · {countLabel(item.students, "élève")}</span></p>
+      {item.slots.length === 0 ? <p className="text-sm text-slate-500">Aucune période complète.</p> : <ul className="mt-1 grid gap-1 text-sm">{item.slots.map((slot) => <li key={slot.slot}>{slot.label} · moyenne {slot.average ?? "—"} % · {countLabel(slot.evaluated, "évalué")}</li>)}</ul>}
     </article>)}
   </div>;
 }
@@ -67,7 +68,7 @@ export function AdvisorCalendarContent({ user, school, year }: { user: AppUser; 
   return <div className="grid gap-2">
     <p className="text-sm text-slate-600">Lecture seule.</p>
     <ErrorNotice error={error} onRetry={retry} />
-    {loading && <p className="text-sm text-slate-500">Chargement du calendrier…</p>}
+    {loading && <LoadingSkeleton label="Chargement du calendrier…" shape="rows" />}
     {!loading && !error && events.length === 0 && <p className={card}>Aucun événement enregistré.</p>}
     {events.map((event) => <article key={event.id} className={card}><p className="font-semibold">{event.title}</p><p className="text-sm text-slate-600">{formatDay(event.startsAt)} — {formatDay(event.endsAt)}{event.suspendsCourses === true ? " · cours suspendus" : ""}</p></article>)}
   </div>;

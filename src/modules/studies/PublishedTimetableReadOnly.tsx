@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { createPortal } from "react-dom";
-import { CalendarDays, Download } from "lucide-react";
-import { AdminDrawer } from "../../components/ui";
+import { CalendarClock, Download } from "lucide-react";
+import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { subscribeToActivePublishedTimetable } from "./publishedTimetableService";
 import type { PublishedTimetableSnapshot } from "./publishedTimetableService";
@@ -71,7 +72,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   return <section className="grid gap-4" aria-label="Horaire publié">
     <div><h2 className="text-xl font-bold text-ink">Horaire publié</h2><p className="text-sm text-slate-600">Consultation en lecture seule pour l’année scolaire {year.name}.</p></div>
     <ErrorNotice error={error} onRetry={errorRetry.retry} />
-    {loading ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Chargement de l’horaire publié…</p> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
+    {loading ? <LoadingSkeleton label="Chargement de l’horaire publié…" shape="rows" /> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm"><strong>Version {value.version}</strong> · publiée</div>
       <div className="min-w-0 border-b border-slate-200 p-2 sm:p-3" aria-label="Filtres de l’horaire publié">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-center gap-1 sm:gap-2">
@@ -89,22 +90,22 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   </section>;
 }
 
-export function PublishedTimetableDrawerEntry({ user, school, year }: { user: AppUser; school: School; year: SchoolYear }) {
+export function PublishedTimetableDrawerEntry({ user, school, year, trigger }: { user: AppUser; school: School; year: SchoolYear; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
 
   return <>
-    <button
+    {trigger ? trigger(() => setOpen(true)) : <button
       type="button"
       onClick={() => setOpen(true)}
       className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:bg-blue-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-blue-50 text-blue-700"><CalendarDays className="h-5 w-5" /></span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-blue-50 text-blue-700"><CalendarClock className="h-5 w-5" /></span>
       <span className="min-w-0">
         <span className="block break-words font-bold text-ink">Horaire publié</span>
         <span className="mt-1 block break-words text-sm text-slate-500">Consulter l’horaire actif en lecture seule.</span>
       </span>
-    </button>
+    </button>}
     {open && <AdminDrawer title="Horaire publié" onClose={() => setOpen(false)} closeLabel="Fermer l’horaire publié" footer={<div ref={setFooterNode} className="min-w-0" />}>
       <PublishedTimetableReadOnly key={`${school.id}:${year.id}`} user={user} school={school} year={year} footerNode={footerNode} />
     </AdminDrawer>}

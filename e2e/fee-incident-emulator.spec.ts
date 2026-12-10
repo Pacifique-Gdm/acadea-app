@@ -27,6 +27,7 @@ test("incident frais : école coordonnée, classe historique, confirmation et r�
     await page.getByRole("button", { name: "Se connecter", exact: true }).click();
     await expect(page).not.toHaveURL(/\/login/, { timeout: 40_000 });
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+    await page.getByRole("button", { name: /^Argent/ }).click();
     await page.getByRole("button", { name: /Types de frais/ }).click();
     const drawer = page.getByRole("dialog", { name: "Types de frais", exact: true });
     await expect(drawer.getByRole("textbox", { name: /^Montant/ })).toHaveValue("10 000");

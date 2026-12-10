@@ -1,3 +1,10 @@
+import { countLabel } from "../../utils/plural";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
+import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
+import { PublishedTimetableDrawerEntry } from "../studies/PublishedTimetableReadOnly";
+import { canReadPublishedTimetable } from "../studies/publishedTimetableService";
+import { Baby, Building2, CalendarClock, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Wallet } from "lucide-react";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +18,7 @@ import { deleteFeeType } from "../../services/feeTypesRepository";
 import { addFeeKind as persistFeeKind, FeeTypeSaveError, saveFeeTypes, type FeeKindAddRequest, type FeeTypeSaveRequest } from "../../services/feeTypeMutations";
 import { deleteParentAccount, provisionSchoolUser } from "../../services/provisioning";
 import { STUDY_FUNCTION_LABELS, type StudyFunction } from "../../utils/studyFunction";
+import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
 import { subscribeToStudentMedicalRecords } from "../../services/studentMedicalRecords";
@@ -36,7 +44,7 @@ import { SecretaryMedicalRecordsDrawer } from "../secretary/SecretaryMedicalTool
 import { PersonnelDrawerContent } from "./PersonnelDrawerContent";
 import { ServicePersonnelForm } from "../../components/personnel/ServicePersonnelForm";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { FeeAllocationEntry } from "./FeeAllocationDrawer";
+import { FEE_ALLOCATION_MENU_DESCRIPTION, FeeAllocationEntry } from "./FeeAllocationDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
@@ -44,6 +52,9 @@ import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { userFacingError } from "../../utils/userFacingError";
 import { noChildrenMessage } from "../../utils/parentsDirectory";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { historyDay } from "../../utils/auditLabels";
+import { usePhoneBack } from "../../components/ui/phoneBack";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -178,6 +189,11 @@ export function MenuModule({
   const [feeAddConfirmation, setFeeAddConfirmation] = useState("");
   const [feeEditPending, setFeeEditPending] = useState(false);
   const [feeEditConfirmation, setFeeEditConfirmation] = useState("");
+  const closeFeeEditDialog = () => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } };
+  const closeFeeAddDialog = () => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } };
+  const askCloseFeeDelete = usePhoneBack(Boolean(feeDeleteTarget), closeFeeDeleteDialog, "fenetre", () => !feeDeleteSaving && Boolean(feeDeleteConfirmation));
+  const askCloseFeeEdit = usePhoneBack(feeEditPending, closeFeeEditDialog, "fenetre", () => !feeSubmitting && Boolean(feeEditConfirmation));
+  const askCloseFeeAdd = usePhoneBack(feeAddPending, closeFeeAddDialog, "fenetre", () => !feeSubmitting && Boolean(feeAddConfirmation));
   const [activeMenuSection, setActiveMenuSection] = useState<MenuSection | null>(initialBiometricsOpen ? "biometrics" : null);
   const [createPersonnelOpen, setCreatePersonnelOpen] = useState(false);
   const [personnelCreationKind, setPersonnelCreationKind] = useState<"account" | "service">("account");
@@ -460,8 +476,8 @@ export function MenuModule({
   function confirmYearAction() {
     if (!yearAction || yearManagementLocked) return;
 
-    const expectedConfirmation = yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE";
-    if (yearActionConfirmation !== expectedConfirmation) return;
+    const expectedConfirmation = yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE";
+    if (!confirmationMatches(yearActionConfirmation, expectedConfirmation)) return;
 
     if (yearAction.type === "archive") {
       const targetYear = years.find((year) => year.id === yearAction.yearId);
@@ -497,8 +513,8 @@ export function MenuModule({
   function createNewSchoolYear() {
     if (yearManagementLocked) return;
     setNewYearError("");
-    if (newYearConfirmation !== "CREER UNE NOUVELLE ANNEE") {
-      setNewYearError("Veuillez saisir exactement CREER UNE NOUVELLE ANNEE pour confirmer.");
+    if (!confirmationMatches(newYearConfirmation, "CRÉER UNE NOUVELLE ANNÉE")) {
+      setNewYearError("Veuillez saisir exactement CRÉER UNE NOUVELLE ANNÉE pour confirmer.");
       return;
     }
     // Lot 15 : seulement le nom ; les dates en sont calculées ; année en avance, passée ou existante refusée.
@@ -549,14 +565,14 @@ export function MenuModule({
     setCashierSuccess("");
     const normalizedPhone = normalizeProvisioningPhone(cashierPhone);
     if (!cashierName.trim() || !cashierEmail.trim() || !normalizedPhone) {
-      setCashierError("Nom, téléphone et email sont requis.");
+      setCashierError("Nom, téléphone et e-mail sont requis.");
       return;
     }
     if (!cashierPassword) return;
 
     const existingUser = data.users.find((item) => item.email.toLowerCase() === cashierEmail.toLowerCase());
     if (existingUser) {
-      setCashierError("Un compte existe deja avec cet email.");
+      setCashierError("Un compte existe deja avec cet e-mail.");
       return;
     }
     setSchoolUserSubmitting(true);
@@ -593,7 +609,7 @@ export function MenuModule({
     setSchoolUserRole("cashier");
     setSchoolUserSections([]);
     setSchoolUserStudyFunction("");
-    setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Il peut maintenant se connecter avec son email et son mot de passe.`);
+    setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Il peut maintenant se connecter avec son e-mail et son mot de passe.`);
     window.setTimeout(() => setCreatePersonnelOpen(false), 2000);
   }
 
@@ -920,7 +936,7 @@ export function MenuModule({
           <Field label="Devise" value={schoolForm.motto ?? ""} onChange={(value) => setSchoolForm({ ...schoolForm, motto: value })} disabled={!canAdmin} />
           <Field label="Adresse" value={schoolForm.address} onChange={(value) => setSchoolForm({ ...schoolForm, address: value })} disabled={!canAdmin} />
           <Field label="Téléphone" value={schoolForm.phone} onChange={(value) => setSchoolForm({ ...schoolForm, phone: value })} disabled={!canAdmin} />
-          <Field label="Email" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canAdmin} />
+          <Field label="E-mail" value={schoolForm.email} onChange={(value) => setSchoolForm({ ...schoolForm, email: value })} disabled={!canAdmin} />
           <fieldset className="grid gap-2 rounded border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Sections actuelles de l'école</legend>
             <div className="flex flex-wrap gap-2">
@@ -1049,7 +1065,7 @@ export function MenuModule({
               <p className="text-xs text-slate-500">Seulement le nom, par exemple 2026-2027. L'année suivante peut être ouverte à partir du 1er juillet.</p>
               <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
                 Confirmation obligatoire
-                <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CREER UNE NOUVELLE ANNEE" />
+                <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CRÉER UNE NOUVELLE ANNÉE" />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button onClick={createNewSchoolYear} type="button" className="primary-button">
@@ -1068,14 +1084,10 @@ export function MenuModule({
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold text-ink">{year.name}</p>
                     {year.id === selectedYear.id && <span className="rounded bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-700">Contexte actuel</span>}
-                    {year.status === "active" && <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Active</span>}
-                    {year.status === "archived" && <span className="rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-500">Archivée</span>}
+                    <p className={`rounded px-2 py-1 text-xs font-semibold ${year.status === "active" ? "bg-mint/10 text-mint" : "bg-slate-100 text-slate-500"}`}>{schoolYearStatusLabel(year.status)}</p>
                   </div>
-                  <p className="text-xs text-slate-500">{year.startsAt} au {year.endsAt}</p>
+                  <p className="text-xs text-slate-500">{historyDay(year.startsAt)} au {historyDay(year.endsAt)}</p>
                 </button>
-                <div>
-                  <p className="text-xs font-medium capitalize text-slate-500">{year.status}</p>
-                </div>
                 {canManageYears && (
                   <div className="flex flex-wrap gap-2">
                     <button onClick={() => openYearAction("activate", year.id)} className="rounded bg-mint px-3 py-2 text-xs font-semibold text-white" type="button">Activer</button>
@@ -1102,13 +1114,13 @@ export function MenuModule({
                   value={yearActionConfirmation}
                   onChange={(event) => setYearActionConfirmation(event.target.value)}
                   className="input"
-                  placeholder={yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE"}
+                  placeholder={yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"}
                 />
               </label>
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={confirmYearAction}
-                  disabled={yearActionConfirmation !== (yearAction.type === "archive" ? "ARCHIVER ECOLE" : "ACTIVER ECOLE")}
+                  disabled={!confirmationMatches(yearActionConfirmation, (yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"))}
                   className="primary-button disabled:cursor-not-allowed disabled:opacity-50"
                   type="button"
                 >
@@ -1166,7 +1178,7 @@ export function MenuModule({
             setCashierPhone(value);
             setCashierPassword(temporaryPasswordAfterPhoneChange({ nextPhone: value, currentPassword: cashierPassword, manuallyEdited: schoolUserPasswordManuallyEdited }));
           }} />
-          <Field label="Email" value={cashierEmail} onChange={(value) => { setCashierEmail(value); setSchoolUserEmailManuallyEdited(true); }} />
+          <Field label="E-mail" value={cashierEmail} onChange={(value) => { setCashierEmail(value); setSchoolUserEmailManuallyEdited(true); }} />
           <PasswordField
             label="Mot de passe temporaire"
             value={cashierPassword}
@@ -1289,14 +1301,14 @@ export function MenuModule({
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <h2 id="fee-edit-title" className="break-words text-lg font-bold text-ink">Modifier le type de frais</h2>
-                  <button onClick={() => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } }} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
+                  <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
                   <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</p>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeEditConfirmation} onChange={(event) => setFeeEditConfirmation(event.target.value)} className="input" placeholder="MODIFIER CE FRAIS" /></label>
                   {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</p>}
                   <div className="grid grid-cols-2 gap-2">
-                    <button onClick={() => { if (!feeSubmitting) { setFeeEditPending(false); setFeeEditConfirmation(""); } }} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
+                    <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
                   </div>
                 </div>
@@ -1313,7 +1325,7 @@ export function MenuModule({
                       {feeDeleteTarget.name} - {formatFeeTargetLabel(feeDeleteTarget)}
                     </p>
                   </div>
-                   <button onClick={closeFeeDeleteDialog} disabled={feeDeleteSaving} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la suppression du frais">
+                   <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la suppression du frais">
                     <X className="h-4 w-4" />
                   </button>
                 </div>
@@ -1336,7 +1348,7 @@ export function MenuModule({
                     </p>
                   )}
                   <div className="grid gap-2 sm:grid-cols-2">
-                     <button onClick={closeFeeDeleteDialog} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
+                     <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
                       Annuler
                     </button>
                     <button
@@ -1357,14 +1369,14 @@ export function MenuModule({
               <section className="w-full max-w-md rounded border border-slate-200 bg-white p-4 shadow-2xl">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
                   <h2 id="fee-add-title" className="break-words text-lg font-bold text-ink">Ajouter le type de frais</h2>
-                  <button onClick={() => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } }} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
+                  <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
                   <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</p>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeAddConfirmation} onChange={(event) => setFeeAddConfirmation(event.target.value)} className="input" placeholder="AJOUTER CE FRAIS" /></label>
                   {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</p>}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <button onClick={() => { if (!feeSubmitting) { setFeeAddPending(false); setFeeAddConfirmation(""); } }} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
+                    <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
                   </div>
                 </div>
@@ -1426,46 +1438,22 @@ export function MenuModule({
   const visibleMenuSections = menuSections.filter((section) => (section.id !== "socialSupport" || canViewSocialSupport) && (canReadAdmin || user.role === "cashier" && (section.id === "valves" || section.id === "history" || section.id === "library" || section.id === "socialSupport")));
   const activeMenuSectionConfig = visibleMenuSections.find((section) => section.id === activeMenuSection);
 
-  return (
-    <section className="grid min-w-0 gap-3">
-      {schoolSaveStatus && (
+  function openMenuSection(sectionId: MenuSection) {
+    clearMenuMessages(); if (sectionId === "medicalRecords") setMedicalRecordsOpen(true);
+    else {
+      if (sectionId === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
+      setActiveMenuSection(sectionId);
+    }
+  }
+
+  const schoolSaveNotice = schoolSaveStatus && (
         <p role={schoolSaveStatus === "success" ? "status" : "alert"} aria-live={schoolSaveStatus === "success" ? "polite" : "assertive"} className={`rounded border p-3 text-sm font-semibold ${schoolSaveStatus === "success" ? "border-mint/30 bg-mint/10 text-mint" : "border-red-200 bg-red-50 text-red-700"}`}>
           {schoolSaveMessage}
         </p>
-      )}
-      <OwnPayrollEntry user={user} school={school} />
-      {renderStaffChildren?.()}
-      <FeeAllocationEntry user={user} schools={[school]} />
-      {visibleMenuSections.filter((section) => section.id !== "years").map((section) => {
-        const Icon = section.icon;
-        const active = activeMenuSection === section.id;
-        return (
-          <button
-            key={section.id}
-            onClick={() => {
-              clearMenuMessages(); if (section.id === "medicalRecords") setMedicalRecordsOpen(true);
-              else {
-                if (section.id === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
-                setActiveMenuSection(section.id);
-              }
-            }}
-            className={`min-w-0 rounded border p-4 text-left shadow-sm transition ${
-              active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white hover:border-mint"
-            }`}
-            type="button"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                <Icon className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="break-words font-bold text-ink">{section.title}</h2>
-                <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
-              </div>
-            </div>
-          </button>
-        );
-      })}
+  );
+
+  const menuDrawers = (
+    <>
       {cashierArchiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} onClose={() => setCashierArchiveOpen(false)} />}
       {activeMenuSection === "library" && <LibraryDrawer audience={user.role === "cashier" ? "cashier" : "school_admin"} onClose={closeActiveMenuSection} />}
       {activeMenuSection && activeMenuSection !== "library" && activeMenuSectionConfig && !createPersonnelOpen && (
@@ -1511,11 +1499,11 @@ export function MenuModule({
               <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3 text-sm">
                 <div>
                   <p className="font-bold text-ink">{parentDeleteTarget.fullName}</p>
-                  <p className="break-words text-slate-500">{parentDeleteTarget.phone || "Téléphone non renseigné"} | {parentDeleteTarget.email || "Email non renseigné"}</p>
+                  <p className="break-words text-slate-500">{parentDeleteTarget.phone || "Téléphone non renseigné"} | {parentDeleteTarget.email || "E-mail non renseigné"}</p>
                   <p className="break-words text-slate-500">Compte utilisateur : {parentDeleteTarget.userId || "Non renseigné"}</p>
                 </div>
                 <div className="rounded bg-slate-50 p-3">
-                  <p className="font-semibold text-slate-700">{parentDeleteChildren.length} enfant(s) lié(s)</p>
+                  <p className="font-semibold text-slate-700">{countLabel(parentDeleteChildren.length, "enfant lié", "enfants liés")}</p>
                   <p className="mt-1 break-words text-slate-500">
                     {parentDeleteChildren.length
                       ? parentDeleteChildren.map((student) => `${student.nom} ${student.prenom} (${formatStudentClassName(student)})`).join(", ")
@@ -1553,9 +1541,108 @@ export function MenuModule({
           </div>
         </AdminDrawer>
       )}
+    </>
+  );
+
+  // Menu de l'Administrateur d'école rangé par familles (maquette verticale validée par Pacifique le 9/12/2026).
+  // Mêmes outils, mêmes noms, mêmes droits : seule la place change. Les autres rôles gardent leur Menu.
+  if (canReadAdmin) {
+    const sectionTool = (id: MenuSection): MenuTool[] => {
+      const section = visibleMenuSections.find((item) => item.id === id);
+      return section ? [{ key: section.id, title: section.title, description: section.description, icon: section.icon, onOpen: () => openMenuSection(section.id) }] : [];
+    };
+    const adminMenuFamilies: MenuFamily[] = [
+      { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'établissement, année et horaire.", icon: Building2, colorClass: "bg-ink", tools: [
+        ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
+        ...sectionTool("biometrics"),
+        { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
+        ...sectionTool("school"),
+      ] },
+      { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
+        ...sectionTool("personnel"),
+        ...sectionTool("parentsDirectory"),
+        ...sectionTool("medicalRecords"),
+      ] },
+      { id: "argent", title: "Argent", subtitle: "Frais, répartition, rapports et prises en charge.", icon: Wallet, colorClass: "bg-mint", tools: [
+        ...sectionTool("socialSupport"),
+        ...sectionTool("financial"),
+        ...sectionTool("fees"),
+        { key: "feeAllocation", title: "Répartition des frais", description: FEE_ALLOCATION_MENU_DESCRIPTION, icon: ChartPie, cardProps: { "aria-label": "Répartition des frais" }, render: (trigger: MenuToolTrigger) => <FeeAllocationEntry user={user} schools={[school]} trigger={trigger} /> },
+      ] },
+      { id: "pedagogie", title: "Pédagogie", subtitle: "Suivi des conseillers et ressources.", icon: GraduationCap, colorClass: "bg-violet-600", tools: [
+        ...sectionTool("classVisits"),
+        ...sectionTool("orientationNotes"),
+        ...sectionTool("library"),
+      ] },
+      { id: "communication", title: "Communication et suivi", subtitle: "Ce qui est publié et ce qui a été fait.", icon: Megaphone, colorClass: "bg-coral", tools: [
+        ...sectionTool("valves"),
+        ...sectionTool("history"),
+      ] },
+      { id: "moi", title: "Mon espace", subtitle: "Ce qui vous concerne personnellement.", icon: CircleUserRound, colorClass: "bg-slate-500", tools: [
+        ...(user.schoolId === school.id ? [{ key: "ownPayroll", title: "Salaire/Prime", description: "Mes paiements.", icon: Banknote, render: (trigger: MenuToolTrigger) => <OwnPayrollEntry user={user} school={school} trigger={trigger} /> }] : []),
+        ...(renderStaffChildren ? [{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement.", icon: Baby, cardProps: { "data-staff-children-entry": "" }, render: () => renderStaffChildren() }] : []),
+        { key: "appearance", title: "Apparence", description: "Clair, sombre ou automatique.", icon: SunMoon, keywords: "mode sombre clair theme", cardProps: { "data-appearance-entry": "" }, render: (trigger: MenuToolTrigger) => <AppearanceSettings trigger={trigger} /> },
+        { key: "ownPassword", title: "Changer mon mot de passe", description: "Mot de passe actuel, puis le nouveau deux fois.", icon: KeyRound, keywords: "mot de passe password", cardProps: { "data-own-password-entry": "" }, render: (trigger: MenuToolTrigger) => <OwnPasswordEntry email={user.email} trigger={trigger} /> },
+      ] },
+    ];
+    return (
+      <section className="grid min-w-0 gap-3" data-admin-menu-families>
+        {/* Petit lot 10/12/2026 : titre de la maquette verticale (« Menu » + phrase) remis en haut. */}
+        <div className="min-w-0" data-admin-menu-title>
+          <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
+          <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
+        </div>
+        {schoolSaveNotice}
+        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} />
+        {menuDrawers}
+        <div className="mt-2 border-t border-slate-200 pt-4">
+          <LogoutButton onClick={onLogout} />
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="grid min-w-0 gap-3">
+      {schoolSaveNotice}
+      <OwnPayrollEntry user={user} school={school} />
+      {renderStaffChildren?.()}
+      <FeeAllocationEntry user={user} schools={[school]} />
+      {visibleMenuSections.filter((section) => section.id !== "years").map((section) => {
+        const Icon = section.icon;
+        const active = activeMenuSection === section.id;
+        return (
+          <button
+            key={section.id}
+            onClick={() => {
+              clearMenuMessages(); if (section.id === "medicalRecords") setMedicalRecordsOpen(true);
+              else {
+                if (section.id === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
+                setActiveMenuSection(section.id);
+              }
+            }}
+            className={`min-w-0 rounded border p-4 text-left shadow-sm transition ${
+              active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white hover:border-mint"
+            }`}
+            type="button"
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
+                <Icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="break-words font-bold text-ink">{section.title}</h2>
+                <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
+              </div>
+            </div>
+          </button>
+        );
+      })}
+      {menuDrawers}
       <button type="button" className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" onClick={() => user.role === "cashier" ? setCashierArchiveOpen(true) : setActiveMenuSection("years")}>
         <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">{user.role === "cashier" ? "Archives financières en lecture seule." : "Année active et archives scolaires."}</p></div></div>
       </button>
+      <OwnPasswordEntry email={user.email} /><AppearanceSettings />
       <div className="mt-2 border-t border-slate-200 pt-4">
         <LogoutButton onClick={onLogout} />
       </div>

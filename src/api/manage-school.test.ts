@@ -25,6 +25,7 @@ vi.mock("../../api/_lib/firebaseAdmin.js", () => ({
         ? { where: () => ({ get: mocks.yearsGet }) }
         : name === "payments" ? { where: () => ({ get: mocks.paymentsGet }) }
         : name === "expenses" ? { where: () => ({ get: mocks.expensesGet }) }
+        : name === "cashInflows" ? { where: () => ({ get: async () => ({ docs: [] }) }) }
         : { doc: () => ({ id: "audit-school-update" }) },
       batch: () => ({ update: mocks.batchUpdate, set: mocks.batchSet, delete: mocks.batchDelete, commit: mocks.batchCommit }),
     },
@@ -144,7 +145,7 @@ describe("API SEC-004 manage-school", () => {
     expect(res.body).toMatchObject({ code: "invalid-argument" });
   });
 
-  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ECOLE", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
+  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
     "refuse la variante de confirmation des informations école %s",
     async (confirmation) => {
       const res = response(); await handler(request({ action: "update", schoolId: "school-a", confirmation, patch: { motto: "Unis pour réussir" } }), res);
@@ -325,9 +326,9 @@ describe("API SEC-004 manage-school", () => {
   it("accepte une dépense legacy lorsque sa devise est prouvée par la paie liée", async () => {
     const originalGet = mocks.documentGet.getMockImplementation();
     mocks.documentGet.mockImplementation((path: string) => path === "personnelPayments/payroll-a"
-      ? { exists: true, data: () => ({ expenseId: "expense-a", schoolId: "school-a", schoolYearId: "year-active", netPaid: 100, currency: "USD" }) }
+      ? { exists: true, data: () => ({ expenseId: "expense-a", schoolId: "school-a", schoolYearId: "year-legacy", netPaid: 100, currency: "USD" }) }
       : originalGet?.(path));
-    mocks.expensesGet.mockResolvedValue({ docs: [{ id: "expense-a", data: () => ({ schoolId: "school-a", schoolYearId: "year-active", amount: 100, personnelPaymentId: "payroll-a" }) }] });
+    mocks.expensesGet.mockResolvedValue({ docs: [{ id: "expense-a", data: () => ({ schoolId: "school-a", schoolYearId: "year-legacy", amount: 100, personnelPaymentId: "payroll-a" }) }] });
     const res = response();
     await handler(request({ action: "change-currency", schoolId: "school-a", schoolYearId: "year-active", currency: "CDF", confirmation: "CHANGER LA DEVISE" }), res);
     expect(res.statusCode).toBe(200);

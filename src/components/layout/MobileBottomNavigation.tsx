@@ -1,12 +1,21 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { resetTabScroll } from "./tabScrollReset";
 import { InstallPwaNavButton } from "./InstallPwaNavButton";
 import { NavItemLabel } from "./NavItemLabel";
 import { shortNavLabel } from "./navShortLabels";
 import { useInstallPwa } from "../../pwaInstallContext";
+import { AcadeaLogo } from "../ui/AcadeaLogo";
 import { DEFAULT_OFFICIAL_LOGO, useOfficialLogoUrl } from "./officialLogo";
-import { leaveDrawersThen } from "../ui/drawerNavigation";
+import { leaveDrawersThen, registerPageInput, type PageInput } from "../ui/drawerNavigation";
+import { phoneBack, usePhoneBack } from "../ui/phoneBack";
+import { hasTypedText, pageHasTypedText } from "../ui/typedFields";
 import type { LucideIcon } from "lucide-react";
+
+/** Texte tapé sur la page visible (hors drawers et onglets gardés en mémoire) : même question avant de changer d'onglet. */
+const pageInput: PageInput = {
+  isDirty: pageHasTypedText,
+  confirm: (proceed) => phoneBack.requestClose({ close: proceed, losesInput: () => true }),
+};
 
 export type MobileBottomNavigationItem<T extends string> = {
   id: T;
@@ -57,11 +66,18 @@ export function MobileBottomNavigation<T extends string>({
     resetTabScroll();
   }, [activeId]);
 
+  useEffect(() => registerPageInput(pageInput), []);
+
+  // Retour du téléphone : comme toucher le premier onglet, l'Accueil du rôle.
+  const homeId = items[0]?.id;
+  usePhoneBack(homeId !== undefined && activeId !== homeId, () => leaveDrawersThen(() => onSelect(homeId)), "onglet", () => hasTypedText());
+
   return (
     <nav ref={navRef} aria-label={ariaLabel} className="mobile-bottom-navigation">
       {/* Sur ordinateur (1024 px et plus), la barre devient une colonne à gauche ; en haut, dans la barre du haut,
           le logo officiel (le même que la page de connexion) (styles.css). */}
       <div className="mobile-bottom-navigation__brand" data-nav-brand>
+        <AcadeaLogo logoUrl={officialLogoUrl} label="Acadéa" className="mobile-bottom-navigation__drawing">
         <img
           src={officialLogoUrl || DEFAULT_OFFICIAL_LOGO}
           alt="Acadéa"
@@ -71,6 +87,7 @@ export function MobileBottomNavigation<T extends string>({
             if (!event.currentTarget.src.endsWith(DEFAULT_OFFICIAL_LOGO)) event.currentTarget.src = DEFAULT_OFFICIAL_LOGO;
           }}
         />
+        </AcadeaLogo>
       </div>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}

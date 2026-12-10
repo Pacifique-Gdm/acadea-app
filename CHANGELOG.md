@@ -3,8 +3,171 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.56.0] — 2026-12-04 — Fonctionnalité
-- Lot A : résumés par école tenus par le serveur, lus par l'école et ses Coordinations (jamais le Super admin)
+## [1.68.0] — 2026-12-10 — Fonctionnalité
+- Page Message : 1er champ « Envoyer à », 2e champ nommé selon le choix (« Quels parents ? », « Quelles écoles ? »…) et compte avec le bon singulier et le bon pluriel, dans tous les rôles
+
+## [1.67.1] — 2026-12-10 — Correction
+- Petit lot 2 : plus de « (s) » (1 jour / 3 jours partout), téléphone dans Modifier l'utilisateur, trace du mot de passe avec un jeton neuf, « Tous » lisible à 320 dans la Répartition, nouveau texte du cadre gris de Changer mon mot de passe
+
+## [1.67.0] — 2026-12-10 — Fonctionnalité
+- Accueil de l'école : petite icône devant le nom des 6 cartes du haut et des 6 Indicateurs financiers ; sur téléphone, ces cartes passent à 3 par ligne, montants jamais coupés
+
+## [1.66.2] — 2026-12-10 — Correction
+- Menu de l'Administrateur : nouvel ordre dans École et organisation, Argent et Mon espace ; point final à « Enfants à votre charge dans cet établissement. » ; icône d'« Horaire publié » différente de celle d'« Année scolaire »
+
+## [1.66.1] — 2026-12-10 — Correction
+- Petit lot d'affichage : en-tête sans chevauchement, carte de connexion entière, adresse de la Coordination entière, dates en français, courrier sortant en français (« TRÈS URGENT »), fiche médicale et Répartition des frais sans trou, titre du Menu remis
+
+## [1.66.0] — 2026-12-09 — Fonctionnalité
+- Menu de l'Administrateur rangé en 6 familles qu'on ouvre et ferme, avec la recherche « Rechercher un outil… » ; « Changer mon mot de passe » dans « Mon espace » ; initiales de la personne connectée dans le rond de l'en-tête
+
+## [1.65.1] — 2026-12-09 — Correction
+- Tiroirs : Valves un champ par ligne ; Cas sociaux sur une ligne sur ordinateur ; un champ seul ne laisse plus de trou (élève, entrées de caisse, paiement du personnel, personnel sans compte, campagnes, fiches de visite, Coordination, informations de l'école)
+
+## [1.65.0] — 2026-12-09 — Fonctionnalité
+- Super admin : dans le tiroir d'une école, « Comptes et mots de passe » liste les comptes (nom, rôle, adresse, état) ; « Modifier l'utilisateur » change le nom (Nom, Postnom, Prénom pour le personnel : un seul nom dans le compte et dans la fiche), l'adresse de connexion et donne un nouveau mot de passe (bouton Générer). L'ancien mot de passe n'est jamais visible. Même chose pour les coordinateurs.
+- Chaque utilisateur : « Changer mon mot de passe » dans son Menu (mot de passe actuel, puis le nouveau deux fois). Rien d'obligatoire à la connexion.
+- Chaque changement est tracé dans le journal (qui, quand, quoi), jamais le mot de passe. Aucune donnée financière n'est montrée au Super admin.
+- Règles de la base : chacun ne peut plus modifier lui-même son nom ni son adresse de connexion dans sa fiche (oui de Pacifique).
+
+## [1.64.0] — 2026-12-09 — Fonctionnalité
+- Assistant IA : une rubrique vide n'empêche plus la lettre (« À compléter », rien d'inventé) ; « diagnostic » et « supprime » plus refusés à tort ; jours limités aux 7 jours ; même nom = l'IA demande lequel ; elle dit ce qui manque ; « Confirmation IA incohérente » disparaît (le serveur fixe la confirmation)
+
+## [1.63.0] — 2026-12-09 — Fonctionnalité
+- Messagerie entre Administrateurs : un Administrateur écrit aux autres Administrateurs de sa propre école et leur répond (nom et fonction, badge, notification), jamais à une autre école
+
+## [1.62.2] — 2026-12-09 — Correction
+- Saisie perdue : « Abandonner la saisie ? » aussi avant le bouton Annuler des formulaires, le changement d'onglet depuis une page, les cotes et la décision sociale au changement d'onglet, Campagnes et « Effacer l'élève sélectionné » ; rien n'est demandé si rien n'a été tapé ou changé
+
+## [1.62.1] — 2026-12-09 — Correction
+- Message : la liste des destinataires reste en mémoire pendant la session, dans tous les rôles (0 lecture en revenant sur l'onglet ou en changeant de choix) ; mise à jour par la flèche ↻ ou après un vrai changement
+
+## [1.62.0] — 2026-12-09 — Fonctionnalité
+- Assistant IA : noms et téléphones cachés à l'IA puis remis, montants et dates gardés, dépense limitée à 5 dollars par mois, textes tout en français
+
+## [1.61.2] — 2026-12-09 — Correction
+- Tiroirs sur ordinateur : champs courts côte à côte dans 10 autres formulaires (grille commune), téléphone inchangé
+
+## [1.61.1] — 2026-12-09 — Correction
+- Ordinateur (1024 à 1440 px, zoom 100 % et 125 %) : les filtres et boutons de l'Accueil et des pages Accueil, Élèves et Contrôle de la Coordination restent sur une seule ligne
+
+## [1.61.0] — 2026-12-08 — Fonctionnalité
+- Accueil plus simple et plus clair pour tous les rôles : cartes plates au lieu des boules, comme l'onglet Élèves ; une carte par ligne sur téléphone ; détail par type de frais seulement à partir de deux types, à l'écran et dans le PDF
+- Deux camemberts simples remplacent l'anneau : « Combien les parents ont payé ? » et « Qu'est devenu l'argent reçu ? », à l'écran et dans le PDF
+- « Reste » devient « Reste à payer » dans les indicateurs financiers ; « Reste en caisse » compte les frais, les arriérés et les autres entrées, moins les dépenses
+
+## [1.60.0] — 2026-12-08 — Fonctionnalité
+- Téléphone : le bouton ou le geste de retour fait la même chose que la croix : il ferme la fenêtre ou le tiroir, ramène à la liste, puis à l'Accueil. À l'Accueil : « Appuyez encore une fois pour quitter Acadéa ».
+- Texte tapé : la croix demande « Abandonner la saisie ? », comme le retour du téléphone. Aucune question si rien n'a été tapé, ni après un enregistrement.
+- Retour en arrière : la même croix que les tiroirs remplace les flèches, en haut à droite, dans le Contrôle (école et Coordination), l'Historique des paiements du Parent et le Rapport financier.
+- Écran de chargement : vrai A du logo et phrase selon la page ; blocs gris dans l'historique des paiements
+
+## [1.59.12] — 2026-12-08 — Correction
+- Parent : les arriérés restent en mémoire pendant la session et le cadre s'affiche seulement s'il reste quelque chose à payer. Parent et personnel : dates des paiements en jj/mm/aaaa
+
+## [1.59.11] — 2026-12-08 — Correction
+- Personnel : « Mes enfants » a la même carte que le module Parent ; « rien à payer » s'affiche seulement si aucun frais de l'enfant n'est à payer
+
+## [1.59.10] — 2026-12-08 — Correction
+- Parent : le détail par type de frais s'affiche à partir de deux types ; une ligne grise remplace les zéros quand aucun frais n'est défini
+
+## [1.59.9] — 2026-12-08 — Correction
+- Assistant IA : nouveau modèle, message clair et demande non décomptée quand le service ne répond pas. Écran de chargement sur téléphone : le slogan garde une marge de 24 px de chaque côté.
+
+## [1.59.8] — 2026-12-08 — Correction
+- Fiche élève : croix de retour dans la carte, sexe en toutes lettres et adresse vide « Non renseignée ». Module Parent : photo à côté du nom et une seule barre de progression. En-tête : adresse de l'école jamais coupée.
+
+## [1.59.7] — 2026-12-08 — Correction
+- Courrier sortant : traits sous « Réf. », « Objet » et le destinataire rapprochés du texte dans le PDF
+
+## [1.59.6] — 2026-12-08 — Correction
+- Rapports : la vraie heure des dépenses dans le PDF, l'écran s'ouvre sur le bon jour après minuit, dates au format jour/mois/année, plus de secondes, et l'état d'une année scolaire écrit une seule fois
+
+## [1.59.5] — 2026-12-08 — Correction
+- PDF : textes remontés à leur vraie place dans les cases, les titres et les tableaux, bas du reçu entier, et lignes de texte jamais coupées entre deux pages
+
+## [1.59.4] — 2026-12-08 — Correction
+- Petits défauts d'affichage : dates sans secondes et au format jour/mois/année, reçu absent noté « — », libellés en français, message d'échec du PDF plus lisible, et plus d'écran blanc dans la Répartition des frais quand un frais n'a pas de classe
+
+## [1.59.3] — 2026-12-07 — Correction
+- Tiroirs sur ordinateur : boutons et filtres sur une seule ligne
+
+## [1.59.2] — 2026-12-07 — Correction
+- Historique du contrôle : liste déroulante et filtres sur une ligne
+
+## [1.59.1] — 2026-12-07 — Correction
+- Plus de page vide à la fin des PDF
+
+## [1.59.0] — 2026-12-07 — Fonctionnalité
+- Animations du chargement, bon logo dès l'ouverture, aperçu des PDF
+
+## [1.58.4] — 2026-12-07 — Correction
+- Historiques lisibles partout (école, Coordination, Sous-coordinations, tiroir d'une école, Contrôle, PDF) : phrases simples au lieu des codes, nom de la personne quand il est connu, dates en français, heure sans les secondes, plus de numéros techniques
+- Sous-coordination : les tiroirs Historique, Cas sociaux et prises en charge, Types de frais, Rapport financier et Personnels s'ouvrent de nouveau ; elle lit l'historique de ses écoles seulement
+- Super admin : nouvelle icône « Remettre à zéro » à côté de « Utilisation ce mois », avec une petite bulle qui dit son nom
+
+## [1.58.3] — 2026-12-07 — Correction
+- Même logo d'Acadéa partout, éclairci et sans plaque blanche en mode sombre ; slogan « La gestion scolaire dans ma poche » sous le logo, à la connexion et au chargement
+- Slogan avec ses deux traits or, exactement à la largeur du mot « Acadéa » à la connexion ; logo et slogan plus grands au chargement
+- Super admin sur ordinateur : un seul logo, celui du menu de gauche ; « Image sélectionnée. » sans texte inutile
+- École suspendue : message en minuscules, « Cette école a été suspendue. Veuillez contacter l'équipe Acadéa. Merci. »
+
+## [1.58.2] — 2026-12-07 — Correction
+- Accueil (école et Coordination) : l'étiquette « X % » de chaque frais a la couleur de sa barre ; la date de génération du PDF n'a plus les secondes
+- Parent : « Aucun enfant pour cette année scolaire. » quand ses enfants sont dans une autre année, au lieu d'une page vide
+- Cas sociaux : « Par année scolaire » se lit en entier sur les petits téléphones
+
+## [1.58.1] — 2026-12-07 — Correction
+- Super admin sans finances : il ne lit plus les paiements, dépenses, autres entrées, types de frais, fiches des élèves ni l'historique direct des écoles ; il ne voit que ses propres notifications, messages et conversations ; l'historique du tiroir d'école n'a plus aucune ligne d'argent
+- Historique : une ligne sans action ne bloque plus la page (elle s'affiche « Activité enregistrée »)
+
+## [1.58.0] — 2026-12-07 — Fonctionnalité
+- Accueil en relief léger (école et Coordination), dates des transactions en français, écran de chargement aux couleurs du logo, petite icône de notification « A » sans accent
+- Mode sombre : écran de connexion lisible (texte tapé foncé sur champ blanc, aussi en remplissage automatique ; bouton « Se connecter » du même bleu en clair et en sombre), textes d'exemple plus lisibles dans tous les champs
+- Logo des écrans de connexion et de chargement : sans le petit slogan, et en bleu éclairci sans fond en mode sombre
+- Onglet « Enfants » : la bande « Mes enfants » du Parent est retirée ; l'étiquette « X % payé » a la couleur de la barre (Parent et personnel) ; un parent sans enfant rattaché voit un message clair au lieu d'une page vide
+
+## [1.57.0] — 2026-12-07 — Fonctionnalité
+- Accueil : les chiffres sont dans des sphères en relief, 3 par ligne, pour tous les rôles et dans le PDF ; en-tête : chaque information reste 10 secondes, avec un fondu très doux
+
+## [1.56.7] — 2026-12-07 — Correction
+- Élèves par classe : la ligne « Totaux » compte tous les élèves actifs, même sans sexe renseigné (écran et PDF). Coordination : « Toutes les écoles » se lit en entier sur téléphone dans Élèves et Contrôle. Cas sociaux : le PDF de l'Historique indique l'année choisie ou toutes les années, seulement les filtres choisis, et porte un nom de fichier clair.
+
+## [1.56.6] — 2026-12-07 — Correction
+- Répartition des frais : l'alerte de nuit au Super admin ne contient plus aucun montant ; contrôle de nuit des résumés : chaque écart noté (école, chiffre, montant) dans les journaux du serveur seulement
+
+## [1.56.5] — 2026-12-07 — Correction
+- « E-mail » partout (écrans et messages), « Toutes les écoles (…) » pendant le chargement au lieu de « (0) », fond sombre de la page de la Coordination
+
+## [1.56.4] — 2026-12-06 — Correction
+- Une école = une seule monnaie : monnaie de l'année bloquée dès la première opération, ancienne dette d'une autre monnaie refusée, messages en français simple (« Monnaie inconnue »)
+
+## [1.56.3] — 2026-12-06 — Correction
+- Coordination : attente au lieu d'un faux 0, espace dans le PDF, bandeau des notifications selon l'appareil
+
+## [1.56.2] — 2026-12-05 — Correction
+- Accueil partout (onglets, titres, PDF « Accueil – Résumé de l'école » et nom du fichier), monnaie après le nombre dans la monnaie de l'école, un seul titre « Indicateurs financiers » dans le PDF, Apparence avec interrupteurs et question Annuler / Confirmer (avant-dernière ligne du Menu pour tous les rôles), en-tête en alternance (Bonjour + rôle, école ou Coordination + devise, adresse + téléphone) pour tous les rôles
+
+## [1.56.1] — 2026-12-05 — Correction
+- Accueil : graphique « Entrées et sorties » (entrées, sorties, il reste, solde par jour) à l'écran et au PDF ; contenu sur toute la largeur de l'écran ; une couleur par famille dans « Élèves par classe »
+
+## [1.56.0] — 2026-12-05 — Fonctionnalité
+- Lot A : résumés par école (5 fonctions serveur, règle de lecture, scripts d'essai, de remplissage et de contrôle) ; arrêt des relances après 24 h ; fiche mal écrite mise de côté et notée ; seules les pannes passagères relancées ; contrôle quotidien des cahiers (lecture seule tant qu'il n'est pas activé)
+
+## [1.55.7] — 2026-12-05 — Correction
+- En-tête compact sur une ligne et fiche « École » au toucher du logo ; trait du total sur toute la ligne ; accents partout (messages du serveur, phrases de confirmation affichées avec accents et acceptées aussi sans accents)
+
+## [1.55.6] — 2026-12-05 — Correction
+- Esthétique 4 et 5 : couleur des icônes par famille ; carte « Apparence » dans le Menu (Clair / Sombre / Automatique, choix gardé sur l'appareil, PDF toujours clairs)
+
+## [1.55.5] — 2026-12-05 — Correction
+- Onglets de la colonne plus grands (texte 16 px, icônes 24 px, onglets de 52 px, 8 px entre deux) ; « KPI financier » devient « Indicateurs financiers » partout (écran et PDF)
+
+## [1.55.4] — 2026-12-05 — Correction
+- Montants : alignés à droite dans les tableaux, chiffres de même largeur, totaux en gras avec un trait au-dessus, jamais coupés ; messagerie : silhouettes ou « Aucun message », jamais les deux
+
+## [1.55.3] — 2026-12-05 — Correction
+- Chargement : silhouettes grises avec reflet à la place de « Chargement… », et écran Acadéa (double anneau, ACADÉA lettre par lettre, slogan) au démarrage et pendant les grands chargements
 
 ## [1.55.2] — 2026-12-05 — Correction
 - Onglets : une seule barre du haut sur toute la largeur avec le logo officiel, onglets plus grands, colonne intégrée

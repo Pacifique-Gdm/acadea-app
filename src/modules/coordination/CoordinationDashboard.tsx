@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { resolveApplicableArrearsCurrencies } from "../../utils/arrearsCurrencies";
-import { BookOpen, Download, GraduationCap, ShieldCheck, UserRound, UsersRound } from "lucide-react";
-import { BlockSkeleton, FinancialKpiSkeleton, FormPanel, Metric, ValueSkeleton } from "../../components/ui";
+import { Download } from "lucide-react";
+import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { CoordinationDashboardReadModel } from "../../services/coordinationReadModel";
 import type { AppUser, Coordination, School, SchoolSection } from "../../types";
 import { buildDashboardTransactionDayRows } from "../../utils/dashboardStats";
 import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
+import { sumCashReceived } from "../../utils/cashReceived";
+import type { FinancialCash } from "../../utils/financialPies";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
 import { buildCoordinationDashboardStats, type DashboardCurrency, coordinationYearExclusions } from "../../utils/coordinationDashboardStats";
 import { coordinationSummaryFigures, summaryWindowKey, type CoordinationSummaryState, type SummaryWindow } from "../../utils/coordinationSummaryFigures";
@@ -22,11 +24,14 @@ import {
   type TransactionChartItem,
   type TransactionPeriod,
 } from "../dashboard/Dashboard";
+import { ReliefAmounts, ReliefTable } from "../dashboard/AccueilRelief";
 import { exportCoordinationDashboardPdf } from "./coordinationDashboardPdf";
 import { formatDashboardPdfDate, formerStudentsNote } from "../../utils/dashboardPdf";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { formatPercentFr } from "../../utils/percentFr";
+import { CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
+import { feeRateLabelTone } from "../../utils/feeRateLabelTone";
 
 function dateKey(date: Date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -172,6 +177,11 @@ export function CoordinationDashboard({
     endDate: transactionEndDate,
     applicableCurrencies: arrearsCurrencies,
   });
+  const cashYears = new Map(scopedSchools.filter((school) => stats.alignedSchoolIds.includes(school.id)).map((school) => [school.id, school.activeSchoolYearId] as const));
+  const cashOf = (currency: "CDF" | "USD"): FinancialCash => ({
+    received: sumCashReceived(model.payments, model.cashInflows ?? [], { yearBySchoolId: cashYears, currency, ...(dateFilterActive ? { startDate, endDate } : {}) }),
+    scope: sectionFilter !== "all" ? "section" : dateFilterActive ? "period" : "year",
+  });
   const visibleExpenses = stats.expenses.filter((expense) => (!transactionStartDate || expense.spentAt.slice(0, 10) >= transactionStartDate) && (!transactionEndDate || expense.spentAt.slice(0, 10) <= transactionEndDate));
   const visibleCashInflows = stats.cashInflows.filter((inflow) => (!transactionStartDate || inflow.entryDate >= transactionStartDate) && (!transactionEndDate || inflow.entryDate <= transactionEndDate));
   const transactions = [
@@ -206,13 +216,13 @@ export function CoordinationDashboard({
     return { currency: financial.currency, rows };
   });
 
-  const cards = [
-    { label: "Nombre total d'élèves", value: stats.totalStudents, icon: GraduationCap, tone: "bg-mint/10 text-mint" },
-    { label: "Nombre de classes", value: stats.totalClasses, icon: BookOpen, tone: "bg-indigo-100 text-indigo-700" },
-    { label: "Nombre total de parents", value: stats.totalParents, icon: UsersRound, tone: "bg-coral/10 text-coral" },
-    { label: "Administrateurs", value: stats.administrators, icon: ShieldCheck, tone: "bg-blue-100 text-blue-700" },
-    { label: "Caissiers", value: stats.cashiers, icon: UserRound, tone: "bg-pink-100 text-pink-700" },
-    { label: "Directeurs de discipline", value: stats.disciplineDirectors, icon: ShieldCheck, tone: "bg-violet-100 text-violet-700" },
+  const cards: SphereItem[] = [
+    { label: "Nombre total d'élèves", value: stats.totalStudents, tone: "bleu" },
+    { label: "Nombre de classes", value: stats.totalClasses, tone: "vert" },
+    { label: "Nombre total de parents", value: stats.totalParents, tone: "violet" },
+    { label: "Administrateurs", value: stats.administrators, tone: "orange" },
+    { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
+    { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },
   ];
 
   function resetFilters() {
@@ -237,7 +247,7 @@ export function CoordinationDashboard({
     setPdfExportError("");
     try {
       await exportCoordinationDashboardPdf({
-        coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections,
+        coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections, cashOf,
         exclusions: exclusionsKnown ? exclusions : [],
         schoolsLabel: selectedSchoolId ? (schools.find((school) => school.id === selectedSchoolId)?.name ?? selectedSchoolId) : `${user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})`,
         sectionLabel: sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter],
@@ -251,50 +261,51 @@ export function CoordinationDashboard({
     }
   }
 
-  return <section className="grid min-w-0 gap-4">
+  return <section className="relief-page grid min-w-0">
     <div className="grid min-w-0 gap-3">
-      <div className="min-w-0" data-testid="coordination-dashboard-heading"><h1 className="text-2xl font-bold text-ink">Dashboard</h1><p className="text-sm text-slate-500">Statistiques limitées aux années actives alignées de la Coordination.</p></div>
-      <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-[minmax(180px,1.25fr)_minmax(160px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto_auto]" data-testid="coordination-dashboard-actions">
-        <select className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({formatCount(schools.length)})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
+      <div className="min-w-0" data-testid="coordination-dashboard-heading"><h1 className="text-2xl font-bold text-ink">Accueil</h1><p className="text-sm text-slate-500">Statistiques limitées aux années actives alignées de la Coordination.</p></div>
+      <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(8.75rem,1fr)_minmax(8.75rem,1fr)_auto_auto] xl:grid-cols-[minmax(180px,1.25fr)_minmax(160px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto_auto]" data-testid="coordination-dashboard-actions">
+        <select className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"}{firstLoad ? " (…)" : ` (${formatCount(schools.length)})`}</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
         <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input" aria-label="Filtrer par section"><option value="all">Toutes les sections</option>{sectionChoices.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>
         <input value={typedStartDate} onChange={(event) => updateDate("start", event.target.value)} type="date" max={today} className="input" aria-label="Date de début" />
         <input value={typedEndDate} onChange={(event) => updateDate("end", event.target.value)} type="date" max={today} className="input" aria-label="Date de fin" />
-        <button onClick={resetFilters} type="button" className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint xl:w-auto">Réinitialiser</button>
-        <button onClick={() => void exportPdf()} type="button" disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full xl:w-auto"><Download className="h-4 w-4" /> Exporter PDF</button>
+        <button onClick={resetFilters} type="button" className="w-full rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint lg:w-auto">Réinitialiser</button>
+        <button onClick={() => void exportPdf()} type="button" disabled={!scopedSchools.length || pdfExportBlocked} className="pdf-export-button w-full lg:w-auto"><Download className="h-4 w-4" /> Exporter PDF</button>
         <ErrorNotice error={dateFilterError} />
         <ErrorNotice error={pdfExportError} onRetry={() => void exportPdf()} />
       </div>
     </div>
     <ErrorNotice error={loadError} onRetry={onRetry} />
-    {displayVerified && hasUnknownFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Synthèse financière et export indisponibles : des opérations historiques sans devise exigent une réconciliation.</p>}
+    {displayVerified && hasUnknownFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
     {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
     {hasCrossCurrencyHistory && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</p>}
     {exclusionsKnown && exclusions.length > 0 && <YearExclusionNotice exclusions={exclusions} referenceYear={coordination.referenceSchoolYear} allExcluded={noCountedSchool} />}
     {!noCountedSchool && <>
 
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">{cards.map((card) => { const Icon = card.icon; return <article key={card.label} className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm"><div className={`mb-4 flex h-10 w-10 items-center justify-center rounded ${card.tone}`}><Icon className="h-5 w-5" /></div><p className="text-sm text-slate-500">{card.label}</p><p className="mt-1 break-words text-2xl font-bold text-ink">{firstLoad ? <ValueSkeleton /> : typeof card.value === "number" ? formatCount(card.value) : card.value}</p></article>; })}</div>
+    <SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />
     {loading ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length, 16)} />
       : loadError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Arriérés encaissés non confirmés : {loadError}</p>
-      : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="rounded border border-amber-200 bg-amber-50 p-4 text-sm"><p className="font-bold">Arriérés encaissés, hors recouvrement de l'année courante</p>{arrearsCollections.map((group) => <p key={group.currency}>{formatCurrency(group.amount, group.currency)}</p>)}</div>}
+      : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-4 text-sm"><p className="font-bold">Arriérés encaissés, hors recouvrement de l'année courante</p>{arrearsCollections.map((group) => <p key={group.currency}>{formatCurrency(group.amount, group.currency)}</p>)}</div>}
 
     {currencyPending && <FinancialKpiSkeleton />}
     {displayVerified && !hasUnknownFinancialCurrency && stats.financialGroups.map((financial) => {
       const recoveryTone = financial.recoveryRate >= 80 ? "text-mint bg-mint/10" : financial.recoveryRate >= 50 ? "text-amber-700 bg-amber-100" : "text-red-700 bg-red-50";
       const amount = (value: number) => formatCurrency(value, financial.currency);
-      return <div key={financial.currency} className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-ink">KPI financier{stats.financialGroups.length > 1 ? ` · ${financial.currency}` : ""}</h2><p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p></div><span className={`rounded px-3 py-2 text-sm font-bold ${recoveryTone}`}>{formatPercentFr(financial.recoveryRate)} recouvré</span></div>
-        <div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className={`h-full rounded ${progressTone(financial.recoveryRate)}`} style={{ width: `${Math.min(100, financial.recoveryRate)}%` }} /></div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-3 lg:grid-cols-6"><Metric label="Officiel" value={amount(financial.official)} /><Metric label="Réductions" value={amount(financial.reduction)} /><Metric label="Net exigible" value={amount(financial.expected)} /><Metric label="Frais de l'année encaissés" value={amount(financial.paid)} /><Metric label="Dépenses" value={amount(financial.expenses)} /><Metric label="Reste" value={amount(financial.remaining)} /></div>{(financial.formerPaid ?? 0) > 0 && <p className="mt-2 rounded bg-slate-100 px-2 py-1 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <p className="mt-2 rounded bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {amount(financial.overpaid)}</p>}
+      return <Fragment key={financial.currency}><div className="relief-bloc">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-ink">Indicateurs financiers{stats.financialGroups.length > 1 ? ` · ${financial.currency}` : ""}</h2><p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p></div><span className={`relief-etiquette text-sm font-bold ${recoveryTone}`}>{formatPercentFr(financial.recoveryRate)} recouvré</span></div>
+        <div className="relief-creux mt-4"><div className={progressTone(financial.recoveryRate)} style={{ width: `${Math.min(100, financial.recoveryRate)}%` }} /></div>
+        <ReliefAmounts items={[["Officiel", amount(financial.official)], ["Réductions", amount(financial.reduction)], ["Net exigible", amount(financial.expected)], ["Frais de l'année encaissés", amount(financial.paid)], ["Dépenses", amount(financial.expenses)], ["Reste à payer", amount(financial.remaining)]]} />{(financial.formerPaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {amount(financial.overpaid)}</p>}
         <p className="mt-3 text-sm font-semibold">Autres entrées de caisse : {amount(financial.cashInflows)}</p>
-        <div className="mt-5 grid gap-3">{financial.feeProgressRows.map((row) => <div key={row.name} className="rounded border border-slate-100 bg-slate-50 p-3"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-bold text-ink">{row.name}</p><p className="break-words text-xs text-slate-500">Toutes les classes confondues</p></div><span className="shrink-0 rounded bg-white px-2.5 py-1 text-xs font-bold text-mint">{formatPercentFr(row.rate)}</span></div><div className="mt-3 h-2.5 overflow-hidden rounded bg-white"><div className={`h-full rounded ${progressTone(row.rate)}`} style={{ width: `${Math.min(100, row.rate)}%` }} /></div><div className="mt-3 grid gap-2 text-xs sm:grid-cols-3 lg:grid-cols-5"><span className="rounded bg-white px-2 py-1 text-slate-600">Officiel : <strong className="text-ink">{amount(row.official ?? row.expected)}</strong></span><span className="rounded bg-white px-2 py-1 text-slate-600">Réductions : <strong className="text-ink">{amount(row.reduction ?? 0)}</strong></span><span className="rounded bg-white px-2 py-1 text-slate-600">Net exigible : <strong className="text-ink">{amount(row.expected)}</strong></span><span className="rounded bg-white px-2 py-1 text-slate-600">Payé : <strong className="text-ink">{amount(row.paid)}</strong></span><span className="rounded bg-white px-2 py-1 text-slate-600">Solde : <strong className="text-ink">{amount(row.remaining)}</strong></span></div></div>)}{financial.feeProgressRows.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}</div>
-        <FinancialFeeShareChart rows={financial.feeShares} formatAmount={amount} totalAriaLabel={`Répartition des montants attendus en ${financial.currency}`} />
-      </div>;
+        {financial.feeProgressRows.length !== 1 && <div className="relief-liste grid">{financial.feeProgressRows.map((row) => <div key={row.name} className="relief-frais"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-semibold text-ink">{row.name}</p><p className="break-words text-xs text-slate-500">Toutes les classes confondues</p></div><span className={`shrink-0 self-start rounded px-2 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span></div><div className="relief-creux mt-3"><div className={progressTone(row.rate)} style={{ width: `${Math.min(100, row.rate)}%` }} /></div><div className="relief-frais-montants"><span className="text-slate-500">Officiel<strong className="text-ink">{amount(row.official ?? row.expected)}</strong></span><span className="text-slate-500">Réductions<strong className="text-ink">{amount(row.reduction ?? 0)}</strong></span><span className="text-slate-500">Net exigible<strong className="text-ink">{amount(row.expected)}</strong></span><span className="text-slate-500">Payé<strong className="text-ink">{amount(row.paid)}</strong></span><span className="text-slate-500">Solde<strong className="text-ink">{amount(row.remaining)}</strong></span></div></div>)}{financial.feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}</div>}
+        </div><FinancialFeeShareChart amounts={{ ...financial, cash: cashOf(financial.currency) }} formatAmount={amount} />
+      </Fragment>;
     })}
-    {displayVerified && !stats.financialGroups.length && <div className="rounded border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-bold text-ink">KPI financier</h2><p className="mt-3 text-sm text-slate-500">Aucune donnée financière pour le périmètre sélectionné.</p></div>}
+    {displayVerified && !stats.financialGroups.length && <div className="relief-bloc"><h2 className="font-bold text-ink">Indicateurs financiers</h2><p className="mt-3 text-sm text-slate-500">Aucune donnée financière pour le périmètre sélectionné.</p></div>}
 
-    <FormPanel title="Transactions du jour"><div className="max-h-80 space-y-2 overflow-y-auto pr-1 scrollbar-thin">{transactions.map((transaction) => <div key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3 text-sm"><div className="min-w-0"><p className="font-semibold text-ink">{transaction.type}</p><p className="break-words text-xs text-slate-500">{transaction.label} | {transaction.date.slice(0, 10)}</p></div><span className={transaction.amount >= 0 ? "shrink-0 font-bold text-mint" : "shrink-0 font-bold text-red-600"}>{transaction.currency ? `${transaction.amount >= 0 ? "+" : "-"}${formatCurrency(Math.abs(transaction.amount), transaction.currency)}` : currencyPending ? <span data-testid="value-skeleton" aria-hidden="true" className="inline-block h-5 w-20 animate-pulse rounded bg-slate-200 align-middle" /> : "Devise historique inconnue"}</span></div>)}{firstLoad && <BlockSkeleton className="h-12" label="Transactions" />}{!firstLoad && transactions.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucune transaction pour cette période.</p>}</div>{currencyPending ? <div className="mt-4 border-t border-slate-100 pt-4"><BlockSkeleton className="h-64" label="Mouvement des transactions par jour" /></div> : !financialDisplayBlocked && !hasCrossCurrencyHistory && <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4">{chartGroups.map((group) => <div key={group.currency} className="grid gap-2">{chartGroups.length > 1 && <p className="text-sm font-bold text-slate-600">Devise : {group.currency}</p>}<TransactionComboChart rows={group.rows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} currency={group.currency} formatAmount={(value) => formatCurrency(value, group.currency)} /></div>)}</div>}</FormPanel>
+    <div className="relief-bloc"><h2 className="mb-3 font-bold text-ink">Transactions du jour</h2><div className="max-h-80 space-y-2 overflow-y-auto pr-1 scrollbar-thin">{transactions.map((transaction) => <div key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 relief-ligne p-3 text-sm"><div className="min-w-0"><p className="font-semibold text-ink">{transaction.type}</p><p className="break-words text-xs text-slate-500">{transaction.label} | {formatDashboardPdfDate(transaction.date)}</p></div><span className={transaction.amount >= 0 ? "shrink-0 font-bold text-mint" : "shrink-0 font-bold text-red-600"}>{transaction.currency ? `${transaction.amount >= 0 ? "+" : "-"}${formatCurrency(Math.abs(transaction.amount), transaction.currency)}` : currencyPending ? <span data-testid="value-skeleton" aria-hidden="true" className="inline-block h-5 w-20 animate-pulse rounded bg-slate-200 align-middle" /> : "Monnaie inconnue"}</span></div>)}{firstLoad && <BlockSkeleton className="h-12" label="Transactions" />}{!firstLoad && transactions.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucune transaction pour cette période.</p>}</div></div>
+    {currencyPending ? <div className="relief-bloc"><BlockSkeleton className="h-64" label="Entrées et sorties" /></div> : !financialDisplayBlocked && !hasCrossCurrencyHistory && chartGroups.map((group) => <TransactionComboChart key={group.currency} title={chartGroups.length > 1 ? `Entrées et sorties · ${group.currency}` : undefined} rows={group.rows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} currency={group.currency} formatAmount={(value) => formatCurrency(value, group.currency)} />)}
 
-    <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm"><h2 className="font-bold text-ink">Élèves par classe</h2><div className="mt-3 overflow-x-auto"><table className={`w-full ${scopedSchools.length > 1 ? "min-w-[680px]" : "min-w-[520px]"} text-left text-sm`}><thead className="text-xs uppercase text-slate-500"><tr>{scopedSchools.length > 1 && <th className="py-2">École</th>}<th className="py-2">Classe</th><th className="py-2">Filles</th><th className="py-2">Garçons</th><th className="py-2">Total</th></tr></thead><tbody>{stats.classRows.map((row) => <tr key={`${row.schoolId}:${row.className}`} className="border-t border-slate-100">{scopedSchools.length > 1 && <td className="py-2 pr-3">{row.schoolName}</td>}<td className="py-2 font-semibold text-ink">{row.className}</td><td className="py-2">{formatCount(row.girls)}</td><td className="py-2">{formatCount(row.boys)}</td><td className="py-2">{formatCount(row.total)}</td></tr>)}<tr className="border-t border-slate-200 bg-slate-50 font-bold text-ink">{scopedSchools.length > 1 && <td className="py-2" />}<td className="py-2">Totaux</td><td className="py-2">{formatCount(stats.totalGirls)}</td><td className="py-2">{formatCount(stats.totalBoys)}</td><td className="py-2">{formatCount(stats.totalStudents)}</td></tr></tbody></table></div></div>
+    <div className="relief-bloc"><h2 className="font-bold text-ink">Élèves par classe</h2><ReliefTable>{firstLoad ? <BlockSkeleton className="mt-3 h-24" label="Élèves par classe" /> : <div className="mt-3 overflow-x-auto"><table className={`w-full ${scopedSchools.length > 1 ? "min-w-[680px]" : "min-w-[520px]"} text-left text-sm`}><thead className="text-xs uppercase text-slate-500"><tr>{scopedSchools.length > 1 && <th className="py-2">École</th>}<th className="py-2">Classe</th><th className="py-2">Filles</th><th className="py-2">Garçons</th><th className="py-2">Total</th></tr></thead><tbody>{stats.classRows.map((row) => <tr key={`${row.schoolId}:${row.className}`} className="border-t border-slate-100">{scopedSchools.length > 1 && <td className="py-2 pr-3">{row.schoolName}</td>}<td className="py-2 font-semibold text-ink">{row.className}</td><td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.girls)}</td><td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.boys)}</td><td className={`py-2 ${CLASS_COUNT_TONE}`}>{formatCount(row.total)}</td></tr>)}<tr className="border-t border-slate-200 bg-slate-50 font-bold text-ink">{scopedSchools.length > 1 && <td className="py-2" />}<td className="py-2">Totaux</td><td className="py-2">{formatCount(stats.totalGirls)}</td><td className="py-2">{formatCount(stats.totalBoys)}</td><td className="py-2">{formatCount(stats.totalStudents)}</td></tr></tbody></table></div>}</ReliefTable></div>
     </>}
   </section>;
 }

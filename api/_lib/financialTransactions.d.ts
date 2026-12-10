@@ -1,3 +1,5 @@
+/** Une école = une seule monnaie : ancienne dette d'une autre monnaie refusée (français simple). */
+export const DEBT_CURRENCY_MISMATCH_MESSAGE: string;
 export class FinancialApiError extends Error {
   status: number;
   code: string;

@@ -1,4 +1,5 @@
 import { readFeeAllocationScope, readFeeAllocationYear } from "./feeAllocationPhase1.js";
+import { FEE_ALLOCATION_AUDIT_LABELS } from "./auditLabels.js";
 import { readRubricCatalog } from "./feeAllocationRubrics.js";
 import { socialDraftRubrics, validateFeeAllocationRubrics } from "./feeAllocationMath.js";
 import { SOCIAL_PUBLISH_CONFIRMATION, buildSocialVersion } from "./feeAllocationSocialPart.js";
@@ -10,17 +11,14 @@ import { settlePendingFeeAllocations } from './feeAllocationPending.js';
 import { readPendingModelSubRubrics, writePendingModelSubRubrics } from './feeAllocationModelLink.js';
 import { allocationHash as hash, allocationStateId, allocationBalanceId, allocationFail as fail,
   allocationIdentifier as id, allocationMinor as minor, readAllocationEligibility, readOperationalAllocation } from "./feeAllocationRuntime.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 export const allocationLifecycleActions = new Set(["publish-configuration", "prepare-opening", "approve-opening", "activate", "pause", "resume",
   // Lot « 3 étapes » : solde validé en une fois, solde annulable avant l'activation, école sans aucune écriture.
   "validate-opening", "cancel-opening", "activate-without-history"]);
-export const VALIDATE_OPENING_PHRASE = "VALIDER LE SOLDE DE DEPART";
-export const CANCEL_OPENING_PHRASE = "ANNULER LE SOLDE DE DEPART";
+export const VALIDATE_OPENING_PHRASE = "VALIDER LE SOLDE DE DÉPART";
+export const CANCEL_OPENING_PHRASE = "ANNULER LE SOLDE DE DÉPART";
 const REASON_MIN = 10, REASON_MAX = 500;
-/** Libellés des historiques (Administrateur, Coordination). */
-const AUDIT_LABELS = { "publish-configuration": "Répartition des frais publiée", "prepare-opening": "Solde de départ proposé", "approve-opening": "Solde de départ approuvé",
-  "validate-opening": "Solde de départ validé", "cancel-opening": "Solde de départ annulé", activate: "Répartition des frais activée",
-  "activate-without-history": "Répartition des frais activée (aucune écriture)", resume: "Répartition des frais reprise" };
 const reasonOk = value => typeof value === "string" && value.trim().length >= REASON_MIN && value.length <= REASON_MAX;
 const signed = value => Number.isSafeInteger(value);
 const active = p => p && p.active !== false && !["inactive", "disabled", "suspended", "deleted", "deleting"].includes(p.status);
@@ -118,7 +116,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
     } else if (body.action === "cancel-opening") {
       // Lot « 3 étapes », point 3 : un solde proposé ou validé peut être annulé avant l'activation, pour le refaire.
       if (["ACTIVE", "PAUSED"].includes(state?.status)) fail("Répartition déjà activée : le solde de départ ne peut plus être annulé.");
-      if (body.confirmation !== CANCEL_OPENING_PHRASE) fail(`Tapez exactement « ${CANCEL_OPENING_PHRASE} ».`, "invalid-argument", 400);
+      if (!confirmationMatches(body.confirmation, CANCEL_OPENING_PHRASE)) fail(`Tapez exactement « ${CANCEL_OPENING_PHRASE} ».`, "invalid-argument", 400);
       if (!id(body.openingId) || state?.lastOpeningId !== body.openingId) fail("Solde de départ introuvable : actualisez.");
       const ref = db.doc(`feeAllocationOpeningAudits/${body.openingId}`), proposal = (await tx.get(ref)).data();
       if (!proposal || proposal.schoolId !== schoolId || proposal.schoolYearId !== yearId || proposal.currency !== currency
@@ -141,7 +139,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
         evidencePages: run.pageCount, evidenceRunId: run.id, schoolAvailableMinor, cashAvailableMinor };
       const lockRef = db.doc(`financialCashLocks/${createCashLock(schoolId, yearId, currency)}`);
       await tx.get(lockRef);
-      const activationPhrase = scope.testOnly ? "ACTIVER LA REPARTITION FICTIVE" : "ACTIVER LA REPARTITION DE MON ETABLISSEMENT";
+      const activationPhrase = scope.testOnly ? "ACTIVER LA RÉPARTITION FICTIVE" : "ACTIVER LA RÉPARTITION DE MON ÉTABLISSEMENT";
       // Écrit le solde de départ de chaque rubrique et passe l'école à « Active ». Un « Non affecté » négatif
       // (dépenses > encaissements, manque en caisse) est gardé comme une dépense de départ : chaque solde reste cohérent.
       const writeActivation = async (proposal, openingRef, createOpening = false) => {
@@ -177,7 +175,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
       };
       if (body.action === "activate-without-history") {
         // Lot « 3 étapes », B : école sans aucun paiement, dépense ni autre entrée cette année : tout est à zéro, un seul écran « Activer ».
-        if (body.confirmation !== activationPhrase) fail(`Tapez exactement « ${activationPhrase} ».`, "invalid-argument", 400);
+        if (!confirmationMatches(body.confirmation, activationPhrase)) fail(`Tapez exactement « ${activationPhrase} ».`, "invalid-argument", 400);
         if (fresh.setupCount || run.evidenceCount || run.receivedMinor || run.spentMinor || run.otherMinor) fail("Des écritures existent : validez d'abord le solde de départ.");
         const openingId = `opening_${hash([schoolId, body.requestId])}`, openingRef = db.doc(`feeAllocationOpeningAudits/${openingId}`);
         const proposal = { id: openingId, schoolId, schoolYearId: yearId, currency, fixtureId: scope.fixtureId, cutoffAt: now, status: "approved",
@@ -188,7 +186,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
       } else if (["prepare-opening", "validate-opening"].includes(body.action)) {
         const validate = body.action === "validate-opening";
         const expectedPhrase = validate ? VALIDATE_OPENING_PHRASE : "RAPPROCHER LA CAISSE";
-        if (body.confirmation !== expectedPhrase) fail(`Tapez exactement « ${expectedPhrase} ».`, "invalid-argument", 400);
+        if (!confirmationMatches(body.confirmation, expectedPhrase)) fail(`Tapez exactement « ${expectedPhrase} ».`, "invalid-argument", 400);
         if (!minor(body.cashCountMinor)) fail("Indiquez la caisse comptée.", "invalid-argument", 400);
         if (!Array.isArray(body.lines) || body.lines.length < 1 || body.lines.length > 41
           || body.lines.some(l => !l || Object.keys(l).some(k => !["rubricId", "amountMinor"].includes(k)) || l.rubricId !== "UNALLOCATED" && !rubrics.has(l.rubricId)
@@ -231,7 +229,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
           if (body.confirmation !== "APPROUVER LE RAPPROCHEMENT" || proposal.status !== "proposed") fail("Approbation explicite requise.");
           tx.update(ref, { status: "approved", approvedBy: caller.uid, approvedAt: now });
         } else {
-          if (body.confirmation !== activationPhrase || proposal.status !== "approved" || proposal.approvedBy !== caller.uid) fail("Rapprochement approuvé requis.");
+          if (!confirmationMatches(body.confirmation, activationPhrase) || proposal.status !== "approved" || proposal.approvedBy !== caller.uid) fail("Rapprochement approuvé requis.");
           await writeActivation(proposal, ref);
         }
         result.openingId = proposal.id;
@@ -246,7 +244,7 @@ export async function manageFeeAllocationLifecycle({ db, caller, body, now = new
     }
     const auditId = `allocation_${hash([schoolId, body.requestId, caller.uid])}`;
     // Libellé simple montré dans les historiques ; le code technique reste dans « actionCode ».
-    tx.create(db.doc(`auditLogs/${auditId}`), { id: auditId, schoolId, schoolYearId: yearId, action: AUDIT_LABELS[body.action] ?? "Répartition des frais", actionCode: `fee-allocation.${body.action}`,
+    tx.create(db.doc(`auditLogs/${auditId}`), { id: auditId, schoolId, schoolYearId: yearId, action: FEE_ALLOCATION_AUDIT_LABELS[body.action] ?? "Répartition des frais", actionCode: `fee-allocation.${body.action}`,
       actorId: caller.uid, actorName: typeof user.name === "string" && user.name ? user.name.slice(0, 120) : "Administrateur", createdAt: now, reason: body.reason ?? null, requestFingerprint: fingerprint, testOnly: scope.testOnly });
     tx.create(receiptRef, { schoolId, fingerprint, result, createdAt: now });
     return { ...result, idempotent: false };

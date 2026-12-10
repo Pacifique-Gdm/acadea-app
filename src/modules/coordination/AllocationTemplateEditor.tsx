@@ -11,6 +11,8 @@ import { allocationTemplateDraftSaver as saver } from "../../services/coordinati
 import { CategoriesSection } from "./AllocationTemplateCategories";
 import { LineButtons, TemplateLine, type LineSelection } from "./AllocationTemplateLines";
 import { groupRestText, groupTotalText, visibleCategories, visibleSections } from "./allocationTemplateView";
+import { LoadingSkeleton } from "../../components/ui";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -81,14 +83,14 @@ export function AllocationTemplateEditor() {
     return () => { saver.listen(() => {}, () => {}); void saver.flush(); };
   }, [load]);
 
-  if (state === "loading") return <p role="status">Chargement du modèle…</p>;
+  if (state === "loading") return <LoadingSkeleton label="Chargement du modèle…" shape="rows" />;
   if (state === "error") return <ErrorNotice error={error} onRetry={() => void load()} fallback="Lecture du modèle impossible." />;
 
   const rubricIds = form.rubrics.map((r) => r.id);
   const problems = templateFormProblems(form, currencies);
   const notes = templateCurrencyNotes(form, currencies);
   const nextVersion = (published?.version ?? 0) + 1;
-  const confirmed = phrase.normalize("NFC") === PUBLISH_CONFIRMATION;
+  const confirmed = confirmationMatches(phrase, PUBLISH_CONFIRMATION);
   const update = (change: (draft: TemplateForm) => TemplateForm) => {
     if (busy) return;
     const next = change(structuredClone(form));
@@ -200,7 +202,9 @@ export function AllocationTemplateEditor() {
     });
   };
 
-  return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor>
+  return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor
+    /* Brouillon enregistré tout seul, même à la fermeture : rien à perdre, sauf si l'envoi a échoué. */
+    data-saisie-gardee={draftError ? undefined : ""}>
     <p className="rounded bg-blue-50 p-3 text-justify">Cet écran ne montre aucune donnée d'élève ni d'argent des écoles. Les écoles de votre coordination utiliseront ce modèle et pourront le modifier ; il ne change jamais une répartition déjà validée.</p>
     {published ? <p className="text-slate-600">Version publiée : <b>{published.version}</b>, le {formatActivityDateTime(published.publishedAt)}{published.publishedByName ? ` par ${published.publishedByName}` : ""}.</p> : <p className="text-slate-600">Aucun modèle publié pour l'instant.</p>}
     {/* Place réservée : la ligne apparaît après 2 secondes sans faire descendre le formulaire. */}

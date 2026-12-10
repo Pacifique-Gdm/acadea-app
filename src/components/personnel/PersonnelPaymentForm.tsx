@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { MoneyInput } from "../ui";
+import { MoneyInput, LoadingSkeleton } from "../ui";
 import { AllocationRubricSelect, rubricSpendBlockMessage, rubricSpendCheck, useAllocationSpendOptions } from "../AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../AllocationSubRubricSelect";
 import { createPersonnelPayment, listPayrollAdvances, listPayrollPersonnel, loadPayrollCashBalance, PayrollCashError } from "../../services/personnelPayroll";
@@ -151,10 +151,10 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     finally { busyRef.current = false; setBusy(false); }
   }
 
-  return <form className="grid min-w-0 gap-3 text-sm" onSubmit={(event) => void submit(event)}>
+  return <form className="grid min-w-0 gap-3 text-sm" data-form-grid onSubmit={(event) => void submit(event)}>
     <AllocationRubricSelect schoolId={school.id} schoolYearId={year.id} value={allocationRubricId} onChange={(value) => { setAllocationRubricId(value); setAllocationSubRubricId(""); }} spend={spend}/>
     <AllocationSubRubricSelect spend={spend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={validNet ? netCents : 0}/>
-    {loading && <p role="status">Chargement du personnel…</p>}
+    {loading && <LoadingSkeleton label="Chargement du personnel…" shape="rows" />}
     <label className="grid gap-1 font-semibold">Bénéficiaire<select className="input min-w-0" value={beneficiaryId} onChange={(event) => setBeneficiaryId(event.target.value)}><option value="">Choisir un personnel</option>{personnel.map((item) => <option key={item.id} value={item.id}>{item.name} — {payrollJobTitleText(item.jobTitle, item.hasAccount, item.jobTitle === "study_director" ? item.studyFunction ?? "" : undefined)}</option>)}</select></label>
     <label className="grid gap-1 font-semibold">Nature<select className="input" value={kind} onChange={(event) => { setKind(event.target.value as PersonnelPayment["kind"]); setRecoveries({}); }}><option value="salary">Salaire</option><option value="bonus">Prime</option><option value="advance">Versement d'une avance</option></select></label>
     {kind !== "advance" && <div className="grid grid-cols-2 gap-2"><label className="grid gap-1 font-semibold">Mois concerné<select className="input min-w-0" value={month} onChange={(event) => setMonth(Number(event.target.value))}>{months.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label><label className="grid gap-1 font-semibold">Année concernée<input className="input min-w-0" type="number" min="2000" max="2200" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))}/></label></div>}
@@ -172,7 +172,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     <strong>Net à payer : {format(net)}</strong>
     <section className="grid min-w-0 gap-2 rounded border border-slate-200 bg-slate-50 p-3" aria-label="Solde de caisse">
       <p className="font-semibold">Caisse de l'établissement · {currency}</p>
-      {cashLoading ? <p role="status">Chargement du solde disponible…</p> : cashError ? <ErrorNotice error={cashError} /> : cashBalance ? <>
+      {cashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : cashError ? <ErrorNotice error={cashError} /> : cashBalance ? <>
         <p>Solde disponible : <strong>{format(cashBalance.availableCents / 100)}</strong></p>
         <p>Montant net à décaisser : <strong>{format(net)}</strong></p>
         <p>Solde après paiement : <strong>{format((cashBalance.availableCents - netCents) / 100)}</strong></p>

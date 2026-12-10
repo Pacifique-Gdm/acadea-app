@@ -63,7 +63,7 @@ describe("profil désactivé avec ancien claim de rôle", () => {
       await assertSucceeds(getDoc(doc(caller, "schools", "school-a")));
       await assertFails(getDoc(doc(caller, "students", "child-a")));
     }
-    await assertSucceeds(getDoc(doc(database("super_admin"), "students", "child-a")));
+    await assertFails(getDoc(doc(database("super_admin"), "students", "child-a")));
     await assertSucceeds(getDoc(doc(database("coordination_admin"), "students", "child-a")));
   });
   it("préserve les profils historiques actifs sans champ active ou status", async () => {

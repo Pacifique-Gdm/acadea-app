@@ -1,9 +1,13 @@
 import jsPDF from "jspdf";
 import type { Expense, Payment, School, SchoolYear, Student } from "../types";
 import { formatRecordedOperation } from "./operationCurrency";
+import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
 import { expenseCategoryLabel } from "./expenseCategory";
+import { formatDateAtHour } from "./roleLabels";
 import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfSettings";
 import { loadSchoolLogo } from "../services/schoolLogo";
+import { ACADEA_SPLASH_A_SVG } from "../components/ui/acadeaWordmark";
+import { recordedDateTime } from "./recordedTime";
 
 type PdfDoc = InstanceType<typeof jsPDF>;
 
@@ -41,6 +45,8 @@ type AcadPdfOptions = {
   orientation?: "portrait" | "landscape";
   throwOnError?: boolean;
   paginateConsolidatedGrades?: boolean;
+  /** Texte dessiné à sa vraie hauteur : d'office pour tous les PDF (8/12/2026). Voir withExactPdfTextBaseline. */
+  exactTextBaseline?: boolean;
 };
 
 function formatStudentClassName(student: Pick<Student, "className" | "option">) {
@@ -51,8 +57,9 @@ function formatStudentClassName(student: Pick<Student, "className" | "option">) 
   return `${classLabel || student.className} ${option}`;
 }
 
-export function money(value: number) {
-  return `$${value.toFixed(2)}`;
+/** Lot Accueil (5/12/2026) : même format que partout, signe de la monnaie après le nombre (« 12,00 $ », « 12 000,00 FC »). */
+export function money(value: number, currency: SchoolCurrency = "USD") {
+  return formatCurrencyMoney(value, currency);
 }
 
 export function formatPdfDate(value: string | Date) {
@@ -162,45 +169,51 @@ export function pdfSection(title: string, bodyHtml: string, options: { pageBreak
   `;
 }
 
-export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false }: AcadPdfOptions) {
+export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false, exactTextBaseline = true }: AcadPdfOptions) {
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
   const doc = new jsPDF({ unit: "mm", format: layout.jsPdfFormat, orientation, compress: true });
+  // Lot Accueil (5/12/2026) : le PDF porte son vrai nom (affiché par le lecteur de PDF) au lieu d'un code.
+  doc.setProperties({ title: filename.replace(/\.pdf$/i, "") });
+  doc.viewerPreferences({ DisplayDocTitle: true });
   const engineReadyAt = performance.now();
   const viewer = openPdfViewerShell({ filename, title });
-  const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
-  const resourcesReadyAt = performance.now();
+  // Toute la fabrication est protégée : une erreur, même avant le dessin des pages, remplace le chargement par un
+  // message clair, jamais un chargement sans fin. Le code de fabrication et son ordre ne changent pas.
   const element = document.createElement("div");
-  element.className = "acadea-pdf";
-  const htmlOptions = { title, school, year, subtitle, studentCount, generatedAt, generatedAtLabel, showGeneratedAt, logoDataUrl, showDocumentTitle, centerDocumentTitle, sections, pdfSettings: layout.settings, renderWidth: layout.windowWidth };
-  element.innerHTML = copyLabels
-    ? buildTwoCopyPdfHtml({ ...htmlOptions, copyLabels, renderHeight: layout.contentHeight * (layout.windowWidth / layout.contentWidth) })
-    : buildPdfHtml(htmlOptions);
-  if (!element.textContent?.trim()) {
-    showPdfError(viewer, "Le document PDF ne contient aucune donnée à afficher.");
-    if (throwOnError) throw new Error("Le document PDF ne contient aucune donnée à afficher.");
-    return;
-  }
-  element.style.position = "absolute";
-  element.style.left = "0";
-  element.style.top = "0";
-  element.style.zIndex = "-1";
-  element.style.pointerEvents = "none";
-  document.body.appendChild(element);
-  await waitForPdfFonts(element);
-  if (copyLabels) fitTwoCopyPdfContent(element);
-  applyPdfPageBreakSpacers(element, layout.contentHeight, layout.windowWidth / layout.contentWidth);
-  if (paginateConsolidatedGrades) paginateConsolidatedGradeTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth);
-  const repeatedTableHeaders = !singlePageFit && !paginateConsolidatedGrades
-    ? paginateStandardPdfTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth)
-    : false;
-  const contentReadyAt = performance.now();
-
   try {
-    if (singlePageFit) await renderPdfCanvasSinglePage(doc, element, layout);
-    else await renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
-    if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"), showGeneratedAt);
+    const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
+    const resourcesReadyAt = performance.now();
+    element.className = "acadea-pdf";
+    const htmlOptions = { title, school, year, subtitle, studentCount, generatedAt, generatedAtLabel, showGeneratedAt, logoDataUrl, showDocumentTitle, centerDocumentTitle, sections, pdfSettings: layout.settings, renderWidth: layout.windowWidth };
+    element.innerHTML = copyLabels
+      ? buildTwoCopyPdfHtml({ ...htmlOptions, copyLabels, renderHeight: layout.contentHeight * (layout.windowWidth / layout.contentWidth) })
+      : buildPdfHtml(htmlOptions);
+    if (!element.textContent?.trim()) {
+      showPdfError(viewer, "Le document PDF ne contient aucune donnée à afficher.");
+      if (throwOnError) throw new Error("Le document PDF ne contient aucune donnée à afficher.");
+      return;
+    }
+    element.style.position = "absolute";
+    element.style.left = "0";
+    element.style.top = "0";
+    element.style.zIndex = "-1";
+    element.style.pointerEvents = "none";
+    document.body.appendChild(element);
+    await waitForPdfFonts(element);
+    if (copyLabels) fitTwoCopyPdfContent(element);
+    applyPdfPageBreakSpacers(element, layout.contentHeight, layout.windowWidth / layout.contentWidth);
+    if (paginateConsolidatedGrades) paginateConsolidatedGradeTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth);
+    const repeatedTableHeaders = !singlePageFit && !paginateConsolidatedGrades
+      ? paginateStandardPdfTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth)
+      : false;
+    const contentReadyAt = performance.now();
+    const render = () => singlePageFit
+      ? renderPdfCanvasSinglePage(doc, element, layout)
+      : renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
+    await (exactTextBaseline ? withExactPdfTextBaseline(render) : render());
+    if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? formatDateAtHour(generatedAt), showGeneratedAt);
     const blob = doc.output("blob") as Blob;
     const blobReadyAt = performance.now();
     const url = URL.createObjectURL(blob);
@@ -215,7 +228,7 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
     });
   } catch (error) {
     console.error("Erreur de génération PDF Acadéa", error);
-    showPdfError(viewer, "La génération du PDF a échoué.");
+    if (!viewer.loading?.hasAttribute("data-pdf-error")) showPdfError(viewer, "La génération du PDF a échoué.");
     if (throwOnError) throw error;
   } finally {
     element.remove();
@@ -260,6 +273,22 @@ async function renderPdfCanvasSinglePage(doc: PdfDoc, element: HTMLElement, layo
   doc.addImage(source.toDataURL("image/png"), "PNG", x, layout.margins.top, renderedWidth, renderedHeight, undefined, "FAST");
 }
 
+/**
+ * html2canvas place le texte grâce à une image invisible de 1 px posée sur la ligne d'un mot témoin.
+ * Le style général de l'application affiche les images en bloc : l'image passait à la ligne suivante,
+ * et tout le texte du PDF était dessiné trop bas. Le temps du dessin, cette seule image reste sur la ligne.
+ */
+export async function withExactPdfTextBaseline<T>(render: () => Promise<T>) {
+  const style = document.createElement("style");
+  style.textContent = 'body > div > img[width="1"][height="1"] { display: inline !important; }';
+  document.head.appendChild(style);
+  try {
+    return await render();
+  } finally {
+    style.remove();
+  }
+}
+
 async function waitForPdfFonts(element: HTMLElement) {
   if (!document.fonts) return;
   await document.fonts.ready;
@@ -285,16 +314,24 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
   const pageHeightPx = Math.round(layout.contentHeight * sourcePixelsPerMillimeter);
   const protectedRanges = collectPdfProtectedRanges(element, sourcePixelsPerCssPixel, pageHeightPx);
   const sourceContentEnd = findPdfContentEnd(sourceContext, source.width, source.height, fixedPageBoundaries ? 0 : Math.ceil(12 * sourcePixelsPerCssPixel));
+  const textLines = collectPdfTextLines(element, sourcePixelsPerCssPixel);
+  const maximumCarry = Math.round(PDF_LINE_CARRY_MAX_MM * sourcePixelsPerMillimeter);
   let sourceY = 0;
   let pageIndex = 0;
 
   while (sourceY < sourceContentEnd) {
+    // Plus rien à dessiner jusqu'à la fin : pas de dernière page vide. « Page X / Y » est compté ensuite (addPdfFooters).
+    if (pageIndex > 0 && isPdfAreaBlank(sourceContext, source.width, sourceY, sourceContentEnd)) break;
     if (pageIndex > 0) doc.addPage();
-    const proposedEnd = Math.min(sourceY + pageHeightPx, sourceContentEnd);
+    // Limites fixes : toujours un multiple de la hauteur de page, même si une ligne a été reportée sur cette page.
+    const proposedEnd = Math.min(fixedPageBoundaries ? (pageIndex + 1) * pageHeightPx : sourceY + pageHeightPx, sourceContentEnd);
     const protectedEnd = fixedPageBoundaries ? proposedEnd : avoidProtectedPdfRangeCut(sourceY, proposedEnd, pageHeightPx, protectedRanges);
-    const sliceEnd = !fixedPageBoundaries && protectedEnd < sourceContentEnd
+    const proposedCut = !fixedPageBoundaries && protectedEnd < sourceContentEnd
       ? findPdfWhitespaceCut(sourceContext, source.width, sourceY, protectedEnd, pageHeightPx)
       : protectedEnd;
+    const sliceEnd = proposedCut < sourceContentEnd
+      ? keepPdfTextLinesWhole(proposedCut, Math.max(sourceY + 1, proposedCut - maximumCarry), textLines, (line, y) => isPdfTextLineCut(sourceContext, line, y))
+      : proposedCut;
     const sliceHeight = Math.max(1, sliceEnd - sourceY);
     const pageCanvas = document.createElement("canvas");
     pageCanvas.width = source.width;
@@ -305,7 +342,9 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
     context.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
     context.drawImage(source, 0, sourceY, source.width, sliceHeight, 0, 0, source.width, sliceHeight);
     const renderedHeightMm = sliceHeight / pageHeightPx * layout.contentHeight;
-    doc.addImage(pageCanvas.toDataURL("image/png"), "PNG", layout.margins.left, layout.margins.top, layout.contentWidth, renderedHeightMm, undefined, "FAST");
+    // Page déjà pleine qui reçoit une ligne reportée : cette ligne va dans la marge du haut, rien ne descend vers le bas de page.
+    const carriedHeightMm = Math.max(0, renderedHeightMm - layout.contentHeight);
+    doc.addImage(pageCanvas.toDataURL("image/png"), "PNG", layout.margins.left, layout.margins.top - carriedHeightMm, layout.contentWidth, renderedHeightMm, undefined, "FAST");
     sourceY = sliceEnd;
     pageIndex += 1;
   }
@@ -332,6 +371,79 @@ export function findPdfContentEnd(context: CanvasRenderingContext2D, width: numb
   return Math.min(height, Math.max(1, bottomBleedPx));
 }
 
+/**
+ * Vrai seulement si TOUS les points sont blanc pur, du haut au bas de la zone : un filet fin, une signature, un total
+ * ou un texte très clair suffit à garder la page.
+ */
+export function isPdfAreaBlank(context: CanvasRenderingContext2D, width: number, startY: number, endY: number) {
+  // Du bas vers le haut : le dernier trait du document est en bas, la réponse est immédiate s'il reste du contenu.
+  for (let y = endY - 1; y >= startY; y -= 1) {
+    const pixels = context.getImageData(0, y, width, 1).data;
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index + 3] > 0 && (pixels[index] < 255 || pixels[index + 1] < 255 || pixels[index + 2] < 255)) return false;
+    }
+  }
+  return true;
+}
+
+/** Hauteur maximale reportée à la page suivante ; la marge du haut fait 14 mm. */
+const PDF_LINE_CARRY_MAX_MM = 8;
+
+export type PdfTextLine = { start: number; end: number; left: number; right: number };
+
+/** Lignes de texte hors tableau (les lignes de tableau ont déjà leur propre protection), en points de l'image. */
+function collectPdfTextLines(element: HTMLElement, renderScale: number): PdfTextLine[] {
+  const root = element.getBoundingClientRect();
+  const lines: PdfTextLine[] = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim() || node.parentElement?.closest("table, style")) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width < 1) continue;
+      lines.push({
+        // 1 px sous le haut de la ligne, toujours au-dessus des lettres : le filet du tableau juste avant reste avec son tableau.
+        start: Math.round((rect.top - root.top + 1) * renderScale),
+        // html2canvas dessine encore environ 1 px trop bas.
+        end: Math.ceil((rect.bottom - root.top + 2) * renderScale),
+        left: Math.max(0, Math.floor((rect.left - root.left) * renderScale)),
+        right: Math.ceil((rect.right - root.left) * renderScale),
+      });
+    }
+  }
+  return lines;
+}
+
+/** Vrai si des lettres de la ligne sont dessinées juste au-dessus ET juste au-dessous de la coupe. */
+export function isPdfTextLineCut(context: CanvasRenderingContext2D, line: PdfTextLine, y: number) {
+  return [y - 1, y].every((row) => {
+    const pixels = context.getImageData(line.left, row, Math.max(1, line.right - line.left), 1).data;
+    let darkest = 255;
+    let lightest = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const light = (pixels[index] + pixels[index + 1] + pixels[index + 2]) / 3;
+      if (light < darkest) darkest = light;
+      if (light > lightest) lightest = light;
+    }
+    return lightest - darkest > 24;
+  });
+}
+
+/**
+ * Une ligne coupée par le changement de page passe entière à la page suivante : la coupe remonte au-dessus d'elle.
+ * La coupe ne fait que remonter, donc la recherche finit toujours ; si elle dépassait `minimumCut`, elle ne bouge pas.
+ */
+export function keepPdfTextLinesWhole(cut: number, minimumCut: number, lines: PdfTextLine[], isCut: (line: PdfTextLine, y: number) => boolean) {
+  let result = cut;
+  for (;;) {
+    const crossing = lines.filter((line) => line.start < result && line.end > result && isCut(line, result));
+    if (!crossing.length) return result;
+    result = Math.min(...crossing.map((line) => line.start));
+    if (result < minimumCut) return cut;
+  }
+}
+
 type PdfProtectedRange = { start: number; end: number };
 
 function collectPdfProtectedRanges(element: HTMLElement, renderScale: number, pageHeightPx: number): PdfProtectedRange[] {
@@ -350,10 +462,13 @@ function collectPdfProtectedRanges(element: HTMLElement, renderScale: number, pa
     ".personnel-line",
     ".personnel-signatures",
   ].join(",");
-  return Array.from(element.querySelectorAll<HTMLElement>(selectors)).flatMap((node) => {
-    const rect = node.getBoundingClientRect();
-    const start = Math.max(0, Math.floor((rect.top - rootTop) * renderScale));
-    const end = Math.max(start, Math.ceil((rect.bottom - rootTop) * renderScale));
+  const blocks = Array.from(element.querySelectorAll<HTMLElement>(selectors), (node) => [node, node] as const);
+  // Accueil : un titre ne reste jamais seul en bas de page, sans la première ligne de son tableau.
+  const titles = Array.from(element.querySelectorAll<HTMLTableElement>(".dashboard-pdf > h2 + table"))
+    .flatMap((table) => table.tBodies[0]?.rows[0] ? [[table.previousElementSibling as HTMLElement, table.tBodies[0].rows[0]] as const] : []);
+  return [...blocks, ...titles].flatMap(([first, last]) => {
+    const start = Math.max(0, Math.floor((first.getBoundingClientRect().top - rootTop) * renderScale));
+    const end = Math.max(start, Math.ceil((last.getBoundingClientRect().bottom - rootTop) * renderScale));
     return end - start > 2 && end - start < pageHeightPx ? [{ start, end }] : [];
   }).sort((a, b) => a.start - b.start);
 }
@@ -496,11 +611,14 @@ export function paginateStandardPdfTables(element: HTMLElement, pageHeightPx: nu
   for (const table of Array.from(element.querySelectorAll<HTMLTableElement>("table"))) {
     if (table.closest(".consolidated-grade-class") || !table.tHead) continue;
     const rows = Array.from(table.tBodies[0]?.rows ?? []);
+    // Accueil : titre en bas d'une page et première ligne sur la suivante → le titre suit son tableau.
+    const title = table.matches(".dashboard-pdf > h2 + table") ? table.previousElementSibling : null;
     let currentTable = table;
     for (let index = 0; index < rows.length; index++) {
       const row = rows[index];
       const pageEnd = (Math.floor((y(row) + 0.5) / pageHeightPx) + 1) * pageHeightPx;
-      if (bottom(row) <= pageEnd + 0.5) continue;
+      const titleLeftBehind = index === 0 && title !== null && y(title) + 0.5 < pageEnd - pageHeightPx;
+      if (bottom(row) <= pageEnd + 0.5 && !titleLeftBehind) continue;
       if (bottom(row) - y(row) >= pageHeightPx) throw new Error("Une ligne de tableau est trop haute pour une page PDF.");
       if (index === 0 && currentTable === table) {
         const section = table.closest(".pdf-section");
@@ -548,7 +666,7 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
   const cashier = (cashierName ?? "").trim();
   return [
     pdfInfoGrid([
-      { label: "Reçu", value: payment.receiptNumber ?? payment.id.toUpperCase() },
+      { label: "Reçu", value: payment.receiptNumber || "—" },
       { label: "Date", value: formatPdfDate(payment.paidAt) },
       { label: "Élève", value: `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { label: "Matricule", value: student.matricule },
@@ -622,13 +740,6 @@ function expensePdfField(expense: Expense, keys: string[]) {
   return "";
 }
 
-function formatExpensePdfDateTime(expense: Expense) {
-  const value = expense.createdAt || expense.spentAt;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return expense.spentAt;
-  return date.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
-}
-
 export async function generateExpensePdf(expense: Expense, school: School, year?: SchoolYear, cashierName = expense.cashierName) {
   const beneficiary = expensePdfField(expense, ["beneficiary", "beneficiaire", "supplier", "fournisseur", "providerName", "payee"]);
   const paymentMethod = expensePdfField(expense, ["paymentMethod", "modePaiement", "paymentMode", "mode"]);
@@ -643,7 +754,7 @@ export async function generateExpensePdf(expense: Expense, school: School, year?
     sections: [
       `<section class="pdf-section expense-details">
         ${pdfInfoGrid([
-          { label: "Date", value: formatExpensePdfDateTime(expense) },
+          { label: "Date", value: recordedDateTime(expense.createdAt, expense.spentAt) },
           { label: "Libellé / motif", value: expense.description || expenseCategoryLabel(expense.category, expense.categoryDetail) },
           { label: "Catégorie", value: expenseCategoryLabel(expense.category, expense.categoryDetail) },
           { label: "Montant", value: formatRecordedOperation(expense) },
@@ -702,7 +813,7 @@ export function buildTwoCopyPdfHtml({ copyLabels, renderHeight, ...options }: Pd
   const renderCopy = (label: string) => `
     <article class="pdf-copy">
       <div class="pdf-copy-content">${buildPdfContentHtml(options, label)}</div>
-      <footer class="pdf-copy-footer">Généré par Acadéa | ${escapePdfHtml(options.generatedAt.toLocaleString("fr-FR"))}</footer>
+      <footer class="pdf-copy-footer">Généré par Acadéa | ${escapePdfHtml(formatDateAtHour(options.generatedAt))}</footer>
     </article>
   `;
 
@@ -772,7 +883,7 @@ function buildPdfContentHtml({
       <p>Acadéa</p>
       <h2>${escapePdfHtml(title)}</h2>
       ${subtitle ? `<span>${escapePdfHtml(subtitle)}</span>` : ""}
-      ${showGeneratedAt !== false ? `<small>Date de génération : ${escapePdfHtml(generatedAtLabel ?? generatedAt.toLocaleString("fr-FR"))}</small>` : ""}
+      ${showGeneratedAt !== false ? `<small>Date de génération : ${escapePdfHtml(generatedAtLabel ?? formatDateAtHour(generatedAt))}</small>` : ""}
       ${studentCount !== undefined ? `<small>Nombre d'élèves : ${escapePdfHtml(studentCount)}</small>` : ""}
     </div>` : ""}
     ${sections.join("")}
@@ -1492,6 +1603,10 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
       .acadea-pdf-viewer {
         position: fixed;
         inset: 0;
+        /* Le document fabriqué en coulisse (largeur d'une page) dépasse l'écran d'un téléphone, qui élargit alors la page :
+           l'aperçu garde la largeur de l'écran (et jamais plus que la zone visible sur ordinateur). */
+        right: auto;
+        width: min(100%, 100vw);
         z-index: 9999;
         background: #0f172a;
         color: #e2e8f0;
@@ -1542,13 +1657,41 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         overflow: auto;
         padding: 18px;
       }
-      .acadea-pdf-viewer__loading {
-        display: flex;
+      /* 7/12/2026 : pendant la fabrication, l'écran de chargement d'Acadéa (mêmes classes et mêmes couleurs, clair ou
+         sombre, styles dans index.html), centré dans la zone du document. Animations en rotation et opacité seulement. */
+      .acadea-pdf-viewer__loading.acadea-splash {
         min-height: calc(100vh - 96px);
-        align-items: center;
-        justify-content: center;
-        color: #cbd5e1;
-        font-size: 15px;
+        border-radius: 12px;
+      }
+      .acadea-pdf-viewer__step {
+        margin: 2px 0 0;
+        color: var(--splash-ink);
+        font-size: 14px;
+        opacity: 0.72;
+        animation: acadea-pdf-step 1.8s ease-in-out infinite;
+      }
+      @keyframes acadea-pdf-step { 50% { opacity: 0.35; } }
+      .acadea-pdf-viewer__loading[data-pdf-error] { gap: 10px; }
+      .acadea-pdf-viewer__error {
+        margin: 0;
+        max-width: 420px;
+        color: var(--splash-ink);
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .acadea-pdf-viewer__error + p {
+        margin: 0;
+        max-width: 420px;
+        color: var(--splash-ink);
+        opacity: 0.75;
+        font-size: 14px;
+      }
+      @media (min-width: 1024px) {
+        .acadea-pdf-viewer__error { max-width: 640px; font-size: 24px; }
+        .acadea-pdf-viewer__error + p { max-width: 640px; font-size: 18px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .acadea-pdf-viewer__step { animation: none; }
       }
       .acadea-pdf-viewer__mobile-message {
         display: none;
@@ -1581,6 +1724,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
         .acadea-pdf-viewer__actions a,
         .acadea-pdf-viewer__actions button { flex: 1 1 44%; text-align: center; }
         .acadea-pdf-viewer__body { padding: 8px; }
+        .acadea-pdf-viewer__loading.acadea-splash { min-height: calc(100vh - 224px); }
         .acadea-pdf-viewer iframe { height: calc(100vh - 154px); }
       }
     </style>
@@ -1599,7 +1743,7 @@ function openPdfViewerShell({ filename, title }: { filename: string; title: stri
       </div>
     </div>
     <div class="acadea-pdf-viewer__body">
-      <div class="acadea-pdf-viewer__loading" data-pdf-loading>Génération du PDF...</div>
+      <div class="acadea-pdf-viewer__loading acadea-splash" data-pdf-loading role="status" aria-live="polite">${pdfLoadingSplashHtml()}</div>
       <div class="acadea-pdf-viewer__mobile-message" data-pdf-mobile-message>
         Si l'aperçu ne s'affiche pas sur ce téléphone, ouvrez le document avec le lecteur PDF de l'appareil ou utilisez le bouton Télécharger.
       </div>
@@ -1649,6 +1793,11 @@ function showPdfInViewer({
   filename: string;
   title: string;
 }) {
+  // Aperçu fermé pendant la fabrication : rien à afficher, le PDF est libéré tout de suite.
+  if (!viewer.overlay.isConnected) {
+    URL.revokeObjectURL(url);
+    return;
+  }
   const isMobile = isMobilePdfDevice();
   if (viewer.loading) viewer.loading.style.display = "none";
   if (viewer.openButton) {
@@ -1688,10 +1837,26 @@ function showPdfInViewer({
   });
 }
 
+/** L'écran de chargement d'Acadéa (boule, anneaux, « A » du logo), fait du même dessin que AcadeaSplash, sans copie,
+ * avec la petite phrase « Préparation du PDF… ». */
+export function pdfLoadingSplashHtml() {
+  return `<div class="acadea-splash__mark" aria-hidden="true"><span class="acadea-splash__ring acadea-splash__ring--outer"></span><span class="acadea-splash__ring acadea-splash__ring--inner"></span><span class="acadea-splash__core">${ACADEA_SPLASH_A_SVG}</span></div>`
+    + `<p class="acadea-pdf-viewer__step">Préparation du PDF…</p>`;
+}
+
+/** Le PDF n'a pas pu être fabriqué : le chargement s'arrête et laisse place à un message clair. */
 function showPdfError(viewer: ReturnType<typeof openPdfViewerShell>, message: string) {
   if (viewer.loading) {
-    viewer.loading.textContent = message;
-    viewer.loading.style.display = "flex";
+    viewer.loading.setAttribute("data-pdf-error", "");
+    viewer.loading.setAttribute("role", "alert");
+    viewer.loading.replaceChildren();
+    const title = document.createElement("p");
+    title.className = "acadea-pdf-viewer__error";
+    title.textContent = message;
+    const hint = document.createElement("p");
+    hint.textContent = "Fermez cet aperçu puis réessayez. Si le problème continue, vérifiez la connexion Internet.";
+    viewer.loading.append(title, hint);
+    viewer.loading.style.display = "grid";
   }
 }
 

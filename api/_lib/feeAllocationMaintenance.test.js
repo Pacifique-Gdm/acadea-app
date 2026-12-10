@@ -123,7 +123,7 @@ describe("lot 27a-bis — jamais deux répartitions", () => {
 });
 
 describe("lot 27a-bis — contrôle de nuit", () => {
-  it("encaissé = réparti au centime près : aucune alerte ; un écart déclenche l'alerte détaillée au Super administrateur", async () => {
+  it("encaissé = réparti au centime près : aucune alerte ; un écart déclenche une alerte au Super administrateur SANS aucun montant", async () => {
     const db = await activeSchool();
     await pay(db, 40, "nightly-0001");
     const clean = await runAllocationNightlyCheck({ db, now: "2026-11-14T00:30:00.000Z" });
@@ -135,8 +135,8 @@ describe("lot 27a-bis — contrôle de nuit", () => {
     const gap = await runAllocationNightlyCheck({ db, now: "2026-11-15T00:30:00.000Z" });
     expect(gap.gaps).toEqual([expect.objectContaining({ gapMinor: -100 })]);
     const alert = list(db, "notifications/").find((n) => n.recipientUserId === "super" && n.title.includes("écart"));
-    expect(alert.body).toContain("encaissé 40.00 USD");
-    expect(alert.body).toContain("écart -1.00 USD");
+    expect(alert.body).toContain("demande une vérification");
+    expect(`${alert.title} ${alert.body}`).not.toMatch(/\d|USD|CDF|\$|FC|encaissé/);
   });
   it("un paiement encore en attente n'est pas compté comme un écart", async () => {
     const db = await activeSchool(); breakVersion(db); await pay(db, 40, "nightly-pending-0001");

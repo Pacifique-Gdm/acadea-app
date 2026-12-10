@@ -8,6 +8,6 @@ describe("diagramme financier Administrateur", () => {
     expect(source).not.toContain(">Répartition des montants</h3>");
     expect(source).not.toContain("Répartition des montants encaissés");
     expect(source).not.toContain("Par type de frais, selon les filtres et la période sélectionnés.");
-    expect(source).toContain("row.color ?? feeShareColors");
+    expect(source).toContain("fill={slice.color}");
   });
 });

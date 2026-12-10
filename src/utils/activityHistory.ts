@@ -1,7 +1,10 @@
 import type { AppData, AppUser, AuditLog, DisciplineSanction, Expense, FeeType, Message, ParentProfile, Payment, Student } from "../types";
 import { isSessionAuditAction } from "./audit";
+import { auditActionLabel, auditActorName, auditDetailsText, historyDay, rawAuditAction } from "./auditLabels";
+import { formatDateAtHour } from "./roleLabels";
 import { formatSchoolRecipientLabel } from "./messages";
 import { money } from "./pdf";
+import { resolveSchoolYearCurrency } from "./currency";
 import { buildSchoolYearDataIndexes } from "./dataIndexes";
 import { formatStudentClassName } from "./studentClasses";
 import { expenseCategoryLabel } from "./expenseCategory";
@@ -58,9 +61,10 @@ export function normalizeActivityTimestamp(value: unknown) {
   return timestamp > 0 ? new Date(timestamp).toISOString() : "";
 }
 
+/** Date et heure sans les secondes, partout dans les historiques : « 23/11/2026 à 07 h 09 ». */
 export function formatActivityDateTime(value: unknown) {
   const timestamp = activityTimestamp(value);
-  return timestamp > 0 ? new Date(timestamp).toLocaleString("fr-FR") : "Date inconnue";
+  return timestamp > 0 ? formatDateAtHour(timestamp) : "Date inconnue";
 }
 
 export function isSuperAdministratorAuditLog(log: AuditLog) {
@@ -79,14 +83,14 @@ function formatActivityTime(value: unknown) {
   return timestamp > 0 ? new Date(timestamp).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "-";
 }
 
-function auditAction(log: AuditLog) {
-  const action = typeof log.action === "string" ? log.action.trim() : "";
-  const legacyAction = typeof log.eventType === "string" ? log.eventType.trim() : "";
-  return action || legacyAction || "Activité enregistrée";
-}
+export { auditActionLabel };
 
 export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData: ActivityHistoryYearData, role: "admin" | "cashier" | "parent" | "secretary" | "teacher" | "study_director") {
   const usersById = new Map(data.users.map((item) => [item.id, item]));
+  // Lot Accueil (5/12/2026) : montants dans la monnaie de l'école (celle de l'opération si elle est connue).
+  const historySchool = data.schools.find((school) => school.id === user.schoolId);
+  const historyYear = data.schoolYears.find((year) => year.id === (user.activeSchoolYearId || historySchool?.activeSchoolYearId));
+  const historyCurrency = resolveSchoolYearCurrency(historyYear, historySchool ?? {});
   const parentsById = new Map(yearData.parents.map((item) => [item.id, item]));
   const indexes = buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments);
   const auditActionsRepresentedByBusinessData = new Set(["Création paiement", "Création dépense", "Création sanction disciplinaire"]);
@@ -117,7 +121,8 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
   };
   const auditItems = yearData.auditLogs
     .filter((log) => {
-      const action = auditAction(log);
+      // Les lignes montrées ou cachées se décident sur le texte enregistré, jamais sur sa traduction.
+      const action = rawAuditAction(log);
       if (isSessionAuditAction(action)) return false;
       if (role === "admin" && auditActionsRepresentedByBusinessData.has(action)) return false;
       if (
@@ -138,16 +143,16 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
       return log.actorId === user.id;
     })
     .map<ActivityHistoryItem>((log) => {
-      const action = auditAction(log);
+      const action = auditActionLabel(log);
       const warningDetails = parseWarningDetails(log.details);
       if (warningDetails) {
         return {
           id: `audit-${log.id}`,
           type: "warning",
           title: "Campagne d'avertissement paiement",
-          actorName: log.actorName,
+          actorName: auditActorName(log, data.users, "Utilisateur"),
           details:
-            `Frais : ${warningDetails.feeName ?? "-"} · Montant requis : $${Number(warningDetails.requiredAmount ?? 0).toFixed(2)} · Date limite : ${warningDetails.deadline ?? "-"} · Élèves concernés : ${warningDetails.affectedStudents ?? 0} · Parents notifiés : ${warningDetails.notifiedParents ?? 0} · Avertissements envoyés : ${warningDetails.sentMessages ?? 0} · Statut : ${warningDetails.status ?? "Succès"}`,
+            `Frais : ${warningDetails.feeName ?? "-"} · Montant requis : ${money(Number(warningDetails.requiredAmount ?? 0), historyCurrency)} · Date limite : ${historyDay(warningDetails.deadline) || "-"} · Élèves concernés : ${warningDetails.affectedStudents ?? 0} · Parents notifiés : ${warningDetails.notifiedParents ?? 0} · Avertissements envoyés : ${warningDetails.sentMessages ?? 0} · Statut : ${warningDetails.status ?? "Succès"}`,
           createdAt: normalizeActivityTimestamp(log.createdAt),
         };
       }
@@ -158,7 +163,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           id: `audit-${log.id}`,
           type: "student",
           title: action,
-          actorName: log.actorName || "Utilisateur",
+          actorName: auditActorName(log, data.users, "Utilisateur"),
           actorId: log.actorId,
           details: [who ? `Élève : ${who}` : "", typeof meta.changes === "string" && meta.changes ? meta.changes : meta.fields ? `Champs modifiés : ${meta.fields}` : ""].filter(Boolean).join(" · "),
           createdAt: normalizeActivityTimestamp(log.createdAt),
@@ -167,10 +172,10 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
       return {
         id: `audit-${log.id}`,
         actorId: log.actorId,
-        type: action.toLocaleLowerCase("fr").includes("sanction") ? "discipline" : "activity",
+        type: rawAuditAction(log).toLocaleLowerCase("fr").includes("sanction") ? "discipline" : "activity",
         title: action,
-        actorName: log.actorName || "Utilisateur",
-        details: `${log.subjectUserId && log.subjectUserId !== log.actorId ? `Enseignant : ${usersById.get(log.subjectUserId)?.name ?? "Enseignant concerné"} · ` : ""}${log.details ?? ""}`,
+        actorName: auditActorName(log, data.users, "Utilisateur"),
+        details: `${log.subjectUserId && log.subjectUserId !== log.actorId ? `Enseignant : ${usersById.get(log.subjectUserId)?.name ?? "Enseignant concerné"} · ` : ""}${auditDetailsText(log)}`,
         createdAt: normalizeActivityTimestamp(log.createdAt),
       };
     });
@@ -188,7 +193,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
             title: "Paiement",
             actorName: payment.cashierName || "Caissier",
             details:
-              `Élève : ${studentName} · Classe : ${student ? formatStudentClassName(student) : "-"} · Frais : ${fee?.name ?? "Frais"} · Montant : ${money(payment.amount)} · Date : ${payment.paidAt} · Heure : ${formatActivityTime(payment.createdAt)} · Enregistré par : ${payment.cashierName || "-"} · Référence : ${payment.receiptNumber ?? payment.id}`,
+              `Élève : ${studentName} · Classe : ${student ? formatStudentClassName(student) : "-"} · Frais : ${fee?.name ?? "Frais"} · Montant : ${money(payment.amount, payment.currency ?? historyCurrency)} · Date : ${historyDay(payment.paidAt)} · Heure : ${formatActivityTime(payment.createdAt)} · Enregistré par : ${payment.cashierName || "-"}${payment.receiptNumber ? ` · Référence : ${payment.receiptNumber}` : ""}`,
             createdAt: normalizeActivityTimestamp(payment.createdAt ?? payment.paidAt),
           };
         })
@@ -203,7 +208,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           title: "Dépense",
           actorName: expense.cashierName || "Caissier",
           details:
-            `Motif : ${expenseCategoryLabel(expense.category, expense.categoryDetail)} · Description : ${expense.description || "-"} · Montant : ${money(expense.amount)} · Date : ${expense.spentAt} · Heure : ${formatActivityTime(expense.createdAt)} · Enregistrée par : ${expense.cashierName || "-"} · Référence : ${expense.reference ?? expense.id}`,
+            `Motif : ${expenseCategoryLabel(expense.category, expense.categoryDetail)} · Description : ${expense.description || "-"} · Montant : ${money(expense.amount, expense.currency ?? historyCurrency)} · Date : ${historyDay(expense.spentAt)} · Heure : ${formatActivityTime(expense.createdAt)} · Enregistrée par : ${expense.cashierName || "-"}${expense.reference ? ` · Référence : ${expense.reference}` : ""}`,
           createdAt: normalizeActivityTimestamp(expense.createdAt ?? expense.spentAt),
         }))
       : [];
@@ -216,7 +221,7 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           title: "Sanction disciplinaire",
           actorName: sanction.createdByName || "Directeur de discipline",
           details:
-            `Élève : ${sanction.studentName} · Classe : ${sanction.className} · Motif : ${sanction.reason} · Type : ${sanction.sanctionType} · Début : ${sanction.startDate} · Fin prévue : ${sanction.expectedEndDate} · Fin réelle : ${sanction.actualEndDate ?? "-"} · Statut : ${sanction.status === "completed" ? "Purgée" : "Sanction en cours"} · Récidive : ${sanction.recurrenceNumber} · Créée par : ${sanction.createdByName || "-"} · Clôturée par : ${sanction.completedByName ?? "-"} · Année scolaire : ${sanction.schoolYearId} · École : ${sanction.schoolId} · Identifiant : ${sanction.id}`,
+            `Élève : ${sanction.studentName} · Classe : ${sanction.className} · Motif : ${sanction.reason} · Type : ${sanction.sanctionType} · Début : ${historyDay(sanction.startDate)} · Fin prévue : ${historyDay(sanction.expectedEndDate)} · Fin réelle : ${historyDay(sanction.actualEndDate) || "-"} · Statut : ${sanction.status === "completed" ? "Purgée" : "Sanction en cours"} · Récidive : ${sanction.recurrenceNumber} · Créée par : ${sanction.createdByName || "-"} · Clôturée par : ${sanction.completedByName ?? "-"}`,
           createdAt: normalizeActivityTimestamp(sanction.createdAt ?? sanction.startDate),
         }))
       : [];

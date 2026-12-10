@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { AdminDrawer, PasswordField } from "../../components/ui";
+import { UserAccountDrawer } from "../../components/account/UserAccountDrawer";
 import type { AppUser, Coordination } from "../../types";
 import { createCoordinator, setCoordinatorStatus, updateCoordinationAsSuperAdmin, updateCoordinator } from "../../services/coordinationService";
 import { userFacingError } from "../../utils/userFacingError";
@@ -10,6 +11,8 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
   const [values, setValues] = useState({ name: "", code: "", phone: "", email: "", address: "" });
   const [editor, setEditor] = useState<"new" | AppUser | null>(null);
   const [identity, setIdentity] = useState({ name: "", phone: "", email: "", password: "" });
+  // 9/12/2026 : nouveau mot de passe donné par le Super admin (tiroir « Modifier l'utilisateur »).
+  const [passwordTarget, setPasswordTarget] = useState("");
   const [removeTarget, setRemoveTarget] = useState<AppUser | null>(null);
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState("");
@@ -41,10 +44,11 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
     </>}
     <ErrorNotice error={error} />
     {message && <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
-    {panel === "edit" && <form className="grid min-w-0 gap-3" onSubmit={(event) => { event.preventDefault(); void run(() => updateCoordinationAsSuperAdmin(coordination.id, values), "Coordination modifiée.").then((saved) => { if (saved) setPanel(null); }); }}>
-      {([ ["name", "Nom"], ["code", "Code / sigle"], ["phone", "Téléphone"], ["email", "E-mail institutionnel"], ["address", "Adresse"] ] as const).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1 text-sm">{label}<input className="input min-w-0" disabled={busy} required={key === "name"} type={key === "email" ? "email" : "text"} value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })}/></label>)}
+    {panel === "edit" && <form className="grid min-w-0 gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void run(() => updateCoordinationAsSuperAdmin(coordination.id, values), "Coordination modifiée.").then((saved) => { if (saved) setPanel(null); }); }}>
+      {([ ["name", "Nom"], ["code", "Code / sigle"], ["phone", "Téléphone"], ["email", "E-mail institutionnel"], ["address", "Adresse"] ] as const).map(([key, label]) => <label key={key} className={`grid min-w-0 gap-1 text-sm${key === "address" ? " col-span-full" : ""}`}>{label}<input className="input min-w-0" disabled={busy} required={key === "name"} type={key === "email" ? "email" : "text"} value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })}/></label>)}
       <button type="submit" disabled={busy} className="primary-button justify-center">{busy ? "Enregistrement…" : "Enregistrer la Coordination"}</button>
     </form>}
+    {passwordTarget && <UserAccountDrawer key={passwordTarget} userId={passwordTarget} context={coordination.name} onClose={() => setPasswordTarget("")} onSaved={() => setMessage("Compte du Coordinateur modifié.")} />}
     {panel === "coordinators" && <div className="grid min-w-0 gap-3">
       <button type="button" disabled={busy || coordination.status !== "active"} className="primary-button w-full min-w-0 justify-center" onClick={() => { editUser("new"); setPanel("add-coordinator"); }}>Ajouter coordinateur</button>
       {users.length === 0 && <p>Aucun Coordinateur.</p>}
@@ -52,10 +56,10 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
         <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center" onClick={() => editUser(user)}>Modifier</button>
         <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center" onClick={() => void run(() => setCoordinatorStatus(coordination.id, user.id, user.status === "inactive" || user.active === false ? "reactivate-coordinator" : "suspend-coordinator"), "État du Coordinateur mis à jour.")}>{user.status === "inactive" || user.active === false ? "Réactiver" : "Suspendre"}</button>
         <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center text-red-700" onClick={() => { setRemoveTarget(user); setConfirmation(""); setEditor(null); }}>Supprimer</button>
-      </div></article>)}
+      </div><button type="button" disabled={busy} className="secondary-button w-full min-w-0 justify-center" onClick={() => setPasswordTarget(user.id)} data-coordinator-password>Mot de passe et connexion</button></article>)}
       {removeTarget && <div role="alertdialog" aria-label="Supprimer le Coordinateur" className="grid min-w-0 gap-3 rounded border border-red-200 p-3"><p>Supprimer l'accès de {removeTarget.name} ? La Coordination, ses écoles et les historiques seront conservés.</p><label className="grid gap-1 text-sm">Tapez SUPPRIMER CE COORDINATEUR<input className="input min-w-0" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy}/></label><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRemoveTarget(null)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy || confirmation !== "SUPPRIMER CE COORDINATEUR"} onClick={() => void run(() => setCoordinatorStatus(coordination.id, removeTarget.id, "remove-coordinator", confirmation), "Accès du Coordinateur supprimé.")}>Confirmer la suppression</button></div></div>}
     </div>}
-    {editor && (panel === "coordinators" || panel === "add-coordinator") && <form className="grid min-w-0 gap-3 rounded border p-3" aria-label={editor === "new" ? "Ajouter coordinateur" : "Modifier le Coordinateur"} onSubmit={(event) => { event.preventDefault(); const { password, ...fields } = identity; void run(() => editor === "new" ? createCoordinator(coordination.id, { ...fields, password }) : updateCoordinator(coordination.id, editor.id, fields), editor === "new" ? "Coordinateur ajouté." : "Coordinateur modifié.").then((saved) => { if (saved && editor === "new") setPanel("coordinators"); }); }}>
+    {editor && (panel === "coordinators" || panel === "add-coordinator") && <form className="grid min-w-0 gap-3 rounded border p-3" data-form-grid aria-label={editor === "new" ? "Ajouter coordinateur" : "Modifier le Coordinateur"} onSubmit={(event) => { event.preventDefault(); const { password, ...fields } = identity; void run(() => editor === "new" ? createCoordinator(coordination.id, { ...fields, password }) : updateCoordinator(coordination.id, editor.id, fields), editor === "new" ? "Coordinateur ajouté." : "Coordinateur modifié.").then((saved) => { if (saved && editor === "new") setPanel("coordinators"); }); }}>
         {([ ["name", "Nom Coordinateur"], ["email", "E-mail Coordinateur"], ["phone", "Téléphone Coordinateur"] ] as const).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1 text-sm">{label}<input className="input min-w-0" disabled={busy} required={key !== "phone"} type={key === "email" ? "email" : "text"} value={identity[key]} onChange={(event) => setIdentity({ ...identity, [key]: event.target.value })}/></label>)}
         {editor === "new" && <PasswordField label="Mot de passe temporaire" value={identity.password} onChange={(password) => setIdentity({ ...identity, password })} minLength={6} disabled={busy}/>}
         <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className="secondary-button justify-center" onClick={() => { setEditor(null); setPanel("coordinators"); setIdentity({ name: "", email: "", phone: "", password: "" }); }}>Annuler</button><button type="submit" disabled={busy} className="primary-button justify-center">Enregistrer</button></div>

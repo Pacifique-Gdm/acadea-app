@@ -93,6 +93,7 @@ async function login(page: Page, account: typeof accounts[keyof typeof accounts]
 
 async function openLibrary(page: Page) {
   await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+  const pedagogy = page.getByRole("button", { name: /^Pédagogie/ }); if (await pedagogy.count()) await pedagogy.click();
   await page.getByRole("button", { name: /^Bibliothèque/ }).last().click();
   const dialog = page.getByRole("dialog", { name: "Bibliothèque" });
   await expect(dialog).toBeVisible();
@@ -251,6 +252,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await login(timetable.page, accounts.admin);
       await timetable.page.getByRole("button", { name: "Menu", exact: true }).last().click();
       timetable.routeState.mode = "delay";
+      await timetable.page.getByRole("button", { name: /^École et organisation/ }).click();
       await timetable.page.getByRole("button", { name: "Horaire publié" }).click();
       const dialog = timetable.page.getByRole("dialog", { name: "Horaire publié" });
       await expect(dialog.getByText("Chargement de l’horaire publié…")).toBeVisible();
@@ -288,6 +290,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await timetable.page.setViewportSize({ width: 390, height: 340 });
       await login(timetable.page, accounts.admin);
       await timetable.page.getByRole("button", { name: "Menu", exact: true }).last().click();
+      await timetable.page.getByRole("button", { name: /^École et organisation/ }).click();
       await timetable.page.getByRole("button", { name: "Horaire publié" }).click();
       const dialog = timetable.page.getByRole("dialog", { name: "Horaire publié" });
       await expect(dialog.getByRole("row"), `${await dialog.innerText()} / ${timetable.browserErrors.join(" | ")}`).toHaveCount(5, { timeout: 30_000 });
@@ -369,7 +372,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await expect(teacher.page.getByRole("button", { name: /Fiche de cotation/ })).toBeVisible();
       await expect(teacher.page.getByText("Documents pédagogiques")).toHaveCount(0);
       await expect(teacher.page.getByText("Ma progression pédagogique")).toHaveCount(0);
-      await teacher.page.getByRole("button", { name: "Dashboard" }).click();
+      await teacher.page.getByRole("button", { name: "Accueil" }).click();
       await teacher.page.clock.install({ time: new Date("2026-10-14T06:59:30Z") });
       await teacher.page.reload();
       await expect(teacher.page.getByText("Prochain cours le : MERCREDI – 14 octobre 2026")).toBeVisible();
@@ -381,7 +384,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       expect(own.join(" ")).not.toContain("Bruno Fictif");
       expect(own.join(" ")).not.toContain(otherTeacherId);
       await fit(teacher.page);
-      await teacher.page.getByRole("button", { name: "Dashboard" }).click();
+      await teacher.page.getByRole("button", { name: "Accueil" }).click();
       await db.doc(`timetables/${timetableId}`).update({ activePublished: false });
       publicationChanged = true;
       await expect(teacher.page.getByText("Aucun horaire publié pour cette année scolaire.").first()).toBeVisible({ timeout: 15_000 });

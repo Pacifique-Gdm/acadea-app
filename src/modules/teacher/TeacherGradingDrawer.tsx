@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import { userFacingError } from "../../utils/userFacingError";
@@ -35,6 +36,8 @@ import type { TeacherPortalData } from "./teacherPortalData";
 import { exportTeacherGradesPdf } from "./teacherGradingPdf";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { LoadingSkeleton } from "../../components/ui";
+import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -206,7 +209,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     if (!payload.length) return setSuccess("Aucune modification à enregistrer.");
     const invalid = payload.map((item) => validateScore(item.score, item.status, config.maxScore)).find(Boolean);
     if (invalid) return setError(invalid);
-    if (modifiesPersisted && (!confirmed || confirmation !== "grade" || confirmationText !== "MODIFIER LA CÔTE")) {
+    if (modifiesPersisted && (!confirmed || confirmation !== "grade" || !confirmationMatches(confirmationText, "MODIFIER LA CÔTE"))) {
       setConfirmation("grade"); setConfirmationText(""); return;
     }
     savingRef.current = true; setSaving(true); setError(""); setSuccess("");
@@ -248,26 +251,29 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       {data.titulars.length > 1 && <label className="grid gap-1 text-sm font-semibold">Classe titulaire<select className="input" value={titular?.classId} onChange={(event) => { setTitularClassId(event.target.value); setShowConsolidated(false); }}>{data.titulars.map((item) => <option key={item.id} value={item.classId}>{data.classes.find((candidate) => candidate.id === item.classId)?.name ?? item.classId}</option>)}</select></label>}
       <article className="rounded border bg-white p-3">
         <b>{className}</b>
-        {consolidatedReport && <p className="mt-2 text-sm">{consolidatedReport.students.length} élève(s) · {consolidatedReport.courses.length} cours</p>}
+        {consolidatedReport && <p className="mt-2 text-sm">{countLabel(consolidatedReport.students.length, "élève")} · {consolidatedReport.courses.length} cours</p>}
         <button type="button" className="secondary-button mt-3 w-full justify-center" onClick={() => setShowConsolidated(true)}>Voir la fiche consolidée</button>
       </article>
     </section>;
   };
 
-  return <>{!showConsolidated && <AdminDrawer title="Fiche de cotation" closeLabel="Fermer la fiche de cotation" onClose={() => requestTransition({ type: "close" })}>
+  return <>{!showConsolidated && <AdminDrawer title="Fiche de cotation" closeLabel="Fermer la fiche de cotation" onClose={() => requestTransition({ type: "close" })} asksBeforeClose={hasUnsavedChanges} onDiscard={() => applyTransition({ type: "close" })}>
     {pendingTransition && <section className="grid gap-3 rounded border border-amber-300 bg-amber-50 p-3" role="alertdialog" aria-label="Modifications non enregistrées">
       <p>Des cotes modifiées ne sont pas enregistrées. Voulez-vous abandonner ces modifications ?</p>
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></div>
     </section>}
-    {loading && <p role="status" className="rounded bg-slate-50 p-4">Chargement…</p>}
+    {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
     <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} />
     <ErrorNotice error={rosterError} onRetry={retryRoster} />
     {success && <p role="status" className="rounded bg-green-50 p-3 text-green-800">{success}</p>}
     {data && !loadFailed && <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-2"><button type="button" className={titularView ? "secondary-button w-full justify-center" : "primary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "false" })}>Mes cotations</button><button type="button" className={titularView ? "primary-button w-full justify-center" : "secondary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "true" })}>Ma classe titulaire</button></div>
       {titularView ? renderTitularView() : assignments.length === 0 ? <p className="rounded bg-slate-50 p-4">Aucun cours ne vous a encore été affecté par la Direction des études.</p> : <>
-        <label className="grid gap-1 text-sm font-semibold">Cours<select className="input" value={assignment?.id} disabled={saving} onChange={(event) => requestTransition({ type: "assignment", value: event.target.value })}>{assignments.map((item) => <option key={item.id} value={item.id}>{data.subjects.find((candidate) => candidate.id === item.subjectId)?.name} — {data.classes.find((candidate) => candidate.id === item.classId)?.name}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">Période<select className="input" value={slot} disabled={saving} onChange={(event) => requestTransition({ type: "slot", value: event.target.value })}>{editableGradingSlots.map((value) => <option key={value} value={value}>{gradingSlotLabels[value]}</option>)}</select></label>
+        {/* Ordinateur : Cours et Période sur une seule ligne (data-drawer-line, styles.css). */}
+        <div className="grid gap-4" data-drawer-line>
+        <label className="grid gap-1 text-sm font-semibold" data-line="list">Cours<select className="input" value={assignment?.id} disabled={saving} onChange={(event) => requestTransition({ type: "assignment", value: event.target.value })}>{assignments.map((item) => <option key={item.id} value={item.id}>{data.subjects.find((candidate) => candidate.id === item.subjectId)?.name} — {data.classes.find((candidate) => candidate.id === item.classId)?.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold" data-line="list">Période<select className="input" value={slot} disabled={saving} onChange={(event) => requestTransition({ type: "slot", value: event.target.value })}>{editableGradingSlots.map((value) => <option key={value} value={value}>{gradingSlotLabels[value]}</option>)}</select></label>
+        </div>
         <div className="rounded border bg-white p-3"><p className="font-bold">{subject?.name} — {schoolClass?.name} · {gradingSlotLabels[slot]}</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><input className="input" type="number" min="0.01" step="0.01" aria-label="Cote maximale" value={maxScore} readOnly={Boolean(config) && !editingMaxScore} onChange={(event) => setMaxScore(event.target.value)} /><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setEditingMaxScore(true); setConfirmation("maximum"); setConfirmationText(""); setSuccess(""); }}>{maxScoreActionLabel(Boolean(config))}</button></div>{confirmationPanel("maximum")}</div>
         <p className="text-sm font-semibold">{progress.graded} / {progress.total} élèves cotés · {progress.status}</p>
         {!config ? <p className="rounded bg-amber-50 p-3 text-sm">Définissez la cote maximale de ce cours avant de commencer la cotation.</p> : students.length === 0 ? <p className="rounded bg-slate-50 p-3">Aucun élève actif n’est inscrit dans cette classe.</p> : <div className="grid gap-2">{students.map((student) => {
@@ -278,7 +284,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     </div>}
   </AdminDrawer>}
     {showConsolidated && <AdminDrawer width="wide" title="Fiche consolidée" closeLabel="Revenir à Ma classe titulaire" onClose={() => setShowConsolidated(false)}>
-      {consolidatedLoading ? <p role="status">Chargement de la fiche consolidée…</p>
+      {consolidatedLoading ? <LoadingSkeleton label="Chargement de la fiche consolidée…" shape="rows" />
         : consolidatedError ? <ErrorNotice error={consolidatedError} />
           : consolidatedReport ? <ConsolidatedGradesView report={consolidatedReport} school={school} year={year} className={data?.classes.find((item) => item.id === titular?.classId)?.name ?? "Classe titulaire"} /> : <p>Aucune fiche disponible.</p>}
     </AdminDrawer>}

@@ -1,7 +1,7 @@
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useMemo, useState } from "react";
 import { Ban, FileText, Fingerprint, Radio, RefreshCw } from "lucide-react";
-import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle } from "../../components/ui";
+import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssignedCard, hasEnrolledFingerprint, maskCardUid, resolveStudentBiometric } from "../../utils/biometrics";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { Student } from "../../types";
@@ -27,7 +27,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
         title={isFingerprintMode ? "Empreintes" : "Cartes"}
         subtitle={isFingerprintMode ? "Élèves disposant d’une empreinte enregistrée." : "Élèves disposant d’une carte RFID associée."}
       />
-      {loading && <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Chargement des données biométriques…</p>}
+      {loading && <LoadingSkeleton label="Chargement des données biométriques…" shape="rows" />}
       {error && <p className="rounded border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">Données temporairement indisponibles : {error}</p>}
       {!loading && !error && visibleStudents.length === 0 && (
         <FormPanel title={isFingerprintMode ? "Aucune empreinte enregistrée" : "Aucune carte associée"}>
@@ -72,11 +72,11 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
               <p className="font-semibold text-ink">{selectedStudent.matricule}</p>
               <p className="text-sm text-slate-500">{formatStudentClassName(selectedStudent)}</p>
             </FormPanel>
-            <div className="grid gap-2">
-              <button type="button" onClick={unavailable} className="secondary-button justify-center">{isFingerprintMode ? <Fingerprint className="h-4 w-4" /> : <Radio className="h-4 w-4" />} {isFingerprintMode ? "Ajouter une empreinte" : "Associer une carte"}</button>
-              <button type="button" onClick={unavailable} className="secondary-button justify-center"><RefreshCw className="h-4 w-4" /> {isFingerprintMode ? "Remplacer l’empreinte" : "Remplacer la carte"}</button>
-              <button type="button" onClick={unavailable} className="secondary-button justify-center"><Ban className="h-4 w-4" /> {isFingerprintMode ? "Désactiver l’empreinte" : "Désactiver la carte"}</button>
-              <button type="button" onClick={() => setHistoryOpen(true)} className="secondary-button justify-center"><FileText className="h-4 w-4" /> {isFingerprintMode ? "Historique des empreintes" : "Historique des cartes"}</button>
+            <div className="grid gap-2" data-drawer-line>
+              <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide">{isFingerprintMode ? <Fingerprint className="h-4 w-4" /> : <Radio className="h-4 w-4" />} {isFingerprintMode ? "Ajouter une empreinte" : "Associer une carte"}</button>
+              <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide"><RefreshCw className="h-4 w-4" /> {isFingerprintMode ? "Remplacer l’empreinte" : "Remplacer la carte"}</button>
+              <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide"><Ban className="h-4 w-4" /> {isFingerprintMode ? "Désactiver l’empreinte" : "Désactiver la carte"}</button>
+              <button type="button" onClick={() => setHistoryOpen(true)} className="secondary-button justify-center" data-line="button-wide"><FileText className="h-4 w-4" /> {isFingerprintMode ? "Historique des empreintes" : "Historique des cartes"}</button>
             </div>
           </div>
         </AdminDrawer>

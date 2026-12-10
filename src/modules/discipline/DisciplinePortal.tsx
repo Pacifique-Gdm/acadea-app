@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppVersion } from "../../components/ui/AppVersion";
 import type { ComponentType, ReactNode } from "react";
@@ -19,6 +20,8 @@ import { markConversationUnreadCountRead, persistMessageWithConversation } from 
 import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
+import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
+import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { attendanceRecordId, attendanceStatusText, resolveAttendanceStatusForArrival } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
 import { disciplineClassName, disciplineSignalBody, disciplineStudentName, normalizeDisciplineReason } from "../../utils/discipline";
@@ -32,6 +35,8 @@ import type { SchoolClassRecord } from "../../types";
 import type { AppData, AppNotification, AppUser, AttendanceRecord, AttendanceSettings, AttendanceStatus, AuditLog, DisciplineSanction, Message, School, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { StaffChildrenContent } from "../../components/personnel/StaffChildrenContent";
+import { formatDateAtHour } from "../../utils/roleLabels";
+import { frenchLongDate } from "../../utils/frenchDate";
 
 type DisciplineTab = "status" | "attendance" | "messages" | "children" | "menu";
 
@@ -427,12 +432,12 @@ export function DisciplinePortal({
     }
 
     const summaryParts = [];
-    if (createdSanctions.length > 0) summaryParts.push(`${createdSanctions.length} sanction(s) enregistrée(s)`);
-    if (notifiedParents > 0) summaryParts.push(`${notifiedParents} parent(s) notifié(s)`);
-    if (existingSignals > 0) summaryParts.push(`${existingSignals} signalement(s) déjà existant(s)`);
-    if (missingParents > 0) summaryParts.push(`${missingParents} parent(s) introuvable(s)`);
-    if (failedSignals > 0) summaryParts.push(`${failedSignals} signalement(s) en échec`);
-    if (failedStudentIds.length > 0) summaryParts.push(`${failedStudentIds.length} échec(s) de création`);
+    if (createdSanctions.length > 0) summaryParts.push(countLabel(createdSanctions.length, "sanction enregistrée", "sanctions enregistrées"));
+    if (notifiedParents > 0) summaryParts.push(countLabel(notifiedParents, "parent notifié", "parents notifiés"));
+    if (existingSignals > 0) summaryParts.push(countLabel(existingSignals, "signalement déjà existant", "signalements déjà existants"));
+    if (missingParents > 0) summaryParts.push(countLabel(missingParents, "parent introuvable", "parents introuvables"));
+    if (failedSignals > 0) summaryParts.push(`${countLabel(failedSignals, "signalement")} en échec`);
+    if (failedStudentIds.length > 0) summaryParts.push(`${countLabel(failedStudentIds.length, "échec")} de création`);
     setFeedback(summaryParts.length > 0 ? `${summaryParts.join(", ")}.` : "Sanction non enregistrée. Veuillez réessayer.");
 
     if (failedStudentIds.length === 0) {
@@ -644,7 +649,7 @@ export function DisciplinePortal({
       title: "Rapport disciplinaire",
       school,
       year,
-      subtitle: `Export du ${new Date().toLocaleString("fr-FR")}`,
+      subtitle: `Export du ${formatDateAtHour(new Date())}`,
       sections: [
         pdfSection(
           "Synthèse",
@@ -666,10 +671,10 @@ export function DisciplinePortal({
               { header: "Motif", render: (sanction) => sanction.reason },
               { header: "Type", render: (sanction) => sanction.sanctionType },
               { header: "Description", render: (sanction) => sanction.description || "—" },
-              { header: "Début", render: (sanction) => sanction.startDate },
-              { header: "Fin prévue", render: (sanction) => sanction.expectedEndDate },
-              { header: "Fin réelle", render: (sanction) => sanction.actualEndDate ?? "—" },
-              { header: "Durée", render: (sanction) => `${sanction.duration} jour(s)`, align: "center" },
+              { header: "Début", render: (sanction) => frenchLongDate(sanction.startDate) },
+              { header: "Fin prévue", render: (sanction) => frenchLongDate(sanction.expectedEndDate) },
+              { header: "Fin réelle", render: (sanction) => frenchLongDate(sanction.actualEndDate) || "—" },
+              { header: "Durée", render: (sanction) => countLabel(sanction.duration, "jour"), align: "center" },
               { header: "Statut", render: (sanction) => (sanction.status === "completed" ? "Purgée" : "Sanction en cours") },
               { header: "Récidive", render: (sanction) => sanction.recurrenceNumber, align: "center" },
               { header: "Auteur", render: (sanction) => sanction.createdByName },
@@ -682,7 +687,7 @@ export function DisciplinePortal({
       ],
     });
     if (canUseFirestoreData()) {
-      const auditLog = createDisciplineAudit("Export PDF discipline", `${sortedSanctions.length} sanction(s) exportée(s)`);
+      const auditLog = createDisciplineAudit("Export PDF discipline", countLabel(sortedSanctions.length, "sanction exportée", "sanctions exportées"));
       try {
         await saveDisciplineAuditLog(auditLog);
         updateData({ auditLogs: [auditLog, ...data.auditLogs] }, { persist: false });
@@ -760,7 +765,7 @@ export function DisciplinePortal({
           updateData({ messages: mergeMessagesById(data.messages, messages) }, { persist: false });
         },
       })}
-      <main className="mx-auto grid w-full max-w-7xl min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+      <main className="grid w-full min-w-0 flex-1 gap-4 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
         {feedback && <p className={`rounded border p-3 text-sm font-semibold ${feedbackTone}`}>{feedback}</p>}
         {activeDisciplineTab === "status" && (
           <DisciplineStatus students={yearData.students} sanctions={yearData.disciplineSanctions} onNewSanction={() => setNewSanctionOpen(true)} onOpenStudent={setSelectedDisciplineStudentId} onExportPdf={exportDisciplinePdf} />
@@ -808,6 +813,7 @@ export function DisciplinePortal({
             <button type="button" onClick={() => setArchiveOpen(true)} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
               <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">Consulter les archives disciplinaires en lecture seule.</p></div></div>
             </button>
+            <OwnPasswordEntry email={user.email} /><AppearanceSettings />
             <div className="mt-2 border-t border-slate-200 pt-4">
               <button onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100" type="button">
                 <LogOut className="h-4 w-4" /> Déconnexion
@@ -860,10 +866,10 @@ export function DisciplinePortal({
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Motif</span><p className="mt-1 break-words text-ink">{sanction.reason}</p></div>
                   <div className="rounded bg-slate-50 p-3 sm:col-span-2"><span className="font-semibold text-slate-600">Description</span><p className="mt-1 whitespace-pre-wrap break-words text-ink">{sanction.description || "Non renseigné"}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Type</span><p className="mt-1 break-words text-ink">{sanction.sanctionType}</p></div>
-                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Durée</span><p className="mt-1 break-words text-ink">{sanction.duration} jour(s)</p></div>
-                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date de début</span><p className="mt-1 break-words text-ink">{sanction.startDate}</p></div>
-                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date prévue de fin</span><p className="mt-1 break-words text-ink">{sanction.expectedEndDate}</p></div>
-                  {sanction.actualEndDate && <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date réelle de fin</span><p className="mt-1 break-words text-ink">{sanction.actualEndDate}</p></div>}
+                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Durée</span><p className="mt-1 break-words text-ink">{countLabel(sanction.duration, "jour")}</p></div>
+                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date de début</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.startDate)}</p></div>
+                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date prévue de fin</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.expectedEndDate)}</p></div>
+                  {sanction.actualEndDate && <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date réelle de fin</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.actualEndDate)}</p></div>}
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Statut</span><p className="mt-1 break-words text-ink">{sanction.status === "completed" ? "Purgée" : "Sanction en cours"}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Récidive</span><p className="mt-1 break-words text-ink">{sanction.recurrenceNumber}</p></div>
                   <div className="rounded bg-slate-50 p-3 sm:col-span-2"><span className="font-semibold text-slate-600">Observation</span><p className="mt-1 whitespace-pre-wrap break-words text-ink">{sanction.observation || "Non renseigné"}</p></div>

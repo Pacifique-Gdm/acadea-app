@@ -42,6 +42,13 @@ textarea {
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
 }
+/* Drawer avec la barre verticale dessinée par l'application (DrawerVerticalScrollBar) : une seule barre, la sienne. */
+.scrollbar-thin:has(> [data-vertical-scrollbar]) {
+  scrollbar-width: none;
+}
+.scrollbar-thin:has(> [data-vertical-scrollbar])::-webkit-scrollbar {
+  display: none;
+}
 
 @media print {
   body {
@@ -196,6 +203,43 @@ textarea {
 [data-allocation-table] tbody tr[data-sub-rubric-row] > td:first-child { padding-left: 1.5rem; }
 [data-allocation-table] tbody tr[data-child-rubric-row] > td:first-child { padding-left: 2.5rem; }
 
+/* Esthétique, point 2 : silhouettes grises de chargement avec un reflet qui
+   passe (léger : un seul calque déplacé). Fixe si l'appareil demande de
+   réduire les animations ; reflet discret sur fond sombre. */
+.acadea-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.acadea-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.65) 50%, transparent 100%);
+  animation: acadea-shimmer 1.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+html.dark .acadea-shimmer::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%);
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not(.light) .acadea-shimmer::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%);
+  }
+}
+
+@keyframes acadea-shimmer {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acadea-shimmer::after { animation: none; display: none; }
+}
+
 /* Onglets à gauche (demande de Pacifique, 4/12/2026) : à partir de 1024 px de large (ordinateur, tablette couchée),
    la barre du bas devient une colonne fixe à gauche : « Acadéa » en haut, les onglets (icône + nom en entier) puis
    « Installer Acadéa » tout en bas. L'en-tête et le contenu sont décalés à droite de la colonne, sur toute la hauteur.
@@ -254,29 +298,31 @@ textarea {
     /* Comme sur la page de connexion : éclairci de 2 %, le fond presque blanc du logo devient blanc pur (aucun carré). */
     filter: brightness(1.02);
   }
+  /* Dessin du logo (AcadeaLogo) : centré en hauteur, entier dans la colonne. */
+  .mobile-bottom-navigation__drawing { position: relative; top: 50%; width: 100%; max-width: 10rem; transform: translateY(-50%); }
   .mobile-bottom-navigation__grid {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    gap: 0.375rem;
+    gap: 0.5rem;
     max-width: none;
     margin: 0;
   }
-  /* Onglets plus grands (5/12) : texte 15 px, icônes 21 px, lignes de 44 px. */
+  /* Onglets grands (5/12, 2e demande de Pacifique) : texte 16 px, icônes 24 px, onglets de 52 px, 8 px entre deux. */
   .mobile-bottom-navigation__item {
     flex-direction: row;
     flex-shrink: 0;
     justify-content: flex-start;
     gap: 0.75rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.875rem;
+    min-height: 3.25rem;
+    padding: 0.625rem 0.875rem;
     border-radius: 0.75rem;
-    font-size: 0.9375rem;
-    line-height: 1.375rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
     text-align: left;
   }
   .mobile-bottom-navigation__item > svg,
-  .mobile-bottom-navigation__item > span[aria-hidden="true"]:first-child { width: 1.3125rem; height: 1.3125rem; font-size: 1.3125rem; line-height: 1; }
+  .mobile-bottom-navigation__item > span[aria-hidden="true"]:first-child { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; line-height: 1; }
   /* Onglet actif : fond bleu Acadéa plein, texte et icône blancs. */
   .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"],
   .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:hover { background-color: #1d4ed8; color: #ffffff; }
@@ -324,9 +370,807 @@ textarea {
   body:has(.mobile-bottom-navigation) [role="region"][aria-label="Activer les notifications"] { max-width: 100rem; margin-left: 2rem; margin-right: 2rem; }
   body:has(.mobile-bottom-navigation) main > [role="region"][aria-label="Activer les notifications"] { margin-left: 1rem; margin-right: 1rem; }
 }
-/* Onglets à gauche : de 1024 à 1439 px, la colonne laisse moins de place au contenu. Les filtres du tableau de bord
-   (sections, dates, Réinitialiser, Exporter PDF) passent sous le titre, sur deux colonnes : plus rien ne dépasse à droite. */
-@media screen and (min-width: 1024px) and (max-width: 1439px) {
-  body:has(.mobile-bottom-navigation) div:has(> [data-testid="dashboard-date-controls"]) { flex-direction: column; align-items: stretch; }
-  body:has(.mobile-bottom-navigation) [data-testid="dashboard-date-controls"] { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Tiroirs sur ordinateur (demande de Pacifique, 7/12/2026) : les boutons et les filtres du haut tiennent sur UNE ligne.
+   data-drawer-line = la ligne ; data-drawer-line-group = un bloc du téléphone qui s'efface pour que ses éléments rejoignent
+   la ligne ; data-line = la largeur de l'élément. Si la place manque vraiment (tablette couchée, page agrandie), l'élément
+   passe dessous au lieu de dépasser. En dessous de 1024 px, et hors des tiroirs : rien ne change. */
+@media screen and (min-width: 1024px) {
+  [data-drawer-panel] [data-drawer-line] { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; }
+  [data-drawer-panel] [data-drawer-line] [data-drawer-line-group] { display: contents; }
+  [data-drawer-panel] [data-drawer-line] [data-line] { width: auto; min-width: 0; margin-top: 0; margin-bottom: 0; }
+  [data-drawer-panel] [data-drawer-line] [data-line="search"] { flex: 2 1 15rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list"] { flex: 1 1 10rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-wide"] { flex: 1 1 15rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-mid"] { flex: 1 1 12.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-user"] { flex: 1 1 13.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-short"] { flex: 0 0 8.25rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="list-school"] { flex: 4 1 19rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="date"] { flex: 0 0 9rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="button"],
+  [data-drawer-panel] [data-drawer-line] [data-allocation-commands] > button { flex: 0 0 auto; width: auto; white-space: nowrap; }
+  [data-drawer-panel] [data-drawer-line] [data-line="button-wide"] { flex: 1 1 auto; white-space: nowrap; }
+  /* Message ou explication : sous la ligne, sur toute la largeur. */
+  [data-drawer-panel] [data-drawer-line] [data-line="full"] { order: 1; flex: 1 0 100%; }
+  /* Fiche d'une école (Super administrateur) : les onglets, un trait, puis les boutons. */
+  [data-drawer-panel] [data-drawer-line] [data-line="tabs"],
+  [data-drawer-panel] [data-drawer-line] [data-line="actions"] { display: flex; flex: 1 1 auto; gap: 0.5rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="actions"] { border-top-width: 0; border-left-width: 1px; padding-top: 0; padding-left: 0.5rem; }
+  [data-drawer-panel] [data-drawer-line] [data-line="tabs"] > button,
+  [data-drawer-panel] [data-drawer-line] [data-line="actions"] > button { flex: 1 1 auto; white-space: nowrap; }
+  /* Barre verticale dessinée par l'application : 8 px entre elle et le dernier élément de la ligne. */
+  [data-drawer-panel] [data-vertical-scrollbar] ~ [data-drawer-line] { padding-right: 0.5rem; }
+  /* Lignes de 5 éléments (« tight »), jusqu'à 1365 px : boutons, listes et texte d'aide un peu plus serrés, pour que rien ne soit coupé. */
+  @media (max-width: 1365px) {
+    [data-drawer-panel] [data-drawer-line="tight"] select,
+    [data-drawer-panel] [data-drawer-line="tight"] [data-line="button"] { padding-left: 0.5rem; padding-right: 0.5rem; }
+    [data-drawer-panel] [data-drawer-line="tight"] [data-line="search"] input::placeholder { font-size: 0.8125rem; }
+  }
+}
+/* Formulaires dans les tiroirs sur ordinateur (précision de Pacifique, 9/12/2026) : les champs courts côte à côte,
+   2 par ligne ; tout le reste (champ long dans un bloc, messages, boutons, sections) sur toute la largeur. L'ordre de
+   saisie ne change pas. Opt-in : data-form-grid sur le formulaire (balise form, ou bloc div / fieldset qui en tient lieu). En dessous de 1024 px : rien ne change. */
+@media screen and (min-width: 1024px) {
+  [data-drawer-panel] [data-form-grid] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }
+  [data-drawer-panel] [data-form-grid] > :not(label),
+  [data-drawer-panel] [data-form-grid] > label:has(textarea) { grid-column: 1 / -1; }
+  /* 9/12/2026 : un champ court resté seul sur sa ligne prend toute la largeur (repéré par formGridLoneFields.ts). */
+  [data-drawer-panel] [data-form-grid] > [data-form-alone] { grid-column: 1 / -1; }
+  /* 9/12/2026 : Valves, « Ajouter une publication » : un champ par ligne, sur toute la largeur, « Publier » compris. */
+  [data-drawer-panel] [data-form-grid="single"] { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Cas sociaux et prises en charge sur ordinateur (demande de Pacifique, 9/12/2026) : onglets, Recherche, filtres et PDF
+   sur une seule ligne ; le tiroir prend la largeur des grands tiroirs pour que rien ne soit coupé. En dessous de 1024 px : rien ne change. */
+@media screen and (min-width: 1024px) {
+  [data-drawer-panel]:has([data-social-line]) { max-width: min(56rem, calc(100vw - 1.5rem)); }
+  [data-social-line] { grid-template-columns: auto minmax(0, 1fr); }
+  [data-social-line] > * { grid-column: 1 / -1; }
+  [data-social-line] > [data-social-tabs] { grid-column: 1; grid-row: 1; }
+  [data-social-line] > [data-social-filters] { grid-column: 2; grid-row: 1; }
+}
+
+/* Barres d'outils des pages Élèves et Contrôle sur ordinateur (demande de Pacifique, 9/12/2026) : une seule ligne,
+   largeurs ajustées. Les boutons prennent la largeur de leur texte, la recherche est plus large, les listes et le filtre
+   se partagent le reste. Si la place manque vraiment (petit écran, page agrandie), l'élément passe dessous au lieu
+   d'être coupé. En dessous de 1024 px : rien ne change. */
+@media screen and (min-width: 1024px) {
+  div[data-page-line] { flex-wrap: wrap; }
+  div[data-page-line] > * { flex: 1 1 6.5rem; }
+  div[data-page-line] > button { flex: 0 0 auto; white-space: nowrap; }
+  div[data-page-line] > label { flex: 1.5 1 10.5rem; }
+  div[data-page-line] > div { flex: 1.2 1 8rem; }
+  div[data-page-line] > input { flex: 0.8 1 5rem; }
+}
+
+/* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
+   cellules qui contiennent seulement un montant (marquées par src/utils/moneyLayout.ts) sont
+   alignées à droite et jamais coupées ; les lignes de total ont leurs montants en gras avec un
+   trait au-dessus. Aucune valeur ni aucun texte ne change. */
+body { font-variant-numeric: tabular-nums; }
+td[data-money],
+th[data-money-col] { text-align: right; white-space: nowrap; }
+td[data-money] { font-variant-numeric: tabular-nums; }
+tr[data-money-total] > td[data-money] { font-weight: 700; border-top: 2px solid #94a3b8; }
+[data-money-inline] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Demande de la mère (5/12) : le trait du total court sur TOUTE la ligne, intitulé « Totaux généraux » compris. */
+tr[data-money-total] > td { border-top: 2px solid #94a3b8; font-weight: 700; }
+
+/* Esthétique 5 : mode sombre (5/12/2026). html.dark = « Sombre », ou « Automatique » quand l'appareil est en sombre.
+   Les couleurs claires des écrans sont remplacées par des couleurs sombres lisibles. Les PDF (.acadea-pdf) restent
+   toujours clairs : rien ne s'applique à l'intérieur. Aucun montant ni calcul n'est touché. */
+
+html.dark { color-scheme: dark; }
+html.dark body, html.dark #root { color: #e2e8f0; background-color: #0f172a; }
+.acadea-pdf { color: #14213d; background-color: #ffffff; color-scheme: light; }
+
+html.dark .bg-white:not(.acadea-pdf *),
+html.dark .bg-white\/95:not(.acadea-pdf *),
+html.dark .bg-white\/90:not(.acadea-pdf *) { background-color: #1e293b; }
+
+html.dark .bg-slate-50:not(.acadea-pdf *),
+html.dark .bg-slate-50\/70:not(.acadea-pdf *),
+html.dark .bg-slate-50\/60:not(.acadea-pdf *),
+html.dark .bg-\[\#f5f7fb\]:not(.acadea-pdf *),
+/* 6/12/2026 : même fond écrit en majuscules (page de la Coordination) : sans cette ligne, le fond restait clair en sombre. */
+html.dark .bg-\[\#F5F7FB\]:not(.acadea-pdf *),
+html.dark .bg-\[\#f6f8fb\]:not(.acadea-pdf *) { background-color: #172133; }
+
+html.dark .bg-slate-100:not(.acadea-pdf *) { background-color: #273449; }
+
+html.dark .bg-slate-200:not(.acadea-pdf *) { background-color: #334155; }
+
+html.dark .hover\:bg-slate-50\:hover:not(.acadea-pdf *),
+html.dark .hover\:bg-white\:hover:not(.acadea-pdf *) { background-color: #273449; }
+
+html.dark .hover\:bg-slate-100\:hover:not(.acadea-pdf *),
+html.dark .hover\:bg-slate-200\:hover:not(.acadea-pdf *) { background-color: #334155; }
+
+html.dark .text-ink:not(.acadea-pdf *),
+html.dark .text-slate-900:not(.acadea-pdf *),
+html.dark .text-slate-950:not(.acadea-pdf *),
+html.dark .text-slate-800:not(.acadea-pdf *),
+html.dark .hover\:text-ink\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-slate-950\:hover:not(.acadea-pdf *) { color: #e2e8f0; }
+
+html.dark .text-slate-700:not(.acadea-pdf *),
+html.dark .text-slate-600:not(.acadea-pdf *) { color: #cbd5e1; }
+
+html.dark .text-slate-500:not(.acadea-pdf *),
+html.dark .text-slate-400:not(.acadea-pdf *) { color: #94a3b8; }
+
+html.dark .border-slate-100:not(.acadea-pdf *) { border-color: #273449; }
+
+html.dark .border-slate-200:not(.acadea-pdf *),
+html.dark .border-slate-300:not(.acadea-pdf *),
+html.dark .hover\:border-slate-200\:hover:not(.acadea-pdf *) { border-color: #334155; }
+
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]):not(.acadea-pdf *),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]):not(.acadea-pdf *) { border-color: #334155; }
+
+html.dark .bg-blue-50:not(.acadea-pdf *),
+html.dark .hover\:bg-blue-50\:hover:not(.acadea-pdf *) { background-color: rgba(59, 130, 246, 0.14); }
+
+html.dark .bg-blue-100:not(.acadea-pdf *),
+html.dark .hover\:bg-blue-100\:hover:not(.acadea-pdf *) { background-color: rgba(59, 130, 246, 0.24); }
+
+html.dark .border-blue-100:not(.acadea-pdf *),
+html.dark .border-blue-200:not(.acadea-pdf *),
+html.dark .border-blue-300:not(.acadea-pdf *),
+html.dark .hover\:border-blue-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-blue-300\:hover:not(.acadea-pdf *) { border-color: rgba(59, 130, 246, 0.45); }
+
+html.dark .text-blue-600:not(.acadea-pdf *),
+html.dark .text-blue-700:not(.acadea-pdf *),
+html.dark .text-blue-800:not(.acadea-pdf *),
+html.dark .text-blue-900:not(.acadea-pdf *),
+html.dark .hover\:text-blue-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-blue-600\:hover:not(.acadea-pdf *) { color: #93c5fd; }
+
+html.dark .bg-sky-50:not(.acadea-pdf *),
+html.dark .hover\:bg-sky-50\:hover:not(.acadea-pdf *) { background-color: rgba(14, 165, 233, 0.14); }
+
+html.dark .bg-sky-100:not(.acadea-pdf *),
+html.dark .hover\:bg-sky-100\:hover:not(.acadea-pdf *) { background-color: rgba(14, 165, 233, 0.24); }
+
+html.dark .border-sky-100:not(.acadea-pdf *),
+html.dark .border-sky-200:not(.acadea-pdf *),
+html.dark .border-sky-300:not(.acadea-pdf *),
+html.dark .hover\:border-sky-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-sky-300\:hover:not(.acadea-pdf *) { border-color: rgba(14, 165, 233, 0.45); }
+
+html.dark .text-sky-600:not(.acadea-pdf *),
+html.dark .text-sky-700:not(.acadea-pdf *),
+html.dark .text-sky-800:not(.acadea-pdf *),
+html.dark .text-sky-900:not(.acadea-pdf *),
+html.dark .hover\:text-sky-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-sky-600\:hover:not(.acadea-pdf *) { color: #7dd3fc; }
+
+html.dark .bg-indigo-50:not(.acadea-pdf *),
+html.dark .hover\:bg-indigo-50\:hover:not(.acadea-pdf *) { background-color: rgba(99, 102, 241, 0.14); }
+
+html.dark .bg-indigo-100:not(.acadea-pdf *),
+html.dark .hover\:bg-indigo-100\:hover:not(.acadea-pdf *) { background-color: rgba(99, 102, 241, 0.24); }
+
+html.dark .border-indigo-100:not(.acadea-pdf *),
+html.dark .border-indigo-200:not(.acadea-pdf *),
+html.dark .border-indigo-300:not(.acadea-pdf *),
+html.dark .hover\:border-indigo-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-indigo-300\:hover:not(.acadea-pdf *) { border-color: rgba(99, 102, 241, 0.45); }
+
+html.dark .text-indigo-600:not(.acadea-pdf *),
+html.dark .text-indigo-700:not(.acadea-pdf *),
+html.dark .text-indigo-800:not(.acadea-pdf *),
+html.dark .text-indigo-900:not(.acadea-pdf *),
+html.dark .hover\:text-indigo-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-indigo-600\:hover:not(.acadea-pdf *) { color: #a5b4fc; }
+
+html.dark .bg-violet-50:not(.acadea-pdf *),
+html.dark .hover\:bg-violet-50\:hover:not(.acadea-pdf *) { background-color: rgba(139, 92, 246, 0.14); }
+
+html.dark .bg-violet-100:not(.acadea-pdf *),
+html.dark .hover\:bg-violet-100\:hover:not(.acadea-pdf *) { background-color: rgba(139, 92, 246, 0.24); }
+
+html.dark .border-violet-100:not(.acadea-pdf *),
+html.dark .border-violet-200:not(.acadea-pdf *),
+html.dark .border-violet-300:not(.acadea-pdf *),
+html.dark .hover\:border-violet-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-violet-300\:hover:not(.acadea-pdf *) { border-color: rgba(139, 92, 246, 0.45); }
+
+html.dark .text-violet-600:not(.acadea-pdf *),
+html.dark .text-violet-700:not(.acadea-pdf *),
+html.dark .text-violet-800:not(.acadea-pdf *),
+html.dark .text-violet-900:not(.acadea-pdf *),
+html.dark .hover\:text-violet-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-violet-600\:hover:not(.acadea-pdf *) { color: #c4b5fd; }
+
+html.dark .bg-purple-50:not(.acadea-pdf *),
+html.dark .hover\:bg-purple-50\:hover:not(.acadea-pdf *) { background-color: rgba(168, 85, 247, 0.14); }
+
+html.dark .bg-purple-100:not(.acadea-pdf *),
+html.dark .hover\:bg-purple-100\:hover:not(.acadea-pdf *) { background-color: rgba(168, 85, 247, 0.24); }
+
+html.dark .border-purple-100:not(.acadea-pdf *),
+html.dark .border-purple-200:not(.acadea-pdf *),
+html.dark .border-purple-300:not(.acadea-pdf *),
+html.dark .hover\:border-purple-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-purple-300\:hover:not(.acadea-pdf *) { border-color: rgba(168, 85, 247, 0.45); }
+
+html.dark .text-purple-600:not(.acadea-pdf *),
+html.dark .text-purple-700:not(.acadea-pdf *),
+html.dark .text-purple-800:not(.acadea-pdf *),
+html.dark .text-purple-900:not(.acadea-pdf *),
+html.dark .hover\:text-purple-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-purple-600\:hover:not(.acadea-pdf *) { color: #d8b4fe; }
+
+html.dark .bg-red-50:not(.acadea-pdf *),
+html.dark .hover\:bg-red-50\:hover:not(.acadea-pdf *) { background-color: rgba(239, 68, 68, 0.14); }
+
+html.dark .bg-red-100:not(.acadea-pdf *),
+html.dark .hover\:bg-red-100\:hover:not(.acadea-pdf *) { background-color: rgba(239, 68, 68, 0.24); }
+
+html.dark .border-red-100:not(.acadea-pdf *),
+html.dark .border-red-200:not(.acadea-pdf *),
+html.dark .border-red-300:not(.acadea-pdf *),
+html.dark .hover\:border-red-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-red-300\:hover:not(.acadea-pdf *) { border-color: rgba(239, 68, 68, 0.45); }
+
+html.dark .text-red-600:not(.acadea-pdf *),
+html.dark .text-red-700:not(.acadea-pdf *),
+html.dark .text-red-800:not(.acadea-pdf *),
+html.dark .text-red-900:not(.acadea-pdf *),
+html.dark .hover\:text-red-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-red-600\:hover:not(.acadea-pdf *) { color: #fca5a5; }
+
+html.dark .bg-rose-50:not(.acadea-pdf *),
+html.dark .hover\:bg-rose-50\:hover:not(.acadea-pdf *) { background-color: rgba(244, 63, 94, 0.14); }
+
+html.dark .bg-rose-100:not(.acadea-pdf *),
+html.dark .hover\:bg-rose-100\:hover:not(.acadea-pdf *) { background-color: rgba(244, 63, 94, 0.24); }
+
+html.dark .border-rose-100:not(.acadea-pdf *),
+html.dark .border-rose-200:not(.acadea-pdf *),
+html.dark .border-rose-300:not(.acadea-pdf *),
+html.dark .hover\:border-rose-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-rose-300\:hover:not(.acadea-pdf *) { border-color: rgba(244, 63, 94, 0.45); }
+
+html.dark .text-rose-600:not(.acadea-pdf *),
+html.dark .text-rose-700:not(.acadea-pdf *),
+html.dark .text-rose-800:not(.acadea-pdf *),
+html.dark .text-rose-900:not(.acadea-pdf *),
+html.dark .hover\:text-rose-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-rose-600\:hover:not(.acadea-pdf *) { color: #fda4af; }
+
+html.dark .bg-orange-50:not(.acadea-pdf *),
+html.dark .hover\:bg-orange-50\:hover:not(.acadea-pdf *) { background-color: rgba(249, 115, 22, 0.14); }
+
+html.dark .bg-orange-100:not(.acadea-pdf *),
+html.dark .hover\:bg-orange-100\:hover:not(.acadea-pdf *) { background-color: rgba(249, 115, 22, 0.24); }
+
+html.dark .border-orange-100:not(.acadea-pdf *),
+html.dark .border-orange-200:not(.acadea-pdf *),
+html.dark .border-orange-300:not(.acadea-pdf *),
+html.dark .hover\:border-orange-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-orange-300\:hover:not(.acadea-pdf *) { border-color: rgba(249, 115, 22, 0.45); }
+
+html.dark .text-orange-600:not(.acadea-pdf *),
+html.dark .text-orange-700:not(.acadea-pdf *),
+html.dark .text-orange-800:not(.acadea-pdf *),
+html.dark .text-orange-900:not(.acadea-pdf *),
+html.dark .hover\:text-orange-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-orange-600\:hover:not(.acadea-pdf *) { color: #fdba74; }
+
+html.dark .bg-amber-50:not(.acadea-pdf *),
+html.dark .hover\:bg-amber-50\:hover:not(.acadea-pdf *) { background-color: rgba(245, 158, 11, 0.14); }
+
+html.dark .bg-amber-100:not(.acadea-pdf *),
+html.dark .hover\:bg-amber-100\:hover:not(.acadea-pdf *) { background-color: rgba(245, 158, 11, 0.24); }
+
+html.dark .border-amber-100:not(.acadea-pdf *),
+html.dark .border-amber-200:not(.acadea-pdf *),
+html.dark .border-amber-300:not(.acadea-pdf *),
+html.dark .hover\:border-amber-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-amber-300\:hover:not(.acadea-pdf *) { border-color: rgba(245, 158, 11, 0.45); }
+
+html.dark .text-amber-600:not(.acadea-pdf *),
+html.dark .text-amber-700:not(.acadea-pdf *),
+html.dark .text-amber-800:not(.acadea-pdf *),
+html.dark .text-amber-900:not(.acadea-pdf *),
+html.dark .hover\:text-amber-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-amber-600\:hover:not(.acadea-pdf *) { color: #fcd34d; }
+
+html.dark .bg-yellow-50:not(.acadea-pdf *),
+html.dark .hover\:bg-yellow-50\:hover:not(.acadea-pdf *) { background-color: rgba(234, 179, 8, 0.14); }
+
+html.dark .bg-yellow-100:not(.acadea-pdf *),
+html.dark .hover\:bg-yellow-100\:hover:not(.acadea-pdf *) { background-color: rgba(234, 179, 8, 0.24); }
+
+html.dark .border-yellow-100:not(.acadea-pdf *),
+html.dark .border-yellow-200:not(.acadea-pdf *),
+html.dark .border-yellow-300:not(.acadea-pdf *),
+html.dark .hover\:border-yellow-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-yellow-300\:hover:not(.acadea-pdf *) { border-color: rgba(234, 179, 8, 0.45); }
+
+html.dark .text-yellow-600:not(.acadea-pdf *),
+html.dark .text-yellow-700:not(.acadea-pdf *),
+html.dark .text-yellow-800:not(.acadea-pdf *),
+html.dark .text-yellow-900:not(.acadea-pdf *),
+html.dark .hover\:text-yellow-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-yellow-600\:hover:not(.acadea-pdf *) { color: #fde047; }
+
+html.dark .bg-lime-100:not(.acadea-pdf *) { background-color: rgba(132, 204, 22, 0.24); }
+html.dark .text-lime-800:not(.acadea-pdf *) { color: #bef264; }
+
+html.dark .bg-green-50:not(.acadea-pdf *),
+html.dark .hover\:bg-green-50\:hover:not(.acadea-pdf *) { background-color: rgba(34, 197, 94, 0.14); }
+
+html.dark .bg-green-100:not(.acadea-pdf *),
+html.dark .hover\:bg-green-100\:hover:not(.acadea-pdf *) { background-color: rgba(34, 197, 94, 0.24); }
+
+html.dark .border-green-100:not(.acadea-pdf *),
+html.dark .border-green-200:not(.acadea-pdf *),
+html.dark .border-green-300:not(.acadea-pdf *),
+html.dark .hover\:border-green-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-green-300\:hover:not(.acadea-pdf *) { border-color: rgba(34, 197, 94, 0.45); }
+
+html.dark .text-green-600:not(.acadea-pdf *),
+html.dark .text-green-700:not(.acadea-pdf *),
+html.dark .text-green-800:not(.acadea-pdf *),
+html.dark .text-green-900:not(.acadea-pdf *),
+html.dark .hover\:text-green-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-green-600\:hover:not(.acadea-pdf *) { color: #86efac; }
+
+html.dark .bg-emerald-50:not(.acadea-pdf *),
+html.dark .hover\:bg-emerald-50\:hover:not(.acadea-pdf *) { background-color: rgba(16, 185, 129, 0.14); }
+
+html.dark .bg-emerald-100:not(.acadea-pdf *),
+html.dark .hover\:bg-emerald-100\:hover:not(.acadea-pdf *) { background-color: rgba(16, 185, 129, 0.24); }
+
+html.dark .border-emerald-100:not(.acadea-pdf *),
+html.dark .border-emerald-200:not(.acadea-pdf *),
+html.dark .border-emerald-300:not(.acadea-pdf *),
+html.dark .hover\:border-emerald-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-emerald-300\:hover:not(.acadea-pdf *) { border-color: rgba(16, 185, 129, 0.45); }
+
+html.dark .text-emerald-600:not(.acadea-pdf *),
+html.dark .text-emerald-700:not(.acadea-pdf *),
+html.dark .text-emerald-800:not(.acadea-pdf *),
+html.dark .text-emerald-900:not(.acadea-pdf *),
+html.dark .hover\:text-emerald-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-emerald-600\:hover:not(.acadea-pdf *) { color: #6ee7b7; }
+
+html.dark .bg-teal-50:not(.acadea-pdf *),
+html.dark .hover\:bg-teal-50\:hover:not(.acadea-pdf *) { background-color: rgba(20, 184, 166, 0.14); }
+
+html.dark .bg-teal-100:not(.acadea-pdf *),
+html.dark .hover\:bg-teal-100\:hover:not(.acadea-pdf *) { background-color: rgba(20, 184, 166, 0.24); }
+
+html.dark .border-teal-100:not(.acadea-pdf *),
+html.dark .border-teal-200:not(.acadea-pdf *),
+html.dark .border-teal-300:not(.acadea-pdf *),
+html.dark .hover\:border-teal-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-teal-300\:hover:not(.acadea-pdf *) { border-color: rgba(20, 184, 166, 0.45); }
+
+html.dark .text-teal-600:not(.acadea-pdf *),
+html.dark .text-teal-700:not(.acadea-pdf *),
+html.dark .text-teal-800:not(.acadea-pdf *),
+html.dark .text-teal-900:not(.acadea-pdf *),
+html.dark .hover\:text-teal-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-teal-600\:hover:not(.acadea-pdf *) { color: #5eead4; }
+
+html.dark .bg-pink-50:not(.acadea-pdf *),
+html.dark .hover\:bg-pink-50\:hover:not(.acadea-pdf *) { background-color: rgba(236, 72, 153, 0.14); }
+
+html.dark .bg-pink-100:not(.acadea-pdf *),
+html.dark .hover\:bg-pink-100\:hover:not(.acadea-pdf *) { background-color: rgba(236, 72, 153, 0.24); }
+
+html.dark .border-pink-100:not(.acadea-pdf *),
+html.dark .border-pink-200:not(.acadea-pdf *),
+html.dark .border-pink-300:not(.acadea-pdf *),
+html.dark .hover\:border-pink-200\:hover:not(.acadea-pdf *),
+html.dark .hover\:border-pink-300\:hover:not(.acadea-pdf *) { border-color: rgba(236, 72, 153, 0.45); }
+
+html.dark .text-pink-600:not(.acadea-pdf *),
+html.dark .text-pink-700:not(.acadea-pdf *),
+html.dark .text-pink-800:not(.acadea-pdf *),
+html.dark .text-pink-900:not(.acadea-pdf *),
+html.dark .hover\:text-pink-700\:hover:not(.acadea-pdf *),
+html.dark .hover\:text-pink-600\:hover:not(.acadea-pdf *) { color: #f9a8d4; }
+
+html.dark .input:not(.acadea-pdf *),
+html.dark .dashboard-date-field:not(.acadea-pdf *),
+html.dark .secondary-button:not(.acadea-pdf *) { background-color: #0f172a; border-color: #334155; color: #e2e8f0; }
+html.dark .dashboard-date-input:not(.acadea-pdf *) { color: #e2e8f0; }
+/* 7/12/2026 : texte d'exemple assez clair pour être lu, et champs sans fond choisi posés sur leur carte (le navigateur
+   leur donnait un carré gris). « :where » : le moindre style propre à un champ passe avant. */
+html.dark .input::placeholder { color: #94a3b8; }
+:where(html.dark) :where(input, textarea)::placeholder { color: #94a3b8; }
+:where(html.dark) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], .acadea-pdf *), textarea:not(.acadea-pdf *)) { background-color: transparent; }
+html.dark .secondary-button:hover:not(.acadea-pdf *) { background-color: #273449; }
+html.dark .primary-button:not(.acadea-pdf *),
+html.dark .pdf-export-button:not(.acadea-pdf *),
+html.dark .bg-ink:not(.acadea-pdf *) { background-color: #1d4ed8; color: #ffffff; }
+html.dark .primary-button:hover:not(.acadea-pdf *),
+html.dark .pdf-export-button:hover:not(.acadea-pdf *) { background-color: #2563eb; }
+html.dark .border-ink:not(.acadea-pdf *) { border-color: #60a5fa; }
+html.dark .mobile-bottom-navigation { background-color: rgba(15, 23, 42, 0.96); border-color: #334155; box-shadow: none; }
+html.dark header.sticky, html.dark header.fixed { background-color: #1e293b; border-color: #334155; }
+@media screen and (min-width: 1024px) {
+  html.dark .mobile-bottom-navigation { background-color: #1e293b; }
+  html.dark .mobile-bottom-navigation::after { background-color: #334155; }
+  html.dark .mobile-bottom-navigation__brand { border-color: #334155; }
+  /* Aucune plaque derrière le logo : en sombre, c'est son dessin en bleu éclairci (AcadeaLogo). */
+  html.dark .mobile-bottom-navigation__logo { filter: none; }
+  /* Onglet actif : bleu plein, texte et icône blancs, en sombre aussi (passe avant la teinte sombre de bg-blue-50). */
+  html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:not(.acadea-pdf *),
+  html.dark .mobile-bottom-navigation .mobile-bottom-navigation__item[aria-current="page"]:hover:not(.acadea-pdf *) { background-color: #1d4ed8; color: #ffffff; }
+}
+
+/* Esthétique 4 : couleur des icônes par famille (5/12/2026). Argent vert, Élèves bleu, Discipline orange,
+   Messages violet, Notes et cours vert-bleu, le reste gris. Reconnu par le dessin de l'icône (classe lucide-…),
+   dans les pastilles des cartes (Menu, tableau de bord) et les onglets non actifs. L'onglet actif garde ses couleurs. */
+
+.h-10.w-10:has(> svg.lucide) { background-color: #f1f5f9; color: #475569; }
+html.dark .h-10.w-10:has(> svg.lucide) { background-color: #273449; color: #cbd5e1; }
+
+/* argent */
+.h-10.w-10:has(> svg.lucide-banknote),
+.h-10.w-10:has(> svg.lucide-credit-card),
+.h-10.w-10:has(> svg.lucide-landmark),
+.h-10.w-10:has(> svg.lucide-wallet),
+.h-10.w-10:has(> svg.lucide-coins),
+.h-10.w-10:has(> svg.lucide-hand-coins),
+.h-10.w-10:has(> svg.lucide-piggy-bank),
+.h-10.w-10:has(> svg.lucide-receipt),
+.h-10.w-10:has(> svg.lucide-chart-column),
+.h-10.w-10:has(> svg.lucide-chart-pie),
+.h-10.w-10:has(> svg.lucide-trending-down),
+.h-10.w-10:has(> svg.lucide-trending-up) { background-color: #dcfce7; color: #15803d; }
+
+html.dark .h-10.w-10:has(> svg.lucide-banknote),
+html.dark .h-10.w-10:has(> svg.lucide-credit-card),
+html.dark .h-10.w-10:has(> svg.lucide-landmark),
+html.dark .h-10.w-10:has(> svg.lucide-wallet),
+html.dark .h-10.w-10:has(> svg.lucide-coins),
+html.dark .h-10.w-10:has(> svg.lucide-hand-coins),
+html.dark .h-10.w-10:has(> svg.lucide-piggy-bank),
+html.dark .h-10.w-10:has(> svg.lucide-receipt),
+html.dark .h-10.w-10:has(> svg.lucide-chart-column),
+html.dark .h-10.w-10:has(> svg.lucide-chart-pie),
+html.dark .h-10.w-10:has(> svg.lucide-trending-down),
+html.dark .h-10.w-10:has(> svg.lucide-trending-up) { background-color: rgba(34, 197, 94, 0.18); color: #4ade80; }
+
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-banknote,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-credit-card,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-landmark,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-wallet,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-coins,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-hand-coins,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-piggy-bank,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-receipt,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-chart-column,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-chart-pie,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-trending-down,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-trending-up { color: #15803d; }
+
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-banknote,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-credit-card,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-landmark,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-wallet,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-coins,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-hand-coins,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-piggy-bank,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-receipt,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-chart-column,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-chart-pie,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-trending-down,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-trending-up { color: #4ade80; }
+
+/* eleves */
+.h-10.w-10:has(> svg.lucide-graduation-cap),
+.h-10.w-10:has(> svg.lucide-baby),
+.h-10.w-10:has(> svg.lucide-users),
+.h-10.w-10:has(> svg.lucide-users-round),
+.h-10.w-10:has(> svg.lucide-user-round),
+.h-10.w-10:has(> svg.lucide-user-check),
+.h-10.w-10:has(> svg.lucide-user-round-check),
+.h-10.w-10:has(> svg.lucide-user-minus),
+.h-10.w-10:has(> svg.lucide-user-pen),
+.h-10.w-10:has(> svg.lucide-fingerprint),
+.h-10.w-10:has(> svg.lucide-heart-pulse),
+.h-10.w-10:has(> svg.lucide-id-card) { background-color: #dbeafe; color: #1d4ed8; }
+
+html.dark .h-10.w-10:has(> svg.lucide-graduation-cap),
+html.dark .h-10.w-10:has(> svg.lucide-baby),
+html.dark .h-10.w-10:has(> svg.lucide-users),
+html.dark .h-10.w-10:has(> svg.lucide-users-round),
+html.dark .h-10.w-10:has(> svg.lucide-user-round),
+html.dark .h-10.w-10:has(> svg.lucide-user-check),
+html.dark .h-10.w-10:has(> svg.lucide-user-round-check),
+html.dark .h-10.w-10:has(> svg.lucide-user-minus),
+html.dark .h-10.w-10:has(> svg.lucide-user-pen),
+html.dark .h-10.w-10:has(> svg.lucide-fingerprint),
+html.dark .h-10.w-10:has(> svg.lucide-heart-pulse),
+html.dark .h-10.w-10:has(> svg.lucide-id-card) { background-color: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-graduation-cap,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-baby,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-users,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-users-round,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-round,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-check,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-round-check,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-minus,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-pen,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-fingerprint,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-heart-pulse,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-id-card { color: #1d4ed8; }
+
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-graduation-cap,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-baby,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-users,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-users-round,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-round,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-check,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-round-check,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-minus,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-user-pen,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-fingerprint,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-heart-pulse,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-id-card { color: #60a5fa; }
+
+/* discipline */
+.h-10.w-10:has(> svg.lucide-shield-alert),
+.h-10.w-10:has(> svg.lucide-ban),
+.h-10.w-10:has(> svg.lucide-gavel),
+.h-10.w-10:has(> svg.lucide-triangle-alert) { background-color: #ffedd5; color: #c2410c; }
+
+html.dark .h-10.w-10:has(> svg.lucide-shield-alert),
+html.dark .h-10.w-10:has(> svg.lucide-ban),
+html.dark .h-10.w-10:has(> svg.lucide-gavel),
+html.dark .h-10.w-10:has(> svg.lucide-triangle-alert) { background-color: rgba(249, 115, 22, 0.2); color: #fb923c; }
+
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-shield-alert,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-ban,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-gavel,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-triangle-alert { color: #c2410c; }
+
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-shield-alert,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-ban,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-gavel,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-triangle-alert { color: #fb923c; }
+
+/* messages */
+.h-10.w-10:has(> svg.lucide-message-square),
+.h-10.w-10:has(> svg.lucide-mail),
+.h-10.w-10:has(> svg.lucide-megaphone),
+.h-10.w-10:has(> svg.lucide-bell),
+.h-10.w-10:has(> svg.lucide-bell-ring),
+.h-10.w-10:has(> svg.lucide-send),
+.h-10.w-10:has(> svg.lucide-radio) { background-color: #ede9fe; color: #6d28d9; }
+
+html.dark .h-10.w-10:has(> svg.lucide-message-square),
+html.dark .h-10.w-10:has(> svg.lucide-mail),
+html.dark .h-10.w-10:has(> svg.lucide-megaphone),
+html.dark .h-10.w-10:has(> svg.lucide-bell),
+html.dark .h-10.w-10:has(> svg.lucide-bell-ring),
+html.dark .h-10.w-10:has(> svg.lucide-send),
+html.dark .h-10.w-10:has(> svg.lucide-radio) { background-color: rgba(139, 92, 246, 0.22); color: #a78bfa; }
+
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-message-square,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-mail,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-megaphone,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-bell,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-bell-ring,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-send,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-radio { color: #6d28d9; }
+
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-message-square,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-mail,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-megaphone,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-bell,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-bell-ring,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-send,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-radio { color: #a78bfa; }
+
+/* cours */
+.h-10.w-10:has(> svg.lucide-book-open),
+.h-10.w-10:has(> svg.lucide-book-open-check),
+.h-10.w-10:has(> svg.lucide-notebook-pen),
+.h-10.w-10:has(> svg.lucide-library),
+.h-10.w-10:has(> svg.lucide-clipboard-list),
+.h-10.w-10:has(> svg.lucide-clipboard-check),
+.h-10.w-10:has(> svg.lucide-clipboard-pen-line),
+.h-10.w-10:has(> svg.lucide-calendar-days),
+.h-10.w-10:has(> svg.lucide-calendar-clock),
+.h-10.w-10:has(> svg.lucide-calendar-range),
+.h-10.w-10:has(> svg.lucide-calendar-x-2),
+.h-10.w-10:has(> svg.lucide-languages) { background-color: #ccfbf1; color: #0f766e; }
+
+html.dark .h-10.w-10:has(> svg.lucide-book-open),
+html.dark .h-10.w-10:has(> svg.lucide-book-open-check),
+html.dark .h-10.w-10:has(> svg.lucide-notebook-pen),
+html.dark .h-10.w-10:has(> svg.lucide-library),
+html.dark .h-10.w-10:has(> svg.lucide-clipboard-list),
+html.dark .h-10.w-10:has(> svg.lucide-clipboard-check),
+html.dark .h-10.w-10:has(> svg.lucide-clipboard-pen-line),
+html.dark .h-10.w-10:has(> svg.lucide-calendar-days),
+html.dark .h-10.w-10:has(> svg.lucide-calendar-clock),
+html.dark .h-10.w-10:has(> svg.lucide-calendar-range),
+html.dark .h-10.w-10:has(> svg.lucide-calendar-x-2),
+html.dark .h-10.w-10:has(> svg.lucide-languages) { background-color: rgba(20, 184, 166, 0.2); color: #2dd4bf; }
+
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-book-open,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-book-open-check,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-notebook-pen,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-library,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-clipboard-list,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-clipboard-check,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-clipboard-pen-line,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-days,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-clock,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-range,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-x-2,
+.mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-languages { color: #0f766e; }
+
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-book-open,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-book-open-check,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-notebook-pen,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-library,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-clipboard-list,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-clipboard-check,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-clipboard-pen-line,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-days,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-clock,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-range,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-calendar-x-2,
+html.dark .mobile-bottom-navigation__item:not([aria-current="page"]) > svg.lucide-languages { color: #2dd4bf; }
+
+/* Lot Accueil (5/12/2026) : interrupteur de chaque mode du drawer « Apparence », tout à droite de la ligne.
+   Allumé = bleu, bouton à droite ; éteint = gris, bouton à gauche. Lisible en clair et en sombre. */
+.appearance-switch {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background-color: #94a3b8;
+  transition: background-color 0.15s ease;
+}
+.appearance-switch > span {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.3);
+  transition: transform 0.15s ease;
+}
+.appearance-switch[data-appearance-switch="on"] { background-color: #1d4ed8; }
+.appearance-switch[data-appearance-switch="on"] > span { transform: translateX(1.25rem); }
+html.dark .appearance-switch:not(.acadea-pdf *) { background-color: #64748b; }
+html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { background-color: #3b82f6; }
+
+/* Lot Accueil (5/12/2026) : informations de l en-tête en alternance, fondu doux ; aucun fondu si l appareil demande moins d animations. */
+.header-rotation-item { transition: opacity 1s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }
+
+/* Sphères de l Accueil devenues cartes plates (8/12/2026), voir SphereGrid.tsx : mêmes bordures, coins, couleurs et
+   tailles que l'onglet Élèves. Téléphone : une carte par ligne, le nom à gauche et le chiffre à droite. */
+.sphere-block { --sphere-fond: #ffffff; --sphere-bord: #e2e8f0; --sphere-chiffre: #14213d; --sphere-muted: #64748b; min-width: 0; }
+html.dark .sphere-block { --sphere-fond: #1e293b; --sphere-bord: #334155; --sphere-chiffre: #f1f5f9; --sphere-muted: #94a3b8; }
+.sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.sphere-item { display: flex; min-width: 0; }
+.sphere-content { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid var(--sphere-bord); border-radius: 4px; background: var(--sphere-fond); text-align: left; }
+button.sphere-content { cursor: pointer; }
+button.sphere-content:hover { border-color: #2a9d8f; }
+button.sphere-content:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.sphere-label { min-width: 0; color: var(--sphere-muted); font-size: 14px; line-height: 20px; overflow-wrap: break-word; }
+.sphere-value { margin-top: auto; color: var(--sphere-chiffre); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 32px; white-space: nowrap; }
+.sphere-value small { margin-left: 6px; color: var(--sphere-muted); font-size: 14px; font-weight: 400; }
+.sphere-wait { display: block; width: 72px; height: 16px; margin: 8px 0; border-radius: 4px; background: var(--sphere-bord); animation: sphere-wait 1.8s ease-in-out infinite; }
+@keyframes sphere-wait { 50% { opacity: 0.35; } }
+.sphere-detail { display: none; }
+.sphere-notes { display: grid; gap: 4px; margin: 12px 0 0; padding: 0; list-style: none; color: var(--sphere-muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  .sphere-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sphere-content { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; }
+  .sphere-value { margin-top: 0; font-size: 18px; line-height: 24px; }
+  .sphere-wait { margin: 4px 0; }
+}
+@media (min-width: 640px) {
+  .sphere-detail { display: block; color: var(--sphere-muted); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+  .sphere-notes { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sphere-wait { animation: none; }
+}
+
+/* « Accueil plat » (demande de Pacifique, 8/12/2026) : Accueil de l'école et de la Coordination, comme l'onglet Élèves.
+   Cartes blanches, bordure fine, ni ombre ni dégradé. */
+:root {
+  --relief-bloc: #ffffff; --relief-bord: #e2e8f0; --relief-creux: #e2e8f0; --relief-entete: #f8fafc;
+  --relief-poignee: #64748b; --relief-vert: #1c776c;
+}
+html.dark {
+  --relief-bloc: #1e293b; --relief-bord: #334155; --relief-creux: #334155; --relief-entete: #172133;
+  --relief-poignee: #94a3b8; --relief-vert: #5ccfc1;
+}
+/* Un seul espace entre les cartes et les sections : 12 points sur téléphone, 16 sur ordinateur. */
+.relief-page { --relief-espace: 12px; gap: var(--relief-espace); }
+.relief-bloc { min-width: 0; padding: 12px; border: 1px solid var(--relief-bord); border-radius: 4px; background: var(--relief-bloc); }
+.relief-bloc h2, .relief-bloc h3 { font-size: 16px; line-height: 24px; }
+.relief-bloc .text-mint, html.dark .relief-bloc .text-mint { color: var(--relief-vert); }
+.relief-bande { border-radius: 4px; }
+/* Les 6 montants. Téléphone : un par ligne, le nom à gauche et le montant à droite ; ordinateur : 3 par ligne. */
+.relief-montants { container-type: inline-size; margin-top: 16px; }
+.relief-montants > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--relief-espace); }
+.relief-case { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--relief-bord); border-radius: 4px; }
+.relief-case > p:first-child { min-width: 0; font-size: 14px; line-height: 20px; }
+.relief-case > p:last-child { flex: none; font-size: 14px; line-height: 20px; white-space: nowrap; }
+.relief-case small { font-size: inherit; }
+/* Barres plates. */
+.relief-creux { height: 8px; overflow: hidden; border-radius: 99px; background: var(--relief-creux); }
+.relief-creux > * { height: 100%; border-radius: 99px; }
+.relief-creux--double > * { border-radius: 0; }
+.relief-creux--double > :first-child { border-radius: 99px 0 0 99px; }
+.relief-creux--double > :last-child { border-radius: 0 99px 99px 0; }
+.relief-creux--double > :only-child { border-radius: 99px; }
+.relief-etiquette { align-self: flex-start; padding: 4px 8px; border-radius: 4px; }
+.relief-liste { gap: var(--relief-espace); margin-top: var(--relief-espace); }
+.relief-frais { min-width: 0; padding: 12px; border: 1px solid var(--relief-bord); border-radius: 4px; }
+.relief-frais-montants { display: grid; gap: 8px; margin-top: 12px; font-size: 14px; line-height: 20px; }
+.relief-frais-montants > span { display: flex; min-width: 0; justify-content: space-between; gap: 12px; }
+.relief-ligne { border: 1px solid var(--relief-bord); border-radius: 4px; }
+/* Deux camemberts plats : côte à côte sur ordinateur, l'un sous l'autre sur téléphone. */
+.relief-camemberts { display: grid; min-width: 0; gap: var(--relief-espace); }
+.relief-periodes { gap: 4px; padding: 4px; border: 1px solid var(--relief-bord); border-radius: 4px; }
+.relief-periodes > button { border-radius: 4px; }
+/* Tableau comme celui de l'onglet Élèves, barre de défilement toujours visible. */
+.relief-tableau > .overflow-x-auto { scrollbar-width: none; }
+.relief-tableau > .overflow-x-auto::-webkit-scrollbar { display: none; }
+.relief-tableau thead { background: var(--relief-entete); }
+.relief-tableau :is(th, td) { padding-left: 4px; padding-right: 4px; }
+.relief-tableau th { font-size: 10.5px; }
+.relief-barre-place { height: 12px; margin-top: 8px; }
+.relief-barre-place[hidden] { display: none; }
+.relief-barre { position: relative; height: 12px; border-radius: 99px; background: var(--relief-creux); cursor: pointer; touch-action: none; }
+.relief-barre--fixe { position: fixed; z-index: 10; }
+.relief-barre > div { position: absolute; top: 2px; bottom: 2px; border-radius: 99px; background: var(--relief-poignee); }
+@media (min-width: 640px) {
+  .relief-page { --relief-espace: 16px; }
+  .relief-camemberts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .relief-bloc, .relief-frais { padding: 16px; }
+  .relief-montants > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .relief-case { flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 16px; }
+  .relief-case > p:last-child { margin-top: auto; font-size: 14px; font-size: clamp(11px, calc(((100cqi - 32px) / 3 - 34px) / (var(--relief-total) * 0.56)), 18px); line-height: 24px; }
+  .relief-etiquette { align-self: center; }
+  .relief-tableau :is(th, td) { padding-left: 12px; padding-right: 12px; }
+  .relief-tableau th { font-size: 12px; }
+}
+@media (min-width: 1024px) {
+  .relief-frais-montants { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
+  .relief-frais-montants > span { flex-direction: column; justify-content: flex-start; gap: 0; }
+}
+
+/* Icônes des 12 cartes de l'Accueil de l'école (10/12/2026, demande de Pacifique) : petit carré gris clair comme les outils
+   du Menu, devant le nom. Téléphone : 3 cartes par ligne, l'icône au-dessus du nom ; chiffres un peu plus petits ;
+   un montant n'est jamais coupé, sa monnaie passe à la ligne en dessous s'il le faut. Affichage seulement. */
+.sphere-icone, .relief-icone { display: flex; flex: none; width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 4px; background: #f1f5f9; color: #14213d; }
+html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f9; }
+:is(.sphere-icone, .relief-icone) > svg { width: 20px; height: 20px; }
+.sphere-block--icones .sphere-label, .relief-montants--icones .relief-case > p:first-child { display: flex; align-items: center; gap: 10px; }
+.sphere-block--icones .sphere-content { gap: 8px; }
+.relief-chiffre { white-space: nowrap; }
+@media (max-width: 639px) {
+  .sphere-block--icones .sphere-grid, .relief-montants--icones > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .sphere-block--icones .sphere-content, .relief-montants--icones .relief-case { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; padding: 8px 6px; }
+  .sphere-block--icones .sphere-label, .relief-montants--icones .relief-case > p:first-child { flex-direction: column; align-items: flex-start; gap: 6px; font-size: 11px; line-height: 14px; overflow-wrap: anywhere; }
+  .sphere-block--icones :is(.sphere-icone, .relief-icone), .relief-montants--icones .relief-icone { width: 28px; height: 28px; }
+  .sphere-block--icones .sphere-icone > svg, .relief-montants--icones .relief-icone > svg { width: 16px; height: 16px; }
+  .sphere-block--icones .sphere-value { margin-top: auto; font-size: 18px; line-height: 22px; }
+  .sphere-block--icones .sphere-value small { margin-left: 3px; font-size: 11px; }
+  .relief-montants--icones .relief-case > p:last-child { margin-top: auto; white-space: normal; font-size: clamp(8px, calc(((100cqi - 12px) / 3 - 14px) / (var(--relief-chiffres) * 0.6)), 14px); line-height: 1.3; }
 }

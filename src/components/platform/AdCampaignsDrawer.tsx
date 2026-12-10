@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { useEffect, useMemo, useState } from "react";
 import { ImageUploadField } from "../ui/ImageUploadField";
 import type { Coordination, School } from "../../types";
@@ -34,6 +35,9 @@ import {
   saveAdRotationSeconds,
 } from "../../services/adCampaigns";
 import { userFacingError } from "../../utils/userFacingError";
+import { typedTextSaved } from "../ui/typedFields";
+import { useDrawerLevel } from "../ui/drawerLevel";
+import { phoneBack } from "../ui/phoneBack";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 
@@ -69,6 +73,14 @@ function emptyDraft(): AdCampaignDraft {
   };
 }
 
+/** Vrai si le formulaire n'a pas bougé depuis son ouverture (texte, dates, cibles, rôles, images). */
+function sameDraft(a: AdCampaignDraft, b: AdCampaignDraft) {
+  return (Object.keys(a) as (keyof AdCampaignDraft)[]).every((key) => {
+    const left = a[key], right = b[key];
+    return Array.isArray(left) && Array.isArray(right) ? left.join("|") === right.join("|") : left === right;
+  });
+}
+
 function numberFr(value: number) {
   return new Intl.NumberFormat("fr-FR").format(value);
 }
@@ -90,6 +102,8 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AdCampaignDraft>(emptyDraft);
+  /** Le formulaire tel qu'il était à l'ouverture : quitter un formulaire changé demande « Abandonner la saisie ? ». */
+  const [openedDraft, setOpenedDraft] = useState<AdCampaignDraft>(emptyDraft);
   const [imagesChanged, setImagesChanged] = useState({ desktop: false, phone: false });
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [schoolSearch, setSchoolSearch] = useState("");
@@ -123,9 +137,9 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
 
   function targetSummary(campaign: Pick<AdCampaign, "targetMode" | "schoolIds" | "coordinationId">) {
     if (campaign.targetMode === "all") return "toutes les écoles";
-    if (campaign.targetMode === "schools") return `${campaign.schoolIds.length} école(s) choisie(s)`;
+    if (campaign.targetMode === "schools") return countLabel(campaign.schoolIds.length, "école choisie", "écoles choisies");
     const count = activeSchools.filter((school) => school.activeCoordinationId === campaign.coordinationId).length;
-    return `${coordinationNames.get(campaign.coordinationId) ?? "Coordination"} (${count} école(s))`;
+    return `${coordinationNames.get(campaign.coordinationId) ?? "Coordination"} (${countLabel(count, "école")})`;
   }
 
   function targetedSchoolCount(value: Pick<AdCampaign, "targetMode" | "schoolIds" | "coordinationId">) {
@@ -139,9 +153,19 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
     return roles.map((role) => AD_AUDIENCE_ROLE_LABELS[role]).join(", ") || "aucun";
   }
 
+  // 9/12/2026 : Annuler, un autre onglet, la croix ou le retour pendant une saisie : la question d'abord.
+  const formChanged = view === "form" && !sameDraft(draft, openedDraft);
+  useDrawerLevel({ dirty: formChanged });
+  function leaveForm(next: View) {
+    if (busy) return;
+    phoneBack.requestClose({ close: () => setView(next), losesInput: () => formChanged });
+  }
+
   function openNew() {
+    const fresh = emptyDraft();
     setEditingId(null);
-    setDraft(emptyDraft());
+    setDraft(fresh);
+    setOpenedDraft(fresh);
     setImagesChanged({ desktop: false, phone: false });
     setFormErrors([]);
     setFeedback("");
@@ -154,7 +178,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
     try {
       const images = await loadAdCampaignImages(campaign.id);
       setEditingId(campaign.id);
-      setDraft({
+      const opened: AdCampaignDraft = {
         brand: campaign.brand,
         linkUrl: campaign.linkUrl,
         startDate: campaign.startDate,
@@ -166,7 +190,9 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
         weight: campaign.weight,
         status: campaign.status,
         ...images,
-      });
+      };
+      setDraft(opened);
+      setOpenedDraft(opened);
       setImagesChanged({ desktop: false, phone: false });
       setFormErrors([]);
       setView("form");
@@ -259,6 +285,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       const settings = await saveAdRotationSeconds({ rotationSeconds: clampRotationSeconds(value), allCampaigns: campaigns });
       setRotationSeconds(settings.rotationSeconds);
       setRotationInput(String(settings.rotationSeconds));
+      typedTextSaved("#ad-rotation-seconds");
       setFeedback(`Les bannières changent maintenant toutes les ${settings.rotationSeconds} secondes.`);
     } catch (rotationError) {
       setFeedback(userFacingError(rotationError, "Enregistrement impossible."));
@@ -300,7 +327,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             key={tab.id}
             type="button"
             disabled={tab.id === "stats" && !statsCampaign}
-            onClick={() => (tab.id === "form" && view !== "form" ? openNew() : setView(tab.id))}
+            onClick={() => (tab.id === "form" && view !== "form" ? openNew() : view === "form" && tab.id !== "form" ? leaveForm(tab.id) : setView(tab.id))}
             className={`min-w-[110px] flex-1 rounded px-2 py-1.5 text-sm font-bold transition disabled:opacity-40 ${view === tab.id ? "bg-white text-ink shadow-sm" : "text-slate-500 hover:text-ink"}`}
           >
             {tab.label}
@@ -314,7 +341,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       {view === "list" && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-slate-500">{loading ? "Chargement…" : `${campaigns.length} campagne(s). Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>
+            <p className="text-sm text-slate-500">{loading ? "Chargement…" : `${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>
             <button type="button" className="primary-button" onClick={openNew} disabled={busy}>Nouvelle campagne</button>
           </div>
 
@@ -355,7 +382,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       )}
 
       {view === "form" && (
-        <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void persist("scheduled"); }}>
+        <form className="grid gap-4" data-form-grid onSubmit={(event) => { event.preventDefault(); void persist("scheduled"); }}>
           <label className="grid gap-1 text-sm font-medium text-slate-700">Marque
             <input className="input" value={draft.brand} maxLength={60} onChange={(event) => setDraft({ ...draft, brand: event.target.value })} />
           </label>
@@ -426,7 +453,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
               <option value="">Choisir une Coordination…</option>
               {coordinations.filter((coordination) => coordination.status === "active").map((coordination) => (
                 <option key={coordination.id} value={coordination.id}>
-                  {coordination.name} — {activeSchools.filter((school) => school.activeCoordinationId === coordination.id).length} école(s)
+                  {coordination.name} — {countLabel(activeSchools.filter((school) => school.activeCoordinationId === coordination.id).length, "école")}
                 </option>
               ))}
             </select>
@@ -451,7 +478,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           </label>
 
           <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
-            <b>Résumé :</b> {numberFr(targetedSchoolCount(draft))} école(s), rôles {rolesSummary(draft.roles)}
+            <b>Résumé :</b> {numberFr(targetedSchoolCount(draft))} {plural(targetedSchoolCount(draft), "école")}, rôles {rolesSummary(draft.roles)}
             {draft.startDate && draft.endDate ? `, du ${formatAdDay(draft.startDate)} au ${formatAdDay(draft.endDate)} (heure de Kinshasa)` : ""}.
           </p>
 
@@ -462,7 +489,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           )}
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
-            <button type="button" className="secondary-button" onClick={() => setView("list")} disabled={busy}>Annuler</button>
+            <button type="button" className="secondary-button" onClick={() => leaveForm("list")} disabled={busy}>Annuler</button>
             <button type="button" className="secondary-button" onClick={() => void persist("draft")} disabled={busy}>Enregistrer en brouillon</button>
             <button type="submit" className="primary-button" disabled={busy}>{busy ? "Enregistrement…" : "Programmer la campagne"}</button>
           </div>
@@ -500,7 +527,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
                         <div key={entry.day} className="grid grid-cols-[72px_1fr_auto] items-center gap-2 text-xs">
                           <span className="text-slate-500">{formatAdDay(entry.day).slice(0, 5)}</span>
                           <span className="h-2 overflow-hidden rounded-full bg-slate-100"><span className="block h-full bg-blue-600" style={{ width: `${(entry.views / max) * 100}%` }} /></span>
-                          <span className="font-semibold text-ink">{numberFr(entry.views)} · {numberFr(entry.clicks)} clic(s)</span>
+                          <span className="font-semibold text-ink">{numberFr(entry.views)} · {numberFr(entry.clicks)} {plural(entry.clicks, "clic")}</span>
                         </div>
                       );
                     })}

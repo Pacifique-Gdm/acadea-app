@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { isAdvisorRole } from "../../utils/advisorRoles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, MessageSquare, Search, X } from "lucide-react";
@@ -12,8 +13,11 @@ import { schoolSectionLabels, schoolSectionOrder } from "../../utils/schoolConfi
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import type { AppData, AppNotification, AppUser, Message, ParentProfile, School, SchoolClass, SchoolSection, SchoolYear, Student } from "../../types";
 import {
+  recipientCountLabel,
   resolveAdministrativeRecipientIds,
+  schoolCategoryQuestion,
   schoolMessageRecipientCategories,
+  SEND_TO_LABEL,
   schoolMessageRecipientsForCategory,
   type AdministrativeRecipientMode,
   type RecipientDirectoryKind,
@@ -21,7 +25,7 @@ import {
 } from "./administrativeRecipientSelection";
 import { AdministrativeRecipientSelector } from "./AdministrativeRecipientSelector";
 import { formatMessageAttachmentSize, MAX_MESSAGE_ATTACHMENTS_TOTAL_SIZE, MESSAGE_ATTACHMENT_ACCEPT, validateMessageAttachments } from "../../utils/messageAttachments";
-import { useSchoolMessageRecipients } from "../../hooks/useSchoolMessageRecipients";
+import { useSchoolMessageRecipients, useSchoolStaffChangeSignal } from "../../hooks/useSchoolMessageRecipients";
 import { userFacingError } from "../../utils/userFacingError";
 
 type MessagesYearData = {
@@ -81,6 +85,8 @@ export function MessagesModule({
   const isSecretary = user.role === "secretary";
   const disciplineMessageSubjects = ["Avertissement disciplinaire", "Convocation", "Décision disciplinaire", "Notification de fin de sanction"];
   const { recipients: secureDirectory, loading: isLoadingAdministrativeRecipients, error: administrativeLoadError, retry: retryAdministrativeRecipients, hasCoordination } = useSchoolMessageRecipients(user, school, year.id);
+  // Petit lot « Message » : un vrai changement du personnel déjà chargé (nouveau membre…) relit la liste gardée.
+  useSchoolStaffChangeSignal(user, school.id, year.id, data.users);
   const recipientCategories = useMemo(() => schoolMessageRecipientCategories(secureDirectory, isSchoolAdmin, hasCoordination, !isLoadingAdministrativeRecipients)
     .filter(({ value }) => !isAdvisorRole(user.role) || value !== "parents"),
     [isSchoolAdmin, secureDirectory, hasCoordination, isLoadingAdministrativeRecipients, user.role]);
@@ -183,7 +189,7 @@ export function MessagesModule({
         updateData({ messages: [...sentMessages, ...data.messages.filter((item) => !sentIds.has(item.id))] }, { persist: false });
       }
       if (failedBatches.length) {
-        setMessageFeedback(`${sentMessages.length} lot(s) envoyé(s), ${failedBatches.length} échec(s). Vous pouvez réessayer.`);
+        setMessageFeedback(`${countLabel(sentMessages.length, "lot envoyé", "lots envoyés")}, ${countLabel(failedBatches.length, "échec")}. Vous pouvez réessayer.`);
         return;
       }
       setSelectedAdministrativeIds([]);
@@ -409,13 +415,13 @@ export function MessagesModule({
           setSubject("");
           setBody("");
           setSelectedDisciplineParentIds([]);
-          setMessageFeedback(`${savedMessages.length} message(s) envoyé(s).`);
+          setMessageFeedback(`${countLabel(savedMessages.length, "message envoyé", "messages envoyés")}.`);
           return;
         }
         setSelectedDisciplineParentIds(failedParentIds);
         setMessageFeedback(
           savedMessages.length > 0
-            ? `${savedMessages.length} message(s) envoyé(s), ${failedParentIds.length} échec(s).`
+            ? `${countLabel(savedMessages.length, "message envoyé", "messages envoyés")}, ${countLabel(failedParentIds.length, "échec")}.`
             : "Message non envoyé. Veuillez réessayer.",
         );
         return;
@@ -446,7 +452,7 @@ export function MessagesModule({
     setBody("");
     if (isDisciplineDirector) {
       setSelectedDisciplineParentIds([]);
-      setMessageFeedback(`${messages.length} message(s) envoyé(s).`);
+      setMessageFeedback(`${countLabel(messages.length, "message envoyé", "messages envoyés")}.`);
       return;
     }
     if (isSchoolAdmin || isSecretary) {
@@ -467,20 +473,26 @@ export function MessagesModule({
         <FormPanel title="Envoyer un message">
           <div className="grid min-w-0 gap-2">
             <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
-              Destinataires
-              <select value={recipientCategory} onChange={(event) => { setRecipientCategory(event.target.value as SchoolMessageRecipientCategory); setSubject(""); setAdministrativeRecipientMode("all"); setAdministrativeSearch(""); setTeacherRecipientMode("all"); setTeacherSearch(""); changeAdminRecipientMode("all"); setSelectedAdministrativeIds([]); setSelectedTeacherIds([]); }} className="input">
+              {SEND_TO_LABEL}
+              <select aria-label={SEND_TO_LABEL} value={recipientCategory} onChange={(event) => { setRecipientCategory(event.target.value as SchoolMessageRecipientCategory); setSubject(""); setAdministrativeRecipientMode("all"); setAdministrativeSearch(""); setTeacherRecipientMode("all"); setTeacherSearch(""); changeAdminRecipientMode("all"); setSelectedAdministrativeIds([]); setSelectedTeacherIds([]); }} className="input">
                 {recipientCategories.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
             {recipientCategory === "administrative" || recipientCategory === "coordination" || recipientCategory === "subCoordination" ? (
-              <AdministrativeRecipientSelector kind={activeAdministrativeKind} showRecipientsWithoutSearch={isSchoolAdmin} mode={administrativeRecipientMode} onModeChange={setAdministrativeRecipientMode} search={administrativeSearch} onSearchChange={setAdministrativeSearch} recipients={activeAdministrativeRecipients} selectedIds={selectedAdministrativeIds} onSelectedIdsChange={setSelectedAdministrativeIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} onRetry={retryAdministrativeRecipients} />
+              <>
+              <p className="text-sm font-semibold text-slate-700">{schoolCategoryQuestion(recipientCategory)}</p>
+              <AdministrativeRecipientSelector kind={activeAdministrativeKind} showLabel={false} showRecipientsWithoutSearch={isSchoolAdmin} mode={administrativeRecipientMode} onModeChange={setAdministrativeRecipientMode} search={administrativeSearch} onSearchChange={setAdministrativeSearch} recipients={activeAdministrativeRecipients} selectedIds={selectedAdministrativeIds} onSelectedIdsChange={setSelectedAdministrativeIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} onRetry={retryAdministrativeRecipients} />
+              </>
             ) : recipientCategory === "teachers" ? (
-              <AdministrativeRecipientSelector kind="teacher" mode={teacherRecipientMode} onModeChange={setTeacherRecipientMode} search={teacherSearch} onSearchChange={setTeacherSearch} recipients={teacherRecipients} selectedIds={selectedTeacherIds} onSelectedIdsChange={setSelectedTeacherIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} />
+              <>
+              <p className="text-sm font-semibold text-slate-700">{schoolCategoryQuestion("teachers")}</p>
+              <AdministrativeRecipientSelector kind="teacher" showLabel={false} mode={teacherRecipientMode} onModeChange={setTeacherRecipientMode} search={teacherSearch} onSearchChange={setTeacherSearch} recipients={teacherRecipients} selectedIds={selectedTeacherIds} onSelectedIdsChange={setSelectedTeacherIds} isLoading={isLoadingAdministrativeRecipients} error={administrativeLoadError} />
+              </>
             ) : isSchoolAdmin || isSecretary || isCashier || isDisciplineDirector || isStudyDirector ? (
               <>
                 <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
-                  Destinataires
-                  <select value={adminRecipientMode} onChange={(event) => changeAdminRecipientMode(event.target.value as "all" | "parents" | "sections" | "classes")} className="input">
+                  {schoolCategoryQuestion("parents")}
+                  <select aria-label={schoolCategoryQuestion("parents")} value={adminRecipientMode} onChange={(event) => changeAdminRecipientMode(event.target.value as "all" | "parents" | "sections" | "classes")} className="input">
                     <option value="all">Tous les parents</option>
                     <option value="parents">Sélection parent</option>
                     {!isCashier && !isDisciplineDirector && !isStudyDirector && <option value="sections">Sections</option>}
@@ -495,7 +507,7 @@ export function MessagesModule({
                         value={recipientSearch}
                         onChange={(event) => setRecipientSearch(event.target.value)}
                         className="min-w-0 flex-1 outline-none"
-                        placeholder="Rechercher parent, téléphone ou email"
+                        placeholder="Rechercher parent, téléphone ou e-mail"
                       />
                     </label>
                     {(isDisciplineDirector || isStudyDirector) ? <div className="max-h-60 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
@@ -519,7 +531,7 @@ export function MessagesModule({
                               className={`w-full rounded border p-3 text-left text-sm transition ${selected ? "border-blue-200 bg-blue-50" : "border-slate-100 bg-slate-50 hover:border-slate-200"}`}
                             >
                               <p className="font-semibold text-ink">{parent.fullName}</p>
-                              <p className="text-xs text-slate-500">{parent.phone || "Téléphone non renseigné"} | {parent.email || "Email non renseigné"}</p>
+                              <p className="text-xs text-slate-500">{parent.phone || "Téléphone non renseigné"} | {parent.email || "E-mail non renseigné"}</p>
                               <p className="text-xs text-slate-500">
                                 {children.length
                                   ? children.map((student) => `${student.nom} ${student.prenom}${student.matricule ? ` | ${student.matricule}` : ""}`).join(" • ")
@@ -528,7 +540,7 @@ export function MessagesModule({
                             </button>
                           );
                         })}
-                      {!hasRecipientSearch && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone ou email pour rechercher un parent.</p>}
+                      {!hasRecipientSearch && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom, téléphone ou e-mail pour rechercher un parent.</p>}
                       {hasRecipientSearch && (isCashier ? currentYearRecipientResults : recipientResults).length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun parent trouvé.</p>}
                     </div>}
                   </>
@@ -557,11 +569,11 @@ export function MessagesModule({
                 )}
                 {(isDisciplineDirector || isStudyDirector) && selectedDirectorParentIds.length > 0 ? (
                   <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                    <p>{selectedDirectorParentIds.length} parent(s) sélectionné(s)</p>
+                    <p>{countLabel(selectedDirectorParentIds.length, "parent sélectionné", "parents sélectionnés")}</p>
                   </div>
                 ) : selectedAdminParents.length > 0 && (
                   <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                    <p>{selectedAdminParents.length} parent(s) sélectionné(s)</p>
+                    <p>{countLabel(selectedAdminParents.length, "parent sélectionné", "parents sélectionnés")}</p>
                     <div className="flex flex-wrap gap-2">
                       {selectedAdminParents.map((parent) => (
                         <span key={parent.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-blue-700">
@@ -580,7 +592,7 @@ export function MessagesModule({
                   </div>
                 )}
                 <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">
-                  {(isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length} parent{((isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length) > 1 ? "s" : ""} destinataire{((isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length) > 1 ? "s" : ""}
+                  {recipientCountLabel((isDisciplineDirector || isStudyDirector) ? resolvedDirectorParentIds.length : secureResolvedParents.length, "parent")}
                 </p>
               </>
             ) : (
@@ -620,7 +632,7 @@ export function MessagesModule({
             )}
             {isDisciplineDirector && selectedDisciplineParents.length > 0 && (
               <div className="grid gap-2 rounded bg-blue-50 p-3 text-sm font-semibold text-blue-700">
-                <p>{selectedDisciplineParents.length} parent(s) sélectionné(s)</p>
+                <p>{countLabel(selectedDisciplineParents.length, "parent sélectionné", "parents sélectionnés")}</p>
                 <div className="flex flex-wrap gap-2">
                   {selectedDisciplineParents.map((parent) => (
                     <span key={parent.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs text-blue-700">
@@ -671,7 +683,7 @@ export function MessagesModule({
           {messageFeedback && (
             <p
               className={`rounded px-3 py-2 text-sm font-semibold ${
-                messageFeedback === "Message envoyé avec succès." || messageFeedback.endsWith("message(s) envoyé(s).")
+                messageFeedback === "Message envoyé avec succès." || / messages? envoyés?\.$/.test(messageFeedback)
                   ? "bg-mint/10 text-mint"
                   : messageFeedback.includes("échec")
                     ? "border border-amber-200 bg-amber-50 text-amber-700"

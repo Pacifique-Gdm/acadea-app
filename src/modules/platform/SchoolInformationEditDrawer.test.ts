@@ -60,7 +60,7 @@ describe("SchoolInformationEditDrawer", () => {
     });
   });
 
-  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ECOLE", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
+  it.each(["", "modifier informations école", "MODIFIER INFORMATIONS ÉCOLE ", " MODIFIER INFORMATIONS ÉCOLE"]) (
     "désactive la sauvegarde pour la confirmation non exacte %s",
     (confirmation) => {
       expect(canSaveSchoolInformation({
@@ -87,7 +87,7 @@ describe("SchoolInformationEditDrawer", () => {
     const source = readFileSync(new URL("./SchoolInformationEditDrawer.tsx", import.meta.url), "utf8");
     expect(source).toContain("<AdminDrawer");
     expect(source).toContain("<ImageUploadField");
-    for (const label of ["Nom de l'école", "Devise", "Adresse", "Téléphone", "Email", "Niveau de l'école"]) {
+    for (const label of ["Nom de l'école", "Devise", "Adresse", "Téléphone", "E-mail", "Niveau de l'école"]) {
       expect(source).toContain(label);
     }
     expect(source).toContain("<SchoolTimeZonePicker");

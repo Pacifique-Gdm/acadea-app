@@ -1,5 +1,6 @@
 export { AdminDrawer } from "./AdminDrawer";
 export { DashboardCard } from "./DashboardCard";
+export { SphereGrid, type SphereItem } from "./SphereGrid";
 export { ActionSnackbar } from "./ActionSnackbar";
 export { Field } from "./Field";
 export { FormPanel } from "./FormPanel";
@@ -11,6 +12,7 @@ export { MultiSelectDropdown } from "./MultiSelectDropdown";
 export { LogoutButton, logoutButtonClassName } from "./LogoutButton";
 export { PasswordField } from "./PasswordField";
 export { SectionTitle } from "./SectionTitle";
-export { BlockSkeleton, FinancialKpiSkeleton, ValueSkeleton } from "./Skeleton";
+export { AcadeaSplash } from "./AcadeaSplash";
+export { BlockSkeleton, FinancialKpiSkeleton, LoadingSkeleton } from "./Skeleton";
 export { ErrorNotice } from "./ErrorNotice";
 export { RECONNECT_EVENT, requestReconnect } from "./reconnect";

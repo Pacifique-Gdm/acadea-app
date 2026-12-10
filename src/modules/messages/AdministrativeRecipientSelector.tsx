@@ -5,11 +5,14 @@ import {
   filterAdministrativeRecipients,
   toggleAdministrativeRecipient,
   filterRecipientsByDirectoryKind,
+  recipientCountLabel,
   recipientDirectoryLabel,
+  recipientDirectoryQuestion,
   type AdministrativeRecipientMode,
   type RecipientDirectoryKind,
 } from "./administrativeRecipientSelection";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { LoadingSkeleton } from "../../components/ui";
 
 type AdministrativeRecipientSelectorProps = {
   mode: AdministrativeRecipientMode;
@@ -49,6 +52,10 @@ export function AdministrativeRecipientSelector({
     ? scopedRecipients
     : filterAdministrativeRecipients(scopedRecipients, search);
   const label = recipientDirectoryLabel(kind);
+  // 10/12/2026 : sur la page Message, l'écran affiche au-dessus la question qui suit le choix (« Quels administratifs ? »…),
+  // avec showLabel={false} ; le champ garde ce même nom pour les lecteurs d'écran.
+  const question = recipientDirectoryQuestion(kind);
+  const chosenCount = mode === "all" ? scopedRecipients.length : selectedRecipients.length;
 
   function changeMode(nextMode: AdministrativeRecipientMode) {
     onModeChange(nextMode);
@@ -60,16 +67,12 @@ export function AdministrativeRecipientSelector({
     <>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
         {showLabel && <span>Filtre des {label}s</span>}
-        <select aria-label={`Filtre des ${label}s`} value={mode} onChange={(event) => changeMode(event.target.value as AdministrativeRecipientMode)} className="input">
+        <select aria-label={question} value={mode} onChange={(event) => changeMode(event.target.value as AdministrativeRecipientMode)} className="input">
           <option value="all">Tous les {label}s</option>
           <option value="selection">Sélection {label}</option>
         </select>
       </label>
-      {mode === "all" ? (
-        <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">
-          {scopedRecipients.length} {label}{scopedRecipients.length > 1 ? "s" : ""} destinataire{scopedRecipients.length > 1 ? "s" : ""}
-        </p>
-      ) : (
+      {mode === "all" ? null : (
         <>
           <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
@@ -98,7 +101,9 @@ export function AdministrativeRecipientSelector({
           </div> : <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{label === "administratif" ? "Recherchez un administratif par nom ou fonction." : "Recherchez un enseignant par nom ou fonction."}</p>}
         </>
       )}
-      {isLoading && <p className="text-sm text-slate-500">Chargement des {label}s…</p>}
+      {/* La ligne du compte suit le choix : tous, ou seulement les personnes cochées. */}
+      {!isLoading && <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenCount, label)}</p>}
+      {isLoading && <LoadingSkeleton label={`Chargement des ${label}s…`} shape="rows" count={3} />}
       {!isLoading && !scopedRecipients.length && !error && <p className="text-sm text-slate-500">Aucun {label} actif disponible.</p>}
       <ErrorNotice error={error} onRetry={onRetry} />
     </>
