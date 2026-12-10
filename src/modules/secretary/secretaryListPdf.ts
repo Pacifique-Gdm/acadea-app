@@ -1,5 +1,6 @@
 import type { School, SchoolYear } from "../../types";
 import { pdfInfoGrid, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { frenchLongDate } from "../../utils/frenchDate";
 import type { Correspondence, SecretaryReport, SecretaryReportType } from "./secretaryTypes";
 
 export const SECRETARY_LIST_PDF_TITLES = {
@@ -20,7 +21,7 @@ export async function exportCorrespondenceListPdf({ rows, school, year, filters,
       pdfTable([
         { header: "ORDRE", render: (_item, index) => index + 1, align: "center" },
         { header: "RÉFÉRENCE", render: (item) => item.referenceNumber },
-        { header: "DATE", render: (item) => item.date },
+        { header: "DATE", render: (item) => frenchLongDate(item.date) },
         { header: "TYPE", render: typeLabel },
         { header: "DESTINATAIRE", render: (item) => item.recipient },
         { header: "OBJET", render: (item) => item.subject },

@@ -35,6 +35,7 @@ import type { AppData, AppNotification, AppUser, AttendanceRecord, AttendanceSet
 import { userFacingError } from "../../utils/userFacingError";
 import { StaffChildrenContent } from "../../components/personnel/StaffChildrenContent";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { frenchLongDate } from "../../utils/frenchDate";
 
 type DisciplineTab = "status" | "attendance" | "messages" | "children" | "menu";
 
@@ -669,9 +670,9 @@ export function DisciplinePortal({
               { header: "Motif", render: (sanction) => sanction.reason },
               { header: "Type", render: (sanction) => sanction.sanctionType },
               { header: "Description", render: (sanction) => sanction.description || "—" },
-              { header: "Début", render: (sanction) => sanction.startDate },
-              { header: "Fin prévue", render: (sanction) => sanction.expectedEndDate },
-              { header: "Fin réelle", render: (sanction) => sanction.actualEndDate ?? "—" },
+              { header: "Début", render: (sanction) => frenchLongDate(sanction.startDate) },
+              { header: "Fin prévue", render: (sanction) => frenchLongDate(sanction.expectedEndDate) },
+              { header: "Fin réelle", render: (sanction) => frenchLongDate(sanction.actualEndDate) || "—" },
               { header: "Durée", render: (sanction) => `${sanction.duration} jour(s)`, align: "center" },
               { header: "Statut", render: (sanction) => (sanction.status === "completed" ? "Purgée" : "Sanction en cours") },
               { header: "Récidive", render: (sanction) => sanction.recurrenceNumber, align: "center" },
@@ -865,9 +866,9 @@ export function DisciplinePortal({
                   <div className="rounded bg-slate-50 p-3 sm:col-span-2"><span className="font-semibold text-slate-600">Description</span><p className="mt-1 whitespace-pre-wrap break-words text-ink">{sanction.description || "Non renseigné"}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Type</span><p className="mt-1 break-words text-ink">{sanction.sanctionType}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Durée</span><p className="mt-1 break-words text-ink">{sanction.duration} jour(s)</p></div>
-                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date de début</span><p className="mt-1 break-words text-ink">{sanction.startDate}</p></div>
-                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date prévue de fin</span><p className="mt-1 break-words text-ink">{sanction.expectedEndDate}</p></div>
-                  {sanction.actualEndDate && <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date réelle de fin</span><p className="mt-1 break-words text-ink">{sanction.actualEndDate}</p></div>}
+                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date de début</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.startDate)}</p></div>
+                  <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date prévue de fin</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.expectedEndDate)}</p></div>
+                  {sanction.actualEndDate && <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Date réelle de fin</span><p className="mt-1 break-words text-ink">{frenchLongDate(sanction.actualEndDate)}</p></div>}
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Statut</span><p className="mt-1 break-words text-ink">{sanction.status === "completed" ? "Purgée" : "Sanction en cours"}</p></div>
                   <div className="rounded bg-slate-50 p-3"><span className="font-semibold text-slate-600">Récidive</span><p className="mt-1 break-words text-ink">{sanction.recurrenceNumber}</p></div>
                   <div className="rounded bg-slate-50 p-3 sm:col-span-2"><span className="font-semibold text-slate-600">Observation</span><p className="mt-1 whitespace-pre-wrap break-words text-ink">{sanction.observation || "Non renseigné"}</p></div>

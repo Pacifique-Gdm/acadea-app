@@ -56,7 +56,7 @@ describe("PDF du courrier sortant — bloc de signature", () => {
     const html = outgoingCorrespondencePdfSections(correspondence()).join("");
     expect(html).toContain('Réf. : <span class="outgoing-institutional-underline"');
     expect(html).toContain(">CS/SEC/0045/2026</span>");
-    expect(html).toContain("Kinshasa, le 2026-08-03");
+    expect(html).toContain("Kinshasa, le 3 août 2026");
     expect(html).not.toContain('>Kinshasa</span>');
     expect(html).toContain('<strong>Objet :</strong> <span class="outgoing-institutional-underline"');
     expect(html).toContain(">Objet administratif de test</span>");
@@ -102,7 +102,7 @@ describe("PDF du courrier sortant — bloc de signature", () => {
     const html = outgoingCorrespondencePdfSections({ ...correspondence(), referenceNumber: "" }).join("");
     expect(html).not.toContain("Réf. :");
     expect(html).not.toContain('class="outgoing-institutional-underline"></span>');
-    expect(html).toContain("Kinshasa, le 2026-08-03");
+    expect(html).toContain("Kinshasa, le 3 août 2026");
   });
 
   it("génère un seul espace manuscrit suivi du nom puis de la fonction", () => {
