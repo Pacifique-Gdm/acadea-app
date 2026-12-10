@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.68.6] — 2026-12-10 — Correction
+- Super admin : outils du Menu au style « Apparence » (icône à gauche, rien à droite), « uploads » remplacé par « envois de fichiers », « Coordinations » écrit en entier dans la barre du bas, 6 cartes de l'Accueil 3 par ligne sur téléphone et sans lignes d'explication
+
 ## [1.68.5] — 2026-12-10 — Correction
 - Petit lot 5 : en-tête sur téléphone remis exactement comme en 1.68.0 (informations en alternance avec fondu doux)
 
