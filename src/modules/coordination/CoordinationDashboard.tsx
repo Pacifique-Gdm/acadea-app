@@ -95,7 +95,7 @@ export function CoordinationDashboard({
   const shownWindow = summary?.window ?? typedWindow;
   const summaryPending = Boolean(summary) && summaryWindowKey(summary!.window) !== summaryWindowKey(typedWindow);
   const { dateFilterActive, startDate, endDate } = shownWindow;
-  // Lot A, choix A : effectifs, classes, parents et KPI financiers viennent des résumés ; listes, graphique,
+  // Lot A, choix A : effectifs, classes, parents et indicateurs financiers viennent des résumés ; listes, graphique,
   // personnel et arriérés viennent des lignes de la période (mêmes fonctions que le calcul actuel).
   const summaryFigures = useMemo(() => {
     if (!summary) return null;
