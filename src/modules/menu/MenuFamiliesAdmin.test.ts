@@ -24,12 +24,12 @@ function renderMenu(role: AppUser["role"]) {
 
 const familyOrder = ["École et organisation", "Personnes", "Argent", "Pédagogie", "Communication et suivi", "Mon espace"];
 const toolsByFamily: Record<string, string[]> = {
-  ecole: ["Paramètres école", "Année scolaire", "Horaire publié", "Empreintes et Cartes"],
+  ecole: ["Horaire publié", "Empreintes et Cartes", "Année scolaire", "Paramètres école"],
   personnes: ["Personnels", "Parents / Tuteurs", "Fiches médicales"],
-  argent: ["Types de frais", "Répartition des frais", "Rapport financier", "Cas sociaux et prises en charge"],
+  argent: ["Cas sociaux et prises en charge", "Rapport financier", "Types de frais", "Répartition des frais"],
   pedagogie: ["Fiches de visite", "Notes de suivi (orientation)", "Bibliothèque"],
   communication: ["Valves", "Historique"],
-  moi: ["Salaire/Prime", "Enfants", "Changer mon mot de passe", "Apparence"],
+  moi: ["Salaire/Prime", "Enfants", "Apparence", "Changer mon mot de passe"],
 };
 
 describe("Menu de l'Administrateur rangé par familles (9/12/2026)", () => {
