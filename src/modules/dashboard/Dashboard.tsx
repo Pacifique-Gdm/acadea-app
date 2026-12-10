@@ -1,7 +1,7 @@
 import { countLabel } from "../../utils/plural";
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { BadgePercent, Calculator, Download, Gavel, GraduationCap, HandCoins, Hourglass, ReceiptText, School as SchoolIcon, ShieldCheck, TrendingDown, Users, Wallet, X } from "lucide-react";
+import { Download, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
 import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "../../utils/financialPies";
@@ -603,14 +603,15 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
         <div className="relief-creux mt-4">
           <div className={progressBarTone(recoveryRate)} style={{ width: Math.min(100, recoveryRate) + "%" }} />
         </div>
+        {/* Les 6 montants, sans icône (décision de Pacifique, 10/12/2026), 3 par ligne sur téléphone. */}
         <ReliefAmounts items={[
-          ["Officiel", formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency), ReceiptText],
-          ["Réductions", formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency), BadgePercent],
-          ["Net exigible", formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency), Calculator],
-          ["Frais de l'année encaissés", formatCurrencyMoney(totalPayments, currentCurrency), HandCoins],
-          ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency), TrendingDown],
-          ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency), Hourglass],
-        ]} />
+          ["Officiel", formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency)],
+          ["Réductions", formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency)],
+          ["Net exigible", formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency)],
+          ["Frais de l'année encaissés", formatCurrencyMoney(totalPayments, currentCurrency)],
+          ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency)],
+          ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency)],
+        ]} phoneThree />
         {formerPaid > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
         {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}
         {/* Un seul type de frais : son détail répéterait les cases du dessus. */}

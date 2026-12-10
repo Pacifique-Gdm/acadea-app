@@ -1164,6 +1164,11 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
 .sphere-block--icones .sphere-label, .relief-montants--icones .relief-case > p:first-child { display: flex; align-items: center; gap: 10px; }
 .sphere-block--icones .sphere-content { gap: 8px; }
 .relief-chiffre { white-space: nowrap; }
+/* Ordinateur (décision de Pacifique, 10/12/2026) : le nombre des 6 cartes du haut commence exactement sous le début du titre,
+   à droite de l'icône (36 px d'icône + 10 px d'écart), jamais sous l'icône. Téléphone inchangé. */
+@media (min-width: 640px) {
+  .sphere-block--icones .sphere-value, .sphere-block--icones .sphere-wait { margin-left: 46px; }
+}
 /* Petit lot 3 (accord de Pacifique, 11/12/2026) : sur petit téléphone, le chiffre peut passer à la ligne entre deux groupes de milliers. */
 @media (max-width: 399px) { .relief-montants--icones .relief-chiffre { white-space: normal; } }
 @media (max-width: 639px) {
