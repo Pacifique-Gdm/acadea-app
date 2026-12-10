@@ -19,9 +19,10 @@ import { SUMMARY_PATHS, summaryView } from '../functions/src/summaries/summaryMa
 import { summaryCore } from './lotASummaryCore';
 import { getClassSection } from '../src/utils/studentClasses';
 import { formatCurrencyMoney } from '../src/utils/currency';
+import { readCashBalance } from '../api/_lib/cashBalance.js';
 
 const phase = process.argv[2];
-if (!['preparer', 'cas', 'cas-suite', 'ecran', 'effacer'].includes(phase)) throw Error('Usage : preparer | cas | cas-suite | ecran | effacer');
+if (!['preparer', 'cas', 'cas-suite', 'ecran', 'caisse', 'effacer'].includes(phase)) throw Error('Usage : preparer | cas | cas-suite | ecran | caisse | effacer');
 guard();
 if (projectId !== 'acadea-staging' || process.env.GOOGLE_CLOUD_PROJECT !== 'acadea-staging') throw Error('Refusé : projet autre que acadea-staging.');
 const origin = 'https://acadea-staging.vercel.app';
@@ -137,6 +138,7 @@ try {
     }
     if (phase === 'cas') await runCases(m, tokens);
     else if (phase === 'cas-suite') await runCasesSuite(m, tokens);
+    else if (phase === 'caisse') await runCash(m, password);
     else await runScreens(m, tokens, password);
   }
   console.log(`\n${results.length} vérifications réussies. Relevés : ${out}`);
@@ -418,4 +420,77 @@ async function runCasesSuite(m, tokens) {
   await del('Suppression : paiement Héritier 10 000,00 FC', 'adminB', 'delete-payment', heritier.id);
   await del('Suppression : dépense 7 000,00 FC', 'adminB', 'delete-expense', expB.id);
   await waitFor('suppressions', m);
+}
+
+/**
+ * « Reste en caisse » (demande de Pacifique du 10/12) : argent réellement en caisse = tout l'argent entré − tout l'argent sorti.
+ * École A ($), à la main : paiements reçus 120,25 + 30,10 + 45,50 + 150,00 + 80,00 + 100,00 + 120,00 + 45,50 + 80,00 = 771,35
+ * (le paiement de 50,00 $ supprimé pour erreur de saisie ne compte pas) + autre entrée 60,00 = 831,35 entrés ;
+ * sorties 25,75 + 80,00 (remboursement du trop-perçu) = 105,75 (la dépense de 40,00 $ supprimée ne compte pas) ; en caisse 725,60 $.
+ * École B (FC) : 30 000,45 + 40 000,50 + 45 000,00 + 20 000,00 = 135 000,95 entrés ; 12 500,25 sortis ; en caisse 122 500,70 FC.
+ * Lu à l'écran avec l'interrupteur du Lot A ALLUMÉ puis ÉTEINT (calcul actuel), comparé au solde de caisse du serveur.
+ */
+async function runCash(m, password) {
+  const CASH = { A: 72560, B: 12250070 };
+  const shots = process.env.ACADEA_CAPTURES_DIR || out;
+  mkdirSync(shots, { recursive: true });
+  for (const [label, x] of [['A', m.A], ['B', m.B]]) {
+    const balance = await readCashBalance({ db: s.db, schoolId: x.school, schoolYearId: x.year, currency: x.currency, yearCurrency: x.currency });
+    ok(`Solde de caisse du serveur, école ${label} = calcul à la main`, balance.availableCents === CASH[label],
+      `entré ${formatCurrencyMoney(balance.receivedCents / 100, x.currency)}, sorti ${formatCurrencyMoney(balance.spentCents / 100, x.currency)}, en caisse ${formatCurrencyMoney(balance.availableCents / 100, x.currency)}`);
+  }
+  const flat = (text) => String(text).replace(/[\s  ]+/g, ' ').trim();
+  const want = flat(formatCurrencyMoney(CASH.A / 100, 'USD'));
+  const browser = await chromium.launch();
+  const seen = [];
+  try {
+    for (const mode of ['allume', 'eteint']) {
+      for (const x of [m.A, m.B]) await s.db.doc(`${SUMMARY_PATHS.school}/${x.school}__${x.year}`).update(mode === 'allume' ? { screens: true } : { screens: false });
+      for (const [key, who] of [['adminA', 'ecole'], ['coordination', 'coordination']]) for (const width of [1440, 320]) {
+        const context = await browser.newContext({ viewport: { width, height: width === 320 ? 740 : 900 } });
+        const page = await context.newPage();
+        const bodies = [];
+        page.on('request', (request) => { if (request.url().includes('firestore.googleapis.com')) bodies.push(`${request.url()} ${request.postData() ?? ''}`); });
+        try {
+          // Réseau du PC instable : jusqu'à 3 tentatives de connexion (aucun montant n'est lu avant).
+          for (let attempt = 1; ; attempt += 1) {
+            try {
+              await page.goto(origin + '/login', { timeout: 120000, waitUntil: 'domcontentloaded' });
+              await page.getByPlaceholder('email@ecole.com').fill(m.users.find((u) => u.key === key).email);
+              await page.getByPlaceholder('Votre mot de passe').fill(password);
+              await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+              await page.getByRole('button', { name: 'Menu', exact: true }).last().waitFor({ timeout: 90000 });
+              break;
+            } catch (error) { if (attempt >= 3) throw error; console.log(`Connexion ${who} : nouvelle tentative (${attempt})`); }
+          }
+          if (who === 'coordination') {
+            await page.getByTestId('coordination-dashboard-heading').waitFor({ timeout: 120000 });
+            await page.getByTestId('coordination-dashboard-actions').locator('select').first().selectOption({ label: m.A.name });
+          }
+          const row = page.locator('dl > div').filter({ has: page.locator('dt', { hasText: /^Reste en caisse$/ }) }).first();
+          let shown = '';
+          for (let i = 0; i < 40; i += 1) {
+            if (await row.count()) { shown = flat(await row.locator('dd').innerText()); if (shown === want) break; }
+            await page.waitForTimeout(3000);
+          }
+          await row.scrollIntoViewIfNeeded().catch(() => {});
+          const file = `${shots}/reste-en-caisse-${who}-interrupteur-${mode}-${width}.png`;
+          await page.screenshot({ path: file, fullPage: false });
+          await page.screenshot({ path: file.replace('.png', '-page.png'), fullPage: true });
+          const name = `${who === 'ecole' ? "Accueil de l'école A" : 'Accueil Coordination (école A)'}, interrupteur ${mode === 'allume' ? 'ALLUMÉ' : 'ÉTEINT'}, ${width} px`;
+          ok(`${name} : « Reste en caisse » = ${want}`, shown === want, `affiché « ${shown || 'introuvable'} »`);
+          if (who === 'coordination') ok(`${name} : ${mode === 'allume' ? 'résumés lus' : 'calcul actuel (paiements relus)'}`, mode === 'allume' ? bodies.join(' ').includes('schoolSummaries') : bodies.join(' ').includes('payments'));
+          seen.push({ ecran: who, interrupteur: mode, largeur: width, affiche: shown, capture: file });
+        } catch (error) {
+          await page.screenshot({ path: `${shots}/arret-${who}-${mode}-${width}.png`, fullPage: true }).catch(() => {});
+          throw error;
+        } finally { await context.close(); }
+      }
+    }
+  } finally {
+    await browser.close();
+    writeFileSync(`${out}/caisse-releve.json`, JSON.stringify(seen, null, 2));
+  }
+  const values = new Set(seen.map((row) => row.affiche));
+  ok('Même chiffre partout (école, Coordination, interrupteur allumé et éteint, 1440 et 320)', values.size === 1 && values.has(want), [...values].join(' | '));
 }
