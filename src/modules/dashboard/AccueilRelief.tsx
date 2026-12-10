@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 
 /** « Accueil plat » (demande de Pacifique, 8/12/2026) : petites pièces communes à l'Accueil de
  * l'école et à celui de la Coordination. Le style est dans styles.css (classes « relief- »).
@@ -7,17 +8,20 @@ import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointe
 const MONEY = /^(.*\d)(\s)(FC|\$)$/;
 
 /** Les 6 montants : 3 par ligne sur ordinateur, où la taille suit le plus long montant ; un par ligne sur téléphone.
- * Jamais de montant coupé. */
-export function ReliefAmounts({ items }: { items: [label: string, value: string][] }) {
-  const parts = items.map(([label, value]) => ({ label, value, match: MONEY.exec(value) }));
-  const longest = Math.max(9, ...parts.map((item) => (item.match?.[1] ?? item.value).length));
+ * Avec des icônes (Accueil de l'école, 10/12/2026) : petit carré gris clair devant le nom, et 3 par ligne sur téléphone
+ * aussi ; le chiffre n'est jamais coupé, la monnaie peut passer à la ligne en dessous. Jamais de montant coupé. */
+export function ReliefAmounts({ items }: { items: [label: string, value: string, icon?: LucideIcon][] }) {
+  const parts = items.map(([label, value, icon]) => ({ label, value, icon, match: MONEY.exec(value) }));
+  const longestNumber = Math.max(...parts.map((item) => (item.match?.[1] ?? item.value).length));
+  const longest = Math.max(9, longestNumber);
+  const withIcons = parts.some((item) => item.icon);
   return (
-    <div className="relief-montants">
-      <div style={{ "--relief-total": longest + 3 } as CSSProperties}>
-        {parts.map(({ label, value, match }) => (
+    <div className={withIcons ? "relief-montants relief-montants--icones" : "relief-montants"}>
+      <div style={{ "--relief-total": longest + 3, "--relief-chiffres": Math.max(6, longestNumber) } as CSSProperties}>
+        {parts.map(({ label, value, icon: Icon, match }) => (
           <div key={label} className="relief-case">
-            <p className="text-slate-500">{label}</p>
-            <p className="font-bold text-ink">{match ? <>{match[1]}{match[2]}<small>{match[3]}</small></> : value}</p>
+            <p className="text-slate-500">{Icon && <span className="relief-icone" aria-hidden="true"><Icon /></span>}<span>{label}</span></p>
+            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{match[1]}</span>{match[2]}<wbr /><small>{match[3]}</small></> : value}</p>
           </div>
         ))}
       </div>
