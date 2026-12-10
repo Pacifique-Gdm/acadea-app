@@ -37,12 +37,14 @@ function fitPhoneAmounts(box: HTMLElement) {
 
 /** Les 6 montants : 3 par ligne sur ordinateur, où la taille suit le plus long montant ; un par ligne sur téléphone.
  * Avec des icônes (Accueil de l'école, 10/12/2026) : petit carré gris clair devant le nom, et 3 par ligne sur téléphone
- * aussi ; le chiffre n'est jamais coupé, la monnaie peut passer à la ligne en dessous. Jamais de montant coupé. */
-export function ReliefAmounts({ items }: { items: [label: string, value: string, icon?: LucideIcon][] }) {
+ * aussi ; le chiffre n'est jamais coupé, la monnaie peut passer à la ligne en dessous. Jamais de montant coupé.
+ * phoneThree (Accueil de l'école, décision de Pacifique du 10/12/2026) : sans icône, mais toujours 3 par ligne sur téléphone. */
+export function ReliefAmounts({ items, phoneThree = false }: { items: [label: string, value: string, icon?: LucideIcon][]; phoneThree?: boolean }) {
   const parts = items.map(([label, value, icon]) => ({ label, value, icon, match: MONEY.exec(value) }));
   const longestNumber = Math.max(...parts.map((item) => (item.match?.[1] ?? item.value).length));
   const longest = Math.max(9, longestNumber);
-  const withIcons = parts.some((item) => item.icon);
+  // Style « 3 par ligne sur téléphone » : avec des icônes, ou quand l'écran le demande (phoneThree).
+  const withIcons = phoneThree || parts.some((item) => item.icon);
   const boxRef = useRef<HTMLDivElement>(null);
   const shown = items.map(([, value]) => value).join("|");
   useLayoutEffect(() => {
