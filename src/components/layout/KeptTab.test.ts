@@ -51,7 +51,7 @@ describe("portail Coordination et Sous-coordination : aller-retour sans recharge
   it("garde l'écoute en temps réel sur tous les onglets et recharge seulement sur un vrai changement", () => {
     expect(portal).toContain("if (!db || !supervisionScope) return;");
     // L'écoute ne dépend plus de l'onglet affiché (elle n'est plus coupée en quittant le Dashboard).
-    const listener = portal.slice(portal.indexOf("if (!db || !supervisionScope) return;"), portal.indexOf("}, [activeYears, loadSupervision, supervisionScope, user.role]);"));
+    const listener = portal.slice(portal.indexOf("if (!db || !supervisionScope) return;"), portal.indexOf("}, [activeYears, loadSupervision, summaryMode, supervisionScope, user.role]);"));
     expect(listener).toContain("subscribeCoordinationDashboardUpdates(");
     expect(listener).not.toContain('tab !== "dashboard"');
     expect(portal).toContain("setDataVersion((value) => value + 1);");
