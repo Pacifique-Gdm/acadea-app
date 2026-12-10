@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.68.5] — 2026-12-10 — Correction
+- Petit lot 5 : en-tête sur téléphone remis exactement comme en 1.68.0 (informations en alternance avec fondu doux)
+
 ## [1.68.4] — 2026-12-10 — Correction
 - Petit lot 4 : le bandeau « Des opérations nécessitent votre intervention (N) » ne s'affiche que s'il y a au moins 1 opération et disparaît tout seul à 0
 
