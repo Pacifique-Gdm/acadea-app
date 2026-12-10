@@ -8,9 +8,16 @@
 // - texte trop long terminé par « … » (rien ne déborde à 320), sauf l'adresse de l'école (8/12/2026) : trop longue,
 //   elle passe sur plusieurs lignes en plus petit, dans la marge de l'en-tête, dont la hauteur ne change pas ;
 // - lecteurs d'écran : tout le texte est lu une fois, sans annoncer chaque changement (aria-live off).
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useSmallPhone } from "../../hooks/useSmallPhone";
 
 export type HeaderRotationItem = { primary?: string | null; secondary?: string | null };
+
+/** Petit lot 3 (11/12/2026) : nom seul affiché sur petit téléphone (moins de 400 px), donné par l'écran qui entoure l'en-tête. */
+const HeaderPhoneNameContext = createContext<string | null | undefined>(undefined);
+export function HeaderPhoneName({ name, children }: { name?: string | null; children: ReactNode }) {
+  return <HeaderPhoneNameContext.Provider value={name}>{children}</HeaderPhoneNameContext.Provider>;
+}
 
 export const HEADER_ROTATION_DELAY_MS = 10_000;
 
@@ -69,7 +76,10 @@ function HeaderAddress({ address, secondary, primaryClassName }: { address: stri
 }
 
 export function HeaderRotation({ items, primaryClassName = "text-sm lg:text-base", address }: { items: HeaderRotationItem[]; primaryClassName?: string; /** Texte principal à ne jamais couper par « … ». */ address?: string | null }) {
-  const visible = visibleHeaderRotationItems(items);
+  // Petit lot 3 : sur petit téléphone (moins de 400 px), seul le nom donné par HeaderPhoneName s'affiche, sans alternance ni fondu.
+  const nameOnPhone = useContext(HeaderPhoneNameContext);
+  const nameOnly = useSmallPhone() && Boolean(nameOnPhone?.trim());
+  const visible = nameOnly ? [{ primary: nameOnPhone!.trim(), secondary: "" }] : visibleHeaderRotationItems(items);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const count = visible.length;
@@ -78,6 +88,14 @@ export function HeaderRotation({ items, primaryClassName = "text-sm lg:text-base
     if (paused) return undefined;
     return startHeaderRotation(count, () => setIndex((value) => (value + 1) % count));
   }, [paused, count]);
+  if (nameOnly) {
+    // Nom entier, sur deux lignes au plus, dans la même hauteur que l'alternance : l'en-tête ne bouge pas.
+    return (
+      <div className="relative flex h-9 min-w-0 flex-1 items-center" data-header-rotation data-header-rotation-count={1} data-header-name-only>
+        <p className="line-clamp-2 break-words text-sm font-bold leading-[18px] text-ink">{visible[0].primary}</p>
+      </div>
+    );
+  }
   const spoken = visible.map(({ primary, secondary }) => (secondary ? `${primary} · ${secondary}` : primary)).join(". ");
   return (
     <div className="relative h-9 min-w-0 flex-1" data-header-rotation data-header-rotation-count={count}

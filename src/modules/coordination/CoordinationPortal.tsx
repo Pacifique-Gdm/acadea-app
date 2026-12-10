@@ -1,4 +1,4 @@
-import { HeaderRotation } from "../../components/layout/HeaderRotation";
+import { HeaderRotation, HeaderPhoneName } from "../../components/layout/HeaderRotation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { syncAppBadge } from "../../utils/appBadge";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
@@ -356,11 +356,11 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <div data-testid="coordination-institution-logo" className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100`}>{coordination?.logoUrl ? <img src={coordination.logoUrl} alt={`Logo ${coordination.name}`} className="h-full w-full object-contain"/> : <Building2 className="h-6 w-6 text-blue-700"/>}</div>
           <h1 className="sr-only">{institutionName}</h1>
-          <HeaderRotation primaryClassName="text-sm sm:text-base" items={[
+          <HeaderPhoneName name={institutionName}><HeaderRotation primaryClassName="text-sm sm:text-base" items={[
             { primary: `Bonjour, ${user.name}`, secondary: isSubCoordinator ? "Sous-coordinateur" : "Coordinateur principal" },
             { primary: institutionName, secondary: [isSubCoordinator && coordination?.name ? `Coordination : ${coordination.name}` : "", coordination?.code ? `Code Coordination : ${coordination.code}` : ""].filter(Boolean).join(" · ") },
             { primary: coordination?.address, secondary: [coordination?.phone, coordination?.email].filter(Boolean).join(" · ") },
-          ]} address={coordination?.address} /* Petit lot 10/12/2026 : adresse entière, jamais coupée par « … » (comme les écoles). */ />
+          ]} address={coordination?.address} /* Petit lot 10/12/2026 : adresse entière, jamais coupée par « … » (comme les écoles). */ /></HeaderPhoneName>
         </div>
         <div data-testid="coordination-institution-actions" className="flex shrink-0 items-center gap-2">
           <button type="button" onClick={() => void refreshCoordination()} disabled={refreshing} className="inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Actualiser" title="Actualiser"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/></button>
