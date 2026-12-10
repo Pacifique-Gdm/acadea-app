@@ -1,4 +1,5 @@
 import { countLabel, plural } from "../../utils/plural";
+import { useSmallPhone } from "../../hooks/useSmallPhone";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, query, updateDoc, where, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../../firebase";
@@ -17,6 +18,12 @@ const searchPlaceholders: Record<PlatformRecipientRole, string> = {
   coordination_admin: "Rechercher un nom ou une coordination…",
   sub_coordination_admin: "Rechercher un nom ou une coordination…",
   school_admin: "Rechercher une école (nom, sigle, ville)…",
+};
+/** Petit lot 3 (11/12/2026) : aide plus courte sur petit téléphone (moins de 400 px), pour qu'elle tienne sans coupure. */
+const shortSearchPlaceholders: Record<PlatformRecipientRole, string> = {
+  coordination_admin: "Nom ou coordination…",
+  sub_coordination_admin: "Nom ou coordination…",
+  school_admin: "École : nom, sigle, ville…",
 };
 /** 10/12/2026 : question du 2e champ et mots de la ligne du compte, selon le choix « Envoyer à ». */
 const recipientQuestions: Record<PlatformRecipientRole, string> = { coordination_admin: "Quelles coordinations ?", sub_coordination_admin: "Quelles sous-coordinations ?", school_admin: "Quelles écoles ?" };
@@ -119,6 +126,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
   const [status, setStatus] = useState("");
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const found = useRecipientSearch(role, search, section === "compose");
+  const smallPhone = useSmallPhone();
   const selectedIds = useMemo(() => selected.map((item) => item.uid), [selected]);
   const notifications = inbox?.unread ?? [];
   const sorted = useMemo(() => [...(inbox?.messages ?? [])].sort((a, b) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt)), [inbox?.messages]);
@@ -159,14 +167,15 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
           {Object.entries(roleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
-      <input className="input" type="search" aria-label="Rechercher un destinataire" placeholder={searchPlaceholders[role]} value={search} onChange={(event) => setSearch(event.target.value)} />
+      <input className="input" type="search" aria-label="Rechercher un destinataire" placeholder={(smallPhone ? shortSearchPlaceholders : searchPlaceholders)[role]} value={search} onChange={(event) => setSearch(event.target.value)} />
       {selected.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Destinataires choisis">
         {selected.map((recipient) => <button key={recipient.uid} type="button" className="max-w-full truncate rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700" title="Retirer" onClick={() => toggle(recipient)}>{recipient.name} ×</button>)}
       </div>}
       <fieldset className="grid max-h-72 min-w-0 gap-2 overflow-y-auto rounded border p-3">
         <legend className="px-1 text-sm font-semibold">{recipientQuestions[role]}</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>{found.loaded ? foundLabel : "Chargement…"}</span>
+          {/* Petit lot 3 : rien n'est annoncé (« 1 destinataire trouvé ») avant la première saisie. */}
+          <span data-recipient-count>{!found.loaded ? "Chargement…" : search.trim() ? foundLabel : ""}</span>
         </div>
         {found.recipients.map((recipient) => <label key={recipient.uid} className="flex min-w-0 items-center gap-2 text-sm">
           <input type="checkbox" checked={selectedIds.includes(recipient.uid)} disabled={!selectedIds.includes(recipient.uid) && selected.length >= MAX_PLATFORM_RECIPIENTS} onChange={() => toggle(recipient)} />

@@ -46,8 +46,8 @@ describe("Accueil de l'école : icônes des cartes", () => {
       expect(html).toContain('class="relief-montants relief-montants--icones"');
       expect(text(html)).toBe(`Officiel${amount}`);
       expect(amount.replace(/\s/g, " ")).toBe(written.replace(/\s/g, " "));
-      // Le chiffre ne se coupe jamais ; seule la monnaie peut passer à la ligne.
-      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(nbsp))}</span>${nbsp}<wbr/><small>`);
+      // Petit téléphone : le chiffre peut passer à la ligne entre deux groupes de milliers, jamais au milieu d'un groupe ; la monnaie aussi.
+      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(nbsp)).split(thin).join(`${thin}<wbr/>`)}</span>${nbsp}<wbr/><small>`);
     }
   });
 

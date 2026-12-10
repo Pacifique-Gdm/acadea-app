@@ -17,7 +17,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoadingSkeleton } from "../ui";
-import { HeaderRotation } from "./HeaderRotation";
+import { HeaderRotation, HeaderPhoneName } from "./HeaderRotation";
 import { usePhoneBack } from "../ui/phoneBack";
 import { userInitials } from "../../utils/userInitials";
 
@@ -219,11 +219,11 @@ export function Header({
         {logoContent}
       </button>
       {/* Lot Accueil : les informations reviennent, en alternance (voir HeaderRotation). */}
-      <HeaderRotation items={[
+      <HeaderPhoneName name={school.name}><HeaderRotation items={[
         { primary: userDisplayName ? `Bonjour, ${userDisplayName}` : "", secondary: `${roleLabel} · ${year.name}` },
         { primary: school.name, secondary: schoolMotto },
         { primary: school.address, secondary: school.phone },
-      ]} address={school.address} />
+      ]} address={school.address} /></HeaderPhoneName>
       {headerTools()}
     </div>
   );

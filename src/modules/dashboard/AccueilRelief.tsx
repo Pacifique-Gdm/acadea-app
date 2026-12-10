@@ -1,11 +1,39 @@
-import { useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { SMALL_PHONE_QUERY } from "../../hooks/useSmallPhone";
 
 /** « Accueil plat » (demande de Pacifique, 8/12/2026) : petites pièces communes à l'Accueil de
  * l'école et à celui de la Coordination. Le style est dans styles.css (classes « relief- »).
  * Aucun calcul ici : les montants arrivent déjà écrits. */
 
 const MONEY = /^(.*\d)(\s)(FC|\$)$/;
+
+/** Petit lot 3 (11/12/2026) : tailles essayées sur téléphone, de la plus lisible à la plus petite. */
+const PHONE_AMOUNT_SIZES = [14, 13, 12, 11, 10, 9, 8];
+
+/** Petit lot 3 (accord de Pacifique, 11/12/2026) : coupure possible entre deux groupes de milliers (après l'espace fine),
+ * jamais au milieu d'un groupe. Elle n'agit que sur petit téléphone (styles.css) ; ailleurs le chiffre reste sur une ligne. */
+function thousandGroups(number: string) {
+  const groups = number.split("\u202f");
+  return groups.map((group, index) => index < groups.length - 1 ? <Fragment key={index}>{group}{"\u202f"}<wbr /></Fragment> : <Fragment key={index}>{group}</Fragment>);
+}
+
+/** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque chiffre tient sur sa ligne,
+ * la même pour les 6 cartes. La monnaie passe à la ligne en dessous si besoin ; rien ne déborde. */
+function fitPhoneAmounts(box: HTMLElement) {
+  const values = [...box.querySelectorAll<HTMLElement>(".relief-case > p:last-child")];
+  for (const value of values) value.style.fontSize = "";
+  if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 639px)").matches) return;
+  // Petit téléphone (moins de 400 px) : le chiffre peut passer sur 2 lignes entre les milliers ; il suffit que rien ne déborde.
+  const smallPhone = window.matchMedia(SMALL_PHONE_QUERY).matches;
+  const fits = () => values.every((value) => smallPhone
+    ? value.scrollWidth <= value.clientWidth + 0.5
+    : (value.querySelector<HTMLElement>(".relief-chiffre") ?? value).getBoundingClientRect().width <= value.clientWidth + 0.5);
+  for (const size of PHONE_AMOUNT_SIZES) {
+    for (const value of values) value.style.fontSize = `${size}px`;
+    if (fits()) return;
+  }
+}
 
 /** Les 6 montants : 3 par ligne sur ordinateur, où la taille suit le plus long montant ; un par ligne sur téléphone.
  * Avec des icônes (Accueil de l'école, 10/12/2026) : petit carré gris clair devant le nom, et 3 par ligne sur téléphone
@@ -15,13 +43,26 @@ export function ReliefAmounts({ items }: { items: [label: string, value: string,
   const longestNumber = Math.max(...parts.map((item) => (item.match?.[1] ?? item.value).length));
   const longest = Math.max(9, longestNumber);
   const withIcons = parts.some((item) => item.icon);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const shown = items.map(([, value]) => value).join("|");
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (!withIcons || !box) return undefined;
+    let active = true;
+    const fit = () => { if (active) fitPhoneAmounts(box); };
+    fit();
+    void document.fonts?.ready.then(fit);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(fit);
+    observer?.observe(box);
+    return () => { active = false; observer?.disconnect(); };
+  }, [withIcons, shown]);
   return (
-    <div className={withIcons ? "relief-montants relief-montants--icones" : "relief-montants"}>
+    <div ref={boxRef} className={withIcons ? "relief-montants relief-montants--icones" : "relief-montants"}>
       <div style={{ "--relief-total": longest + 3, "--relief-chiffres": Math.max(6, longestNumber) } as CSSProperties}>
         {parts.map(({ label, value, icon: Icon, match }) => (
           <div key={label} className="relief-case">
             <p className="text-slate-500">{Icon && <span className="relief-icone" aria-hidden="true"><Icon /></span>}<span>{label}</span></p>
-            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{match[1]}</span>{match[2]}<wbr /><small>{match[3]}</small></> : value}</p>
+            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{thousandGroups(match[1])}</span>{match[2]}<wbr /><small>{match[3]}</small></> : value}</p>
           </div>
         ))}
       </div>
