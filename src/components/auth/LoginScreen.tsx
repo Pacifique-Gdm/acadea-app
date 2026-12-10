@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { FormEvent } from "react";
 import { Eye, EyeOff, Lock, Mail, ShieldCheck } from "lucide-react";
@@ -116,6 +116,28 @@ export function LoginScreen({
   // Fond flou seulement si la copie floue existe et se charge ; sinon l'écran d'aujourd'hui.
   const blurred = Boolean(blurSrc) && !blurFailed;
   const onBlurError = () => setBlurFailed(true);
+  // Ajout de Pacifique (10/12/2026), ordinateur seulement : le bas du bloc de gauche (slogan + 4 lignes cochées)
+  // s'arrête à la hauteur du bas de la carte blanche, la dernière ligne alignée sur son bord bas (1280 à 1920).
+  // Mesuré à l'écran, refait à chaque changement de taille ; téléphone inchangé (ce bloc y est caché).
+  const asideRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const [desktopTextBottom, setDesktopTextBottom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const aside = asideRef.current, card = cardRef.current;
+    if (!aside || !card) return undefined;
+    const align = () => {
+      if (!window.matchMedia?.("(min-width: 1024px)").matches) { setDesktopTextBottom(null); return; }
+      const gap = Math.round(aside.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom);
+      setDesktopTextBottom(gap > 0 ? gap : 0);
+    };
+    align();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(align);
+    observer?.observe(aside); observer?.observe(card);
+    window.addEventListener("resize", align);
+    // La carte arrive en glissant : la mesure est refaite à la fin de son animation d'entrée.
+    card.addEventListener("animationend", align);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", align); card.removeEventListener("animationend", align); };
+  }, []);
 
   useEffect(() => {
     const viewport = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
@@ -182,7 +204,7 @@ export function LoginScreen({
           <div className="absolute inset-0" style={{ background: DESKTOP_BLUR_VEIL }} />
         </div>
       )}
-      <aside className={`relative min-h-[120px] flex-[0_1_50%] overflow-hidden [border-radius:0_0_50%_50%/0_0_22px_22px] lg:h-auto lg:w-[55%] lg:flex-none lg:rounded-none${blurred ? " z-[1] max-lg:overflow-visible max-lg:[border-radius:0]" : ""}`}>
+      <aside ref={asideRef} className={`relative min-h-[120px] flex-[0_1_50%] overflow-hidden [border-radius:0_0_50%_50%/0_0_22px_22px] lg:h-auto lg:w-[55%] lg:flex-none lg:rounded-none${blurred ? " z-[1] max-lg:overflow-visible max-lg:[border-radius:0]" : ""}`}>
         {blurred && (
           // Téléphone : dessous, la même photo entière en flou léger, À L'ENDROIT (jusqu'en bas de l'écran), avec un voile blanc léger ;
           // par-dessus, la copie floue au même endroit que la photo nette, qui s'efface doucement sur elle.
@@ -214,7 +236,8 @@ export function LoginScreen({
             </li>
           ))}
         </ul>
-        <div className="absolute inset-x-0 bottom-0 hidden p-5 pb-10 text-white lg:block lg:p-14">
+        <div data-login-desktop-text className={`absolute inset-x-0 bottom-0 hidden p-5 pb-10 text-white lg:block lg:p-14${desktopTextBottom === null ? "" : " lg:pb-0"}`}
+          style={desktopTextBottom === null ? undefined : { bottom: desktopTextBottom }}>
           <h1 className="text-[1.65rem] font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-5xl">{LOGIN_SLOGAN}</h1>
           <ul className="mt-6 hidden gap-3 text-lg lg:grid">
             {LOGIN_ADVANTAGES.map((advantage, index) => (
@@ -231,7 +254,7 @@ export function LoginScreen({
       {/* Petit lot 10/12/2026 : sur petit écran, la zone de la carte garde toujours la hauteur de la carte (max-lg:min-h-fit) ;
           c'est la photo du haut qui rétrécit. Avant, la carte était coupée en haut et en bas. */}
       <div className={`relative flex min-h-0 flex-1 basis-0 flex-col items-center justify-center overflow-y-auto max-lg:min-h-fit ${blurred ? "bg-transparent px-4 py-3.5 max-lg:-mt-[62px]" : "bg-white px-5 py-2"} lg:mt-0 lg:basis-auto lg:overflow-visible lg:rounded-none ${blurred ? "" : "lg:bg-[#F5F7FB] "}lg:px-10 lg:py-6`}>
-      <section className={`flex w-full max-w-[460px] flex-1 flex-col justify-evenly gap-1 bg-white [animation:loginCardIn_520ms_ease-out] lg:block lg:flex-none lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-white/80 lg:p-6 lg:shadow-[0_24px_80px_rgba(15,23,42,0.10)]${blurred ? " relative z-[2] rounded-[24px] border border-white/80 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)]" : ""}`}>
+      <section ref={cardRef} className={`flex w-full max-w-[460px] flex-1 flex-col justify-evenly gap-1 bg-white [animation:loginCardIn_520ms_ease-out] lg:block lg:flex-none lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-white/80 lg:p-6 lg:shadow-[0_24px_80px_rgba(15,23,42,0.10)]${blurred ? " relative z-[2] rounded-[24px] border border-white/80 px-4 py-3.5 shadow-[0_18px_50px_rgba(15,23,42,0.16)]" : ""}`}>
         <div className="max-lg:[&>div]:min-h-0 max-lg:[@media(max-height:800px)]:[&_img]:max-h-16 max-lg:[@media(max-height:700px)]:[&_img]:max-h-12">
           <PlatformLogoSlot logoUrl={platformLogoUrl} shadow={false} slogan />
         </div>

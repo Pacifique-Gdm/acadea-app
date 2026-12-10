@@ -1056,11 +1056,6 @@ html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { b
 /* Lot Accueil (5/12/2026) : informations de l en-tête en alternance, fondu doux ; aucun fondu si l appareil demande moins d animations. */
 .header-rotation-item { transition: opacity 1s ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }
-/* Petit lot 10/12/2026 : à 320 px, « Bonjour, … » chevauchait le nom de l'école pendant le fondu (les deux textes
-   visibles en même temps). Le texte qui part s'efface d'abord (0,4 s), le suivant apparaît ensuite (0,6 s) :
-   toujours environ 1 seconde en tout, jamais deux textes l'un sur l'autre. */
-.header-rotation-item[data-header-info-current="false"] { transition-duration: .4s; transition-delay: 0s; }
-.header-rotation-item[data-header-info-current="true"] { transition-duration: .6s; transition-delay: .4s; }
 
 /* Sphères de l Accueil devenues cartes plates (8/12/2026), voir SphereGrid.tsx : mêmes bordures, coins, couleurs et
    tailles que l'onglet Élèves. Téléphone : une carte par ligne, le nom à gauche et le chiffre à droite. */

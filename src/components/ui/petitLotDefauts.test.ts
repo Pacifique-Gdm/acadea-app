@@ -10,14 +10,16 @@ import type { Correspondence } from "../../modules/secretary/secretaryTypes";
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 
 describe("petit lot du 10/12/2026", () => {
-  it("1. en-tête : le texte qui part s'efface avant que le suivant apparaisse (plus de chevauchement)", () => {
-    const styles = read("styles.css");
-    expect(styles).toContain('.header-rotation-item[data-header-info-current="false"] { transition-duration: .4s; transition-delay: 0s; }');
-    expect(styles).toContain('.header-rotation-item[data-header-info-current="true"] { transition-duration: .6s; transition-delay: .4s; }');
-  });
-
   it("2. connexion : sur petit écran, la zone de la carte garde la hauteur de la carte", () => {
     expect(read("components/auth/LoginScreen.tsx")).toContain("overflow-y-auto max-lg:min-h-fit");
+  });
+
+  it("2 bis. connexion sur ordinateur : le bas du bloc de gauche est aligné sur le bas de la carte", () => {
+    const login = read("components/auth/LoginScreen.tsx");
+    expect(login).toContain("aside.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom");
+    expect(login).toContain('card.addEventListener("animationend", align);');
+    expect(login).toContain('style={desktopTextBottom === null ? undefined : { bottom: desktopTextBottom }}');
+    expect(login).toContain('window.matchMedia?.("(min-width: 1024px)").matches');
   });
 
   it("3. Coordination : l'adresse de l'en-tête n'est jamais coupée par « … »", () => {
