@@ -173,7 +173,7 @@ test("Nouveau, 2 élèves : « Le même motif » par défaut, puis un motif par 
     .toHaveText("Responsable : Section primaire (automatique, selon la classe)");
   await expect(line).toHaveCount(0);
   await page.getByRole("button", { name: "Confirmer la prise en charge" }).click();
-  await expect(page.getByText("2 décision(s) confirmée(s) par le serveur.")).toBeVisible();
+  await expect(page.getByText("2 décisions confirmées par le serveur.")).toBeVisible();
   const sent = await page.evaluate(() => (window as unknown as { __requests: Record<string, unknown>[] }).__requests);
   expect(sent).toHaveLength(2);
   expect(sent[0]).toMatchObject({ studentId: "p1", reason: "personnel", personnelId: "t1" });

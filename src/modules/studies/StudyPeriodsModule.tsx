@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { useMemo, useState } from "react";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { hasSectionSchoolDays, resolveAllAttendanceSchoolDays, resolveAttendanceSchoolDays } from "../../utils/attendance";
@@ -96,7 +97,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   }
 
   const editor = editorOpen && <div data-testid="period-editor" className="grid min-w-0 gap-3 rounded border bg-white p-4">
-    <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${selectedPairs.length} couple(s) classe/jour concernés.`}</p>}</div>
+    <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p>}</div>
     {!editing && <p className="text-sm text-slate-600">Une seule période sera créée pour tout le groupe {studyVacationLabels[vacation]} sélectionné.</p>}
     <input className="input" placeholder="Libellé" value={label} onChange={(event) => setLabel(event.target.value)} />
     <div className="grid gap-2 sm:grid-cols-2"><input className="input" aria-label="Heure de début" type="time" value={start} onChange={(event) => setStart(event.target.value)} /><input className="input" aria-label="Heure de fin" type="time" value={end} onChange={(event) => setEnd(event.target.value)} /></div>

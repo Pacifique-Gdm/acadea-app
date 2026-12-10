@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AllocationApiError, allocationRequest, loadAllocationActivation, type AllocationActivationView, type AllocationWorkspace, type AllocationEvidence, type AllocationProof } from "../../services/feeAllocation";
 import { formatCurrencyMoney } from "../../utils/currency";
@@ -232,7 +233,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
       setSocialConfirmation('');
       setNotice(`${done > 1 ? `${done} classes publiées` : '1 classe publiée'}. ${view?.status === 'EN_PREPARATION' ? 'Aucun argent ne bouge avant l’activation.' : 'Seuls les paiements reçus à partir de maintenant suivent cette répartition.'}`);
     } catch (e) {
-      setError(`${done} classe(s) publiée(s) sur ${planCount}. ${errorText(e)} Cliquez de nouveau pour continuer : les classes déjà publiées ne sont pas refaites.`);
+      setError(`${countLabel(done, "classe publiée", "classes publiées")} sur ${planCount}. ${errorText(e)} Cliquez de nouveau pour continuer : les classes déjà publiées ne sont pas refaites.`);
     } finally {
       try { setView(await loadAllocationActivation(schoolId)); } catch { /* l'icône « Actualiser » reste disponible */ }
       locked.current = false; setBusy(false); setActionBusy('');
@@ -278,7 +279,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
     {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
     {uncertain && <div role="status"><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p><Action busy={busy && actionBusy === 'retry'} disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action></div>}
     {view && <>
-      {run && <p role="status" className="text-sm">{run.scanned} écritures examinées · {run.blockedCount ? payrollOnly ? '1 paiement de personnel à vérifier' : run.blockedCount + ' écriture(s) à vérifier' : 'aucune écriture signalée'}. {run.stale ? 'Les écritures ont changé : vérification à actualiser.' : run.status === 'COMPLETE' ? 'Vérification terminée.' : run.status === 'RUNNING' ? 'Vérification en cours.' : run.reason}</p>}
+      {run && <p role="status" className="text-sm">{run.scanned} écritures examinées · {run.blockedCount ? payrollOnly ? '1 paiement de personnel à vérifier' : countLabel(run.blockedCount, 'écriture') + ' à vérifier' : 'aucune écriture signalée'}. {run.stale ? 'Les écritures ont changé : vérification à actualiser.' : run.status === 'COMPLETE' ? 'Vérification terminée.' : run.status === 'RUNNING' ? 'Vérification en cours.' : run.reason}</p>}
       {view.status === 'EN_PREPARATION' ? <>
         {actionRow(!workspace.configs.length ? <p className="text-sm">Utilisez « + Ajouter » pour préparer la première répartition.</p>
           : planCount ? primary('publish-all', planCount > 1 ? `Préparer et publier les ${planCount} classes` : 'Préparer et publier la répartition', () => void publishAll(), socialMissing)

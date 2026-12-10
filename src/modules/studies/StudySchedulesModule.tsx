@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { AdminDrawer } from "../../components/ui";
@@ -105,7 +106,7 @@ export function StudySchedulesModule({ user, school, year, data }: { user: AppUs
     if (!current || !ready || operationPending.current) return;
     const nextReport = checkTimetable(entries);
     setReport(nextReport); setReportStamp(currentStamp);
-    setFeedback(nextReport.valid ? "Vérification réussie pour cette version et ces sources." : `${nextReport.errors.length} erreur(s) détectée(s).`);
+    setFeedback(nextReport.valid ? "Vérification réussie pour cette version et ces sources." : `${countLabel(nextReport.errors.length, "erreur détectée", "erreurs détectées")}.`);
   }
   async function transition(publishing: boolean) {
     if (!current || !currentInScope || !ready || operationPending.current || !reportFresh || !report?.valid) return;

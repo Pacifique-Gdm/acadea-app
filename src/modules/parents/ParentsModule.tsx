@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useState } from "react";
 import { Edit3, Search, Trash2 } from "lucide-react";
 import { ParentFormEditor } from "../../components/parents/ParentFormEditor";
@@ -77,7 +78,7 @@ export function ParentsModule({
                       </span>
                     </div>
                     <p className="break-words text-sm text-slate-500">{parent.phone} | {parent.email}</p>
-                    <p className="break-words text-sm text-slate-500">{children.length} enfant(s): {children.map((student) => `${student.nom} ${student.prenom}`).join(", ") || "aucun"}</p>
+                    <p className="break-words text-sm text-slate-500">{countLabel(children.length, "enfant")} : {children.map((student) => `${student.nom} ${student.prenom}`).join(", ") || "aucun"}</p>
                   </div>
                   {canEdit && (
                     <div className="flex flex-wrap gap-2">

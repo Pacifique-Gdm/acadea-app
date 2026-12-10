@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 // Lots 10 et 11 : écrans des conseillers. Tout est en LECTURE SEULE, sauf les fiches de visite
 // (Conseiller pédagogique). Aucune donnée d'argent n'est demandée au serveur ni affichée.
 import { useMemo, useState } from "react";
@@ -22,7 +23,7 @@ export function AdvisorTeachersContent({ overview, loading, error, onRetry }: { 
     {overview && overview.teachers.length === 0 && <p className={card}>Aucun enseignant dans votre périmètre.</p>}
     {overview?.teachers.map((teacher) => <article key={teacher.id} className={card}>
       <p className="font-semibold text-ink">{teacher.teacherName}</p>
-      <p className="text-xs text-slate-500">{teacher.courses.length} cours · {teacher.weeklyPeriods} période(s) par semaine</p>
+      <p className="text-xs text-slate-500">{teacher.courses.length} cours · {countLabel(teacher.weeklyPeriods, "période")} par semaine</p>
       {teacher.courses.length > 0 ? <ul className="mt-2 grid gap-1 text-sm">{teacher.courses.map((course) => <li key={`${course.classId}-${course.subjectId}`}>{course.className} · {course.subjectName} · {course.weeklyPeriods} p/sem.</li>)}</ul> : <p className="mt-1 text-sm text-slate-500">Sans affectation.</p>}
     </article>)}
   </section>;
@@ -37,7 +38,7 @@ export function AdvisorStudentsContent({ scope }: { scope: Scope }) {
     <input className="input" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
     <ErrorNotice error={error} fallback="Élèves indisponibles." onRetry={retry} />
     {!value && loading && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
-    {value && <p className="text-xs text-slate-500">{shown.length} élève(s)</p>}
+    {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
     {shown.slice(0, 300).map((student) => <article key={student.id} className={card}>
       <p className="font-semibold text-ink">{student.name}</p>
       <p className="text-sm text-slate-600">{[student.className, student.section, student.matricule && `Matricule ${student.matricule}`, student.gender].filter(Boolean).join(" · ")}</p>
@@ -54,8 +55,8 @@ export function AdvisorGradesContent({ scope }: { scope: Scope }) {
     {!value && loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
     {value && value.classes.length === 0 && <p className={card}>Aucune cote complète pour le moment.</p>}
     {value?.classes.map((item) => <article key={item.classId} className={card}>
-      <p className="font-semibold text-ink">{item.className} <span className="text-xs font-normal text-slate-500">· {item.section} · {item.students} élève(s)</span></p>
-      {item.slots.length === 0 ? <p className="text-sm text-slate-500">Aucune période complète.</p> : <ul className="mt-1 grid gap-1 text-sm">{item.slots.map((slot) => <li key={slot.slot}>{slot.label} · moyenne {slot.average ?? "—"} % · {slot.evaluated} évalué(s)</li>)}</ul>}
+      <p className="font-semibold text-ink">{item.className} <span className="text-xs font-normal text-slate-500">· {item.section} · {countLabel(item.students, "élève")}</span></p>
+      {item.slots.length === 0 ? <p className="text-sm text-slate-500">Aucune période complète.</p> : <ul className="mt-1 grid gap-1 text-sm">{item.slots.map((slot) => <li key={slot.slot}>{slot.label} · moyenne {slot.average ?? "—"} % · {countLabel(slot.evaluated, "évalué")}</li>)}</ul>}
     </article>)}
   </div>;
 }

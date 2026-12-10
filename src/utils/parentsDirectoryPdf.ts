@@ -1,3 +1,4 @@
+import {  } from "./plural";
 import type { School, SchoolYear } from "../types";
 import {
   fallbackText,
@@ -74,7 +75,7 @@ export async function printParentsDirectoryPdf({
           { header: "E-mail", render: (row) => row.email },
           { header: "Nombre d'enfants", render: (row) => row.childrenCount, align: "center" },
           { header: "Enfants liés", render: (row) => row.childrenNames },
-          { header: "Classe(s)", render: (row) => row.classLabels },
+          { header: "Classes", render: (row) => row.classLabels },
         ],
         rows,
         "Aucun parent ou tuteur ne correspond aux filtres appliqués.",

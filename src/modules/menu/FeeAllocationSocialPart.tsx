@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AdminDrawer } from "../../components/ui";
 import type { FeeAllocationRubric } from "../../types/feeAllocation";
@@ -142,7 +143,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
       const published = await publishSocialParts(request.current);
       const subCount = Object.keys(request.current.socialSubRubrics ?? {}).length;
       request.current = null; setUncertain(false); setConfirmation(""); setMissing([]); typedTextSaved();
-      setNotice(`Partie 2 publiée pour ${published.length} frais${subCount ? `, sous-rubriques des cas sociaux de ${subCount} rubrique(s)` : ""}. Elle s'applique aux prochains paiements des cas sociaux ; les paiements déjà répartis ne changent pas.`);
+      setNotice(`Partie 2 publiée pour ${published.length} frais${subCount ? `, sous-rubriques des cas sociaux de ${countLabel(subCount, "rubrique")}` : ""}. Elle s'applique aux prochains paiements des cas sociaux ; les paiements déjà répartis ne changent pas.`);
       setReload((n) => n + 1); onPublished();
     } catch (cause) {
       const pending = !(cause instanceof AllocationApiError && cause.confirmedRejection);

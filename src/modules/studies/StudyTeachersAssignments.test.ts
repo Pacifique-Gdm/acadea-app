@@ -36,7 +36,7 @@ describe("StudyTeachers assignment editor contract", () => {
   it("derives sections from the selected teacher and removes manual section selection", () => {
     expect(moduleSource).toContain("userSectionIds(selectedAssignmentTeacher ?? {})");
     expect(moduleSource).toContain("teacherSections.includes(studyClassSection(item))");
-    expect(moduleSource).toContain("Section(s) attribuée(s) :");
+    expect(moduleSource).toContain('{plural(teacherSections.length, "Section attribuée", "Sections attribuées")} :');
     expect(moduleSource).not.toContain(">Section<select");
     expect(moduleSource).toContain("teacherSections.length === 0");
   });

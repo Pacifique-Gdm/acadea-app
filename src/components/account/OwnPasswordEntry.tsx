@@ -69,7 +69,7 @@ export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?:
               <PasswordField label="Confirmer le nouveau mot de passe" value={confirmation} onChange={(value) => { setConfirmation(value); setError(""); }} autoComplete="new-password" disabled={saving} minLength={PASSWORD_MIN_LENGTH} />
               <p className={`text-xs font-semibold ${ruleMet ? "text-mint" : "text-amber-700"}`}>Au moins {PASSWORD_MIN_LENGTH} caractères, et les deux nouveaux identiques.</p>
               <ErrorNotice error={error} />
-              <p className="break-words rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Si vous avez oublié votre mot de passe actuel, demandez au Super admin de vous en donner un nouveau.</p>
+              <p className="break-words rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Si vous avez oublié votre mot de passe actuel, contactez l'équipe ACADÉA, demandez-leur de vous en donner un nouveau.</p>
               <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
             </>}
       </form>

@@ -1,3 +1,4 @@
+import { countLabel, plural } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { collection, doc, limit, onSnapshot, query, updateDoc, where, type Firestore } from "@firebase/firestore";
 import { db, firebaseReady } from "../../firebase";
@@ -9,7 +10,7 @@ import { activityTimestamp } from "../../utils/activityHistory";
 import type { AppNotification, AppUser, Message } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../../components/ui";
-import { pluralWord, recipientCountLabel, SEND_TO_LABEL } from "../messages/administrativeRecipientSelection";
+import { recipientCountLabel, SEND_TO_LABEL } from "../messages/administrativeRecipientSelection";
 
 const roleLabels: Record<PlatformRecipientRole, string> = { coordination_admin: "Coordinations", sub_coordination_admin: "Sous-coordinations", school_admin: "Administrateurs d'école" };
 const searchPlaceholders: Record<PlatformRecipientRole, string> = {
@@ -148,7 +149,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
 
   // Une école (ou une coordination) compte une fois, même si elle a plusieurs comptes destinataires.
   const chosenPlaces = new Set(selected.map((recipient) => role === "school_admin" ? recipient.schoolId ?? recipient.uid : role === "coordination_admin" ? recipient.coordinationId ?? recipient.uid : recipient.place || recipient.uid)).size;
-  const foundLabel = found.unit === "schools" ? `${found.total} ${pluralWord(found.total, "école trouvée", "écoles trouvées")}` : `${found.total} ${pluralWord(found.total, "destinataire trouvé", "destinataires trouvés")}`;
+  const foundLabel = found.unit === "schools" ? countLabel(found.total, "école trouvée", "écoles trouvées") : countLabel(found.total, "destinataire trouvé", "destinataires trouvés");
 
   return <section className="grid min-w-0 gap-4">
     {section === "compose" && <div className="grid min-w-0 gap-3 rounded border bg-white p-5 shadow-sm">
@@ -186,7 +187,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
     {section === "inbox" && <div className="grid gap-2 rounded border bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">Messages et réponses</h2>
-        {notifications.length > 0 && <button type="button" className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => void markRead()}>{notifications.length} non lu(s) · marquer comme lus</button>}
+        {notifications.length > 0 && <button type="button" className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => void markRead()}>{notifications.length} non {plural(notifications.length, "lu")} · marquer comme lus</button>}
       </div>
       {inbox?.messages === null && <LoadingSkeleton label="Chargement…" shape="rows" count={3} />}
       {inbox?.messages && sorted.length === 0 && <p className="text-sm text-slate-500">Aucun message.</p>}

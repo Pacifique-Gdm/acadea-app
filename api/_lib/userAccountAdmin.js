@@ -14,6 +14,12 @@ export const PASSWORD_MIN_LENGTH = 6;
 const PASSWORD_MAX_LENGTH = 128;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Petit lot 2 (10/12/2026) : même règle que la création d'un compte (isValidProvisioningPhone, requireServicePhone). */
+export function isValidAccountPhone(phone) {
+  const normalized = typeof phone === "string" ? phone.trim() : "";
+  return normalized.length <= 50 && normalized.replace(/\D/g, "").length >= 6 && /^\+?[0-9][0-9 ()-]*$/.test(normalized);
+}
+
 const fail = (statusCode, code, message) => { throw Object.assign(new Error(message), { statusCode, code }); };
 const text = (value, max = 150) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, max) : "");
 const safeId = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -87,11 +93,12 @@ export async function readUserAccount(db, userId) {
     }))
     .sort((left, right) => right.at.localeCompare(left.at))
     .slice(0, 5);
-  return { account: publicAccount(userId, data), nameParts, history };
+  // Le téléphone du compte sort seul, à côté des six champs (petit lot 2).
+  return { account: publicAccount(userId, data), nameParts, phone: String(data.phone ?? ""), history };
 }
 
-function changeList({ nameChanged, emailChanged, passwordChanged }) {
-  return [nameChanged && "nom", emailChanged && "adresse de connexion", passwordChanged && "mot de passe"].filter(Boolean).join(", ");
+function changeList({ nameChanged, phoneChanged, emailChanged, passwordChanged }) {
+  return [nameChanged && "nom", phoneChanged && "téléphone", emailChanged && "adresse de connexion", passwordChanged && "mot de passe"].filter(Boolean).join(", ");
 }
 
 /** Année active de l'école : l'Historique de l'école (tiroir du Super admin) montre les traces de cette année. */
@@ -119,7 +126,7 @@ function accountAudit({ db, caller, target, userId, metadata, schoolYearId }) {
  * en arrière dans Firebase.
  */
 export async function updateUserAccount({ auth, db, caller, body }) {
-  const allowedKeys = ["action", "userId", "name", "nameParts", "email", "password"];
+  const allowedKeys = ["action", "userId", "name", "nameParts", "phone", "email", "password"];
   if (Object.keys(body).some((key) => !allowedKeys.includes(key))) fail(400, "invalid-argument", "Champ non autorisé.");
   const userId = text(body.userId, 128);
   const { ref, data: target } = await readTarget(db, userId);
@@ -138,6 +145,11 @@ export async function updateUserAccount({ auth, db, caller, body }) {
   const password = typeof body.password === "string" ? body.password : "";
   if (!name) fail(400, "invalid-argument", "Le nom est requis.");
   if (!EMAIL_PATTERN.test(email)) fail(400, "invalid-argument", "Adresse de connexion invalide.");
+  // Téléphone : absent = inchangé ; s'il change, même règle qu'à la création du compte.
+  const previousPhone = String(target.phone ?? "");
+  const phone = typeof body.phone === "string" ? body.phone.trim() : previousPhone;
+  const phoneChanged = phone !== previousPhone;
+  if (phoneChanged && !isValidAccountPhone(phone)) fail(400, "invalid-argument", "Téléphone invalide.");
   if (password && (password.length < PASSWORD_MIN_LENGTH || password.length > PASSWORD_MAX_LENGTH)) fail(400, "invalid-argument", `Le mot de passe doit avoir au moins ${PASSWORD_MIN_LENGTH} caractères.`);
 
   const previousAuth = await auth.getUser(userId);
@@ -150,7 +162,7 @@ export async function updateUserAccount({ auth, db, caller, body }) {
   const nameChanged = name !== previousName || profileNameChanged || (previousAuth.displayName ?? "") !== name;
   const emailChanged = email !== previousEmail || String(target.email ?? "").toLowerCase() !== email;
   const passwordChanged = Boolean(password);
-  if (!nameChanged && !emailChanged && !passwordChanged) fail(400, "invalid-argument", "Aucun changement à enregistrer.");
+  if (!nameChanged && !phoneChanged && !emailChanged && !passwordChanged) fail(400, "invalid-argument", "Aucun changement à enregistrer.");
 
   const authPatch = {
     ...(nameChanged ? { displayName: name } : {}),
@@ -169,7 +181,7 @@ export async function updateUserAccount({ auth, db, caller, body }) {
 
   const now = new Date().toISOString();
   const schoolYearId = await activeSchoolYearId(db, target.schoolId).catch(() => undefined);
-  const changes = changeList({ nameChanged, emailChanged, passwordChanged });
+  const changes = changeList({ nameChanged, phoneChanged, emailChanged, passwordChanged });
   const metadata = {
     accountChange: true,
     byOwner: false,
@@ -177,14 +189,16 @@ export async function updateUserAccount({ auth, db, caller, body }) {
     role: String(target.role ?? ""),
     ...(nameChanged ? { previousName, newName: name } : {}),
     ...(emailChanged ? { previousEmail, newEmail: email } : {}),
+    ...(phoneChanged ? { previousPhone, newPhone: phone } : {}),
   };
   try {
     await db.runTransaction(async (transaction) => {
       const parentRef = target.role === "parent" && safeId(target.parentId) ? db.doc(`parents/${target.parentId}`) : null;
       const parentSnapshot = parentRef ? await transaction.get(parentRef) : null;
-      transaction.update(ref, { name, email, updatedAt: now, updatedBy: caller.uid });
-      if (profile && profileRef && nameParts) transaction.update(profileRef, { ...nameParts, updatedAt: now, updatedBy: caller.uid });
-      if (parentRef && parentSnapshot?.exists) transaction.update(parentRef, { fullName: name, email, updatedAt: now, updatedBy: caller.uid });
+      const phonePatch = phoneChanged ? { phone } : {};
+      transaction.update(ref, { name, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
+      if (profile && profileRef && nameParts) transaction.update(profileRef, { ...nameParts, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
+      if (parentRef && parentSnapshot?.exists) transaction.update(parentRef, { fullName: name, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
       const audit = accountAudit({ db, caller, target, userId, metadata, schoolYearId });
       transaction.create(audit.ref, audit.data);
     });
@@ -201,7 +215,7 @@ export async function updateUserAccount({ auth, db, caller, body }) {
     }
     throw error;
   }
-  return { account: publicAccount(userId, { ...target, name, email }), nameParts, changes };
+  return { account: publicAccount(userId, { ...target, name, email }), nameParts, phone, changes };
 }
 
 /**

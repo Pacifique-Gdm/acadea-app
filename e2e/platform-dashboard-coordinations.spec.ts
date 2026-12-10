@@ -67,7 +67,7 @@ test("compare la répartition des Coordinations à Firestore et conserve le resp
   };
   const schoolCard = dashboardCard(page, "Répartition des écoles par statut");
   const coordinationCard = dashboardCard(page, "Répartition des Coordinations par statut");
-  await expect(coordinationCard).toContainText(`${statuses.length} Coordination(s)`);
+  await expect(coordinationCard).toContainText(`${statuses.length} ${statuses.length >= 2 ? "Coordinations" : "Coordination"}`);
   for (const [label, value] of Object.entries(expected)) {
     if (label === "Autres" && value === 0) {
       await expect(coordinationCard.getByText(label, { exact: true })).toHaveCount(0);

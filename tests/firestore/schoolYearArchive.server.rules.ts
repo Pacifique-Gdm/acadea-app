@@ -59,7 +59,7 @@ describe("archives en lecture seule côté serveur", () => {
   });
   it("compte les paiements de l'année et les arriérés encaissés cette année", async () => {
     const result = await executeSchoolYearArchive({ db, caller: caller("cashier"), body: { action: "archive-summary", schoolId: "school", schoolYearId: "archived-year" } });
-    expect(result.items[0]).toEqual({ label: "Paiements", detail: "2 opération(s) enregistrée(s)" });
+    expect(result.items[0]).toEqual({ label: "Paiements", detail: "2 opérations enregistrées" });
   });
   it("réévalue le lien Parent après suppression", async () => {
     await db.doc("parents/parent-profile").update({ studentIds: [] });

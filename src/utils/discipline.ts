@@ -1,3 +1,4 @@
+import { countLabel } from "./plural";
 import type { DisciplineSanction, Student } from "../types";
 
 export function disciplineStudentName(student: Student) {
@@ -21,7 +22,7 @@ export function disciplineSignalBody(sanction: DisciplineSanction) {
     `Type de sanction : ${sanction.sanctionType || "Non renseigné"}`,
     `Description : ${sanction.description || "Non renseigné"}`,
     `Date de début : ${sanction.startDate}`,
-    `Durée : ${sanction.duration} jour(s)`,
+    `Durée : ${countLabel(sanction.duration, "jour")}`,
     `Date prévue de fin : ${sanction.expectedEndDate}`,
     `Observation : ${sanction.observation || "Non renseigné"}`,
     `Récidive : ${sanction.recurrenceNumber}`,

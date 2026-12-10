@@ -1,3 +1,4 @@
+import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { TreeArrowName } from "./TreeArrowName";
@@ -32,6 +33,23 @@ import { feeAllocationPdfSections } from "../../utils/feeAllocationPdf";
 import { FeeAllocationActivation } from "./FeeAllocationActivation";
 import { useAllocationChangeCounters } from "../../services/feeAllocationChangeCounter";
 import { AllocationActionButton as Action } from "./AllocationActionButton";
+import { allAllocationChoiceLabel } from "./allocationChoiceLabel";
+
+// Petit lot 2 (10/12/2026) : à 320, « Tous les frais » était coupé en « Tou… » dans la barre (qui reste sur une ligne,
+// décision 1.15.2). Sous 640 px, la liste dit « Tous » / « Toutes » à côté du filtre « Frais » / « Classe ».
+const NARROW_QUERY = "(max-width: 639px)";
+function useNarrowScreen() {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(NARROW_QUERY).matches);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia(NARROW_QUERY);
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return narrow;
+}
 import { SocialLinesEditor, SocialPartEditor } from "./FeeAllocationSocialPart";
 import { socialPartRubrics, type SocialPartLine } from "./feeAllocationSocialPartPreview";
 import { userFacingError } from "../../utils/userFacingError";
@@ -103,6 +121,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<AllocationFilter>({ kind: "fee", value: "", from: "", to: "" });
+  const narrowScreen = useNarrowScreen();
   const [editor, setEditor] = useState<{ workspace: AllocationWorkspace; config?: FeeAllocationConfig } | null>(null);
   const [detail, setDetail] = useState<AllocationRow | null>(null);
   // Petit lot 1.53.5 : lignes colorées au clic (plusieurs à la fois ; un nouveau clic retire la couleur).
@@ -264,7 +283,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
       <div className={`grid min-w-0 items-center gap-1 sm:gap-2 ${configurable ? 'grid-cols-4' : 'grid-cols-3'}`} data-allocation-commands data-drawer-line-group>
         {configurable && <button type="button" className="primary-button min-h-11 min-w-0 justify-center whitespace-nowrap px-1 text-xs sm:px-3 sm:text-sm" data-line="button" disabled={!current} onClick={() => setEditor({ workspace: workspaces[0] })}>+ Ajouter</button>}
         <label className="min-w-0" data-line="list"><span className="sr-only">Filtre</span><select aria-label="Filtre" className="input h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" value={filter.kind} onChange={event => setFilter({ kind: event.target.value as AllocationFilter["kind"], value: event.target.value === "period" ? "year" : "", from: "", to: "" })}><option value="fee">Frais</option><option value="class">Classe</option><option value="period">Période</option></select></label>
-        <label className="min-w-0" data-line="list"><span className="sr-only">Valeur du filtre</span><select aria-label="Valeur correspondante" className="input h-11 w-full min-w-0 truncate px-1 text-xs sm:px-3 sm:text-sm" value={filter.value} onChange={event => setFilter({ ...filter, value: event.target.value })}>{filter.kind === "period" ? periods.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="">{filter.kind === "fee" ? "Tous les frais" : "Toutes les classes"}</option>{choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>}</select></label>
+        <label className="min-w-0" data-line="list"><span className="sr-only">Valeur du filtre</span><select aria-label="Valeur correspondante" className="input h-11 w-full min-w-0 truncate px-1 text-xs sm:px-3 sm:text-sm" value={filter.value} onChange={event => setFilter({ ...filter, value: event.target.value })}>{filter.kind === "period" ? periods.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="">{allAllocationChoiceLabel(filter.kind === "fee" ? "fee" : "class", narrowScreen)}</option>{choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>}</select></label>
         <Action busy={pdfBusy} disabled={!current || !hasConfiguration} className="secondary-button w-full min-w-0 justify-items-center px-1 text-xs sm:px-3 sm:text-sm" onClick={() => void exportPdf()}>PDF</Action>
       </div>
       {/* F2 (27/11/2026) : le bouton direct « Partie 2 — cas sociaux » (doublon) est retiré ; la partie 2 s'ouvre depuis le détail d'une rubrique. */}
@@ -278,7 +297,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     {(error || projection.error) && <div role="alert" className="rounded border border-red-200 p-3 text-sm"><p>{error || projection.error}</p>{workspaces.length > 0 && <p>Les données conservées ne sont pas revérifiées. L'export et les modifications sont bloqués.</p>}<Action busy={loading} className="secondary-button mt-2" onClick={() => void refresh("reload")}>Réessayer la consultation</Action></div>}
     {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
     {/* Lot 27a : un paiement n'est jamais bloqué ; s'il n'a pas pu être réparti tout de suite, il attend ici. */}
-    {ready && !staffView && workspaces.some(w => (w.pendingAllocations ?? 0) > 0) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{workspaces.reduce((n, w) => n + Math.max(0, w.pendingAllocations ?? 0), 0)} encaissement(s) enregistré(s) en attente de répartition. Ils ont bien été encaissés ; la répartition sera reprise automatiquement ou rapprochée par l'Administrateur.</p>}
+    {ready && !staffView && workspaces.some(w => (w.pendingAllocations ?? 0) > 0) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{countLabel(workspaces.reduce((n, w) => n + Math.max(0, w.pendingAllocations ?? 0), 0), "encaissement enregistré", "encaissements enregistrés")} en attente de répartition. Ils ont bien été encaissés ; la répartition sera reprise automatiquement ou rapprochée par l'Administrateur.</p>}
     {ready && <CoordinationModelBanner status={modelStatus} />}
     {/* Petit lot 1.53.5 : une seule barre pour tous les tableaux, toujours collée en bas du drawer. */}
     {/* Petit lot 10/12/2026 : plus de marge en plus entre les tableaux (40 px de vide) ; seul l'écart normal du tiroir reste. */}

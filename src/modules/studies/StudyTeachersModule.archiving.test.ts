@@ -8,7 +8,7 @@ describe("historique des Enseignants archivés", () => {
     expect(source).toContain('teachers.filter((teacher) => teacher.status === "active")');
     expect(source).toContain('teachers.filter((teacher) => teacher.status === "inactive")');
     expect(source).toContain("Historique des enseignants archivés");
-    expect(source).toContain("affectation(s) historique(s)");
+    expect(source).toContain('"affectation historique", "affectations historiques"');
   });
 
   it("garde la fiche archivée en lecture seule", () => {

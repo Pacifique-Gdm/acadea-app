@@ -1,3 +1,4 @@
+import { plural } from "../../utils/plural";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -698,8 +699,8 @@ export function ParentPortal({
               <Metric label="E-mail" value={user.email} />
               <Metric label="École" value={school.name} />
               <Metric label="Année scolaire" value={year.name} />
-              <Metric label="Enfant(s)" value={String(yearData.students.length)} />
-              <Metric label="Notification(s)" value={String(unread)} />
+              <Metric label={plural(yearData.students.length, "Enfant")} value={String(yearData.students.length)} />
+              <Metric label={plural(unread, "Notification")} value={String(unread)} />
             </div>
           </div>
         </AdminDrawer>

@@ -30,7 +30,7 @@ describe("répartition des statuts du Dashboard Super Administrateur", () => {
       title: "Répartition des Coordinations par statut",
       description: "Test",
       total: 1,
-      totalLabel: "Coordination(s)",
+      totalLabel: "Coordination",
       items,
     }));
     expect(markup).not.toContain("NaN");
