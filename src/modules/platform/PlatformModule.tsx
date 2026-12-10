@@ -1,5 +1,5 @@
 import { countLabel, plural } from "../../utils/plural";
-import { HeaderRotation, HeaderPhoneName } from "../../components/layout/HeaderRotation";
+import { HeaderRotation } from "../../components/layout/HeaderRotation";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
@@ -1367,10 +1367,10 @@ export function PlatformModule({
               </AcadeaLogo>
             </div>
             {/* Lot Accueil (5/12/2026) : informations en alternance, comme les écoles (Super admin : « Acadéa »). */}
-            <HeaderPhoneName name="Plateforme Acadéa"><HeaderRotation items={[
+            <HeaderRotation items={[
               { primary: user.name ? `Bonjour, ${user.name}` : "", secondary: roleLabels[user.role] },
               { primary: "Plateforme Acadéa", secondary: "dashboard SaaS anonymisé" },
-            ]} /></HeaderPhoneName>
+            ]} />
             {/* Lot 25 : actualisation et cloche, comme chez l'Administrateur. */}
             <button type="button" onClickCapture={() => setHeaderRefreshToken((value) => value + 1)} onClick={() => onRefresh?.()} className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser"><RefreshCw className="h-4 w-4" /></button>
             <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
