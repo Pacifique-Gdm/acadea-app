@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
-import { AdminDrawer, PasswordField } from "../../components/ui";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AdminDrawer, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftFrom, personNameDraftProblem, personNameOf, personNamePayload, type PersonNameDraft } from "../../components/ui";
+import { loginEmailDomain } from "../../../api/_lib/personName.js";
 import { UserAccountDrawer } from "../../components/account/UserAccountDrawer";
 import type { AppUser, Coordination } from "../../types";
 import { createCoordinator, setCoordinatorStatus, updateCoordinationAsSuperAdmin, updateCoordinator } from "../../services/coordinationService";
@@ -11,6 +12,13 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
   const [values, setValues] = useState({ name: "", code: "", phone: "", email: "", address: "" });
   const [editor, setEditor] = useState<"new" | AppUser | null>(null);
   const [identity, setIdentity] = useState({ name: "", phone: "", email: "", password: "" });
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe ; à l'ajout, adresse = Prénom + Nom @ sigle de la Coordination tant
+  // qu'elle n'a pas été tapée à la main. En modification, l'adresse ne change jamais toute seule.
+  const [nameDraft, setNameDraft] = useState<PersonNameDraft>(emptyPersonName);
+  const [initialGender, setInitialGender] = useState("");
+  const [emailEdited, setEmailEdited] = useState(false);
+  const suggestedEmail = useMemo(() => autoLoginEmail(nameDraft, loginEmailDomain(coordination.code || coordination.name), coordinators.map((user) => user.email ?? "")), [coordination.code, coordination.name, coordinators, nameDraft]);
+  useEffect(() => { if (editor === "new" && !emailEdited) setIdentity((current) => current.email === suggestedEmail ? current : { ...current, email: suggestedEmail }); }, [editor, emailEdited, suggestedEmail]);
   // 9/12/2026 : nouveau mot de passe donné par le Super admin (tiroir « Modifier l'utilisateur »).
   const [passwordTarget, setPasswordTarget] = useState("");
   const [removeTarget, setRemoveTarget] = useState<AppUser | null>(null);
@@ -28,6 +36,7 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
   function editUser(user: "new" | AppUser) {
     setEditor(user); setError(""); setMessage(""); setRemoveTarget(null);
     setIdentity(user === "new" ? { name: "", email: "", phone: "", password: "" } : { name: user.name, email: user.email, phone: user.phone ?? "", password: "" });
+    setNameDraft(user === "new" ? emptyPersonName() : personNameDraftFrom(user)); setInitialGender(user === "new" ? "" : user.gender ?? ""); setEmailEdited(false);
   }
   function closePanel() {
     if (busy) return;
@@ -59,8 +68,9 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
       </div><button type="button" disabled={busy} className="secondary-button w-full min-w-0 justify-center" onClick={() => setPasswordTarget(user.id)} data-coordinator-password>Mot de passe et connexion</button></article>)}
       {removeTarget && <div role="alertdialog" aria-label="Supprimer le Coordinateur" className="grid min-w-0 gap-3 rounded border border-red-200 p-3"><p>Supprimer l'accès de {removeTarget.name} ? La Coordination, ses écoles et les historiques seront conservés.</p><label className="grid gap-1 text-sm">Tapez SUPPRIMER CE COORDINATEUR<input className="input min-w-0" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} disabled={busy}/></label><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRemoveTarget(null)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy || confirmation !== "SUPPRIMER CE COORDINATEUR"} onClick={() => void run(() => setCoordinatorStatus(coordination.id, removeTarget.id, "remove-coordinator", confirmation), "Accès du Coordinateur supprimé.")}>Confirmer la suppression</button></div></div>}
     </div>}
-    {editor && (panel === "coordinators" || panel === "add-coordinator") && <form className="grid min-w-0 gap-3 rounded border p-3" data-form-grid aria-label={editor === "new" ? "Ajouter coordinateur" : "Modifier le Coordinateur"} onSubmit={(event) => { event.preventDefault(); const { password, ...fields } = identity; void run(() => editor === "new" ? createCoordinator(coordination.id, { ...fields, password }) : updateCoordinator(coordination.id, editor.id, fields), editor === "new" ? "Coordinateur ajouté." : "Coordinateur modifié.").then((saved) => { if (saved && editor === "new") setPanel("coordinators"); }); }}>
-        {([ ["name", "Nom Coordinateur"], ["email", "E-mail Coordinateur"], ["phone", "Téléphone Coordinateur"] ] as const).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1 text-sm">{label}<input className="input min-w-0" disabled={busy} required={key !== "phone"} type={key === "email" ? "email" : "text"} value={identity[key]} onChange={(event) => setIdentity({ ...identity, [key]: event.target.value })}/></label>)}
+    {editor && (panel === "coordinators" || panel === "add-coordinator") && <form className="grid min-w-0 gap-3 rounded border p-3" data-form-grid aria-label={editor === "new" ? "Ajouter coordinateur" : "Modifier le Coordinateur"} onSubmit={(event) => { event.preventDefault(); const nameProblem = personNameDraftProblem(nameDraft, initialGender); if (nameProblem) { setError(nameProblem); return; } const { password, ...rest } = identity; const fields = { ...rest, name: personNameOf(nameDraft), ...personNamePayload(nameDraft), ...(editor === "new" ? { autoEmail: !emailEdited } : {}) }; void run(() => editor === "new" ? createCoordinator(coordination.id, { ...fields, password }) : updateCoordinator(coordination.id, editor.id, fields), editor === "new" ? "Coordinateur ajouté." : "Coordinateur modifié.").then((saved) => { if (saved && editor === "new") setPanel("coordinators"); }); }}>
+        <PersonNameFields value={nameDraft} onChange={setNameDraft} disabled={busy} />
+        {([ ["email", "E-mail Coordinateur"], ["phone", "Téléphone Coordinateur"] ] as const).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1 text-sm">{label}<input className="input min-w-0" disabled={busy} required={key !== "phone"} type={key === "email" ? "email" : "text"} value={identity[key]} onChange={(event) => { setIdentity({ ...identity, [key]: event.target.value }); if (key === "email") setEmailEdited(true); }}/></label>)}
         {editor === "new" && <PasswordField label="Mot de passe temporaire" value={identity.password} onChange={(password) => setIdentity({ ...identity, password })} minLength={6} disabled={busy}/>}
         <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className="secondary-button justify-center" onClick={() => { setEditor(null); setPanel("coordinators"); setIdentity({ name: "", email: "", phone: "", password: "" }); }}>Annuler</button><button type="submit" disabled={busy} className="primary-button justify-center">Enregistrer</button></div>
       </form>}

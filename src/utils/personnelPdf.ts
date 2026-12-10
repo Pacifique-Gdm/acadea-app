@@ -74,7 +74,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
       pdfSection("IDENTIFICATION", `<div class="personnel-identification-layout"><div>${lines([
         { label: "Matricule", value: profile?.matricule },
         { label: "Nom", value: identity.lastName },
-        { label: "Postnom", value: identity.middleName },
+        { label: "Post-nom", value: identity.middleName },
         { label: "Prénom", value: identity.firstName },
         { label: "Sexe", value: genderLabel(profile?.gender) },
         { label: "Date et lieu de naissance", value: birthDateAndPlace },
