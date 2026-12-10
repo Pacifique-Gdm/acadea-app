@@ -15,15 +15,15 @@ const styles = read("../../styles.css");
 const icons = styles.slice(styles.indexOf("/* Icônes des 12 cartes"));
 
 describe("Accueil de l'école : icônes des cartes", () => {
-  it("12 icônes, toutes différentes, devant les 6 cartes et les 6 montants", () => {
+  it("6 icônes différentes devant les 6 cartes du haut ; aucune icône sur les 6 montants (décision de Pacifique, 10/12)", () => {
     const source = read("./Dashboard.tsx");
     const cards = source.slice(source.indexOf("const cards: SphereItem[] = ["), source.indexOf("];", source.indexOf("const cards: SphereItem[] = [")));
-    const amounts = source.slice(source.indexOf("<ReliefAmounts items={["), source.indexOf("]} />", source.indexOf("<ReliefAmounts items={[")));
+    const amounts = source.slice(source.indexOf("<ReliefAmounts items={["), source.indexOf("]}", source.indexOf("<ReliefAmounts items={[")));
     const cardIcons = [...cards.matchAll(/icon: (\w+) \}/g)].map((match) => match[1]);
-    const amountIcons = [...amounts.matchAll(/currentCurrency\), (\w+)\]/g)].map((match) => match[1]);
+    expect(amounts).not.toMatch(/currentCurrency\), \w+\]/);
     expect(cardIcons).toHaveLength(6);
-    expect(amountIcons).toHaveLength(6);
-    expect(new Set([...cardIcons, ...amountIcons]).size).toBe(12);
+    expect(new Set(cardIcons).size).toBe(6);
+    for (const label of ["Officiel", "Réductions", "Net exigible", "Frais de l'année encaissés", "Dépenses", "Reste à payer"]) expect(amounts).toContain(label);
   });
 
   it("le chiffre reste le même, l'icône est décorative ; sans icône, rien ne change", () => {

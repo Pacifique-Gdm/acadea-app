@@ -3,8 +3,8 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.69.0] — 2026-12-10 — Fonctionnalité
-- Lot A : le tableau de bord de la Coordination lit les résumés calculés par le serveur (derrière l'interrupteur de bascule, sans changement tant qu'il est éteint)
+## [1.68.2] — 2026-12-10 — Correction
+- Accueil de l'école : plus d'icône sur les 6 Indicateurs financiers (toujours 3 par ligne sur téléphone) ; sur ordinateur, le nombre des 6 cartes du haut commence sous le début du titre
 
 ## [1.68.1] — 2026-12-10 — Correction
 - Petit lot 3 : en-tête avec le nom seul sous 400 px (fondu inchangé au-dessus), aide de la recherche des messages du Super admin entière à 320 et aucun « destinataire trouvé » avant la saisie, montants de l'Accueil lisibles à 320 (sur 2 lignes entre les milliers)
