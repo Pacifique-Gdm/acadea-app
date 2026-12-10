@@ -5,7 +5,9 @@
 // et ouvre d'elle-même les familles qui ont un résultat.
 // Les outils restent TOUJOURS montés (seule leur carte est cachée) : un tiroir ouvert ne se ferme pas,
 // et les préparations faites à l'affichage du Menu (Salaire/Prime) continuent.
-import { createContext, useContext, useState, type ReactNode } from "react";
+// Ouvrir une famille (ou toucher son titre pendant une recherche) fait défiler l'écran jusqu'à elle,
+// vers le haut ou vers le bas : son titre arrive juste sous l'en-tête. La fermer ne fait pas bouger l'écran.
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Search, X, type LucideIcon } from "lucide-react";
 
 export type MenuToolTrigger = (open: () => void, extra?: { description?: string }) => ReactNode;
@@ -90,14 +92,92 @@ function ToolCard({ tool, query, hidden, onClick, description }: { tool: MenuToo
   </button>;
 }
 
+/** Défilement doux, ou immédiat si le système demande de réduire les animations. */
+export function menuScrollBehavior(): ScrollBehavior {
+  const reduce = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return reduce ? "auto" : "smooth";
+}
+
+/** Écart entre le bas de l'en-tête et le titre de la famille montrée. */
+export const MENU_FAMILY_TOP_GAP = 12;
+
+/**
+ * Espace vide à garder en bas du Menu pour pouvoir défiler jusqu'à `wantedTop`
+ * (sinon, une famille du bas ne peut pas monter jusque sous l'en-tête, et fermer une famille ferait remonter l'écran).
+ * `contentHeight` est la hauteur sans cet espace.
+ */
+export function menuSpacerNeeded(wantedTop: number, contentHeight: number, viewHeight: number) {
+  return Math.max(0, Math.ceil(wantedTop - (contentHeight - viewHeight)));
+}
+
+/** Zone qui défile autour du Menu (le `main` de l'application), sinon la page. */
+function scrollerOf(element: HTMLElement): HTMLElement {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return node;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+}
+
+/** Hauteur réelle du contenu, même quand il tient dans l'écran (scrollHeight vaut alors la hauteur de la vue). */
+function contentHeightOf(scroller: HTMLElement) {
+  const last = scroller.lastElementChild;
+  if (scroller.scrollHeight > scroller.clientHeight || !last || scroller === document.documentElement || scroller === document.scrollingElement) return scroller.scrollHeight;
+  const padding = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
+  return last.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + padding;
+}
+
+function scrollerTop(scroller: HTMLElement) {
+  // Pour la page entière, l'en-tête collé en haut couvre le début : on le compte.
+  if (scroller === document.scrollingElement || scroller === document.documentElement) return document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+  return scroller.getBoundingClientRect().top;
+}
+
 export function MenuFamilies({ families, initialOpen = [] }: { families: MenuFamily[]; initialOpen?: string[] }) {
   const [query, setQuery] = useState("");
   const [openIds, setOpenIds] = useState<string[]>(initialOpen);
   const searching = normalizeMenuSearch(query) !== "";
   const summary = menuSummaryLabel(families, query);
   const anyMatch = families.some((family) => family.tools.some((tool) => menuToolMatches(tool, query)));
+  // Famille à montrer après son ouverture (les outils doivent d'abord être affichés).
+  const [scrollTarget, setScrollTarget] = useState<{ id: string } | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
+  // L'espace du bas est une marge intérieure en bas de la liste des familles (calcul exact, sans écart de grille).
+  const spacerHeight = () => (spacerRef.current ? parseFloat(spacerRef.current.style.paddingBottom || "0") || 0 : 0);
+  const setSpacer = (height: number) => { if (spacerRef.current) spacerRef.current.style.paddingBottom = `${height}px`; };
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!scrollTarget || !root) return;
+    const frame = requestAnimationFrame(() => {
+      const section = root.querySelector<HTMLElement>(`[data-menu-family="${scrollTarget.id}"]`);
+      if (!section) return;
+      const scroller = scrollerOf(root);
+      const wantedTop = Math.max(0, scroller.scrollTop + section.getBoundingClientRect().top - scrollerTop(scroller) - MENU_FAMILY_TOP_GAP);
+      setSpacer(menuSpacerNeeded(wantedTop, contentHeightOf(scroller) - spacerHeight(), scroller.clientHeight));
+      // Seconde vérification après mise en page : on ajoute ce qui manque encore.
+      const missing = wantedTop - (scroller.scrollHeight - scroller.clientHeight);
+      if (missing > 0) setSpacer(spacerHeight() + Math.ceil(missing));
+      scroller.scrollTo({ top: wantedTop, behavior: menuScrollBehavior() });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scrollTarget]);
+  // Fermer une famille : l'espace du bas remplace juste ce qu'il faut de ses outils, l'écran ne bouge pas.
+  const keepPlaceOnClose = (familyId: string) => {
+    const root = rootRef.current;
+    const tools = root?.querySelector<HTMLElement>(`#menu-famille-outils-${familyId}`);
+    const head = root?.querySelector<HTMLElement>(`[aria-controls="menu-famille-outils-${familyId}"]`);
+    if (!root || !tools) return;
+    const scroller = scrollerOf(root);
+    // Ce qui disparaît : les outils, et le trait sous le titre de la famille ouverte.
+    const border = head ? parseFloat(getComputedStyle(head).borderBottomWidth) || 0 : 0;
+    const contentAfter = scroller.scrollHeight - spacerHeight() - tools.offsetHeight - border;
+    setSpacer(menuSpacerNeeded(scroller.scrollTop, contentAfter, scroller.clientHeight));
+  };
+  // Nouvelle recherche : plus besoin de l'espace du bas.
+  useEffect(() => setSpacer(0), [query]);
 
-  return <div className="grid min-w-0 gap-3" data-menu-families>
+  return <div ref={rootRef} className="grid min-w-0 gap-3" data-menu-families>
     <div className="min-w-0">
       <div role="search" className="relative min-w-0">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -113,13 +193,20 @@ export function MenuFamilies({ families, initialOpen = [] }: { families: MenuFam
       <p>Vérifiez l'orthographe ou essayez un autre mot.</p>
       <button type="button" className="secondary-button mx-auto mt-3" onClick={() => setQuery("")}>Effacer la recherche</button>
     </div>}
-    <div className="grid min-w-0 gap-2.5">
+    <div ref={spacerRef} className="grid min-w-0 gap-2.5" data-menu-family-list>
       {families.map((family) => {
         const matches = family.tools.filter((tool) => menuToolMatches(tool, query));
         const familyHidden = searching && matches.length === 0;
         const open = searching ? matches.length > 0 : openIds.includes(family.id);
         const FamilyIcon = family.icon;
-        const toggle = () => { if (!searching) setOpenIds((ids) => ids.includes(family.id) ? ids.filter((id) => id !== family.id) : [...ids, family.id]); };
+        const toggle = () => {
+          // Pendant une recherche, la famille est déjà ouverte : on la montre.
+          if (searching) { setScrollTarget({ id: family.id }); return; }
+          const opening = !openIds.includes(family.id);
+          if (!opening) keepPlaceOnClose(family.id);
+          setOpenIds((ids) => ids.includes(family.id) ? ids.filter((id) => id !== family.id) : [...ids, family.id]);
+          if (opening) setScrollTarget({ id: family.id });
+        };
         return <section key={family.id} hidden={familyHidden} aria-labelledby={`menu-famille-${family.id}`} data-menu-family={family.id}
           className={`${familyHidden ? "hidden" : "block"} min-w-0 rounded-md border border-slate-200 bg-white shadow-sm`}>
           <button type="button" onClick={toggle} aria-expanded={open} aria-controls={`menu-famille-outils-${family.id}`}
