@@ -397,7 +397,7 @@ export function StudentRecordDrawer({
       }, { persist: false });
       setForm({ ...form, parentId: provisioned.parent.id });
       setQuickParent(emptyQuickParent());
-      setQuickParentFeedback(`Parent créé et sélectionné avec succès. Adresse de connexion : ${provisioned.user.email}.`);
+      setQuickParentFeedback("Parent créé et sélectionné avec succès.");
     } catch (error) {
       setSaveError(error instanceof Error ? `Création du compte de connexion du parent impossible : ${userFacingError(error, "erreur inconnue")}` : "Création du compte de connexion du parent impossible.");
     }
