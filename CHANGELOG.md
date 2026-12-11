@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.70.0] — 2026-12-11 — Fonctionnalité
+## [1.71.0] — 2026-12-11 — Fonctionnalité
 - Arriérés par type de frais : interrupteur Oui/Non sous le Montant (phrase tapée, historique), étiquette « Arriéré : oui / non » dans la liste ; un frais « Non » ne laisse plus d'arriéré au passage d'année
+
+## [1.70.0] — 2026-12-11 — Fonctionnalité
+- Noms en 4 cases (Nom, Post-nom, Prénom, Sexe) et adresse de connexion proposée par le nom ; la fiche parent modifiée change aussi le compte de connexion
 
 ## [1.69.1] — 2026-12-11 — Correction
 - Accueil du Super admin : une icône par carte (bâtiment, toque, deux personnes, bouclier, organigramme, rond coché)

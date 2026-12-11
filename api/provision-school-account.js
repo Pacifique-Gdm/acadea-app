@@ -15,6 +15,8 @@ import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import { prepareManagerCleanup, setSectionSettingsManager } from "./_lib/sectionSettingsManagers.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
+import { readPersonName } from "./_lib/personName.js";
+import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -518,13 +520,13 @@ export async function linkParentToStudent({ db, caller, body }) {
   });
 }
 
-async function createAuthUser(auth, db, { email, password, displayName }) {
+async function createAuthUser(auth, db, { email, password, displayName }, { autoNumber = false } = {}) {
   return createAuthUserOnce(auth, db, {
     email,
     password,
     displayName,
     disabled: false,
-  });
+  }, { autoNumber });
 }
 
 async function loadParentStudents(db, { studentIds, schoolId, schoolYearId, parentId }) {
@@ -626,14 +628,14 @@ export async function setSchoolAdminStatus({ auth, db, caller, body }) {
 }
 
 export async function createServicePersonnel({ db, caller, body }) {
-  if (Object.keys(body).some((key) => !["action", "schoolId", "name", "phone", "jobTitle", "otherJobTitle"].includes(key))) {
+  if (Object.keys(body).some((key) => !["action", "schoolId", "name", "nameParts", "gender", "phone", "jobTitle", "otherJobTitle"].includes(key))) {
     throw Object.assign(new Error("Champs non autorisés pour une fiche sans compte Acadéa."), { statusCode: 400, code: "invalid-argument" });
   }
   const schoolId = normalizeText(body.schoolId);
   if (!schoolId || caller.schoolId !== schoolId || !["school_admin", "secretary"].includes(caller.role)) {
     throw Object.assign(new Error("Création de personnel interdite pour cette école."), { statusCode: 403, code: "permission-denied" });
   }
-  const name = normalizeText(body.name);
+  const { name, fields: nameFields } = readPersonName(body);
   const phone = requireServicePhone(body.phone);
   const jobTitle = normalizeServiceJobTitle(body.jobTitle, body.otherJobTitle);
   if (!name || name.length > 250) throw Object.assign(new Error("Nom du personnel requis."), { statusCode: 400, code: "invalid-argument" });
@@ -659,7 +661,7 @@ export async function createServicePersonnel({ db, caller, body }) {
     if (lockSnapshot.exists) throw Object.assign(new Error("Une fiche de personnel utilise déjà ce téléphone."), { statusCode: 409, code: "already-exists" });
     const next = Number(counterSnapshot.data()?.lastNumber ?? 0) + 1;
     const personnel = {
-      id: personnelRef.id, personnelId: personnelRef.id, schoolId, kind: "service", name, phone, jobTitle,
+      id: personnelRef.id, personnelId: personnelRef.id, schoolId, kind: "service", name, ...nameFields, phone, jobTitle,
       matricule: `PER-${String(next).padStart(6, "0")}`, status: "active", active: true,
       createdAt: now, createdBy: caller.uid, updatedAt: now, updatedBy: caller.uid,
     };
@@ -786,7 +788,9 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
         }
         managerCleanup?.(transaction, now, caller.uid);
         const administrativeProfile = { id: personnelId, schoolId, personnelId, matricule, ...profile, createdAt: existing?.createdAt ?? now, createdBy: existing?.createdBy ?? caller.uid, updatedAt: now, updatedBy: caller.uid };
-        transaction.update(targetRef, { name, phone, email, section: sectionIds[0] ?? null, sectionIds, updatedAt: now, updatedBy: caller.uid });
+        // 10/12/2026 : les 3 cases du nom et le sexe de la fiche sont aussi gardés sur le compte (« Modifier l'utilisateur »).
+        const nameFields = profile.lastName ? { lastName: profile.lastName, middleName: profile.middleName ?? "", firstName: profile.firstName ?? "", ...(profile.gender ? { gender: profile.gender } : {}) } : {};
+        transaction.update(targetRef, { name, ...nameFields, phone, email, section: sectionIds[0] ?? null, sectionIds, updatedAt: now, updatedBy: caller.uid });
         transaction.set(profileRef, administrativeProfile);
         transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.USER_UPDATED, actor: caller, schoolId, resourceType: "user", resourceId: personnelId, metadata: { role: target.role } }));
         return administrativeProfile;
@@ -928,6 +932,11 @@ export default async function handler(req, res) {
       sendJson(res, 200, await recordOwnPasswordChange({ auth, db, caller }));
       return;
     }
+    if (action === "update-parent") {
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? "platform"), action: "account.update-parent", ...API_RATE_LIMITS.PROVISION_ACCOUNT });
+      sendJson(res, 200, await updateParentAccount({ auth, db, caller, body }));
+      return;
+    }
     if (action === "recover-creation") {
       const role = normalizeText(body.role);
       const schoolId = normalizeText(body.schoolId);
@@ -1031,8 +1040,8 @@ export default async function handler(req, res) {
     const role = normalizeText(body.role);
     const schoolId = normalizeText(body.schoolId);
     const schoolYearId = normalizeText(body.schoolYearId);
-    const name = normalizeText(body.name);
-    const email = normalizeEmail(body.email);
+    const { name, fields: nameFields } = readPersonName(body);
+    const requestedEmail = normalizeEmail(body.email);
     const password = String(body.password ?? "");
     const phone = normalizeText(body.phone);
     const address = normalizeText(body.address);
@@ -1050,7 +1059,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (!schoolId || !schoolYearId || !name || !email || password.length < 6) {
+    if (!schoolId || !schoolYearId || !name || !requestedEmail || password.length < 6) {
       sendJson(res, 400, { error: "École, année scolaire, nom, e-mail et mot de passe valide sont requis.", code: "invalid-argument" });
       return;
     }
@@ -1083,22 +1092,25 @@ export default async function handler(req, res) {
     const parentId = role === "parent" ? normalizeText(body.parentId) || uid("parent") : "";
     const studentIds = role === "parent" && Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(normalizeText).filter(Boolean))] : [];
     const requestId = provisioningRequestId(body.clientRequestId);
-    const receiptIdentity = JSON.stringify([role, schoolId, schoolYearId, email]);
+    const receiptIdentity = JSON.stringify([role, schoolId, schoolYearId, requestedEmail]);
     const previousResult = await findProvisioningReceipt(db, requestId, caller.uid, "account", receiptIdentity);
     if (previousResult) { sendJson(res, 200, previousResult); return; }
     const parentStudentSnapshots = role === "parent" ? await loadParentStudents(db, { studentIds, schoolId, schoolYearId, parentId }) : [];
 
+    // Adresse remplie automatiquement (autoEmail) : si elle est déjà prise, lylybembo2@…, 3… au lieu de refuser.
     const authUser = await createAuthUser(auth, db, {
-      email,
+      email: requestedEmail,
       password,
       displayName: name,
-    });
+    }, { autoNumber: body.autoEmail === true });
     createdAuthUid = authUser.uid;
+    const email = normalizeEmail(authUser.email) || requestedEmail;
 
     if (role === "school_admin" || role === "cashier" || role === "discipline_director" || role === "study_director" || role === "secretary" || role === "teacher" || ADVISOR_ACCOUNT_ROLES.includes(role)) {
       const schoolUser = {
         id: authUser.uid,
         name,
+        ...nameFields,
         email,
         role,
         schoolId,
@@ -1158,6 +1170,7 @@ export default async function handler(req, res) {
       schoolYearId,
       userId: authUser.uid,
       fullName: name,
+      ...nameFields,
       phone,
       email,
       address,
@@ -1167,6 +1180,7 @@ export default async function handler(req, res) {
     const parentUser = {
       id: authUser.uid,
       name,
+      ...nameFields,
       email,
       role: "parent",
       schoolId,

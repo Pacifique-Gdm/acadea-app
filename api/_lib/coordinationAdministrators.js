@@ -1,15 +1,18 @@
 import { coordinationHttpError } from "./coordination.js";
 import { createAuthUserOnce } from "./accountEmailLock.js";
+import { readPersonName } from "./personName.js";
 
 const fail = (status, code, message) => { throw coordinationHttpError(status, code, message); };
 const text = (value, max = 160) => typeof value === "string" && value.trim().length <= max ? value.trim() : "";
 function keys(input, allowed) {
   if (Object.keys(input).some((key) => !["action", "coordinationId", ...allowed].includes(key))) fail(400, "invalid-argument", "Champ non autorisé.");
 }
+// 10/12/2026 : nom en 3 cases + sexe (nameParts, gender), enregistrés avec le compte ; l'ancien « name » reste lu.
 function identity(input) {
-  const name = text(input.name), email = text(input.email, 254).toLowerCase(), phone = text(input.phone, 40);
-  if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "invalid-argument", "Nom et e-mail valides requis.");
-  return { name, email, phone };
+  const { name, fields } = readPersonName(input);
+  const email = text(input.email, 254).toLowerCase(), phone = text(input.phone, 40);
+  if (!name || name.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, "invalid-argument", "Nom et e-mail valides requis.");
+  return { name, ...fields, email, phone };
 }
 
 export async function manageCoordinationAdministrator({ auth, db, caller, input, coordination, now }) {
@@ -32,13 +35,14 @@ export async function manageCoordinationAdministrator({ auth, db, caller, input,
     return { coordinationId };
   }
   if (action === "create-coordinator") {
-    keys(input, ["name", "email", "phone", "password"]);
+    keys(input, ["name", "nameParts", "gender", "email", "autoEmail", "phone", "password"]);
     if (coordination.status !== "active") fail(409, "failed-precondition", "La Coordination n'est pas active.");
     const values = identity(input);
     if (typeof input.password !== "string" || input.password.length < 6 || input.password.length > 128) fail(400, "invalid-argument", "Mot de passe temporaire invalide.");
     let user;
-    try { user = await createAuthUserOnce(auth, db, { email: values.email, password: input.password, displayName: values.name, disabled: false }); }
+    try { user = await createAuthUserOnce(auth, db, { email: values.email, password: input.password, displayName: values.name, disabled: false }, { autoNumber: input.autoEmail === true }); }
     catch (error) { if (error.code === "auth/email-already-exists") fail(409, "already-exists", "Cet e-mail est déjà utilisé."); throw error; }
+    if (user.email) values.email = String(user.email).toLowerCase();
     try {
       await auth.setCustomUserClaims(user.uid, { role: "coordination_admin", coordinationId });
       await db.runTransaction(async (transaction) => {
@@ -48,10 +52,10 @@ export async function manageCoordinationAdministrator({ auth, db, caller, input,
         transaction.create(auditRef, audit(user.uid));
       });
     } catch (error) { await auth.deleteUser(user.uid); throw error; }
-    return { userId: user.uid };
+    return { userId: user.uid, email: values.email };
   }
   const isEdit = action === "update-coordinator";
-  keys(input, isEdit ? ["userId", "name", "email", "phone"] : ["userId", "confirmation"]);
+  keys(input, isEdit ? ["userId", "name", "nameParts", "gender", "email", "phone"] : ["userId", "confirmation"]);
   const userId = text(input.userId, 128);
   if (!userId || userId.includes("/")) fail(400, "invalid-argument", "Coordinateur requis.");
   const ref = db.doc(`users/${userId}`), snapshot = await ref.get();

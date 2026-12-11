@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle2, Fingerprint, Plus, Radio, X } from "lucide-react";
-import { Field, ImageUploadField, PasswordField } from "../ui";
+import { Field, ImageUploadField, PasswordField, PersonNameFields, emptyPersonName, personNameOf, type PersonNameDraft } from "../ui";
 import { cardStatusLabels, fingerprintStatusLabels, resolveStudentBiometric } from "../../utils/biometrics";
 import { getClassSection } from "../../utils/studentClasses";
 import { resolveStudentParentClass, schoolClassRecordId, secondarySubclassesForOption, studentSchoolClassOptionKey, validateSubclassCreation } from "../../services/schoolSubclasses";
@@ -40,9 +40,9 @@ export function StudentForm({
   setForm: (student: Student) => void;
   parents: ParentProfile[];
   pendingParent?: { id: string; fullName: string; phone: string };
-  quickParent: { fullName: string; phone: string; email: string; password: string };
+  quickParent: { fullName: string; phone: string; email: string; password: string; name?: PersonNameDraft; emailEdited?: boolean };
   quickParentFeedback?: string;
-  setQuickParent: (parent: { fullName: string; phone: string; email: string; password: string }) => void;
+  setQuickParent: (parent: { fullName: string; phone: string; email: string; password: string; name?: PersonNameDraft; emailEdited?: boolean }) => void;
   classChoices: SchoolClass[];
   optionChoices: string[];
   optionLabels?: Record<string, string>;
@@ -219,8 +219,8 @@ export function StudentForm({
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Sexe
         <select value={form.sexe} onChange={(event) => setForm({ ...form, sexe: event.target.value as "M" | "F" })} className="input">
-          <option value="M">M</option>
-          <option value="F">F</option>
+          <option value="M">Masculin</option>
+          <option value="F">Féminin</option>
         </select>
       </label>
       <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
@@ -350,12 +350,13 @@ export function StudentForm({
       {canCreateParent && <div className="rounded border border-slate-100 bg-slate-50 p-3">
         <p className="mb-2 text-sm font-semibold text-ink">Créer un parent sans quitter la fiche</p>
         <div className="grid gap-2">
-          <input value={quickParent.fullName} onChange={(event) => setQuickParent({ ...quickParent, fullName: event.target.value })} className="input" placeholder="Nom complet" />
+          {/* 10/12/2026 : Nom, Post-nom, Prénom et Sexe du parent ; l'adresse suit le nom tant qu'elle n'est pas tapée à la main. */}
+          <PersonNameFields compactFor="du parent" value={quickParent.name ?? emptyPersonName()} onChange={(name) => setQuickParent({ ...quickParent, name, fullName: personNameOf(name) })} />
           <input value={quickParent.phone} onChange={(event) => {
             const phone = event.target.value;
             setQuickParent({ ...quickParent, phone, password: !quickParent.password || quickParent.password === quickParent.phone ? phone : quickParent.password });
           }} className="input" placeholder="Téléphone" />
-          <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value })} className="input" placeholder="E-mail" />
+          <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value, emailEdited: true })} className="input" placeholder="E-mail" />
           <PasswordField label="Mot de passe temporaire" value={quickParent.password} onChange={(value) => setQuickParent({ ...quickParent, password: value })} visible={showQuickParentPassword} onToggle={() => setShowQuickParentPassword(!showQuickParentPassword)} placeholder="Mot de passe temporaire" />
           {quickParentFeedback && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm font-semibold text-emerald-700">{quickParentFeedback}</p>}
           <button onClick={onCreateParent} className="primary-button" type="button"><Plus className="h-4 w-4" /> Créer et sélectionner</button>

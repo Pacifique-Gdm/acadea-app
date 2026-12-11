@@ -3,6 +3,7 @@
 // par une création atomique (« create » échoue si le verrou existe déjà) ; la seconde demande est refusée avec un
 // message clair. Le verrou est retiré ensuite : la vérification auprès de Firebase (adresse déjà utilisée) prend le relais.
 import { createHash, randomUUID } from "node:crypto";
+import { numberedLoginEmail } from "./personName.js";
 
 export const ACCOUNT_EMAIL_LOCK_MS = 2 * 60 * 1000;
 const lockRef = (db, email) => db.doc(`accountEmailLocks/${createHash("sha256").update(String(email ?? "").trim().toLowerCase()).digest("hex")}`);
@@ -29,7 +30,7 @@ async function release(ref, token) {
   } catch { /* le verrou expire seul au bout de 2 minutes */ }
 }
 
-export async function createAuthUserOnce(auth, db, params, { now = () => Date.now() } = {}) {
+async function createOnce(auth, db, params, now) {
   const ref = lockRef(db, params.email), token = randomUUID();
   await acquire(ref, token, now);
   try {
@@ -44,4 +45,22 @@ export async function createAuthUserOnce(auth, db, params, { now = () => Date.no
   } finally {
     await release(ref, token);
   }
+}
+
+/**
+ * autoNumber (10/12/2026, accord de Pacifique) : pour une adresse remplie automatiquement, si elle est déjà prise,
+ * essaie la même avec 2, 3… (lylybembo2@…) au lieu de refuser. Une adresse tapée à la main n'est jamais changée.
+ * L'adresse réellement créée est dans le résultat (`email`).
+ */
+export async function createAuthUserOnce(auth, db, params, { now = () => Date.now(), autoNumber = false } = {}) {
+  if (!autoNumber) return createOnce(auth, db, params, now);
+  for (let number = 1; number < 100; number += 1) {
+    const email = numberedLoginEmail(params.email, number);
+    try {
+      return await createOnce(auth, db, { ...params, email }, now);
+    } catch (error) {
+      if (error?.code !== "auth/email-already-exists") throw error;
+    }
+  }
+  throw taken("Aucune adresse libre trouvée pour ce nom. Tapez une adresse à la main.");
 }

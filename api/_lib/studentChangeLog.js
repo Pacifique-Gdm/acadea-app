@@ -58,7 +58,7 @@ const FIELD_LABELS = Object.freeze({
 // Le matricule est déjà affiché avec le nom de l'élève.
 const HIDDEN_IN_SUMMARY = new Set(["classId", "classOptionKey", "subClassId", "parentId", "matricule"]);
 const STATUS_LABELS = Object.freeze({ ACTIVE: "Actif", TRANSFERRED: "Transféré", DROPPED: "Abandon", EXCLUDED: "Exclu", DECEASED: "Décédé", GRADUATED: "Fin de scolarité", ARCHIVED: "Archivé" });
-const SEX_LABELS = Object.freeze({ M: "Garçon", F: "Fille" });
+const SEX_LABELS = Object.freeze({ M: "Masculin", F: "Féminin" }); // 11/12/2026 : même écriture partout (décision de Pacifique)
 const readable = (field, value) => (!value ? "vide" : field === "status" ? STATUS_LABELS[value] ?? value : field === "sexe" ? SEX_LABELS[value] ?? value : value);
 
 /** Résumé lisible pour l'historique de l'administrateur : « Adresse : vide → Avenue 2 · Classe : 1ère → 2ème ». */

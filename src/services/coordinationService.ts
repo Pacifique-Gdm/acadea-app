@@ -4,9 +4,10 @@ import type { Coordination, AppUser, ParentProfile, PersonnelProfile, SchoolClas
 import type { HistoricalDebt } from "./financialTransactions";
 import { validateArrearsTotals, type ArrearsTotals } from "../utils/arrearsFilter";
 
-type CoordinationInput = { name: string; code?: string; phone?: string; email?: string; address?: string; schoolIds: string[]; coordinator: { name: string; email: string; password: string } };
+type CoordinationInput = { name: string; code?: string; phone?: string; email?: string; address?: string; schoolIds: string[]; coordinator: { name: string; email: string; password: string; nameParts?: { lastName: string; middleName: string; firstName: string }; gender?: string; autoEmail?: boolean } };
 export type CoordinationSettingsInput = { name: string; code?: string; phone?: string; email?: string; address?: string; logoUrl?: string };
-export type CoordinatorIdentity = { name: string; email: string; phone: string };
+// 10/12/2026 : nameParts et gender (3 cases + Sexe) ; autoEmail = adresse proposée par le nom, chiffre ajouté si prise.
+export type CoordinatorIdentity = { name: string; email: string; phone: string; nameParts?: { lastName: string; middleName: string; firstName: string }; gender?: string; autoEmail?: boolean };
 export async function updateCoordinationAsSuperAdmin(coordinationId: string, values: Omit<CoordinationSettingsInput, "logoUrl">) { return call({ action: "update-coordination", coordinationId, ...values }); }
 export async function createCoordinator(coordinationId: string, values: CoordinatorIdentity & { password: string }) { return call({ action: "create-coordinator", coordinationId, ...values }); }
 export async function updateCoordinator(coordinationId: string, userId: string, values: CoordinatorIdentity) { return call({ action: "update-coordinator", coordinationId, userId, ...values }); }

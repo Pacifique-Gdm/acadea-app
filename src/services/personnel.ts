@@ -49,8 +49,10 @@ export function personnelIdentity(user: PersonnelRecord, profile?: Partial<Perso
       firstName: profile.firstName ?? "",
     };
   }
+  // 10/12/2026 : compte créé avec les 3 cases (enregistrées sur le compte) : on les reprend.
+  if (user.lastName || user.middleName || user.firstName) return { lastName: user.lastName ?? "", middleName: user.middleName ?? "", firstName: user.firstName ?? "" };
   // Les anciens comptes n'ont qu'un nom complet. On le conserve sans inventer
-  // une séparation Nom/Postnom/Prénom potentiellement erronée.
+  // une séparation Nom/Post-nom/Prénom potentiellement erronée.
   return { lastName: user.name ?? "", middleName: "", firstName: "" };
 }
 
@@ -117,7 +119,7 @@ async function requestServicePersonnel(input: Record<string, unknown>) {
   return payload.personnel;
 }
 
-export function createServicePersonnel(input: { schoolId: string; name: string; phone: string; jobTitle: string; otherJobTitle?: string }) {
+export function createServicePersonnel(input: { schoolId: string; name: string; nameParts?: { lastName: string; middleName: string; firstName: string }; gender?: string; phone: string; jobTitle: string; otherJobTitle?: string }) {
   return requestServicePersonnel({ action: "create-service-personnel", ...input });
 }
 

@@ -46,6 +46,11 @@ export interface AppUser {
   active?: boolean;
   phone?: string;
   address?: string;
+  /** 10/12/2026 : les 3 cases du nom et le sexe (comptes créés ou modifiés depuis) ; `name` reste le nom affiché. */
+  lastName?: string;
+  middleName?: string | null;
+  firstName?: string | null;
+  gender?: string;
   createdAt?: string;
   lastLoginAt?: string;
   removedAt?: string;
@@ -200,6 +205,11 @@ export interface ParentProfile {
   schoolYearId: string;
   userId: string;
   fullName: string;
+  /** 10/12/2026 : les 3 cases du nom et le sexe (fiches créées ou modifiées depuis). */
+  lastName?: string;
+  middleName?: string;
+  firstName?: string;
+  gender?: string;
   phone: string;
   email: string;
   address: string;
