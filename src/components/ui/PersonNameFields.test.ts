@@ -16,6 +16,8 @@ describe("Nom, Post-nom, Prénom et Sexe (10/12/2026)", () => {
 
   it("cases obligatoires : Nom + (Post-nom ou Prénom) + Sexe ; un ancien sexe enregistré reste accepté", () => {
     expect(personNameDraftProblem(emptyPersonName())).toBe("Le Nom est obligatoire.");
+    expect(personNameDraftProblem({ lastName: "Bembo", middleName: "", firstName: "", gender: "F" })).toBe("Le Post-nom ou le Prénom est obligatoire.");
+    expect(personNameDraftProblem({ lastName: "Bembo", middleName: "Wa", firstName: "", gender: "F" })).toBe("");
     expect(personNameDraftProblem({ lastName: "Bembo", middleName: "", firstName: "Lyly", gender: "" })).toBe("Le Sexe est obligatoire.");
     expect(personNameDraftProblem({ lastName: "Bembo", middleName: "", firstName: "Lyly", gender: "Autre" }, "Autre")).toBe("");
     expect(personNameDraftProblem({ lastName: "Bembo", middleName: "", firstName: "Lyly", gender: "Autre" })).toBe("Le Sexe est obligatoire.");
