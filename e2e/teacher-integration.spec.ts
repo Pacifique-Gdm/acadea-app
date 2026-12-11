@@ -35,7 +35,9 @@ test.describe("Phase 1 — intégration Enseignant", () => {
       await adminPage.getByRole("button", { name: "Menu", exact: true }).last().click();
       await adminPage.getByRole("button", { name: /Créer un utilisateur/ }).click();
       await adminPage.getByLabel("Type d'utilisateur").selectOption("teacher");
-      await adminPage.getByLabel("Nom complet").fill(teacherName);
+      await adminPage.getByLabel("Nom", { exact: true }).fill(teacherName);
+      await adminPage.getByLabel("Prénom", { exact: true }).fill("Test");
+      await adminPage.getByLabel("Sexe").selectOption("M");
       await adminPage.getByLabel("Téléphone").fill(phone);
       const createButton = adminPage.getByRole("button", { name: "Créer l'utilisateur" });
       await expect(createButton).toBeEnabled();
