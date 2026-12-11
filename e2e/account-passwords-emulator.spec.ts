@@ -70,7 +70,7 @@ test("Super admin : nom, mot de passe donné ; la personne change ensuite le sie
     expect((await f.db.doc("personnelProfiles/" + cashier.uid).get()).data()).toMatchObject({ lastName: "Mbuyi", middleName: "Wa", firstName: "Kabongo", baseSalary: 987654 });
     expect((await f.auth.getUser(cashier.uid)).displayName).toBe("Mbuyi Wa Kabongo");
     const logs = (await f.db.collection("auditLogs").where("resourceId", "==", cashier.uid).get()).docs.map((doc) => doc.data());
-    expect(logs).toEqual([expect.objectContaining({ actorId: f.accounts.super_admin.uid, schoolId: f.school, schoolYearId: f.year, metadata: expect.objectContaining({ changes: "nom, mot de passe", previousName: "Mbuyi Kabongo", newName: "Mbuyi Wa Kabongo" }) })]);
+    expect(logs).toEqual([expect.objectContaining({ actorId: f.accounts.super_admin.uid, schoolId: f.school, schoolYearId: f.year, metadata: expect.objectContaining({ changes: "nom, sexe, mot de passe", previousName: "Mbuyi Kabongo", newName: "Mbuyi Wa Kabongo" }) })]);
     expect(JSON.stringify(logs)).not.toContain(given);
 
     // La personne se connecte avec le mot de passe donné, puis change le sien depuis son Menu (rien d'obligatoire).
