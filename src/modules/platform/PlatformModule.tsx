@@ -12,7 +12,7 @@ import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
 import { schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import type { LucideIcon } from "lucide-react";
-import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, Filter, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, CircleCheck, Filter, GraduationCap, Network, Users, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
@@ -1407,14 +1407,15 @@ export function PlatformModule({
 
           {platformView === "dashboard" && (
             // 10/12/2026 (demande de Pacifique) : 3 cartes par ligne sur téléphone aussi ; plus aucune ligne d'explication sous les cartes.
+            // 11/12/2026 (accord de Pacifique) : une icône par carte, dans un petit carré gris clair.
             <div className="sphere-trois"><SphereGrid items={[
-              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise" },
-              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu" },
-              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet" },
-              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange" },
+              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise", icon: Building2 },
+              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu", icon: GraduationCap },
+              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet", icon: Users },
+              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange", icon: ShieldCheck },
               // Deux chiffres déjà lus pour les répartitions plus bas : aucune lecture en plus, deux lignes pleines.
-              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo" },
-              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert" },
+              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo", icon: Network },
+              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert", icon: CircleCheck },
             ]} /></div>
           )}
 
