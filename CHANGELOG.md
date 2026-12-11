@@ -7,6 +7,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Arriérés par type de frais : interrupteur Oui/Non sous le Montant (phrase tapée, historique), étiquette « Arriéré : oui / non » dans la liste ; un frais « Non » ne laisse plus d'arriéré au passage d'année
 - Conditions de Pacifique : un frais créé avant l'interrupteur compte « Oui » partout (aucune écriture sur les données) ; historique visible dans le formulaire (création du frais, changements, ou « Oui (avant l'interrupteur) »)
 
+## [1.70.2] — 2026-12-11 — Correction
+- Règle de la base : personne ne change lui-même son Nom, Post-nom, Prénom ou Sexe (le serveur seulement)
+
 ## [1.70.1] — 2026-12-11 — Correction
 - Petits défauts d'affichage : texte du Super admin en français (« accueil de la plateforme, sans données des écoles »), dates des rapports du secrétariat en français (PDF, liste PDF, tableau), en-tête sur téléphone sans chevauchement pendant le fondu
 
