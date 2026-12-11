@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.70.1] — 2026-12-11 — Correction
+- Règle de la base : personne ne change lui-même son Nom, Post-nom, Prénom ou Sexe (le serveur seulement)
+
 ## [1.70.0] — 2026-12-11 — Fonctionnalité
 - Noms en 4 cases (Nom, Post-nom, Prénom, Sexe) et adresse de connexion proposée par le nom ; la fiche parent modifiée change aussi le compte de connexion
 
