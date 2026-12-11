@@ -11,19 +11,20 @@ import { HeaderRotation } from "../layout/HeaderRotation";
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8").split("\r\n").join("\n");
 
 describe("petit lot Menu / en-tête du 11/12/2026", () => {
-  it("a. Menu : Déconnexion juste après la dernière famille, l'espace de défilement est tout en bas, sous la version", () => {
+  it("a. Menu : Déconnexion juste après la dernière famille, aucun espace ajouté nulle part", () => {
     const html = renderToStaticMarkup(createElement(MenuFamilies, {
       families: [{ id: "moi", title: "Mon espace", subtitle: "Pour vous.", icon: Building2, colorClass: "bg-ink", tools: [] }],
       footer: createElement("button", { type: "button" }, "Déconnexion"),
     }));
     const list = html.indexOf("data-menu-family-list");
     const logout = html.indexOf("Déconnexion");
-    const space = html.indexOf("data-menu-bottom-space");
     expect(list).toBeGreaterThan(-1);
     expect(logout).toBeGreaterThan(list);
-    expect(space).toBeGreaterThan(logout);
-    // Plus d'espace accroché à la liste des familles.
-    expect(read("components/ui/MenuFamilies.tsx")).not.toContain("<div ref={spacerRef} className=\"grid min-w-0 gap-2.5\" data-menu-family-list>");
+    // Plus aucun espace ajouté pour le défilement : la famille ouverte monte seulement autant que possible.
+    const families = read("components/ui/MenuFamilies.tsx");
+    expect(families).not.toContain("paddingBottom");
+    expect(families).not.toContain("spacer");
+    expect(families).toContain("const top = Math.min(wantedTop, Math.max(0, scroller.scrollHeight - scroller.clientHeight));");
     const menu = read("modules/menu/MenuModule.tsx");
     expect(menu).toContain("<MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} footer={");
   });

@@ -1,11 +1,11 @@
 // Petit lot 10/12/2026 : ouvrir une famille du Menu fait défiler l'écran jusqu'à elle (doux, ou immédiat
-// si le système demande de réduire les animations) ; un espace vide en bas, calculé au plus juste,
-// permet à une famille du bas de monter sous l'en-tête, et évite que l'écran bouge quand on ferme.
+// si le système demande de réduire les animations). Depuis le 11/12/2026 (Pacifique) : plus aucun espace vide ajouté en bas,
+// la famille monte seulement autant que la page le permet.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Building2 } from "lucide-react";
-import { MenuFamilies, menuScrollBehavior, menuSpacerNeeded } from "./MenuFamilies";
+import { MenuFamilies, menuScrollBehavior } from "./MenuFamilies";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -17,14 +17,6 @@ describe("Menu : défilement vers la famille ouverte", () => {
     expect(menuScrollBehavior()).toBe("smooth");
     reduce(true);
     expect(menuScrollBehavior()).toBe("auto");
-  });
-
-  it("espace du bas : juste ce qu'il faut, jamais négatif", () => {
-    // Contenu 1000, vue 700 : on peut défiler jusqu'à 300. Pour aller à 430, il manque 130.
-    expect(menuSpacerNeeded(430, 1000, 700)).toBe(130);
-    expect(menuSpacerNeeded(200, 1000, 700)).toBe(0);
-    // Fermer une famille : le contenu passe à 800 alors que l'écran est à 154 → il faut 54 pour ne pas bouger.
-    expect(menuSpacerNeeded(154, 800, 700)).toBe(54);
   });
 
   it("au départ, aucun espace en plus en bas de la liste", () => {

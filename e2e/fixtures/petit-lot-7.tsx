@@ -14,7 +14,9 @@ const tools = (prefix: string, count: number) => Array.from({ length: count }, (
 const families = [
   { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'école.", icon: Building2, colorClass: "bg-ink", tools: tools("école", 5) },
   { id: "eleves", title: "Élèves et classes", subtitle: "Inscriptions et classes.", icon: GraduationCap, colorClass: "bg-mint", tools: tools("élèves", 4) },
-  { id: "argent", title: "Frais et caisse", subtitle: "Frais scolaires.", icon: Wallet, colorClass: "bg-amber-600", tools: tools("frais", 4) },
+  { id: "argent", title: "Argent", subtitle: "Frais scolaires et caisse.", icon: Wallet, colorClass: "bg-amber-600", tools: tools("argent", 6) },
+  { id: "personnel", title: "Personnel", subtitle: "Agents et paie.", icon: CircleUserRound, colorClass: "bg-blue-700", tools: tools("personnel", 4) },
+  { id: "outils", title: "Outils", subtitle: "Imports et sauvegardes.", icon: Building2, colorClass: "bg-slate-500", tools: tools("outils", 3) },
   { id: "moi", title: "Mon espace", subtitle: "Ce qui vous concerne personnellement.", icon: CircleUserRound, colorClass: "bg-slate-600", tools: tools("moi", 3) },
 ] as unknown as MenuFamily[];
 

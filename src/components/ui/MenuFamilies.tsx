@@ -101,15 +101,6 @@ export function menuScrollBehavior(): ScrollBehavior {
 /** Écart entre le bas de l'en-tête et le titre de la famille montrée. */
 export const MENU_FAMILY_TOP_GAP = 12;
 
-/**
- * Espace vide à garder en bas du Menu pour pouvoir défiler jusqu'à `wantedTop`
- * (sinon, une famille du bas ne peut pas monter jusque sous l'en-tête, et fermer une famille ferait remonter l'écran).
- * `contentHeight` est la hauteur sans cet espace.
- */
-export function menuSpacerNeeded(wantedTop: number, contentHeight: number, viewHeight: number) {
-  return Math.max(0, Math.ceil(wantedTop - (contentHeight - viewHeight)));
-}
-
 /** Zone qui défile autour du Menu (le `main` de l'application), sinon la page. */
 function scrollerOf(element: HTMLElement): HTMLElement {
   for (let node = element.parentElement; node; node = node.parentElement) {
@@ -119,14 +110,6 @@ function scrollerOf(element: HTMLElement): HTMLElement {
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
 
-/** Hauteur réelle du contenu, même quand il tient dans l'écran (scrollHeight vaut alors la hauteur de la vue). */
-function contentHeightOf(scroller: HTMLElement) {
-  const last = scroller.lastElementChild;
-  if (scroller.scrollHeight > scroller.clientHeight || !last || scroller === document.documentElement || scroller === document.scrollingElement) return scroller.scrollHeight;
-  const padding = parseFloat(getComputedStyle(scroller).paddingBottom) || 0;
-  return last.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + padding;
-}
-
 function scrollerTop(scroller: HTMLElement) {
   // Pour la page entière, l'en-tête collé en haut couvre le début : on le compte.
   if (scroller === document.scrollingElement || scroller === document.documentElement) return document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
@@ -134,8 +117,8 @@ function scrollerTop(scroller: HTMLElement) {
 }
 
 /**
- * `footer` (bouton Déconnexion et version) vient juste après la dernière famille (11/12/2026, Pacifique : aucun vide entre
- * les deux) ; l'espace du bas qui sert au défilement est placé APRÈS lui, tout en bas de la page.
+ * `footer` (bouton Déconnexion et version) vient juste après la dernière famille (11/12/2026, Pacifique : aucun vide,
+ * nulle part). Plus aucun espace ajouté en bas : la famille ouverte monte seulement autant que la page le permet.
  */
 export function MenuFamilies({ families, initialOpen = [], footer }: { families: MenuFamily[]; initialOpen?: string[]; footer?: ReactNode }) {
   const [query, setQuery] = useState("");
@@ -146,10 +129,6 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
   // Famille à montrer après son ouverture (les outils doivent d'abord être affichés).
   const [scrollTarget, setScrollTarget] = useState<{ id: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const spacerRef = useRef<HTMLDivElement>(null);
-  // L'espace du bas est un bloc vide tout en bas, sous le bouton Déconnexion (calcul exact, sans écart de grille).
-  const spacerHeight = () => (spacerRef.current ? parseFloat(spacerRef.current.style.paddingBottom || "0") || 0 : 0);
-  const setSpacer = (height: number) => { if (spacerRef.current) spacerRef.current.style.paddingBottom = `${height}px`; };
   useEffect(() => {
     const root = rootRef.current;
     if (!scrollTarget || !root) return;
@@ -158,28 +137,12 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
       if (!section) return;
       const scroller = scrollerOf(root);
       const wantedTop = Math.max(0, scroller.scrollTop + section.getBoundingClientRect().top - scrollerTop(scroller) - MENU_FAMILY_TOP_GAP);
-      setSpacer(menuSpacerNeeded(wantedTop, contentHeightOf(scroller) - spacerHeight(), scroller.clientHeight));
-      // Seconde vérification après mise en page : on ajoute ce qui manque encore.
-      const missing = wantedTop - (scroller.scrollHeight - scroller.clientHeight);
-      if (missing > 0) setSpacer(spacerHeight() + Math.ceil(missing));
-      scroller.scrollTo({ top: wantedTop, behavior: menuScrollBehavior() });
+      // Défiler seulement autant que possible : une famille du bas s'arrête là où la page se termine.
+      const top = Math.min(wantedTop, Math.max(0, scroller.scrollHeight - scroller.clientHeight));
+      scroller.scrollTo({ top, behavior: menuScrollBehavior() });
     });
     return () => cancelAnimationFrame(frame);
   }, [scrollTarget]);
-  // Fermer une famille : l'espace du bas remplace juste ce qu'il faut de ses outils, l'écran ne bouge pas.
-  const keepPlaceOnClose = (familyId: string) => {
-    const root = rootRef.current;
-    const tools = root?.querySelector<HTMLElement>(`#menu-famille-outils-${familyId}`);
-    const head = root?.querySelector<HTMLElement>(`[aria-controls="menu-famille-outils-${familyId}"]`);
-    if (!root || !tools) return;
-    const scroller = scrollerOf(root);
-    // Ce qui disparaît : les outils, et le trait sous le titre de la famille ouverte.
-    const border = head ? parseFloat(getComputedStyle(head).borderBottomWidth) || 0 : 0;
-    const contentAfter = scroller.scrollHeight - spacerHeight() - tools.offsetHeight - border;
-    setSpacer(menuSpacerNeeded(scroller.scrollTop, contentAfter, scroller.clientHeight));
-  };
-  // Nouvelle recherche : plus besoin de l'espace du bas.
-  useEffect(() => setSpacer(0), [query]);
 
   return <div ref={rootRef} className="grid min-w-0 gap-3" data-menu-families>
     <div className="min-w-0">
@@ -207,7 +170,6 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
           // Pendant une recherche, la famille est déjà ouverte : on la montre.
           if (searching) { setScrollTarget({ id: family.id }); return; }
           const opening = !openIds.includes(family.id);
-          if (!opening) keepPlaceOnClose(family.id);
           setOpenIds((ids) => ids.includes(family.id) ? ids.filter((id) => id !== family.id) : [...ids, family.id]);
           if (opening) setScrollTarget({ id: family.id });
         };
@@ -238,9 +200,6 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
         </section>;
       })}
     </div>
-    <div className="min-w-0" data-menu-footer>
-      {footer}
-      <div ref={spacerRef} aria-hidden="true" data-menu-bottom-space />
-    </div>
+    {footer ? <div className="min-w-0" data-menu-footer>{footer}</div> : null}
   </div>;
 }
