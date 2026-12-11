@@ -1605,11 +1605,13 @@ export function MenuModule({
           <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
         </div>
         {schoolSaveNotice}
-        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} />
+        {/* 11/12/2026 (Pacifique) : Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
+        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} footer={
+          <div className="mt-2 border-t border-slate-200 pt-4">
+            <LogoutButton onClick={onLogout} />
+          </div>
+        } />
         {menuDrawers}
-        <div className="mt-2 border-t border-slate-200 pt-4">
-          <LogoutButton onClick={onLogout} />
-        </div>
       </section>
     );
   }

@@ -222,8 +222,10 @@ export function Header({
       <HeaderRotation items={[
         { primary: userDisplayName ? `Bonjour, ${userDisplayName}` : "", secondary: `${roleLabel} · ${year.name}` },
         { primary: school.name, secondary: schoolMotto },
-        { primary: school.address, secondary: school.phone },
-      ]} address={school.address} />
+        // 11/12/2026 (Pacifique) : l'adresse seule sur une étape, le(s) téléphone(s) seuls sur une autre.
+        { primary: school.address },
+        { primary: school.phone },
+      ]} />
       {headerTools()}
     </div>
   );

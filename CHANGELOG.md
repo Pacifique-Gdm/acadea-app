@@ -7,6 +7,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Arriérés par type de frais : interrupteur Oui/Non sous le Montant (phrase tapée, historique), étiquette « Arriéré : oui / non » dans la liste ; un frais « Non » ne laisse plus d'arriéré au passage d'année
 - Conditions de Pacifique : un frais créé avant l'interrupteur compte « Oui » partout (aucune écriture sur les données) ; historique visible dans le formulaire (création du frais, changements, ou « Oui (avant l'interrupteur) »)
 
+## [1.70.3] — 2026-12-11 — Correction
+- Petit lot Menu et en-tête : Déconnexion juste après la dernière famille du Menu (sans vide, version dessous) ; en-tête en alternance avec chaque information sur une seule ligne terminée par « … », l'adresse seule et les téléphones seuls, fondu croisé remis partout ; pas de logo dans l'en-tête du Super admin sur téléphone
+
 ## [1.70.2] — 2026-12-11 — Correction
 - Règle de la base : personne ne change lui-même son Nom, Post-nom, Prénom ou Sexe (le serveur seulement)
 
