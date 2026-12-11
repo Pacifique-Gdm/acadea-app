@@ -30,7 +30,7 @@ describe("PDF « Répartition des frais » court (1.20.1)", () => {
     const html = sections().join("");
     expect(html).not.toContain("info-grid");
     expect(html).not.toMatch(/Solde disponible = ouverture|Non affecté représente|Les encaissements selon le filtre ne sont pas/);
-    expect(html).toContain("Total USD : prévu");
+    expect(html).toContain("Total ($) : prévu");
     for (const title of ["Tableau 1", "Tableau 2", "Tableau 3"]) expect(html).toContain(title);
   });
   it("un filtre choisi : une seule ligne courte ; sinon rien", () => {

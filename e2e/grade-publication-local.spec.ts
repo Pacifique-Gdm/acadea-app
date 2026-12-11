@@ -313,7 +313,7 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
         }).toBe(true);
       }
       await yearButton.click();
-      const dialog = page.getByRole("dialog", { name: "Année Scolaire", exact: true });
+      const dialog = page.getByRole("dialog", { name: "Année scolaire", exact: true });
       await dialog.getByRole("button", { name: /2026-2027/ }).click();
       await expect(dialog.getByRole("heading", { level: 3 })).toContainText("2026-2027");
       await expect(dialog.getByText(/Aucune donnée historique autorisée/)).toHaveCount(0);

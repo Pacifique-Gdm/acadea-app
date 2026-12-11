@@ -48,7 +48,7 @@ describe("arbre complet : PDF", () => {
   const pdf = (rows: AllocationRow[]) => feeAllocationPdfSections(rows, "Frais : Tous les frais", "École · 2026-2027").join("");
   it("colonne « % » à part, nom sans « (x %) », « Total FC », « regroupe : … » sous le nom, et les 13 lignes « ↳↳ » en entier, dans l'ordre", () => {
     const html = pdf([row({ subLines: lines.flatMap((line) => [line, ...(line.children ?? []).map((kid) => ({ ...kid, level: 3 as const, parentId: line.id }))]) })]);
-    expect(html).toContain("Total FC : prévu");
+    expect(html).toContain("Total (FC) : prévu");
     expect(html).not.toContain("Total CDF");
     expect(html).toMatch(/<span class="cell-inner">%<\/span>/);
     expect(html).not.toContain("(93 %)");
@@ -63,7 +63,7 @@ describe("arbre complet : PDF", () => {
   });
   it("sans ligne « ↳ » : pas de colonne « % », mais « Total FC » partout (correction 3 de Pacifique)", () => {
     const html = pdf([row()]);
-    expect(html).toContain("Total FC : prévu");
+    expect(html).toContain("Total (FC) : prévu");
     expect(html).not.toMatch(/<span class="cell-inner">%<\/span>/);
   });
   it("le PDF prend le nouveau nom d'une rubrique renommée (noms du catalogue, comme l'écran)", () => {

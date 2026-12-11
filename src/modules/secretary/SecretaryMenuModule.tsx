@@ -44,7 +44,7 @@ type SecretaryMenuModuleProps = {
   initialBiometricView?: SecretaryBiometricView;
   onBiometricViewChange?: (view: SecretaryBiometricView | null) => void;
   renderPublishedTimetable?: () => ReactNode;
-  /** Bouton « Enfants » du personnel, 3e de la liste (après Salaire/Prime et Emploi du temps). */
+  /** Bouton « Enfants » du personnel, 3e de la liste (après Salaire / Prime et Emploi du temps). */
   renderStaffChildren?: () => ReactNode;
 };
 
