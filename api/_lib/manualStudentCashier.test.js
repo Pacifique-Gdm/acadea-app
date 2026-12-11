@@ -52,7 +52,7 @@ describe("lot C : fiche élève enregistrée par le caissier", () => {
     expect(log.before).toEqual({});
     const [, audit] = [...rows].find(([path]) => path.startsWith("auditLogs/audit_stu_"));
     // Résumé en français simple : pas de matricule répété, pas de code technique.
-    expect(audit.metadata.changes).toContain("Sexe : Fille");
+    expect(audit.metadata.changes).toContain("Sexe : Féminin");
     expect(audit.metadata.changes).toContain("Statut : Actif");
     expect(audit.metadata.changes).not.toMatch(/Matricule|ACTIVE/);
   });
