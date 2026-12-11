@@ -210,7 +210,6 @@ export function AnnualSummary({ review }: { review: Review }) {
       <p>Élèves entrant en 1ère Humanité sans option ({review.withoutOption.length}) :</p>
       <ul className="grid gap-1 text-xs">{review.withoutOption.map((student) => <li key={student.id}>{student.name}</li>)}</ul>
     </>}
-    {review.promoted > 0 && <p>Un élève qui arrive dans une classe ayant des sous-classes, ou en Humanités sans option, est rangé dans « Élèves à placer » (page Élèves) : choisissez-y sa sous-classe.</p>}
     {review.missing.length > 0 && <p role="alert" className="font-semibold text-red-700">Décision requise pour : {review.missing.map((group) => `${group.sourceClassName}${group.option ? ` (${group.option})` : ""} → ${group.targetClassName}`).join(", ")}.</p>}
   </div>;
 }
