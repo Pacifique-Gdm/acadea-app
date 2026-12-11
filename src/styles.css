@@ -1055,6 +1055,12 @@ html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { b
 
 /* Lot Accueil (5/12/2026) : informations de l en-tête en alternance, fondu doux ; aucun fondu si l appareil demande moins d animations. */
 .header-rotation-item { transition: opacity 1s ease-in-out; }
+/* 11/12/2026 : sur téléphone, plus aucun chevauchement des deux textes pendant le fondu (« Bonjour, … » sur le nom de
+   l'école) : l'ancienne information s'efface d'abord (0,5 s), puis la nouvelle apparaît (0,5 s). Fondu toujours doux, 1 s en tout. */
+@media (max-width: 639px) {
+  .header-rotation-item { transition: opacity 0.5s ease-in-out; }
+  .header-rotation-item[data-header-info-current="true"] { transition-delay: 0.5s; }
+}
 @media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }
 
 /* Sphères de l Accueil devenues cartes plates (8/12/2026), voir SphereGrid.tsx : mêmes bordures, coins, couleurs et
