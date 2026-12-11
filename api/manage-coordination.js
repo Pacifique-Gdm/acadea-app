@@ -5,6 +5,7 @@ import { coordinationHttpError, requireActiveCoordinationActor, requireActiveCoo
 import { requireActiveApiUser, verifyActorIdToken } from "./_lib/activeUser.js";
 import { listScopedStudentArrears, listScopedStudentArrearsBatch } from "./_lib/financialTransactions.js";
 import { manageCoordinationAdministrator } from "./_lib/coordinationAdministrators.js";
+import { readPersonName } from "./_lib/personName.js";
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import coordinationSchoolYearsHandler, { COORDINATION_SCHOOL_YEARS_ROUTE } from "./_lib/coordinationSchoolYearsHandler.js";
 import { publishAllocationTemplate, readAllocationEditorState, readAllocationTemplate, saveAllocationDraft } from "./_lib/coordinationAllocationTemplate.js";
@@ -127,18 +128,21 @@ async function manageSubCoordination({ res, auth, db, token, input, action }) {
 
   if (action === "create-sub-coordination") {
     const identity = input.coordinator ?? {};
-    const lastName = text(identity.lastName);
-    const middleName = text(identity.middleName);
-    const firstName = text(identity.firstName);
+    // 10/12/2026 : mêmes règles que partout (Nom + Post-nom ou Prénom + Sexe) quand le sexe est envoyé ; l'ancienne forme reste lue.
+    const personName = identity.gender !== undefined ? readPersonName({ nameParts: identity, gender: identity.gender }) : null;
+    const lastName = personName ? personName.fields.lastName : text(identity.lastName);
+    const middleName = personName ? personName.fields.middleName : text(identity.middleName);
+    const firstName = personName ? personName.fields.firstName : text(identity.firstName);
     const name = [lastName, middleName, firstName].filter(Boolean).join(" ");
     const phone = text(identity.phone);
-    const email = text(identity.email).toLowerCase();
+    const requestedEmail = text(identity.email).toLowerCase();
     const password = text(identity.password);
     const circumscription = text(input.circumscription);
     const schoolIds = validateOptionalSchoolIds(input.schoolIds);
-    if (!name || !phone || !email || !email.includes("@") || password.length < 6 || !circumscription) throw coordinationHttpError(400, "invalid-argument", "Identité, téléphone, e-mail, mot de passe et Circonscription sont requis.");
+    if (!name || !phone || !requestedEmail || !requestedEmail.includes("@") || password.length < 6 || !circumscription) throw coordinationHttpError(400, "invalid-argument", "Identité, téléphone, e-mail, mot de passe et Circonscription sont requis.");
     const subCoordinationRef = db.collection("subCoordinations").doc();
-    const authUser = await createAuthUserOnce(auth, db, { email, password, displayName: name, disabled: false });
+    const authUser = await createAuthUserOnce(auth, db, { email: requestedEmail, password, displayName: name, disabled: false }, { autoNumber: input.autoEmail === true });
+    const email = String(authUser.email ?? requestedEmail).toLowerCase();
     try {
       await auth.setCustomUserClaims(authUser.uid, { role: "sub_coordination_admin", coordinationId: caller.coordinationId, subCoordinationId: subCoordinationRef.id });
       await db.runTransaction(async (transaction) => {
@@ -146,7 +150,7 @@ async function manageSubCoordination({ res, auth, db, token, input, action }) {
         const activeAssignments = await loadActiveSubAssignments(transaction, db, caller.coordinationId);
         if (activeAssignments.some((relation) => schoolIds.includes(relation.schoolId))) throw coordinationHttpError(409, "school-already-delegated", "Une école est déjà attribuée à une autre Sous-coordination active.");
         transaction.create(subCoordinationRef, { id: subCoordinationRef.id, coordinationId: caller.coordinationId, coordinatorUserId: authUser.uid, circumscription, status: "active", active: true, createdAt: now, createdBy: caller.uid, updatedAt: now, updatedBy: caller.uid, archivedAt: null, archivedBy: null, reactivatedAt: null, reactivatedBy: null });
-        transaction.create(db.doc(`users/${authUser.uid}`), { id: authUser.uid, name, lastName, middleName: middleName || null, firstName: firstName || null, phone, email, role: "sub_coordination_admin", coordinationId: caller.coordinationId, subCoordinationId: subCoordinationRef.id, status: "active", active: true, createdAt: now, createdBy: caller.uid, updatedAt: now, updatedBy: caller.uid });
+        transaction.create(db.doc(`users/${authUser.uid}`), { id: authUser.uid, name, lastName, middleName: middleName || null, firstName: firstName || null, ...(personName ? { gender: personName.fields.gender } : {}), phone, email, role: "sub_coordination_admin", coordinationId: caller.coordinationId, subCoordinationId: subCoordinationRef.id, status: "active", active: true, createdAt: now, createdBy: caller.uid, updatedAt: now, updatedBy: caller.uid });
         for (const schoolId of schoolIds) transaction.set(db.doc(`subCoordinationSchools/${subCoordinationRef.id}__${schoolId}`), { id: `${subCoordinationRef.id}__${schoolId}`, coordinationId: caller.coordinationId, subCoordinationId: subCoordinationRef.id, schoolId, active: true, addedAt: now, addedBy: caller.uid, removedAt: null, removedBy: null });
         const auditRef = db.collection("auditLogs").doc();
         transaction.create(auditRef, auditPayload({ id: auditRef.id, eventType: "subCoordination.created", caller, coordinationId: caller.coordinationId, subCoordinationId: subCoordinationRef.id, action: "Création Sous-coordination", now, metadata: { schoolCount: schoolIds.length, coordinatorUserId: authUser.uid } }));
@@ -442,20 +446,23 @@ export default async function handler(req, res) {
     if (action === "create") {
       const name = text(input.name); const schoolIds = validateSchoolIds(input.schoolIds);
       const coordinator = input.coordinator ?? {};
-      const coordinatorName = text(coordinator.name); const email = text(coordinator.email).toLowerCase(); const password = text(coordinator.password);
-      if (!name || !coordinatorName || !email || password.length < 6) throw Object.assign(new Error("Nom, coordonnées et mot de passe du Coordinateur requis."), { statusCode: 400, code: "invalid-argument" });
+      // 10/12/2026 : nom du Coordinateur en 3 cases + sexe (nameParts, gender) ; l'ancien « name » reste lu.
+      const { name: coordinatorName, fields: coordinatorNameFields } = readPersonName(coordinator);
+      const requestedEmail = text(coordinator.email).toLowerCase(); const password = text(coordinator.password);
+      if (!name || !coordinatorName || !requestedEmail || password.length < 6) throw Object.assign(new Error("Nom, coordonnées et mot de passe du Coordinateur requis."), { statusCode: 400, code: "invalid-argument" });
       const schoolSnapshots = await Promise.all(schoolIds.map((id) => db.doc(`schools/${id}`).get()));
       if (schoolSnapshots.some((snapshot) => !snapshot.exists)) throw Object.assign(new Error("Une école sélectionnée est introuvable."), { statusCode: 404, code: "not-found" });
       const existingRelations = await activeCoordinationRelations(db, schoolIds);
       if (existingRelations.length || schoolSnapshots.some((snapshot) => typeof snapshot.data()?.activeCoordinationId === "string" && snapshot.data().activeCoordinationId)) throw Object.assign(new Error("Une école appartient déjà à une Coordination active."), { statusCode: 409, code: "already-exists" });
       const coordinationRef = db.collection("coordinations").doc();
-      const authUser = await createAuthUserOnce(auth, db, { email, password, displayName: coordinatorName, disabled: false });
+      const authUser = await createAuthUserOnce(auth, db, { email: requestedEmail, password, displayName: coordinatorName, disabled: false }, { autoNumber: coordinator.autoEmail === true });
+      const email = String(authUser.email ?? requestedEmail).toLowerCase();
       const userRef = db.doc(`users/${authUser.uid}`);
       try {
         await auth.setCustomUserClaims(authUser.uid, { role: "coordination_admin", coordinationId: coordinationRef.id });
         const batch = db.batch();
         batch.set(coordinationRef, { id: coordinationRef.id, name, code: text(input.code) || null, status: "active", phone: text(input.phone) || null, email: text(input.email).toLowerCase() || null, address: text(input.address) || null, principalCoordinatorUserId: authUser.uid, createdAt: now, createdBy: caller.uid, updatedAt: now, updatedBy: caller.uid });
-        batch.set(userRef, { id: authUser.uid, name: coordinatorName, email, role: "coordination_admin", coordinationId: coordinationRef.id, status: "active", active: true, createdAt: now, createdBy: caller.uid });
+        batch.set(userRef, { id: authUser.uid, name: coordinatorName, ...coordinatorNameFields, email, role: "coordination_admin", coordinationId: coordinationRef.id, status: "active", active: true, createdAt: now, createdBy: caller.uid });
         for (const schoolId of schoolIds) {
           batch.set(db.doc(`coordinationSchools/${coordinationRef.id}__${schoolId}`), { id: `${coordinationRef.id}__${schoolId}`, coordinationId: coordinationRef.id, schoolId, active: true, addedAt: now, addedBy: caller.uid });
           batch.update(db.doc(`schools/${schoolId}`), { activeCoordinationId: coordinationRef.id, updatedAt: now });

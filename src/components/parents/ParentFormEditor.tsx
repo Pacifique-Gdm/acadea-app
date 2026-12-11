@@ -2,10 +2,10 @@ import { countLabel } from "../../utils/plural";
 import { useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Link2, X } from "lucide-react";
-import { Field, FormPanel, PasswordField } from "../ui";
-import { provisionParent, unlinkParentFromStudent } from "../../services/provisioning";
+import { Field, FormPanel, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftFrom, personNameDraftProblem, personNameOf, personNamePayload, type PersonNameDraft } from "../ui";
+import { provisionParent, unlinkParentFromStudent, updateParentAccount } from "../../services/provisioning";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
-import { emptyParent, nextParentEmail } from "../../utils/parents";
+import { emptyParent, parentEmailDomain } from "../../utils/parents";
 import { applyParentUnlinkResult, isExactParentStudentUnlinkConfirmation, PARENT_STUDENT_UNLINK_CONFIRMATION } from "../../utils/parentStudentLink";
 import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import type { AppData, AppUser, ParentProfile, School, SchoolYear, Student } from "../../types";
@@ -37,6 +37,9 @@ export function ParentFormEditor({
   createId: (prefix: string) => string;
 }) {
   const [form, setForm] = useState<ParentProfile>(() => emptyParent(school.id, year.id));
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe ; « fullName » reste « Nom Post-nom Prénom ».
+  const [nameDraft, setNameDraft] = useState<PersonNameDraft>(emptyPersonName);
+  const [initialGender, setInitialGender] = useState("");
   const [password, setPassword] = useState("");
   const [parentError, setParentError] = useState("");
   const [parentSuccess, setParentSuccess] = useState("");
@@ -53,7 +56,12 @@ export function ParentFormEditor({
   const [studentClassFilter, setStudentClassFilter] = useState("");
   const [saving, setSaving] = useState(false);
   const initializedRequestIdRef = useRef<number | null>(null);
-  const generatedParentEmail = useMemo(() => nextParentEmail(school, data.users, data.parents), [data.parents, data.users, school]);
+  // Adresse : Prénom + Nom (sinon Post-nom + Nom) @ sigle de l'école ; chiffre ajouté si elle existe déjà.
+  const generatedParentEmail = useMemo(() => autoLoginEmail(nameDraft, parentEmailDomain(school), [...data.users, ...data.parents].map((item) => item.email ?? "")), [data.parents, data.users, nameDraft, school]);
+  function changeName(next: PersonNameDraft) {
+    setNameDraft(next);
+    setForm((current) => ({ ...current, fullName: personNameOf(next), gender: next.gender }));
+  }
   const studentsById = useMemo(() => new Map(yearData.students.map((student) => [student.id, student])), [yearData.students]);
   const selectedLinkedStudents = useMemo(
     () => form.studentIds.map((studentId) => studentsById.get(studentId)).filter((student): student is Student => Boolean(student)),
@@ -97,7 +105,7 @@ export function ParentFormEditor({
   }, [normalizedStudentLinkSearch, sortedLinkStudents, studentClassFilter, studentSectionFilter, school]);
 
   const savedParent = form.id.startsWith("new") ? undefined : yearData.parents.find((item) => item.id === form.id);
-  const entered = (value: Partial<ParentProfile>) => JSON.stringify([value.fullName ?? "", value.phone ?? "", value.address ?? "", [...(value.studentIds ?? [])].sort(), savedParent ? value.email ?? "" : ""]);
+  const entered = (value: Partial<ParentProfile>) => JSON.stringify([value.fullName ?? "", value.gender ?? "", value.phone ?? "", value.address ?? "", [...(value.studentIds ?? [])].sort(), savedParent ? value.email ?? "" : ""]);
   useDrawerLevel({
     dirty: entered(form) !== entered(savedParent ?? {}) || (!savedParent && (emailManuallyEdited || passwordManuallyEdited)),
     locked: saving || studentUnlinkBusy,
@@ -107,7 +115,9 @@ export function ParentFormEditor({
     if (initializedRequestIdRef.current === requestId) return;
     initializedRequestIdRef.current = requestId;
     const parent = initialParentId ? yearData.parents.find((item) => item.id === initialParentId) : undefined;
-    setForm(parent ?? { ...emptyParent(school.id, year.id), email: generatedParentEmail });
+    setForm(parent ?? { ...emptyParent(school.id, year.id), email: "" });
+    setNameDraft(personNameDraftFrom(parent));
+    setInitialGender(parent?.gender ?? "");
     setPassword("");
     setParentError("");
     setParentSuccess("");
@@ -124,15 +134,18 @@ export function ParentFormEditor({
     setStudentClassFilter("");
   }, [generatedParentEmail, initialParentId, requestId, school.id, year.id, yearData.parents]);
 
+  // Création seulement : l'adresse suit le nom tant qu'elle n'a pas été tapée à la main. Une fiche existante ne change jamais seule.
   useEffect(() => {
-    if (!form.id.startsWith("new") || emailManuallyEdited || form.email) return;
-    setForm((current) => (current.id.startsWith("new") && !current.email ? { ...current, email: generatedParentEmail } : current));
-  }, [emailManuallyEdited, form.email, form.id, generatedParentEmail]);
+    if (!form.id.startsWith("new") || emailManuallyEdited) return;
+    setForm((current) => (current.id.startsWith("new") && current.email !== generatedParentEmail ? { ...current, email: generatedParentEmail } : current));
+  }, [emailManuallyEdited, form.id, generatedParentEmail]);
 
   async function saveParentProfile() {
     setParentError("");
     setParentSuccess("");
-    if (!form.fullName || !form.email || !form.phone) return;
+    const nameProblem = personNameDraftProblem(nameDraft, initialGender);
+    if (nameProblem) { setParentError(nameProblem); return; }
+    if (!form.email || !form.phone) return;
 
     const isNew = form.id.startsWith("new");
     let parentId = isNew ? createId("parent") : form.id;
@@ -151,7 +164,9 @@ export function ParentFormEditor({
           schoolId: school.id,
           schoolYearId: year.id,
           parentId,
-          name: form.fullName,
+          name: personNameOf(nameDraft),
+          ...personNamePayload(nameDraft),
+          autoEmail: !emailManuallyEdited,
           email: form.email,
           password,
           phone: form.phone,
@@ -174,6 +189,26 @@ export function ParentFormEditor({
     if (!userId) {
       setParentError("Compte utilisateur parent introuvable. Modification du parent impossible sans recréer le compte.");
       return;
+    }
+    // 10/12/2026 (accord de Pacifique) : fiche existante. Nom, sexe, adresse de connexion, téléphone et adresse passent
+    // par le serveur, qui change aussi le compte de connexion (avant, seule la fiche changeait).
+    if (!isNew && savedParent) {
+      const identityChanged = savedParent.fullName !== personNameOf(nameDraft) || (savedParent.gender ?? "") !== nameDraft.gender
+        || Boolean(savedParent.lastName || savedParent.middleName || savedParent.firstName) && ((savedParent.lastName ?? "") !== nameDraft.lastName || (savedParent.middleName ?? "") !== nameDraft.middleName || (savedParent.firstName ?? "") !== nameDraft.firstName)
+        || savedParent.email.trim().toLowerCase() !== form.email.trim().toLowerCase() || savedParent.phone !== form.phone || (savedParent.address ?? "") !== (form.address ?? "");
+      if (identityChanged) {
+        setSaving(true);
+        try {
+          const saved = await updateParentAccount({ schoolId: school.id, parentId, ...personNamePayload(nameDraft), email: form.email.trim(), phone: form.phone.trim(), address: form.address ?? "" });
+          confirmedParent = { ...saved.parent, studentIds: form.studentIds };
+          confirmedUser = saved.user;
+        } catch (error) {
+          setParentError(userFacingError(error, "Modification du parent impossible."));
+          return;
+        } finally {
+          setSaving(false);
+        }
+      }
     }
     const parent: ParentProfile = confirmedParent ?? {
       ...form,
@@ -205,12 +240,21 @@ export function ParentFormEditor({
       return student;
     });
 
-    if (isNew) {
+    const studentLinksChanged = !isNew && JSON.stringify([...(savedParent?.studentIds ?? [])].sort()) !== JSON.stringify([...parent.studentIds].sort());
+    if (isNew || !studentLinksChanged) {
+      // Déjà enregistré par le serveur (création, ou nom et coordonnées) : rien à réécrire depuis l'appareil.
       updateData({ parents: nextParents, users: nextUsers, students: nextStudents }, { persist: false });
     } else {
-      updateData({ parents: nextParents, users: nextUsers, students: nextStudents });
+      // Liens avec les élèves : enregistrés depuis l'appareil comme avant, et SEULEMENT eux (fiche déjà connue + nouveaux
+      // liens), pour rester dans ce que les règles permettent au Secrétariat. Le compte `users` n'est jamais écrit ici ;
+      // le nom et l'adresse renvoyés par le serveur sont ensuite affichés sans nouvelle écriture.
+      const linksOnly = data.parents.map((item) => (item.id === parent.id ? { ...item, studentIds: parent.studentIds } : item));
+      updateData({ parents: linksOnly, students: nextStudents });
+      updateData({ parents: nextParents, users: nextUsers }, { persist: false });
     }
-    setForm({ ...emptyParent(school.id, year.id), email: generatedParentEmail });
+    setForm({ ...emptyParent(school.id, year.id), email: "" });
+    setNameDraft(emptyPersonName());
+    setInitialGender("");
     setPassword("");
     setEmailManuallyEdited(false);
     setPasswordManuallyEdited(false);
@@ -219,7 +263,9 @@ export function ParentFormEditor({
     setStudentSectionFilter("");
     setStudentClassFilter("");
     if (isNew) {
-      setParentSuccess("Compte parent créé avec succès. Il peut maintenant se connecter avec son e-mail et son mot de passe.");
+      setParentSuccess(`Compte parent créé avec succès. Adresse de connexion : ${parentUser.email}. Il peut maintenant se connecter avec son e-mail et son mot de passe.`);
+    } else {
+      setParentSuccess("Fiche parent enregistrée.");
     }
   }
 
@@ -287,7 +333,7 @@ export function ParentFormEditor({
       <ErrorNotice error={parentError} onRetry={() => void saveParentProfile()} />
       {parentSuccess && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{parentSuccess}</p>}
       <FormPanel title="">
-        <Field label="Nom complet" value={form.fullName} onChange={(value) => setForm({ ...form, fullName: value })} />
+        <PersonNameFields value={nameDraft} onChange={changeName} />
         <Field
           label="Téléphone"
           value={form.phone}

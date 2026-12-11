@@ -50,5 +50,6 @@ test("Super admin : Accueil, Menu et barre du bas", async ({ browser }) => {
     }
   } finally {
     await context.close();
+    await f.cleanup();
   }
 });

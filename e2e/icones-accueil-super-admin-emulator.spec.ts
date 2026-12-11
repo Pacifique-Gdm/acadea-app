@@ -41,5 +41,6 @@ test("Super admin : icônes de l'Accueil à 320 et 1366", async ({ browser }) =>
     }
   } finally {
     await context.close();
+    await f.cleanup();
   }
 });

@@ -35,6 +35,8 @@ const uncertainCreationMessage = "Réponse réseau perdue. La création peut dé
 type ProvisionSchoolAdminInput = {
   schoolName: string;
   adminName: string;
+  adminNameParts?: { lastName: string; middleName: string; firstName: string };
+  adminGender?: string;
   adminEmail: string;
   adminPassword: string;
   subscriptionPlan?: School["subscriptionPlan"];
@@ -101,7 +103,14 @@ export async function provisionSchoolAdmin(input: ProvisionSchoolAdminInput) {
   return payload as ProvisionSchoolAdminResponse;
 }
 
-type ProvisionCashierInput = {
+/** 10/12/2026 : nom en 3 cases + sexe ; autoEmail = adresse remplie automatiquement (le serveur ajoute 2, 3… si elle est prise). */
+export type PersonNameInput = {
+  nameParts?: { lastName: string; middleName: string; firstName: string };
+  gender?: string;
+  autoEmail?: boolean;
+};
+
+type ProvisionCashierInput = PersonNameInput & {
   schoolId: string;
   schoolYearId: string;
   name: string;
@@ -117,7 +126,7 @@ type ProvisionSchoolUserInput = ProvisionCashierInput & {
   studyFunction?: string;
 };
 
-type ProvisionParentInput = {
+type ProvisionParentInput = PersonNameInput & {
   schoolId: string;
   schoolYearId: string;
   parentId?: string;
@@ -227,6 +236,15 @@ export async function provisionParent(input: ProvisionParentInput) {
     throw new Error("Reponse de provisionnement parent incomplete.");
   }
 
+  return { parent: payload.parent, user: payload.user };
+}
+
+/** 10/12/2026 : modifier une fiche parent existante (compte de connexion compris) passe par le serveur. */
+export async function updateParentAccount(input: PersonNameInput & { schoolId: string; parentId: string; email: string; phone: string; address: string }) {
+  const body: Record<string, unknown> = { ...input };
+  delete body.autoEmail;
+  const payload = await provisionSchoolAccount<{ parent?: ParentProfile; user?: AppUser }>({ action: "update-parent", ...body });
+  if (!payload.parent || !payload.user) throw new Error("Réponse de modification du parent incomplète.");
   return { parent: payload.parent, user: payload.user };
 }
 

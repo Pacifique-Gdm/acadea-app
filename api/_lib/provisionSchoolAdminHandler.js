@@ -6,6 +6,7 @@ import { normalizeSchoolOptions } from "./schoolOptions.js";
 import { requireActiveApiUser, verifyActorIdToken } from "./activeUser.js";
 import { findProvisioningReceipt, provisioningReceipt, provisioningRequestId } from "./provisioningReceipt.js";
 import { createAuthUserOnce } from "./accountEmailLock.js";
+import { readPersonName } from "./personName.js";
 
 // Regroupement lot 3 (limite de 12 fonctions Vercel) : ancien fichier api/provision-school-admin.js.
 // L’adresse /api/provision-school-admin est gardée : vercel.json la redirige vers
@@ -123,7 +124,8 @@ export default async function handler(req, res) {
     if (previousResult) { sendJson(res, 200, previousResult); return; }
     await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: "provision.school", ...API_RATE_LIMITS.PROVISION_SCHOOL });
     const schoolName = String(body.schoolName ?? "").trim();
-    const adminName = String(body.adminName ?? "").trim();
+    // 10/12/2026 : nom de l'Administrateur en 3 cases + sexe (adminNameParts, adminGender) ; l'ancien « adminName » reste lu.
+    const { name: adminName, fields: adminNameFields } = readPersonName({ nameParts: body.adminNameParts, gender: body.adminGender, adminName: body.adminName }, "adminName");
     const adminEmail = String(body.adminEmail ?? "").trim().toLowerCase();
     const adminPassword = String(body.adminPassword ?? "");
     const plan = allowedPlans.has(body.subscriptionPlan) ? body.subscriptionPlan : "Standard";
@@ -219,6 +221,7 @@ export default async function handler(req, res) {
     const adminUser = {
       id: adminUid,
       name: adminName,
+      ...adminNameFields,
       email: adminEmail,
       role: "school_admin",
       schoolId,

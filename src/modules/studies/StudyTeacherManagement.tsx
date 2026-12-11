@@ -1,12 +1,12 @@
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { useEffect, useMemo, useState } from "react";
 import { UserRound } from "lucide-react";
-import { Field, MultiSelectDropdown, PasswordField } from "../../components/ui";
+import { Field, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { useAutoDismissMessage, ERROR_MESSAGE_DURATION_MS, SUCCESS_MESSAGE_DURATION_MS } from "../../hooks/useAutoDismissMessage";
 import { provisionSchoolUser } from "../../services/provisioning";
 import { subscribeToSchoolTeacherAccounts } from "../../services/teacherAccounts";
 import type { AppData, AppUser, School, SchoolSection, SchoolYear } from "../../types";
-import { isValidProvisioningPhone, nextSchoolStaffEmail, normalizeProvisioningPhone } from "../../utils/schoolAccountCredentials";
+import { isValidProvisioningPhone, normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
 import { sectionsAvailableToUser } from "../../utils/userSections";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
@@ -23,7 +23,9 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
 }) {
   const [teacherAccounts, setTeacherAccounts] = useState<AppUser[]>([]);
   const [accountsLoaded, setAccountsLoaded] = useState(false);
-  const [name, setName] = useState("");
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe ; le nom enregistré reste « Nom Post-nom Prénom ».
+  const [nameDraft, setNameDraft] = useState(emptyPersonName);
+  const name = personNameOf(nameDraft);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,8 +42,8 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
   // Lot 2 : le directeur ne choisit que parmi SES sections (le serveur le vérifie aussi).
   const schoolSections = sectionsAvailableToUser(user, school);
   const generatedEmail = useMemo(
-    () => nextSchoolStaffEmail(school, "teacher", [...appData.users, ...teacherAccounts], appData.parents),
-    [appData.parents, appData.users, school, teacherAccounts],
+    () => autoLoginEmail(nameDraft, schoolAccountEmailDomain(school), [...appData.users, ...teacherAccounts, ...appData.parents].map((item) => item.email ?? "")),
+    [appData.parents, appData.users, nameDraft, school, teacherAccounts],
   );
 
   useAutoDismissMessage(error, () => setError(""), ERROR_MESSAGE_DURATION_MS);
@@ -60,8 +62,10 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     const normalizedPhone = normalizeProvisioningPhone(phone);
     setError("");
     setSuccess("");
-    if (!name.trim() || !email.trim() || !normalizedPhone) {
-      setError("Nom, téléphone et e-mail sont requis.");
+    const nameProblem = personNameDraftProblem(nameDraft);
+    if (nameProblem) { setError(nameProblem); return; }
+    if (!email.trim() || !normalizedPhone) {
+      setError("Téléphone et e-mail sont requis.");
       return;
     }
     if (!isValidProvisioningPhone(normalizedPhone)) {
@@ -82,7 +86,9 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
         role: "teacher",
         schoolId: school.id,
         schoolYearId: year.id,
-        name: name.trim(),
+        name,
+        ...personNamePayload(nameDraft),
+        autoEmail: !emailEdited,
         email: email.trim(),
         password,
         phone: normalizedPhone,
@@ -91,14 +97,14 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
       });
       updateData({ users: [...appData.users.filter((item) => item.id !== created.id), created] }, { persist: false });
       setTeacherAccounts((current) => [...current.filter((item) => item.id !== created.id), created]);
-      setName("");
+      setNameDraft(emptyPersonName());
       setPhone("");
       setPassword("");
       setSectionIds([]);
       setEmailEdited(false);
       setPasswordEdited(false);
       setPasswordVisible(false);
-      setSuccess("Compte enseignant créé avec succès.");
+      setSuccess(`Compte enseignant créé avec succès. Adresse de connexion : ${created.email}.`);
     } catch (caught) {
       setError(userFacingError(caught, "Création du compte enseignant impossible."));
     } finally {
@@ -111,14 +117,14 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     {success && <p role="status" aria-live="polite" className="rounded border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{success}</p>}
     <Field label="Type d’utilisateur" value="Enseignant" onChange={() => undefined} disabled />
     <MultiSelectDropdown label="Sections" options={schoolSections.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={sectionIds} onChange={(values) => setSectionIds(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} />
-    <Field label="Nom complet" value={name} onChange={setName} />
+    <PersonNameFields value={nameDraft} onChange={setNameDraft} />
     <Field label="Téléphone" value={phone} onChange={(value) => {
       setPhone(value);
       setPassword(temporaryPasswordAfterPhoneChange({ nextPhone: value, currentPassword: password, manuallyEdited: passwordEdited }));
     }} />
     <Field label="E-mail" value={email} onChange={(value) => { setEmail(value); setEmailEdited(true); }} />
     <PasswordField label="Mot de passe temporaire" value={password} onChange={(value) => { setPassword(value); setPasswordEdited(true); }} visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} />
-    <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={busy || !accountsLoaded || !name.trim() || !email.trim() || !phone.trim() || !password} onClick={() => void submit()}>
+    <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={busy || !accountsLoaded || Boolean(personNameDraftProblem(nameDraft)) || !email.trim() || !phone.trim() || !password} onClick={() => void submit()}>
       <UserRound className="h-4 w-4" /> {busy ? "Création…" : "Créer l’enseignant"}
     </button>
   </div>;
