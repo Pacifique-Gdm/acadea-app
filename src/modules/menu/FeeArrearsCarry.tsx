@@ -4,6 +4,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { carryArrearsPhrase, feeCarriesArrears } from "../../utils/feeArrearsCarry.js";
 import { loadFeeArrearsHistory, setFeeArrearsCarryOnServer, type FeeArrearsHistoryEntry } from "../../services/feeTypeMutations";
 import { userFacingError } from "../../utils/userFacingError";
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import type { FeeType } from "../../types";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
@@ -121,7 +122,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
                 autoComplete="off" spellCheck={false} className="input" placeholder={phrase} disabled={saving} data-testid="fee-arrears-phrase" />
             </label>
             {triedEarly && !matches && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incomplète. Tapez exactement : {phrase}</p>}
-            {error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
+            <ErrorNotice error={error} />
             <div className="grid grid-cols-2 gap-2">
               <button onClick={closeDialog} disabled={saving} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
               <button type="submit" aria-disabled={!matches || saving} className={`primary-button min-w-0 justify-center ${!matches || saving ? "opacity-50" : ""}`}>{saving ? "Enregistrement…" : "Confirmer"}</button>
