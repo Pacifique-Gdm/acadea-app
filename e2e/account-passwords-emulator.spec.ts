@@ -63,7 +63,7 @@ test("Super admin : nom, mot de passe donné ; la personne change ensuite le sie
     await shots(page, "super-admin-modifier-utilisateur");
     await drawer.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(drawer.getByText("Modification enregistrée. Donnez le nouveau mot de passe à la personne.")).toBeVisible({ timeout: 45_000 });
-    await expect(drawer.locator("[data-user-account-history]")).toContainText("nom, mot de passe");
+    await expect(drawer.locator("[data-user-account-history]")).toContainText("nom, sexe, mot de passe");
 
     // Un seul nom : compte Firebase, `users` et fiche du personnel ; le salaire de la fiche ne bouge pas.
     expect((await f.db.doc("users/" + cashier.uid).get()).data()).toMatchObject({ name: "Mbuyi Wa Kabongo", email: cashier.email });
