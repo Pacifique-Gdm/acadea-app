@@ -67,6 +67,9 @@ import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 
+/** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
+const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
+
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
 
@@ -334,10 +337,10 @@ export function PlatformModule({
     .filter((school) => (statusFilter === "all" ? true : school.status === statusFilter))
     .filter((school) => (typeFilter === "all" ? true : school.schoolType === typeFilter))
     .sort((a, b) => {
-      if (sortBy === "recent") return activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
+      if (sortBy === "recent") return newestSchoolFirst(a, b);
       if (sortBy === "users") return getPlatformSchoolStats(b.id, data).users - getPlatformSchoolStats(a.id, data).users;
       // 11/12/2026 : deux écoles du même nom → la plus récente d'abord (avant : ordre au hasard des identifiants).
-      return a.name.localeCompare(b.name) || activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt) || a.id.localeCompare(b.id);
+      return a.name.localeCompare(b.name) || newestSchoolFirst(a, b) || a.id.localeCompare(b.id);
     });
 
   // Lot SA-2a : la liste de l'onglet « Écoles » vient de la recherche du serveur (25 par page, « Voir plus »).

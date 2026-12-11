@@ -5,6 +5,6 @@ import { describe, expect, it } from "vitest";
 // La partie « recherche du serveur » est vérifiée dans api/_lib/schoolSameNameOrder.test.js.
 describe("liste des écoles : même nom, la plus récente d'abord", () => {
   it("liste de l'écran (sans liste du serveur), tri A → Z", () => {
-    expect(readFileSync("src/modules/platform/PlatformModule.tsx", "utf8")).toContain("return a.name.localeCompare(b.name) || activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt) || a.id.localeCompare(b.id);");
+    expect(readFileSync("src/modules/platform/PlatformModule.tsx", "utf8")).toContain("return a.name.localeCompare(b.name) || newestSchoolFirst(a, b) || a.id.localeCompare(b.id);");
   });
 });
