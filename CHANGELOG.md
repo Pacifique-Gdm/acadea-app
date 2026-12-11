@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.70.1] — 2026-12-11 — Correction
+- Petits défauts d'affichage : texte du Super admin en français (« accueil de la plateforme, sans données des écoles »), dates des rapports du secrétariat en français (PDF, liste PDF, tableau), en-tête sur téléphone sans chevauchement pendant le fondu
+
 ## [1.70.0] — 2026-12-11 — Fonctionnalité
 - Noms en 4 cases (Nom, Post-nom, Prénom, Sexe) et adresse de connexion proposée par le nom ; la fiche parent modifiée change aussi le compte de connexion
 
