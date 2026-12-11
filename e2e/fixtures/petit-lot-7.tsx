@@ -37,7 +37,8 @@ function Fixture() {
       <HeaderRotation items={[
         { primary: "Bonjour, Compte secrétaire ESSAI", secondary: "Secrétaire · 2026-2027" },
         { primary: school.name, secondary: school.motto },
-        { primary: school.address, secondary: school.phone },
+        { primary: school.address },
+        { primary: school.phone },
       ]} />
       <div className="flex shrink-0 gap-1"><span className="h-9 w-9 rounded bg-slate-100" /><span className="h-9 w-9 rounded bg-slate-100" /></div>
     </div></header>

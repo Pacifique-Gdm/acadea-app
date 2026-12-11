@@ -20,9 +20,10 @@ describe("petit lot du 11/12/2026", () => {
     expect(read("modules/secretary/secretaryListPdf.ts")).toContain('{ header: "DATE", render: (item) => frenchLongDate(item.documentDate) }');
   });
 
-  it("4. en-tête sur téléphone : l'ancienne information s'efface avant que la nouvelle apparaisse", () => {
+  it("4. en-tête : fondu croisé d'une seconde partout, téléphone compris (décision de Pacifique du 11/12/2026)", () => {
     const styles = read("styles.css");
-    expect(styles).toContain("@media (max-width: 639px) {\n  .header-rotation-item { transition: opacity 0.5s ease-in-out; }\n  .header-rotation-item[data-header-info-current=\"true\"] { transition-delay: 0.5s; }\n}");
+    expect(styles).toContain(".header-rotation-item { transition: opacity 1s ease-in-out; }");
+    expect(styles).not.toContain("transition-delay: 0.5s");
     // « moins d'animations » : toujours aucun fondu.
     expect(styles).toContain("@media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }");
   });

@@ -359,7 +359,10 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
           <HeaderRotation primaryClassName="text-sm sm:text-base" items={[
             { primary: `Bonjour, ${user.name}`, secondary: isSubCoordinator ? "Sous-coordinateur" : "Coordinateur principal" },
             { primary: institutionName, secondary: [isSubCoordinator && coordination?.name ? `Coordination : ${coordination.name}` : "", coordination?.code ? `Code Coordination : ${coordination.code}` : ""].filter(Boolean).join(" · ") },
-            { primary: coordination?.address, secondary: [coordination?.phone, coordination?.email].filter(Boolean).join(" · ") },
+            // 11/12/2026 (Pacifique) : l'adresse seule, le(s) téléphone(s) seuls, puis l'e-mail, chacun sur sa propre étape.
+            { primary: coordination?.address },
+            { primary: coordination?.phone },
+            { primary: coordination?.email },
           ]} /* 11/12/2026 : chaque information sur une seule ligne, « … » si trop longue (comme les écoles). */ />
         </div>
         <div data-testid="coordination-institution-actions" className="flex shrink-0 items-center gap-2">

@@ -1,5 +1,5 @@
 // Lot Accueil (5/12/2026, décision de Pacifique) : informations de l'en-tête compact en ALTERNANCE, à côté du logo.
-// 1. « Bonjour, [Prénom NOM] » · rôle ; 2. école (ou Coordination) · devise ; 3. adresse · téléphone.
+// 1. « Bonjour, [Prénom NOM] » · rôle ; 2. école (ou Coordination) · devise ; 3. adresse seule ; 4. téléphone(s) seuls.
 // - chaque information reste 10 secondes, puis fondu croisé très doux d'environ 1 seconde (7/12/2026) ;
 // - l'alternance s'arrête quand la souris est posée dessus ;
 // - appareil réglé sur « moins d'animations » : les informations changent quand même, d'un coup, sans fondu (styles.css) ;

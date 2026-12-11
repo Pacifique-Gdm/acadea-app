@@ -22,8 +22,8 @@ describe("petit lot du 10/12/2026", () => {
     expect(login).toContain('window.matchMedia?.("(min-width: 1024px)").matches');
   });
 
-  it("3. Coordination : l'adresse de l'en-tête n'est jamais coupée par « … »", () => {
-    expect(read("modules/coordination/CoordinationPortal.tsx")).toContain("]} address={coordination?.address}");
+  it("3. Coordination : l'adresse de l'en-tête tient sur une ligne, terminée par « … » si trop longue", () => {
+    expect(read("modules/coordination/CoordinationPortal.tsx")).not.toContain("address={coordination?.address}");
   });
 
   it("4. dates écrites en français", () => {

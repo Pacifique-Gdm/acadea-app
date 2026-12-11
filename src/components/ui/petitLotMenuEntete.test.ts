@@ -36,6 +36,10 @@ describe("petit lot Menu / en-tête du 11/12/2026", () => {
     expect(html.match(/<p class="truncate /g)).toHaveLength(4);
     expect(html).not.toContain("break-words");
     expect(read("components/layout/HeaderRotation.tsx")).not.toContain("HeaderAddress");
+    // L'adresse seule sur une étape, le(s) téléphone(s) seuls sur une autre.
+    const school = read("components/layout/Header.tsx");
+    expect(school).toContain("{ primary: school.address },");
+    expect(school).toContain("{ primary: school.phone },");
   });
 
   it("c. Super admin : logo de l'en-tête caché sur téléphone, visible de 640 à 1023 px", () => {

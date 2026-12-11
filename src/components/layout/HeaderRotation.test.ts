@@ -46,11 +46,14 @@ describe("en-tête : informations en alternance", () => {
     const school = read("./Header.tsx");
     expect(school).toContain('{ primary: userDisplayName ? `Bonjour, ${userDisplayName}` : "", secondary: `${roleLabel} · ${year.name}` }');
     expect(school).toContain("{ primary: school.name, secondary: schoolMotto }");
-    expect(school).toContain("{ primary: school.address, secondary: school.phone }");
+    expect(school).toContain("{ primary: school.address },");
+    expect(school).toContain("{ primary: school.phone },");
     const coordination = read("../../modules/coordination/CoordinationPortal.tsx");
     expect(coordination).toContain('{ primary: `Bonjour, ${user.name}`, secondary: isSubCoordinator ? "Sous-coordinateur" : "Coordinateur principal" }');
     expect(coordination).toContain("{ primary: institutionName, secondary:");
-    expect(coordination).toContain('{ primary: coordination?.address, secondary: [coordination?.phone, coordination?.email].filter(Boolean).join(" · ") }');
+    expect(coordination).toContain("{ primary: coordination?.address },");
+    expect(coordination).toContain("{ primary: coordination?.phone },");
+    expect(coordination).toContain("{ primary: coordination?.email },");
     const platform = read("../../modules/platform/PlatformModule.tsx");
     expect(platform).toContain('{ primary: user.name ? `Bonjour, ${user.name}` : "", secondary: roleLabels[user.role] }');
     for (const source of [school, coordination, platform]) expect(source).toContain("<HeaderRotation");
