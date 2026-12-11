@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.70.2] — 2026-12-11 — Correction
+- Petit lot Menu et en-tête : Déconnexion juste après la dernière famille du Menu (sans vide, version dessous), chaque information de l'en-tête sur une seule ligne terminée par « … » (adresse comprise), pas de logo dans l'en-tête du Super admin sur téléphone
+
 ## [1.70.1] — 2026-12-11 — Correction
 - Petits défauts d'affichage : texte du Super admin en français (« accueil de la plateforme, sans données des écoles »), dates des rapports du secrétariat en français (PDF, liste PDF, tableau), en-tête sur téléphone sans chevauchement pendant le fondu
 

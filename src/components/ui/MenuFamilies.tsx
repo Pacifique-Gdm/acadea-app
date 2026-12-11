@@ -133,7 +133,11 @@ function scrollerTop(scroller: HTMLElement) {
   return scroller.getBoundingClientRect().top;
 }
 
-export function MenuFamilies({ families, initialOpen = [] }: { families: MenuFamily[]; initialOpen?: string[] }) {
+/**
+ * `footer` (bouton Déconnexion et version) vient juste après la dernière famille (11/12/2026, Pacifique : aucun vide entre
+ * les deux) ; l'espace du bas qui sert au défilement est placé APRÈS lui, tout en bas de la page.
+ */
+export function MenuFamilies({ families, initialOpen = [], footer }: { families: MenuFamily[]; initialOpen?: string[]; footer?: ReactNode }) {
   const [query, setQuery] = useState("");
   const [openIds, setOpenIds] = useState<string[]>(initialOpen);
   const searching = normalizeMenuSearch(query) !== "";
@@ -143,7 +147,7 @@ export function MenuFamilies({ families, initialOpen = [] }: { families: MenuFam
   const [scrollTarget, setScrollTarget] = useState<{ id: string } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const spacerRef = useRef<HTMLDivElement>(null);
-  // L'espace du bas est une marge intérieure en bas de la liste des familles (calcul exact, sans écart de grille).
+  // L'espace du bas est un bloc vide tout en bas, sous le bouton Déconnexion (calcul exact, sans écart de grille).
   const spacerHeight = () => (spacerRef.current ? parseFloat(spacerRef.current.style.paddingBottom || "0") || 0 : 0);
   const setSpacer = (height: number) => { if (spacerRef.current) spacerRef.current.style.paddingBottom = `${height}px`; };
   useEffect(() => {
@@ -193,7 +197,7 @@ export function MenuFamilies({ families, initialOpen = [] }: { families: MenuFam
       <p>Vérifiez l'orthographe ou essayez un autre mot.</p>
       <button type="button" className="secondary-button mx-auto mt-3" onClick={() => setQuery("")}>Effacer la recherche</button>
     </div>}
-    <div ref={spacerRef} className="grid min-w-0 gap-2.5" data-menu-family-list>
+    <div className="grid min-w-0 gap-2.5" data-menu-family-list>
       {families.map((family) => {
         const matches = family.tools.filter((tool) => menuToolMatches(tool, query));
         const familyHidden = searching && matches.length === 0;
@@ -233,6 +237,10 @@ export function MenuFamilies({ families, initialOpen = [] }: { families: MenuFam
           </div>
         </section>;
       })}
+    </div>
+    <div className="min-w-0" data-menu-footer>
+      {footer}
+      <div ref={spacerRef} aria-hidden="true" data-menu-bottom-space />
     </div>
   </div>;
 }

@@ -30,7 +30,7 @@ function Fixture() {
         { primary: "Bonjour, Marie KABILA", secondary: "Administrateur · 2026-2027" },
         { primary: school.name, secondary: school.motto },
         { primary: school.address, secondary: school.phone },
-      ]} address={school.address} />
+      ]} />
       <div className="flex shrink-0 gap-2"><span className="h-9 w-9 rounded bg-slate-100" /><span className="h-9 w-9 rounded bg-slate-100" /></div>
     </div></header></div>;
   }

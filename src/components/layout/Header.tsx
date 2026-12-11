@@ -223,7 +223,7 @@ export function Header({
         { primary: userDisplayName ? `Bonjour, ${userDisplayName}` : "", secondary: `${roleLabel} · ${year.name}` },
         { primary: school.name, secondary: schoolMotto },
         { primary: school.address, secondary: school.phone },
-      ]} address={school.address} />
+      ]} />
       {headerTools()}
     </div>
   );
