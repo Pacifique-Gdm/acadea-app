@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Field } from "../ui";
+import { Field, PersonNameFields, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../ui";
 import { createServicePersonnel } from "../../services/personnel";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { userFacingError } from "../../utils/userFacingError";
@@ -11,7 +11,8 @@ export const SERVICE_PERSONNEL_FUNCTIONS = [
 ] as const;
 
 export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string; onCreated?: () => void }) {
-  const [name, setName] = useState("");
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe ; le nom enregistré reste « Nom Post-nom Prénom ».
+  const [nameDraft, setNameDraft] = useState(emptyPersonName);
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState<string>(SERVICE_PERSONNEL_FUNCTIONS[0]);
   const [otherJobTitle, setOtherJobTitle] = useState("");
@@ -23,14 +24,16 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     event.preventDefault();
     if (busy) return;
     setError(""); setSuccess("");
-    if (!name.trim() || !isValidProvisioningPhone(phone) || jobTitle === "Autre fonction" && !otherJobTitle.trim()) {
-      setError("Nom, téléphone valide et fonction professionnelle sont requis.");
+    const nameProblem = personNameDraftProblem(nameDraft);
+    if (nameProblem) { setError(nameProblem); return; }
+    if (!isValidProvisioningPhone(phone) || jobTitle === "Autre fonction" && !otherJobTitle.trim()) {
+      setError("Téléphone valide et fonction professionnelle sont requis.");
       return;
     }
     setBusy(true);
     try {
-      await createServicePersonnel({ schoolId, name: name.trim(), phone: phone.trim(), jobTitle, otherJobTitle: jobTitle === "Autre fonction" ? otherJobTitle.trim() : undefined });
-      setName(""); setPhone(""); setJobTitle(SERVICE_PERSONNEL_FUNCTIONS[0]); setOtherJobTitle("");
+      await createServicePersonnel({ schoolId, name: personNameOf(nameDraft), ...personNamePayload(nameDraft), phone: phone.trim(), jobTitle, otherJobTitle: jobTitle === "Autre fonction" ? otherJobTitle.trim() : undefined });
+      setNameDraft(emptyPersonName()); setPhone(""); setJobTitle(SERVICE_PERSONNEL_FUNCTIONS[0]); setOtherJobTitle("");
       setSuccess("Fiche du personnel créée sans compte Acadéa.");
       onCreated?.();
     } catch (cause) {
@@ -39,7 +42,7 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
   }
 
   return <form onSubmit={(event) => void submit(event)} className="grid min-w-0 gap-4" data-form-grid>
-    <Field label="Nom complet" value={name} onChange={setName}/>
+    <PersonNameFields value={nameDraft} onChange={setNameDraft} />
     <Field label="Téléphone" value={phone} onChange={setPhone}/>
     <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Fonction professionnelle
       <select className="input min-w-0" value={jobTitle} onChange={(event) => setJobTitle(event.target.value)}>{SERVICE_PERSONNEL_FUNCTIONS.map((title) => <option key={title} value={title}>{title}</option>)}</select>

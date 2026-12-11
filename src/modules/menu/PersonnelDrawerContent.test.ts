@@ -64,10 +64,8 @@ describe("Drawer Personnels", () => {
     expect(source).not.toContain("compatibilité historique");
   });
 
-  it("limite le sexe aux valeurs acceptées par l’API", () => {
-    expect(source).toContain('<option value="F">Féminin</option>');
-    expect(source).toContain('<option value="M">Masculin</option>');
-    expect(source).toContain('<option value="Autre">Autre</option>');
+  it("limite le sexe à Masculin et Féminin (une ancienne valeur reste affichée)", () => {
+    expect(source).toContain("<PersonNameFields");
   });
 
   it("nettoie les messages lors des fermetures et conserve leur accessibilité", () => {

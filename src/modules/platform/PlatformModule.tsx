@@ -10,13 +10,14 @@ import { MessagingDrawerShell } from "../../components/messages/MessagingDrawerS
 import { syncAppBadge } from "../../utils/appBadge";
 import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
+import { schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import type { LucideIcon } from "lucide-react";
 import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, CircleCheck, Filter, GraduationCap, Network, Users, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
 import { PlatformStatusDistributionCard } from "../../components/platform/PlatformStatusDistributionCard";
-import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField, SphereGrid } from "../../components/ui";
+import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField, PersonNameFields, SphereGrid, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload, type PersonNameDraft } from "../../components/ui";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
 import { useRealtimeCoordinations } from "../../hooks/useRealtimeCoordinations";
@@ -65,6 +66,9 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
+
+/** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
+const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
@@ -130,7 +134,9 @@ export function PlatformModule({
   const schoolOptionChoices = normalizeSchoolOptions([...defaultSchoolOptions, ...catalogOptions]).filter(isAllowedSchoolOption);
 
   const [schoolName, setSchoolName] = useState("");
-  const [mainAdminName, setMainAdminName] = useState("");
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe de l'Administrateur ; l'adresse reste tapée à la main (pas encore de sigle).
+  const [mainAdminNameDraft, setMainAdminNameDraft] = useState<PersonNameDraft>(emptyPersonName);
+  const mainAdminName = personNameOf(mainAdminNameDraft);
   const [adminEmail, setAdminEmail] = useState("");
   const [adminPassword, setAdminPassword] = useState("");
   const [schoolLevel, setSchoolLevel] = useState<SchoolLevelChoice>("Primaire");
@@ -171,7 +177,10 @@ export function PlatformModule({
   const [adminRemovalLoading, setAdminRemovalLoading] = useState(false);
   const [adminRemovalError, setAdminRemovalError] = useState("");
   const [editingAdminId, setEditingAdminId] = useState<string | null>(null);
-  const [adminName, setAdminName] = useState("");
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe ; l'adresse suit le nom tant qu'elle n'a pas été tapée à la main.
+  const [adminNameDraft, setAdminNameDraft] = useState<PersonNameDraft>(emptyPersonName);
+  const [adminEmailEdited, setAdminEmailEdited] = useState(false);
+  const adminName = personNameOf(adminNameDraft);
   const [adminPhone, setAdminPhone] = useState("");
   const [modalAdminEmail, setModalAdminEmail] = useState("");
   const [modalAdminPassword, setModalAdminPassword] = useState("");
@@ -280,6 +289,12 @@ export function PlatformModule({
   const hasCustomSchoolOption = selectedSchoolOptions.includes("Autre");
   const visibleSchoolOptionChoices = normalizeSchoolOptions([...schoolOptionChoices, "Autre", ...selectedSchoolOptions.filter((option) => option !== "Autre" && isAllowedSchoolOption(option))]);
   const selectedSchool = visibleSchools.find((school) => school.id === selectedSchoolId) ?? visibleSchools[0];
+  // Ajout d'un administrateur : adresse = Prénom + Nom (sinon Post-nom + Nom) @ sigle de l'école, chiffre si elle existe.
+  const suggestedAdminEmail = useMemo(() => selectedSchool ? autoLoginEmail(adminNameDraft, schoolAccountEmailDomain(selectedSchool), data.users.map((item) => item.email ?? "")) : "", [adminNameDraft, data.users, selectedSchool]);
+  useEffect(() => {
+    if (!adminModalOpen || editingAdminId || adminEmailEdited) return;
+    setModalAdminEmail(suggestedAdminEmail);
+  }, [adminEmailEdited, adminModalOpen, editingAdminId, suggestedAdminEmail]);
   const drawerSchool = visibleSchools.find((school) => school.id === schoolDrawerId);
   const schoolEditTarget = visibleSchools.find((school) => school.id === schoolEditTargetId);
   const schoolAcronymTarget = visibleSchools.find((school) => school.id === schoolAcronymTargetId);
@@ -313,7 +328,7 @@ export function PlatformModule({
   const drawerClassEnrollment = useMemo(() => schoolClassEnrollment(drawerData?.summary, drawerSchool), [drawerData?.summary, drawerSchool]);
   const maxDrawerClassEnrollment = Math.max(1, ...drawerClassEnrollment.map((item) => item.count));
   const adminFormValid =
-    adminName.trim().length >= 2 &&
+    !personNameDraftProblem(adminNameDraft) &&
     modalAdminEmail.includes("@") &&
     (editingAdminId || modalAdminPassword.length >= 6) &&
     (editingAdminId || modalAdminPassword === modalAdminPasswordConfirm);
@@ -322,9 +337,10 @@ export function PlatformModule({
     .filter((school) => (statusFilter === "all" ? true : school.status === statusFilter))
     .filter((school) => (typeFilter === "all" ? true : school.schoolType === typeFilter))
     .sort((a, b) => {
-      if (sortBy === "recent") return activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
+      if (sortBy === "recent") return newestSchoolFirst(a, b);
       if (sortBy === "users") return getPlatformSchoolStats(b.id, data).users - getPlatformSchoolStats(a.id, data).users;
-      return a.name.localeCompare(b.name);
+      // 11/12/2026 : deux écoles du même nom → la plus récente d'abord (avant : ordre au hasard des identifiants).
+      return a.name.localeCompare(b.name) || newestSchoolFirst(a, b) || a.id.localeCompare(b.id);
     });
 
   // Lot SA-2a : la liste de l'onglet « Écoles » vient de la recherche du serveur (25 par page, « Voir plus »).
@@ -388,7 +404,9 @@ export function PlatformModule({
 
   async function createSchool() {
     if (provisioningLoading) return;
-    if (!schoolName || !mainAdminName || !adminEmail || !adminPassword) return;
+    if (!schoolName || !adminEmail || !adminPassword) return;
+    const mainAdminProblem = personNameDraftProblem(mainAdminNameDraft);
+    if (mainAdminProblem) { setProvisioningError(mainAdminProblem); return; }
     if (hasSecondarySection && hasCustomSchoolOption) {
       setProvisioningError("Enregistrez ou annulez la nouvelle option avant de créer l'école.");
       return;
@@ -402,7 +420,9 @@ export function PlatformModule({
     try {
       const provisioned = await provisionSchoolAdmin({
         schoolName: schoolName.trim(),
-        adminName: mainAdminName.trim(),
+        adminName: mainAdminName,
+        adminNameParts: personNamePayload(mainAdminNameDraft).nameParts,
+        adminGender: mainAdminNameDraft.gender,
         adminEmail: adminEmail.trim(),
         adminPassword,
         educationLevels: schoolSections,
@@ -424,7 +444,7 @@ export function PlatformModule({
       refreshServerSearch();
       setSchoolActionSuccess(`École « ${provisioned.school.name} » et administrateur principal créés et confirmés par le serveur.`);
       setSchoolName("");
-      setMainAdminName("");
+      setMainAdminNameDraft(emptyPersonName());
       setAdminEmail("");
       setAdminPassword("");
       setSchoolLevel("Primaire");
@@ -834,7 +854,8 @@ export function PlatformModule({
   function openCreateAdminModal() {
     setAdminSaveError("");
     setEditingAdminId(null);
-    setAdminName("");
+    setAdminNameDraft(emptyPersonName());
+    setAdminEmailEdited(false);
     setAdminPhone("");
     setModalAdminEmail("");
     setModalAdminPassword("");
@@ -867,12 +888,14 @@ export function PlatformModule({
           schoolId: selectedSchool.id,
           schoolYearId: selectedSchool.activeSchoolYearId,
           name: adminName,
+          ...personNamePayload(adminNameDraft),
+          autoEmail: !adminEmailEdited,
           email: modalAdminEmail,
           password: modalAdminPassword,
           phone: adminPhone,
         });
         updateData({ users: [...data.users, adminUser] }, { persist: false });
-        setSchoolActionSuccess(`Administrateur « ${adminName} » créé et confirmé par le serveur.`);
+        setSchoolActionSuccess(`Administrateur « ${adminName} » créé et confirmé par le serveur. Adresse de connexion : ${adminUser.email}.`);
       }
       setAdminModalOpen(false);
     } catch (cause) {
@@ -1278,7 +1301,8 @@ export function PlatformModule({
     return (
       <>
         <Field label="Nom de l'école" value={schoolName} onChange={setSchoolName} />
-        <Field label="Nom de l'Administrateur" value={mainAdminName} onChange={setMainAdminName} />
+        <p className="text-sm font-semibold text-slate-700">Administrateur</p>
+        <PersonNameFields value={mainAdminNameDraft} onChange={setMainAdminNameDraft} />
         <Field label="E-mail admin école" value={adminEmail} onChange={setAdminEmail} type="email" />
         <PasswordField label="Mot de passe admin" value={adminPassword} onChange={setAdminPassword} />
         <label className="grid gap-1 text-sm font-medium text-slate-700">Devise
@@ -1339,7 +1363,7 @@ export function PlatformModule({
         <ErrorNotice error={provisioningError} />
         <button
           onClick={createSchool}
-          disabled={provisioningLoading || !mainAdminName.trim() || (hasSecondarySection && hasCustomSchoolOption)}
+          disabled={provisioningLoading || Boolean(personNameDraftProblem(mainAdminNameDraft)) || (hasSecondarySection && hasCustomSchoolOption)}
           className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
         >
@@ -2057,8 +2081,8 @@ export function PlatformModule({
               </button>
             </div>
             <div className="mt-5 grid gap-3">
-              <Field label="Nom" value={adminName} onChange={setAdminName} />
-              <Field label="E-mail" value={modalAdminEmail} onChange={setModalAdminEmail} type="email" />
+              <PersonNameFields value={adminNameDraft} onChange={setAdminNameDraft} />
+              <Field label="E-mail" value={modalAdminEmail} onChange={(value) => { setModalAdminEmail(value); setAdminEmailEdited(true); }} type="email" />
               <Field label="Téléphone" value={adminPhone} onChange={setAdminPhone} />
               {!editingAdminId && (
                 <>

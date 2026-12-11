@@ -3,6 +3,7 @@
 // Un seul nom par personne : le compte Firebase, `users`, la fiche du personnel (Nom, Postnom, Prénom) et la fiche
 // parent sont écrits ensemble. Aucune donnée financière n'est lue ni renvoyée : six champs par compte seulement.
 // Le journal dit qui, quand et quoi, jamais le mot de passe.
+import { normalizeNameParts, joinPersonName, personNameProblem, PERSON_GENDERS } from "./personName.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 /** Les seuls champs d'un compte que le Super admin reçoit (un test vérifie cette liste). */
@@ -69,18 +70,24 @@ async function readTarget(db, userId) {
 
 const isPersonnel = (data) => Boolean(data.schoolId) && PERSONNEL_ACCOUNT_ROLES.includes(data.role);
 
-/** Ouverture du tiroir : le compte (six champs), Nom/Postnom/Prénom pour le personnel, et les dernières traces. */
+const hasParts = (values) => Boolean(values && (values.lastName || values.middleName || values.firstName));
+const partsOf = (values) => ({ lastName: String(values.lastName ?? ""), middleName: String(values.middleName ?? ""), firstName: String(values.firstName ?? "") });
+
+/**
+ * Ouverture du tiroir : le compte (six champs), Nom/Post-nom/Prénom et Sexe, et les dernières traces.
+ * 10/12/2026 (décision de Pacifique) : pour tous les rôles. Cases de la fiche du personnel, sinon celles du compte ;
+ * compte plus ancien sans cases : l'ancien nom complet dans « Nom », Post-nom et Prénom vides (rien n'est effacé).
+ */
 export async function readUserAccount(db, userId) {
   const { data } = await readTarget(db, userId);
-  let nameParts = null;
+  let source = data;
   if (isPersonnel(data)) {
     const profile = await db.doc(`personnelProfiles/${userId}`).get();
-    const values = profile.exists ? profile.data() : {};
-    // Seuls ces trois champs sortent de la fiche du personnel.
-    nameParts = values.lastName || values.middleName || values.firstName
-      ? { lastName: String(values.lastName ?? ""), middleName: String(values.middleName ?? ""), firstName: String(values.firstName ?? "") }
-      : { lastName: String(data.name ?? ""), middleName: "", firstName: "" };
+    // Seuls les trois champs du nom et le sexe sortent de la fiche du personnel.
+    if (profile.exists && hasParts(profile.data())) source = profile.data();
   }
+  const nameParts = hasParts(source) ? partsOf(source) : { lastName: String(data.name ?? ""), middleName: "", firstName: "" };
+  const gender = typeof source.gender === "string" ? source.gender : typeof data.gender === "string" ? data.gender : "";
   const logs = await db.collection("auditLogs").where("resourceId", "==", userId).limit(50).get();
   const history = logs.docs
     .map((doc) => doc.data())
@@ -94,11 +101,11 @@ export async function readUserAccount(db, userId) {
     .sort((left, right) => right.at.localeCompare(left.at))
     .slice(0, 5);
   // Le téléphone du compte sort seul, à côté des six champs (petit lot 2).
-  return { account: publicAccount(userId, data), nameParts, phone: String(data.phone ?? ""), history };
+  return { account: publicAccount(userId, data), nameParts, gender, phone: String(data.phone ?? ""), history };
 }
 
-function changeList({ nameChanged, phoneChanged, emailChanged, passwordChanged }) {
-  return [nameChanged && "nom", phoneChanged && "téléphone", emailChanged && "adresse de connexion", passwordChanged && "mot de passe"].filter(Boolean).join(", ");
+function changeList({ nameChanged, genderChanged, phoneChanged, emailChanged, passwordChanged }) {
+  return [nameChanged && "nom", genderChanged && "sexe", phoneChanged && "téléphone", emailChanged && "adresse de connexion", passwordChanged && "mot de passe"].filter(Boolean).join(", ");
 }
 
 /** Année active de l'école : l'Historique de l'école (tiroir du Super admin) montre les traces de cette année. */
@@ -126,18 +133,29 @@ function accountAudit({ db, caller, target, userId, metadata, schoolYearId }) {
  * en arrière dans Firebase.
  */
 export async function updateUserAccount({ auth, db, caller, body }) {
-  const allowedKeys = ["action", "userId", "name", "nameParts", "phone", "email", "password"];
+  const allowedKeys = ["action", "userId", "name", "nameParts", "gender", "phone", "email", "password"];
   if (Object.keys(body).some((key) => !allowedKeys.includes(key))) fail(400, "invalid-argument", "Champ non autorisé.");
   const userId = text(body.userId, 128);
   const { ref, data: target } = await readTarget(db, userId);
   const personnel = isPersonnel(target);
 
+  // 10/12/2026 : Nom + (Post-nom ou Prénom) + Sexe pour tous les rôles. Un sexe déjà enregistré autre que
+  // Masculin/Féminin (ancienne fiche) est gardé tel quel ; l'ancienne forme (« name » seul) reste lue.
   let name;
   let nameParts = null;
-  if (personnel) {
-    const parts = body.nameParts && typeof body.nameParts === "object" ? body.nameParts : {};
-    nameParts = { lastName: text(parts.lastName), middleName: text(parts.middleName), firstName: text(parts.firstName) };
-    name = joinPersonnelName(nameParts);
+  let gender = null;
+  const profileRef = personnel ? db.doc(`personnelProfiles/${userId}`) : null;
+  const profileSnapshot = profileRef ? await profileRef.get() : null;
+  const profile = profileSnapshot?.exists ? profileSnapshot.data() : null;
+  const previousGender = String((profile && hasParts(profile) ? profile.gender : target.gender) ?? "");
+  if (body.nameParts !== undefined) {
+    nameParts = normalizeNameParts(body.nameParts);
+    // Sexe absent de la demande (application de la version 1.65 encore ouverte) : seul le nom est contrôlé.
+    gender = typeof body.gender === "string" ? body.gender : null;
+    const keptGender = Boolean(gender) && gender === previousGender && !PERSON_GENDERS.includes(gender);
+    const problem = personNameProblem(nameParts, gender === null || keptGender ? "M" : gender);
+    if (problem) fail(400, "invalid-argument", problem);
+    name = joinPersonName(nameParts);
   } else {
     name = text(body.name, 200);
   }
@@ -155,14 +173,13 @@ export async function updateUserAccount({ auth, db, caller, body }) {
   const previousAuth = await auth.getUser(userId);
   const previousName = String(target.name ?? "");
   const previousEmail = String(previousAuth.email ?? target.email ?? "").toLowerCase();
-  const profileRef = personnel ? db.doc(`personnelProfiles/${userId}`) : null;
-  const profileSnapshot = profileRef ? await profileRef.get() : null;
-  const profile = profileSnapshot?.exists ? profileSnapshot.data() : null;
-  const profileNameChanged = Boolean(profile && nameParts && ["lastName", "middleName", "firstName"].some((key) => String(profile[key] ?? "") !== nameParts[key]));
-  const nameChanged = name !== previousName || profileNameChanged || (previousAuth.displayName ?? "") !== name;
+  const storedParts = profile && hasParts(profile) ? profile : target;
+  const partsChanged = Boolean(nameParts && ["lastName", "middleName", "firstName"].some((key) => String(storedParts[key] ?? "") !== nameParts[key]));
+  const nameChanged = name !== previousName || partsChanged || (previousAuth.displayName ?? "") !== name;
+  const genderChanged = gender !== null && gender !== previousGender;
   const emailChanged = email !== previousEmail || String(target.email ?? "").toLowerCase() !== email;
   const passwordChanged = Boolean(password);
-  if (!nameChanged && !phoneChanged && !emailChanged && !passwordChanged) fail(400, "invalid-argument", "Aucun changement à enregistrer.");
+  if (!nameChanged && !genderChanged && !phoneChanged && !emailChanged && !passwordChanged) fail(400, "invalid-argument", "Aucun changement à enregistrer.");
 
   const authPatch = {
     ...(nameChanged ? { displayName: name } : {}),
@@ -181,7 +198,7 @@ export async function updateUserAccount({ auth, db, caller, body }) {
 
   const now = new Date().toISOString();
   const schoolYearId = await activeSchoolYearId(db, target.schoolId).catch(() => undefined);
-  const changes = changeList({ nameChanged, phoneChanged, emailChanged, passwordChanged });
+  const changes = changeList({ nameChanged, genderChanged, phoneChanged, emailChanged, passwordChanged });
   const metadata = {
     accountChange: true,
     byOwner: false,
@@ -196,9 +213,10 @@ export async function updateUserAccount({ auth, db, caller, body }) {
       const parentRef = target.role === "parent" && safeId(target.parentId) ? db.doc(`parents/${target.parentId}`) : null;
       const parentSnapshot = parentRef ? await transaction.get(parentRef) : null;
       const phonePatch = phoneChanged ? { phone } : {};
-      transaction.update(ref, { name, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
-      if (profile && profileRef && nameParts) transaction.update(profileRef, { ...nameParts, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
-      if (parentRef && parentSnapshot?.exists) transaction.update(parentRef, { fullName: name, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
+      const nameFields = nameParts ? { ...nameParts, ...(gender !== null ? { gender } : {}) } : {};
+      transaction.update(ref, { name, ...nameFields, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
+      if (profile && profileRef && nameParts) transaction.update(profileRef, { ...nameFields, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
+      if (parentRef && parentSnapshot?.exists) transaction.update(parentRef, { fullName: name, ...nameFields, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
       const audit = accountAudit({ db, caller, target, userId, metadata, schoolYearId });
       transaction.create(audit.ref, audit.data);
     });
@@ -215,7 +233,7 @@ export async function updateUserAccount({ auth, db, caller, body }) {
     }
     throw error;
   }
-  return { account: publicAccount(userId, { ...target, name, email }), nameParts, phone, changes };
+  return { account: publicAccount(userId, { ...target, name, email }), nameParts, gender, phone, changes };
 }
 
 /**

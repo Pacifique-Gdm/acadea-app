@@ -65,7 +65,9 @@ test.describe("Phase 2 — archivage Personnels", () => {
       await adminPage.getByRole("button", { name: "Menu", exact: true }).last().click();
       await adminPage.getByRole("button", { name: /Créer un utilisateur/ }).click();
       await adminPage.getByLabel("Type d'utilisateur").selectOption("teacher");
-      await adminPage.getByLabel("Nom complet").fill(teacherName);
+      await adminPage.getByLabel("Nom", { exact: true }).fill(teacherName);
+      await adminPage.getByLabel("Prénom", { exact: true }).fill("Test");
+      await adminPage.getByLabel("Sexe").selectOption("M");
       await adminPage.getByLabel("Téléphone").fill(phone);
       await adminPage.getByLabel("Mot de passe temporaire").fill(teacherPassword);
       await expect(adminPage.getByLabel("Mot de passe temporaire")).toHaveValue(teacherPassword);

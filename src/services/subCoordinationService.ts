@@ -6,10 +6,13 @@ import { getCurrentFirebaseIdToken } from "./auth";
 export type CreateSubCoordinationInput = {
   circumscription: string;
   schoolIds: string[];
+  /** 10/12/2026 : adresse proposée par le nom ; le serveur ajoute un chiffre si elle existe déjà. */
+  autoEmail?: boolean;
   coordinator: {
     lastName: string;
     middleName?: string;
     firstName?: string;
+    gender?: string;
     phone: string;
     email: string;
     password: string;

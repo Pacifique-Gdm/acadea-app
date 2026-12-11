@@ -54,7 +54,8 @@ test("Super admin : nom, mot de passe donné ; la personne change ensuite le sie
     const drawer = page.getByRole("dialog", { name: "Modifier l'utilisateur" });
     await expect(drawer.getByLabel("Prénom", { exact: true })).toHaveValue("Kabongo");
     await expect(page.locator("body")).not.toContainText("987654");
-    await drawer.getByLabel("Postnom", { exact: true }).fill("Wa");
+    await drawer.getByLabel("Post-nom", { exact: true }).fill("Wa");
+    await drawer.getByLabel("Sexe", { exact: true }).selectOption("M");
     await drawer.getByRole("button", { name: "Générer un mot de passe" }).click();
     const given = await drawer.getByLabel("Nouveau mot de passe", { exact: true }).inputValue();
     expect(given).toMatch(/^[A-Za-z0-9]{10}$/);
@@ -62,14 +63,14 @@ test("Super admin : nom, mot de passe donné ; la personne change ensuite le sie
     await shots(page, "super-admin-modifier-utilisateur");
     await drawer.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await expect(drawer.getByText("Modification enregistrée. Donnez le nouveau mot de passe à la personne.")).toBeVisible({ timeout: 45_000 });
-    await expect(drawer.locator("[data-user-account-history]")).toContainText("nom, mot de passe");
+    await expect(drawer.locator("[data-user-account-history]")).toContainText("nom, sexe, mot de passe");
 
     // Un seul nom : compte Firebase, `users` et fiche du personnel ; le salaire de la fiche ne bouge pas.
     expect((await f.db.doc("users/" + cashier.uid).get()).data()).toMatchObject({ name: "Mbuyi Wa Kabongo", email: cashier.email });
     expect((await f.db.doc("personnelProfiles/" + cashier.uid).get()).data()).toMatchObject({ lastName: "Mbuyi", middleName: "Wa", firstName: "Kabongo", baseSalary: 987654 });
     expect((await f.auth.getUser(cashier.uid)).displayName).toBe("Mbuyi Wa Kabongo");
     const logs = (await f.db.collection("auditLogs").where("resourceId", "==", cashier.uid).get()).docs.map((doc) => doc.data());
-    expect(logs).toEqual([expect.objectContaining({ actorId: f.accounts.super_admin.uid, schoolId: f.school, schoolYearId: f.year, metadata: expect.objectContaining({ changes: "nom, mot de passe", previousName: "Mbuyi Kabongo", newName: "Mbuyi Wa Kabongo" }) })]);
+    expect(logs).toEqual([expect.objectContaining({ actorId: f.accounts.super_admin.uid, schoolId: f.school, schoolYearId: f.year, metadata: expect.objectContaining({ changes: "nom, sexe, mot de passe", previousName: "Mbuyi Kabongo", newName: "Mbuyi Wa Kabongo" }) })]);
     expect(JSON.stringify(logs)).not.toContain(given);
 
     // La personne se connecte avec le mot de passe donné, puis change le sien depuis son Menu (rien d'obligatoire).

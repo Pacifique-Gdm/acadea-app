@@ -147,7 +147,9 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         const drawer = page.getByRole("dialog", { name: "Créer un personnel" });
         if (kind === "admin") await drawer.getByLabel("Type de personnel").selectOption("service");
         await expect(drawer.getByRole("button", { name: "Créer le personnel sans compte" })).toBeVisible();
-        await drawer.getByLabel("Nom complet").fill(`Vigile ${kind} ${suffix}`);
+        await drawer.getByLabel("Nom", { exact: true }).fill(`Vigile ${kind} ${suffix}`);
+        await drawer.getByLabel("Prénom", { exact: true }).fill("Test");
+        await drawer.getByLabel("Sexe").selectOption("M");
         await drawer.getByLabel("Téléphone").fill(kind === "admin" ? "+243812345601" : "+243812345602");
         await drawer.getByRole("button", { name: "Créer le personnel sans compte" }).click();
         await expect(drawer.getByRole("status")).toContainText("sans compte Acadéa");
@@ -176,7 +178,9 @@ test.describe("paie et personnel — navigateur local isolé", () => {
       await page.getByRole("dialog", { name: "Parents / Tuteurs" }).getByRole("button", { name: "Créer un parent" }).click();
       const drawer = page.getByRole("dialog", { name: "Créer un parent" });
       await expect(drawer.getByLabel("Mot de passe temporaire")).toBeVisible();
-      await drawer.getByLabel("Nom complet").fill(`Parent local ${suffix}`);
+      await drawer.getByLabel("Nom", { exact: true }).fill(`Parent local ${suffix}`);
+      await drawer.getByLabel("Prénom", { exact: true }).fill("Test");
+      await drawer.getByLabel("Sexe").selectOption("M");
       await drawer.getByLabel("Téléphone").fill("+243812345603");
       await drawer.getByLabel("Adresse e-mail").fill(`parent-${suffix}@local-e2e.invalid`);
       await drawer.getByLabel("Mot de passe temporaire").fill(password);
