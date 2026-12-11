@@ -31,7 +31,7 @@ describe("fiche individuelle du personnel", () => {
       "IDENTIFICATION", "COORDONNÉES", "SITUATION PROFESSIONNELLE", "FORMATION ET QUALIFICATIONS", "INFORMATIONS COMPLÉMENTAIRES", "OBSERVATIONS",
     ]);
     const serialized = JSON.stringify(options);
-    ["Matricule", "Nom", "Postnom", "Prénom", "Sexe", "Date et lieu de naissance", "Téléphone", "E-mail", "Adresse", "Fonction", "Date d’engagement", "Type de contrat", "Sections", "Statut", "Niveau d’études", "Diplôme", "Spécialité", "Établissement", "Année d’obtention", "Personne à contacter", "Lien avec la personne", "OBSERVATIONS", "Signature du personnel", "Signature / Cachet de l’établissement"].forEach((label) => expect(serialized).toContain(label));
+    ["Matricule", "Nom", "Post-nom", "Prénom", "Sexe", "Date et lieu de naissance", "Téléphone", "E-mail", "Adresse", "Fonction", "Date d’engagement", "Type de contrat", "Sections", "Statut", "Niveau d’études", "Diplôme", "Spécialité", "Établissement", "Année d’obtention", "Personne à contacter", "Lien avec la personne", "OBSERVATIONS", "Signature du personnel", "Signature / Cachet de l’établissement"].forEach((label) => expect(serialized).toContain(label));
     expect(serialized).not.toMatch(/Service/);
   });
 

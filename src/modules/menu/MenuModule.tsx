@@ -10,7 +10,7 @@ import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.j
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
 import { Banknote, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
-import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField } from "../../components/ui";
+import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { canUseFirestoreData } from "../../services/firestoreData";
@@ -26,7 +26,7 @@ import { refreshErrorMessage } from "../../utils/refreshErrors";
 import { buildFeeTargetChoices, feeTargetClassName } from "../../utils/feeTargets";
 import { feeTypeBusinessKey } from "../../utils/feeTypeIdentity";
 import { getSchoolEducationLevels, getSchoolSections, schoolSectionLabels, toggleSchoolEducationLevel } from "../../utils/schoolConfig";
-import { nextSchoolStaffEmail, normalizeProvisioningPhone } from "../../utils/schoolAccountCredentials";
+import { normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
 import { ERROR_MESSAGE_DURATION_MS, SUCCESS_MESSAGE_DURATION_MS, useAutoDismissMessage } from "../../hooks/useAutoDismissMessage";
 import { subscribeToSchoolTeacherAccounts } from "../../services/teacherAccounts";
@@ -148,7 +148,9 @@ export function MenuModule({
   const [schoolUserStudyFunction, setSchoolUserStudyFunction] = useState<StudyFunction | "">("");
   // 01/12/2026 (maquette validée par Pacifique) : fonction obligatoire à la création seulement ; aucun droit ne change.
   const studyFunctionMissing = schoolUserRole === "study_director" && !schoolUserStudyFunction;
-  const [cashierName, setCashierName] = useState("");
+  // 10/12/2026 : Nom, Post-nom, Prénom et Sexe ; le nom enregistré reste « Nom Post-nom Prénom ».
+  const [schoolUserNameDraft, setSchoolUserNameDraft] = useState(emptyPersonName);
+  const cashierName = personNameOf(schoolUserNameDraft);
   const [cashierPhone, setCashierPhone] = useState("");
   const [cashierEmail, setCashierEmail] = useState("");
   const [cashierPassword, setCashierPassword] = useState("");
@@ -257,8 +259,9 @@ export function MenuModule({
   const feeGroups = groupFeeTypes(yearData.feeTypes, school, selectedYear.id);
   const parentDeleteTarget = yearData.parents.find((parent) => parent.id === parentDeleteId && parent.schoolId === school.id);
   const generatedSchoolUserEmail = useMemo(
-    () => nextSchoolStaffEmail(school, schoolUserRole, [...data.users, ...teacherAccountUsers], data.parents),
-    [data.parents, data.users, school, schoolUserRole, teacherAccountUsers],
+    // Adresse : Prénom + Nom (sinon Post-nom + Nom) @ sigle de l'école ; chiffre ajouté si elle existe déjà.
+    () => autoLoginEmail(schoolUserNameDraft, schoolAccountEmailDomain(school), [...data.users, ...teacherAccountUsers, ...data.parents].map((item) => item.email ?? "")),
+    [data.parents, data.users, school, schoolUserNameDraft, teacherAccountUsers],
   );
   const parentDeleteChildren = parentDeleteTarget
     ? yearData.students.filter((student) => student.parentId === parentDeleteTarget.id || parentDeleteTarget.studentIds.includes(student.id))
@@ -564,8 +567,10 @@ export function MenuModule({
     setCashierError("");
     setCashierSuccess("");
     const normalizedPhone = normalizeProvisioningPhone(cashierPhone);
-    if (!cashierName.trim() || !cashierEmail.trim() || !normalizedPhone) {
-      setCashierError("Nom, téléphone et e-mail sont requis.");
+    const nameProblem = personNameDraftProblem(schoolUserNameDraft);
+    if (nameProblem) { setCashierError(nameProblem); return; }
+    if (!cashierEmail.trim() || !normalizedPhone) {
+      setCashierError("Téléphone et e-mail sont requis.");
       return;
     }
     if (!cashierPassword) return;
@@ -582,7 +587,9 @@ export function MenuModule({
         role: schoolUserRole,
         schoolId: school.id,
         schoolYearId: selectedYear.id,
-        name: cashierName.trim(),
+        name: cashierName,
+        ...personNamePayload(schoolUserNameDraft),
+        autoEmail: !schoolUserEmailManuallyEdited,
         email: cashierEmail.trim(),
         password: cashierPassword,
         phone: normalizedPhone,
@@ -599,7 +606,7 @@ export function MenuModule({
     // The provisioning API has already created the user and its audit record.
     // A second conditional client create would report ALREADY_EXISTS despite success.
     updateData({ users: [...data.users, provisionedUser] }, { persist: false });
-    setCashierName("");
+    setSchoolUserNameDraft(emptyPersonName());
     setCashierPhone("");
     setCashierEmail("");
     setCashierPassword("");
@@ -609,7 +616,7 @@ export function MenuModule({
     setSchoolUserRole("cashier");
     setSchoolUserSections([]);
     setSchoolUserStudyFunction("");
-    setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Il peut maintenant se connecter avec son e-mail et son mot de passe.`);
+    setCashierSuccess(`Compte ${schoolUserProvisionLabels[schoolUserRole].toLowerCase()} créé avec succès. Adresse de connexion : ${provisionedUser.email}. Il peut maintenant se connecter avec son e-mail et son mot de passe.`);
     window.setTimeout(() => setCreatePersonnelOpen(false), 2000);
   }
 
@@ -1173,7 +1180,7 @@ export function MenuModule({
             </select>
           </label>}
           <MultiSelectDropdown label="Sections" options={schoolSectionChoices.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={schoolUserSections} onChange={(values) => setSchoolUserSections(values as SchoolSection[])} placeholder={schoolSectionChoices.length ? "Non renseignée" : "Aucune section disponible"} />
-          <Field label="Nom complet" value={cashierName} onChange={setCashierName} />
+          <PersonNameFields value={schoolUserNameDraft} onChange={setSchoolUserNameDraft} />
           <Field label="Téléphone" value={cashierPhone} onChange={(value) => {
             setCashierPhone(value);
             setCashierPassword(temporaryPasswordAfterPhoneChange({ nextPhone: value, currentPassword: cashierPassword, manuallyEdited: schoolUserPasswordManuallyEdited }));
@@ -1188,7 +1195,7 @@ export function MenuModule({
           />
           {advisorNeedsSection && <p className="text-sm text-amber-800">La section est obligatoire pour un conseiller.</p>}
           {studyFunctionMissing && <p className="text-sm text-amber-800" data-testid="study-function-missing">À compléter : Fonction</p>}
-          <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || !cashierName.trim() || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
+          <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || Boolean(personNameDraftProblem(schoolUserNameDraft)) || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
             <UserRound className="h-4 w-4" /> {schoolUserSubmitting ? "Création..." : "Créer le personnel"}
           </button>
           </>}

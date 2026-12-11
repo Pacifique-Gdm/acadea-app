@@ -1,9 +1,9 @@
 import { CLASS_CHANGE_WITH_PAYMENTS_MESSAGE, hasYearPayments, isClassChange } from "../../utils/classChangeGuard";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StudentForm } from "./StudentForm";
-import { AdminDrawer } from "../ui";
+import { AdminDrawer, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload, type PersonNameDraft } from "../ui";
 import { createSchoolSubclasses, linkParentToStudent, provisionParent, requestSchoolSubclassDeletion, saveManualStudent, unlinkParentFromStudent } from "../../services/provisioning";
-import { nextParentEmail, parentEmailExists } from "../../utils/parents";
+import { parentEmailDomain, parentEmailExists } from "../../utils/parents";
 import { applyParentLinkResult, applyParentUnlinkResult, PARENT_LINK_CONFIRMATION, PARENT_UNLINK_CONFIRMATION, studentBeforeParentMutation } from "../../utils/parentStudentLink";
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { persistSchoolOption } from "../../services/schoolOptionsRepository";
@@ -38,11 +38,11 @@ export interface StudentRecordCapabilities {
 /** Fiche à ouvrir : un nouvel élève, ou un élève existant à modifier. */
 export type StudentRecordTarget = { mode: "create" } | { mode: "edit"; student: Student };
 
-type PendingQuickParent = { parentId: string; fullName: string; phone: string; email: string; password: string };
-type QuickParentForm = { fullName: string; phone: string; email: string; password: string };
+type PendingQuickParent = { parentId: string; fullName: string; name: PersonNameDraft; autoEmail: boolean; phone: string; email: string; password: string };
+type QuickParentForm = { fullName: string; phone: string; email: string; password: string; name?: PersonNameDraft; emailEdited?: boolean };
 
-function emptyQuickParent(email = ""): QuickParentForm {
-  return { fullName: "", phone: "", email, password: "" };
+function emptyQuickParent(): QuickParentForm {
+  return { fullName: "", phone: "", email: "", password: "", name: emptyPersonName(), emailEdited: false };
 }
 
 /** Fiche élève officielle, la même partout : Élèves (secrétariat, administrateur) et paiement du caissier. */
@@ -75,7 +75,14 @@ export function StudentRecordDrawer({
   const [form, setForm] = useState<Student>(() => target.mode === "edit"
     ? { ...target.student, option: target.student.option ? canonicalSchoolOption(target.student.option) : undefined }
     : emptyCurrentStudent());
-  const [quickParent, setQuickParent] = useState<QuickParentForm>(() => emptyQuickParent(target.mode === "create" ? nextParentEmail(school, data.users, data.parents) : ""));
+  const [quickParent, setQuickParent] = useState<QuickParentForm>(emptyQuickParent);
+  // 10/12/2026 : adresse du parent = Prénom + Nom (sinon Post-nom + Nom) @ sigle de l'école, chiffre ajouté si elle
+  // existe déjà ; elle suit le nom tant qu'elle n'a pas été tapée à la main.
+  const quickParentAutoEmail = useMemo(() => autoLoginEmail(quickParent.name ?? emptyPersonName(), parentEmailDomain(school), [...data.users, ...data.parents].map((item) => item.email ?? "")), [data.parents, data.users, quickParent.name, school]);
+  useEffect(() => {
+    if (quickParent.emailEdited) return;
+    setQuickParent((current) => current.emailEdited || current.email === quickParentAutoEmail ? current : { ...current, email: quickParentAutoEmail });
+  }, [quickParent.emailEdited, quickParentAutoEmail]);
   const [quickParentFeedback, setQuickParentFeedback] = useState("");
   const [pendingQuickParent, setPendingQuickParent] = useState<PendingQuickParent>();
   const [saveError, setSaveError] = useState("");
@@ -227,6 +234,8 @@ export function StudentRecordDrawer({
             schoolYearId: targetYearId,
             parentId: pendingParentForStudent.parentId,
             name: pendingParentForStudent.fullName,
+            ...personNamePayload(pendingParentForStudent.name),
+            autoEmail: pendingParentForStudent.autoEmail,
             email: pendingParentForStudent.email,
             password: pendingParentForStudent.password,
             phone: pendingParentForStudent.phone,
@@ -340,9 +349,17 @@ export function StudentRecordDrawer({
     if (!capabilities.canCreateParent) return;
     setSaveError("");
     setQuickParentFeedback("");
-    if (!quickParent.fullName || !quickParent.phone || !quickParent.email) return;
+    const quickName = quickParent.name ?? emptyPersonName();
+    const nameProblem = personNameDraftProblem(quickName);
+    if (nameProblem) { setSaveError(nameProblem); return; }
+    if (!quickParent.phone || !quickParent.email) return;
     const parentId = uid("parent");
-    const resolvedEmail = parentEmailExists(quickParent.email, data.users, data.parents) ? nextParentEmail(school, data.users, data.parents) : quickParent.email.trim();
+    const autoEmail = !quickParent.emailEdited;
+    if (!autoEmail && parentEmailExists(quickParent.email, data.users, data.parents)) {
+      setSaveError("Cette adresse de connexion est déjà utilisée par un autre compte.");
+      return;
+    }
+    const resolvedEmail = quickParent.email.trim();
     if (!quickParent.password) {
       setSaveError("Mot de passe requis pour créer le compte de connexion du parent.");
       return;
@@ -350,10 +367,10 @@ export function StudentRecordDrawer({
 
     const existingStudent = studentRecords.find((student) => student.id === form.id);
     if (!existingStudent) {
-      const pendingParent = { parentId, fullName: quickParent.fullName.trim(), phone: quickParent.phone.trim(), email: resolvedEmail, password: quickParent.password };
+      const pendingParent = { parentId, fullName: personNameOf(quickName), name: quickName, autoEmail, phone: quickParent.phone.trim(), email: resolvedEmail, password: quickParent.password };
       setPendingQuickParent(pendingParent);
       setForm({ ...form, parentId });
-      setQuickParent(emptyQuickParent(nextParentEmail(school, data.users, data.parents)));
+      setQuickParent(emptyQuickParent());
       setQuickParentFeedback("Parent prêt et sélectionné. Il sera créé lors de l’enregistrement de l’élève.");
       return;
     }
@@ -363,7 +380,9 @@ export function StudentRecordDrawer({
         schoolId: school.id,
         schoolYearId: year.id,
         parentId,
-        name: quickParent.fullName,
+        name: personNameOf(quickName),
+        ...personNamePayload(quickName),
+        autoEmail,
         email: resolvedEmail,
         password: quickParent.password,
         phone: quickParent.phone,
@@ -377,7 +396,7 @@ export function StudentRecordDrawer({
         users: [...data.users, provisioned.user],
       }, { persist: false });
       setForm({ ...form, parentId: provisioned.parent.id });
-      setQuickParent(emptyQuickParent(nextParentEmail(school, [...data.users, provisioned.user], [...data.parents, provisioned.parent])));
+      setQuickParent(emptyQuickParent());
       setQuickParentFeedback("Parent créé et sélectionné avec succès.");
     } catch (error) {
       setSaveError(error instanceof Error ? `Création du compte de connexion du parent impossible : ${userFacingError(error, "erreur inconnue")}` : "Création du compte de connexion du parent impossible.");

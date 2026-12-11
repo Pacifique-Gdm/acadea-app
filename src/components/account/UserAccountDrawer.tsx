@@ -1,9 +1,10 @@
 // 9/12/2026 (accord de Pacifique) : tiroir « Modifier l'utilisateur » du Super admin.
-// Nom (Nom, Postnom, Prénom pour le personnel : les mêmes cases que la fiche, donc un seul nom), adresse de connexion,
+// Nom, Post-nom, Prénom et Sexe pour tous (10/12/2026 ; pour le personnel, les mêmes cases que la fiche, donc un seul
+// nom ; ancien compte sans cases : l'ancien nom complet dans « Nom »), adresse de connexion (jamais changée seule),
 // nouveau mot de passe (vide = inchangé ; l'ancien n'est jamais visible). Aucune donnée financière n'est chargée.
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
-import { AdminDrawer, ErrorNotice, PasswordField } from "../ui";
+import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftProblem, type PersonNameDraft } from "../ui";
 import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
@@ -26,8 +27,7 @@ function shownDate(value: string) {
 export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userId: string; context?: string; onClose: () => void; onSaved: (account: ManagedAccount) => void }) {
   const [detail, setDetail] = useState<ManagedAccountDetail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [name, setName] = useState("");
-  const [parts, setParts] = useState<NameParts>({ lastName: "", middleName: "", firstName: "" });
+  const [parts, setParts] = useState<PersonNameDraft>(emptyPersonName);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,25 +42,22 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
     loadManagedAccount(userId).then((loaded) => {
       if (!active) return;
       setDetail(loaded);
-      setName(loaded.account.name);
       setEmail(loaded.account.email);
       setPhone(loaded.phone);
-      if (loaded.nameParts) setParts(loaded.nameParts);
+      setParts({ ...(loaded.nameParts ?? { lastName: loaded.account.name, middleName: "", firstName: "" }), gender: loaded.gender || DEFAULT_PERSON_GENDER });
     }).catch((cause) => { if (active) setLoadError(cause); });
     return () => { active = false; };
   }, [userId]);
 
-  const personnel = Boolean(detail?.nameParts);
-  const initialParts = detail?.nameParts;
-  const nameChanged = personnel
-    ? (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== (initialParts?.[key] ?? ""))
-    : name.trim() !== (detail?.account.name ?? "");
+  const personnel = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"].includes(detail?.account.role ?? "");
+  const initialParts: NameParts = detail?.nameParts ?? { lastName: detail?.account.name ?? "", middleName: "", firstName: "" };
+  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || parts.gender !== (detail?.gender ?? "");
   // Petit lot 2 : téléphone remis ; vide au départ et laissé vide = inchangé.
   const phoneChanged = phone.trim() !== (detail?.phone ?? "");
   const emailChanged = email.trim().toLowerCase() !== (detail?.account.email ?? "").toLowerCase();
   const dirty = Boolean(detail) && (nameChanged || phoneChanged || emailChanged || Boolean(password));
-  const nameMissing = personnel ? !parts.lastName.trim() && !parts.middleName.trim() && !parts.firstName.trim() : !name.trim();
-  const problem = !detail ? "" : nameMissing ? "Le nom est requis."
+  const nameProblem = personNameDraftProblem(parts, detail?.gender ?? "");
+  const problem = !detail ? "" : nameProblem ? nameProblem
     : phoneChanged && !isValidProvisioningPhone(phone) ? "Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678)."
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "Adresse de connexion invalide."
       : password && password.length < PASSWORD_MIN_LENGTH ? `Le mot de passe doit avoir au moins ${PASSWORD_MIN_LENGTH} caractères.`
@@ -70,9 +67,9 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
     if (!detail || inFlight.current || problem || !dirty) return;
     inFlight.current = true; setSaving(true); setError(""); setSuccess("");
     try {
-      const saved = await saveManagedAccount({ userId, email: email.trim(), ...(personnel ? { nameParts: { lastName: parts.lastName.trim(), middleName: parts.middleName.trim(), firstName: parts.firstName.trim() } } : { name: name.trim() }), ...(phoneChanged ? { phone: phone.trim() } : {}), ...(password ? { password } : {}) });
-      setDetail({ ...detail, account: saved.account, nameParts: saved.nameParts ?? detail.nameParts, phone: saved.phone || phone.trim(), history: [{ at: new Date().toISOString(), actorName: "Vous", byOwner: false, changes: saved.changes }, ...detail.history].slice(0, 5) });
-      setName(saved.account.name); setEmail(saved.account.email); setPhone(saved.phone || phone.trim()); if (saved.nameParts) setParts(saved.nameParts);
+      const saved = await saveManagedAccount({ userId, email: email.trim(), nameParts: { lastName: parts.lastName.trim(), middleName: parts.middleName.trim(), firstName: parts.firstName.trim() }, gender: parts.gender, ...(phoneChanged ? { phone: phone.trim() } : {}), ...(password ? { password } : {}) });
+      setDetail({ ...detail, account: saved.account, nameParts: saved.nameParts ?? detail.nameParts, gender: saved.gender || parts.gender, phone: saved.phone || phone.trim(), history: [{ at: new Date().toISOString(), actorName: "Vous", byOwner: false, changes: saved.changes }, ...detail.history].slice(0, 5) });
+      setEmail(saved.account.email); setPhone(saved.phone || phone.trim()); if (saved.nameParts) setParts({ ...saved.nameParts, gender: saved.gender || parts.gender });
       setPassword(""); setPasswordVisible(false);
       setSuccess(password ? "Modification enregistrée. Donnez le nouveau mot de passe à la personne." : "Modification enregistrée.");
       onSaved(saved.account);
@@ -96,14 +93,8 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
       {!detail && !loadError && <p role="status" className="text-sm text-slate-500">Chargement…</p>}
       <ErrorNotice error={loadError} />
       {detail && <>
-        {personnel
-          ? <>
-              <TextField label="Nom" value={parts.lastName} disabled={saving} onChange={(lastName) => setParts({ ...parts, lastName })} />
-              <TextField label="Postnom" value={parts.middleName} disabled={saving} onChange={(middleName) => setParts({ ...parts, middleName })} />
-              <TextField label="Prénom" value={parts.firstName} disabled={saving} onChange={(firstName) => setParts({ ...parts, firstName })} />
-              <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>
-            </>
-          : <TextField label="Nom" value={name} disabled={saving} onChange={setName} />}
+        <PersonNameFields value={parts} disabled={saving} onChange={setParts} />
+        {personnel && <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>}
         <TextField label="Téléphone" type="tel" value={phone} disabled={saving} onChange={setPhone} />
         {phoneChanged && !isValidProvisioningPhone(phone) && <p className="break-words text-xs font-semibold text-red-700" data-user-account-phone-error>Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678).</p>}
         <TextField label="Adresse de connexion" type="email" value={email} disabled={saving} onChange={setEmail}

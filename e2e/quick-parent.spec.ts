@@ -24,7 +24,9 @@ test.describe("création rapide d'un Parent depuis un élève", () => {
       const drawer = page.getByRole("dialog", { name: "Ajouter un élève" });
       await drawer.getByLabel("Nom", { exact: true }).fill(studentLastName);
       await drawer.getByLabel("Prénom", { exact: true }).fill(studentFirstName);
-      await drawer.getByPlaceholder("Nom complet").fill(parentName);
+      await drawer.getByPlaceholder("Nom", { exact: true }).fill(parentName);
+      await drawer.getByPlaceholder("Prénom", { exact: true }).fill("Test");
+      await drawer.getByLabel("Sexe du parent").selectOption("M");
       await drawer.getByPlaceholder("Téléphone").fill(parentPhone);
       await expect(drawer.getByLabel("Mot de passe temporaire")).toHaveValue(parentPhone);
 
@@ -33,7 +35,7 @@ test.describe("création rapide d'un Parent depuis un élève", () => {
       await drawer.getByRole("button", { name: "Créer et sélectionner" }).click();
 
       await expect(drawer.getByRole("status")).toHaveText("Parent prêt et sélectionné. Il sera créé lors de l’enregistrement de l’élève.");
-      await expect(drawer.getByPlaceholder("Nom complet")).toHaveValue("");
+      await expect(drawer.getByPlaceholder("Nom", { exact: true })).toHaveValue("");
       await expect(drawer.getByPlaceholder("Téléphone")).toHaveValue("");
       await expect(drawer.getByLabel("Mot de passe temporaire")).toHaveValue("");
       await expect(drawer.locator("option:checked").filter({ hasText: `${parentName} - ${parentPhone} (création en attente)` })).toHaveCount(1);

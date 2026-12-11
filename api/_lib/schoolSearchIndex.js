@@ -67,7 +67,8 @@ export function entryMatches(entry, words) {
 }
 
 const SORTS = {
-  az: (a, b) => a.o.localeCompare(b.o, "fr") || a.id.localeCompare(b.id),
+  // 11/12/2026 : même nom → la plus récente d'abord, comme la liste de l'écran.
+  az: (a, b) => a.o.localeCompare(b.o, "fr") || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) || a.id.localeCompare(b.id),
   recent: (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0) || a.o.localeCompare(b.o, "fr"),
   users: (a, b) => (b.u ?? 0) - (a.u ?? 0) || a.o.localeCompare(b.o, "fr"),
 };

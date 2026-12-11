@@ -8,6 +8,7 @@ import { compareStudentsAlphabetically } from "./studentSearch.js";
 import { displayStudentBirthDate } from "./studentBirthDate";
 import { schoolOptionDisplayName } from "./schoolOptions";
 import { formatPercentFr } from "./percentFr";
+import { sexLabel } from "./sexLabel";
 
 export function formatStudentPdfClassName(student: Student, classes: readonly SchoolClassRecord[] = []) {
   return getClassSection(student.className) === "Secondaire"
@@ -66,7 +67,7 @@ export async function exportStudentsPdf(school: School, year: SchoolYear, studen
   const studentColumns: PdfTableColumn<Student>[] = [
     { header: "Matricule", render: (student) => student.matricule || "-" },
     { header: "Nom complet", render: (student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim() || "-" },
-    { header: "Sexe", render: (student) => student.sexe || "-", align: "center" },
+    { header: "Sexe", render: (student) => sexLabel(student.sexe) || "-", align: "center" },
     { header: "Classe", render: (student) => formatStudentPdfClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) || "-" },
     { header: "Date de naissance", render: (student) => displayStudentBirthDate(student.birthDate) },
   ];
@@ -280,7 +281,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "N°", render: (row) => row.index, align: "center" },
             { header: "Matricule", render: (row) => row.student.matricule || "—" },
             { header: "Nom et prénom", render: (row) => `${row.student.nom} ${row.student.postnom} ${row.student.prenom}`.replace(/\s+/g, " ").trim() || "—" },
-            { header: "Sexe", render: (row) => row.student.sexe, align: "center" },
+            { header: "Sexe", render: (row) => sexLabel(row.student.sexe), align: "center" },
             { header: "Date de naissance", render: (row) => row.student.birthDate || "—", align: "center" },
             { header: "Âge", render: (row) => formatAge(row.age), align: "center" },
             { header: "Classe", render: (row) => formatStudentClassName(row.student) },

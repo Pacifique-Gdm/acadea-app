@@ -45,9 +45,9 @@ describe("Modifier l'utilisateur (Super admin)", () => {
     expect(source).toContain('placeholder="Laisser vide pour ne pas le changer"');
   });
 
-  it("montre Nom, Postnom, Prénom pour le personnel (un seul nom avec la fiche)", () => {
+  it("montre Nom, Post-nom, Prénom et Sexe pour tous les comptes (un seul nom avec la fiche)", () => {
     const source = read("./UserAccountDrawer.tsx");
-    for (const label of ['label="Nom"', 'label="Postnom"', 'label="Prénom"']) expect(source).toContain(label);
+    expect(source).toContain("<PersonNameFields");
   });
 
   it("génère 10 caractères sans lettres ambiguës, différents à chaque fois", () => {

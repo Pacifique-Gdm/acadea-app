@@ -1,0 +1,1 @@
+export declare function updateParentAccount(input: { auth: unknown; db: unknown; caller: unknown; body: Record<string, unknown> }): Promise<{ parent: Record<string, unknown> & { id: string }; user: Record<string, unknown> & { id: string } }>;

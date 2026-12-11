@@ -5,6 +5,7 @@ import { schoolSectionLabels } from "./schoolConfig";
 import { userSectionIds } from "./userSections";
 import { personFunctionLabel } from "./roleLabels";
 import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
+import { sexLabel } from "./sexLabel";
 
 function personnelDate(value: unknown) {
   if (!value) return "-";
@@ -32,9 +33,7 @@ function lines(rows: Array<{ label: string; value: unknown }>) {
 }
 
 function genderLabel(gender?: PersonnelProfile["gender"]) {
-  if (gender === "F") return "Féminin";
-  if (gender === "M") return "Masculin";
-  return gender || "-";
+  return sexLabel(gender) || "-";
 }
 
 export async function printPersonnelListPdf(school: School, personnel: PersonnelRecord[], status: "active" | "archived", printedAt = new Date()) {
@@ -74,7 +73,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
       pdfSection("IDENTIFICATION", `<div class="personnel-identification-layout"><div>${lines([
         { label: "Matricule", value: profile?.matricule },
         { label: "Nom", value: identity.lastName },
-        { label: "Postnom", value: identity.middleName },
+        { label: "Post-nom", value: identity.middleName },
         { label: "Prénom", value: identity.firstName },
         { label: "Sexe", value: genderLabel(profile?.gender) },
         { label: "Date et lieu de naissance", value: birthDateAndPlace },

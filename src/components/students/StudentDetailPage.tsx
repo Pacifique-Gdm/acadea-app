@@ -24,10 +24,10 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { closeButtonClass } from "../ui/closeButton";
 import { usePhoneBack } from "../ui/phoneBack";
 import { hasTypedText } from "../ui/typedFields";
+import { sexLabel } from "../../utils/sexLabel";
 
 const BACK_LABEL = "Retour à la liste des élèves";
 /** À l'écran seulement : la base, les imports et les exports gardent M / F. */
-const SEX_LABELS: Record<string, string> = { M: "Masculin", F: "Féminin" };
 
 type StudentDetailYearData = Pick<AppData, "students" | "parents" | "feeTypes" | "payments" | "auditLogs">;
 
@@ -261,7 +261,7 @@ export function StudentDetailPage({
 
       <section className="grid min-w-0 gap-4">
         <FormPanel title="Informations générales">
-          <Metric label="Sexe" value={SEX_LABELS[student.sexe] ?? student.sexe} />
+          <Metric label="Sexe" value={sexLabel(student.sexe)} />
           <Metric label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
           <Metric label="Adresse" value={student.address?.trim() || "Non renseignée"} />
           {parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (

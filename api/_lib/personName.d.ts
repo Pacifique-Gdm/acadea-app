@@ -1,0 +1,13 @@
+export type PersonNameParts = { lastName?: string | null; middleName?: string | null; firstName?: string | null };
+export declare const PERSON_GENDERS: string[];
+export declare const PERSON_GENDER_LABELS: Record<"M" | "F", string>;
+export declare function normalizeNameParts(parts: unknown): { lastName: string; middleName: string; firstName: string };
+export declare function joinPersonName(parts: PersonNameParts): string;
+export declare function personNameProblem(parts: PersonNameParts, gender: unknown): string;
+export declare function plainEmailLabel(value: unknown): string;
+export declare function loginEmailLocalPart(parts: PersonNameParts): string;
+export declare function loginEmailDomain(acronym: unknown): string;
+export declare function numberedLoginEmail(email: string, number: number): string;
+export declare function suggestedLoginEmail(parts: PersonNameParts, domain: string, takenEmails?: Iterable<string>): string;
+export declare function personNameFields(parts: PersonNameParts, gender: unknown): { lastName: string; middleName: string; firstName: string; gender: unknown };
+export declare function readPersonName(body: unknown, legacyKey?: string): { name: string; fields: Record<string, unknown> };
