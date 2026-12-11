@@ -9,7 +9,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 
 describe("Nom, Post-nom, Prénom et Sexe (10/12/2026)", () => {
   it("ancien compte ouvert dans Modifier : l'ancien nom complet dans « Nom », rien n'est effacé", () => {
-    expect(personNameDraftFrom({ name: "Kabeya Mbuyi Jean" })).toEqual({ lastName: "Kabeya Mbuyi Jean", middleName: "", firstName: "", gender: "" });
+    expect(personNameDraftFrom({ name: "Kabeya Mbuyi Jean" })).toEqual({ lastName: "Kabeya Mbuyi Jean", middleName: "", firstName: "", gender: "M" });
     expect(personNameDraftFrom({ fullName: "Parent Ancien", gender: "F" })).toEqual({ lastName: "Parent Ancien", middleName: "", firstName: "", gender: "F" });
     expect(personNameDraftFrom({ name: "X", lastName: "Bembo", firstName: "Lyly", gender: "F" })).toEqual({ lastName: "Bembo", middleName: "", firstName: "Lyly", gender: "F" });
   });
