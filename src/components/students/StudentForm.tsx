@@ -219,8 +219,8 @@ export function StudentForm({
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Sexe
         <select value={form.sexe} onChange={(event) => setForm({ ...form, sexe: event.target.value as "M" | "F" })} className="input">
-          <option value="M">M</option>
-          <option value="F">F</option>
+          <option value="M">Masculin</option>
+          <option value="F">Féminin</option>
         </select>
       </label>
       <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">

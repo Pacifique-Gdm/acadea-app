@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Archive, ArchiveRestore, ChevronDown, Pencil, Printer } from "lucide-react";
-import { AdminDrawer, Field, MultiSelectDropdown, LoadingSkeleton, PersonNameFields, personNameDraftProblem } from "../../components/ui";
+import { AdminDrawer, Field, MultiSelectDropdown, LoadingSkeleton, PersonNameFields, DEFAULT_PERSON_GENDER, personNameDraftProblem } from "../../components/ui";
 import {
   archivePersonnel, changeServicePersonnelStatus, isArchivedPersonnel, isServicePersonnel, personnelDisplayName, personnelIdentity, personnelRoleLabels,
   reactivatePersonnel, subscribeToPersonnelProfile, subscribeToSchoolPersonnel, subscribeToServicePersonnel, updatePersonnel, updateServicePersonnel,
@@ -116,7 +116,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     setSections(isServicePersonnel(item) ? item.sectionIds ?? [] : userSectionIds(item));
     const gender = profile?.gender ?? (item as { gender?: string }).gender;
     setInitialGender(gender ?? "");
-    setProfileForm({ ...profile, ...identity, ...(gender ? { gender: gender as PersonnelProfile["gender"] } : {}), jobTitle: profile?.jobTitle ?? (isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item)) });
+    setProfileForm({ ...profile, ...identity, gender: (gender || DEFAULT_PERSON_GENDER) as PersonnelProfile["gender"], jobTitle: profile?.jobTitle ?? (isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item)) });
     setPhotoFile(undefined);
     clearFeedback();
     setEditing(true);

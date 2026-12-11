@@ -6,14 +6,17 @@ import { joinPersonName, personNameProblem, suggestedLoginEmail } from "../../..
 
 export type PersonNameDraft = { lastName: string; middleName: string; firstName: string; gender: string };
 
-export const emptyPersonName = (): PersonNameDraft => ({ lastName: "", middleName: "", firstName: "", gender: "" });
+// 11/12/2026 (décision de Pacifique) : Masculin déjà choisi à l'ouverture de tout formulaire de personne, comme pour
+// les élèves ; un ancien compte sans sexe ouvert dans « Modifier » montre aussi Masculin avant d'enregistrer.
+export const DEFAULT_PERSON_GENDER = "M";
+export const emptyPersonName = (): PersonNameDraft => ({ lastName: "", middleName: "", firstName: "", gender: DEFAULT_PERSON_GENDER });
 
 type NameSource = { name?: string; fullName?: string; lastName?: string | null; middleName?: string | null; firstName?: string | null; gender?: string | null };
 
 /** Fiche existante : ses cases ; fiche plus ancienne sans cases : l'ancien nom complet dans « Nom » (rien n'est effacé). */
 export function personNameDraftFrom(record?: NameSource | null): PersonNameDraft {
   if (!record) return emptyPersonName();
-  const gender = typeof record.gender === "string" ? record.gender : "";
+  const gender = typeof record.gender === "string" && record.gender.trim() ? record.gender : DEFAULT_PERSON_GENDER;
   if (record.lastName || record.middleName || record.firstName) {
     return { lastName: record.lastName ?? "", middleName: record.middleName ?? "", firstName: record.firstName ?? "", gender };
   }

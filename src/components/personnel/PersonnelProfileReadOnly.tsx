@@ -5,6 +5,7 @@ import { schoolSectionLabels } from "../../utils/schoolConfig";
 import { userSectionIds } from "../../utils/userSections";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import type { AppUser } from "../../types";
+import { sexLabel } from "../../utils/sexLabel";
 
 const shown = (value: unknown) => value === undefined || value === null || value === "" ? "Non renseigné" : String(value);
 const dateShown = (value: unknown) => {
@@ -18,7 +19,7 @@ export function PersonnelProfileReadOnly({ personnel, profile, schoolName }: { p
   const identity = personnelIdentity(personnel, profile);
   const service = isServicePersonnel(personnel);
   const detailSections: Array<[string, Array<[string, unknown]>]> = [
-    ["IDENTIFICATION", [["Matricule", profile?.matricule], ["Nom", identity.lastName], ["Post-nom", identity.middleName], ["Prénom", identity.firstName], ["Sexe", profile?.gender], ["Date de naissance", dateShown(profile?.birthDate)], ["Lieu de naissance", profile?.birthPlace]]],
+    ["IDENTIFICATION", [["Matricule", profile?.matricule], ["Nom", identity.lastName], ["Post-nom", identity.middleName], ["Prénom", identity.firstName], ["Sexe", sexLabel(profile?.gender)], ["Date de naissance", dateShown(profile?.birthDate)], ["Lieu de naissance", profile?.birthPlace]]],
     ["COORDONNÉES", [["Téléphone", personnel.phone], ...(!service ? [["E-mail", personnel.email] as [string, unknown]] : []), ["Adresse", profile?.address ?? (service ? undefined : personnel.address)]]],
     ["SITUATION PROFESSIONNELLE", [["Fonction", !service && personnel.role === "study_director" ? studyFunctionLabel(personnel as AppUser) : profile?.jobTitle ?? (service ? personnel.jobTitle : studyFunctionLabel(personnel as AppUser) ?? personnelRoleLabels[personnel.role as keyof typeof personnelRoleLabels])], ...(schoolName ? [["École", schoolName] as [string, unknown]] : []), ["Date d’engagement", dateShown(profile?.engagementDate)], ["Type de contrat", profile?.contractType], ["Sections", (service ? personnel.sectionIds ?? [] : userSectionIds(personnel)).map((section) => schoolSectionLabels[section]).join(", ")], ["Statut", isArchivedPersonnel(personnel) ? "Archivé" : "Actif"]]],
     ["FORMATION ET QUALIFICATIONS", [["Niveau d’études", profile?.educationLevel], ["Diplôme", profile?.diploma], ["Spécialité", profile?.specialty], ["Établissement de formation", profile?.trainingInstitution], ["Année d’obtention", profile?.graduationYear]]],

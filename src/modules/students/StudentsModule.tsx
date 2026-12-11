@@ -21,6 +21,7 @@ import { studentOptionFilterChoices } from "./studentOptionFilterChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { sexLabel } from "../../utils/sexLabel";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -399,7 +400,7 @@ export function StudentsModule({
                         : <span className="rounded bg-mint/10 px-2 py-1 text-xs font-semibold text-mint">Actif</span>
                     )}
                   </td>
-                  <td className="px-3 py-3">{student.sexe}</td>
+                  <td className="px-3 py-3">{sexLabel(student.sexe)}</td>
                   <td className="px-3 py-3">{formatOperationalStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, structuredClasses)}</td>
                   <td className="px-3 py-3">{displayStudentBirthDate(student.birthDate)}</td>
                   <td className="px-3 py-3">

@@ -336,7 +336,8 @@ export function PlatformModule({
     .sort((a, b) => {
       if (sortBy === "recent") return activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
       if (sortBy === "users") return getPlatformSchoolStats(b.id, data).users - getPlatformSchoolStats(a.id, data).users;
-      return a.name.localeCompare(b.name);
+      // 11/12/2026 : deux écoles du même nom → la plus récente d'abord (avant : ordre au hasard des identifiants).
+      return a.name.localeCompare(b.name) || activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt) || a.id.localeCompare(b.id);
     });
 
   // Lot SA-2a : la liste de l'onglet « Écoles » vient de la recherche du serveur (25 par page, « Voir plus »).

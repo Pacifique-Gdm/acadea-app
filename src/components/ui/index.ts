@@ -17,4 +17,4 @@ export { BlockSkeleton, FinancialKpiSkeleton, LoadingSkeleton } from "./Skeleton
 export { ErrorNotice } from "./ErrorNotice";
 export { RECONNECT_EVENT, requestReconnect } from "./reconnect";
 export { PersonNameFields } from "./PersonNameFields";
-export { emptyPersonName, personNameDraftFrom, personNameOf, personNameDraftProblem, personNamePayload, autoLoginEmail, type PersonNameDraft } from "./personNameDraft";
+export { DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftFrom, personNameOf, personNameDraftProblem, personNamePayload, autoLoginEmail, type PersonNameDraft } from "./personNameDraft";

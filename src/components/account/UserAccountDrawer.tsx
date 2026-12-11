@@ -4,7 +4,7 @@
 // nouveau mot de passe (vide = inchangé ; l'ancien n'est jamais visible). Aucune donnée financière n'est chargée.
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
-import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, personNameDraftProblem, type PersonNameDraft } from "../ui";
+import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftProblem, type PersonNameDraft } from "../ui";
 import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
@@ -27,7 +27,7 @@ function shownDate(value: string) {
 export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userId: string; context?: string; onClose: () => void; onSaved: (account: ManagedAccount) => void }) {
   const [detail, setDetail] = useState<ManagedAccountDetail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [parts, setParts] = useState<PersonNameDraft>({ lastName: "", middleName: "", firstName: "", gender: "" });
+  const [parts, setParts] = useState<PersonNameDraft>(emptyPersonName);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -44,7 +44,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
       setDetail(loaded);
       setEmail(loaded.account.email);
       setPhone(loaded.phone);
-      setParts({ ...(loaded.nameParts ?? { lastName: loaded.account.name, middleName: "", firstName: "" }), gender: loaded.gender });
+      setParts({ ...(loaded.nameParts ?? { lastName: loaded.account.name, middleName: "", firstName: "" }), gender: loaded.gender || DEFAULT_PERSON_GENDER });
     }).catch((cause) => { if (active) setLoadError(cause); });
     return () => { active = false; };
   }, [userId]);
