@@ -74,12 +74,12 @@ describe("module Parent", () => {
 });
 
 describe("en-tête", () => {
-  it("l'adresse n'est jamais coupée par « … » ; les autres informations et la hauteur ne changent pas", () => {
+  it("l'adresse tient sur une ligne, terminée par « … » comme les autres informations ; la hauteur ne change pas", () => {
     const address = "128, avenue Kasa-Vubu, quartier Matonge, commune de Kalamu, Kinshasa";
-    const html = renderToStaticMarkup(createElement(HeaderRotation, { items: [{ primary: "École fictive", secondary: "Devise" }, { primary: address, secondary: "+243 900 000 000" }], address: ` ${address} ` }));
+    const html = renderToStaticMarkup(createElement(HeaderRotation, { items: [{ primary: "École fictive", secondary: "Devise" }, { primary: address, secondary: "+243 900 000 000" }] }));
     expect(html).toContain('class="relative h-9 min-w-0 flex-1"');
     expect(html.match(/<p class="([^"]*)">École fictive</)?.[1]).toContain("truncate");
-    expect(html.match(/<p class="([^"]*)">128, avenue/)?.[1]).not.toContain("truncate");
-    expect(read("src/components/layout/Header.tsx")).toContain("]} address={school.address} />");
+    expect(html.match(/<p class="([^"]*)">128, avenue/)?.[1]).toContain("truncate");
+    expect(read("src/components/layout/Header.tsx")).toContain("]} />");
   });
 });

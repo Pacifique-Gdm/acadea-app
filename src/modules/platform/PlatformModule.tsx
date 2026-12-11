@@ -1380,8 +1380,8 @@ export function PlatformModule({
         <header className={`fixed inset-x-0 ${showStagingBanner ? "top-9 sm:top-10" : "top-0"} z-20 max-w-full border-b border-slate-200 bg-white/95 shadow-sm backdrop-blur`}>
           <div className="flex w-full min-w-0 flex-col gap-3 px-3 py-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            {/* Ordinateur (1024 px et plus) : le logo est déjà en haut du menu de gauche. */}
-            <div className="flex h-10 shrink-0 items-center lg:hidden">
+            {/* Ordinateur (1024 px et plus) : le logo est déjà en haut du menu de gauche. Téléphone (moins de 640 px) : pas de logo (11/12/2026, Pacifique). */}
+            <div className="hidden h-10 shrink-0 sm:flex items-center lg:hidden">
               <AcadeaLogo logoUrl={platformLogoUrl} className="w-20 sm:w-28">
                 <img src={platformLogoUrl || "/acadea-icon.png"} alt="" className="h-10 w-10 object-contain" />
               </AcadeaLogo>
