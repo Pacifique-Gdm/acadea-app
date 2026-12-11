@@ -6,8 +6,11 @@ export function SchoolSaasCard({
   school,
   selected,
   onSelect,
+  label,
 }: {
   school: School;
+  /** 11/12/2026 : nom suivi de l'adresse quand une autre école porte le même nom. */
+  label?: string;
   selected?: boolean;
   onSelect: () => void;
 }) {
@@ -17,7 +20,7 @@ export function SchoolSaasCard({
         <SchoolLogo school={school} />
         <div className="min-w-0 flex-1">
           <button onClick={onSelect} className="max-w-full break-words text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-sky-700">
-            {school.name}
+            {label ?? school.name}
           </button>
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={school.status} />

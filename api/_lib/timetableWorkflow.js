@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { classSectionOf, sectionInScope } from "../../src/utils/classSection.js";
+import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { GradingApiError } from "./teacherGrading.js";
 import { publicationReader, runPublicationTransaction } from "./publicationTransaction.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
@@ -75,9 +75,10 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     // Whole-school timetable: a section-limited director may not replace the
     // other sections' active timetable (unchanged check, kept).
     const activeAssignments = assignments.filter((item) => item.active);
+    const sectionOfClass = createClassSectionResolver({ classes });
     if (!section && sections.length && activeAssignments.some((item) => {
       const schoolClass = classes.find((row) => row.id === item.classId);
-      return !schoolClass || !sections.includes(classSectionOf(schoolClass, classes.find((row) => row.id === schoolClass.parentClassId)));
+      return !schoolClass || !sections.includes(sectionOfClass(schoolClass));
     })) fail(403, "permission-denied", "Votre périmètre ne couvre pas toutes les sections de cet horaire d’établissement.");
     const operationField = publishing ? "publicationRequestId" : "validationRequestId";
     const targetStatus = publishing ? "PUBLISHED" : "VALID";

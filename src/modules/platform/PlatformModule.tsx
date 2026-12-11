@@ -66,6 +66,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 /** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
 const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
@@ -1478,6 +1479,7 @@ export function PlatformModule({
                   <SchoolSaasCard
                     key={school.id}
                     school={school}
+                    label={schoolChoiceLabel(school, [...visibleSchools, ...listedSchools])}
                     selected={school.id === selectedSchool?.id}
                     onSelect={() => openSchoolDrawer(school.id)}
                   />

@@ -1,5 +1,5 @@
 import { GradingApiError, loadConsolidatedSchoolClass } from "./teacherGrading.js";
-import { classSectionOf, sectionInScope } from "../../src/utils/classSection.js";
+import { resolveClassSectionWithLookup, sectionInScope } from "../../src/utils/classSection.js";
 import { authoritySections } from "./studySectionScope.js";
 import { calculateConsolidatedReport } from "./consolidatedGrading.js";
 import { PUBLICATION_SLOTS } from "./gradePublicationCriteria.js";
@@ -32,7 +32,7 @@ async function context(db, caller, schoolId, schoolYearId, classId, write) {
   // Même contrôle de section que la publication des cotes.
   // 11/12/2026 : règle unique des sections et section certaine de la classe (inconnue = compte de toute l'école seulement).
   const permittedSections = authoritySections(user, school);
-  if (!sectionInScope(permittedSections, classSectionOf(schoolClass))) throw denied("Section hors du périmètre autorisé.");
+  if (permittedSections.length && !sectionInScope(permittedSections, await resolveClassSectionWithLookup({ ...schoolClass, id: classId }, async (id) => { const snap = await db.doc(`classes/${id}`).get(); return snap.exists ? { ...snap.data(), id } : undefined; }))) throw denied("Section hors du périmètre autorisé.");
   if (write && (year.status !== "active" || school.activeSchoolYearId !== schoolYearId)) throw denied("Une année archivée est en consultation uniquement.");
   return { user, school, schoolClass };
 }

@@ -18,6 +18,7 @@ import { countCoordinationStudentStatuses } from "../../services/coordinationStu
 import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
 import { LoadingSkeleton } from "../../components/ui";
 import { sexLabel } from "../../utils/sexLabel";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 const emptyPage: CoordinationStudentPage = { students: [], fetchedDocuments: 0, queryCount: 0 };
 
@@ -141,7 +142,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
   if (selectedStudent && selectedStudentScope === recordScope) return <CoordinationStudentRecord student={selectedStudent} user={user} coordination={coordination} schools={schools} years={years} onBack={() => setSelectedStudent(null)}/>;
   return <section className="grid min-w-0 gap-4">
     <div className="grid min-w-0 grid-cols-2 gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm sm:p-4">
-      <label className={SCOPE_FILTER_LABEL}><span className="font-bold">École</span><select className={SCOPE_FILTER_SELECT} aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => { setClassKey(""); setOptionKey(""); onSchoolChange(event.target.value); }}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({schools.length})</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>
+      <label className={SCOPE_FILTER_LABEL}><span className="font-bold">École</span><select className={SCOPE_FILTER_SELECT} aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => { setClassKey(""); setOptionKey(""); onSchoolChange(event.target.value); }}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({schools.length})</option>{schools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select></label>
       <label className={SCOPE_FILTER_LABEL}><span className="font-bold">Année scolaire</span><select className={SCOPE_FILTER_SELECT} aria-label="Année scolaire" value={selectedYearId} onChange={(event) => { setClassKey(""); setOptionKey(""); setSelectedYearId(event.target.value); }}><option value={COORDINATION_ACTIVE_YEAR}>{coordinationActiveYearLabel(years, visibleSchools)}</option>{coordinationYearChoices(years, visibleSchools).map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}<option value="">Toutes les années</option></select></label>
     </div>
     <div><h2 className="text-lg font-bold">Élèves</h2><p className="text-sm text-slate-600">Consultation en lecture seule · page {pageIndex + 1} · {countLabel(students.length, "élève affiché", "élèves affichés")}.</p></div>

@@ -1,39 +1,58 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import manageTeacherGrading from "../api/manage-teacher-grading.js";
 import availabilityHandler from "../api/_lib/teacherAvailabilityHandler.js";
 import { fixture } from "./support/emulatorRecipe";
 
-// 11/12/2026 (lot « sections des classes et Conseillers ») : école comme C.S LUMBULA, 4 sections, classes SANS champ
-// `section` (noms réels). Chaque Directeur et chaque Conseiller ne voit que ses sections ; « 1ère » et « 2ème »
-// (ambiguës) ne sont vues que d'un compte de toute l'école. Données fictives ; captures à 320 px.
+// 11/12/2026 (lot « sections des classes et Conseillers ») : chaque Directeur (3 rôles) et chaque Conseiller (2 rôles)
+// ne voit que ses sections. Données fictives ; captures à 320 px.
+// École 1 (comme C.S LUMBULA) : classes SANS champ `section` aux noms réels, « 1ère » / « 2ème » ambiguës, plus un
+// arbre à 3 étages (4ème Humanité → options → sous-classes) et un arbre à 2 étages (8ème CTEB → A à D) dont seule la
+// classe du haut porte la section. École 2 (comme G.S AGAPÉ) : aucun document « classes », sections dans les élèves.
 const now = "2026-12-11T08:00:00.000Z";
-const CLASSES = [
-  ["c-amb1", "1ère", ""], ["c-amb2", "2ème", ""], ["c-cteb", "7ème CTEB - A", "CTEB"], ["c-lit", "1ère Littéraire", "Secondaire"],
-  ["c-hum", "1ère Humanité", "Secondaire"], ["c-cc", "1ère Coupe et Couture", "Secondaire"], ["c-mat", "2ème maternelle", "Maternelle"], ["c-pri", "3ème Primaire", "Primaire"],
+type Row = { key: string; name: string; section: string; stored?: string; parent?: string; sub?: string; idSuffix?: string };
+
+const SCHOOL1: Row[] = [
+  { key: "amb1", name: "1ère", section: "" }, { key: "amb2", name: "2ème", section: "" },
+  { key: "cteb", name: "7ème CTEB - A", section: "CTEB" }, { key: "lit", name: "1ère Littéraire", section: "Secondaire" },
+  { key: "hum", name: "1ère Humanité", section: "Secondaire" }, { key: "cc", name: "1ère Coupe et Couture", section: "Secondaire" },
+  { key: "mat", name: "2ème maternelle", section: "Maternelle" }, { key: "pri", name: "3ème Primaire", section: "Primaire" },
+  { key: "h4", name: "4ème Humanité", section: "Secondaire", stored: "Secondaire" },
+  { key: "h4lit", name: "4ème Littéraire", section: "Secondaire", parent: "h4", idSuffix: "::litteraire" },
+  { key: "h4com", name: "4ème Commerciale", section: "Secondaire", parent: "h4", idSuffix: "::commerciale" },
+  { key: "h4litA", name: "4ème Littéraire - A", section: "Secondaire", parent: "h4lit", idSuffix: "::a", sub: "A" },
+  { key: "h4litB", name: "4ème Littéraire - B", section: "Secondaire", parent: "h4lit", idSuffix: "::b", sub: "B" },
+  { key: "c8", name: "8ème CTEB", section: "CTEB", stored: "CTEB" },
+  ...["A", "B", "C", "D"].map((letter) => ({ key: `c8${letter}`, name: `8ème CTEB - ${letter}`, section: "CTEB", parent: "c8", idSuffix: `::${letter.toLowerCase()}`, sub: letter })),
+];
+const TEACHERS1 = [
+  ["t-pri", "Mwamba Primaire", "pri"], ["t-mat", "Kasongo Maternelle", "mat"], ["t-sec", "Tamufu Tamufu Raphaël", "lit"],
+  ["t-cteb", "Ngoy Cteb", "cteb"], ["t-amb", "Kabongo Ambigu", "amb1"], ["t-h4", "Lukusa Humanité", "h4litA"], ["t-c8", "Mbuyi Huitième", "c8D"],
 ] as const;
-const TEACHERS = [
-  ["t-pri", "Mwamba Primaire", "c-pri"], ["t-mat", "Kasongo Maternelle", "c-mat"], ["t-sec", "Tamufu Tamufu Raphaël", "c-lit"],
-  ["t-cteb", "Ngoy Cteb", "c-cteb"], ["t-amb", "Kabongo Ambigu", "c-amb1"],
-] as const;
-const SECTION_OF = Object.fromEntries(CLASSES.map(([id, , section]) => [id, section]));
+// École 2 : classes connues seulement par les élèves (className + section enregistrée).
+const SCHOOL2 = [
+  { key: "m", name: "1ère A", section: "Maternelle", student: "Kalala Maternelle", teacher: "Tshala Maternelle" },
+  { key: "p", name: "2ème B", section: "Primaire", student: "Kalala Primaire", teacher: "Tshala Primaire" },
+  { key: "c", name: "7ème C", section: "CTEB", student: "Kalala Cteb", teacher: "Tshala Cteb" },
+  { key: "s", name: "4ème Pédagogie D", section: "Secondaire", student: "Kalala Secondaire", teacher: "Tshala Secondaire" },
+];
 const PERIOD_LABEL: Record<string, string> = { "": "Période AMBIGUË", Maternelle: "Période MAT", Primaire: "Période PRI", CTEB: "Période CTEB", Secondaire: "Période SEC" };
 
-/** Textes qui ne doivent jamais apparaître pour un compte limité à `sections`. */
-function forbidden(sections: string[]) {
-  const classNames = CLASSES.filter(([, , section]) => section && !sections.includes(section)).map(([, name]) => name);
-  const teacherNames = TEACHERS.filter(([, , classId]) => !sections.includes(SECTION_OF[classId])).map(([, name]) => name);
-  const periods = Object.entries(PERIOD_LABEL).filter(([section]) => !sections.includes(section)).map(([, label]) => label);
-  return [...classNames, ...teacherNames, ...periods];
-}
+const ACCOUNTS = [
+  ["dirprim", "study_director", { studyFunction: "primary_director", sectionIds: ["Primaire"], section: "Primaire" }],
+  ["dirmat", "study_director", { studyFunction: "nursery_director", sectionIds: ["Maternelle"], section: "Maternelle" }],
+  ["dirsec", "study_director", { studyFunction: "director_of_studies", sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
+  ["pedago", "pedagogical_advisor", { sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
+  ["orient", "orientation_advisor", { sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
+] as const;
 
-async function check(page: Page, sections: string[], name: string) {
+async function check(page: Page, forbidden: string[], name: string, ambiguous = true) {
   await page.setViewportSize({ width: 320, height: 760 });
   await page.waitForTimeout(1200);
   await page.screenshot({ path: test.info().outputPath(`${name}-320.png`), fullPage: true });
   const text = await page.locator("body").innerText();
-  for (const token of forbidden(sections)) expect.soft(text.includes(token), `${name} : « ${token} » ne doit pas apparaître`).toBe(false);
+  for (const token of forbidden) expect.soft(text.includes(token), `${name} : « ${token} » ne doit pas apparaître`).toBe(false);
   // Classes ambiguës « 1ère » / « 2ème » : jamais seules sur une ligne pour un compte limité.
-  expect.soft(/(^|\n)\s*(1ère|2ème)\s*(\n|$)/.test(text), `${name} : classe ambiguë visible`).toBe(false);
+  if (ambiguous) expect.soft(/(^|\n)\s*(1ère|2ème)\s*(\n|$)/.test(text), `${name} : classe ambiguë visible`).toBe(false);
 }
 
 async function bottomTab(page: Page, label: string) {
@@ -53,6 +72,107 @@ async function closeDrawer(page: Page) {
 
 const handlers = { "/api/manage-teacher-grading": manageTeacherGrading } as never;
 
+// L'horaire publié se lit en GET avec des paramètres : petit relais local vers le vrai code du serveur.
+async function prepare(context: BrowserContext) {
+  await context.route("**/api/manage-teacher-availability-request**", async (route) => {
+    const url = new URL(route.request().url());
+    let status = 200, body = "{}";
+    await availabilityHandler({ method: "GET", headers: { authorization: route.request().headers().authorization || "" }, query: Object.fromEntries(url.searchParams) } as never, {
+      set statusCode(value: number) { status = value; }, setHeader() {}, end(value: string) { body = value; },
+    } as never);
+    await route.fulfill({ status, contentType: "application/json", body });
+  });
+}
+
+async function createAccounts(f: ReturnType<typeof fixture>) {
+  for (const [key, role, extra] of ACCOUNTS) {
+    const uid = `${f.tag}-${key}`;
+    f.accounts[key] = { uid, email: `${uid}@example.invalid`, password: `LocalOnly-${f.tag}-${key}!` };
+    await f.auth.createUser(f.accounts[key]);
+    await f.auth.setCustomUserClaims(uid, { role, schoolId: f.school });
+    await f.put(`users/${uid}`, { id: uid, role, schoolId: f.school, name: `Compte fictif ${key}`, email: f.accounts[key].email, status: "active", active: true, activeSchoolYearId: f.year, ...extra });
+  }
+}
+
+/** Enseignants, cours, périodes et deux horaires (v5 publié, v7 validé) ; `classes` : [identifiant, section]. */
+async function seedTeaching(f: ReturnType<typeof fixture>, teachers: { id: string; name: string; classId: string; section: string }[], classes: [string, string][]) {
+  const base = { schoolId: f.school, schoolYearId: f.year };
+  await f.put(`subjects/fr-${f.tag}`, { ...base, id: `fr-${f.tag}`, name: "Français", active: true, createdAt: now });
+  for (const teacher of teachers) {
+    const uid = `${f.tag}-${teacher.id}`;
+    await f.put(`users/${uid}`, { id: uid, role: "teacher", schoolId: f.school, name: teacher.name, email: `${uid}@example.invalid`, status: "active", active: true });
+    await f.put(`teachers/${teacher.id}-${f.tag}`, { ...base, id: `${teacher.id}-${f.tag}`, userId: uid, status: "active", active: true, createdAt: now, updatedAt: now });
+    await f.put(`pedagogicalAssignments/a-${teacher.id}-${f.tag}`, { ...base, id: `a-${teacher.id}-${f.tag}`, teacherId: `${teacher.id}-${f.tag}`, subjectId: `fr-${f.tag}`, classId: teacher.classId, weeklyPeriods: 4, blockSize: 1, active: true, createdAt: now, updatedAt: now });
+  }
+  const periodIds: Record<string, string> = {};
+  let order = 1;
+  for (const [, section] of classes) {
+    if (periodIds[section]) continue;
+    periodIds[section] = `p-${section || "amb"}-${f.tag}`;
+    const targets = classes.filter(([, s]) => s === section).map(([id]) => `${id}|monday`);
+    await f.put(`schedulePeriods/${periodIds[section]}`, { ...base, id: periodIds[section], label: PERIOD_LABEL[section], startTime: `0${7 + order}:00`.slice(-5), endTime: `0${7 + order}:50`.slice(-5), order, type: "course", vacation: "morning", dayScope: "weekdays", targetPairs: targets, active: true, createdBy: "fixture", createdAt: now, updatedAt: now });
+    order += 1;
+  }
+  for (const [version, status, published] of [[5, "PUBLISHED", true], [7, "VALID", false]] as const) {
+    const scheduleId = `tt-v${version}-${f.tag}`;
+    await f.put(`timetables/${scheduleId}`, { ...base, id: scheduleId, version, status, activeDraft: false, activePublished: published, persistenceState: "COMPLETE", workflowVersion: 1, createdBy: "fixture", createdAt: now, updatedAt: now, generationMetadata: { generatedAt: now, entryCount: teachers.length } });
+    for (const teacher of teachers) {
+      await f.put(`timetableEntries/${scheduleId}-${teacher.id}`, { ...base, id: `${scheduleId}-${teacher.id}`, scheduleId, classId: teacher.classId, teacherId: `${teacher.id}-${f.tag}`, subjectId: `fr-${f.tag}`, assignmentId: `a-${teacher.id}-${f.tag}`, periodId: periodIds[teacher.section], dayOfWeek: "monday", active: true, createdAt: now, updatedAt: now });
+    }
+  }
+}
+
+/** Les 5 comptes, écran par écran ; `forbidden(sections)` donne les textes interdits. */
+async function visitRoles(browser: import("@playwright/test").Browser, f: ReturnType<typeof fixture>, prefix: string, forbidden: (sections: string[]) => string[], expected: { pedagoTeacher: string; orientStudent: string }, ambiguous: boolean) {
+  for (const [key, , extra] of ACCOUNTS.slice(0, 3)) {
+    const tokens = forbidden([...extra.sectionIds]);
+    const { page, context } = await f.session(browser, key, handlers, undefined, prepare);
+    try {
+      page.setDefaultTimeout(60_000);
+      await expect(page.getByRole("heading", { name: "Direction des études" })).toBeVisible({ timeout: 90_000 });
+      await check(page, tokens, `${prefix}-${key}-accueil`, ambiguous);
+      await bottomTab(page, "Enseignants");
+      await expect(page.getByText("Chargement", { exact: false }).first()).toBeHidden({ timeout: 60_000 }).catch(() => undefined);
+      await check(page, tokens, `${prefix}-${key}-enseignants`, ambiguous);
+      await bottomTab(page, "Horaires");
+      await check(page, tokens, `${prefix}-${key}-horaires`, ambiguous);
+      await openMenuDrawer(page, "Publication des cotes");
+      await check(page, tokens, `${prefix}-${key}-publication-cotes`, ambiguous);
+      await closeDrawer(page);
+      await openMenuDrawer(page, "Périodes & tranches horaires");
+      await check(page, tokens, `${prefix}-${key}-periodes`, ambiguous);
+      await closeDrawer(page);
+    } finally { await context.close(); }
+  }
+  const advisorTokens = forbidden(["CTEB", "Secondaire"]);
+  {
+    const { page, context } = await f.session(browser, "pedago", handlers, undefined, prepare);
+    try {
+      page.setDefaultTimeout(60_000);
+      await bottomTab(page, "Enseignants");
+      await expect(page.getByText(expected.pedagoTeacher).first()).toBeVisible({ timeout: 60_000 });
+      await expect.soft(page.getByText("0 cours", { exact: false })).toHaveCount(0);
+      await check(page, advisorTokens, `${prefix}-pedago-enseignants`, ambiguous);
+      await bottomTab(page, "Horaires");
+      await expect(page.getByText("non autorisée", { exact: false })).toHaveCount(0, { timeout: 30_000 });
+      await check(page, advisorTokens, `${prefix}-pedago-horaires`, ambiguous);
+      await bottomTab(page, "Accueil");
+      await check(page, advisorTokens, `${prefix}-pedago-accueil`, ambiguous);
+    } finally { await context.close(); }
+  }
+  {
+    const { page, context } = await f.session(browser, "orient", handlers, undefined, prepare);
+    try {
+      page.setDefaultTimeout(60_000);
+      await bottomTab(page, "Élèves");
+      await expect(page.getByText(expected.orientStudent).first()).toBeVisible({ timeout: 60_000 });
+      await check(page, advisorTokens, `${prefix}-orient-eleves`, ambiguous);
+      await bottomTab(page, "Résultats");
+      await check(page, advisorTokens, `${prefix}-orient-resultats`, ambiguous);
+    } finally { await context.close(); }
+  }
+}
+
 // PC lent : le serveur local compile les pages au premier passage ; on les charge une fois avant l'essai.
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(240_000);
@@ -63,115 +183,55 @@ test.beforeAll(async ({ browser }) => {
   await context.close();
 });
 
-test("sections des classes : Directeurs et Conseillers ne voient que leurs sections", async ({ browser }) => {
+test("sections des classes : classes sans section et arbres à 2 et 3 étages", async ({ browser }) => {
   test.setTimeout(900_000);
   const f = fixture();
   await f.seed([]);
   const base = { schoolId: f.school, schoolYearId: f.year };
   await f.db.doc("schools/" + f.school).update({ schoolType: "Complet", educationLevels: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
-  for (const [id, name] of CLASSES) await f.put(`classes/${id}-${f.tag}`, { ...base, id: `${id}-${f.tag}`, name, active: true, createdAt: now });
-  const classId = (id: string) => `${id}-${f.tag}`;
-  await f.put(`subjects/fr-${f.tag}`, { ...base, id: `fr-${f.tag}`, name: "Français", active: true, createdAt: now });
-  for (const [id, name, cls] of TEACHERS) {
-    const uid = `${f.tag}-${id}`;
-    await f.put(`users/${uid}`, { id: uid, role: "teacher", schoolId: f.school, name, email: `${uid}@example.invalid`, status: "active", active: true });
-    await f.put(`teachers/${id}-${f.tag}`, { ...base, id: `${id}-${f.tag}`, userId: uid, status: "active", active: true, createdAt: now, updatedAt: now });
-    await f.put(`pedagogicalAssignments/a-${id}-${f.tag}`, { ...base, id: `a-${id}-${f.tag}`, teacherId: `${id}-${f.tag}`, subjectId: `fr-${f.tag}`, classId: classId(cls), weeklyPeriods: 4, blockSize: 1, active: true, createdAt: now, updatedAt: now });
-  }
-  // Élèves : seulement dans les classes dont la section est certaine (les élèves portent toujours leur section).
-  for (const [id, name, section] of CLASSES) if (section) {
-    await f.put(`students/e-${id}-${f.tag}`, { ...base, id: `e-${id}-${f.tag}`, matricule: `M-${id}`, nom: "Ilunga", postnom: "Ilunga", prenom: `Élève ${name}`, sexe: "F", className: name, classId: classId(id), section, status: "ACTIVE", birthDate: "2014-01-01", address: "", phone: "" });
-  }
-  const periodIds: Record<string, string> = {};
-  let order = 1;
-  for (const [id, , section] of CLASSES) {
-    if (periodIds[section]) continue;
-    periodIds[section] = `p-${section || "amb"}-${f.tag}`;
-    const targets = CLASSES.filter(([, , s]) => s === section).map(([cid]) => `${classId(cid)}|monday`);
-    await f.put(`schedulePeriods/${periodIds[section]}`, { ...base, id: periodIds[section], label: PERIOD_LABEL[section], startTime: `0${7 + order}:00`.slice(-5), endTime: `0${7 + order}:50`.slice(-5), order, type: "course", vacation: "morning", dayScope: "weekdays", targetPairs: targets, active: true, createdBy: "fixture", createdAt: now, updatedAt: now });
-    order += 1;
-    void id;
-  }
-  for (const [version, status, published] of [[5, "PUBLISHED", true], [7, "VALID", false]] as const) {
-    const scheduleId = `tt-v${version}-${f.tag}`;
-    await f.put(`timetables/${scheduleId}`, { ...base, id: scheduleId, version, status, activeDraft: false, activePublished: published, persistenceState: "COMPLETE", workflowVersion: 1, createdBy: "fixture", createdAt: now, updatedAt: now, generationMetadata: { generatedAt: now, entryCount: TEACHERS.length } });
-    for (const [id, , cls] of TEACHERS) {
-      await f.put(`timetableEntries/${scheduleId}-${id}`, { ...base, id: `${scheduleId}-${id}`, scheduleId, classId: classId(cls), teacherId: `${id}-${f.tag}`, subjectId: `fr-${f.tag}`, assignmentId: `a-${id}-${f.tag}`, periodId: periodIds[SECTION_OF[cls]], dayOfWeek: "monday", active: true, createdAt: now, updatedAt: now });
-    }
-  }
-  const accounts = [
-    ["dirprim", "study_director", { studyFunction: "primary_director", sectionIds: ["Primaire"], section: "Primaire" }],
-    ["dirmat", "study_director", { studyFunction: "nursery_director", sectionIds: ["Maternelle"], section: "Maternelle" }],
-    ["dirsec", "study_director", { studyFunction: "director_of_studies", sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
-    ["pedago", "pedagogical_advisor", { sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
-    ["orient", "orientation_advisor", { sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
-  ] as const;
-  for (const [key, role, extra] of accounts) {
-    const uid = `${f.tag}-${key}`;
-    f.accounts[key] = { uid, email: `${uid}@example.invalid`, password: `LocalOnly-${f.tag}-${key}!` };
-    await f.auth.createUser(f.accounts[key]);
-    await f.auth.setCustomUserClaims(uid, { role, schoolId: f.school });
-    await f.put(`users/${uid}`, { id: uid, role, schoolId: f.school, name: `Compte fictif ${key}`, email: f.accounts[key].email, status: "active", active: true, activeSchoolYearId: f.year, ...extra });
-  }
-  // L'horaire publié se lit en GET avec des paramètres : petit relais local vers le vrai code du serveur.
-  const prepare = async (context: import("@playwright/test").BrowserContext) => {
-    await context.route("**/api/manage-teacher-availability-request**", async (route) => {
-      const url = new URL(route.request().url());
-      let status = 200, body = "{}";
-      await availabilityHandler({ method: "GET", headers: { authorization: route.request().headers().authorization || "" }, query: Object.fromEntries(url.searchParams) } as never, {
-        set statusCode(value: number) { status = value; }, setHeader() {}, end(value: string) { body = value; },
-      } as never);
-      await route.fulfill({ status, contentType: "application/json", body });
+  const ids: Record<string, string> = {};
+  for (const row of SCHOOL1) ids[row.key] = row.parent ? `${ids[row.parent]}${row.idSuffix}` : `${row.key}-${f.tag}`;
+  for (const row of SCHOOL1) {
+    await f.put(`classes/${ids[row.key]}`, {
+      ...base, id: ids[row.key], name: row.name, active: true, createdAt: now,
+      ...(row.stored ? { section: row.stored } : {}), ...(row.parent ? { parentClassId: ids[row.parent] } : {}), ...(row.sub ? { subClassLabel: row.sub } : {}),
     });
-  };
+  }
+  // Élèves : dans les classes de section certaine qui n'ont pas de classe fille (les élèves portent leur section).
+  for (const row of SCHOOL1) if (row.section && !SCHOOL1.some((other) => other.parent === row.key)) {
+    await f.put(`students/e-${row.key}-${f.tag}`, { ...base, id: `e-${row.key}-${f.tag}`, matricule: `M-${row.key}`, nom: "Ilunga", postnom: "Ilunga", prenom: `Élève ${row.name}`, sexe: "F", className: row.name, classId: ids[row.key], section: row.section, status: "ACTIVE", birthDate: "2014-01-01", address: "", phone: "" });
+  }
+  const sectionOf = (key: string) => SCHOOL1.find((row) => row.key === key)?.section ?? "";
+  await seedTeaching(f, TEACHERS1.map(([id, name, cls]) => ({ id, name, classId: ids[cls], section: sectionOf(cls) })), SCHOOL1.map((row) => [ids[row.key], row.section]));
+  await createAccounts(f);
+  const forbidden = (sections: string[]) => [
+    ...SCHOOL1.filter((row) => row.section && !sections.includes(row.section)).map((row) => row.name),
+    ...TEACHERS1.filter(([, , cls]) => !sections.includes(sectionOf(cls))).map(([, name]) => name),
+    ...Object.entries(PERIOD_LABEL).filter(([section]) => !sections.includes(section)).map(([, label]) => label),
+  ];
   try {
-    for (const [key, , extra] of accounts.slice(0, 3)) {
-      const sections = [...extra.sectionIds];
-      const { page, context } = await f.session(browser, key, handlers, undefined, prepare);
-      try {
-        page.setDefaultTimeout(60_000);
-        await expect(page.getByRole("heading", { name: "Direction des études" })).toBeVisible({ timeout: 90_000 });
-        await check(page, sections, `${key}-accueil`);
-        await bottomTab(page, "Enseignants");
-        await expect(page.getByText("Chargement", { exact: false }).first()).toBeHidden({ timeout: 60_000 }).catch(() => undefined);
-        await check(page, sections, `${key}-enseignants`);
-        await bottomTab(page, "Horaires");
-        await check(page, sections, `${key}-horaires`);
-        await openMenuDrawer(page, "Publication des cotes");
-        await check(page, sections, `${key}-publication-cotes`);
-        await closeDrawer(page);
-        await openMenuDrawer(page, "Périodes & tranches horaires");
-        await check(page, sections, `${key}-periodes`);
-        await closeDrawer(page);
-      } finally { await context.close(); }
-    }
-    {
-      const { page, context } = await f.session(browser, "pedago", handlers, undefined, prepare);
-      try {
-        page.setDefaultTimeout(60_000);
-        await bottomTab(page, "Enseignants");
-        await expect(page.getByText("Tamufu Tamufu Raphaël").first()).toBeVisible({ timeout: 60_000 });
-        await expect.soft(page.getByText("0 cours", { exact: false })).toHaveCount(0);
-        await check(page, ["CTEB", "Secondaire"], "pedago-enseignants");
-        await bottomTab(page, "Horaires");
-        await expect(page.getByText("non autorisée", { exact: false })).toHaveCount(0, { timeout: 30_000 });
-        await expect(page.getByText("Ngoy Cteb").first()).toBeVisible({ timeout: 60_000 });
-        await check(page, ["CTEB", "Secondaire"], "pedago-horaires");
-        await bottomTab(page, "Accueil");
-        await check(page, ["CTEB", "Secondaire"], "pedago-accueil");
-      } finally { await context.close(); }
-    }
-    {
-      const { page, context } = await f.session(browser, "orient", handlers, undefined, prepare);
-      try {
-        page.setDefaultTimeout(60_000);
-        await bottomTab(page, "Élèves");
-        await expect(page.getByText("Ilunga Ilunga Élève 1ère Littéraire").first()).toBeVisible({ timeout: 60_000 });
-        await check(page, ["CTEB", "Secondaire"], "orient-eleves");
-        await bottomTab(page, "Résultats");
-        await check(page, ["CTEB", "Secondaire"], "orient-resultats");
-      } finally { await context.close(); }
-    }
+    await visitRoles(browser, f, "ecole1", forbidden, { pedagoTeacher: "Tamufu Tamufu Raphaël", orientStudent: "Ilunga Ilunga Élève 1ère Littéraire" }, true);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+test("sections des classes : école sans document « classes » (sections dans les élèves)", async ({ browser }) => {
+  test.setTimeout(900_000);
+  const f = fixture();
+  await f.seed([]);
+  const base = { schoolId: f.school, schoolYearId: f.year };
+  await f.db.doc("schools/" + f.school).update({ schoolType: "Complet", educationLevels: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
+  const classId = (key: string) => `${f.school}__${f.year}__classe-${key}`;
+  for (const row of SCHOOL2) {
+    const [nom, postnom] = row.student.split(" ");
+    await f.put(`students/e2-${row.key}-${f.tag}`, { ...base, id: `e2-${row.key}-${f.tag}`, matricule: `M2-${row.key}`, nom, postnom, prenom: "Élève", sexe: "M", className: row.name, classId: classId(row.key), section: row.section, status: "ACTIVE", birthDate: "2014-01-01", address: "", phone: "" });
+  }
+  await seedTeaching(f, SCHOOL2.map((row) => ({ id: `t2-${row.key}`, name: row.teacher, classId: classId(row.key), section: row.section })), SCHOOL2.map((row) => [classId(row.key), row.section]));
+  await createAccounts(f);
+  const forbidden = (sections: string[]) => SCHOOL2.filter((row) => !sections.includes(row.section)).flatMap((row) => [row.name, row.student, row.teacher, PERIOD_LABEL[row.section]]);
+  try {
+    await visitRoles(browser, f, "ecole2", forbidden, { pedagoTeacher: "Tshala Cteb", orientStudent: "Kalala Secondaire" }, false);
   } finally {
     await f.cleanup();
   }

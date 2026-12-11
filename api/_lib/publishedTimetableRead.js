@@ -1,5 +1,5 @@
 import { composePublishedEntries, timetableSection } from "./timetableValidationBundle.js";
-import { classSectionOf, sectionInScope } from "../../src/utils/classSection.js";
+import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { authoritySectionsFor, profileSections } from "./studySectionScope.js";
 
 const MAX_ACTIVE_PUBLICATIONS = 5;
@@ -76,11 +76,8 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
   let entries = composedEntries;
   if (sectionScope.length) {
     const classRows = (await db.collection("classes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id }));
-    const classById = new Map(classRows.map((item) => [item.id, item]));
-    const sectionOfClassId = (classId) => {
-      const item = classById.get(classId);
-      return item ? classSectionOf(item, item.parentClassId ? classById.get(item.parentClassId) : undefined) : undefined;
-    };
+    const sectionOfClass = createClassSectionResolver({ classes: classRows });
+    const sectionOfClassId = (classId) => sectionOfClass(classId);
     entries = composedEntries.filter((entry) => sectionInScope(sectionScope, sectionOfClassId(entry.classId)));
   }
   const wholeSchool = published.docs.find((snapshot) => !timetableSection(snapshot.data()));

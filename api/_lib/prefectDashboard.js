@@ -1,5 +1,5 @@
 import { GradingApiError, studentMatchesAssignment } from "./teacherGrading.js";
-import { classSectionOf } from "../../src/utils/classSection.js";
+import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { calculateConsolidatedReport, GRADE_SLOTS } from "./consolidatedGrading.js";
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
 import { teacherSections } from "./studySectionScope.js";
@@ -42,7 +42,7 @@ export async function requirePrefect(db, caller, schoolId, schoolYearId) {
 }
 
 // 11/12/2026 : section CERTAINE d'une classe (champ, parente, nom sans ambiguïté) ; inconnue = jamais dans des sections limitées.
-const sectionOfClassIn = (classes) => { const byId = new Map(classes.map((item) => [item.id, item])); return (item) => classSectionOf(item, item?.parentClassId ? byId.get(item.parentClassId) : undefined); };
+const sectionOfClassIn = (classes) => createClassSectionResolver({ classes });
 
 /** Calcul pur (testable) : effectifs, présence du jour, élèves en difficulté, absences approuvées. */
 export function computePrefectDashboard({ sections, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers = [] }) {

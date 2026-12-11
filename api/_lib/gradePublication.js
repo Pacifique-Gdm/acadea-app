@@ -1,5 +1,5 @@
 import { authoritySectionsFor } from "./studySectionScope.js";
-import { classSectionOf, sectionInScope } from "../../src/utils/classSection.js";
+import { resolveClassSectionWithLookup, sectionInScope } from "../../src/utils/classSection.js";
 import { createHash } from "node:crypto";
 import { GradingApiError, loadConsolidatedSchoolClass } from "./teacherGrading.js";
 import { calculateConsolidatedReport } from "./consolidatedGrading.js";
@@ -49,9 +49,9 @@ async function authorizedDirectorClass(db, schoolId, schoolYearId, classId, user
   // Règle unique des sections : un compte qui couvre toute l'école n'est pas limité.
   const permittedSections = await authoritySectionsFor(db, user, schoolId);
   // 11/12/2026 : section certaine de la classe ; une classe sans section connue n'est publiée que par un compte de toute l'école.
-  const parentId = snapshot.data()?.parentClassId;
-  const parent = permittedSections.length && typeof parentId === "string" && parentId ? await db.doc(`classes/${parentId}`).get() : undefined;
-  if (!sectionInScope(permittedSections, classSectionOf(snapshot.data(), parent?.exists ? parent.data() : undefined))) {
+  // Section transmise par les classes ascendantes (niveau → option → sous-classe).
+  const section = permittedSections.length ? await resolveClassSectionWithLookup({ ...snapshot.data(), id: classId }, async (id) => { const snap = await db.doc(`classes/${id}`).get(); return snap.exists ? { ...snap.data(), id } : undefined; }) : undefined;
+  if (!sectionInScope(permittedSections, section)) {
     throw new GradingApiError(403, "permission-denied", "Section hors du périmètre autorisé.");
   }
   return snapshot;

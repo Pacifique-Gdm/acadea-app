@@ -1,5 +1,5 @@
 import { GradingApiError } from "./teacherGrading.js";
-import { classSectionOf } from "../../src/utils/classSection.js";
+import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { teacherDisplayName } from "../../src/utils/personDisplay.js";
 import { requirePrefect } from "./prefectDashboard.js";
 import { teacherSections } from "./studySectionScope.js";
@@ -17,7 +17,7 @@ const serialize = (snapshot) => snapshot.docs.map((item) => ({ id: item.id, ...i
 const textField = (value) => typeof value === "string" ? value.trim() : "";
 const teacherLabel = (teacher, teacherUser) => teacherDisplayName(teacher, teacherUser);
 // 11/12/2026 : section CERTAINE d'une classe (champ, parente, nom sans ambiguïté) ; inconnue = jamais dans des sections limitées.
-const sectionOfClassIn = (classes) => { const byId = new Map(classes.map((item) => [item.id, item])); return (item) => classSectionOf(item, item?.parentClassId ? byId.get(item.parentClassId) : undefined); };
+const sectionOfClassIn = (classes) => createClassSectionResolver({ classes });
 
 
 /**
