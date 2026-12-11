@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
-import { carryArrearsPhrase, feeCarriesArrears } from "../../utils/feeArrearsCarry.js";
+import { carryArrearsPhrase, describeArrearsHistory, feeCarriesArrears } from "../../utils/feeArrearsCarry.js";
 import { loadFeeArrearsHistory, setFeeArrearsCarryOnServer, type FeeArrearsHistoryEntry } from "../../services/feeTypeMutations";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -9,13 +9,7 @@ import type { FeeType } from "../../types";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
 
-/** Étiquette de la liste des types de frais. Jamais de montant : seulement oui / non. */
-export function FeeArrearsTag({ fee }: { fee: Pick<FeeType, "carryArrears"> }) {
-  const carry = feeCarriesArrears(fee);
-  return <span data-testid="fee-arrears-tag" className={`whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${carry ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-300 bg-slate-100 text-slate-600"}`}>Arriéré : {carry ? "oui" : "non"}</span>;
-}
 
-const dateFr = (iso: string) => { const date = new Date(iso); return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("fr-FR"); };
 const yesNo = (value: boolean) => (value ? "Oui" : "Non");
 
 type Props = { fee?: FeeType; feeLabel: string; schoolYearId: string; canEdit: boolean; onChanged: (feeTypeId: string, carryArrears: boolean) => void };
@@ -98,8 +92,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
         <span className="font-semibold">Historique</span>
         {historyError && <span>{historyError}</span>}
         {!historyError && entries === null && <span>Chargement…</span>}
-        {entries?.length === 0 && <span>Aucun changement : {yesNo(carry)} depuis la création du frais.</span>}
-        {entries?.map((entry, index) => <span key={`${entry.createdAt}-${index}`}>{dateFr(entry.createdAt)} · {yesNo(entry.previous)} → {yesNo(entry.carryArrears)}{entry.actorName ? ` · ${entry.actorName}` : ""}</span>)}
+        {entries && describeArrearsHistory(entries).map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}
       </div>
       {dialogOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="fee-arrears-title">

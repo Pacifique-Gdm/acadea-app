@@ -9,7 +9,7 @@ export type FeeKindAddResult = { name: string; customFeeKindChoices: string[]; i
 export type FeeTypeDeleteRequest = { schoolYearId: string; requestId: string; feeTypeId: string };
 export type FeeTypeDeleteResult = { feeTypeId: string; audit: AuditLog; idempotent: boolean };
 export type FeeArrearsCarryRequest = { schoolYearId: string; requestId: string; feeTypeId: string; carryArrears: boolean; confirmation: string };
-export type FeeArrearsHistoryEntry = { previous: boolean; carryArrears: boolean; actorName: string; createdAt: string };
+export type FeeArrearsHistoryEntry = { kind?: "creation" | "change"; previous: boolean; carryArrears: boolean; actorName: string; createdAt: string };
 export type FeeArrearsCarryResult = { feeTypeId: string; carryArrears: boolean; entry: FeeArrearsHistoryEntry | null; idempotent: boolean };
 export type FeeArrearsHistoryResult = { feeTypeId: string; carryArrears: boolean; entries: FeeArrearsHistoryEntry[] };
 

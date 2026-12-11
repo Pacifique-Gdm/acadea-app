@@ -158,7 +158,12 @@ export async function saveFeeTypes({ db, caller, body }) {
     if (linked.some((item) => item.exists)) fail(409, "conflict", "Ce type de frais est déjà en cours d'enregistrement. Actualisez les données.");
     for (let index = 0; index < normalized.length; index += 1) {
       if (normalized[index].id === editingFeeId) transaction.update(feeRefs[index], normalized[index]);
-      else transaction.create(feeRefs[index], normalized[index]);
+      else {
+        transaction.create(feeRefs[index], normalized[index]);
+        // Historique de l'interrupteur (condition de Pacifique, 11/12/2026) : un frais créé part à « Oui ».
+        transaction.create(db.doc(`feeTypeArrearsHistory/fee-arrears-create-${normalized[index].id}`), { kind: "creation", feeTypeId: normalized[index].id, schoolId: caller.schoolId, schoolYearId,
+          previous: null, carryArrears: true, actorId: caller.uid, actorName: String(profile.data()?.name ?? caller.name ?? "").slice(0, 120), createdAt: new Date().toISOString() });
+      }
       if (!keys[index].exists) transaction.create(keyRefs[index], { feeId: normalized[index].id, schoolId: caller.schoolId, schoolYearId });
       else if (keys[index].data()?.feeId !== normalized[index].id) transaction.set(keyRefs[index], { feeId: normalized[index].id, schoolId: caller.schoolId, schoolYearId });
     }
@@ -246,7 +251,7 @@ export async function setFeeArrearsCarry({ db, caller, body }) {
     const previous = feeCarriesArrears(fee.data());
     if (previous === carryArrears) return { feeTypeId, carryArrears, entry: null, idempotent: true };
     const now = new Date();
-    const entry = { feeTypeId, schoolId: caller.schoolId, schoolYearId, previous, carryArrears, actorId: caller.uid,
+    const entry = { kind: "change", feeTypeId, schoolId: caller.schoolId, schoolYearId, previous, carryArrears, actorId: caller.uid,
       actorName: String(profile.data()?.name ?? profile.data()?.displayName ?? caller.name ?? "").slice(0, 120), createdAt: now.toISOString() };
     transaction.update(feeRef, { carryArrears });
     transaction.create(db.doc(`feeTypeArrearsHistory/fee-arrears-${requestKey.slice(0, 40)}`), entry);
@@ -269,7 +274,7 @@ export async function listFeeArrearsHistory({ db, caller, body }) {
   assertProfile(profile, caller);
   if (!fee.exists || fee.data()?.schoolId !== caller.schoolId) fail(404, "not-found", "Type de frais introuvable dans cet établissement.");
   const entries = history.docs.map((document) => document.data()).filter((entry) => entry.schoolId === caller.schoolId)
-    .map(({ previous, carryArrears, actorName, createdAt }) => ({ previous: previous !== false, carryArrears: carryArrears !== false, actorName: String(actorName ?? ""), createdAt: String(createdAt ?? "") }))
+    .map(({ kind, previous, carryArrears, actorName, createdAt }) => ({ kind: kind === "creation" ? "creation" : "change", previous: previous !== false, carryArrears: carryArrears !== false, actorName: String(actorName ?? ""), createdAt: String(createdAt ?? "") }))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return { feeTypeId: body.feeTypeId, carryArrears: feeCarriesArrears(fee.data()), entries };
 }

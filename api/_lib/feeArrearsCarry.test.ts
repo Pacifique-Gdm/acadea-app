@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { listScopedStudentArrears, listScopedStudentArrearsBatch } from "./financialTransactions.js";
 import { listFeeArrearsHistory, saveFeeTypes, setFeeArrearsCarry } from "./feeTypeMutations.js";
-import { feeCarriesArrears, carryArrearsPhrase } from "../../src/utils/feeArrearsCarry.js";
+import { feeCarriesArrears, carryArrearsPhrase, describeArrearsHistory } from "../../src/utils/feeArrearsCarry.js";
+import { calculateArrearsForecast } from "./feeAllocationArrearsForecast.js";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { FeeArrearsTag } from "../../src/modules/menu/FeeArrearsTag";
 
 // Lot « Arriérés par type de frais » (Pacifique, 10/12/2026) : exemples de Pacifique, au centime.
 type RecordData = Record<string, unknown>;
@@ -148,5 +152,44 @@ describe("changement de l'interrupteur par le serveur", () => {
       fees: [{ id: "fee-now-123456", name: "Fournitures", amount: 12000, className: "1ère Primaire" }] } });
     expect(saved.fees[0]).toMatchObject({ amount: 12000, carryArrears: false });
     expect(db.data.get("feeTypes/fee-now-123456")).toMatchObject({ amount: 12000, carryArrears: false });
+  });
+});
+
+// Conditions de Pacifique pour la règle (11/12/2026) : C1 frais anciens = Oui partout ; C2 historique visible.
+describe("C1 : un frais sans réglage (créé avant l'interrupteur) compte comme Oui partout", () => {
+  it("étiquette de la liste : « Arriéré : oui » sans champ, « non » seulement si Non est enregistré", () => {
+    expect(renderToStaticMarkup(createElement(FeeArrearsTag, { fee: {} }))).toContain("Arriéré : oui");
+    expect(renderToStaticMarkup(createElement(FeeArrearsTag, { fee: { carryArrears: true } }))).toContain("Arriéré : oui");
+    expect(renderToStaticMarkup(createElement(FeeArrearsTag, { fee: { carryArrears: false } }))).toContain("Arriéré : non");
+  });
+  it("prévision de la répartition : frais sans champ compté (70 000 au centime), frais Non sauté", () => {
+    const old = { id: "old", schoolId: "s", name: "2025-2026", status: "archived", currency: "CDF" };
+    const record = { id: "r1", schoolId: "s", schoolYearId: "old", className: "1ère Primaire", matricule: "M", nom: "NOM" };
+    const ancien = { id: "ancien", schoolId: "s", schoolYearId: "old", name: "Minerval", amount: 100000, className: "1ère Primaire" };
+    const non = { ...ancien, id: "non", name: "Fournitures", amount: 10000, carryArrears: false };
+    const rows = calculateArrearsForecast({ activeYearId: "year", linkedRecords: [record], years: [{ year: old, fees: [ancien, non], payments: [{ studentId: "r1", feeTypeId: "ancien", amount: 30000 }], configs: [], versions: [] }] });
+    expect(rows.map((row: { feeTypeId: string; amountMinor: number }) => [row.feeTypeId, row.amountMinor])).toEqual([["ancien", 7000000]]);
+  });
+});
+
+describe("C2 : historique visible par l'Administrateur dans le formulaire", () => {
+  it("ancien frais sans historique : « Oui (avant l'interrupteur) » ; frais créé : ligne de création puis changements", () => {
+    expect(describeArrearsHistory([])).toEqual(["Oui (avant l'interrupteur)"]);
+    expect(describeArrearsHistory([{ kind: "change", previous: true, carryArrears: false, actorName: "Admin Mbuyi", createdAt: "2026-12-11T10:00:00.000Z" }]))
+      .toEqual(["11/12/2026 · Oui → Non · Admin Mbuyi", "Oui (avant l'interrupteur)"]);
+    expect(describeArrearsHistory([
+      { kind: "change", previous: true, carryArrears: false, actorName: "Admin Mbuyi", createdAt: "2026-12-11T10:00:00.000Z" },
+      { kind: "creation", previous: true, carryArrears: true, actorName: "Admin Mbuyi", createdAt: "2026-09-05T08:00:00.000Z" },
+    ])).toEqual(["11/12/2026 · Oui → Non · Admin Mbuyi", "05/09/2026 · Oui (création du frais) · Admin Mbuyi"]);
+  });
+  it("le serveur écrit la ligne « création » d'un nouveau frais et la rend par la route d'historique", async () => {
+    const db = activeYearStore();
+    await saveFeeTypes({ db, caller, body: { schoolYearId: "now", requestId: "create-request-00001", fees: [{ id: "fee-created-1234", name: "Minerval", amount: 50000, className: "1ère Primaire" }] } });
+    expect(db.data.get("feeTypes/fee-created-1234")?.carryArrears).toBeUndefined();
+    const created = await listFeeArrearsHistory({ db, caller, body: { feeTypeId: "fee-created-1234" } });
+    expect(created.entries).toEqual([expect.objectContaining({ kind: "creation", carryArrears: true, actorName: "Admin Mbuyi" })]);
+    expect(JSON.stringify(created)).not.toMatch(/50000|amount/);
+    const legacy = await listFeeArrearsHistory({ db, caller, body: { feeTypeId: "fee-now-123456" } });
+    expect(legacy).toMatchObject({ carryArrears: true, entries: [] });
   });
 });

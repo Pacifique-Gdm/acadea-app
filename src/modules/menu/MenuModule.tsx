@@ -15,7 +15,8 @@ import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirector
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { canUseFirestoreData } from "../../services/firestoreData";
 import { deleteFeeType } from "../../services/feeTypesRepository";
-import { FeeArrearsCarrySwitch, FeeArrearsTag } from "./FeeArrearsCarry";
+import { FeeArrearsCarrySwitch } from "./FeeArrearsCarry";
+import { FeeArrearsTag } from "./FeeArrearsTag";
 import { addFeeKind as persistFeeKind, FeeTypeSaveError, saveFeeTypes, type FeeKindAddRequest, type FeeTypeSaveRequest } from "../../services/feeTypeMutations";
 import { deleteParentAccount, provisionSchoolUser } from "../../services/provisioning";
 import { STUDY_FUNCTION_LABELS, type StudyFunction } from "../../utils/studyFunction";
