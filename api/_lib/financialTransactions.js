@@ -9,6 +9,7 @@ import { prepareFeeAllocationExpense } from "./feeAllocationExpenses.js";
 import { normalizeStudentSearch, studentAlphabeticalKey, studentIdentityKey } from "../../src/utils/studentSearch.js";
 import { CLASS_CHANGE_CASHIER_ONLY_MESSAGE } from "../../src/utils/classChangeGuard.js";
 import { changeStudentClass } from "./studentClassChange.js";
+import { feeCarriesArrears } from "../../src/utils/feeArrearsCarry.js";
 
 export const DEBT_CURRENCY_MISMATCH_MESSAGE = "Cette dette est dans une autre monnaie que celle de l'école : encaissement impossible. Contactez l'équipe Acadéa.";
 const PAYMENT_CREATE_KEYS = ["action", "schoolYearId", "studentId", "formerStudentId", "feeTypeId", "debtSchoolYearId", "amount", "note", "clientRequestId", "expectedCurrency", "expectedFeeAmount", "supportDecisionId", "proposedAt"];
@@ -224,6 +225,8 @@ async function historicalDebts(transaction, db, caller, currentStudent, currentY
     for (const document of feeSnapshot.docs) {
       const fee = document.data();
       if (fee.schoolId !== caller.schoolId || !feeAppliesToHistoricalStudent(fee, student)) continue;
+      // Interrupteur « Arriéré : non » (Pacifique, 10/12/2026) : le reste de ce frais n'est pas reporté.
+      if (!feeCarriesArrears(fee)) continue;
       const expectedMinor = toMoneyMinor(supportBalance(student, { ...fee, id: document.id }).net);
       if (expectedMinor <= 0) continue;
       const paidMinor = payments.filter((payment) => payment.feeTypeId === document.id)

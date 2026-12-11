@@ -8,6 +8,7 @@ import { UNALLOCATED_RUBRIC_ID, arrearsRubricKey, socialCaseShares, validateFeeA
 import { readAllocationPages } from "./feeAllocationPagination.js";
 import { allocationHash } from "./feeAllocationRuntime.js";
 import { toMoneyMinor } from "./money.js";
+import { feeCarriesArrears } from "../../src/utils/feeArrearsCarry.js";
 
 export const ARREARS_FORECAST_SCHEMA = 1;
 const text = (value) => typeof value === "string" ? value.trim().toLocaleLowerCase("fr") : "";
@@ -49,6 +50,8 @@ export function calculateArrearsForecast({ activeYearId, linkedRecords, years })
     const records = linkedRecords.filter((s) => s.schoolYearId === year.id);
     if (!records.length) continue;
     for (const fee of fees) {
+      // Interrupteur « Arriéré : non » : ce frais ne laisse aucun arriéré à prévoir.
+      if (!feeCarriesArrears(fee)) continue;
       const tariff = toMoneyMinor(fee.amount);
       if (!(tariff > 0)) continue;
       const config = configs.find((c) => c.feeTypeId === fee.id);

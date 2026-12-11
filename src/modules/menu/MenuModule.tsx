@@ -15,6 +15,8 @@ import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirector
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { canUseFirestoreData } from "../../services/firestoreData";
 import { deleteFeeType } from "../../services/feeTypesRepository";
+import { FeeArrearsCarrySwitch } from "./FeeArrearsCarry";
+import { FeeArrearsTag } from "./FeeArrearsTag";
 import { addFeeKind as persistFeeKind, FeeTypeSaveError, saveFeeTypes, type FeeKindAddRequest, type FeeTypeSaveRequest } from "../../services/feeTypeMutations";
 import { deleteParentAccount, provisionSchoolUser } from "../../services/provisioning";
 import { STUDY_FUNCTION_LABELS, type StudyFunction } from "../../utils/studyFunction";
@@ -1207,10 +1209,11 @@ export function MenuModule({
       const feeRow = (fee: FeeType) => (
         <div key={fee.id} data-fee-id={fee.id} className="flex min-w-0 flex-col gap-3 rounded bg-slate-50 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <span className="min-w-0 break-words font-semibold text-ink">{fee.name} - {formatFeeTargetLabel(fee)}</span>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <strong>{formatCurrencyMoney(fee.amount, feeCurrency)}</strong>
-            <button onClick={() => editFee(fee)} disabled={newFeePending || newFeeSaving} type="button" className="rounded bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Modifier</button>
-            <button onClick={() => deleteFee(fee)} disabled={newFeePending || newFeeSaving} type="button" className="rounded bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Supprimer</button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+            <strong className="whitespace-nowrap">{formatCurrencyMoney(fee.amount, feeCurrency)}</strong>
+            <FeeArrearsTag fee={fee} />
+            <button onClick={() => editFee(fee)} disabled={newFeePending || newFeeSaving} type="button" className="whitespace-nowrap rounded bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Modifier</button>
+            <button onClick={() => deleteFee(fee)} disabled={newFeePending || newFeeSaving} type="button" className="whitespace-nowrap rounded bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Supprimer</button>
           </div>
         </div>
       );
@@ -1263,6 +1266,8 @@ export function MenuModule({
               </span>
               {editingFee && <span className="text-xs font-normal text-slate-500" data-testid="fee-current-amount">Montant actuel : {formatCurrencyMoney(editingFee.amount, feeCurrency)}{editingFeePaid ? " ; frais déjà payé : il peut seulement être augmenté." : " ; dès le premier paiement reçu, il pourra seulement être augmenté."}</span>}
             </label>
+            <FeeArrearsCarrySwitch fee={editingFee} feeLabel={editingFee ? `${editingFee.name} - ${formatFeeTargetLabel(editingFee)}` : ""} schoolYearId={selectedYear.id} canEdit={canAdmin && !feePendingConfirmation}
+              onChanged={(feeTypeId, carryArrears) => updateData({ feeTypes: data.feeTypes.map((item) => item.id === feeTypeId ? { ...item, carryArrears } : item) }, { persist: false })} />
             <div className={editingFeeId ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"} data-testid="fee-editor-actions">
               {editingFeeId && <button onClick={cancelFeeEdit} disabled={feeSubmitting || feePendingConfirmation} className="secondary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">Annuler</button>}
               <button onClick={() => void saveFee()} disabled={(feeClassNames.length === 0 && !feePendingConfirmation) || feeSubmitting} className="primary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">{feeSubmitting ? "Enregistrement…" : feePendingConfirmation ? "Vérifier l'enregistrement" : "Enregistrer"}</button>
