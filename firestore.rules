@@ -1347,9 +1347,13 @@ service cloud.firestore {
 
     match /feeTypes/{feeTypeId} {
       allow read: if coordinatorSchool(resource.data.schoolId) || sameTenantResource();
+      // Lot « Arriérés par type de frais » (Pacifique, 10/12/2026) : un nouveau frais reporte
+      // toujours ses arriérés (Oui) ; l'interrupteur ne change que par le serveur (phrase + historique).
       allow create: if schoolAdmin() && activeTenantYearCreate()
+        && request.resource.data.get("carryArrears", true) == true
         && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId));
       allow update: if schoolAdmin() && activeTenantYearUpdate()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["carryArrears"])
         && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId))
         && (!exists(/databases/$(database)/documents/socialSupportFeeLocks/$(feeTypeId))
           || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["amount", "className", "classOptionKey"]))
@@ -1364,6 +1368,9 @@ service cloud.firestore {
       // ne peuvent pas compter les paiements, et un frais payé ne se supprime jamais.
       allow delete: if false;
     }
+
+    // Historique de l'interrupteur des arriérés : écrit et lu par le serveur seul (sans montant).
+    match /feeTypeArrearsHistory/{id} { allow read, write: if false; }
 
     // Phase 1 is server-only. The Admin SDK checks stored profiles, scope and
     // active school year; clients cannot forge configurations or activation.

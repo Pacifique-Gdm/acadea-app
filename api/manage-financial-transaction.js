@@ -11,7 +11,7 @@ import { requireActiveCoordinationActor } from "./_lib/coordination.js";
 import { API_RATE_LIMITS, enforceApiRateLimit, sendRateLimitError } from "./_lib/rateLimit.js";
 import { CashBalanceError } from "./_lib/cashBalance.js";
 import { listResolvedExpenseCurrencies } from "./_lib/expenseCurrencyResolution.js";
-import { addFeeKind, deleteFeeType, FeeTypeError, saveFeeTypes } from "./_lib/feeTypeMutations.js";
+import { addFeeKind, deleteFeeType, FeeTypeError, listFeeArrearsHistory, saveFeeTypes, setFeeArrearsCarry } from "./_lib/feeTypeMutations.js";
 import { FeeAllocationError } from "./_lib/feeAllocationMath.js";
 import { manageFeeAllocationPhase1 } from "./_lib/feeAllocationPhase1.js";
 import { manageFeeAllocationPhase2 } from "./_lib/feeAllocationPhase2.js";
@@ -137,7 +137,7 @@ export default async function handler(req, res) {
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: requestedAction, ...API_RATE_LIMITS.FINANCE_MUTATE });
       return sendJson(res, 200, await manageSocialSupport({ db, caller, body }));
     }
-    if (["save-fee-types", "add-fee-kind", "delete-fee-type"].includes(requestedAction)) {
+    if (["save-fee-types", "add-fee-kind", "delete-fee-type", "set-fee-arrears", "list-fee-arrears-history"].includes(requestedAction)) {
       feeAction = requestedAction;
       feeStage = "authorization";
       if (!caller.schoolId || !["admin", "school_admin"].includes(caller.role)) throw new FeeTypeError(403, "permission-denied", "Gestion des frais non autorisée.");
@@ -147,7 +147,8 @@ export default async function handler(req, res) {
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.schoolId,
         action: `finance.${requestedAction}`, idempotencyKey: body.requestId, ...API_RATE_LIMITS.FINANCE_CREATE });
       feeStage = "transaction";
-      const result = await (requestedAction === "add-fee-kind" ? addFeeKind : requestedAction === "delete-fee-type" ? deleteFeeType : saveFeeTypes)({ db, caller, body });
+      const result = await (requestedAction === "add-fee-kind" ? addFeeKind : requestedAction === "delete-fee-type" ? deleteFeeType
+        : requestedAction === "set-fee-arrears" ? setFeeArrearsCarry : requestedAction === "list-fee-arrears-history" ? listFeeArrearsHistory : saveFeeTypes)({ db, caller, body });
       console.info("[Acadéa fee-types] Confirmation serveur.", { action: feeAction, status: 200, idempotent: result.idempotent });
       return sendJson(res, 200, result);
     }

@@ -3,6 +3,8 @@ import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { toMoneyMinor } from "./money.js";
 import { CLASSES } from "../../src/utils/studentYearTransition.js";
 import { FEE_ONLY_INCREASE_MESSAGE, FEE_PAID_CLASS_MESSAGE, FEE_PAID_DELETE_MESSAGE } from "../../src/utils/feeIncreaseOnly.js";
+import { carryArrearsPhrase, feeCarriesArrears } from "../../src/utils/feeArrearsCarry.js";
+import { confirmationMatches } from "./confirmationPhrase.js";
 
 export { FEE_ONLY_INCREASE_MESSAGE, FEE_PAID_CLASS_MESSAGE, FEE_PAID_DELETE_MESSAGE };
 
@@ -165,8 +167,10 @@ export async function saveFeeTypes({ db, caller, body }) {
     const audit = buildServerAudit({ id: auditId, eventType: AUDIT_EVENT_TYPES.FINANCE_FEE_TYPE_SAVED, actor: caller, schoolId: caller.schoolId, schoolYearId, resourceType: "feeType", resourceId: normalized[0].id, metadata: { count: normalized.length, editing: Boolean(editingFeeId) } });
     transaction.create(db.doc(`auditLogs/${auditId}`), audit);
     const responseAudit = { ...audit, createdAt: new Date().toISOString() };
-    transaction.create(receiptRef, { schoolId: caller.schoolId, schoolYearId, userId: caller.uid, fingerprint, fees: normalized, audit: responseAudit, createdAt: new Date() });
-    return { fees: normalized, audit: responseAudit, idempotent: false };
+    // L'interrupteur des arriérés n'est jamais touché ici (action set-fee-arrears) ; la réponse le garde pour l'écran.
+    const responseFees = normalized.map((fee) => fee.id === editingFeeId && !feeCarriesArrears(current[0].data()) ? { ...fee, carryArrears: false } : fee);
+    transaction.create(receiptRef, { schoolId: caller.schoolId, schoolYearId, userId: caller.uid, fingerprint, fees: responseFees, audit: responseAudit, createdAt: new Date() });
+    return { fees: responseFees, audit: responseAudit, idempotent: false };
   });
 }
 
@@ -211,4 +215,61 @@ export async function deleteFeeType({ db, caller, body }) {
     transaction.create(receiptRef, { schoolId: caller.schoolId, schoolYearId, userId: caller.uid, fingerprint, deletedFeeTypeId: feeTypeId, audit: responseAudit, createdAt: new Date() });
     return { feeTypeId, audit: responseAudit, idempotent: false };
   });
+}
+
+// Lot « Arriérés par type de frais » (décision de Pacifique, 10/12/2026) : seul l'Administrateur de
+// l'école change l'interrupteur, par le serveur, après la phrase tapée. Le frais et une ligne
+// d'historique (sans montant) sont écrits ensemble. L'effet ne joue qu'au passage d'année :
+// une année archivée est refusée (année active seulement), les arriérés déjà créés ne bougent pas.
+export async function setFeeArrearsCarry({ db, caller, body }) {
+  if (!caller?.uid || !caller?.schoolId || !["admin", "school_admin"].includes(caller.role)) fail(403, "permission-denied", "Seul l'Administrateur de l'école change le report des arriérés.");
+  if (!body || Object.keys(body).some((key) => !["action", "schoolYearId", "requestId", "feeTypeId", "carryArrears", "confirmation"].includes(key)) || (body.action && body.action !== "set-fee-arrears")) fail(400, "invalid-argument", "Requête de report des arriérés invalide.");
+  const { schoolYearId, requestId, feeTypeId, carryArrears, confirmation } = body;
+  if (!validId(requestId) || requestId.length < 12 || !validId(schoolYearId) || !validId(feeTypeId) || typeof carryArrears !== "boolean") fail(400, "invalid-argument", "Identifiants ou choix de report invalides.");
+  if (!confirmationMatches(confirmation, carryArrearsPhrase(carryArrears))) fail(400, "invalid-argument", `Phrase incorrecte. Tapez exactement : ${carryArrearsPhrase(carryArrears)}`);
+  const fingerprint = hash(JSON.stringify({ action: "set-fee-arrears", schoolYearId, feeTypeId, carryArrears }));
+  const requestKey = hash(`${caller.uid}:${caller.schoolId}:${requestId}`);
+  const receiptRef = db.doc(`feeTypeRequests/${requestKey}`);
+  const feeRef = db.doc(`feeTypes/${feeTypeId}`);
+  return db.runTransaction(async (transaction) => {
+    const [receipt, school, year, profile, fee] = await Promise.all([
+      transaction.get(receiptRef), transaction.get(db.doc(`schools/${caller.schoolId}`)), transaction.get(db.doc(`schoolYears/${schoolYearId}`)),
+      transaction.get(db.doc(`users/${caller.uid}`)), transaction.get(feeRef),
+    ]);
+    assertProfile(profile, caller);
+    if (receipt.exists) {
+      if (receipt.data()?.fingerprint !== fingerprint) fail(409, "conflict", "Cette demande a déjà servi pour une autre opération sur les frais.");
+      return { feeTypeId, carryArrears, entry: receipt.data().entry ?? null, idempotent: true };
+    }
+    assertActiveYear(school, year, caller, schoolYearId);
+    if (!fee.exists || fee.data()?.schoolId !== caller.schoolId || fee.data()?.schoolYearId !== schoolYearId) fail(409, "conflict", "Le type de frais a changé ou n'existe plus. Rechargez avec la flèche de l'en-tête.");
+    const previous = feeCarriesArrears(fee.data());
+    if (previous === carryArrears) return { feeTypeId, carryArrears, entry: null, idempotent: true };
+    const now = new Date();
+    const entry = { feeTypeId, schoolId: caller.schoolId, schoolYearId, previous, carryArrears, actorId: caller.uid,
+      actorName: String(profile.data()?.name ?? profile.data()?.displayName ?? caller.name ?? "").slice(0, 120), createdAt: now.toISOString() };
+    transaction.update(feeRef, { carryArrears });
+    transaction.create(db.doc(`feeTypeArrearsHistory/fee-arrears-${requestKey.slice(0, 40)}`), entry);
+    const auditId = `fee-arrears-${requestKey.slice(0, 32)}`;
+    transaction.create(db.doc(`auditLogs/${auditId}`), buildServerAudit({ id: auditId, eventType: AUDIT_EVENT_TYPES.FINANCE_FEE_TYPE_SAVED, actor: caller, schoolId: caller.schoolId, schoolYearId,
+      resourceType: "feeType", resourceId: feeTypeId, metadata: { carryArrears, previousCarryArrears: previous } }));
+    transaction.create(receiptRef, { schoolId: caller.schoolId, schoolYearId, userId: caller.uid, fingerprint, entry, createdAt: now });
+    return { feeTypeId, carryArrears, entry, idempotent: false };
+  });
+}
+
+/** Historique de l'interrupteur d'un frais : lu par le serveur seul, pour l'Administrateur de l'école. Sans montant. */
+export async function listFeeArrearsHistory({ db, caller, body }) {
+  if (!caller?.uid || !caller?.schoolId || !["admin", "school_admin"].includes(caller.role)) fail(403, "permission-denied", "Historique réservé à l'Administrateur de l'école.");
+  if (!body || Object.keys(body).some((key) => !["action", "feeTypeId"].includes(key)) || (body.action && body.action !== "list-fee-arrears-history") || !validId(body.feeTypeId)) fail(400, "invalid-argument", "Requête d'historique invalide.");
+  const [profile, fee, history] = await Promise.all([
+    db.doc(`users/${caller.uid}`).get(), db.doc(`feeTypes/${body.feeTypeId}`).get(),
+    db.collection("feeTypeArrearsHistory").where("feeTypeId", "==", body.feeTypeId).limit(200).get(),
+  ]);
+  assertProfile(profile, caller);
+  if (!fee.exists || fee.data()?.schoolId !== caller.schoolId) fail(404, "not-found", "Type de frais introuvable dans cet établissement.");
+  const entries = history.docs.map((document) => document.data()).filter((entry) => entry.schoolId === caller.schoolId)
+    .map(({ previous, carryArrears, actorName, createdAt }) => ({ previous: previous !== false, carryArrears: carryArrears !== false, actorName: String(actorName ?? ""), createdAt: String(createdAt ?? "") }))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { feeTypeId: body.feeTypeId, carryArrears: feeCarriesArrears(fee.data()), entries };
 }

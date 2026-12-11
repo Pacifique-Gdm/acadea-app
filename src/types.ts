@@ -215,6 +215,8 @@ export interface FeeType {
   amount: number;
   className?: SchoolClass;
   classOptionKey?: string;
+  /** Absent = Oui : le reste non payé devient un arriéré au passage d'année. Changé par le serveur seul. */
+  carryArrears?: boolean;
 }
 
 export interface Payment {
