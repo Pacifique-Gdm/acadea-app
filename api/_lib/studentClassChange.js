@@ -16,6 +16,7 @@ import { fromMoneyMinor, toMoneyMinor } from "./money.js";
 import { feeAllocationPaymentRequestId, feeAllocationStateId, prepareFeeAllocationReceipt } from "./feeAllocationReceipts.js";
 import { pendingAllocationId } from "./feeAllocationPending.js";
 import { validClassReferences } from "./manualStudentSave.js";
+import { assertStudentPlacement } from "./studentPlacement.js";
 import { requiredStudentSection } from "./studentSection.js";
 import { buildStudentChangeLog, summarizeStudentChanges } from "./studentChangeLog.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
@@ -71,6 +72,9 @@ export async function changeStudentClass(transaction, db, caller, body, hash, no
   try { next.section = requiredStudentSection(next); }
   catch (error) { refuse(error.statusCode ?? 400, error.code ?? "invalid-argument", error.message); }
   try { await validClassReferences(transaction, db, { ...next, id: studentId }); }
+  catch (error) { refuse(error.statusCode ?? 400, error.code ?? "invalid-argument", error.message); }
+  // Option (Humanités) et sous-classe obligatoires dans la nouvelle classe.
+  try { await assertStudentPlacement(transaction, db, next); }
   catch (error) { refuse(error.statusCode ?? 400, error.code ?? "invalid-argument", error.message); }
 
   // Réduction ou prise en charge liée aux frais de l'année : à revoir d'abord par l'administrateur.

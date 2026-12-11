@@ -299,6 +299,18 @@ export async function createSchoolSubclasses(input: { schoolId: string; schoolYe
   return payload;
 }
 
+/** Liste « Élèves à placer » : place des élèves de la classe parent dans une sous-classe (aucun montant ne change). */
+export async function placeStudentsInSubclass(input: { schoolId: string; schoolYearId: string; subclassId: string; studentIds: string[] }) {
+  const payload = await provisionSchoolAccount<{ subclassId?: string; placedCount?: number; studentIds?: string[] }>({
+    action: "place-students-in-subclass",
+    ...input,
+  }, { showEndpointOnNotFound: true });
+  if (payload.subclassId !== input.subclassId || payload.placedCount !== input.studentIds.length) {
+    throw new Error("Réponse de placement des élèves incomplète.");
+  }
+  return payload;
+}
+
 export type ArchivedStudentsImportStatus = {
   status: "empty" | "ready" | "partial" | "legacy-incomplete" | "complete";
   sourceCount: number; uniqueCount?: number; importedCount: number; existingCount: number;

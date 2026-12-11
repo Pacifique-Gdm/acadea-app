@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2, Users } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
+import { StudentsToPlaceDrawer } from "../../components/students/StudentsToPlaceDrawer";
 import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { requestTerminalStudentCompletion, requestTerminalStudentReenrollment } from "../../services/provisioning";
 import { createAuditLog } from "../../utils/audit";
@@ -87,6 +88,7 @@ export function StudentsModule({
   const [isExporting, setIsExporting] = useState(false);
   const [pdfError, setPdfError] = useState("");
   const pdfExportLock = useRef(false);
+  const [placementOpen, setPlacementOpen] = useState(false);
   const [terminalDecisions, setTerminalDecisions] = useState<Record<string, "completed" | "reenrolled">>({});
   const defaultCanManage = user.role === "school_admin" && year.status !== "archived";
   const studentCapabilities: StudentModuleCapabilities = {
@@ -99,6 +101,8 @@ export function StudentsModule({
   };
   const activeTargetYear = data.schoolYears.find((item) => item.id === school.activeSchoolYearId && item.schoolId === school.id && item.status === "active");
   const canDecideTerminal = ["school_admin", "secretary"].includes(user.role) && user.status === "active" && user.active !== false && !user.archivedAt && user.schoolId === school.id && isImmediatelyPreviousArchivedYear(year, activeTargetYear);
+  // Liste « Élèves à placer » : Administrateur et Secrétaire de l'école, année active.
+  const canPlaceStudents = ["school_admin", "secretary"].includes(user.role) && user.schoolId === school.id && year.status === "active";
   const showActionsColumn = studentCapabilities.canEdit || studentCapabilities.canArchive || studentCapabilities.canReactivate || canDecideTerminal;
   const studentSectionChoices = getSchoolSections(school).filter((section) => !allowedSections?.length || allowedSections.includes(section));
   const studentClassChoices = getSchoolClassChoices(school).filter((className) => studentSectionChoices.includes(getClassSection(className)));
@@ -320,6 +324,11 @@ export function StudentsModule({
               <Plus className="h-4 w-4" /> Ajouter un élève
             </button>
           )}
+          {canPlaceStudents && (
+            <button onClick={() => setPlacementOpen(true)} type="button" className="secondary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
+              <Users className="h-4 w-4" /> Élèves à placer
+            </button>
+          )}
           <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
             <Search className="h-4 w-4 text-slate-400" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="min-w-0 flex-1 outline-none" />
@@ -452,6 +461,18 @@ export function StudentsModule({
           </nav>
         )}
       </div>
+      {canPlaceStudents && placementOpen && (
+        <StudentsToPlaceDrawer
+          schoolId={school.id}
+          schoolYearId={year.id}
+          classes={structuredClasses}
+          classesLoaded={structuredClassesLoaded}
+          allowedSections={allowedSections}
+          fallbackStudents={yearData.students}
+          onClose={() => setPlacementOpen(false)}
+          onPlaced={(text) => setSaveMessage(text)}
+        />
+      )}
       {(studentCapabilities.canCreate || studentCapabilities.canEdit) && recordTarget && (
         <StudentRecordDrawer
           data={data}
