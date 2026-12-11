@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.71.1] — 2026-12-11 — Correction
+- Sections des classes : une classe sans section enregistrée et au nom ambigu n'est plus rangée en Primaire ; Directeurs et Conseillers ne voient que leurs sections (classes, périodes, horaires, enseignants, publication des cotes) ; Conseillers : noms des enseignants et des élèves, cours comptés, horaire publié ouvert au Conseiller pédagogique
+
 ## [1.71.0] — 2026-12-11 — Fonctionnalité
 - Arriérés par type de frais : interrupteur Oui/Non sous le Montant (phrase tapée, historique), étiquette « Arriéré : oui / non » dans la liste ; un frais « Non » ne laisse plus d'arriéré au passage d'année
 - Conditions de Pacifique : un frais créé avant l'interrupteur compte « Oui » partout (aucune écriture sur les données) ; historique visible dans le formulaire (création du frais, changements, ou « Oui (avant l'interrupteur) »)

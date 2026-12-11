@@ -50,7 +50,7 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
   const [createTeacherOpen, setCreateTeacherOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StudyDirectorTab>("dashboard"), [drawer, setDrawer] = useState<MenuDrawer>(null), [selectedStudentId, setSelectedStudentId] = useState<string>();
   const [focusedRequestId, setFocusedRequestId] = useState<string>();
-  const data = useStudyData(user, school.id, year.id, refreshToken, activeTab !== "students" || Boolean(selectedStudentId));
+  const data = useStudyData(user, school.id, year.id, refreshToken, activeTab !== "students" || Boolean(selectedStudentId), school);
   const metrics = studyDashboardMetrics(data.teachers, data.assignments), scheduleMetrics = phase3DashboardMetrics(data.availabilities, data.periods);
   const dashboardCards = [
     ["Enseignants", metrics.teachers, "indigo"],

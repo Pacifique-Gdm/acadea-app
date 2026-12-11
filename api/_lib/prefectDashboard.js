@@ -1,4 +1,5 @@
 import { GradingApiError, studentMatchesAssignment } from "./teacherGrading.js";
+import { classSectionOf } from "../../src/utils/classSection.js";
 import { calculateConsolidatedReport, GRADE_SLOTS } from "./consolidatedGrading.js";
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
 import { teacherSections } from "./studySectionScope.js";
@@ -40,6 +41,9 @@ export async function requirePrefect(db, caller, schoolId, schoolYearId) {
   return { profile, sections: prefectSections(profile) };
 }
 
+// 11/12/2026 : section CERTAINE d'une classe (champ, parente, nom sans ambiguïté) ; inconnue = jamais dans des sections limitées.
+const sectionOfClassIn = (classes) => { const byId = new Map(classes.map((item) => [item.id, item])); return (item) => classSectionOf(item, item?.parentClassId ? byId.get(item.parentClassId) : undefined); };
+
 /** Calcul pur (testable) : effectifs, présence du jour, élèves en difficulté, absences approuvées. */
 export function computePrefectDashboard({ sections, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers = [] }) {
   const allowed = new Set(sections);
@@ -53,7 +57,8 @@ export function computePrefectDashboard({ sections, today, students, attendance,
   const present = [...todayRecords.values()].filter((status) => status === "present" || status === "late").length;
   const presence = { recorded, present, absent: recorded - present, rate: recorded ? Math.round(present / recorded * 100) : null };
 
-  const scopedClasses = classes.filter((item) => allowed.has(item.section));
+  const sectionOfClass = sectionOfClassIn(classes);
+  const scopedClasses = classes.filter((item) => allowed.has(sectionOfClass(item)));
   const reports = [];
   for (const schoolClass of scopedClasses) {
     if (!students.some((student) => studentIds.has(student.id) && studentMatchesAssignment(student, { classId: schoolClass.id, schoolId: schoolClass.schoolId, schoolYearId: schoolClass.schoolYearId }, schoolClass, classes.find((item) => item.id === operationalBaseClassId(schoolClass))))) continue;
@@ -113,8 +118,9 @@ export async function loadPrefectDashboard({ db, caller, body }) {
     scoped("teacherAvailabilityRequests").where("requestedDate", "==", today).get().then(serialize),
     db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get().then(serialize),
   ]);
-  const classIds = [...new Set(classes.filter((item) => sections.includes(item.section)).map((item) => item.id)
-    .concat(assignments.filter((item) => classes.some((schoolClass) => schoolClass.id === item.classId && sections.includes(schoolClass.section))).map((item) => item.classId)))];
+  const sectionOfClass = sectionOfClassIn(classes);
+  const classIds = [...new Set(classes.filter((item) => sections.includes(sectionOfClass(item))).map((item) => item.id)
+    .concat(assignments.filter((item) => classes.some((schoolClass) => schoolClass.id === item.classId && sections.includes(sectionOfClass(schoolClass)))).map((item) => item.classId)))];
   const byClass = async (name) => (await Promise.all(chunks(classIds).map((part) => scoped(name).where("classId", "in", part).get()))).flatMap(serialize);
   const [configs, entries] = classIds.length ? await Promise.all([byClass("courseGradingConfigs"), byClass("gradeEntries")]) : [[], []];
   return computePrefectDashboard({ sections, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers });

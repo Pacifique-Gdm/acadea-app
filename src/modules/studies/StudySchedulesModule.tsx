@@ -65,6 +65,8 @@ export function StudySchedulesModule({ user, school, year, data }: { user: AppUs
   const entries = useMemo(() => current ? data.timetableEntries.filter((item) => item.scheduleId === current.id) : [], [current, data.timetableEntries]);
   const personnel = getActiveSchedulePersonnel(data.teachers, data.assignments);
   const logicalClasses = logicalStudyClasses(data.classes, data.sourceClasses);
+  // 11/12/2026 : compte limité à ses sections : l'affichage et le PDF ne montrent que les créneaux de ses classes.
+  const visibleScheduleClassIds = new Set([...data.classes, ...logicalClasses].map((item) => item.id));
   const scheduleClasses = [...new Map([...data.sourceClasses, ...data.classes, ...logicalClasses].map((item) => [item.id, item])).values()];
   const problem = { schoolId: school.id, schoolYearId: year.id, teachers: personnel.teachers, subjects: data.subjects, classes: classesWithSectionSchoolDays(scheduleClasses, data.attendanceSettings), assignments: personnel.assignments, availabilities: data.availabilities, periods: data.periods, rooms: data.rooms, days: resolveAllAttendanceSchoolDays(data.attendanceSettings), maxSameAssignmentPeriodsPerDay: 2 };
   const sectionContext = activeSection ? sectionTimetableProblem({ problem, section: activeSection, timetables: data.timetables, entries: data.timetableEntries, classes: problem.classes ?? [] }) : undefined;
@@ -76,7 +78,7 @@ export function StudySchedulesModule({ user, school, year, data }: { user: AppUs
   const reportFresh = Boolean(report && reportStamp === currentStamp && ready);
   const statuses = { DRAFT: "Brouillon", VALID: "Validé", PUBLISHED: "Publié" };
   const scheduleIsFresh = Boolean(current && (!scheduleIsStale(current, scheduleProblem) || lastGeneratedFingerprint === sourceFingerprint));
-  const filtered = sortTimetableEntriesForDisplay(entries.filter((item) => view === "day" ? (!selected || item.dayOfWeek === selected) : view === "class" ? (!selected || (() => { const assignment = personnel.assignments.find((candidate) => candidate.id === item.assignmentId); const schoolClass = data.classes.find((candidate) => candidate.id === selected); const source = item.courseScope ? item : assignment; return Boolean(source && schoolClass && assignmentAppliesToClass(source, schoolClass, scheduleClasses)); })()) : (!selected || item.teacherId === selected)), data.periods);
+  const filtered = sortTimetableEntriesForDisplay(entries.filter((item) => !data.sectionScope.length || visibleScheduleClassIds.has(item.classId)).filter((item) => view === "day" ? (!selected || item.dayOfWeek === selected) : view === "class" ? (!selected || (() => { const assignment = personnel.assignments.find((candidate) => candidate.id === item.assignmentId); const schoolClass = data.classes.find((candidate) => candidate.id === selected); const source = item.courseScope ? item : assignment; return Boolean(source && schoolClass && assignmentAppliesToClass(source, schoolClass, scheduleClasses)); })()) : (!selected || item.teacherId === selected)), data.periods);
   const choices = view === "class" ? data.classes : data.teachers;
   const selectedLabel = view === "day" ? (selected ? studyDayLabel(selected) : undefined) : selected ? choices.find((item) => item.id === selected) : undefined;
   const selectedLabelText = typeof selectedLabel === "string" ? selectedLabel : selectedLabel ? ("fullName" in selectedLabel ? selectedLabel.fullName : selectedLabel.name) : "Tous";

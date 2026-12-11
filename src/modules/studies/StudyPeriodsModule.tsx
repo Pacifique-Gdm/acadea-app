@@ -46,7 +46,12 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   const establishedEntries = data.timetableEntries.filter((item) => establishedScheduleIds.has(item.scheduleId));
   const classHasEstablishedEntries = (id: string) => establishedEntries.some((item) => item.classId === id);
   const periodHasEstablishedEntries = (id: string) => establishedEntries.some((item) => item.periodId === id);
-  const sorted = [...data.periods].sort((a, b) => (a.vacation ?? "morning").localeCompare(b.vacation ?? "morning") || (a.dayScope ?? "weekdays").localeCompare(b.dayScope ?? "weekdays") || a.order - b.order || a.startTime.localeCompare(b.startTime));
+  // 11/12/2026 : un compte limité à ses sections ne voit que les périodes de ses classes (ou les anciennes périodes
+  // communes sans classes ciblées) et, dans une période, seulement ses classes. Toute l'école : rien ne change.
+  const limitedScope = data.sectionScope.length > 0;
+  const visibleClassIds = new Set(periodClasses.map((item) => item.id));
+  const visiblePairs = (pairs: string[]) => limitedScope ? pairs.filter((pair) => visibleClassIds.has(pair.split("|")[0])) : pairs;
+  const sorted = data.periods.filter((item) => !limitedScope || !item.targetPairs?.length || visiblePairs(item.targetPairs).length > 0).sort((a, b) => (a.vacation ?? "morning").localeCompare(b.vacation ?? "morning") || (a.dayScope ?? "weekdays").localeCompare(b.dayScope ?? "weekdays") || a.order - b.order || a.startTime.localeCompare(b.startTime));
 
   function edit(item?: SchedulePeriod) {
     setEditing(item); setLabel(item?.label ?? ""); setStart(item?.startTime ?? ""); setEnd(item?.endTime ?? "");
@@ -132,7 +137,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     <div className="grid gap-3">{sorted.map((item) => <article className="grid min-w-0 gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm" key={item.id}>
       <p className="font-bold text-ink">{studyVacationLabels[item.vacation ?? "morning"]}</p>
       <p className="font-semibold">{item.label}</p>
-      <p className="text-sm text-slate-600">{item.targetPairs ? item.targetPairs.map((pair) => {
+      <p className="text-sm text-slate-600">{item.targetPairs ? visiblePairs(item.targetPairs).map((pair) => {
         const [classId, day] = pair.split("|");
         return `${operationalClassLabel(periodClasses.find((schoolClass) => schoolClass.id === classId) ?? { id: classId, schoolId: school.id, schoolYearId: year.id, name: classId })} · ${DAY_LABELS[day as StudyDay] ?? day}`;
       }).join(" ; ") : (item.dayScope ?? "weekdays") === "saturday" ? "Samedi" : "Lundi–vendredi"}</p>

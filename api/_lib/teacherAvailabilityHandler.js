@@ -22,7 +22,9 @@ async function publishedTimetable(req,res){
     if(!token)throw new PublishedTimetableReadError(401,"unauthenticated","Authentification requise.");
     const{auth,db}=initAdmin(),caller=await verifyActorIdToken(auth,token);
     await requireActiveApiUser(db,caller);
-    if(!["school_admin","secretary","discipline_director","study_director","teacher"].includes(caller.role)||!caller.schoolId)throw new PublishedTimetableReadError(403,"permission-denied","Consultation de l’horaire non autorisée.");
+    // 11/12/2026 : le Conseiller pédagogique lit l'horaire PUBLIÉ (onglet Horaires), filtré par ses sections ; pas la liste des classes.
+    const readers=query.view==="published-timetable"?["school_admin","secretary","discipline_director","study_director","teacher","pedagogical_advisor"]:["school_admin","secretary","discipline_director","study_director","teacher"];
+    if(!readers.includes(caller.role)||!caller.schoolId)throw new PublishedTimetableReadError(403,"permission-denied","Consultation de l’horaire non autorisée.");
     await enforceApiRateLimit({db,actorId:caller.uid,schoolId:caller.schoolId,action:"school.published-timetable.read",...API_RATE_LIMITS.PUBLISHED_TIMETABLE});
     if(query.view==="attendance-classes")return send(res,200,{classes:await readDisciplineClasses({db,caller,schoolYearId:query.schoolYearId})});
     const timetable=await readPublishedTimetable({db,caller,schoolYearId:query.schoolYearId});

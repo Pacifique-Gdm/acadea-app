@@ -1,4 +1,6 @@
 import { GradingApiError, loadConsolidatedSchoolClass } from "./teacherGrading.js";
+import { classSectionOf, sectionInScope } from "../../src/utils/classSection.js";
+import { authoritySections } from "./studySectionScope.js";
 import { calculateConsolidatedReport } from "./consolidatedGrading.js";
 import { PUBLICATION_SLOTS } from "./gradePublicationCriteria.js";
 import { PREFECT_FUNCTION } from "./prefectDashboard.js";
@@ -28,8 +30,9 @@ async function context(db, caller, schoolId, schoolYearId, classId, write) {
     || !yearSnap.exists || year?.schoolId !== schoolId) throw denied("Compte, école ou année scolaire invalide.");
   if (!classSnap.exists || schoolClass?.schoolId !== schoolId || schoolClass?.schoolYearId !== schoolYearId) throw denied("Classe hors établissement.");
   // Même contrôle de section que la publication des cotes.
-  const permittedSections = Array.isArray(user.sectionIds) ? user.sectionIds : user.section ? [user.section] : [];
-  if (schoolClass.section && permittedSections.length && !permittedSections.includes(schoolClass.section)) throw denied("Section hors du périmètre autorisé.");
+  // 11/12/2026 : règle unique des sections et section certaine de la classe (inconnue = compte de toute l'école seulement).
+  const permittedSections = authoritySections(user, school);
+  if (!sectionInScope(permittedSections, classSectionOf(schoolClass))) throw denied("Section hors du périmètre autorisé.");
   if (write && (year.status !== "active" || school.activeSchoolYearId !== schoolYearId)) throw denied("Une année archivée est en consultation uniquement.");
   return { user, school, schoolClass };
 }

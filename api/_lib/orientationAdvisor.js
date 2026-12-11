@@ -2,6 +2,8 @@ import { GradingApiError } from "./teacherGrading.js";
 import { GRADE_SLOTS } from "./consolidatedGrading.js";
 import { comparableSection } from "./studySectionScope.js";
 import { requireActiveSchoolYear } from "./schoolYear.js";
+import { classSectionOf } from "../../src/utils/classSection.js";
+import { studentDisplayName } from "../../src/utils/personDisplay.js";
 import { ORIENTATION_ADVISOR, SLOT_LABELS, advisorReports, loadGradingSources, requireSchoolActor } from "./advisors.js";
 
 // Lot 11 : Conseiller d'orientation.
@@ -20,7 +22,8 @@ const required = (value, label) => {
   return value.trim();
 };
 const inSections = (sections, section) => !sections.length || sections.includes(comparableSection(section));
-const studentName = (student) => textField(student?.fullName) || `${textField(student?.lastName)} ${textField(student?.firstName)}`.trim() || textField(student?.name) || "Élève";
+// 11/12/2026 : les élèves ont nom, postnom, prenom (même ordre que partout).
+const studentName = (student) => studentDisplayName(student);
 
 /** Calcul pur : résultat de chaque élève à la dernière période complète de sa classe (pourcentage, rang, effectif évalué). */
 export function computeAdvisorResults(input) {
@@ -31,7 +34,7 @@ export function computeAdvisorResults(input) {
       const evaluation = slot ? row.evaluations[slot] : undefined;
       rows.push({
         studentId: row.student.id, studentName: studentName(row.student), className: textField(schoolClass.name) || "Classe",
-        section: comparableSection(schoolClass.section) ?? "",
+        section: classSectionOf(schoolClass) ?? "",
         slot: slot ?? null, slotLabel: slot ? SLOT_LABELS[slot] : null,
         percentage: evaluation?.complete ? Math.round(evaluation.percentage * 10) / 10 : null,
         rank: evaluation?.complete ? evaluation.rank : null,
