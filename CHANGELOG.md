@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.69.1] — 2026-12-10 — Correction
+## [1.69.2] — 2026-12-11 — Correction
 - Règle de la base : personne ne change lui-même son Nom, Post-nom, Prénom ou Sexe (le serveur seulement)
+
+## [1.69.1] — 2026-12-11 — Correction
+- Accueil du Super admin : une icône par carte (bâtiment, toque, deux personnes, bouclier, organigramme, rond coché)
 
 ## [1.69.0] — 2026-12-10 — Fonctionnalité
 - Lot A : le tableau de bord de la Coordination lit les résumés calculés par le serveur (derrière l'interrupteur de bascule, sans changement tant qu'il est éteint)
