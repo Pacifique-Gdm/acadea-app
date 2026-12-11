@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.69.2] — 2026-12-11 — Correction
+- Petits défauts d'affichage : texte du Super admin en français (« tableau de bord de la plateforme, sans données des écoles »), dates des rapports du secrétariat en français (PDF, liste PDF, tableau), en-tête sur téléphone sans chevauchement pendant le fondu
+
 ## [1.69.1] — 2026-12-11 — Correction
 - Accueil du Super admin : une icône par carte (bâtiment, toque, deux personnes, bouclier, organigramme, rond coché)
 

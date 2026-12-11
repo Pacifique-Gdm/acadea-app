@@ -40,7 +40,7 @@ export async function exportSecretaryReportListPdf({ rows, school, year, filters
       pdfTable([
         { header: "ORDRE", render: (_item, index) => index + 1, align: "center" },
         { header: "RÉFÉRENCE", render: (item) => item.reportNumber },
-        { header: "DATE", render: (item) => item.documentDate },
+        { header: "DATE", render: (item) => frenchLongDate(item.documentDate) },
         { header: "TYPE", render: (item) => typeLabels[item.type] },
         { header: "OBJET", render: (item) => item.title },
         { header: "LIEU", render: (item) => item.structuredContent?.lieu ?? item.structuredContent?.location ?? "-" },
