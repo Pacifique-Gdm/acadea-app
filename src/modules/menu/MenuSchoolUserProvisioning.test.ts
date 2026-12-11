@@ -16,7 +16,7 @@ describe("formulaire de création des utilisateurs métier", () => {
     expect(source).toContain("temporaryPasswordAfterPhoneChange");
     expect(source).toContain("setSchoolUserPasswordManuallyEdited(true)");
     expect(source).toContain("setSchoolUserEmailManuallyEdited(false)");
-    expect(source).toContain("nextSchoolStaffEmail(school, schoolUserRole");
+    expect(source).toContain("autoLoginEmail(schoolUserNameDraft, schoolAccountEmailDomain(school)");
   });
 
   it("conserve la restriction school_admin existante", () => {
@@ -51,7 +51,7 @@ describe("formulaire de création des utilisateurs métier", () => {
     const start = source.indexOf('if (sectionId === "accounts" && canAdmin)');
     const end = source.indexOf('if (sectionId === "fees" && canReadAdmin)', start);
     const form = source.slice(start, end);
-    ["Type d'utilisateur", "Sections", "Nom complet", "Téléphone", "E-mail", "Mot de passe temporaire"].forEach((label) => expect(form).toContain(label));
-    ["Photo", "Matricule", "Postnom", "Prénom", "Date de naissance", "Observations", "Date d’établissement"].forEach((label) => expect(form).not.toContain(label));
+    ["Type d'utilisateur", "Sections", "<PersonNameFields", "Téléphone", "E-mail", "Mot de passe temporaire"].forEach((label) => expect(form).toContain(label));
+    ["Photo", "Matricule", "Date de naissance", "Observations", "Date d’établissement"].forEach((label) => expect(form).not.toContain(label));
   });
 });

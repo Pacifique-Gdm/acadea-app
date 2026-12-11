@@ -54,7 +54,7 @@ test("Super admin : nom, mot de passe donné ; la personne change ensuite le sie
     const drawer = page.getByRole("dialog", { name: "Modifier l'utilisateur" });
     await expect(drawer.getByLabel("Prénom", { exact: true })).toHaveValue("Kabongo");
     await expect(page.locator("body")).not.toContainText("987654");
-    await drawer.getByLabel("Postnom", { exact: true }).fill("Wa");
+    await drawer.getByLabel("Post-nom", { exact: true }).fill("Wa");
     await drawer.getByRole("button", { name: "Générer un mot de passe" }).click();
     const given = await drawer.getByLabel("Nouveau mot de passe", { exact: true }).inputValue();
     expect(given).toMatch(/^[A-Za-z0-9]{10}$/);

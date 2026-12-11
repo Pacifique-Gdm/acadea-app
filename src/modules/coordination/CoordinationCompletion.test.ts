@@ -110,7 +110,7 @@ describe("finalisation du module Coordination", () => {
   });
 
   it("réutilise les champs et helpers Acadéa pour créer une Sous-coordination", () => {
-    for (const label of ["Nom", "Postnom", "Prénom", "Téléphone", "E-mail", "Mot de passe temporaire", "Circonscription", "Écoles à superviser"]) expect(subManagement).toContain(label);
+    for (const label of ["<PersonNameFields", "Téléphone", "E-mail", "Mot de passe temporaire", "Circonscription", "Écoles à superviser"]) expect(subManagement).toContain(label);
     expect(subManagement).toContain("temporaryPasswordAfterPhoneChange");
     expect(subManagement).toContain("MultiSelectDropdown");
     expect(subManagement).toContain("schoolIds.length");

@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PersonNameFields } from "./PersonNameFields";
 import { describe, expect, it } from "vitest";
 import { autoLoginEmail, emptyPersonName, personNameDraftFrom, personNameDraftProblem, personNameOf, personNamePayload } from "./personNameDraft";
 
@@ -23,6 +26,14 @@ describe("Nom, Post-nom, Prénom et Sexe (10/12/2026)", () => {
     expect(personNameOf(draft)).toBe("Bembo Wa Lyly");
     expect(personNamePayload(draft)).toEqual({ nameParts: { lastName: "Bembo", middleName: "Wa", firstName: "Lyly" }, gender: "F" });
     expect(autoLoginEmail(draft, "cslg.com", ["lylybembo@cslg.com"])).toBe("lylybembo2@cslg.com");
+  });
+
+  it("affiche les 4 cases Nom, Post-nom, Prénom et Sexe ; Sexe ne propose que Masculin et Féminin", () => {
+    const html = renderToStaticMarkup(createElement(PersonNameFields, { value: { lastName: "", middleName: "", firstName: "", gender: "M" }, onChange: () => undefined }));
+    const labels = [...html.matchAll(/<label[^>]*>([^<]+)</g)].map((match) => match[1]);
+    expect(labels).toEqual(["Nom", "Post-nom", "Prénom", "Sexe"]);
+    const options = [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((match) => [match[1], match[2]]);
+    expect(options).toEqual([["M", "Masculin"], ["F", "Féminin"]]);
   });
 
   it("le composant n'offre que Masculin et Féminin et écrit « Post-nom » avec un trait d'union", () => {
