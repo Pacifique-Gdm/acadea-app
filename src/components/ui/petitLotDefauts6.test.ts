@@ -9,7 +9,7 @@ describe("petit lot du 11/12/2026", () => {
   it("1. Super admin : plus de « dashboard SaaS anonymisé », texte en français simple", () => {
     const platform = read("modules/platform/PlatformModule.tsx");
     expect(platform).not.toContain("SaaS anonymisé");
-    expect(platform).toContain('{ primary: "Plateforme Acadéa", secondary: "tableau de bord de la plateforme, sans données des écoles" }');
+    expect(platform).toContain('{ primary: "Plateforme Acadéa", secondary: "accueil de la plateforme, sans données des écoles" }');
   });
 
   it("3. rapports du secrétariat : date écrite en français dans le PDF, la liste PDF et le tableau", () => {

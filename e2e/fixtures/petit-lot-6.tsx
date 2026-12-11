@@ -23,7 +23,7 @@ function Fixture() {
     ]} address={school.address} />
     <Row items={[
       { primary: "Bonjour, Super ESSAI", secondary: "Super admin" },
-      { primary: "Plateforme Acadéa", secondary: "tableau de bord de la plateforme, sans données des écoles" },
+      { primary: "Plateforme Acadéa", secondary: "accueil de la plateforme, sans données des écoles" },
     ]} />
   </div>;
 }
