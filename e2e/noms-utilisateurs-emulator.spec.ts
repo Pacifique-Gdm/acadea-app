@@ -90,6 +90,7 @@ test("Secrétariat : parent en 4 cases, adresse automatique, modification du com
     expect((await parent.ref.get()).data()).toMatchObject({ fullName: "Bembo Wa Lyly", middleName: "Wa", email: "lyly.bembo@erl.com" });
   } finally {
     await context.close();
+    await f.cleanup();
   }
 });
 
@@ -111,5 +112,6 @@ test("Administrateur : Créer un personnel en 4 cases, adresse Prénom+Nom@sigle
     await shots(page, drawer, "personnel-creer");
   } finally {
     await context.close();
+    await f.cleanup();
   }
 });
