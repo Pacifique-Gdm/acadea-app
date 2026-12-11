@@ -25,7 +25,9 @@ export function PersonNameFields({ value, onChange, disabled = false, compactFor
       {input("Post-nom", "middleName")}
       {input("Prénom", "firstName")}
       {control("Sexe", "gender", (extra) => (
-        <select {...extra} value={value.gender} onChange={(event) => set("gender")(event.target.value)} disabled={disabled} className="input min-w-0 w-full disabled:bg-slate-100" data-person-name="gender">
+        // Nom propre « Sexe » : une liste placée dans son étiquette prend sinon aussi le texte du choix affiché
+        // (« Sexe Choisir »), et les lecteurs d'écran comme les essais ne la trouvent plus sous le nom « Sexe ».
+        <select aria-label="Sexe" {...extra} value={value.gender} onChange={(event) => set("gender")(event.target.value)} disabled={disabled} className="input min-w-0 w-full disabled:bg-slate-100" data-person-name="gender">
           {!value.gender && <option value="">{compactFor ? "Sexe" : "Choisir"}</option>}
           <option value="M">{PERSON_GENDER_LABELS.M}</option>
           <option value="F">{PERSON_GENDER_LABELS.F}</option>
