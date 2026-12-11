@@ -29,7 +29,9 @@ export function useServerSchoolSearch(filters: { query: string; status: string; 
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(error));
-  const fresh = useRef(false);
+  // Version 1.70.0 : à l'ouverture de l'onglet, première recherche relue directement (pas la mémoire de 20 s du serveur,
+  // qui pouvait encore montrer une école supprimée ou changée) ; les frappes suivantes gardent la mémoire.
+  const fresh = useRef(true);
   // Version 1.16.5 : dernière recherche terminée ; au retour sur l'onglet, la même recherche n'est pas refaite.
   const done = useRef("");
   const key = JSON.stringify(filters);
