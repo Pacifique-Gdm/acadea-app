@@ -21,7 +21,8 @@ const plural = (count: number, one: string, many: string) => (count >= 2 ? many 
 const fullName = (student: Pick<Student, "nom" | "postnom" | "prenom">) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ") || "Élève sans nom";
 
 type Group = StudentsToPlaceGroup<Student>;
-type Target = { kind: "subclass"; id: string; label: string } | { kind: "option"; option: string; label: string };
+// label : texte complet (confirmation, message) ; short : texte de la liste, jamais coupé (« - A » quand l'option est dans le titre).
+type Target = { kind: "subclass"; id: string; label: string; short: string } | { kind: "option"; option: string; label: string; short: string };
 type Pending = { group: Group; ids: string[]; target: Target; preview: StudentPlacementResult };
 
 function money(minor: number, currency: "CDF" | "USD") {
@@ -55,8 +56,13 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
   const total = groups.reduce((sum, group) => sum + group.students.length, 0);
 
   function targetsOf(group: Group): Target[] {
-    if (group.code === "missing-subclass") return group.subclasses.map((item) => ({ kind: "subclass", id: item.id, label: `${group.label} - ${item.label}` }));
-    return group.parentClassId ? options.map((option) => ({ kind: "option", option, label: schoolOptionDisplayName(school, option) })) : [];
+    if (group.code === "missing-subclass") {
+      // Option déjà dans le titre du bloc (Humanités) : seulement « - A », « - B »… pour ne jamais couper le texte.
+      const optionInTitle = placement.classes.some((item) => item.id === group.subclasses[0]?.id && Boolean(item.classOptionKey));
+      return group.subclasses.map((item) => ({ kind: "subclass", id: item.id, label: `${group.label} - ${item.label}`, short: optionInTitle ? `- ${item.label}` : `${group.label} - ${item.label}` }));
+    }
+    // Les vrais noms des options de l'école (liste de l'école), écrits pareil partout.
+    return group.parentClassId ? options.map((option) => { const name = schoolOptionDisplayName(school, option); return { kind: "option", option, label: name, short: name }; }) : [];
   }
   const targetValue = (target: Target) => target.kind === "subclass" ? `sous-classe:${target.id}` : `option:${target.option}`;
 
@@ -146,13 +152,13 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
                 onClick={() => setExpanded((current) => ({ ...current, [group.key]: true }))}>Voir les {hiddenCount} autres</button>}
               {open && group.students.length > FIRST_ROWS && <button type="button" className="w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 onClick={() => setExpanded((current) => ({ ...current, [group.key]: false }))}>Réduire la liste</button>}
-              <div className="grid min-w-0 gap-2 border-t border-slate-200 bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="grid min-w-0 gap-2 border-t border-slate-200 bg-slate-50 p-3">
                 <select className="input min-w-0" aria-label={`Placer les cochés de ${group.label} dans`} value={choice[group.key] ?? ""} disabled={busy || !targets.length}
                   onChange={(event) => setChoice((current) => ({ ...current, [group.key]: event.target.value }))}>
                   <option value="">{group.code === "missing-option" ? "Placer les cochés dans… (option)" : "Placer les cochés dans…"}</option>
-                  {targets.map((target) => <option key={targetValue(target)} value={targetValue(target)}>{target.label}</option>)}
+                  {targets.map((target) => <option key={targetValue(target)} value={targetValue(target)}>{target.short}</option>)}
                 </select>
-                <button type="button" className="primary-button justify-center whitespace-nowrap" disabled={busy || !checked.length || !choice[group.key]}
+                <button type="button" className="primary-button w-full justify-center" disabled={busy || !checked.length || !choice[group.key]}
                   onClick={() => void prepare(group)}>Placer ({checked.length})</button>
               </div>
             </section>
