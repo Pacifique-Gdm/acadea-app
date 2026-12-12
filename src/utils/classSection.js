@@ -19,7 +19,7 @@ const MAX_LEVELS = 6;
 const SECONDARY_WORDS = /(secondaire|humanite|litteraire|commercia|gestion|pedagogi|scientifique|\bsciences?\b|latin|technique|mecanique|electri|electroni|nutrition|agrono|veterinaire|bio-?chimie|\bchimie|mathemati|physique|coupe|couture|hotel|secretari|informatique|menuiserie|construction|agricole|sociale?s?\b|\bhp\b)/;
 
 function plain(value) {
-  return typeof value === "string" ? value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toLowerCase() : "";
+  return typeof value === "string" ? value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase() : "";
 }
 
 /** Section écrite (« Primaire », « primaire », « CETB »…) ; sinon undefined. */
