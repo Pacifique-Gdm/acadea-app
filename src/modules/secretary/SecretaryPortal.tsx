@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { FileText, GraduationCap, Mail, Menu as MenuIcon, MessageSquare } from "lucide-react";
 import type { SecretaryTab } from "../../components/layout/SecretaryBottomNavigation";
 import { SectionTitle } from "../../components/ui";
+import { MENU_OPEN_EVENT } from "../../utils/menuIntent";
 
 const tabContent: Record<Exclude<SecretaryTab, "students">, { title: string; description: string; icon: typeof Mail }> = {
   correspondence: { title: "Courriers", description: "Courriers administratifs entrants et sortants.", icon: Mail },
@@ -34,6 +35,12 @@ export function SecretaryPortal({
 }) {
   const [activeTab, setActiveTab] = useState<SecretaryTab>(initialTab);
   useEffect(() => onActiveTabChange?.(activeTab), [activeTab, onActiveTabChange]);
+  // Rappel « Élèves à placer » : toucher le rappel ouvre le Menu.
+  useEffect(() => {
+    const openMenu = () => setActiveTab("menu");
+    window.addEventListener(MENU_OPEN_EVENT, openMenu);
+    return () => window.removeEventListener(MENU_OPEN_EVENT, openMenu);
+  }, []);
   const section = activeTab === "students" ? undefined : tabContent[activeTab];
   const Icon = section?.icon ?? GraduationCap;
 
