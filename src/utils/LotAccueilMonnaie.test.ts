@@ -109,7 +109,6 @@ describe("drawer « Apparence » : interrupteurs, et ligne avant-dernière du Me
       ["../modules/coordination/CoordinationMenu.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4"><LogoutButton/],
       ["../modules/discipline/DisciplinePortal.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4">\s*<button onClick={onLogout}/],
       ["../modules/parent/ParentPortal.tsx", /<AppearanceSettings \/>\s*<button onClick={onLogout}/],
-      ["../modules/secretary/SecretaryMenuModule.tsx", /<AppearanceSettings \/>\s*<button onClick={onLogout}/],
       ["../modules/advisors/OrientationAdvisorPortal.tsx", /<AppearanceSettings \/>\s*<button type="button" onClick={onLogout}/],
       ["../modules/advisors/PedagogicalAdvisorPortal.tsx", /<AppearanceSettings \/>\s*<button type="button" onClick={onLogout}/],
       ["../modules/studies/StudyDirectorPortal.tsx", /<AppearanceSettings \/><button type="button" onClick={onLogout}/],
@@ -120,6 +119,11 @@ describe("drawer « Apparence » : interrupteurs, et ligne avant-dernière du Me
       expect(source, path).toMatch(pattern);
       expect(source.match(/<AppearanceSettings \/>/g), path).toHaveLength(1);
     }
+    // Secrétaire (Menu en familles, 12/12/2026) : « Apparence » est le dernier outil de la dernière famille, puis Déconnexion.
+    const secretary = read("../modules/secretary/SecretaryMenuModule.tsx");
+    expect(secretary).toMatch(/<AppearanceSettings trigger=\{trigger\} \/> \},\s*\] \},\s*\];/);
+    expect(secretary.match(/<AppearanceSettings /g)).toHaveLength(1);
+    expect(secretary.indexOf("<LogoutButton onClick={onLogout} />")).toBeGreaterThan(secretary.indexOf("<AppearanceSettings "));
     expect(read("../components/notifications/PushNotificationPrompt.tsx")).not.toContain("<AppearanceSettings");
   });
 });

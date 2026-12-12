@@ -8,10 +8,12 @@ describe("Changer mon mot de passe (Menu)", () => {
   it("est dans le Menu de chaque rôle, juste avant Apparence", () => {
     for (const file of [
       "../../modules/platform/PlatformModule.tsx", "../../modules/menu/MenuModule.tsx", "../../modules/coordination/CoordinationMenu.tsx",
-      "../../modules/parent/ParentPortal.tsx", "../../modules/secretary/SecretaryMenuModule.tsx", "../../modules/studies/StudyDirectorPortal.tsx",
+      "../../modules/parent/ParentPortal.tsx", "../../modules/studies/StudyDirectorPortal.tsx",
       "../../modules/discipline/DisciplinePortal.tsx", "../../modules/teacher/TeacherPortal.tsx",
       "../../modules/advisors/PedagogicalAdvisorPortal.tsx", "../../modules/advisors/OrientationAdvisorPortal.tsx",
     ]) expect(read(file)).toMatch(/<OwnPasswordEntry email=\{user\.email\} \/>\s*<AppearanceSettings \/>/);
+    // Secrétaire (Menu en familles, 12/12/2026) : dans « Mon espace », « Changer mon mot de passe » juste avant « Apparence ».
+    expect(read("../../modules/secretary/SecretaryMenuModule.tsx")).toMatch(/<OwnPasswordEntry email=\{user\.email\} trigger=\{trigger\} \/> \},\s*\{ key: "appearance"/);
   });
 
   it("demande l'actuel puis le nouveau deux fois, sans obligation ni faux message de réussite", () => {

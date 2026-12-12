@@ -293,15 +293,18 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
   for (const role of roles) test(`Archives authentifiées, lecture seule et isolation : ${role}`, async ({ browser }) => {
     const { context, page, state } = await browserFor(browser, role);
     try {
+      // 12/12/2026 : Menu du Secrétaire en familles ; « Année scolaire » est dans « École et organisation ».
+      if (role === "secretary") await page.getByRole("button", { name: /^École et organisation/ }).click();
       const yearButton = page.getByRole("button", { name: /^Année scolaire/i });
       const logoutButton = yearButton.locator("xpath=following::button[contains(normalize-space(.), 'Déconnexion')][1]");
       await expect(logoutButton).toBeVisible();
       await expect(yearButton).toBeVisible();
-      expect(await yearButton.evaluate((button) => {
+      if (role !== "secretary") expect(await yearButton.evaluate((button) => {
         const buttons = Array.from(document.querySelectorAll("button"));
         return buttons[buttons.indexOf(button as HTMLButtonElement) + 1]?.textContent?.trim();
       })).toBe("Déconnexion");
-      for (const width of [375, 768, 1440]) {
+      // Secrétaire : « Année scolaire » est dans sa famille, plus juste au-dessus de Déconnexion (Déconnexion reste après).
+      for (const width of role === "secretary" ? [] : [375, 768, 1440]) {
         await page.setViewportSize({ width, height: 1000 });
         await expect.poll(async () => {
           const yearBox = await yearButton.boundingBox();

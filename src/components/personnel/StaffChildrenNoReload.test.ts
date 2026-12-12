@@ -73,12 +73,12 @@ describe("Menu : « Enfants » est le 3e bouton de la liste", () => {
     expect(menu).toContain("      <OwnPayrollEntry user={user} school={school} />\n      {renderStaffChildren?.()}\n      <FeeAllocationEntry user={user} schools={[school]} />\n      {visibleMenuSections");
   });
 
-  it("secrétaire : Salaire / Prime, Emploi du temps, Enfants, puis Valves et les autres", () => {
+  it("secrétaire : dans « Mon espace », Salaire / Prime puis Enfants (Menu en familles, 12/12/2026)", () => {
     const menu = read("src/modules/secretary/SecretaryMenuModule.tsx");
-    expect(increasing(order(menu, ["<OwnPayrollEntry", "{renderPublishedTimetable?.()}", "{renderStaffChildren?.()}", ">Valves</span>"]))).toBe(true);
-    expect(menu).toContain("      {renderPublishedTimetable?.()}\n      {renderStaffChildren?.()}\n");
-    // Toujours 3e, même quand « Répartition » est partagée : elle vient après « Enfants ».
-    expect(increasing(order(menu, ["{renderStaffChildren?.()}", "<FeeAllocationEntry user={user} schools={[school]} />"]))).toBe(true);
+    const myspace = menu.slice(menu.indexOf('{ id: "moi"'));
+    expect(increasing(order(myspace, ["<OwnPayrollEntry", "renderStaffChildren()"]))).toBe(true);
+    // « Horaire publié » (famille École) et « Répartition » (famille Argent) restent présents, chacun à sa place.
+    expect(increasing(order(menu, ["renderPublishedTimetable()", "<FeeAllocationEntry user={user} schools={[school]} trigger={trigger} />", '{ id: "moi"']))).toBe(true);
     expect(read("src/App.tsx")).toContain('renderStaffChildren={() => <StaffChildrenEntry school={school} menu="secretary" />}');
   });
 
