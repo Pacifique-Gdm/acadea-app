@@ -46,12 +46,14 @@ type SecretaryMenuModuleProps = {
   renderPublishedTimetable?: () => ReactNode;
   /** Bouton « Enfants » du personnel, 3e de la liste (après Salaire/Prime et Emploi du temps). */
   renderStaffChildren?: () => ReactNode;
+  /** « Élèves à placer » en tête de liste (année active) : reçoit le style des boutons du Menu. */
+  renderStudentsToPlace?: (buttonClassName: string, iconClassName: string) => ReactNode;
 };
 
 const menuButtonClass = "flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left transition hover:border-blue-300 hover:bg-blue-50/40";
 const menuIconClass = "rounded bg-blue-50 p-2 text-blue-700";
 
-export function SecretaryMenuModule({ user, data, yearData, school, year, onYearChange, updateData, createId, onLogout, valvesUploadsEnabled, maxValveDocumentBytes, initialBiometricView, onBiometricViewChange, renderPublishedTimetable, renderStaffChildren }: SecretaryMenuModuleProps) {
+export function SecretaryMenuModule({ user, data, yearData, school, year, onYearChange, updateData, createId, onLogout, valvesUploadsEnabled, maxValveDocumentBytes, initialBiometricView, onBiometricViewChange, renderPublishedTimetable, renderStaffChildren, renderStudentsToPlace }: SecretaryMenuModuleProps) {
   const [importDrawerOpen, setImportDrawerOpen] = useState(false);
   const [ageDrawerOpen, setAgeDrawerOpen] = useState(false);
   const [statisticsDrawerOpen, setStatisticsDrawerOpen] = useState(false);
@@ -114,6 +116,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
     </label>
     {year.status === "archived" && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Vous consultez une année scolaire archivée en lecture seule.</p>}
     <div className="grid gap-3">
+      {renderStudentsToPlace?.(menuButtonClass, menuIconClass)}
       <OwnPayrollEntry user={user} school={school} />
       {renderPublishedTimetable?.()}
       {renderStaffChildren?.()}

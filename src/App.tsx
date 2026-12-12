@@ -78,6 +78,10 @@ import { filterByAllowedSections } from "./utils/userSections";
 import { getStudentSection } from "./utils/studentClasses";
 import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
+import { useStudentsToPlace } from "./hooks/useStudentsToPlace";
+import { StudentsToPlaceReminder } from "./components/students/StudentsToPlaceReminder";
+import { StudentsToPlaceEntry } from "./components/students/StudentsToPlaceEntry";
+import { MENU_OPEN_EVENT, requestMenuFamily } from "./utils/menuIntent";
 import { publishStaffPaymentNotificationIds, publishStaffSchoolYears, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
 import { formatDateAtHour } from "./utils/roleLabels";
@@ -518,6 +522,18 @@ export default function App() {
     window.addEventListener("online", prepare);
     return () => window.removeEventListener("online", prepare);
   }, [user, school, selectedYear, dataLoading, offlineAccess]);
+  // « Élèves à placer » (12/12/2026) : Administrateur et Secrétaire de l'école, année active seulement.
+  const studentsToPlace = useStudentsToPlace({
+    enabled: Boolean(user && school && selectedYear?.status === "active" && (user.role === "school_admin" || user.role === "secretary") && user.schoolId === school.id && user.status !== "inactive" && user.active !== false),
+    schoolId: school?.id ?? "",
+    schoolYearId: selectedYear?.id ?? "",
+    students: data.students,
+  });
+  useEffect(() => {
+    const openMenu = () => setActiveTab("menu");
+    window.addEventListener(MENU_OPEN_EVENT, openMenu);
+    return () => window.removeEventListener(MENU_OPEN_EVENT, openMenu);
+  }, []);
   const realtimeDashboardSchoolId = user && (user.role === "school_admin" || user.role === "cashier") ? school?.id ?? "" : "";
   const [realtimeDashboardUsers, setRealtimeDashboardUsers] = useState<AppUser[]>([]);
   useRealtimeSchoolUsers({ user, schoolId: realtimeDashboardSchoolId, onUsers: setRealtimeDashboardUsers });
@@ -1450,7 +1466,7 @@ export default function App() {
             canAttachFiles
           /></NestedScreen>
         )}
-        renderMenu={() => <div className="grid gap-6"><NestedScreen><SecretaryMenuModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} onYearChange={enterSchoolYear} updateData={updateData} createId={uid} onLogout={logout} valvesUploadsEnabled={billingControls.controls.valvesUploadsEnabled} maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES} initialBiometricView={secretaryBiometricView} onBiometricViewChange={(view) => navigate(view === "fingerprints" ? "/secretariat/empreintes" : view === "cards" ? "/secretariat/cartes" : view === "menu" ? "/secretariat/empreintes-cartes" : "/dashboard")} renderPublishedTimetable={() => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />} renderStaffChildren={() => <StaffChildrenEntry school={school} menu="secretary" />} /></NestedScreen><PushNotificationSettings user={user} /></div>}
+        renderMenu={() => <div className="grid gap-6"><NestedScreen><SecretaryMenuModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} onYearChange={enterSchoolYear} updateData={updateData} createId={uid} onLogout={logout} valvesUploadsEnabled={billingControls.controls.valvesUploadsEnabled} maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES} initialBiometricView={secretaryBiometricView} onBiometricViewChange={(view) => navigate(view === "fingerprints" ? "/secretariat/empreintes" : view === "cards" ? "/secretariat/cartes" : view === "menu" ? "/secretariat/empreintes-cartes" : "/dashboard")} renderPublishedTimetable={() => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />} renderStaffChildren={() => <StaffChildrenEntry school={school} menu="secretary" />} renderStudentsToPlace={(buttonClassName, iconClassName) => <StudentsToPlaceEntry school={currentSchool} schoolYearId={selectedYear.id} placement={studentsToPlace} buttonClassName={buttonClassName} iconClassName={iconClassName} />} /></NestedScreen><PushNotificationSettings user={user} /></div>}
         renderStudents={() => secretaryStudentDetailMatch ? (
           <StudentDetailPage
             studentId={secretaryStudentDetailMatch[1]}
@@ -1465,7 +1481,9 @@ export default function App() {
             formatArchiveDate={formatArchiveDate}
             canLinkParent
           />
-        ) : (
+        ) : (<>
+          {/* Le Secrétaire n'a pas d'Accueil : le rappel est en tête de son premier écran, « Élèves ». */}
+          {studentsToPlace.enabled && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}
           <StudentsModule
             user={user}
             data={data}
@@ -1485,7 +1503,7 @@ export default function App() {
               canManageOptions: true,
             }}
           />
-        )}
+        </>)}
       />
     );
   }
@@ -1551,7 +1569,7 @@ export default function App() {
               navigate("/dashboard");
             }}
           />
-        ) : activeTab === "dashboard" && <Dashboard data={{ ...yearData, users: realtimeDashboardUsers.length > 0 ? realtimeDashboardUsers : yearData.users }} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} />}
+        ) : activeTab === "dashboard" && <>{studentsToPlace.enabled && user.role === "school_admin" && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}<Dashboard data={{ ...yearData, users: realtimeDashboardUsers.length > 0 ? realtimeDashboardUsers : yearData.users }} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} /></>}
         {!standaloneAdminRoute && activeTab === "students" && (
           <StudentsModule
             user={user}
@@ -1627,6 +1645,7 @@ export default function App() {
             maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
             onOpenBiometrics={(mode) => navigate(mode === "fingerprints" ? "/admin/empreintes" : "/admin/cartes")}
             initialBiometricsOpen={biometricParentRoute}
+            studentsToPlaceTool={studentsToPlace.enabled && user.role === "school_admin" ? { count: studentsToPlace.count, render: (trigger) => <StudentsToPlaceEntry school={currentSchool} schoolYearId={selectedYear.id} placement={studentsToPlace} trigger={trigger} /> } : undefined}
           /></div>
         )}
       </main>
