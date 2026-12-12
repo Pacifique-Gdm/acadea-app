@@ -1614,11 +1614,11 @@ export function MenuModule({
         </div>
         {schoolSaveNotice}
         {/* 11/12/2026 (Pacifique) : Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
-        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
+        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} footer={
           <div className="mt-2 border-t border-slate-200 pt-4">
             <LogoutButton onClick={onLogout} />
           </div>
-        } />
+        } initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} />
         {menuDrawers}
       </section>
     );

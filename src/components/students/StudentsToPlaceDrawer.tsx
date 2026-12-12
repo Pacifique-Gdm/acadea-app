@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { AdminDrawer } from "../ui";
+import { ErrorNotice } from "../ui/ErrorNotice";
 import type { School, SchoolSection, Student } from "../../types";
 import { placeStudents, type StudentPlacementResult } from "../../services/provisioning";
 import { studentsToPlace, type StudentsToPlaceGroup } from "../../utils/studentPlacement.js";
@@ -101,7 +102,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
           Placez vos élèves AVANT de créer les frais : les frais suivent l'option de chaque élève.
         </p>
         {message && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{message}</p>}
-        {error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-700">{error}</p>}
+        <ErrorNotice error={error} />
         {!placement.loaded && <p className="text-sm text-slate-500" data-students-to-place-loading>Chargement des classes…</p>}
         {placement.loaded && total === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun élève à placer : tous les élèves sont dans leur sous-classe et leur option.</p>}
         {total > 0 && <p className="font-bold text-ink">{total} {plural(total, "élève à placer", "élèves à placer")}</p>}

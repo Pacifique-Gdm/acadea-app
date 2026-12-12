@@ -14,6 +14,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import manageSchool from "../api/manage-school.js";
 import manageFinancial from "../api/manage-financial-transaction.js";
+import manageTeacherGrading from "../api/manage-teacher-grading.js";
 import { feeAppliesToHistoricalStudent } from "../api/_lib/financialTransactions.js";
 import { toMoneyMinor } from "../api/_lib/money.js";
 import { studentForPersistence } from "../src/utils/studentYearTransition.js";
@@ -80,16 +81,16 @@ test("élèves à placer : rappel, Menu, tiroir, sous-classe et option, argent a
       if (key === "c1" || key === "o1") {
         const oldId = `${ids[key]}-old`;
         await f.put("students/" + oldId, studentForPersistence({ id: oldId, schoolYearId: oldYear, className: "6ème Primaire", ...identity(nom, matricule) }));
-        await f.put(`payments/${oldId}-pay`, { id: `${oldId}-pay`, schoolId: f.school, schoolYearId: oldYear, studentId: oldId, feeTypeId: `${f.tag}-fee-old`, amount: 30.1,
+        await f.put(`payments/${oldId}-pay`, { id: `${oldId}-pay`, schoolId: f.school, schoolYearId: oldYear, studentId: oldId, feeTypeId: `${f.tag}-fee-old`, amount: 30.1, currency: "CDF",
           paidAt: "2026-05-02", createdAt: "2026-05-02T09:00:00.000Z", cashierId: f.tag + "-cashier", receiptNumber: `E2E-OLD-${index}` });
       }
       await f.put("students/" + ids[key], studentForPersistence({ id: ids[key], schoolYearId: f.year, ...identity(nom, matricule), ...place,
         ...(key === "c1" || key === "o1" ? { importedFromStudentId: `${ids[key]}-old` } : {}) }));
     }
     // Paiements de cette année : c1 a payé 50,00 sur le minerval CTEB ; o2 a payé 5,00 sur l'assurance.
-    await f.put(`payments/${f.tag}-pay-c1`, { id: `${f.tag}-pay-c1`, schoolId: f.school, schoolYearId: f.year, studentId: ids.c1, feeTypeId: `${f.tag}-fee-cteb`, amount: 50,
+    await f.put(`payments/${f.tag}-pay-c1`, { id: `${f.tag}-pay-c1`, schoolId: f.school, schoolYearId: f.year, studentId: ids.c1, feeTypeId: `${f.tag}-fee-cteb`, amount: 50, currency: "CDF",
       paidAt: "2026-10-01", createdAt: "2026-10-01T09:00:00.000Z", cashierId: f.tag + "-cashier", receiptNumber: "E2E-C1" });
-    await f.put(`payments/${f.tag}-pay-o2`, { id: `${f.tag}-pay-o2`, schoolId: f.school, schoolYearId: f.year, studentId: ids.o2, feeTypeId: `${f.tag}-fee-all`, amount: 5,
+    await f.put(`payments/${f.tag}-pay-o2`, { id: `${f.tag}-pay-o2`, schoolId: f.school, schoolYearId: f.year, studentId: ids.o2, feeTypeId: `${f.tag}-fee-all`, amount: 5, currency: "CDF",
       paidAt: "2026-10-01", createdAt: "2026-10-01T09:00:00.000Z", cashierId: f.tag + "-cashier", receiptNumber: "E2E-O2" });
 
     // Argent d'un élève : frais de l'année, payé cette année, dû, et arriérés lus par le serveur (« list-arrears »).
@@ -121,7 +122,7 @@ test("élèves à placer : rappel, Menu, tiroir, sous-classe et option, argent a
     expect(refusedOption.payload).toMatchObject({ error: "Choisissez l'option de la 4ème Humanité.", code: "placement-required" });
     expect((await f.db.collection("students").where("schoolId", "==", f.school).where("nom", "==", "REFUSE").get()).empty).toBe(true);
 
-    const handlers = { "/api/provision-school-account": provision, "/api/manage-school": manageSchool, "/api/manage-financial-transaction": manageFinancial };
+    const handlers = { "/api/provision-school-account": provision, "/api/manage-school": manageSchool, "/api/manage-financial-transaction": manageFinancial, "/api/manage-teacher-grading": manageTeacherGrading };
     const admin = await f.session(browser, "school_admin", handlers); sessions.push(admin.context);
     const page = admin.page;
     await page.setViewportSize(WIDE);
