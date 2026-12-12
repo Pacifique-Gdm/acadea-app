@@ -4,6 +4,8 @@ import { studentIdentityKey } from "../../src/utils/studentSearch.js";
 import { CLASS_CHANGE_WITH_PAYMENTS_MESSAGE, hasYearPayments, isClassChange } from "../../src/utils/classChangeGuard.js";
 import { buildStudentChangeLog, summarizeStudentChanges } from "./studentChangeLog.js";
 import { requiredStudentSection } from "./studentSection.js";
+import { assertStudentPlacement } from "./studentPlacement.js";
+import { placementChanged } from "../../src/utils/studentPlacement.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { identityCandidatesQuery, identityIndexReady, identityIndexStateRef, identityLockId } from "./studentIdentityIndex.js";
 
@@ -160,6 +162,8 @@ export async function saveManualStudent({ db, caller, body }) {
       if (hasYearPayments(paid.docs.map((snapshot) => snapshot.data()), id, schoolId, schoolYearId)) reject(CLASS_CHANGE_WITH_PAYMENTS_MESSAGE, 409, "failed-precondition");
     }
     await validClassReferences(transaction, db, next, Boolean(offlineOperationId));
+    // Inscription ou changement de classe : option (Humanités) et sous-classe obligatoires.
+    if (placementChanged(existing, next)) await assertStudentPlacement(transaction, db, next);
     const oldKey = existing ? studentIdentityKey(existing) : "";
     const newKey = studentIdentityKey(next);
     const identityChanged = !existing || oldKey !== newKey;

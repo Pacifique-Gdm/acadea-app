@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { isCanonicalSubclassLetter, nextSubclassLetters } from "../../src/utils/subclassLetters.js";
+import { getClassSection } from "../../src/utils/studentYearTransition.js";
 
 const confirmationText = "AJOUTER CETTE SOUS-CLASSE";
 
@@ -80,16 +81,18 @@ export async function createSchoolSubclasses({ db, caller, body }) {
     const expectedLabels = nextSubclassLetters(siblings.filter((snapshot) => snapshot.data().active !== false).map((snapshot) => snapshot.data().subClassLabel), labels.length);
     if (labels.some((label, index) => label !== expectedLabels[index])) reject("La prochaine lettre de sous-classe a changé. Rouvrez le formulaire.", 409, "invalid-subclass-sequence");
     const now = new Date().toISOString();
-    if (!parent) transaction.create(parentRef, { id: parentId, schoolId, schoolYearId, name: parentName, active: true, createdBy: caller.uid, createdAt: now, updatedAt: now });
+    // Section transmise à tous les étages (11/12/2026) : la sous-classe a la même section que sa classe parent.
+    const section = (typeof parent?.section === "string" && parent.section.trim()) || getClassSection(parentName);
+    if (!parent) transaction.create(parentRef, { id: parentId, schoolId, schoolYearId, name: parentName, section, active: true, createdBy: caller.uid, createdAt: now, updatedAt: now });
     const ids = labels.map((label) => {
       const existingInactive = siblings.find((snapshot) => snapshot.data().active === false && normalized(snapshot.data().subClassLabel) === normalized(label));
       if (existingInactive) {
-        transaction.update(existingInactive.ref, { active: true, updatedAt: now, updatedBy: caller.uid });
+        transaction.update(existingInactive.ref, { active: true, section, updatedAt: now, updatedBy: caller.uid });
         return existingInactive.id;
       }
       const hash = createHash("sha256").update(`${classOptionKey}\0${normalized(label)}`).digest("hex").slice(0, 24);
       const id = `${parentId}__subclass__${hash}`;
-      transaction.create(db.doc(`classes/${id}`), { id, schoolId, schoolYearId, name: `${parentName}${classOptionKey ? ` - ${classOptionKey.slice(parentId.length + 2)}` : ""} - ${label}`, parentClassId: parentId, ...(classOptionKey ? { classOptionKey } : {}), subClassLabel: label, active: true, createdBy: caller.uid, createdAt: now, updatedAt: now });
+      transaction.create(db.doc(`classes/${id}`), { id, schoolId, schoolYearId, name: `${parentName}${classOptionKey ? ` - ${classOptionKey.slice(parentId.length + 2)}` : ""} - ${label}`, parentClassId: parentId, ...(classOptionKey ? { classOptionKey } : {}), subClassLabel: label, section, active: true, createdBy: caller.uid, createdAt: now, updatedAt: now });
       return id;
     });
     return { parentId, subclassIds: ids };

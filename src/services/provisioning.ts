@@ -299,6 +299,17 @@ export async function createSchoolSubclasses(input: { schoolId: string; schoolYe
   return payload;
 }
 
+/** Liste « Élèves à placer » : sous-classe (frais inchangés) ou option (effet sur les frais montré avant). */
+export type StudentPlacementPreviewRow = { id: string; name: string; matricule: string; feesBeforeMinor: number; feesAfterMinor: number; refused?: "paid" };
+export type StudentPlacementResult = { mode: "preview" | "apply"; currency: "CDF" | "USD"; target: string; students: StudentPlacementPreviewRow[]; placedCount?: number };
+export async function placeStudents(input: { schoolId: string; schoolYearId: string; studentIds: string[]; mode: "preview" | "apply" } & ({ subclassId: string } | { option: string; parentClassId: string })) {
+  const payload = await provisionSchoolAccount<StudentPlacementResult>({ action: "place-students", ...input }, { showEndpointOnNotFound: true });
+  if (payload.mode !== input.mode || !Array.isArray(payload.students) || (input.mode === "apply" && payload.placedCount !== input.studentIds.length)) {
+    throw new Error("Réponse de placement des élèves incomplète.");
+  }
+  return payload;
+}
+
 export type ArchivedStudentsImportStatus = {
   status: "empty" | "ready" | "partial" | "legacy-incomplete" | "complete";
   sourceCount: number; uniqueCount?: number; importedCount: number; existingCount: number;

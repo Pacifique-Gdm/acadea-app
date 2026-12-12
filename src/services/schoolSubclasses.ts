@@ -5,6 +5,7 @@ import type { SchoolClassRecord, SchoolSection, Student } from "../types";
 import { formatStudentClassName, getClassSection } from "../utils/studentClasses";
 import { normalizeSchoolSection } from "../utils/schoolSections";
 import { operationalBaseClassId, operationalClassOptionKey } from "../utils/studentYearTransition.js";
+import { studentPlacementError } from "../utils/studentPlacement.js";
 
 export interface EnrolledStudentClassReference {
   schoolId: string;
@@ -314,8 +315,11 @@ export function validateStudentAcademicSelection(
   const parent = resolveStudentParentClass(classes, student);
   const isHumanity = /Humanit[ée]s?/i.test(student.className);
   const option = student.option?.trim() ?? "";
-  if (isHumanity && !option) return "L’option est obligatoire pour cette classe des Humanités.";
+  // Règle commune écran + serveur (11/12/2026) : option en Humanités, sous-classe si la classe (ou l'option) en a.
+  const placement = studentPlacementError(classes, student);
+  if (placement?.code === "missing-option") return placement.message;
   if (option && !availableOptions.some((choice) => normalizedClassName(choice) === normalizedClassName(option))) return "L’option sélectionnée n’est pas disponible pour cette école.";
+  if (placement) return placement.message;
   const optionKey = studentSchoolClassOptionKey(classes, student);
   const subclasses = parent ? classes.filter((item) => item.schoolId === student.schoolId
     && item.schoolYearId === student.schoolYearId && item.parentClassId === parent.id && item.active !== false
