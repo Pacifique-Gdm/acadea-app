@@ -12,7 +12,7 @@ const filters = drawer.slice(drawer.indexOf("data-control-history-filters"), dra
 describe("Historique du contrôle : liste déroulante et filtres", () => {
   it("une seule liste « Type d'historique » avec les 4 choix, Paiements en premier ; plus aucun des 4 boutons", () => {
     expect(filters).toContain('aria-label="Type d\'historique"');
-    expect(filters).toContain('<option value="payments">Paiements</option><option value="expenses">Dépenses</option><option value="cashInflows">Autres entrées</option><option value="payroll">Salaire/Prime</option>');
+    expect(filters).toContain('<option value="payments">Paiements</option><option value="expenses">Dépenses</option><option value="cashInflows">Autres entrées</option><option value="payroll">Salaire / Prime</option>');
     expect(coordination).not.toMatch(/onClick=\{\(\) => setHistoryKind\("(payments|expenses|cashInflows|payroll)"\)\}>/);
     expect(drawer.slice(0, drawer.indexOf(">"))).not.toContain("toolbar=");
     // Ouverture de l'historique : Paiements choisi par défaut.

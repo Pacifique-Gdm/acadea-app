@@ -1,5 +1,5 @@
 import type { AllocationRow, AllocationFinancialField, AllocationSubLine } from "./feeAllocationView";
-import { CHILD_LINES_LEGEND, MODEL_PENDING_LINE, SUB_LINES_LEGEND, allocationTreeView, joinLabel, treeCurrencyLabel, treePercent, allocationTotals, allocationFinancialTotals, buildAllocationTables, noAllocationConfigured, unavailableAllocation, unbreakableMoney } from "./feeAllocationView";
+import { CHILD_LINES_LEGEND, MODEL_PENDING_LINE, SUB_LINES_LEGEND, allocationTreeView, joinLabel, totalCurrencyLabel, treePercent, allocationTotals, allocationFinancialTotals, buildAllocationTables, noAllocationConfigured, unavailableAllocation, unbreakableMoney } from "./feeAllocationView";
 import { escapePdfHtml, pdfSection, pdfTable } from "./pdf";
 
 /** Version 1.20.1 : PDF réduit au titre, à l'école, à l'année, à la date (en-tête), aux tableaux et à leurs totaux.
@@ -68,7 +68,7 @@ export function feeAllocationPdfSections(rows: AllocationRow[], filterLabel: str
       if (sub) { const value = subMoney[field](sub); return value === null ? "—" : field === "availableMinor" && value < 0 ? `${NEGATIVE_MARK}−${money(-value, row.currency)}` : money(value, row.currency); }
       return row.financial ? money(row.financial[field], row.currency) : "Non disponible"; } })) : []),
   ];
-  const totalLine = (table: AllocationRow[]) => allocationTotals(table).map(total => `Total ${treeCurrencyLabel(total.currency)} : prévu ${money(total.amountMinor, total.currency)}${operational ? ` · ${globalLabels.map((label, i) => {
+  const totalLine = (table: AllocationRow[]) => allocationTotals(table).map(total => `Total ${totalCurrencyLabel(total.currency)} : prévu ${money(total.amountMinor, total.currency)}${operational ? ` · ${globalLabels.map((label, i) => {
     const value = allocationFinancialTotals(table, globalFields[i]).find(t => t.currency === total.currency)?.value;
     return `${label.toLowerCase()} ${value === null || value === undefined ? unavailableAllocation : money(value, total.currency)}`; }).join(" · ")}` : ""}`).join(" ; ");
   const tables = buildAllocationTables(rows);

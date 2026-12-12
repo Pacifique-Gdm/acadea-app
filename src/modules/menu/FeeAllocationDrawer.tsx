@@ -16,7 +16,7 @@ import { SharingTab } from "./FeeAllocationSharing";
 import { shareLineNames, useAllocationShares } from "./feeAllocationSharingState";
 import { loadMySharedRubrics } from "../../services/feeAllocation";
 import { validateFeeAllocationRubrics } from "../../../api/_lib/feeAllocationMath.js";
-import { CHILD_LINES_LEGEND, SUB_LINES_LEGEND, allocationTreeView, treeCurrencyLabel, treePercent, withCatalogNames, withModelStatus, MODEL_PENDING_LINE, allocationClassLabel, joinLabel, allocationConfigured, noAllocationConfigured, allocationFilterChoices, allocationTotals, allocationFinancialTotals, buildAllocationTables, projectAllocations, unavailableAllocation, type AllocationFilter, type AllocationRow, type AllocationSubLine } from "../../utils/feeAllocationView";
+import { CHILD_LINES_LEGEND, SUB_LINES_LEGEND, allocationTreeView, treeCurrencyLabel, totalCurrencyLabel, treePercent, withCatalogNames, withModelStatus, MODEL_PENDING_LINE, allocationClassLabel, joinLabel, allocationConfigured, noAllocationConfigured, allocationFilterChoices, allocationTotals, allocationFinancialTotals, buildAllocationTables, projectAllocations, unavailableAllocation, type AllocationFilter, type AllocationRow, type AllocationSubLine } from "../../utils/feeAllocationView";
 import { formatCurrencyMoney as currencyMoney, formatSignedCurrencyMoney as signedCurrencyMoney, type SchoolCurrency } from "../../utils/currency";
 import { StickyScrollGroup, StickyScrollTable } from "./StickyScrollTable";
 import { markedRowKey, toggleMarkedRow } from "./allocationRowMark";
@@ -80,6 +80,11 @@ function useHasSharedRubrics(user: AppUser) {
   }, [staff, user.id]);
   return shared;
 }
+/** La Répartition est-elle montrée à cette personne ? (rôle de gestion, ou au moins une rubrique partagée). Sert à ne pas compter un outil vide dans le Menu. */
+export function useFeeAllocationVisible(user: AppUser) {
+  const shared = useHasSharedRubrics(user);
+  return roles.has(user.role) || shared === true;
+}
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 /** Lot « Arbre complet » : dans l'arbre, le nom de la ligne sans son pourcentage (il est dans la colonne « % »). */
 // Petit lot 1.53.4 : le nom est dans son propre élément, seul souligné (pas l'espace après la flèche ; voir styles.css).
@@ -89,6 +94,8 @@ const mergedNote = (sub: AllocationSubLine, rows: AllocationRow[]) => !allocatio
   {sub.tree.modelName && <span className="ml-1 inline-block text-xs text-slate-500" data-model-name>(modèle : {sub.tree.modelName})</span>}
   {sub.tree.merged && <span className="block text-[11px] text-slate-500" data-merged-lines><span className="inline-block">regroupe : {sub.tree.merged.replace(/ %/g, "\u00a0%")}</span></span>}</>;
 const message = (cause: unknown) => userFacingError(cause, "Répartition indisponible.");
+/** Durée maximale de la vérification des montants affichés (11/12/2026). */
+export const ALLOCATION_CHECK_TIMEOUT_MS = 20_000;
 type Props = { user: AppUser; schools: School[]; selectedSchoolId?: string; onSchoolChange?: (id: string) => void; institution?: School; trigger?: MenuToolTrigger };
 export function FeeAllocationEntry({ user, schools, selectedSchoolId = "", onSchoolChange, institution, trigger }: Props) {
   const [open, setOpen] = useState(false);
@@ -141,11 +148,15 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     const shown = peekAllocationSnapshot(user.id, schoolIds);
     busy.current = true;
     if (shown) setChecking(true); else setLoading(true);
+    // 11/12/2026 : jamais bloqué sur « en cours de vérification » (réseau coupé, réponse qui n'arrive pas) :
+    // au bout de 20 secondes, la vérification s'arrête et le message d'erreur habituel, avec « Réessayer », s'affiche.
+    let timer: number | undefined;
+    const tooLong = new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new Error("La vérification des montants prend trop de temps. Vérifiez la connexion puis réessayez.")), ALLOCATION_CHECK_TIMEOUT_MS); });
     try {
       let snapshot = shown;
-      if (mode === "reload" || !shown || !await allocationSnapshotIsCurrent(shown)) {
+      if (mode === "reload" || !shown || !await Promise.race([allocationSnapshotIsCurrent(shown), tooLong])) {
         const preparing = mode === "verify" && !shown ? pendingAllocationSnapshot(user.id, schoolIds) : null;
-        snapshot = await (preparing ?? loadAllocationSnapshot(user.id, schoolIds, mode === "reload"));
+        snapshot = await Promise.race([preparing ?? loadAllocationSnapshot(user.id, schoolIds, mode === "reload"), tooLong]);
       }
       if (run !== generation.current) return;
       if (snapshot && snapshot !== shown) setWorkspaces(snapshot.workspaces);
@@ -153,6 +164,8 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     } catch (cause) {
       if (run === generation.current) setError(shown ? `Actualisation automatique non confirmée. ${message(cause)}` : message(cause));
     } finally {
+      window.clearTimeout(timer);
+      tooLong.catch(() => undefined);
       if (run === generation.current) { busy.current = false; setLoading(false); setChecking(false); }
     }
   }, [user.id, schoolIds]);
@@ -319,7 +332,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
         <td className="border-b p-2 pl-6"><TreeArrowName text="↳" /> {treeLabel(sub, rows)}{mergedNote(sub, rows)}</td>{operational && allocationTreeView(rows) && <td className="border-b p-2 whitespace-nowrap">{sub.tree?.share ?? ""}</td>}{([sub.plannedMinor, sub.receivedMinor]).map((value, i) => <td key={`p${i}`} className="border-b p-2 whitespace-nowrap">{value === null || value === undefined ? "—" : formatCurrencyMoney(value / 100, row.currency)}</td>)}
         {operational && <><td className="border-b border-l p-2 whitespace-nowrap">{sub.openingMinor === null ? "—" : formatCurrencyMoney(sub.openingMinor / 100, row.currency)}</td>
           {([sub.cumulativeReceivedMinor, sub.cumulativeSpentMinor, sub.availableMinor]).map((value, i) => <td key={i} className={`border-b p-2 whitespace-nowrap ${i === 2 ? "font-semibold" : ""}`}><span className={i === 2 && value < 0 ? "text-red-700" : undefined} data-negative-available={i === 2 && value < 0 ? "" : undefined}>{formatSignedCurrencyMoney(value / 100, row.currency)}</span></td>)}</>}
-      </tr>)])}</tbody><tfoot>{allocationTotals(rows).map(total => <tr key={total.currency} className="font-semibold"><td className="p-2">Total {treeCurrencyLabel(total.currency)}</td>{treeOf(rows) && <td className="p-2" />}<td className="p-2 whitespace-nowrap">{formatCurrencyMoney(total.amountMinor / 100, total.currency)}</td>{(["receivedMinor", ...(operational ? ["openingMinor", "cumulativeReceivedMinor", "cumulativeSpentMinor", "availableMinor"] as const : [])] as const).map(field => { const value = allocationFinancialTotals(rows, field).find(t => t.currency === total.currency)?.value; return <td key={field} className="p-2 whitespace-nowrap">{value === null || value === undefined ? unavailableAllocation : formatCurrencyMoney(value / 100, total.currency)}</td>; })}</tr>)}</tfoot></table></StickyScrollTable> : <p className="text-sm text-slate-500">Aucun montant dans ce tableau.</p>}{rows.some((row) => row.financial && row.subLines?.length) && <p className="text-xs text-slate-500" data-sub-lines-legend><TreeArrowName text={SUB_LINES_LEGEND} /></p>}{rows.some((row) => row.financial && row.subLines?.some((line) => line.level === 3)) && <p className="text-xs text-slate-500" data-child-lines-legend><TreeArrowName text={CHILD_LINES_LEGEND} /></p>}</section>)}</StickyScrollGroup>
+      </tr>)])}</tbody><tfoot>{allocationTotals(rows).map(total => <tr key={total.currency} className="font-semibold"><td className="p-2">Total {totalCurrencyLabel(total.currency)}</td>{treeOf(rows) && <td className="p-2" />}<td className="p-2 whitespace-nowrap">{formatCurrencyMoney(total.amountMinor / 100, total.currency)}</td>{(["receivedMinor", ...(operational ? ["openingMinor", "cumulativeReceivedMinor", "cumulativeSpentMinor", "availableMinor"] as const : [])] as const).map(field => { const value = allocationFinancialTotals(rows, field).find(t => t.currency === total.currency)?.value; return <td key={field} className="p-2 whitespace-nowrap">{value === null || value === undefined ? unavailableAllocation : formatCurrencyMoney(value / 100, total.currency)}</td>; })}</tr>)}</tfoot></table></StickyScrollTable> : <p className="text-sm text-slate-500">Aucun montant dans ce tableau.</p>}{rows.some((row) => row.financial && row.subLines?.length) && <p className="text-xs text-slate-500" data-sub-lines-legend><TreeArrowName text={SUB_LINES_LEGEND} /></p>}{rows.some((row) => row.financial && row.subLines?.some((line) => line.level === 3)) && <p className="text-xs text-slate-500" data-child-lines-legend><TreeArrowName text={CHILD_LINES_LEGEND} /></p>}</section>)}</StickyScrollGroup>
     {ready && !configured && <p role="status" data-no-allocation>{noAllocationConfigured(configurable)}</p>}
     {ready && hasConfiguration && !projection.rows.length && <p role="status">Aucun résultat pour ce filtre. Les autres répartitions sont conservées.</p>}
     </>}

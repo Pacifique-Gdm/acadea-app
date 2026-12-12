@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AdminDrawer } from "../ui/AdminDrawer";
 import { listArchivedYears, readArchivedYear, type ArchivedYear, type ArchiveSummary } from "../../services/schoolYearArchive";
 import { userFacingError } from "../../utils/userFacingError";
@@ -6,6 +6,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import { LoadingSkeleton } from "../ui";
+import { isHiddenSchoolYear } from "../../utils/schoolYears";
 
 /** Archives gardées pendant la session : rouvrir le tiroir les affiche tout de suite. La liste
  * est relue seulement si l'année active de l'école change (une année vient d'être archivée).
@@ -16,7 +17,8 @@ const archiveSummaryCache = createLoadCache<ArchiveSummary>(30);
 const viewerId = () => auth?.currentUser?.uid ?? "";
 const archivedYearsKey = (schoolId: string, activeSchoolYearId?: string, viewer = viewerId()) => `${viewer}:${schoolId}:${activeSchoolYearId ?? ""}`;
 
-export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose }: { schoolId: string; activeSchoolYearId?: string; onClose: () => void }) {
+/** `yearSelector` (facultatif, 12/12/2026) : liste pour changer d'année, passée seulement par le Secrétaire. */
+export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose, yearSelector }: { schoolId: string; activeSchoolYearId?: string; onClose: () => void; yearSelector?: ReactNode }) {
   const yearsKey = archivedYearsKey(schoolId, activeSchoolYearId);
   const cachedYears = archivedYearsCache.peek(yearsKey);
   const [years, setYears] = useState<ArchivedYear[]>(() => cachedYears ?? []);
@@ -30,7 +32,8 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose 
     if (cached) { setYears(cached); setLoading(false); return undefined; }
     let active = true;
     setLoading(true); setError("");
-    archivedYearsCache.load(yearsKey, () => listArchivedYears(schoolId).then(({ years: result }) => result)).then((result) => { if (active) setYears(result); })
+    // 11/12/2026 : les années « … (ne pas utiliser) » restent cachées ici aussi, comme partout (règle du 18/11/2026).
+    archivedYearsCache.load(yearsKey, () => listArchivedYears(schoolId).then(({ years: result }) => result.filter((year) => !isHiddenSchoolYear(year)))).then((result) => { if (active) setYears(result); })
       .catch((cause) => { if (active) setError(userFacingError(cause, "Archives indisponibles.")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -45,8 +48,9 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose 
     catch (cause) { setError(userFacingError(cause, "Archives indisponibles.")); }
     finally { setLoading(false); }
   }
-  return <AdminDrawer title="Année Scolaire" closeLabel="Fermer les années scolaires" onClose={selectedYearId ? () => { setSelectedYearId(""); setSummary(undefined); setError(""); } : onClose}>
-    <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Années archivées — consultation en lecture seule. Aucune action métier n'est disponible ici.</p>
+  return <AdminDrawer title="Année scolaire" closeLabel="Fermer les années scolaires" onClose={selectedYearId ? () => { setSelectedYearId(""); setSummary(undefined); setError(""); } : onClose}>
+    {yearSelector && !selectedYearId && <div className="mb-4 min-w-0" data-year-selector>{yearSelector}</div>}
+    <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Consultation seulement, aucune modification possible.</p>
     <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} />
     {loading && <LoadingSkeleton label="Chargement des archives…" shape="rows" />}
     {!loading && !selectedYearId && !error && (years.length ? <div className="grid gap-2">{years.map((year) => <button key={year.id} type="button" className="secondary-button w-full justify-between text-left" onClick={() => void openYear(year.id)}><span>{year.name}</span><span className="text-xs">Consulter</span></button>)}</div> : <p className="rounded bg-slate-50 p-4 text-sm text-slate-600">Aucune année archivée accessible.</p>)}

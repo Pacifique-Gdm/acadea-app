@@ -1,5 +1,5 @@
 /** Lot 26b : la première réponse du serveur financier peut prendre ~5 s (réveil du serveur après
- * une période sans appel). La liste « Salaire/Prime » est donc préparée dès l'affichage du Menu
+ * une période sans appel). La liste « Salaire / Prime » est donc préparée dès l'affichage du Menu
  * et gardée 2 minutes : à l'ouverture du drawer, elle est déjà là. Un échec n'est jamais gardé. */
 export const OWN_PAYROLL_CACHE_MS = 2 * 60 * 1000;
 
