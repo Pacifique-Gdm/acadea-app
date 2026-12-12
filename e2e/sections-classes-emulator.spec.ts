@@ -47,7 +47,11 @@ const ACCOUNTS = [
 
 async function check(page: Page, forbidden: string[], name: string, ambiguous = true) {
   await page.setViewportSize({ width: 320, height: 760 });
-  await page.waitForTimeout(1200);
+  // Jamais de capture pendant un chargement : plus aucun bloc gris ni texte « Chargement ».
+  const loading = page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], [aria-busy="true"], .acadea-shimmer, .animate-pulse');
+  await expect(loading, `${name} : chargement encore affiché`).toHaveCount(0, { timeout: 90_000 });
+  await expect(page.getByText(/Chargement|Ouverture du/).filter({ visible: true }), `${name} : « Chargement » encore affiché`).toHaveCount(0, { timeout: 90_000 });
+  await page.waitForTimeout(800);
   await page.screenshot({ path: test.info().outputPath(`${name}-320.png`), fullPage: true });
   const text = await page.locator("body").innerText();
   for (const token of forbidden) expect.soft(text.includes(token), `${name} : « ${token} » ne doit pas apparaître`).toBe(false);
@@ -123,7 +127,7 @@ async function seedTeaching(f: ReturnType<typeof fixture>, teachers: { id: strin
 }
 
 /** Les 5 comptes, écran par écran ; `forbidden(sections)` donne les textes interdits. */
-async function visitRoles(browser: import("@playwright/test").Browser, f: ReturnType<typeof fixture>, prefix: string, forbidden: (sections: string[]) => string[], expected: { pedagoTeacher: string; orientStudent: string }, ambiguous: boolean) {
+async function visitRoles(browser: import("@playwright/test").Browser, f: ReturnType<typeof fixture>, prefix: string, forbidden: (sections: string[]) => string[], expected: { pedagoTeacher: string; orientStudent: string; directorTeachers?: Record<string, string> }, ambiguous: boolean) {
   for (const [key, , extra] of ACCOUNTS.slice(0, 3)) {
     const tokens = forbidden([...extra.sectionIds]);
     const { page, context } = await f.session(browser, key, handlers, undefined, prepare);
@@ -133,6 +137,7 @@ async function visitRoles(browser: import("@playwright/test").Browser, f: Return
       await check(page, tokens, `${prefix}-${key}-accueil`, ambiguous);
       await bottomTab(page, "Enseignants");
       await expect(page.getByText("Chargement", { exact: false }).first()).toBeHidden({ timeout: 60_000 }).catch(() => undefined);
+      if (expected.directorTeachers) await expect(page.getByText(expected.directorTeachers[key]).first()).toBeVisible({ timeout: 60_000 });
       await check(page, tokens, `${prefix}-${key}-enseignants`, ambiguous);
       await bottomTab(page, "Horaires");
       await check(page, tokens, `${prefix}-${key}-horaires`, ambiguous);
@@ -154,8 +159,17 @@ async function visitRoles(browser: import("@playwright/test").Browser, f: Return
       await expect.soft(page.getByText("0 cours", { exact: false })).toHaveCount(0);
       await check(page, advisorTokens, `${prefix}-pedago-enseignants`, ambiguous);
       await bottomTab(page, "Horaires");
-      await expect(page.getByText("non autorisée", { exact: false })).toHaveCount(0, { timeout: 30_000 });
+      // Horaire PUBLIÉ (v5) seulement : cours de ses sections, jamais la v7 seulement validée.
+      await expect(page.getByText("Version 5").first()).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByText(expected.pedagoTeacher).first()).toBeAttached({ timeout: 60_000 });
+      await expect(page.getByText("Période CTEB").first()).toBeVisible();
+      await expect(page.getByText("Période SEC").first()).toBeVisible();
+      await expect(page.getByText("Version 7")).toHaveCount(0);
+      await expect(page.getByText("non autorisée", { exact: false })).toHaveCount(0);
       await check(page, advisorTokens, `${prefix}-pedago-horaires`, ambiguous);
+      // Même horaire, tableau poussé à droite : colonnes Classe, Matière et Enseignant visibles à 320 px.
+      await page.locator("table").first().evaluate((table) => { const box = table.closest(".overflow-x-auto") ?? table.parentElement; if (box) box.scrollLeft = box.scrollWidth; });
+      await page.screenshot({ path: test.info().outputPath(`${prefix}-pedago-horaires-colonnes-320.png`), fullPage: true });
       await bottomTab(page, "Accueil");
       await check(page, advisorTokens, `${prefix}-pedago-accueil`, ambiguous);
     } finally { await context.close(); }
@@ -222,7 +236,9 @@ test("sections des classes : école sans document « classes » (sections dans l
   await f.seed([]);
   const base = { schoolId: f.school, schoolYearId: f.year };
   await f.db.doc("schools/" + f.school).update({ schoolType: "Complet", educationLevels: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
-  const classId = (key: string) => `${f.school}__${f.year}__classe-${key}`;
+  // Identifiant tiré du nom, comme l'application le calcule pour une classe connue seulement par ses élèves.
+  const slug = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const classId = (key: string) => `${f.school}__${f.year}__${slug(SCHOOL2.find((row) => row.key === key)?.name ?? key)}`;
   for (const row of SCHOOL2) {
     const [nom, postnom] = row.student.split(" ");
     await f.put(`students/e2-${row.key}-${f.tag}`, { ...base, id: `e2-${row.key}-${f.tag}`, matricule: `M2-${row.key}`, nom, postnom, prenom: "Élève", sexe: "M", className: row.name, classId: classId(row.key), section: row.section, status: "ACTIVE", birthDate: "2014-01-01", address: "", phone: "" });
@@ -231,7 +247,7 @@ test("sections des classes : école sans document « classes » (sections dans l
   await createAccounts(f);
   const forbidden = (sections: string[]) => SCHOOL2.filter((row) => !sections.includes(row.section)).flatMap((row) => [row.name, row.student, row.teacher, PERIOD_LABEL[row.section]]);
   try {
-    await visitRoles(browser, f, "ecole2", forbidden, { pedagoTeacher: "Tshala Cteb", orientStudent: "Kalala Secondaire" }, false);
+    await visitRoles(browser, f, "ecole2", forbidden, { pedagoTeacher: "Tshala Cteb", orientStudent: "Kalala Secondaire", directorTeachers: { dirprim: "Tshala Primaire", dirmat: "Tshala Maternelle", dirsec: "Tshala Cteb" } }, false);
   } finally {
     await f.cleanup();
   }

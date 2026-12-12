@@ -76,7 +76,9 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
   let entries = composedEntries;
   if (sectionScope.length) {
     const classRows = (await db.collection("classes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id }));
-    const sectionOfClass = createClassSectionResolver({ classes: classRows });
+    // Écoles sans document « classes » : la section enregistrée des élèves de la classe décide.
+    const studentRows = (await db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => snapshot.data());
+    const sectionOfClass = createClassSectionResolver({ classes: classRows, students: studentRows });
     const sectionOfClassId = (classId) => sectionOfClass(classId);
     entries = composedEntries.filter((entry) => sectionInScope(sectionScope, sectionOfClassId(entry.classId)));
   }
