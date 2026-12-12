@@ -41,6 +41,7 @@ const ACCOUNTS = [
   ["dirprim", "study_director", { studyFunction: "primary_director", sectionIds: ["Primaire"], section: "Primaire" }],
   ["dirmat", "study_director", { studyFunction: "nursery_director", sectionIds: ["Maternelle"], section: "Maternelle" }],
   ["dirsec", "study_director", { studyFunction: "director_of_studies", sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
+  ["dirall", "study_director", { studyFunction: "director_of_studies", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"], section: "Primaire" }],
   ["pedago", "pedagogical_advisor", { sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
   ["orient", "orientation_advisor", { sectionIds: ["CTEB", "Secondaire"], section: "CTEB" }],
 ] as const;
@@ -128,24 +129,38 @@ async function seedTeaching(f: ReturnType<typeof fixture>, teachers: { id: strin
 
 /** Les 5 comptes, écran par écran ; `forbidden(sections)` donne les textes interdits. */
 async function visitRoles(browser: import("@playwright/test").Browser, f: ReturnType<typeof fixture>, prefix: string, forbidden: (sections: string[]) => string[], expected: { pedagoTeacher: string; orientStudent: string; directorTeachers?: Record<string, string> }, ambiguous: boolean) {
-  for (const [key, , extra] of ACCOUNTS.slice(0, 3)) {
-    const tokens = forbidden([...extra.sectionIds]);
+  for (const [key, role, extra] of ACCOUNTS) {
+    if (role !== "study_director") continue;
+    // Compte de toute l'école : il voit tout, classes ambiguës comprises.
+    const wholeSchool = new Set(extra.sectionIds).size === 4;
+    const tokens = wholeSchool ? [] : forbidden([...extra.sectionIds]);
     const { page, context } = await f.session(browser, key, handlers, undefined, prepare);
     try {
       page.setDefaultTimeout(60_000);
       await expect(page.getByRole("heading", { name: "Direction des études" })).toBeVisible({ timeout: 90_000 });
-      await check(page, tokens, `${prefix}-${key}-accueil`, ambiguous);
+      await check(page, tokens, `${prefix}-${key}-accueil`, ambiguous && !wholeSchool);
       await bottomTab(page, "Enseignants");
       await expect(page.getByText("Chargement", { exact: false }).first()).toBeHidden({ timeout: 60_000 }).catch(() => undefined);
-      if (expected.directorTeachers) await expect(page.getByText(expected.directorTeachers[key]).first()).toBeVisible({ timeout: 60_000 });
-      await check(page, tokens, `${prefix}-${key}-enseignants`, ambiguous);
+      if (expected.directorTeachers?.[key]) await expect(page.getByText(expected.directorTeachers[key]).first()).toBeVisible({ timeout: 60_000 });
+      await check(page, tokens, `${prefix}-${key}-enseignants`, ambiguous && !wholeSchool);
       await bottomTab(page, "Horaires");
-      await check(page, tokens, `${prefix}-${key}-horaires`, ambiguous);
+      await check(page, tokens, `${prefix}-${key}-horaires`, ambiguous && !wholeSchool);
       await openMenuDrawer(page, "Publication des cotes");
-      await check(page, tokens, `${prefix}-${key}-publication-cotes`, ambiguous);
+      await check(page, tokens, `${prefix}-${key}-publication-cotes`, ambiguous && !wholeSchool);
       await closeDrawer(page);
       await openMenuDrawer(page, "Périodes & tranches horaires");
-      await check(page, tokens, `${prefix}-${key}-periodes`, ambiguous);
+      // 12/12/2026 (décision de Pacifique) : toute l'école → « Toutes les classes » ; plusieurs sections → « Toutes mes
+      // classes » (ses classes seulement) ; une seule section → aucun des deux.
+      const drawer = page.getByRole("dialog").last();
+      const everyClass = drawer.getByRole("button", { name: "Toutes les classes", exact: true });
+      const myClasses = drawer.getByRole("button", { name: "Toutes mes classes", exact: true });
+      await expect(drawer.getByRole("button", { name: "Aucune classe", exact: true })).toBeVisible({ timeout: 60_000 });
+      const count = new Set(extra.sectionIds).size;
+      await expect(everyClass).toHaveCount(count === 4 ? 1 : 0);
+      await expect(myClasses).toHaveCount(count === 2 ? 1 : 0);
+      if (count === 4) await everyClass.click();
+      if (count === 2) await myClasses.click();
+      await check(page, tokens, `${prefix}-${key}-periodes`, ambiguous && !wholeSchool);
       await closeDrawer(page);
     } finally { await context.close(); }
   }

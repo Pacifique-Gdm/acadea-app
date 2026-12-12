@@ -10,6 +10,7 @@ import type { useStudyData } from "./useStudyData";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { allClassesChoiceLabel } from "../../utils/allClassesChoice";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
 
@@ -48,7 +49,9 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   const periodHasEstablishedEntries = (id: string) => establishedEntries.some((item) => item.periodId === id);
   // 11/12/2026 : un compte limité à ses sections ne voit que les périodes de ses classes (ou les anciennes périodes
   // communes sans classes ciblées) et, dans une période, seulement ses classes. Toute l'école : rien ne change.
-  const limitedScope = data.sectionScope.length > 0;
+  const limitedScope = (data.sectionScope?.length ?? 0) > 0;
+  // Toute l'école : « Toutes les classes » ; plusieurs sections : « Toutes mes classes » (ses classes seulement) ; une section : rien.
+  const allClassesLabel = allClassesChoiceLabel(data.sectionScope);
   const visibleClassIds = new Set(periodClasses.map((item) => item.id));
   const visiblePairs = (pairs: string[]) => limitedScope ? pairs.filter((pair) => visibleClassIds.has(pair.split("|")[0])) : pairs;
   const sorted = data.periods.filter((item) => !limitedScope || !item.targetPairs?.length || visiblePairs(item.targetPairs).length > 0).sort((a, b) => (a.vacation ?? "morning").localeCompare(b.vacation ?? "morning") || (a.dayScope ?? "weekdays").localeCompare(b.dayScope ?? "weekdays") || a.order - b.order || a.startTime.localeCompare(b.startTime));
@@ -118,7 +121,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     {success && <p role="status" className="rounded border border-green-200 bg-green-50 p-2 text-sm text-green-800">{success}</p>}
     <div className="grid gap-3 rounded border bg-white p-3">
       <h3 className="font-bold">Classe opérationnelle et vacations par jour</h3>
-      <div className="flex flex-wrap gap-2"><button type="button" className="secondary-button" onClick={() => setSelectedIds(periodClasses.map((item) => item.id))}>Toutes les classes</button><button type="button" className="secondary-button" onClick={() => setSelectedIds([])}>Aucune classe</button></div>
+      <div className="flex flex-wrap gap-2">{allClassesLabel && <button type="button" className="secondary-button" onClick={() => setSelectedIds(periodClasses.map((item) => item.id))}>{allClassesLabel}</button>}<button type="button" className="secondary-button" onClick={() => setSelectedIds([])}>Aucune classe</button></div>
       <div className="grid gap-2 sm:grid-cols-2">{periodClasses.map((item) => <label key={item.id} className="flex items-center gap-2 rounded border p-2 text-sm"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={(event) => setSelectedIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />{operationalClassLabel(item)}</label>)}</div>
       {selectedClasses.map((item) => <div key={item.id} className="grid gap-2 rounded border border-slate-200 p-3"><p className="font-semibold">{operationalClassLabel(item)}</p><div className="grid gap-2 sm:grid-cols-2">{classDays(item).map((day) => <label key={day} className="grid gap-1 text-sm">{DAY_LABELS[day]}<select className="input" aria-label={`${operationalClassLabel(item)} — ${DAY_LABELS[day]}`} value={dayDraft[item.id]?.[day] ?? studyDayVacation(item, day)} onChange={(event) => setDayDraft((current) => ({ ...current, [item.id]: { ...current[item.id], [day]: event.target.value as StudyDayVacation } }))}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option><option value="full">Journée complète</option><option value="none">Pas de cours</option></select></label>)}</div>{classHasEstablishedEntries(item.id) && <p role="alert" className="text-sm text-amber-800">Horaire validé ou publié : modification de cette classe bloquée.</p>}</div>)}
       {selectedClasses.some((item) => item.vacation || item.saturdayVacation || item.dayVacations && Object.keys(item.dayVacations).length > 0) && <label className="grid gap-1 text-sm">Remplacement d’une configuration particulière : saisissez « REMPLACER LES VACATIONS »<input className="input" value={vacationConfirmation} onChange={(event) => setVacationConfirmation(event.target.value)} /></label>}
