@@ -80,6 +80,11 @@ function useHasSharedRubrics(user: AppUser) {
   }, [staff, user.id]);
   return shared;
 }
+/** La Répartition est-elle montrée à cette personne ? (rôle de gestion, ou au moins une rubrique partagée). Sert à ne pas compter un outil vide dans le Menu. */
+export function useFeeAllocationVisible(user: AppUser) {
+  const shared = useHasSharedRubrics(user);
+  return roles.has(user.role) || shared === true;
+}
 const newId = () => crypto.randomUUID().replaceAll("-", "");
 /** Lot « Arbre complet » : dans l'arbre, le nom de la ligne sans son pourcentage (il est dans la colonne « % »). */
 // Petit lot 1.53.4 : le nom est dans son propre élément, seul souligné (pas l'espace après la flèche ; voir styles.css).

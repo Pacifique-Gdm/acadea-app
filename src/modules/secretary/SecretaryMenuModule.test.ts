@@ -13,7 +13,8 @@ describe("Menu du Secrétaire", () => {
     expect(source).toContain("Déconnexion");
     expect(source).toContain("grid gap-3");
     for (const label of ["Importer les élèves d’une année archivée", "Tableau d’homogénéité d’âge", "Statistiques", "Fiches médicales", "Valves", "Parents / Tuteurs", "Empreintes et Cartes", "Déconnexion"]) expect(source).toContain(label);
-    const positions = ["setValvesDrawerOpen(true)", "setMedicalDrawerOpen(true)", 'openBiometricView("menu")', "setParentsDrawerOpen(true)", "setAgeDrawerOpen(true)", "setStatisticsDrawerOpen(true)", "setImportDrawerOpen(true)"].map((value) => source.indexOf(value));
+    // 12/12/2026 : ordre du Menu en familles (École, Personnes, Pédagogie, Communication).
+    const positions = ['openBiometricView("menu")', "setImportDrawerOpen(true)", "setParentsDrawerOpen(true)", "setMedicalDrawerOpen(true)", "setStatisticsDrawerOpen(true)", "setAgeDrawerOpen(true)", "setValvesDrawerOpen(true)"].map((value) => source.indexOf(value));
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
     expect(source.indexOf("onClick={onLogout}")).toBeGreaterThan(positions.at(-1) ?? -1);
   });
@@ -60,7 +61,9 @@ describe("Menu du Secrétaire", () => {
     expect(source).toContain("setAgeDrawerOpen(false)");
   });
 
-  it("reprend exactement le style du bouton Déconnexion Administrateur", () => {
-    expect(source).toContain('className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100"');
+  it("reprend exactement le bouton Déconnexion Administrateur", () => {
+    // 12/12/2026 : même composant que l'Administrateur, juste après la dernière famille.
+    expect(source).toContain('<LogoutButton onClick={onLogout} />');
+    expect(adminMenuSource).toContain('<LogoutButton onClick={onLogout} />');
   });
 });

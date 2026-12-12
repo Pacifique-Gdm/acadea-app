@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.72.0] — 2026-12-12 — Fonctionnalité
+- Lot du Secrétaire : Menu en familles, Répartition, Année scolaire
+
 ## [1.71.0] — 2026-12-11 — Fonctionnalité
 - Arriérés par type de frais : interrupteur Oui/Non sous le Montant (phrase tapée, historique), étiquette « Arriéré : oui / non » dans la liste ; un frais « Non » ne laisse plus d'arriéré au passage d'année
 - Conditions de Pacifique : un frais créé avant l'interrupteur compte « Oui » partout (aucune écriture sur les données) ; historique visible dans le formulaire (création du frais, changements, ou « Oui (avant l'interrupteur) »)
