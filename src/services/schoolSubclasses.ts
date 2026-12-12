@@ -4,6 +4,7 @@ import { db } from "../firebase";
 import type { SchoolClassRecord, SchoolSection, Student } from "../types";
 import { formatStudentClassName, getClassSection } from "../utils/studentClasses";
 import { normalizeSchoolSection } from "../utils/schoolSections";
+import { createClassSectionResolver, sectionInScope } from "../utils/classSection.js";
 import { operationalBaseClassId, operationalClassOptionKey } from "../utils/studentYearTransition.js";
 
 export interface EnrolledStudentClassReference {
@@ -146,12 +147,17 @@ export function operationalSchoolClasses<T extends OperationalClass>(classes: re
   const parentIdOf = (item: T) => operationalBaseClassId(item) === item.id ? undefined : operationalBaseClassId(item);
   const subdivided = new Set(scoped.map(parentIdOf).filter((value): value is string => Boolean(value)));
   const unique = new Map<string, T>();
+  // Section transmise à tous les étages (niveau → option → sous-classe), classes de l'année comprises inactives.
+  const sectionOfClass = createClassSectionResolver({ classes: classes.filter((item) => item.schoolId === schoolId && item.schoolYearId === schoolYearId) });
   scoped.filter((item) => parentIdOf(item) || !subdivided.has(item.id)).forEach((item) => {
     const classOptionKey = inferredClassOptionKey(item);
     const parentClassId = parentIdOf(item);
     const parent = parentClassId ? byId.get(parentClassId) : undefined;
-    const section = normalizeSchoolSection(item.section) ?? normalizeSchoolSection(parent?.section) ?? getClassSection((parent?.name ?? item.name) as import("../types").SchoolClass);
-    if (allowedSections?.length && !allowedSections.includes(section)) return;
+    // 11/12/2026 : visibilité par la section CERTAINE (classSectionOf) ; une classe de section inconnue n'est
+    // montrée qu'aux comptes de toute l'école. Le champ `section` garde l'ancien calcul pour les jours et horaires.
+    const knownSection = sectionOfClass(item);
+    if (!sectionInScope(allowedSections, knownSection)) return;
+    const section = knownSection ?? getClassSection((parent?.name ?? item.name) as import("../types").SchoolClass);
     const option = item.option?.trim() || classOptionFromKey(classOptionKey);
     const className = section === "Secondaire" && option ? item.name.replace(/\s+Humanit[ée]s?$/i, "").trim() || item.name : item.name;
     const label = [className, option && !normalizedClassName(className).includes(normalizedClassName(option)) ? option : "", item.subClassLabel && !item.name.endsWith(item.subClassLabel) ? item.subClassLabel : ""].filter(Boolean).join(" ");
@@ -193,11 +199,20 @@ export function canonicalOperationalClasses(
   const scopedClasses = classes.filter((item) => item.schoolId === schoolId && item.schoolYearId === schoolYearId);
   const structuredById = new Map(scopedClasses.map((item) => [item.id, item]));
   const structuredByName = new Map(scopedClasses.map((item) => [normalizedClassName(item.name), item]));
+  // 11/12/2026 : section CERTAINE de chaque classe (classSectionOf), seule utilisée pour la visibilité.
+  // Écoles sans document « classes » : la section enregistrée des élèves de la classe compte aussi.
+  const sectionOfClass = createClassSectionResolver({ classes: scopedClasses, students: students.filter((student) => student.schoolId === schoolId && student.schoolYearId === schoolYearId) });
+  const knownByKey = new Map<string, SchoolSection | undefined>(structured.map((item) => [
+    operationalClassIdentity(item),
+    sectionOfClass(structuredById.get(item.id) ?? item),
+  ]));
   students
     .filter((student) => student.schoolId === schoolId && student.schoolYearId === schoolYearId)
     .forEach((student) => {
-      const section = normalizeSchoolSection(student.section) ?? getClassSection(student.className);
-      if (allowedSections?.length && !allowedSections.includes(section)) return;
+      // Section de l'élève enregistrée, sinon section certaine de sa classe ; jamais « Primaire » par défaut pour voir.
+      const knownSection = normalizeSchoolSection(student.section) ?? sectionOfClass(student.subClassId || student.classId || { name: student.className });
+      if (!sectionInScope(allowedSections, knownSection)) return;
+      const section = knownSection ?? getClassSection(student.className);
       const base = student.className.replace(/\s+Humanit[ée]s?$/i, "").trim();
       const label = section === "Secondaire" && student.option?.trim()
         ? `${base || student.className} ${student.option.trim()}`
@@ -215,8 +230,10 @@ export function canonicalOperationalClasses(
       const existing = result.get(key);
       if (existing) {
         if (existing.section !== section) result.set(key, { ...existing, section });
+        knownByKey.set(key, knownSection);
         return;
       }
+      knownByKey.set(key, knownSection);
       result.set(key, {
         id,
         schoolId,
@@ -235,8 +252,9 @@ export function canonicalOperationalClasses(
   [...result.values()].forEach((item) => {
     if (item.parentClassId && (item.option || item.classOptionKey)) result.delete(`class:${item.parentClassId}`);
   });
-  return [...result.values()]
-    .filter((item) => !allowedSections?.length || allowedSections.includes(item.section ?? getClassSection(item.name as import("../types").SchoolClass)))
+  return [...result.entries()]
+    .filter(([key]) => sectionInScope(allowedSections, knownByKey.get(key)))
+    .map(([, item]) => item)
     .sort((first, second) => first.name.localeCompare(second.name, "fr", { numeric: true, sensitivity: "base" }));
 }
 

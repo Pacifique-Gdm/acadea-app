@@ -38,6 +38,7 @@ import { pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { coordinationActiveYearLabel } from "../../services/coordinationStudentPagination";
 import { SUPPORT_ACTIVE_YEAR, supportActiveYearOf, supportDecisionMatchesYear } from "./socialSupportYearFilter";
 import { userFacingError } from "../../utils/userFacingError";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -752,7 +753,7 @@ export function SocialSupportDrawer({
               {scopedSchools.length > 1 && <option value="school">Par établissement</option>}
               {tab === "Historique" && <option value="action">Par opération</option>}
             </select>
-            {scopedSchools.length > 1 && <select hidden={filterCriterion !== "school"} aria-label="Établissement" title="Choix" className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1" value={filterSchool} onChange={(event) => setFilterSchool(event.target.value)}><option value="">Tous les établissements</option>{scopedSchools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}
+            {scopedSchools.length > 1 && <select hidden={filterCriterion !== "school"} aria-label="Établissement" title="Choix" className="input order-4 col-span-2 min-w-0 !px-1 text-xs sm:order-3 sm:col-span-1" value={filterSchool} onChange={(event) => setFilterSchool(event.target.value)}><option value="">Tous les établissements</option>{scopedSchools.map((item) => <option key={item.id} value={item.id}>{schoolChoiceLabel(item, scopedSchools)}</option>)}</select>}
             {tab === "Historique" && <select
               hidden={filterCriterion !== "year"}
               aria-label="Année scolaire"

@@ -67,3 +67,17 @@ export function canManageSections(authority: SectionAuthority, sections?: readon
   if (!sections || sections.length === 0) return false;
   return sections.every((section) => authority.sections.includes(section));
 }
+
+/**
+ * 11/12/2026 : sections à VOIR pour un compte (même calcul que `authoritySections` du serveur).
+ * Liste vide = toute l'école (compte sans section, ou qui couvre toutes les sections de l'école).
+ * Sinon ses sections : une classe de section inconnue ne lui est jamais montrée.
+ */
+export function visibilitySections(
+  user: Pick<AppUser, "section" | "sectionIds">,
+  school: Pick<School, "educationLevels" | "schoolType">,
+): SchoolSection[] {
+  const authority = resolveSectionAuthority(user, school);
+  if (authority.wholeSchool) return [];
+  return authority.sections.length ? authority.sections : userSectionIds(user);
+}

@@ -1,4 +1,6 @@
 import { GradingApiError } from "./teacherGrading.js";
+import { createClassSectionResolver } from "../../src/utils/classSection.js";
+import { teacherDisplayName } from "../../src/utils/personDisplay.js";
 import { requirePrefect } from "./prefectDashboard.js";
 import { teacherSections } from "./studySectionScope.js";
 
@@ -13,7 +15,10 @@ const text = (value, label) => {
 };
 const serialize = (snapshot) => snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
 const textField = (value) => typeof value === "string" ? value.trim() : "";
-const teacherLabel = (teacher) => textField(teacher.fullName) || `${textField(teacher.lastName)} ${textField(teacher.firstName)}`.trim() || "Enseignant";
+const teacherLabel = (teacher, teacherUser) => teacherDisplayName(teacher, teacherUser);
+// 11/12/2026 : section CERTAINE d'une classe (champ, parente, nom sans ambiguïté) ; inconnue = jamais dans des sections limitées.
+const sectionOfClassIn = (classes) => createClassSectionResolver({ classes });
+
 
 /**
  * Calcul pur (testable). Un enseignant est retenu si l'une de ses sections (compte `users`, sinon fiche)
@@ -22,7 +27,8 @@ const teacherLabel = (teacher) => textField(teacher.fullName) || `${textField(te
  */
 export function computePrefectStaff({ sections, today, teachers, teacherUsers = [], classes, subjects, assignments, requests }) {
   const allowed = new Set(sections);
-  const scopedClasses = new Map(classes.filter((item) => allowed.has(item.section) && item.active !== false).map((item) => [item.id, item]));
+  const sectionOfClass = sectionOfClassIn(classes);
+  const scopedClasses = new Map(classes.filter((item) => allowed.has(sectionOfClass(item)) && item.active !== false).map((item) => [item.id, item]));
   const subjectName = new Map(subjects.map((item) => [item.id, textField(item.name)]));
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
   const activeAssignments = assignments.filter((item) => item.active !== false && scopedClasses.has(item.classId));
@@ -42,7 +48,7 @@ export function computePrefectStaff({ sections, today, teachers, teacherUsers = 
       .map((request) => ({ date: request.requestedDate, requestType: request.requestType === "TIME_RANGE" ? "TIME_RANGE" : "FULL_DAY",
         ...(request.requestType === "TIME_RANGE" ? { startTime: textField(request.startTime), endTime: textField(request.endTime) } : {}) }));
     return {
-      id: teacher.id, teacherName: teacherLabel(teacher), courses,
+      id: teacher.id, teacherName: teacherLabel(teacher, userById.get(teacher.userId)), courses,
       weeklyPeriods: courses.reduce((sum, course) => sum + course.weeklyPeriods, 0),
       absentToday: absences.some((absence) => absence.date === today),
       upcomingAbsences: absences.slice(0, MAX_ABSENCES), upcomingAbsenceCount: absences.length,

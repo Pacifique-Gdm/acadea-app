@@ -1,7 +1,10 @@
 import { composePublishedEntries, timetableSection } from "./timetableValidationBundle.js";
+import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
+import { authoritySectionsFor, profileSections } from "./studySectionScope.js";
 
 const MAX_ACTIVE_PUBLICATIONS = 5;
 const READER_ROLES = new Set(["school_admin", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor"]);
+const SECTION_LIMITED_ROLES = new Set(["study_director", "discipline_director", "pedagogical_advisor"]);
 const DAY_ORDER = new Map(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"].map((day, index) => [day, index]));
 
 export class PublishedTimetableReadError extends Error {
@@ -39,6 +42,11 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
   if (!userSnapshot.exists || profile?.role !== caller.role || profile?.schoolId !== schoolId || profile?.status === "inactive" || profile?.active === false || profile?.archivedAt) fail(403, "permission-denied", "Compte hors périmètre ou inactif.");
   if (!yearSnapshot.exists || yearSnapshot.data()?.schoolId !== schoolId) fail(403, "permission-denied", "Année scolaire hors établissement.");
 
+  // 11/12/2026 : Directeurs et Conseiller pédagogique limités à leurs sections ne voient que les créneaux des classes
+  // de ces sections (section certaine ; classe inconnue = compte de toute l'école seulement).
+  // Un Conseiller sans section ne voit rien (décision de Pacifique, lot 10).
+  if (caller.role === "pedagogical_advisor" && !profileSections(profile).length) fail(403, "permission-denied", "Aucune section n'est attribuée à votre compte.");
+  const sectionScope = SECTION_LIMITED_ROLES.has(caller.role) ? await authoritySectionsFor(db, profile, schoolId) : [];
   let teacherId;
   if (caller.role === "teacher") {
     const teachers = await db.collection("teachers").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).where("userId", "==", caller.uid).limit(2).get();
@@ -61,10 +69,19 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
   if (allEntries.some((entry) => !scoped(entry, schoolId, schoolYearId) || !timetableIds.has(entry.scheduleId))) fail(409, "failed-precondition", "Entrée d’horaire hors périmètre.");
   // Sans publication de section : exactement les créneaux de l'horaire de l'école.
   const sectionPublished = scopes.some(Boolean);
-  const entries = sectionPublished ? composePublishedEntries({
+  const composedEntries = sectionPublished ? composePublishedEntries({
     published: published.docs.map((snapshot) => ({ id: snapshot.id, sectionId: snapshot.data()?.sectionId })), entries: allEntries,
     classes: (await db.collection("classes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id })),
   }) : allEntries;
+  let entries = composedEntries;
+  if (sectionScope.length) {
+    const classRows = (await db.collection("classes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id }));
+    // Écoles sans document « classes » : la section enregistrée des élèves de la classe décide.
+    const studentRows = (await db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => snapshot.data());
+    const sectionOfClass = createClassSectionResolver({ classes: classRows, students: studentRows });
+    const sectionOfClassId = (classId) => sectionOfClass(classId);
+    entries = composedEntries.filter((entry) => sectionInScope(sectionScope, sectionOfClassId(entry.classId)));
+  }
   const wholeSchool = published.docs.find((snapshot) => !timetableSection(snapshot.data()));
   const timetable = wholeSchool ?? [...published.docs].sort((left, right) => (right.data()?.version ?? 0) - (left.data()?.version ?? 0))[0];
 

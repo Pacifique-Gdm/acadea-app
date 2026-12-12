@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
+import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { GradingApiError } from "./teacherGrading.js";
 import { publicationReader, runPublicationTransaction } from "./publicationTransaction.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
 import { SECTION_MANAGERS_COLLECTION, toAuthorityManagers } from "./sectionSettingsManagers.js";
-import { validateTimetable, logicalStudyClasses, studyClassSection, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable } from "./timetableValidationBundle.js";
+import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable } from "./timetableValidationBundle.js";
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
 const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
@@ -74,9 +75,10 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     // Whole-school timetable: a section-limited director may not replace the
     // other sections' active timetable (unchanged check, kept).
     const activeAssignments = assignments.filter((item) => item.active);
+    const sectionOfClass = createClassSectionResolver({ classes });
     if (!section && sections.length && activeAssignments.some((item) => {
       const schoolClass = classes.find((row) => row.id === item.classId);
-      return !schoolClass || !sections.includes(studyClassSection(schoolClass));
+      return !schoolClass || !sections.includes(sectionOfClass(schoolClass));
     })) fail(403, "permission-denied", "Votre périmètre ne couvre pas toutes les sections de cet horaire d’établissement.");
     const operationField = publishing ? "publicationRequestId" : "validationRequestId";
     const targetStatus = publishing ? "PUBLISHED" : "VALID";

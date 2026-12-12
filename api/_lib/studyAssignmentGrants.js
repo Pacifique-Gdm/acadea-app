@@ -1,4 +1,5 @@
-import { authoritySections, comparableSection } from "./studySectionScope.js";
+import { authoritySections } from "./studySectionScope.js";
+import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 const fail = (message, statusCode = 409) => { throw Object.assign(new Error(message), { statusCode, code: statusCode === 403 ? "permission-denied" : "failed-precondition" }); };
 const unique = (values) => [...new Set(values)];
 const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 500 && !value.includes("/") ? value : fail("Identifiant pédagogique invalide.", 400);
@@ -90,10 +91,9 @@ export async function saveStudyAssignments({ db, caller, body }) {
     }
     // Règle unique des sections : un compte qui couvre toute l'école n'est pas limité.
     const allowedSections = authoritySections(actorProfile, school);
-    if (allowedSections.length && requiredClassIds.some((classId) => {
-      const item = classById.get(classId) || legacyById.get(classId);
-      return item?.section && !allowedSections.includes(comparableSection(item.section));
-    })) fail("Classe hors périmètre du Directeur des études.", 403);
+    // 11/12/2026 : section certaine (champ, ascendantes, nom sans ambiguïté) ; inconnue = hors périmètre limité.
+    const sectionOfClass = createClassSectionResolver({ classes: [...legacyById.entries(), ...classById.entries()].filter(([, value]) => value).map(([id, value]) => ({ ...value, id })) });
+    if (allowedSections.length && requiredClassIds.some((classId) => !sectionInScope(allowedSections, sectionOfClass(classId)))) fail("Classe hors périmètre du Directeur des études.", 403);
     const persistedOptionIds = new Set(classRefs.filter((_, index) => classes[index].exists).map((ref) => ref.id));
     const optionClassValues = [...classRefs.map((ref, index) => classes[index].exists ? { ...classes[index].data(), id: ref.id } : legacyById.get(ref.id)), ...optionChildren.flatMap((result) => result.docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id })))].filter(Boolean);
     for (const selection of selections) {
