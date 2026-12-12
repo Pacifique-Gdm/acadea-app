@@ -61,10 +61,10 @@ export function placementClassLabel(student) {
 export function studentPlacementError(classes, student) {
   if (!student) return null;
   const className = text(student.className);
-  if (isHumanitiesLevel(className) && !text(student.option)) {
-    return { code: "missing-option", message: `Choisissez l'option de la ${className}.`, subclasses: [] };
-  }
   const parent = placementParentClass(classes, student);
+  if (isHumanitiesLevel(className) && !text(student.option)) {
+    return { code: "missing-option", message: `Choisissez l'option de la ${className}.`, subclasses: [], ...(parent ? { parentClassId: parent.id } : {}) };
+  }
   const subclasses = placementSubclasses(classes, parent, student);
   if (subclasses.length && !text(student.subClassId)) {
     return {

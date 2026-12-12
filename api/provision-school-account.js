@@ -9,7 +9,7 @@ import { requireActiveApiUser, verifyActorIdToken } from "./_lib/activeUser.js";
 import { deleteSchoolSubclass } from "./_lib/schoolSubclassDeletion.js";
 import { createSchoolSubclasses } from "./_lib/schoolSubclassCreation.js";
 import { saveManualStudent } from "./_lib/manualStudentSave.js";
-import { placeStudentsInSubclass } from "./_lib/studentSubclassPlacement.js";
+import { placeStudents } from "./_lib/studentSubclassPlacement.js";
 import { saveStudyAssignments, setStudyAssignmentActive } from "./_lib/studyAssignmentGrants.js";
 import { findProvisioningReceipt, provisioningReceipt, provisioningRequestId } from "./_lib/provisioningReceipt.js";
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
@@ -972,9 +972,9 @@ export default async function handler(req, res) {
       sendJson(res, 200, await saveManualStudent({ db, caller, body }));
       return;
     }
-    if (action === "place-students-in-subclass") {
-      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: "students.place-subclass", ...API_RATE_LIMITS.FINANCE_CREATE });
-      sendJson(res, 200, await placeStudentsInSubclass({ db, caller, body }));
+    if (action === "place-students") {
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: "students.place", ...API_RATE_LIMITS.FINANCE_CREATE });
+      sendJson(res, 200, await placeStudents({ db, caller, body }));
       return;
     }
     if (action === "save-study-assignments" || action === "set-study-assignment-active") {

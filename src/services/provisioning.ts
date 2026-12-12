@@ -299,13 +299,12 @@ export async function createSchoolSubclasses(input: { schoolId: string; schoolYe
   return payload;
 }
 
-/** Liste « Élèves à placer » : place des élèves de la classe parent dans une sous-classe (aucun montant ne change). */
-export async function placeStudentsInSubclass(input: { schoolId: string; schoolYearId: string; subclassId: string; studentIds: string[] }) {
-  const payload = await provisionSchoolAccount<{ subclassId?: string; placedCount?: number; studentIds?: string[] }>({
-    action: "place-students-in-subclass",
-    ...input,
-  }, { showEndpointOnNotFound: true });
-  if (payload.subclassId !== input.subclassId || payload.placedCount !== input.studentIds.length) {
+/** Liste « Élèves à placer » : sous-classe (frais inchangés) ou option (effet sur les frais montré avant). */
+export type StudentPlacementPreviewRow = { id: string; name: string; matricule: string; feesBeforeMinor: number; feesAfterMinor: number; refused?: "paid" };
+export type StudentPlacementResult = { mode: "preview" | "apply"; currency: "CDF" | "USD"; target: string; students: StudentPlacementPreviewRow[]; placedCount?: number };
+export async function placeStudents(input: { schoolId: string; schoolYearId: string; studentIds: string[]; mode: "preview" | "apply" } & ({ subclassId: string } | { option: string; parentClassId: string })) {
+  const payload = await provisionSchoolAccount<StudentPlacementResult>({ action: "place-students", ...input }, { showEndpointOnNotFound: true });
+  if (payload.mode !== input.mode || !Array.isArray(payload.students) || (input.mode === "apply" && payload.placedCount !== input.studentIds.length)) {
     throw new Error("Réponse de placement des élèves incomplète.");
   }
   return payload;

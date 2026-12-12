@@ -3,7 +3,9 @@ import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { PublishedTimetableDrawerEntry } from "../studies/PublishedTimetableReadOnly";
 import { canReadPublishedTimetable } from "../studies/publishedTimetableService";
-import { Baby, Building2, CalendarClock, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Wallet } from "lucide-react";
+import { Baby, Building2, CalendarClock, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Users, Wallet } from "lucide-react";
+import { takePendingMenuFamily } from "../../utils/menuIntent";
+import { STUDENTS_TO_PLACE_DESCRIPTION } from "../../components/students/StudentsToPlaceEntry";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
@@ -92,6 +94,8 @@ type MenuModuleProps = {
   maxValveDocumentBytes: number;
   onOpenBiometrics: (mode: "fingerprints" | "cards") => void;
   initialBiometricsOpen?: boolean;
+  /** Outil « Élèves à placer » (Administrateur de l'école, année active) : nombre et carte avec son tiroir. */
+  studentsToPlaceTool?: { count: number; render: (trigger: MenuToolTrigger) => ReactNode };
 };
 
 const schoolUserProvisionLabels: Record<SchoolUserProvisionRole, string> = {
@@ -128,7 +132,10 @@ export function MenuModule({
   maxValveDocumentBytes,
   onOpenBiometrics,
   initialBiometricsOpen = false,
+  studentsToPlaceTool,
 }: MenuModuleProps) {
+  // Famille demandée par le rappel de l'Accueil (« Élèves à placer » → famille « Personnes » dépliée).
+  const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
   type MenuSection = "orientationNotes" | "classVisits" | "socialSupport" | "school" | "years" | "accounts" | "personnel" | "fees" | "financial" | "valves" | "library" | "parentsDirectory" | "history" | "biometrics" | "medicalRecords";
   const [schoolForm, setSchoolForm] = useState(school);
   // Logo rangé à part : null = logo inchangé (il n'est pas réécrit).
@@ -1571,6 +1578,7 @@ export function MenuModule({
         ...sectionTool("school"),
       ] },
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
+        ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
         ...sectionTool("personnel"),
         ...sectionTool("parentsDirectory"),
         ...sectionTool("medicalRecords"),
@@ -1606,7 +1614,7 @@ export function MenuModule({
         </div>
         {schoolSaveNotice}
         {/* 11/12/2026 (Pacifique) : Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
-        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} footer={
+        <MenuFamilies families={adminMenuFamilies.filter((family) => family.tools.length > 0)} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
           <div className="mt-2 border-t border-slate-200 pt-4">
             <LogoutButton onClick={onLogout} />
           </div>

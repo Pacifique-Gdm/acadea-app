@@ -2,7 +2,7 @@
 // non bloqués, placement par la liste « Élèves à placer » qui ne change JAMAIS className ni option (dû inchangé au centime).
 import { describe, expect, it } from "vitest";
 import { saveManualStudent } from "./manualStudentSave.js";
-import { placeStudentsInSubclass } from "./studentSubclassPlacement.js";
+import { placeStudents, placeStudentsInSubclass } from "./studentSubclassPlacement.js";
 import { createSchoolSubclasses } from "./schoolSubclassCreation.js";
 import { feeAppliesToHistoricalStudent } from "./financialTransactions.js";
 import { toMoneyMinor } from "./money.js";
@@ -45,7 +45,7 @@ function fixture(extra = []) {
       const writes = [];
       const result = await callback({
         get: async (ref) => ref.path ? snapshot(ref.path) : { docs: [...rows.keys()].filter((path) => path.startsWith(`${ref.collection}/`))
-          .filter((path) => ref.filters.every(([field, op, value]) => { const v = rows.get(path)?.[field]; return op === ">=" ? v >= value : op === "<" ? v < value : v === value; })).map(snapshot) },
+          .filter((path) => ref.filters.every(([field, op, value]) => { const v = rows.get(path)?.[field]; return op === ">=" ? v >= value : op === "<" ? v < value : op === "in" ? value.includes(v) : v === value; })).map(snapshot) },
         set: (ref, data) => writes.push([ref.path, data]), create: (ref, data) => writes.push([ref.path, data]), delete: (ref) => writes.push([ref.path, null]),
         update: (ref, data) => { updates.push([ref.path, data]); writes.push([ref.path, { ...rows.get(ref.path), ...data }]); },
       });
@@ -162,5 +162,44 @@ describe("liste « Élèves à placer » : placement par le serveur", () => {
     await expect(placeStudentsInSubclass({ db, caller: admin, body: body("cc-a", [id("l")]) })).rejects.toMatchObject({ code: "missing-option" });
     await expect(placeStudentsInSubclass({ db, caller: admin, body: body("cteb7", [id("i")]) })).rejects.toMatchObject({ code: "not-found" });
     expect(updates).toEqual([]);
+  });
+
+  describe("placement dans une option (Humanités sans option)", () => {
+    const feeRows = fees.map((fee) => [`feeTypes/${fee.id}`, { ...fee, schoolId: "school-a", schoolYearId: "year-a" }]);
+    const optionBody = (studentIds, mode, option = "Coupe et Couture") => ({ schoolId: "school-a", schoolYearId: "year-a", option, parentClassId: LEVEL, studentIds, mode });
+
+    it("aperçu puis placement : dû = frais sans option + frais de l'option, exactement ; className inchangé", async () => {
+      const { db, rows, updates } = fixture([...feeRows, [`students/${id("m")}`, pupil("m", { classId: LEVEL, className: "4ème Humanité", section: "Secondaire" })]]);
+      const previous = structuredClone(rows.get(`students/${id("m")}`));
+      const preview = await placeStudents({ db, caller: secretary, body: optionBody([id("m")], "preview") });
+      expect(preview).toMatchObject({ mode: "preview", students: [{ id: id("m"), feesBeforeMinor: 1505, feesAfterMinor: 22545 }] });
+      expect(preview.students[0].refused).toBeUndefined();
+      expect(updates).toEqual([]);
+      await placeStudents({ db, caller: secretary, body: optionBody([id("m")], "apply") });
+      const after = rows.get(`students/${id("m")}`);
+      expect(after).toMatchObject({ className: "4ème Humanité", classId: LEVEL, option: "Coupe et Couture", classOptionKey: OPTION_KEY });
+      expect(dueMinor(previous)).toBe(1505);
+      expect(dueMinor(after) - dueMinor(previous)).toBe(21040);
+      const audit = [...rows.entries()].find(([path]) => path.startsWith("auditLogs/"))[1];
+      expect(audit.metadata.changes).toContain("Frais de l'année");
+      expect(audit.metadata.placement).toBe("option");
+    });
+
+    it("un élève qui a déjà payé cette année est refusé (renvoyé au caissier) ; rien n'est écrit", async () => {
+      const { db, updates } = fixture([...feeRows,
+        [`students/${id("n")}`, pupil("n", { classId: LEVEL, className: "4ème Humanité", section: "Secondaire" })],
+        ["payments/pay-n", { studentId: id("n"), schoolId: "school-a", schoolYearId: "year-a", amount: 10 }],
+      ]);
+      const preview = await placeStudents({ db, caller: admin, body: optionBody([id("n")], "preview") });
+      expect(preview.students[0]).toMatchObject({ refused: "paid" });
+      await expect(placeStudents({ db, caller: admin, body: optionBody([id("n")], "apply") })).rejects.toMatchObject({ code: "paid-option-change" });
+      expect(updates).toEqual([]);
+    });
+
+    it("refuse une option que l'école n'a pas", async () => {
+      const { db, updates } = fixture([[`students/${id("o")}`, pupil("o", { classId: LEVEL, className: "4ème Humanité" })]]);
+      await expect(placeStudents({ db, caller: admin, body: optionBody([id("o")], "apply", "Électricité") })).rejects.toBeTruthy();
+      expect(updates).toEqual([]);
+    });
   });
 });
