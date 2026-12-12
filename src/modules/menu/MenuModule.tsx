@@ -1591,7 +1591,7 @@ export function MenuModule({
         ...sectionTool("history"),
       ] },
       { id: "moi", title: "Mon espace", subtitle: "Ce qui vous concerne personnellement.", icon: CircleUserRound, colorClass: "bg-slate-500", tools: [
-        ...(user.schoolId === school.id ? [{ key: "ownPayroll", title: "Salaire/Prime", description: "Mes paiements.", icon: Banknote, render: (trigger: MenuToolTrigger) => <OwnPayrollEntry user={user} school={school} trigger={trigger} /> }] : []),
+        ...(user.schoolId === school.id ? [{ key: "ownPayroll", title: "Salaire / Prime", description: "Mes paiements.", icon: Banknote, render: (trigger: MenuToolTrigger) => <OwnPayrollEntry user={user} school={school} trigger={trigger} /> }] : []),
         ...(renderStaffChildren ? [{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement.", icon: Baby, cardProps: { "data-staff-children-entry": "" }, render: () => renderStaffChildren() }] : []),
         { key: "appearance", title: "Apparence", description: "Clair, sombre ou automatique.", icon: SunMoon, keywords: "mode sombre clair theme", cardProps: { "data-appearance-entry": "" }, render: (trigger: MenuToolTrigger) => <AppearanceSettings trigger={trigger} /> },
         { key: "ownPassword", title: "Changer mon mot de passe", description: "Mot de passe actuel, puis le nouveau deux fois.", icon: KeyRound, keywords: "mot de passe password", cardProps: { "data-own-password-entry": "" }, render: (trigger: MenuToolTrigger) => <OwnPasswordEntry email={user.email} trigger={trigger} /> },

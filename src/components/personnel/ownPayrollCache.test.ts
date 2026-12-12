@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createOwnPayrollCache, OWN_PAYROLL_CACHE_MS } from "./ownPayrollCache";
 
-describe("lot 26b : Salaire/Prime préparé dès l'affichage du Menu", () => {
+describe("lot 26b : Salaire / Prime préparé dès l'affichage du Menu", () => {
   it("un seul appel serveur entre le préchargement et l'ouverture du drawer", async () => {
     let time = 0;
     const loader = vi.fn(async () => ["paiement"]);

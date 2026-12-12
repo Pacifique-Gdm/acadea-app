@@ -216,7 +216,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
     } finally { await context.close(); }
   });
 
-  test("Salaire/Prime, historique et options scolaires restent utilisables aux trois largeurs", async ({ browser }) => {
+  test("Salaire / Prime, historique et options scolaires restent utilisables aux trois largeurs", async ({ browser }) => {
     for (const account of [accounts.admin, accounts.secretary, accounts.cashier]) {
       const { context, remoteRequests, authStatuses, authCodes, authProjects, firestoreProjects } = await isolatedContext(browser);
       try {
@@ -225,10 +225,10 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         await login(page, account, authStatuses, authCodes, remoteRequests, authProjects, firestoreProjects);
         await page.getByRole("button", { name: "Menu", exact: true }).last().click();
         if (account.role === "school_admin") await page.getByRole("button", { name: /^Mon espace/ }).click();
-        const payroll = page.getByRole("button", { name: /Salaire\/Prime/ }).first();
+        const payroll = page.getByRole("button", { name: /Salaire \/ Prime/ }).first();
         await expect(payroll).toBeVisible();
         await payroll.click();
-        const drawer = page.getByRole("dialog", { name: "Salaire/Prime" });
+        const drawer = page.getByRole("dialog", { name: "Salaire / Prime" });
         await expect(drawer).toBeVisible();
         for (const width of [1440, 768, 390]) {
           await page.setViewportSize({ width, height: 900 });

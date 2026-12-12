@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 const source = readFileSync(new URL("./PersonnelPayrollHistory.tsx", import.meta.url), "utf8");
 const coordination = readFileSync(new URL("../../modules/coordination/CoordinationControl.tsx", import.meta.url), "utf8");
 
-describe("historique Salaire/Prime", () => {
+describe("historique Salaire / Prime", () => {
   it("aligne les actions à droite sur une seule ligne pour Caissier et Administrateur", () => {
     expect(source).toContain("grid-cols-[minmax(0,1fr)_auto] items-center");
     expect(source).toContain("flex shrink-0 flex-nowrap items-center");
@@ -20,7 +20,7 @@ describe("historique Salaire/Prime", () => {
     expect(source).toContain("MODIFIER CETTE PRIME");
   });
   it("renomme seulement Coordination et place l'export après Date fin", () => {
-    expect(coordination).toContain('<option value="payroll">Salaire/Prime</option>');
+    expect(coordination).toContain('<option value="payroll">Salaire / Prime</option>');
     expect(coordination.indexOf('aria-label="Date fin historique"')).toBeLessThan(coordination.indexOf('runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)'));
     expect(coordination).toContain("startDate={historyStart} endDate={historyEnd}");
   });

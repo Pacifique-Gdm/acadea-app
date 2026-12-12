@@ -48,7 +48,7 @@ export function formatDateAtHour(value: string | number | Date | undefined | nul
 }
 
 /**
- * Fonction d'un bénéficiaire Salaire/Prime. Les paiements enregistrés gardent le code du rôle (ex. « study_director ») :
+ * Fonction d'un bénéficiaire Salaire / Prime. Les paiements enregistrés gardent le code du rôle (ex. « study_director ») :
  * on l'écrit en français. `studyFunction` : fonction lue sur le compte (liste à jour) ; absente pour un ancien paiement,
  * on écrit alors « Direction des études » sans deviner la fonction.
  */

@@ -64,7 +64,7 @@ describe("« Enfants » : pas de rechargement à chaque accès (comme l'Année s
 });
 
 describe("Menu : « Enfants » est le 3e bouton de la liste", () => {
-  it("administrateur : Emploi du temps, Salaire/Prime, Enfants, puis Répartition et les autres", () => {
+  it("administrateur : Emploi du temps, Salaire / Prime, Enfants, puis Répartition et les autres", () => {
     const app = read("src/App.tsx");
     const adminMenu = app.slice(app.indexOf('{!standaloneAdminRoute && activeTab === "menu" && ('));
     expect(increasing(order(adminMenu, ["<PublishedTimetableDrawerEntry", "<MenuModule"]))).toBe(true);
@@ -73,7 +73,7 @@ describe("Menu : « Enfants » est le 3e bouton de la liste", () => {
     expect(menu).toContain("      <OwnPayrollEntry user={user} school={school} />\n      {renderStaffChildren?.()}\n      <FeeAllocationEntry user={user} schools={[school]} />\n      {visibleMenuSections");
   });
 
-  it("secrétaire : Salaire/Prime, Emploi du temps, Enfants, puis Valves et les autres", () => {
+  it("secrétaire : Salaire / Prime, Emploi du temps, Enfants, puis Valves et les autres", () => {
     const menu = read("src/modules/secretary/SecretaryMenuModule.tsx");
     expect(increasing(order(menu, ["<OwnPayrollEntry", "{renderPublishedTimetable?.()}", "{renderStaffChildren?.()}", ">Valves</span>"]))).toBe(true);
     expect(menu).toContain("      {renderPublishedTimetable?.()}\n      {renderStaffChildren?.()}\n");
@@ -84,7 +84,7 @@ describe("Menu : « Enfants » est le 3e bouton de la liste", () => {
 
   // Accord de l'utilisateur (26/11/2026) : Directeur des études = Enfants 3e puis Répartition ;
   // Préfet d'études = Enfants 3e puis Discipline (bouton affiché pour le Préfet seulement).
-  it("direction des études : Assistant IA, Salaire/Prime, Enfants, puis Répartition (Préfet : Enfants, puis Discipline)", () => {
+  it("direction des études : Assistant IA, Salaire / Prime, Enfants, puis Répartition (Préfet : Enfants, puis Discipline)", () => {
     const portal = read("src/modules/studies/StudyDirectorPortal.tsx");
     expect(portal).toContain("<StudyAiAssistant user={user} school={school} year={year} data={data} /><OwnPayrollEntry user={user} school={school} /><StaffChildrenEntry school={school} />{isPrefectOfStudies(user) && <button type=\"button\" className={menuButton} onClick={() => setDrawer(\"grade-validation\")}><ClipboardCheck className=\"h-5 w-5 shrink-0\"/><strong>Validation des bulletins</strong></button>}{isPrefectOfStudies(user) && <button type=\"button\" className={menuButton} onClick={() => setDrawer(\"prefect-discipline\")}><ShieldAlert className=\"h-5 w-5 shrink-0\"/><strong>Discipline</strong></button>}<FeeAllocationEntry user={user} schools={[school]} />");
   });

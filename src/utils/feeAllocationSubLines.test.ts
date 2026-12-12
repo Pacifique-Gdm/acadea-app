@@ -33,7 +33,7 @@ describe("lignes « ↳ » des sous-rubriques", () => {
     expect(html).toMatch(/↳ Craies<\/span><\/td><td[^>]*><span class="cell-inner">30 %</);
     expect(html).toContain("↳ Non affecté (Fonctionnement)");
     expect(html).toContain("—");
-    expect((html.match(/Total USD : prévu[^<]*/g) ?? [])).toEqual(plain.match(/Total USD : prévu[^<]*/g));
+    expect((html.match(/Total \(\$\) : prévu[^<]*/g) ?? [])).toEqual(plain.match(/Total \(\$\) : prévu[^<]*/g));
     expect(plain).not.toContain("↳");
   });
   it("tableaux du drawer (et vue partagée, même tableau) : lignes « ↳ » non cliquables, situation globale seulement", () => {

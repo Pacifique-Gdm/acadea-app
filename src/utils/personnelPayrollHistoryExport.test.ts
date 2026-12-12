@@ -9,7 +9,7 @@ const payment = (id: string, schoolId = "school-a", currency: "CDF" | "USD" = "C
 }) as PayrollHistoryEntry;
 const schools = [{ id: "school-a", name: "École A" }] as School[];
 
-describe("export sécurisé de l'historique Salaire/Prime", () => {
+describe("export sécurisé de l'historique Salaire / Prime", () => {
   it("récupère plusieurs pages filtrées sans doublon, pas seulement la page visible", async () => {
     const pages = [
       { payments: Array.from({ length: 50 }, (_, index) => payment("pay-" + index)), nextCursor: { paidAt: "2026-10-10", id: "pay-49" } },
