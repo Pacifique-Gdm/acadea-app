@@ -188,11 +188,14 @@ function ConfirmPlacement({ pending, busy, onCancel, onConfirm }: { pending: Pen
           </> : <>
             {accepted.length > 0 && <div className="rounded border border-orange-300 bg-orange-50 p-3 text-orange-950">
               <p className="font-bold">Effet sur les frais de cette année (par élève) :</p>
-              <table className="mt-2 w-full text-left text-[13px]">
-                <thead><tr><th className="py-1 pr-2">Élève</th><th className="py-1 pr-2">Avant (sans option)</th><th className="py-1">Après ({target.label})</th></tr></thead>
-                <tbody>{accepted.map((row) => <tr key={row.id} className="border-t border-orange-200"><td className="py-1 pr-2">{row.name}</td>
-                  <td className="whitespace-nowrap py-1 pr-2">{money(row.feesBeforeMinor, preview.currency)}</td><td className="whitespace-nowrap py-1 font-semibold">{money(row.feesAfterMinor, preview.currency)}</td></tr>)}</tbody>
-              </table>
+              <p className="mt-1 text-[13px]">Avant (sans option) → après ({target.label}) :</p>
+              {/* Une ligne par élève, montants sous le nom : rien n'est coupé, ni à 320 ni à 1366. */}
+              <ul className="mt-1 grid min-w-0 gap-1" data-placement-fee-effects>
+                {accepted.map((row) => <li key={row.id} className="min-w-0 border-t border-orange-200 pt-1">
+                  <span className="block break-words">{row.name}</span>
+                  <span className="block break-words font-semibold">{money(row.feesBeforeMinor, preview.currency)} → {money(row.feesAfterMinor, preview.currency)}</span>
+                </li>)}
+              </ul>
               <p className="mt-2">Paiements déjà faits et arriérés des années passées : inchangés.</p>
             </div>}
             {refused.map((row) => <p key={row.id} className="text-red-800">{row.name} n'est pas placé : il a déjà payé cette année, seul le caissier peut changer son option.</p>)}

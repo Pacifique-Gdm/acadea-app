@@ -26,6 +26,11 @@ const NARROW = { width: 320, height: 800 };
 async function settled(page: Page) {
   await expect(page.getByTestId("loading-skeleton")).toHaveCount(0, { timeout: 30_000 });
   await expect(page.locator("[data-students-to-place-loading]")).toHaveCount(0);
+  // Fondus et transitions finis (jamais de capture au milieu d'un fondu) ; les animations sans fin sont ignorées.
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => undefined))),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]));
 }
 
 test("élèves à placer : rappel, Menu, tiroir, sous-classe et option, argent au centime", async ({ browser }) => {
@@ -174,7 +179,14 @@ test("élèves à placer : rappel, Menu, tiroir, sous-classe et option, argent a
     await optionGroup.getByLabel("Placer les cochés de 4ème Humanité dans").selectOption({ label: "Sciences" });
     await optionGroup.getByRole("button", { name: "Placer (2)" }).click();
     await expect(dialog).toContainText("Placer 1 élève dans l'option Sciences (4ème Humanité) ?");
-    await expect(dialog.getByRole("row").filter({ hasText: "PLACEG" })).toContainText(/15,05\s*FC.*225,45\s*FC/);
+    const effect = dialog.locator("[data-placement-fee-effects] li").filter({ hasText: "PLACEG" });
+    await expect(effect).toContainText(/15,05\s*FC\s*→\s*225,45\s*FC/);
+    // Rien n'est coupé : chaque ligne tient dans la fenêtre de confirmation, à 1366 comme à 320.
+    for (const size of [WIDE, NARROW]) {
+      await page.setViewportSize(size);
+      expect(await dialog.evaluate((element) => [...element.querySelectorAll("*")].every((child) => child.scrollWidth <= child.clientWidth + 1 || getComputedStyle(child).overflowX !== "visible" || child.getBoundingClientRect().right <= element.getBoundingClientRect().right + 1))).toBe(true);
+    }
+    await page.setViewportSize(WIDE);
     await expect(dialog).toContainText("Paiements déjà faits et arriérés des années passées : inchangés.");
     await expect(dialog).toContainText("PLACEH Fictif Un n'est pas placé : il a déjà payé cette année, seul le caissier peut changer son option.");
     await shot(page, "5-confirmation-option");
@@ -198,6 +210,8 @@ test("élèves à placer : rappel, Menu, tiroir, sous-classe et option, argent a
     await page.locator('[data-menu-tool="history"]').click();
     await expect(page.getByText(/Élève placé/).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/Frais de l'année : 15,05\s*FC → 225,45\s*FC/).first()).toBeVisible();
+    await expect(page.getByText(`Élève placé — 7ème CTEB → 7ème CTEB - A`, { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("Références internes mises à jour")).toHaveCount(0);
     await shot(page, "6-historique");
   } finally {
     for (const session of sessions) await session.close();

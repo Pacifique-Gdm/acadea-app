@@ -8,12 +8,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { requiredStudentSection } from "./studentSection.js";
-import { buildStudentChangeLog, summarizeStudentChanges } from "./studentChangeLog.js";
+import { buildStudentChangeLog } from "./studentChangeLog.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { feeAppliesToHistoricalStudent } from "./financialTransactions.js";
 import { toMoneyMinor } from "./money.js";
 import { hasYearPayments } from "../../src/utils/classChangeGuard.js";
-import { isHumanitiesLevel } from "../../src/utils/studentPlacement.js";
+import { isHumanitiesLevel, placementClassLabel } from "../../src/utils/studentPlacement.js";
 
 export const MAX_STUDENTS_PER_PLACEMENT = 100;
 export const PAID_OPTION_MESSAGE = "a déjà payé cette année : seul le caissier peut changer son option.";
@@ -166,7 +166,9 @@ export async function placeStudents({ db, caller, body }) {
       transaction.set(db.doc(`auditLogs/audit_${logId}`), buildServerAudit({ id: `audit_${logId}`, eventType: AUDIT_EVENT_TYPES.STUDENT_UPDATED,
         actor: { ...caller, name: actorName }, schoolId, schoolYearId, resourceType: "student", resourceId: student.id,
         metadata: { matricule: text(student.matricule), student: changeLog.studentName, fields: changeLog.fields.join(", "),
-          changes: `Élève placé — ${summarizeStudentChanges(changeLog)}${feeChange}`, placement: subclass ? "subclass" : "option" } }));
+          // De quelle classe à quelle classe : « 7ème CTEB → 7ème CTEB - A » (qui et quand : auteur et date de la trace).
+          changes: `Élève placé — ${placementClassLabel(student)} → ${subclass ? targetLabel : placementClassLabel({ ...student, ...changes })}${feeChange}`,
+          placement: subclass ? "subclass" : "option" } }));
     }
     return { mode, currency, target: targetLabel, subclassId: subclassId || undefined, option: optionLabel || undefined, placedCount: plans.length, studentIds: ids, students: summary };
   });

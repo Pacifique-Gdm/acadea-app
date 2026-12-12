@@ -135,6 +135,9 @@ describe("liste « Élèves à placer » : placement par le serveur", () => {
       expect(Object.keys(changes)).not.toContain("option");
     }
     expect([...rows.keys()].filter((path) => path.startsWith("studentChangeLogs/"))).toHaveLength(2);
+    // Historique : de quelle classe à quelle classe, sans « Références internes ».
+    const audits = [...rows.entries()].filter(([path]) => path.startsWith("auditLogs/")).map(([, value]) => value.metadata.changes);
+    expect(audits).toEqual(["Élève placé — 7ème CTEB → 7ème CTEB - B", "Élève placé — 7ème CTEB → 7ème CTEB - B"]);
   });
 
   it("place un élève (3 étages) dans la sous-classe de SON option ; le dû reste identique au centime", async () => {
@@ -181,7 +184,7 @@ describe("liste « Élèves à placer » : placement par le serveur", () => {
       expect(dueMinor(previous)).toBe(1505);
       expect(dueMinor(after) - dueMinor(previous)).toBe(21040);
       const audit = [...rows.entries()].find(([path]) => path.startsWith("auditLogs/"))[1];
-      expect(audit.metadata.changes).toContain("Frais de l'année");
+      expect(audit.metadata.changes).toBe("Élève placé — 4ème Humanité → 4ème Humanité Coupe et Couture · Frais de l'année : 15,05 FC → 225,45 FC");
       expect(audit.metadata.placement).toBe("option");
     });
 
