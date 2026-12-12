@@ -58,6 +58,7 @@ import { AllocationModelCard, AllocationModelScreen } from "./FeeAllocationModel
 import { useAllocationModel } from "./feeAllocationModelState";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { CoordinationModelBanner, useCoordinationModelStatus } from "./CoordinationModelBanner";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 /** Version 1.15.2 : description sous le bouton du Menu, comme les autres entrées. */
 export const FEE_ALLOCATION_MENU_DESCRIPTION = "Parts des frais par rubrique, encaissements et dépenses.";
@@ -100,7 +101,7 @@ export function FeeAllocationEntry({ user, schools, selectedSchoolId = "", onSch
       <span className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><ChartPie className="h-5 w-5" /></span><span className="min-w-0"><span className="block break-words font-bold text-ink">Répartition des frais</span><span id="menu-repartition-description" className="mt-1 block break-words text-sm text-slate-500">{FEE_ALLOCATION_MENU_DESCRIPTION}</span></span></span>
     </button>}
     {open && <AdminDrawer title="Répartition des frais" closeLabel="Fermer Répartition des frais" width="wide" onClose={() => setOpen(false)}
-      toolbar={onSchoolChange && <label className="grid gap-1 text-sm">Établissement<select className="input" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">Toutes les écoles autorisées</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></label>}>
+      toolbar={onSchoolChange && <label className="grid gap-1 text-sm">Établissement<select className="input" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">Toutes les écoles autorisées</option>{schools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select></label>}>
       <FeeAllocationContent key={`${user.id}:${selected.map((school) => school.id).sort().join("|")}`} user={user} schools={selected} institution={institution} />
     </AdminDrawer>}
   </>;

@@ -32,6 +32,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { formatPercentFr } from "../../utils/percentFr";
 import { CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
 import { feeRateLabelTone } from "../../utils/feeRateLabelTone";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 function dateKey(date: Date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -265,7 +266,7 @@ export function CoordinationDashboard({
     <div className="grid min-w-0 gap-3">
       <div className="min-w-0" data-testid="coordination-dashboard-heading"><h1 className="text-2xl font-bold text-ink">Accueil</h1><p className="text-sm text-slate-500">Statistiques limitées aux années actives alignées de la Coordination.</p></div>
       <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(8.75rem,1fr)_minmax(8.75rem,1fr)_auto_auto] xl:grid-cols-[minmax(180px,1.25fr)_minmax(160px,1fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto_auto]" data-testid="coordination-dashboard-actions">
-        <select className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"}{firstLoad ? " (…)" : ` (${formatCount(schools.length)})`}</option>{schools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select>
+        <select className="input" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"}{firstLoad ? " (…)" : ` (${formatCount(schools.length)})`}</option>{schools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select>
         <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input" aria-label="Filtrer par section"><option value="all">Toutes les sections</option>{sectionChoices.map((section) => <option key={section} value={section}>{schoolSectionLabels[section]}</option>)}</select>
         <input value={typedStartDate} onChange={(event) => updateDate("start", event.target.value)} type="date" max={today} className="input" aria-label="Date de début" />
         <input value={typedEndDate} onChange={(event) => updateDate("end", event.target.value)} type="date" max={today} className="input" aria-label="Date de fin" />

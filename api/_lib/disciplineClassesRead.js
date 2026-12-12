@@ -1,7 +1,8 @@
 import { authoritySectionsFor } from "./studySectionScope.js";
+import { classSectionOf, sectionInScope } from "../../src/utils/classSection.js";
 import { requireActiveApiUser } from "./activeUser.js";
 import { PublishedTimetableReadError } from "./publishedTimetableRead.js";
-import { studyClassSection, userSectionIds } from "./timetableValidationBundle.js";
+import { userSectionIds } from "./timetableValidationBundle.js";
 
 const denied = () => { throw new PublishedTimetableReadError(403, "permission-denied", "Consultation des classes non autorisée."); };
 const identifier = value => typeof value === "string" && value.length > 0 && value.length <= 200 && !value.includes("/");
@@ -27,10 +28,10 @@ export async function readDisciplineClasses({ db, caller, schoolYearId }) {
     if (visited.has(record.id)) denied();
     visited.add(record.id);
     const parent = !record.section && records.find(item => item.id === record.parentClassId);
-    return parent ? sectionOf(parent, visited) : studyClassSection(record);
+    return parent ? sectionOf(parent, visited) : classSectionOf(record);
   };
   return records.filter(record => record.schoolId === caller.schoolId && record.schoolYearId === schoolYearId && record.active !== false && typeof record.name === "string")
-    .filter(record => !sections.length || sections.includes(sectionOf(record)))
+    .filter(record => sectionInScope(sections, sectionOf(record)))
     .map(record => {
       const result = { id: record.id, schoolId: caller.schoolId, schoolYearId, name: record.name, section: sectionOf(record), active: true };
       for (const key of ["option", "parentClassId", "classOptionKey", "subClassLabel"]) {

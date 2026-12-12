@@ -31,6 +31,7 @@ import { useHeaderAd } from "../../hooks/useHeaderAd";
 import { useAdSuppression } from "../../services/adSuppression";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 type CoordinationTab = "dashboard" | "students" | "control" | "messages" | "menu";
 const emptySupervisionModel: CoordinationDashboardReadModel = { students: [], feeTypes: [], payments: [], expenses: [], personnel: [], schoolYears: [] };
@@ -375,7 +376,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     </header>
     <PushNotificationPrompt user={user} />
     <section data-testid="coordination-content" className="grid gap-4 px-4 py-5">
-      {tab !== "dashboard" && tab !== "control" && tab !== "students" && <div className="rounded border border-blue-100 bg-blue-50 p-4 text-sm"><b>École</b><select className="input mt-2 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => setSelectedSchoolId(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({activeSchools.length})</option>{activeSchools.map((school) => <option key={school.id} value={school.id}>{school.name}</option>)}</select></div>}
+      {tab !== "dashboard" && tab !== "control" && tab !== "students" && <div className="rounded border border-blue-100 bg-blue-50 p-4 text-sm"><b>École</b><select className="input mt-2 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => setSelectedSchoolId(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({activeSchools.length})</option>{activeSchools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, activeSchools)}</option>)}</select></div>}
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
       {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={!schoolsReady || supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} summary={summaryMode === "summary" ? summaryState : null} summaryFallback={summaryFallback} onSummaryWindowChange={onSummaryWindowChange} onSummaryRefused={onSummaryRefused} /></KeptTab>}
       {coordination && <KeptTab id="students" active={tab} visited={visitedTabs}>

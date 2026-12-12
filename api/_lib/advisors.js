@@ -1,7 +1,10 @@
 import { GradingApiError } from "./teacherGrading.js";
 import { calculateConsolidatedReport, GRADE_SLOTS } from "./consolidatedGrading.js";
-import { authoritySections, comparableSection, profileSections, teacherInSections } from "./studySectionScope.js";
+import { authoritySections, comparableSection, profileSections, teacherInSections, teacherSections } from "./studySectionScope.js";
 import { requireActiveSchoolYear } from "./schoolYear.js";
+import { createClassSectionResolver, resolveClassSectionWithLookup, sectionInScope } from "../../src/utils/classSection.js";
+import { canonicalClassNameFromRecordId } from "../../src/utils/studentYearTransition.js";
+import { studentDisplayName, teacherDisplayName } from "../../src/utils/personDisplay.js";
 
 // Lots 10 et 11 : Conseiller pédagogique et Conseiller d'orientation.
 // Tout est lu et écrit par le serveur : le navigateur n'a aucun accès direct aux élèves, aux cotes,
@@ -25,7 +28,12 @@ const required = (value, label) => {
 };
 const chunks = (values) => Array.from({ length: Math.ceil(values.length / 30) }, (_, index) => values.slice(index * 30, index * 30 + 30));
 const inSections = (sections, section) => !sections.length || sections.includes(comparableSection(section));
-const teacherLabel = (teacher) => textField(teacher?.fullName) || `${textField(teacher?.lastName)} ${textField(teacher?.firstName)}`.trim() || "Enseignant";
+// 11/12/2026 : le nom de l'enseignant vient de son compte (users.name) ; la fiche `teachers` n'a souvent que userId.
+const teacherLabel = (teacher, teacherUser) => teacherDisplayName(teacher, teacherUser);
+// 11/12/2026 : section CERTAINE d'une classe (champ `section`, sinon parente, sinon nom sans ambiguïté), jamais
+// « Primaire » par défaut. Une classe de section inconnue n'est vue que par un compte de toute l'école.
+const classSectionIn = (classes, students = []) => createClassSectionResolver({ classes, students });
+const classInSections = (sections, sectionOfClass) => (item) => sectionInScope(sections, sectionOfClass(item));
 const activeProfile = (profile, role, schoolId) => profile?.role === role && profile?.schoolId === schoolId && profile?.active !== false && profile?.status !== "inactive";
 
 /** Lit le compte, l'école et l'année ; refuse tout compte qui n'a pas un des rôles demandés. */
@@ -51,14 +59,26 @@ export async function requireSchoolActor(db, caller, schoolId, schoolYearId, rol
 }
 
 /** Calcul pur : enseignants des sections, leurs cours (lecture seule) et les compteurs du Dashboard. */
-export function computeAdvisorOverview({ sections, teachers, teacherUsers = [], classes, subjects, assignments }) {
-  const scopedClasses = new Map(classes.filter((item) => item.active !== false && inSections(sections, item.section)).map((item) => [item.id, item]));
-  const classSectionById = new Map(classes.map((item) => [item.id, comparableSection(item.section)]));
+export function computeAdvisorOverview({ sections, teachers, teacherUsers = [], classes: classRecords, subjects, assignments, students = [] }) {
+  // Écoles sans document « classes » : une classe citée par une affectation existe par son identifiant ; son nom vient
+  // des élèves (ou de l'identifiant) et sa section de la section enregistrée de ses élèves.
+  const known = new Set(classRecords.map((item) => item.id));
+  const virtualClasses = [...new Set(assignments.filter((item) => item.active !== false && typeof item.classId === "string" && item.classId && !known.has(item.classId)).map((item) => item.classId))]
+    .map((id) => ({ id, name: textField(students.find((student) => student.classId === id || student.subClassId === id)?.className) || canonicalClassNameFromRecordId(id) || "Classe" }));
+  const classes = [...classRecords, ...virtualClasses];
+  const sectionOfClass = classSectionIn(classes, students);
+  const scopedClasses = new Map(classes.filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item)).map((item) => [item.id, item]));
+  const classSectionById = new Map(classes.map((item) => [item.id, sectionOfClass(item)]));
   const subjectName = new Map(subjects.map((item) => [item.id, textField(item.name)]));
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
   const activeAssignments = assignments.filter((item) => item.active !== false && scopedClasses.has(item.classId));
+  // Conseiller (lecture seule) limité à ses sections : un enseignant sans section n'est montré que s'il a un cours
+  // dans une classe de ses sections (sinon il appartiendrait à toutes les sections).
+  const coursesInScope = new Set(activeAssignments.map((item) => item.teacherId));
   const rows = teachers.filter((teacher) => teacher.status !== "inactive" && !teacher.deletedAt)
-    .filter((teacher) => teacherInSections({ sections, teacherId: teacher.id, teacher, teacherUser: userById.get(teacher.userId), assignments, classSectionById }))
+    .filter((teacher) => !sections.length || coursesInScope.has(teacher.id)
+      || (teacherSections(teacher, userById.get(teacher.userId)).length > 0
+        && teacherInSections({ sections, teacherId: teacher.id, teacher, teacherUser: userById.get(teacher.userId), assignments, classSectionById })))
     .map((teacher) => {
       const courses = activeAssignments.filter((item) => item.teacherId === teacher.id).map((item) => ({
         classId: item.classId, subjectId: item.subjectId,
@@ -66,9 +86,9 @@ export function computeAdvisorOverview({ sections, teachers, teacherUsers = [], 
         className: textField(scopedClasses.get(item.classId)?.name) || "Classe",
         weeklyPeriods: Number.isFinite(item.weeklyPeriods) && item.weeklyPeriods > 0 ? item.weeklyPeriods : 0,
       })).sort((a, b) => a.className.localeCompare(b.className, "fr") || a.subjectName.localeCompare(b.subjectName, "fr"));
-      return { id: teacher.id, teacherName: teacherLabel(teacher), courses, weeklyPeriods: courses.reduce((sum, course) => sum + course.weeklyPeriods, 0) };
+      return { id: teacher.id, teacherName: teacherLabel(teacher, userById.get(teacher.userId)), courses, weeklyPeriods: courses.reduce((sum, course) => sum + course.weeklyPeriods, 0) };
     }).sort((a, b) => a.teacherName.localeCompare(b.teacherName, "fr"));
-  const classesList = [...scopedClasses.values()].map((item) => ({ id: item.id, name: textField(item.name) || "Classe", section: comparableSection(item.section) ?? "" }))
+  const classesList = [...scopedClasses.values()].map((item) => ({ id: item.id, name: textField(item.name) || "Classe", section: sectionOfClass(item) ?? "" }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return {
     sections: [...sections],
@@ -89,7 +109,7 @@ export function computeAdvisorStudents({ sections, students }) {
   return students.filter((student) => !student.deletedAt && inSections(sections, student.section))
     .map((student) => ({
       id: student.id,
-      name: textField(student.fullName) || `${textField(student.lastName)} ${textField(student.firstName)}`.trim() || textField(student.name) || "Élève",
+      name: studentDisplayName(student),
       matricule: textField(student.matricule),
       className: textField(student.className),
       section: comparableSection(student.section) ?? textField(student.section),
@@ -103,7 +123,8 @@ export function computeAdvisorStudents({ sections, students }) {
 export function advisorReports({ sections, students, classes, subjects, assignments, configs, entries }) {
   const scopedStudents = students.filter((student) => !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE" && inSections(sections, student.section));
   const reports = [];
-  for (const schoolClass of classes.filter((item) => item.active !== false && inSections(sections, item.section))) {
+  const sectionOfClass = classSectionIn(classes, students);
+  for (const schoolClass of classes.filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item))) {
     try {
       const report = calculateConsolidatedReport({ classId: schoolClass.id, students: scopedStudents, classes, subjects, assignments, configs, entries });
       if (report.students.length) reports.push({ schoolClass, report });
@@ -119,7 +140,7 @@ export function computeAdvisorGrades(input) {
   const classesOut = advisorReports(input).map(({ schoolClass, report }) => ({
     classId: schoolClass.id,
     className: textField(schoolClass.name) || "Classe",
-    section: comparableSection(schoolClass.section) ?? "",
+    section: classSectionIn(input.classes, input.students)(schoolClass) ?? "",
     students: report.students.length,
     slots: GRADE_SLOTS.map((slot) => {
       const complete = report.students.filter((row) => row.evaluations[slot]?.complete);
@@ -140,7 +161,8 @@ export async function loadGradingSources(db, schoolId, schoolYearId, sections) {
     scoped("subjects").get().then(serialize),
     scoped("pedagogicalAssignments").where("active", "==", true).get().then(serialize),
   ]);
-  const classIds = classes.filter((item) => inSections(sections, item.section)).map((item) => item.id);
+  const sectionOfClass = classSectionIn(classes, students);
+  const classIds = classes.filter((item) => classInSections(sections, sectionOfClass)(item)).map((item) => item.id);
   const byClass = async (name) => (await Promise.all(chunks(classIds).map((part) => scoped(name).where("classId", "in", part).get()))).flatMap(serialize);
   const [configs, entries] = classIds.length ? await Promise.all([byClass("courseGradingConfigs"), byClass("gradeEntries")]) : [[], []];
   return { students, classes, subjects, assignments, configs, entries };
@@ -150,14 +172,15 @@ export async function loadAdvisorOverview({ db, caller, body }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
   const { sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, [PEDAGOGICAL_ADVISOR]);
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
-  const [teachers, teacherUsers, classes, subjects, assignments] = await Promise.all([
+  const [teachers, teacherUsers, classes, subjects, assignments, students] = await Promise.all([
     scoped("teachers").get().then(serialize),
     db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get().then(serialize),
     scoped("classes").get().then(serialize),
     scoped("subjects").get().then(serialize),
     scoped("pedagogicalAssignments").where("active", "==", true).get().then(serialize),
+    scoped("students").get().then(serialize),
   ]);
-  return computeAdvisorOverview({ sections, teachers, teacherUsers, classes, subjects, assignments });
+  return computeAdvisorOverview({ sections, teachers, teacherUsers, classes, subjects, assignments, students });
 }
 
 export async function listAdvisorStudents({ db, caller, body, roles = ADVISOR_ROLES }) {
@@ -242,8 +265,13 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
   ]);
   const schoolClass = classSnap.exists ? classSnap.data() : undefined;
   if (!schoolClass || schoolClass.schoolId !== schoolId || schoolClass.schoolYearId !== schoolYearId) fail(400, "Classe introuvable dans cette année scolaire.");
-  if (!inSections(sections, schoolClass.section)) fail(403, "Cette classe n'est pas dans vos sections.");
+  const classSection = await resolveClassSectionWithLookup({ ...schoolClass, id: input.classId }, async (id) => {
+    const snapshot = await db.doc(`classes/${id}`).get();
+    return snapshot.exists ? { ...snapshot.data(), id } : undefined;
+  });
+  if (!sectionInScope(sections, classSection)) fail(403, "Cette classe n'est pas dans vos sections.");
   const teacher = teacherSnap?.exists ? teacherSnap.data() : undefined;
+  const teacherUserSnap = teacher?.userId ? await db.doc(`users/${teacher.userId}`).get() : null;
   if (input.teacherId && (!teacher || teacher.schoolId !== schoolId || teacher.schoolYearId !== schoolYearId)) fail(400, "Enseignant introuvable dans cette année scolaire.");
   const subject = subjectSnap?.exists ? subjectSnap.data() : undefined;
   if (input.subjectId && (!subject || subject.schoolId !== schoolId || subject.schoolYearId !== schoolYearId)) fail(400, "Cours introuvable dans cette année scolaire.");
@@ -251,8 +279,8 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
   const content = {
     ...input,
     className: textField(schoolClass.name) || "Classe",
-    section: comparableSection(schoolClass.section) ?? textField(schoolClass.section),
-    teacherName: teacher ? teacherLabel(teacher) : "",
+    section: classSection ?? "",
+    teacherName: teacher ? teacherLabel(teacher, teacherUserSnap?.exists ? teacherUserSnap.data() : undefined) : "",
     subjectName: subject ? textField(subject.name) : "",
     updatedAt: stamp,
   };

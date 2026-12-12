@@ -6,6 +6,7 @@ import type { School } from "../../types";
 import { createCoordination } from "../../services/coordinationService";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 
 export function CoordinationCreateDrawer({ schools, onClose, onSuccess }: { schools: School[]; onClose: () => void; onSuccess: () => void }) {
   const [name, setName] = useState("");
@@ -53,7 +54,7 @@ export function CoordinationCreateDrawer({ schools, onClose, onSuccess }: { scho
       <div className="col-span-full min-w-0"><PersonNameFields value={coordinatorNameDraft} onChange={setCoordinatorNameDraft} /></div>
       <label className="grid gap-1 text-sm font-medium">E-mail Coordinateur<input className="input" type="email" value={coordinatorEmail} onChange={(event) => { setCoordinatorEmail(event.target.value); setCoordinatorEmailEdited(true); }} /></label>
       <PasswordField label="Mot de passe temporaire" value={coordinatorPassword} onChange={setCoordinatorPassword} minLength={6}/>
-      <fieldset className="grid gap-2 rounded border p-3"><legend className="px-1 text-sm font-semibold">Écoles rattachées</legend>{availableSchools.map((school) => <label key={school.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedSchools.includes(school.id)} onChange={() => toggleSchool(school.id)} />{school.name}</label>)}{availableSchools.length === 0 && <p className="text-sm text-slate-500">Aucune école disponible.</p>}</fieldset>
+      <fieldset className="grid gap-2 rounded border p-3"><legend className="px-1 text-sm font-semibold">Écoles rattachées</legend>{availableSchools.map((school) => <label key={school.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selectedSchools.includes(school.id)} onChange={() => toggleSchool(school.id)} />{schoolChoiceLabel(school, availableSchools)}</label>)}{availableSchools.length === 0 && <p className="text-sm text-slate-500">Aucune école disponible.</p>}</fieldset>
       <ErrorNotice error={error} onRetry={() => void submit()} />
       <button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void submit()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} {busy ? "Création…" : "Créer"}</button>
     </div>
