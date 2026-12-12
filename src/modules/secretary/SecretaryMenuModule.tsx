@@ -2,13 +2,15 @@ import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Baby, Banknote, BarChart3, BookOpen, Building2, CalendarClock, CalendarRange, ChartPie, CircleUserRound, Clock3, Fingerprint, GraduationCap, HeartPulse, KeyRound, Library, Megaphone, Radio, SunMoon, Upload, UserPlus, UsersRound, Wallet } from "lucide-react";
+import { Baby, Banknote, BarChart3, BookOpen, Building2, CalendarClock, CalendarRange, ChartPie, CircleUserRound, Clock3, Fingerprint, GraduationCap, HeartPulse, KeyRound, Library, Megaphone, Radio, SunMoon, Upload, UserPlus, Users, UsersRound, Wallet } from "lucide-react";
 import { ActivityHistoryContent } from "../../components/history/ActivityHistoryContent";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ParentFormEditor } from "../../components/parents/ParentFormEditor";
 import { AgeHomogeneityDrawer, ArchivedStudentsImportDrawer } from "../../components/students/StudentAdministrativeTools";
 import { AdminDrawer } from "../../components/ui";
 import { LogoutButton } from "../../components/ui/LogoutButton";
+import { STUDENTS_TO_PLACE_DESCRIPTION } from "../../components/students/StudentsToPlaceEntry";
+import { takePendingMenuFamily } from "../../utils/menuIntent";
 import { MenuFamilies, type MenuFamily, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { ServicePersonnelForm } from "../../components/personnel/ServicePersonnelForm";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
@@ -47,6 +49,8 @@ type SecretaryMenuModuleProps = {
   renderPublishedTimetable?: () => ReactNode;
   /** Outil « Enfants » du personnel, dans la famille « Mon espace ». */
   renderStaffChildren?: () => ReactNode;
+  /** « Élèves à placer » (année active), dans la famille « Personnes », avec son nombre (comme l'Administrateur). */
+  studentsToPlaceTool?: { count: number; render: (trigger: MenuToolTrigger) => ReactNode };
 };
 
 /**
@@ -62,7 +66,7 @@ export function secretaryYearSelector({ data, school, year, onYearChange }: { da
   </label>;
 }
 
-export function SecretaryMenuModule({ user, data, yearData, school, year, onYearChange, updateData, createId, onLogout, valvesUploadsEnabled, maxValveDocumentBytes, initialBiometricView, onBiometricViewChange, renderPublishedTimetable, renderStaffChildren }: SecretaryMenuModuleProps) {
+export function SecretaryMenuModule({ user, data, yearData, school, year, onYearChange, updateData, createId, onLogout, valvesUploadsEnabled, maxValveDocumentBytes, initialBiometricView, onBiometricViewChange, renderPublishedTimetable, renderStaffChildren, studentsToPlaceTool }: SecretaryMenuModuleProps) {
   const [importDrawerOpen, setImportDrawerOpen] = useState(false);
   const [ageDrawerOpen, setAgeDrawerOpen] = useState(false);
   const [statisticsDrawerOpen, setStatisticsDrawerOpen] = useState(false);
@@ -84,6 +88,8 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const [medicalRecords, setMedicalRecords] = useState<StudentMedicalRecord[]>([]);
   const [medicalError, setMedicalError] = useState("");
   const feeAllocationVisible = useFeeAllocationVisible(user);
+  // Rappel « Élèves à placer » : le Menu s'ouvre avec la famille demandée (« Personnes ») dépliée.
+  const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
 
   useEffect(() => {
     if (!statisticsDrawerOpen && !medicalDrawerOpen) return undefined;
@@ -128,6 +134,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       { key: "archivedImport", title: "Importer les élèves d’une année archivée", description: "Reprendre des élèves d’une année précédente.", icon: Upload, onOpen: () => setImportDrawerOpen(true) },
     ] },
     { id: "personnes", title: "Personnes", subtitle: "Familles, personnel et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
+      ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
       { key: "parentsDirectory", title: "Parents / Tuteurs", description: "Annuaire interne des parents liés aux élèves.", icon: UsersRound, onOpen: () => setParentsDrawerOpen(true) },
       ...(year.status === "active" ? [{ key: "servicePersonnel", title: "Créer un personnel", description: "Ajouter un membre du personnel de l’école.", icon: UserPlus, onOpen: () => setServicePersonnelOpen(true) }] : []),
       { key: "medicalRecords", title: "Fiches médicales", description: "Création, consultation et suivi des fiches médicales des élèves.", icon: HeartPulse, onOpen: () => setMedicalDrawerOpen(true) },
@@ -162,7 +169,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
     </div>
     {year.status === "archived" && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Vous consultez une année scolaire archivée en lecture seule.</p>}
     {/* Bouton Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
-    <MenuFamilies families={families.filter((family) => family.tools.length > 0)} footer={
+    <MenuFamilies families={families.filter((family) => family.tools.length > 0)} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
       <div className="mt-2 border-t border-slate-200 pt-4">
         <LogoutButton onClick={onLogout} />
       </div>
