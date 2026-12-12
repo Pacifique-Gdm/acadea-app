@@ -49,6 +49,8 @@ test("Secrétariat : parent en 4 cases, adresse automatique, modification du com
   try {
     page.setDefaultTimeout(60_000);
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+    // 12/12/2026 : Menu du Secrétaire en familles ; « Parents / Tuteurs » est dans la famille « Personnes ».
+    await page.getByRole("button", { name: /^Personnes/ }).click();
     await page.getByRole("button", { name: "Parents / Tuteurs" }).click();
     await page.getByRole("dialog", { name: "Parents / Tuteurs" }).getByRole("button", { name: "Créer un parent" }).click();
     const drawer = page.getByRole("dialog", { name: "Créer un parent" });
