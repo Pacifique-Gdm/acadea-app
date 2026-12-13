@@ -131,7 +131,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       ...(renderPublishedTimetable ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: () => renderPublishedTimetable() }] : []),
       { key: "biometrics", title: "Empreintes et Cartes", description: "Préparation des identifiants biométriques des élèves.", icon: Fingerprint, onOpen: () => openBiometricView("menu") },
       { key: "years", title: "Année scolaire", description: "Changer d’année et consulter les archives.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveDrawerOpen(true) },
-      { key: "archivedImport", title: "Importer les élèves d’une année archivée", description: "Reprendre des élèves d’une année précédente.", icon: Upload, onOpen: () => setImportDrawerOpen(true) },
+      { key: "archivedImport", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, puis consulter ce qui a été fait.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage", onOpen: () => setImportDrawerOpen(true) },
     ] },
     { id: "personnes", title: "Personnes", subtitle: "Familles, personnel et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
       ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),

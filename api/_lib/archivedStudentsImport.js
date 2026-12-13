@@ -18,6 +18,8 @@ import { confirmationMatches } from "./confirmationPhrase.js";
 
 export const ARCHIVED_IMPORT_CHUNK_SIZE = 80;
 export const ARCHIVED_IMPORT_CONFIRMATION = "IMPORTER LES ÉLÈVES";
+/** 1.74.0 : nouvelle phrase du « Passage d'année ». L'ancienne reste acceptée pour les téléphones pas encore à jour. */
+export const YEAR_PASSAGE_CONFIRMATION = "CONFIRMER LE PASSAGE D'ANNÉE";
 export const TERMINAL_REENROLLMENT_CONFIRMATION = "RÉINSCRIRE CET ÉLÈVE";
 export const TERMINAL_COMPLETION_CONFIRMATION = "CONFIRMER LA FIN DE SCOLARITÉ";
 
@@ -223,6 +225,13 @@ function parseDecisions(value) {
   return Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** 1.74.0 : redoublants. Ils restent dans la même classe, la même option et la même sous-classe. */
+function parseRepeaters(value) {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value) || value.length > 5000 || !value.every(identifier)) fail(400, "invalid-argument", "Liste des redoublants invalide.");
+  return [...new Set(value)].sort();
+}
+
 function parseRetained(value) {
   if (value === undefined || value === null) return undefined;
   if (!Array.isArray(value) || value.length > 5000 || !value.every(identifier)) fail(400, "invalid-argument", "Liste des élèves gardés invalide.");
@@ -313,18 +322,19 @@ function openGroupClasses(group, targetClasses, context) {
   return created.map((payload) => ({ collection: "classes", id: payload.id, payload, source: payload, kind: "opened-class" }));
 }
 
-function planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions = {}, retained = new Set(), exitedIds = new Set(), actor, now }) {
+function planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions = {}, retained = new Set(), repeaters = new Set(), exitedIds = new Set(), actor, now }) {
   const classPlan = classMaps(source.classes, target.classes, schoolId, schoolYearId);
   const targetClasses = classPlan.planned;
   const students = uniqueStudents(source.students);
   const sourceClassesById = new Map(source.classes.map((item) => [item.id, item]));
   const sections = configuredSections(school, source.classes);
   const studentIds = new Map(), studentWrites = [], studentLinkWrites = [], exitWrites = [], openedWrites = [];
-  const groups = new Map(), finalists = [], departures = [], withoutOption = [];
-  const counts = { promotedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0, archivedCount: 0, retainedCount: 0, openedClassCount: 0 };
+  const groups = new Map(), finalists = [], departures = [], withoutOption = [], repeated = [], roster = [];
+  const counts = { promotedCount: 0, repeatedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0, archivedCount: 0, retainedCount: 0, openedClassCount: 0 };
 
   const promote = (student, transition, resolved) => {
-    counts.promotedCount += 1;
+    if (transition.repeated) { counts.repeatedCount += 1; repeated.push(studentSummary(student)); }
+    else counts.promotedCount += 1;
     if (transition.transition === "cteb-humanites") withoutOption.push(studentSummary(student));
     const matchingTargets = target.students.filter((item) => studentImportKey(item) === studentImportKey(student));
     if (matchingTargets.length > 1) fail(409, "failed-precondition", "Des doublons existent déjà dans l’année cible. Aucun élève n’a été écrasé.");
@@ -368,6 +378,20 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     const transition = annualStudentTransition(student, true);
     if (transition.result === "INVALID_CLASS") fail(409, "failed-precondition", `Classe source non reconnue pour ${student.matricule || student.id}.`);
     if (transition.result === ANNUAL_TRANSITION_RESULTS.SKIPPED_INACTIVE) { counts.skippedCount += 1; continue; }
+    // Liste complète, classe par classe, pour l'étape « Redoublants » de l'écran.
+    if (transition.result !== "INVALID_CLASS") roster.push({ ...studentSummary(student), ...(student.option ? { option: student.option } : {}), ...(student.subClassLabel ? { subClassLabel: student.subClassLabel } : {}), nextClassName: transition.className ?? null, terminal: transition.result === ANNUAL_TRANSITION_RESULTS.TERMINAL_EXIT });
+    if (repeaters.has(student.id)) {
+      // Redoublant : même classe, même option, même sous-classe (copiée dans la nouvelle année).
+      const sourceClassName = canonicalAnnualClassName(student.className);
+      const repeat = { result: ANNUAL_TRANSITION_RESULTS.PROMOTED, sourceClassName, className: sourceClassName, ...(student.option !== undefined ? { option: student.option } : {}), repeated: true };
+      const resolved = resolveTargetClass(sourceClassName, student.option, targetClasses, school, source.classes);
+      if (!resolved) fail(409, "failed-precondition", `La classe ${sourceClassName} n’existe pas dans la nouvelle année pour le redoublant ${student.matricule || student.id}.`);
+      const sourceSubclassId = student.subClassId ?? (sourceClassesById.get(student.classId)?.parentClassId ? student.classId : undefined);
+      const sourceSubclass = sourceSubclassId ? sourceClassesById.get(sourceSubclassId) : undefined;
+      const subClassId = sourceSubclass ? classPlan.ids.get(sourceSubclass.id) : undefined;
+      promote(student, repeat, { ...resolved, ...(subClassId ? { subClassId, subClassLabel: sourceSubclass.subClassLabel } : {}) });
+      continue;
+    }
     if (transition.result === ANNUAL_TRANSITION_RESULTS.TERMINAL_EXIT) {
       counts.terminalExitCount += 1;
       // Un finaliste déjà réinscrit par le workflow terminal continue : rien à archiver.
@@ -417,7 +441,7 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     void _organised;
     return { ...group, ...(decisions[group.key] ? { decision: decisions[group.key] } : {}), decisionRequired: Boolean(group.decisionRequired), students: members.map(({ student }) => studentSummary(student)) };
   });
-  const review = { groups: decisionGroups, finalists, departures, withoutOption, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
+  const review = { groups: decisionGroups, finalists, departures, withoutOption, repeated, roster, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
 
   const teacherIds = semanticTargetMap(source.teachers, target.teachers, (item) => normalized(item.userId || item.email || item.fullName), "teachers", schoolId, schoolYearId);
   const subjectIds = semanticTargetMap(source.subjects, target.subjects, (item) => `${normalized(item.name)}|${normalized(item.section)}`, "subjects", schoolId, schoolYearId);
@@ -512,7 +536,7 @@ function importResult({ job, sourceCount, uniqueCount, plan, selected, sourceYea
   const phase = plan.plans.find((item) => item.writes.length > selected.filter((write) => write.collection === item.name).length)?.name ?? "complete";
   const pendingStudentWrites = plan.plans.find((item) => item.name === "students").writes.length;
   const selectedStudentWrites = selected.filter((item) => item.collection === "students").length;
-  const existingCount = plan.counts.promotedCount - pendingStudentWrites;
+  const existingCount = plan.counts.promotedCount + plan.counts.repeatedCount - pendingStudentWrites;
   const previousCollections = job?.result?.importedCollections ?? {};
   return {
     status: complete ? "complete" : job ? "partial" : "ready", sourceCount, uniqueCount,
@@ -530,8 +554,8 @@ export async function importArchivedStudents({ db, caller, body }) {
   const { schoolId, schoolYearId, sourceYearId } = body;
   const perform = body.mode === "import";
   if (![schoolId, schoolYearId, sourceYearId].every(identifier) || schoolYearId === sourceYearId) fail(400, "invalid-argument", "École et années source/cible distinctes requises.");
-  if (caller.role !== "secretary" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Import réservé au Secrétaire de cette école.");
-  if (perform && !confirmationMatches(body.confirmation, ARCHIVED_IMPORT_CONFIRMATION)) fail(400, "invalid-argument", `Veuillez saisir exactement ${ARCHIVED_IMPORT_CONFIRMATION}.`);
+  if (caller.role !== "secretary" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Passage d'année réservé au Secrétaire de cette école.");
+  if (perform && !confirmationMatches(body.confirmation, YEAR_PASSAGE_CONFIRMATION) && !confirmationMatches(body.confirmation, ARCHIVED_IMPORT_CONFIRMATION)) fail(400, "invalid-argument", `Veuillez saisir exactement ${YEAR_PASSAGE_CONFIRMATION}.`);
   const jobId = digest(`${schoolId}/${schoolYearId}`), jobRef = db.doc(`archivedStudentImports/${jobId}`), yearRef = db.doc(`schoolYears/${schoolYearId}`);
 
   return db.runTransaction(async (transaction) => {
@@ -558,16 +582,20 @@ export async function importArchivedStudents({ db, caller, body }) {
     // archivage » (empreinte et plan identiques) et ne sont jamais réécrites.
     const exitedIds = new Set(source.students.filter((item) => item.annualExit?.jobId === jobId).map((item) => item.id));
     source.students = source.students.map((item) => beforeAnnualExit(item, jobId));
-    const bodyDecisions = parseDecisions(body.decisions), bodyRetained = parseRetained(body.retainedStudentIds);
+    const bodyDecisions = parseDecisions(body.decisions), bodyRetained = parseRetained(body.retainedStudentIds), bodyRepeaters = parseRepeaters(body.repeaterStudentIds);
     const lockedDecisions = job?.decisions && typeof job.decisions === "object" ? job.decisions : undefined;
     const decisions = { ...(lockedDecisions ?? {}) };
     for (const [key, value] of Object.entries(bodyDecisions ?? {})) {
-      if (lockedDecisions?.[key] !== undefined && lockedDecisions[key] !== value) fail(409, "failed-precondition", "L’import a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
+      if (lockedDecisions?.[key] !== undefined && lockedDecisions[key] !== value) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
       decisions[key] = value;
     }
     const lockedRetained = Array.isArray(job?.retainedStudentIds) ? [...job.retainedStudentIds].sort() : undefined;
-    if (lockedRetained && bodyRetained && JSON.stringify(lockedRetained) !== JSON.stringify(bodyRetained)) fail(409, "failed-precondition", "L’import a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
+    if (lockedRetained && bodyRetained && JSON.stringify(lockedRetained) !== JSON.stringify(bodyRetained)) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
     const retainedStudentIds = lockedRetained ?? bodyRetained ?? [];
+    const lockedRepeaters = Array.isArray(job?.repeaterStudentIds) ? [...job.repeaterStudentIds].sort() : undefined;
+    if (lockedRepeaters && bodyRepeaters && JSON.stringify(lockedRepeaters) !== JSON.stringify(bodyRepeaters)) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres redoublants. Ils ne peuvent plus être modifiés.");
+    const repeaterStudentIds = lockedRepeaters ?? bodyRepeaters ?? [];
+    if (repeaterStudentIds.some((id) => retainedStudentIds.includes(id))) fail(400, "invalid-argument", "Un élève ne peut pas être à la fois redoublant et en attente.");
     if (!source.students.length) {
       if (perform) fail(409, "failed-precondition", "Aucun élève dans l’année source archivée.");
       return { status: "empty", sourceCount: 0, uniqueCount: 0, remaining: 0, importedCount: 0, existingCount: 0, complete: false, sourceYearId, schoolYearId, promotedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0 };
@@ -579,8 +607,8 @@ export async function importArchivedStudents({ db, caller, body }) {
     ]);
     const parents = new Map(docs(parentRows).map((item) => [item.id, item])), parentUsers = docs(parentUserRows);
     const now = new Date().toISOString();
-    const plan = planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions, retained: new Set(retainedStudentIds), exitedIds, actor: caller.uid, now });
-    const review = { ...plan.review, decisions, retainedStudentIds, decisionsLocked: Boolean(job) };
+    const plan = planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions, retained: new Set(retainedStudentIds), repeaters: new Set(repeaterStudentIds), exitedIds, actor: caller.uid, now });
+    const review = { ...plan.review, decisions, retainedStudentIds, repeaterStudentIds, decisionsLocked: Boolean(job) };
     if (perform && plan.review.decisionRequired) {
       const pending = plan.review.groups.filter((group) => group.decisionRequired).map((group) => `${group.sourceClassName}${group.option ? ` (${group.option})` : ""} → ${group.targetClassName}`);
       fail(409, "failed-precondition", `Décision requise pour : ${pending.join(", ")}. Choisissez « Ouvrir la classe suivante » ou « Les élèves quittent l’école ».`);
@@ -646,7 +674,7 @@ export async function importArchivedStudents({ db, caller, body }) {
     for (const [id, ids] of parentLinks) transaction.update(db.doc(`parents/${id}`), { studentIds: FieldValue.arrayUnion(...ids) });
     for (const [id, ids] of userLinks) transaction.update(db.doc(`users/${id}`), { studentIds: FieldValue.arrayUnion(...ids) });
     const processedItems = (job?.processedItems ?? 0) + selected.length;
-    const jobDocument = { version: 2, schoolId, sourceYearId, schoolYearId, signature, decisions, retainedStudentIds, status: complete ? "complete" : "in_progress", phase: result.phase, processedItems, result: { ...result, complete, status: complete ? "complete" : "partial" }, createdBy: job?.createdBy ?? caller.uid, updatedAt: FieldValue.serverTimestamp() };
+    const jobDocument = { version: 2, schoolId, sourceYearId, schoolYearId, signature, decisions, retainedStudentIds, repeaterStudentIds, status: complete ? "complete" : "in_progress", phase: result.phase, processedItems, result: { ...result, complete, status: complete ? "complete" : "partial" }, createdBy: job?.createdBy ?? caller.uid, updatedAt: FieldValue.serverTimestamp() };
     transaction.set(jobRef, jobDocument);
     if (complete) {
       transaction.update(yearRef, { studentsImportedFromArchivedYear: true, studentsImportedFromYearId: sourceYearId, studentsImportedAt: new Date().toISOString(), annualImportStatus: "COMPLETED", annualImportJobId: jobId });

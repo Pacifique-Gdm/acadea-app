@@ -1,0 +1,118 @@
+// Passage d'année 1.74.0 : redoublants (même classe, même option, même sous-classe), élèves qui passent
+// dans la classe parent sans sous-classe (choix A), 4ème Humanité en attente gardée dans l'ancienne année.
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { importArchivedStudents } from "./archivedStudentsImport.js";
+
+type Document = Record<string, unknown>;
+type Reference = { path: string; id: string };
+type Query = { collection: string; filters: Array<[string, unknown]>; where: (field: string, operator: string, value: unknown) => Query };
+
+function memoryDb(seed: Record<string, Document>) {
+  const records = new Map<string, Document>(Object.entries(seed));
+  const db = {
+    records,
+    doc(path: string): Reference { return { path, id: path.split("/").at(-1) ?? "" }; },
+    collection(collection: string): Query {
+      const make = (filters: Array<[string, unknown]>): Query => ({ collection, filters, where: (field, _operator, value) => make([...filters, [field, value]]) });
+      return make([]);
+    },
+    async runTransaction<T>(operation: (transaction: Record<string, (...args: never[]) => unknown>) => Promise<T>): Promise<T> {
+      const writes: Array<() => void> = [];
+      const result = await operation({
+        get: (async (reference: Reference | Query) => {
+          if ("path" in reference) return { exists: records.has(reference.path), data: () => records.get(reference.path), ref: reference, id: reference.id };
+          return { docs: [...records].filter(([path, value]) => path.startsWith(`${reference.collection}/`) && path.split("/").length === 2 && reference.filters.every(([key, expected]) => value[key] === expected))
+            .map(([path, value]) => ({ id: path.split("/")[1], data: () => value, ref: { path, id: path.split("/")[1] } })) };
+        }) as never,
+        set: ((reference: Reference, value: Document) => writes.push(() => records.set(reference.path, value))) as never,
+        create: ((reference: Reference, value: Document) => writes.push(() => { if (records.has(reference.path)) throw new Error("existe déjà"); records.set(reference.path, value); })) as never,
+        update: ((reference: Reference, value: Document) => writes.push(() => records.set(reference.path, { ...records.get(reference.path), ...value }))) as never,
+        delete: ((reference: Reference) => writes.push(() => records.delete(reference.path))) as never,
+      });
+      writes.forEach((write) => write());
+      return result;
+    },
+  };
+  return db;
+}
+
+const scope = (year: string) => ({ schoolId: "school", schoolYearId: year });
+const pupil = (id: string, extra: Document) => ({ ...scope("old"), id, nom: id.toUpperCase(), postnom: "Fictif", prenom: "Un", sexe: "F", birthDate: "2012-01-01", matricule: `M-${id}`, status: "ACTIVE", ...extra });
+
+function fixture() {
+  return memoryDb({
+    "users/secretary": { role: "secretary", schoolId: "school", status: "active", active: true },
+    "schools/school": { status: "active", activeSchoolYearId: "new", educationLevels: ["Primaire", "CTEB", "Secondaire"], schoolOptions: ["Sciences"] },
+    "schoolYears/old": { schoolId: "school", name: "2026-2027", status: "archived", startsAt: "2026-09-01", endsAt: "2027-07-01" },
+    "schoolYears/new": { schoolId: "school", name: "2027-2028", status: "active", startsAt: "2027-09-01", endsAt: "2028-07-01" },
+    // Ancienne année : 6ème Primaire (A, B), 7ème CTEB (A, B), 3ème et 4ème Humanité Sciences (A).
+    "classes/p6": { ...scope("old"), id: "p6", name: "6ème Primaire", section: "Primaire", active: true },
+    "classes/p6-b": { ...scope("old"), id: "p6-b", name: "6ème Primaire - B", parentClassId: "p6", subClassLabel: "B", section: "Primaire", active: true },
+    "classes/c7": { ...scope("old"), id: "c7", name: "7ème CTEB", section: "CTEB", active: true },
+    "classes/c7-b": { ...scope("old"), id: "c7-b", name: "7ème CTEB - B", parentClassId: "c7", subClassLabel: "B", section: "CTEB", active: true },
+    "classes/h3": { ...scope("old"), id: "h3", name: "3ème Humanité", section: "Secondaire", active: true },
+    "classes/h3-sc-a": { ...scope("old"), id: "h3-sc-a", name: "3ème Humanité - Sciences - A", parentClassId: "h3", classOptionKey: "h3::sciences", option: "Sciences", subClassLabel: "A", section: "Secondaire", active: true },
+    "classes/h4": { ...scope("old"), id: "h4", name: "4ème Humanité", section: "Secondaire", active: true },
+    "classes/h4-sc": { ...scope("old"), id: "h4-sc", name: "4ème Humanité - Sciences", parentClassId: "h4", classOptionKey: "h4::sciences", option: "Sciences", section: "Secondaire", active: true },
+    "students/pass": pupil("pass", { className: "6ème Primaire", classId: "p6", subClassId: "p6-b", subClassLabel: "B", section: "Primaire" }),
+    "students/rep": pupil("rep", { className: "6ème Primaire", classId: "p6", subClassId: "p6-b", subClassLabel: "B", section: "Primaire" }),
+    "students/rep-h3": pupil("rep-h3", { className: "3ème Humanité", classId: "h3", option: "Sciences", classOptionKey: "h3::sciences", subClassId: "h3-sc-a", subClassLabel: "A", section: "Secondaire" }),
+    "students/final": pupil("final", { className: "4ème Humanité", classId: "h4", option: "Sciences", section: "Secondaire" }),
+  });
+}
+
+const run = (db: ReturnType<typeof fixture>, body: Document) => importArchivedStudents({
+  db: db as never, caller: { uid: "secretary", role: "secretary", schoolId: "school" },
+  body: { schoolId: "school", schoolYearId: "new", sourceYearId: "old", ...body },
+});
+const newStudents = (db: ReturnType<typeof fixture>) => [...db.records].filter(([path, value]) => path.startsWith("students/") && value.schoolYearId === "new").map(([, value]) => value);
+
+describe("passage d'année : redoublants et choix A", () => {
+  it("la vérification liste tous les élèves, classe par classe, avec leur classe suivante", async () => {
+    const inspected = await run(fixture(), { mode: "inspect" }) as unknown as { roster: Array<Record<string, unknown>> };
+    expect(inspected.roster.map((item) => [item.id, item.className, item.nextClassName, item.terminal]).sort()).toEqual([
+      ["final", "4ème Humanité", null, true], ["pass", "6ème Primaire", "7ème CTEB", false], ["rep", "6ème Primaire", "7ème CTEB", false], ["rep-h3", "3ème Humanité", "4ème Humanité", false],
+    ]);
+  });
+
+  it("le redoublant garde classe, option et sous-classe ; celui qui passe arrive dans la classe parent sans sous-classe ; la 4ème Humanité en attente reste dans l'ancienne année", async () => {
+    const db = fixture();
+    const before = structuredClone(db.records.get("students/final"));
+    const result = await run(db, { mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNÉE", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] });
+    expect(result).toMatchObject({ complete: true, promotedCount: 1, repeatedCount: 2, retainedCount: 1, archivedCount: 0 });
+    const byName = Object.fromEntries(newStudents(db).map((item) => [String(item.nom), item]));
+    const classes = Object.fromEntries([...db.records].filter(([path, value]) => path.startsWith("classes/") && value.schoolYearId === "new").map(([, value]) => [String(value.id), value]));
+    // Celui qui passe : 7ème CTEB, classe parent, aucune sous-classe (lettre à confirmer dans « Élèves à placer »).
+    expect(byName.PASS).toMatchObject({ className: "7ème CTEB" });
+    expect(byName.PASS.subClassId).toBeUndefined();
+    expect(classes[String(byName.PASS.classId)]).toMatchObject({ name: "7ème CTEB" });
+    expect(classes[String(byName.PASS.classId)].parentClassId).toBeUndefined();
+    // Redoublant du primaire : 6ème Primaire, sous-classe B de la nouvelle année.
+    expect(byName.REP).toMatchObject({ className: "6ème Primaire", subClassLabel: "B" });
+    expect(classes[String(byName.REP.subClassId)]).toMatchObject({ name: "6ème Primaire - B", subClassLabel: "B", schoolYearId: "new" });
+    // Redoublant d'Humanité : même classe, même option, même sous-classe.
+    expect(byName["REP-H3"]).toMatchObject({ className: "3ème Humanité", option: "Sciences", subClassLabel: "A" });
+    expect(classes[String(byName["REP-H3"].subClassId)]).toMatchObject({ subClassLabel: "A", option: "Sciences", schoolYearId: "new" });
+    // 4ème Humanité en attente : rien dans la nouvelle année (donc aucun frais), fiche d'origine identique.
+    expect(byName.FINAL).toBeUndefined();
+    expect(db.records.get("students/final")).toEqual(before);
+    const audit = [...db.records].find(([path]) => path.startsWith("auditLogs/"))?.[1] as { metadata: Document };
+    expect(audit.metadata).toMatchObject({ promotedCount: 1, repeatedCount: 2, retainedCount: 1 });
+    const job = [...db.records].find(([path]) => path.startsWith("archivedStudentImports/"))?.[1];
+    expect(job).toMatchObject({ status: "complete", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] });
+  });
+
+  it("refuse un élève à la fois redoublant et en attente, et une liste de redoublants changée après le début", async () => {
+    await expect(run(fixture(), { mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNÉE", repeaterStudentIds: ["final"], retainedStudentIds: ["final"] })).rejects.toMatchObject({ statusCode: 400 });
+    const db = fixture();
+    const jobId = createHash("sha256").update("school/new").digest("hex");
+    db.records.set(`archivedStudentImports/${jobId}`, { schoolId: "school", sourceYearId: "old", schoolYearId: "new", status: "in_progress", decisions: {}, retainedStudentIds: ["final"], repeaterStudentIds: ["rep"] });
+    await expect(run(db, { mode: "inspect", repeaterStudentIds: ["rep", "pass"] })).rejects.toThrow("autres redoublants");
+  });
+
+  it("accepte encore l'ancienne phrase pour les téléphones pas à jour", async () => {
+    await expect(run(fixture(), { mode: "import", confirmation: "IMPORTER LES ÉLÈVES", retainedStudentIds: ["final"] })).resolves.toMatchObject({ complete: true });
+    await expect(run(fixture(), { mode: "import", confirmation: "AUTRE CHOSE" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+});

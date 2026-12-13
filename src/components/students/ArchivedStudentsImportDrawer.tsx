@@ -12,6 +12,9 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
+/** Phrase à saisir, identique au bouton final (1.74.0). */
+const YEAR_PASSAGE_PHRASE = "CONFIRMER LE PASSAGE D'ANNÉE";
+
 export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school, year, updateData }: {
   open: boolean; onClose: () => void; user: AppUser; data: AppData; school: School; year: SchoolYear;
   updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void;
@@ -45,13 +48,13 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
         // Import déjà commencé : les décisions enregistrées s'appliquent et ne changent plus.
         if (next.decisionsLocked) { setDecisions(next.decisions ?? {}); setRetained(new Set(next.retainedStudentIds ?? [])); }
       })
-      .catch((caught) => { if (version === contextVersion.current) setErrorLoad(userFacingError(caught, "Vérification de l'import impossible.")); })
+      .catch((caught) => { if (version === contextVersion.current) setErrorLoad(userFacingError(caught, "Vérification du passage d'année impossible.")); })
       .finally(() => { if (version === contextVersion.current) setChecking(false); });
     return () => { contextVersion.current += 1; };
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);
 
   async function importStudents() {
-    if (!canImport || !confirmationMatches(confirmation, "IMPORTER LES ÉLÈVES") || !sourceYearId || checking || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
+    if (!canImport || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE) || !sourceYearId || checking || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
     inFlight.current = true; setBusy(true); setError("");
     const version = contextVersion.current;
     try {
@@ -63,14 +66,14 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
         if (version !== contextVersion.current) return;
         setStatus(next);
       } while (!next.complete && next.remaining > 0);
-      if (!next.complete) throw new Error("Import incomplet. Vous pouvez reprendre l'opération sans doublon.");
+      if (!next.complete) throw new Error("Passage d'année incomplet. Vous pouvez le reprendre sans doublon.");
       const refreshed = await loadFirestoreYearData(user, year.id);
       if (version !== contextVersion.current) return;
-      if (!refreshed) throw new Error("Import terminé, mais actualisation des élèves indisponible. Réouvrez le formulaire pour vérifier.");
+      if (!refreshed) throw new Error("Passage d'année terminé, mais actualisation des élèves indisponible. Rouvrez l'outil pour vérifier.");
       updateData(refreshed, { persist: false });
       setFinished(true);
     } catch (caught) {
-      if (version === contextVersion.current) setError(userFacingError(caught, "Import interrompu. Vous pouvez le reprendre sans doublon."));
+      if (version === contextVersion.current) setError(userFacingError(caught, "Passage d'année interrompu. Vous pouvez le reprendre sans doublon."));
     } finally { inFlight.current = false; setBusy(false); }
   }
 
@@ -86,19 +89,19 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   });
   const review = summarize(status, decisions, retained);
   if (!open) return null;
-  return <AdminDrawer title="Importer les élèves d’une année archivée" onClose={close} closeLabel="Fermer l'import des élèves">
+  return <AdminDrawer title="Passage d'année" onClose={close} closeLabel="Fermer le passage d'année">
     <div className="grid min-w-0 gap-4">
-      <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">La transition annuelle reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</p>
-      {!canImport ? <p role="alert">L'import nécessite un Secrétaire actif et l'année active de son école. Les archives restent en lecture seule.</p>
-        : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour l'import.</p>
+      <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</p>
+      {!canImport ? <p role="alert">Le passage d'année nécessite un Secrétaire actif et l'année active de son école. Les archives restent en lecture seule.</p>
+        : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour le passage d'année.</p>
           : <>
-            <label className="grid gap-1 text-sm font-semibold">Année archivée
+            <label className="grid gap-1 text-sm font-semibold">Année qui se termine
               <select className="input" value={sourceYearId} disabled={busy} onChange={(event) => { setSourceYearId(event.target.value); setConfirmation(""); }}>
                 <option value="" disabled>Sélectionner une année</option>
                 {archivedYears.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
-            {checking && <p role="status">Vérification des élèves et de l'import…</p>}
+            {checking && <p role="status">Vérification des élèves et du passage d'année…</p>}
             {status && <Metric label="Élèves disponibles" value={String(status.sourceCount)} />}
             {status && <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
               <p className="rounded bg-green-50 p-2"><strong>{status.promotedCount ?? 0}</strong><br/>promus</p>
@@ -116,13 +119,13 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {status && !status.complete && <AnnualDecisions status={status} decisions={decisions} retained={retained} locked={locked}
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} onToggleRetained={toggleRetained} />}
             {status && !status.complete && status.sourceCount > 0 && <AnnualSummary review={review} />}
-            {status?.complete ? <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Transition terminée : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Les données de l’année sélectionnée ont déjà été importées vers ${year.name}.`}</p> : <>
-              {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">L'import précédent est incomplet. La reprise conserve les élèves déjà présents et leurs données.</p>}
+            {status?.complete ? <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
+              {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
               <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
-                <input className="input" placeholder="IMPORTER LES ÉLÈVES" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
+                <input className="input" placeholder="CONFIRMER LE PASSAGE D'ANNÉE" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
               </label>
-              <button className="primary-button justify-center disabled:opacity-50" type="button" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, "IMPORTER LES ÉLÈVES")}>
-                <Upload className="h-4 w-4" />{busy ? `Transition annuelle… ${status?.phase ?? "préparation"}` : "Importer les données annuelles"}
+              <button className="primary-button justify-center disabled:opacity-50" type="button" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
+                <Upload className="h-4 w-4" />{busy ? `Passage d'année en cours… ${status?.phase ?? "préparation"}` : "Confirmer le passage d'année"}
               </button>
             </>}
           </>}
@@ -176,7 +179,7 @@ export function AnnualDecisions({ status, decisions, retained, locked, onDecide,
   if (!groups.length && !finalists.length) return null;
   const keep = (id: string) => <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={retained.has(id)} disabled={locked} onChange={() => onToggleRetained(id)} />Garder (retirer des partants)</label>;
   return <div className="grid gap-3" aria-label="Décisions du passage d'année">
-    {status.decisionsLocked && <p role="status" className="text-sm">L'import a déjà commencé : les décisions enregistrées s'appliquent et ne peuvent plus être modifiées.</p>}
+    {status.decisionsLocked && <p role="status" className="text-sm">Le passage d'année a déjà commencé : les décisions enregistrées s'appliquent et ne peuvent plus être modifiées.</p>}
     {groups.map((group) => {
       const decision = effectiveDecision(group, decisions);
       return <fieldset key={group.key} className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm">

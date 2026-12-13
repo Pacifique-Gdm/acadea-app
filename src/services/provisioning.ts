@@ -326,6 +326,8 @@ export type ArchivedStudentsImportStatus = {
   remaining: number; complete: boolean; sourceYearId: string; schoolYearId: string;
   phase?: string;
   promotedCount?: number;
+  /** 1.74.0 : redoublants (même classe, même option, même sous-classe). */
+  repeatedCount?: number;
   terminalExitCount?: number;
   schoolCycleExitCount?: number;
   skippedCount?: number;
@@ -338,12 +340,18 @@ export type ArchivedStudentsImportStatus = {
   finalists?: AnnualStudentSummary[];
   departures?: Array<AnnualStudentSummary & { kind: AnnualDecisionGroup["kind"] | "finalist"; exitReason: string; exitReasonDetails: string }>;
   withoutOption?: AnnualStudentSummary[];
+  repeated?: AnnualStudentSummary[];
+  /** 1.74.0 : tous les élèves de l'année qui se termine, pour l'étape « Redoublants ». */
+  roster?: AnnualRosterStudent[];
   openedClasses?: string[];
   decisionRequired?: boolean;
   decisions?: Record<string, AnnualDecision>;
   retainedStudentIds?: string[];
+  repeaterStudentIds?: string[];
   decisionsLocked?: boolean;
 };
+
+export type AnnualRosterStudent = AnnualStudentSummary & { option?: string; subClassLabel?: string; nextClassName: string | null; terminal: boolean };
 
 export type AnnualDecision = "open" | "leave";
 export type AnnualStudentSummary = { id: string; matricule: string; name: string; className: string };
@@ -367,6 +375,7 @@ export async function requestArchivedStudentsImport(input: {
   mode: "inspect" | "import"; confirmation?: string;
   decisions?: Record<string, AnnualDecision>;
   retainedStudentIds?: string[];
+  repeaterStudentIds?: string[];
 }) {
   return provisionSchoolAccount<ArchivedStudentsImportStatus>({ action: "import-archived-students", ...input });
 }

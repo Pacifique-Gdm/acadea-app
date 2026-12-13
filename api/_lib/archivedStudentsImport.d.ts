@@ -1,6 +1,8 @@
 import type { SchoolClassRecord, Student } from "../../src/types";
 import type { ArchivedStudentsImportStatus } from "../../src/services/provisioning";
 export const ARCHIVED_IMPORT_CHUNK_SIZE: number;
+export const ARCHIVED_IMPORT_CONFIRMATION: string;
+export const YEAR_PASSAGE_CONFIRMATION: string;
 export const TERMINAL_REENROLLMENT_CONFIRMATION: string;
 export const TERMINAL_COMPLETION_CONFIRMATION: string;
 export function mappedAssignmentScope(item: Record<string, unknown>, classIds: Map<string, string>, alreadyMapped?: boolean): Record<string, unknown>;
