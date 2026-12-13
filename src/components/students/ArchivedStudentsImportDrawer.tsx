@@ -2,7 +2,7 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { AdminDrawer, Metric } from "../ui";
-import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualRosterStudent, type ArchivedStudentsImportStatus } from "../../services/provisioning";
+import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualClassSummaryRow, type AnnualRosterStudent, type ArchivedStudentsImportStatus } from "../../services/provisioning";
 import { annualExitReason } from "../../utils/studentYearTransition.js";
 import { loadFirestoreYearData } from "../../services/firestoreData";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -151,6 +151,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {working && step === 0 && status && <AnnualRepeaters status={status} repeaters={repeaters} locked={locked} onToggle={toggleRepeater} />}
             {working && step === 1 && status && <AnnualDecisions status={status} decisions={decisions} locked={locked}
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} />}
+            {working && step === 2 && status && <AnnualClassSummary rows={status.classSummary ?? []} />}
             {working && step >= 2 && <AnnualSummary review={review} />}
             {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
@@ -275,6 +276,36 @@ export function AnnualDecisions({ status, decisions, locked, onDecide }: {
         {student.name} <span className="text-xs text-slate-500">{student.matricule}</span>
       </li>)}</ul>
     </div>}
+  </div>;
+}
+
+/** Une phrase par classe de l'année qui se termine, comme l'écran e6 de la maquette. */
+export function classSummarySentence(row: AnnualClassSummaryRow) {
+  const parts: string[] = [];
+  if (row.pending) parts.push(`${row.pending} en attente de l'Examen d'État`);
+  if (row.promoted) {
+    const target = row.targets.join(", ");
+    parts.push(row.withoutOption ? `${row.promoted} ${isPluralCount(row.promoted) ? "passent" : "passe"} en ${target}, à placer dans une option`
+      : `${row.promoted} ${isPluralCount(row.promoted) ? "passent" : "passe"} → ${target} (sous-classe à confirmer dans « Élèves à placer »)${row.opened ? " (classe suivante ouverte)" : ""}`);
+  }
+  if (row.repeated || row.promoted) parts.push(`${row.repeated} ${isPluralCount(row.repeated) ? "redoublent" : "redouble"}`);
+  if (row.left) parts.push(`${row.left} ${isPluralCount(row.left) ? "quittent" : "quitte"} l'école`);
+  if (row.kept) parts.push(`${row.kept} ${isPluralCount(row.kept) ? "restent" : "reste"} inchangé${row.kept > 1 ? "s" : ""}`);
+  return `${row.label} : ${parts.join(", ")}`;
+}
+
+export function AnnualClassSummary({ rows }: { rows: AnnualClassSummaryRow[] }) {
+  if (!rows.length) return null;
+  const total = (field: "promoted" | "repeated" | "left" | "pending") => rows.reduce((sum, row) => sum + row[field], 0);
+  return <div className="grid min-w-0 gap-2 text-sm" aria-label="Résumé par classe">
+    <p className="font-semibold">Résumé par classe</p>
+    <ul className="grid gap-1">{rows.map((row) => <li key={row.label} className="min-w-0 break-words rounded border border-slate-200 p-2">{classSummarySentence(row)}</li>)}</ul>
+    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+      <p className="rounded bg-green-50 p-2"><strong>{total("promoted")}</strong><br />passent</p>
+      <p className="rounded bg-blue-50 p-2"><strong>{total("repeated")}</strong><br />redoublent</p>
+      <p className="rounded bg-amber-50 p-2"><strong>{total("left")}</strong><br />quittent l'école</p>
+      <p className="rounded bg-slate-100 p-2"><strong>{total("pending")}</strong><br />en attente</p>
+    </div>
   </div>;
 }
 

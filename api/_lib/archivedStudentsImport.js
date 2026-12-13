@@ -332,11 +332,25 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
   const sections = configuredSections(school, source.classes);
   const studentIds = new Map(), studentWrites = [], studentLinkWrites = [], exitWrites = [], openedWrites = [];
   const groups = new Map(), finalists = [], departures = [], withoutOption = [], repeated = [], roster = [];
+  // Étape 5 (1.74.0) : résumé par classe de l'année qui se termine (classe, option, lettre).
+  const byClass = new Map();
+  const bump = (student, field, extra = {}) => {
+    const label = [canonicalAnnualClassName(student.className) ?? student.className, student.option, student.subClassLabel ? `- ${student.subClassLabel}` : ""].filter(Boolean).join(" ");
+    const row = byClass.get(label) ?? { label, className: canonicalAnnualClassName(student.className) ?? student.className, promoted: 0, repeated: 0, left: 0, pending: 0, kept: 0, targets: [], opened: false, withoutOption: false };
+    row[field] += 1;
+    if (extra.target && !row.targets.includes(extra.target)) row.targets.push(extra.target);
+    if (extra.opened) row.opened = true;
+    if (extra.withoutOption) row.withoutOption = true;
+    byClass.set(label, row);
+  };
   const counts = { promotedCount: 0, repeatedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0, archivedCount: 0, retainedCount: 0, openedClassCount: 0 };
 
-  const promote = (student, transition, resolved) => {
-    if (transition.repeated) { counts.repeatedCount += 1; repeated.push(studentSummary(student)); }
-    else counts.promotedCount += 1;
+  const promote = (student, transition, resolved, opened = false) => {
+    if (transition.repeated) { counts.repeatedCount += 1; repeated.push(studentSummary(student)); bump(student, "repeated"); }
+    else {
+      counts.promotedCount += 1;
+      bump(student, "promoted", { target: [transition.className, transition.option].filter(Boolean).join(" "), opened, withoutOption: transition.transition === "cteb-humanites" });
+    }
     if (transition.transition === "cteb-humanites") withoutOption.push(studentSummary(student));
     const matchingTargets = target.students.filter((item) => studentImportKey(item) === studentImportKey(student));
     if (matchingTargets.length > 1) fail(409, "failed-precondition", "Des doublons existent déjà dans l’année cible. Aucun élève n’a été écrasé.");
@@ -359,7 +373,8 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
   };
 
   const depart = (student, kind, section, groupKey) => {
-    if (retained.has(student.id)) { counts.retainedCount += 1; return; }
+    if (retained.has(student.id)) { counts.retainedCount += 1; bump(student, kind === ANNUAL_EXIT_KINDS.FINALIST ? "pending" : "kept"); return; }
+    bump(student, "left");
     const reason = annualExitReason(kind, section);
     departures.push({ ...studentSummary(student), kind, ...reason });
     counts.archivedCount += 1;
@@ -429,21 +444,25 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
       for (const { student, transition } of group.members) {
         const located = locateTargetClass(transition, student, targetClasses, school, sections, sourceClassesById);
         if (!located.resolved) fail(409, "failed-precondition", `Impossible d’ouvrir ${group.targetClassName}.`);
-        promote(student, transition, located.resolved);
+        promote(student, transition, located.resolved, true);
       }
     } else if (decision === "leave" || group.kind === ANNUAL_EXIT_KINDS.MISSING_CYCLE) {
       for (const { student } of group.members) depart(student, group.kind, group.section, group.key);
     } else if (group.members.some(({ student }) => !retained.has(student.id))) {
       group.decisionRequired = true;
       decisionRequired = true;
-    } else counts.retainedCount += group.members.length;
+    } else {
+      counts.retainedCount += group.members.length;
+      for (const { student } of group.members) bump(student, "kept");
+    }
   }
   counts.openedClassCount = openedWrites.length;
   const decisionGroups = [...groups.values()].sort((a, b) => a.key.localeCompare(b.key)).map(({ members, organisedOption: _organised, ...group }) => {
     void _organised;
     return { ...group, ...(decisions[group.key] ? { decision: decisions[group.key] } : {}), decisionRequired: Boolean(group.decisionRequired), students: members.map(({ student }) => studentSummary(student)) };
   });
-  const review = { groups: decisionGroups, finalists, departures, withoutOption, repeated, roster, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
+  const classSummary = [...byClass.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
+  const review = { groups: decisionGroups, finalists, departures, withoutOption, repeated, roster, classSummary, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
 
   const teacherIds = semanticTargetMap(source.teachers, target.teachers, (item) => normalized(item.userId || item.email || item.fullName), "teachers", schoolId, schoolYearId);
   const subjectIds = semanticTargetMap(source.subjects, target.subjects, (item) => `${normalized(item.name)}|${normalized(item.section)}`, "subjects", schoolId, schoolYearId);

@@ -343,6 +343,8 @@ export type ArchivedStudentsImportStatus = {
   repeated?: AnnualStudentSummary[];
   /** 1.74.0 : tous les élèves de l'année qui se termine, pour l'étape « Redoublants ». */
   roster?: AnnualRosterStudent[];
+  /** 1.74.0 : résumé par classe de l'année qui se termine. */
+  classSummary?: AnnualClassSummaryRow[];
   openedClasses?: string[];
   decisionRequired?: boolean;
   decisions?: Record<string, AnnualDecision>;
@@ -351,6 +353,7 @@ export type ArchivedStudentsImportStatus = {
   decisionsLocked?: boolean;
 };
 
+export type AnnualClassSummaryRow = { label: string; className: string; promoted: number; repeated: number; left: number; pending: number; kept: number; targets: string[]; opened: boolean; withoutOption: boolean };
 export type AnnualRosterStudent = AnnualStudentSummary & { option?: string; subClassLabel?: string; nextClassName: string | null; terminal: boolean };
 
 export type AnnualDecision = "open" | "leave";

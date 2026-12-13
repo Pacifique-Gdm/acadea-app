@@ -105,6 +105,15 @@ describe("passage d'année : redoublants et choix A", () => {
     expect(job).toMatchObject({ status: "complete", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] });
   });
 
+  it("résume le passage classe par classe (classe, option, lettre de l'année qui se termine)", async () => {
+    const inspected = await run(fixture(), { mode: "inspect", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] }) as unknown as { classSummary: Array<Record<string, unknown>> };
+    expect(inspected.classSummary.map(({ label, promoted, repeated, left, pending, targets }) => ({ label, promoted, repeated, left, pending, targets }))).toEqual([
+      { label: "3ème Humanité Sciences - A", promoted: 0, repeated: 1, left: 0, pending: 0, targets: [] },
+      { label: "4ème Humanité Sciences", promoted: 0, repeated: 0, left: 0, pending: 1, targets: [] },
+      { label: "6ème Primaire - B", promoted: 1, repeated: 1, left: 0, pending: 0, targets: ["7ème CTEB"] },
+    ]);
+  });
+
   it("refuse un élève à la fois redoublant et en attente, et une liste de redoublants changée après le début", async () => {
     await expect(run(fixture(), { mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNÉE", repeaterStudentIds: ["final"], retainedStudentIds: ["final"] })).rejects.toMatchObject({ statusCode: 400 });
     const db = fixture();
