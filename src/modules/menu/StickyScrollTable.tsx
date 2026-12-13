@@ -90,7 +90,9 @@ function GroupScrollBar({ group }: { group: ScrollGroup }) {
   };
   if (!overflow) return null;
   // Toujours visible : collée en bas du drawer pendant tout le défilement (jamais cachée).
-  return <div className="sticky bottom-0 z-10 -mx-1 bg-white/95 px-1 py-1.5 shadow-[0_-1px_0_rgb(226_232_240)]" data-group-scrollbar data-sticky-scrollbar>
+  // 1.73.1 : « mt-auto » la pousse au bas de la partie visible même quand le tableau est court (contenu en colonne
+  // sur toute la hauteur du drawer) : jamais juste sous le tableau avec du vide en dessous.
+  return <div className="sticky bottom-0 z-10 -mx-1 bg-white/95 px-1 py-1.5 shadow-[0_-1px_0_rgb(226_232_240)] mt-auto" data-group-scrollbar data-sticky-scrollbar>
     <div ref={track} role="scrollbar" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={100}
       aria-valuenow={Math.round(100 * size.left / maxScroll)} aria-label="Faire glisser les tableaux" tabIndex={0}
       onKeyDown={(event) => { if (event.key === "ArrowRight") scrollAll(size.left + 80); if (event.key === "ArrowLeft") scrollAll(size.left - 80); }}
