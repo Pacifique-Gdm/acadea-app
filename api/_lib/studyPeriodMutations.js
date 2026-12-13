@@ -1,6 +1,7 @@
 import { authoritySections } from "./studySectionScope.js";
+import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { GradingApiError } from "./teacherGrading.js";
-import { studyClassSchoolDays, studyClassSection } from "./timetableValidationBundle.js";
+import { studyClassSchoolDays } from "./timetableValidationBundle.js";
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
 const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
@@ -38,8 +39,9 @@ export async function executeStudyPeriodMutation({ db, caller, body }) {
       if (classes.length > 400 || periods.length > 400 || schedules.length > 100 || settings.length > 1) fail(409, "failed-precondition", "Configuration trop volumineuse ou ambiguë ; aucune donnée modifiée.");
       // Règle unique des sections : un compte qui couvre toute l'école n'est pas limité.
       const allowedSections = authoritySections(actor, school);
+      const sectionOfClass = createClassSectionResolver({ classes });
       const allowedClass = (item) => item && item.schoolId === schoolId && item.schoolYearId === schoolYearId && item.active !== false
-        && (!allowedSections.length || allowedSections.includes(studyClassSection(item)));
+        && sectionInScope(allowedSections, sectionOfClass(item));
       // Jours de cours de la section de la classe (sinon ceux de l'école, comme avant).
       const classHasSchoolDay = (schoolClass, day) => Boolean(schoolClass) && studyClassSchoolDays(schoolClass, settings[0]).includes(day);
       const established = schedules.filter((item) => item.status === "VALID" || item.status === "PUBLISHED");

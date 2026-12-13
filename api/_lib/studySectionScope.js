@@ -7,6 +7,7 @@
 //  - ou il a une affectation active dans une classe d'une section du compte.
 
 import { normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
+import { createClassSectionResolver, resolveClassSectionWithLookup } from "../../src/utils/classSection.js";
 
 const clean = (values) => [...new Set(values.filter((value) => typeof value === "string" && value))];
 
@@ -86,7 +87,12 @@ export async function teacherInSectionsWithReads({ db, read, sections, schoolId,
   for (const classId of classIds) {
     const snapshot = await read(db.collection("classes").doc(classId));
     const data = snapshot?.exists ? snapshot.data() : undefined;
-    if (data?.schoolId === schoolId && data?.schoolYearId === schoolYearId) classSectionById.set(classId, data.section);
+    if (data?.schoolId === schoolId && data?.schoolYearId === schoolYearId) {
+      classSectionById.set(classId, await resolveClassSectionWithLookup({ ...data, id: classId }, async (id) => {
+        const parent = await read(db.collection("classes").doc(id));
+        return parent?.exists ? { ...parent.data(), id } : undefined;
+      }));
+    }
   }
   return teacherInSections({ sections, teacherId, teacher, teacherUser, assignments, classSectionById });
 }
@@ -101,7 +107,8 @@ export async function teacherUserIdsInSections({ db, sections, schoolId, schoolY
     db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get().then(serialize),
   ]);
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
-  const classSectionById = new Map(classes.map((item) => [item.id, item.section]));
+  const sectionOfClass = createClassSectionResolver({ classes });
+  const classSectionById = new Map(classes.map((item) => [item.id, sectionOfClass(item)]));
   return new Set(teachers
     .filter((teacher) => teacherInSections({ sections, teacherId: teacher.id, teacher, teacherUser: userById.get(teacher.userId), assignments, classSectionById }))
     .map((teacher) => teacher.userId)
