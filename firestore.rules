@@ -403,11 +403,22 @@ service cloud.firestore {
         ]);
     }
 
+    // 13/12/2026 : une option ne disparaît jamais par écriture directe. L'ajout reste permis ;
+    // le retrait passe par le serveur (provision-school-account, action remove-school-option),
+    // qui refuse tant que des élèves actifs suivent l'option. Ancien format (non-liste) : inchangé.
+    function schoolOptionsNotRemoved() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(["schoolOptions"])
+        || !(resource.data.schoolOptions is list)
+        || (request.resource.data.schoolOptions is list
+          && request.resource.data.schoolOptions.hasAll(resource.data.schoolOptions));
+    }
+
     // Lot C : le caissier ajoute une option depuis la fiche élève, comme le secrétaire.
     function secretarySchoolOptionsUpdate(schoolId) {
       return (secretary() || activeCashier())
         && schoolId == tenantSchoolId()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["schoolOptions"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["schoolOptions"])
+        && schoolOptionsNotRemoved();
     }
 
     function secretarySchoolYearImportUpdate() {
@@ -529,7 +540,8 @@ service cloud.firestore {
           "activeSchoolYearId",
           "updatedAt",
           "updatedBy"
-        ]);
+        ])
+        && schoolOptionsNotRemoved();
     }
 
     function superAdminAiAssistantUpdate() {
