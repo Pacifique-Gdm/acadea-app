@@ -38,7 +38,8 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
   };
   try {
     await f.seed(["school_admin", "secretary"]);
-    await f.db.doc("schools/" + f.school).update({ schoolOptions: ["Sciences", "Commerciale et Gestion", "Coupe et Couture"] });
+    // École CTEB et Secondaire : la 7ème CTEB doit être proposée dans la fiche élève.
+    await f.db.doc("schools/" + f.school).update({ schoolOptions: ["Sciences", "Commerciale et Gestion", "Coupe et Couture"], schoolType: "CTEB et Secondaire", educationLevels: ["CTEB", "Secondaire"] });
     const scope = { schoolId: f.school, schoolYearId: f.year, active: true };
     const cteb = f.tag + "-cteb7";
     await f.put("classes/" + cteb, { ...scope, id: cteb, name: "7ème CTEB", section: "CTEB" });
@@ -76,17 +77,19 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     // 1. Sous-classe : fiche d'un nouvel élève → 7ème CTEB → « Supp. sous-classe » → A.
     await students(page);
     await page.getByRole("button", { name: "Ajouter un élève", exact: true }).click();
-    await page.getByLabel("Classe", { exact: true }).selectOption("7ème CTEB");
-    await page.getByRole("button", { name: "Supp. sous-classe", exact: true }).click();
-    await page.getByRole("button", { name: "Supprimer la sous-classe A", exact: true }).click();
-    const subclassDialog = page.getByRole("dialog", { name: "Confirmer la suppression de sous-classe" });
+    const drawer = page.getByRole("dialog", { name: "Ajouter un élève" });
+    await drawer.getByRole("combobox", { name: "Classe", exact: true }).selectOption("7ème CTEB");
+    await drawer.getByRole("button", { name: "Supp. sous-classe", exact: true }).click();
+    await drawer.getByRole("button", { name: "Supprimer la sous-classe A", exact: true }).click();
+    const subclassDialog = drawer.getByRole("dialog", { name: "Confirmer la suppression de sous-classe" });
     await subclassDialog.getByLabel("Confirmation de la suppression").fill("SUPPRIMER CETTE SOUS-CLASSE");
     await subclassDialog.getByRole("button", { name: "Supprimer définitivement", exact: true }).click();
     await expect(subclassDialog).toContainText(SUBCLASS_MESSAGE);
     await shot(page, "1-refus-sous-classe", SUBCLASS_MESSAGE);
 
     // 2. Option : Menu → École et organisation → Paramètres école → retirer « Commerciale et Gestion ».
-    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Fermer le formulaire élève" }).click();
+    await expect(drawer).toHaveCount(0);
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
     await page.getByRole("button", { name: /^École et organisation/ }).click();
     await page.getByRole("button", { name: /Paramètres école/ }).click();
