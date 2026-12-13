@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { executeGradePublication } from "./gradePublication.js";
+import { loadConsolidatedSchoolClass } from "./teacherGrading.js";
+import { calculateConsolidatedReport } from "./consolidatedGrading.js";
+import { reportFingerprint, validationId } from "./gradeValidation.js";
 
 type Row = { id: string; [key: string]: unknown };
 
@@ -140,6 +143,10 @@ describe("lot R1 : le premier qui publie gagne", () => {
     records.users[0].name = "Marie Lunda";
     const options = await executeGradePublication({ db, caller: director, body: { ...base, action: "grades-options", classId: "class" } });
     expect(options.publications).toEqual({});
+    // 13/12/2026 (accord de Pacifique) : un Préfet avec ses sections compte pour la validation ; on enregistre sa validation
+    // de la classe et de la période dans les données de l'essai avant sa publication (aucune vérification ne change).
+    const report = calculateConsolidatedReport(await loadConsolidatedSchoolClass(db, "s", "y", "class"));
+    records.gradeValidations = [{ id: validationId("s", "y", "class", "period_1"), schoolId: "s", schoolYearId: "y", classId: "class", slot: "period_1", status: "validated", fingerprint: reportFingerprint(report, "period_1"), validatedBy: "prefect" }];
     const first = await executeGradePublication({ db, caller: { uid: "prefect", role: "study_director", schoolId: "s" }, body: { ...publish, requestId: "request_prefect_123456", expectedPublicationId: null } });
     const before = records.gradePublicationRuns.length;
     await expect(executeGradePublication({ db, caller: director, body: { ...publish, expectedPublicationId: null } }))
