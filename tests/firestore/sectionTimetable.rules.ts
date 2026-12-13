@@ -18,7 +18,8 @@ beforeEach(async () => {
   await environment.clearFirestore();
   await seed("users/primary", { id: "primary", role: "study_director", schoolId, status: "active", sectionIds: ["Primaire"] });
   await seed("users/secondary", { id: "secondary", role: "study_director", schoolId, status: "active", sectionIds: ["Secondaire"] });
-  await seed("users/whole", { id: "whole", role: "study_director", schoolId, status: "active" });
+  // 13/12/2026 (accord de Pacifique) : le compte « toute l'école » a toutes les sections de l'école (sans section = aucune).
+  await seed("users/whole", { id: "whole", role: "study_director", schoolId, status: "active", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
   await seed(`schools/${schoolId}`, { id: schoolId, status: "active" });
   await seed(`schoolYears/${schoolYearId}`, { id: schoolYearId, schoolId, status: "active" });
 });
