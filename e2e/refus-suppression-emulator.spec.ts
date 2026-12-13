@@ -99,7 +99,9 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     await page.getByRole("button", { name: /^Paramètres école/ }).click();
     const settings = page.getByRole("dialog", { name: "Paramètres école" });
     await settings.getByRole("button", { name: "Retirer l'option Commerciale et Gestion", exact: true }).click();
-    const optionDialog = settings.getByRole("dialog", { name: "Supprimer l’option Commerciale et Gestion" });
+    // Fenêtre de confirmation imbriquée : ciblée par son champ de confirmation (sa recherche par nom échoue dans la fenêtre parente).
+    const optionDialog = page.locator('[role="dialog"]').filter({ has: page.getByLabel("Confirmation de suppression de l’option") });
+    await expect(optionDialog).toContainText("Supprimer l’option Commerciale et Gestion");
     await optionDialog.getByLabel("Confirmation de suppression de l’option").fill("SUPPRIMER CETTE OPTION");
     await optionDialog.getByRole("button", { name: "Supprimer", exact: true }).click();
     await expect(optionDialog).toContainText(OPTION_MESSAGE);
