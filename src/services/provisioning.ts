@@ -351,7 +351,16 @@ export type ArchivedStudentsImportStatus = {
   retainedStudentIds?: string[];
   repeaterStudentIds?: string[];
   decisionsLocked?: boolean;
+  /** 1.74.0, étape 4 : trace du passage (qui l'a commencé, repris, confirmé). */
+  startedBy?: YearPassageTraceEntry;
+  completedBy?: YearPassageTraceEntry;
+  history?: YearPassageTraceEntry[];
+  draft?: { step: number };
+  saved?: boolean;
+  step?: number;
 };
+
+export type YearPassageTraceEntry = { uid: string; name: string; role: string; action: "saved" | "confirmed"; step?: number; at: string };
 
 export type AnnualClassSummaryRow = { label: string; className: string; promoted: number; repeated: number; left: number; pending: number; kept: number; targets: string[]; opened: boolean; withoutOption: boolean };
 export type AnnualRosterStudent = AnnualStudentSummary & { option?: string; subClassLabel?: string; nextClassName: string | null; terminal: boolean };
@@ -375,7 +384,7 @@ export type AnnualDecisionGroup = {
 
 export async function requestArchivedStudentsImport(input: {
   schoolId: string; schoolYearId: string; sourceYearId: string;
-  mode: "inspect" | "import"; confirmation?: string;
+  mode: "inspect" | "import" | "save"; confirmation?: string; step?: number;
   decisions?: Record<string, AnnualDecision>;
   retainedStudentIds?: string[];
   repeaterStudentIds?: string[];

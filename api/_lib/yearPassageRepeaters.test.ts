@@ -42,7 +42,9 @@ const pupil = (id: string, extra: Document) => ({ ...scope("old"), id, nom: id.t
 
 function fixture() {
   return memoryDb({
-    "users/secretary": { role: "secretary", schoolId: "school", status: "active", active: true },
+    "users/secretary": { role: "secretary", name: "Marie Kabila", schoolId: "school", status: "active", active: true },
+    "users/admin": { role: "school_admin", name: "Jean Mukendi", schoolId: "school", status: "active", active: true },
+    "users/teacher": { role: "teacher", name: "Prof", schoolId: "school", status: "active", active: true },
     "schools/school": { status: "active", activeSchoolYearId: "new", educationLevels: ["Primaire", "CTEB", "Secondaire"], schoolOptions: ["Sciences"] },
     "schoolYears/old": { schoolId: "school", name: "2026-2027", status: "archived", startsAt: "2026-09-01", endsAt: "2027-07-01" },
     "schoolYears/new": { schoolId: "school", name: "2027-2028", status: "active", startsAt: "2027-09-01", endsAt: "2028-07-01" },
@@ -62,8 +64,8 @@ function fixture() {
   });
 }
 
-const run = (db: ReturnType<typeof fixture>, body: Document) => importArchivedStudents({
-  db: db as never, caller: { uid: "secretary", role: "secretary", schoolId: "school" },
+const run = (db: ReturnType<typeof fixture>, body: Document, uid = "secretary", role = "secretary") => importArchivedStudents({
+  db: db as never, caller: { uid, role, schoolId: "school" },
   body: { schoolId: "school", schoolYearId: "new", sourceYearId: "old", ...body },
 });
 const newStudents = (db: ReturnType<typeof fixture>) => [...db.records].filter(([path, value]) => path.startsWith("students/") && value.schoolYearId === "new").map(([, value]) => value);
@@ -125,5 +127,31 @@ describe("passage d'année : redoublants et choix A", () => {
   it("accepte encore l'ancienne phrase pour les téléphones pas à jour", async () => {
     await expect(run(fixture(), { mode: "import", confirmation: "IMPORTER LES ÉLÈVES", retainedStudentIds: ["final"] })).resolves.toMatchObject({ complete: true });
     await expect(run(fixture(), { mode: "import", confirmation: "AUTRE CHOSE" })).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("Secrétaire et Administrateur font le passage ensemble ; chaque étape est tracée", async () => {
+    const db = fixture();
+    const saved = await run(db, { mode: "save", step: 1, repeaterStudentIds: ["rep"], retainedStudentIds: ["final"] }) as unknown as Document;
+    expect(saved).toMatchObject({ status: "draft", startedBy: { uid: "secretary", name: "Marie Kabila", role: "secretary", action: "saved", step: 1 } });
+    // L'Administrateur reprend : il retrouve les choix enregistrés, rien n'est verrouillé.
+    const resumed = await run(db, { mode: "inspect" }, "admin", "school_admin") as unknown as Document;
+    expect(resumed).toMatchObject({ repeaterStudentIds: ["rep"], retainedStudentIds: ["final"], decisionsLocked: false, draft: { step: 1 }, startedBy: { name: "Marie Kabila" } });
+    await run(db, { mode: "save", step: 2, repeaterStudentIds: ["rep", "rep-h3"] }, "admin", "school_admin");
+    // La Secrétaire confirme.
+    const done = await run(db, { mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNÉE", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] }) as unknown as Document;
+    expect(done).toMatchObject({ complete: true, repeatedCount: 2, completedBy: { uid: "secretary", action: "confirmed" } });
+    const job = [...db.records].find(([path]) => path.startsWith("archivedStudentImports/"))?.[1] as { history: Document[] };
+    expect(job.history.map((item) => [item.uid, item.role, item.action, item.step])).toEqual([
+      ["secretary", "secretary", "saved", 1], ["admin", "school_admin", "saved", 2], ["secretary", "secretary", "confirmed", undefined],
+    ]);
+    // Passage fini : le résultat garde qui l'a commencé et confirmé ; plus aucun changement possible.
+    expect(await run(db, { mode: "inspect" }, "admin", "school_admin")).toMatchObject({ complete: true, startedBy: { name: "Marie Kabila" }, completedBy: { name: "Marie Kabila" } });
+    await expect(run(db, { mode: "save", step: 1, repeaterStudentIds: [] }, "admin", "school_admin")).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("refuse les autres rôles et un rôle qui ne correspond pas à la fiche du compte", async () => {
+    await expect(run(fixture(), { mode: "inspect" }, "teacher", "teacher")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(run(fixture(), { mode: "inspect" }, "secretary", "school_admin")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(run(fixture(), { mode: "save", step: 9 }, "admin", "school_admin")).rejects.toMatchObject({ statusCode: 400 });
   });
 });

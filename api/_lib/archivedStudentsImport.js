@@ -571,11 +571,18 @@ function importResult({ job, sourceCount, uniqueCount, plan, selected, sourceYea
 
 /** One request writes at most 80 primary annual documents. Parent reverse links,
  * the server-owned job and its unique audit are committed in the same transaction. */
+/** Étape 4 (1.74.0) : le Secrétaire ET l'Administrateur de l'école font le passage ensemble. */
+const YEAR_PASSAGE_ROLES = ["secretary", "school_admin"];
+const YEAR_PASSAGE_STEPS = 4;
+const historyEntry = (caller, user, action, step, at) => ({ uid: caller.uid, name: typeof user?.name === "string" ? user.name : "", role: caller.role, action, ...(Number.isInteger(step) ? { step } : {}), at });
+
 export async function importArchivedStudents({ db, caller, body }) {
   const { schoolId, schoolYearId, sourceYearId } = body;
-  const perform = body.mode === "import";
+  const perform = body.mode === "import", save = body.mode === "save";
+  if (body.mode !== undefined && !["inspect", "import", "save"].includes(body.mode)) fail(400, "invalid-argument", "Mode du passage d'année invalide.");
+  if (save && (!Number.isInteger(body.step) || body.step < 0 || body.step >= YEAR_PASSAGE_STEPS)) fail(400, "invalid-argument", "Étape du passage d'année invalide.");
   if (![schoolId, schoolYearId, sourceYearId].every(identifier) || schoolYearId === sourceYearId) fail(400, "invalid-argument", "École et années source/cible distinctes requises.");
-  if (caller.role !== "secretary" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Passage d'année réservé au Secrétaire de cette école.");
+  if (!YEAR_PASSAGE_ROLES.includes(caller.role) || caller.schoolId !== schoolId) fail(403, "permission-denied", "Passage d'année réservé au Secrétaire et à l'Administrateur de cette école.");
   if (perform && !confirmationMatches(body.confirmation, YEAR_PASSAGE_CONFIRMATION) && !confirmationMatches(body.confirmation, ARCHIVED_IMPORT_CONFIRMATION)) fail(400, "invalid-argument", `Veuillez saisir exactement ${YEAR_PASSAGE_CONFIRMATION}.`);
   const jobId = digest(`${schoolId}/${schoolYearId}`), jobRef = db.doc(`archivedStudentImports/${jobId}`), yearRef = db.doc(`schoolYears/${schoolYearId}`);
 
@@ -584,15 +591,30 @@ export async function importArchivedStudents({ db, caller, body }) {
       transaction.get(db.doc(`users/${caller.uid}`)), transaction.get(db.doc(`schools/${schoolId}`)), transaction.get(db.doc(`schoolYears/${sourceYearId}`)), transaction.get(yearRef), transaction.get(jobRef),
     ]);
     const [userSnap, schoolSnap, sourceSnap, yearSnap, jobSnap] = contextReads;
-    const user = userSnap.data(), school = schoolSnap.data(), sourceYear = sourceSnap.data(), year = yearSnap.data(), job = jobSnap.data();
-    if (!userSnap.exists || user.role !== "secretary" || user.schoolId !== schoolId || user.status !== "active" || user.active === false || user.archivedAt) fail(403, "permission-denied", "Compte Secrétaire actif requis.");
+    const user = userSnap.data(), school = schoolSnap.data(), sourceYear = sourceSnap.data(), year = yearSnap.data(), storedJob = jobSnap.data();
+    // Un brouillon (« en cours », avant la confirmation) ne verrouille rien : il propose seulement les choix enregistrés.
+    const draft = storedJob?.status === "draft" ? storedJob : undefined, job = draft ? undefined : storedJob;
+    if (!userSnap.exists || user.role !== caller.role || !YEAR_PASSAGE_ROLES.includes(user.role) || user.schoolId !== schoolId || user.status !== "active" || user.active === false || user.archivedAt) fail(403, "permission-denied", "Compte Secrétaire ou Administrateur actif requis.");
     if (!schoolSnap.exists || school.status !== "active") fail(403, "permission-denied", "École inactive ou inaccessible.");
     if (!sourceSnap.exists || !yearSnap.exists || sourceYear.schoolId !== schoolId || year.schoolId !== schoolId) fail(403, "permission-denied", "Les deux années doivent appartenir à cette école.");
     if (sourceYear.status !== "archived" || year.status !== "active" || school.activeSchoolYearId !== schoolYearId) fail(409, "failed-precondition", "Import autorisé uniquement depuis une archive vers l’année active de l’école.");
     assertChronology(sourceYear, year);
-    if (job && (job.schoolId !== schoolId || job.sourceYearId !== sourceYearId || job.schoolYearId !== schoolYearId)) fail(409, "failed-precondition", "Une autre année source est déjà associée à cette année cible.");
+    if (storedJob && (storedJob.schoolId !== schoolId || storedJob.sourceYearId !== sourceYearId || storedJob.schoolYearId !== schoolYearId)) fail(409, "failed-precondition", "Une autre année source est déjà associée à cette année cible.");
     if (!job && year.studentsImportedFromYearId && year.studentsImportedFromYearId !== sourceYearId) fail(409, "failed-precondition", "Les données de l’année source précédente ont déjà été importées vers cette année cible.");
-    if (job?.status === "complete") return { ...job.result, status: "complete", complete: true, remaining: 0 };
+    const trace = { ...(storedJob?.startedBy ? { startedBy: storedJob.startedBy } : {}), ...(storedJob?.completedBy ? { completedBy: storedJob.completedBy } : {}), history: Array.isArray(storedJob?.history) ? storedJob.history : [] };
+    if (save && job) fail(409, "failed-precondition", "Le passage d’année a déjà été confirmé : les choix ne peuvent plus être modifiés.");
+    if (job?.status === "complete") return { ...job.result, ...trace, status: "complete", complete: true, remaining: 0 };
+    if (save) {
+      const at = new Date().toISOString(), entry = historyEntry(caller, user, "saved", body.step, at);
+      const savedDecisions = parseDecisions(body.decisions) ?? draft?.decisions ?? {};
+      const savedRepeaters = parseRepeaters(body.repeaterStudentIds) ?? draft?.repeaterStudentIds ?? [];
+      const savedRetained = parseRetained(body.retainedStudentIds) ?? draft?.retainedStudentIds ?? [];
+      if (savedRepeaters.some((id) => savedRetained.includes(id))) fail(400, "invalid-argument", "Un élève ne peut pas être à la fois redoublant et en attente.");
+      const startedBy = draft?.startedBy ?? entry;
+      const history = [...trace.history, entry].slice(-200);
+      transaction.set(jobRef, { version: 2, schoolId, sourceYearId, schoolYearId, status: "draft", step: body.step, decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained, startedBy, history, updatedAt: FieldValue.serverTimestamp() });
+      return { status: "draft", saved: true, step: body.step, startedBy, history, decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained };
+    }
 
     const snapshots = await Promise.all(ANNUAL_COLLECTIONS.flatMap((name) => [
       transaction.get(scoped(db, name, schoolId, sourceYearId)), transaction.get(scoped(db, name, schoolId, schoolYearId)),
@@ -605,17 +627,17 @@ export async function importArchivedStudents({ db, caller, body }) {
     source.students = source.students.map((item) => beforeAnnualExit(item, jobId));
     const bodyDecisions = parseDecisions(body.decisions), bodyRetained = parseRetained(body.retainedStudentIds), bodyRepeaters = parseRepeaters(body.repeaterStudentIds);
     const lockedDecisions = job?.decisions && typeof job.decisions === "object" ? job.decisions : undefined;
-    const decisions = { ...(lockedDecisions ?? {}) };
+    const decisions = { ...(lockedDecisions ?? (bodyDecisions ? {} : draft?.decisions ?? {})) };
     for (const [key, value] of Object.entries(bodyDecisions ?? {})) {
       if (lockedDecisions?.[key] !== undefined && lockedDecisions[key] !== value) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
       decisions[key] = value;
     }
     const lockedRetained = Array.isArray(job?.retainedStudentIds) ? [...job.retainedStudentIds].sort() : undefined;
     if (lockedRetained && bodyRetained && JSON.stringify(lockedRetained) !== JSON.stringify(bodyRetained)) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
-    const retainedStudentIds = lockedRetained ?? bodyRetained ?? [];
+    const retainedStudentIds = lockedRetained ?? bodyRetained ?? (Array.isArray(draft?.retainedStudentIds) ? [...draft.retainedStudentIds].sort() : []);
     const lockedRepeaters = Array.isArray(job?.repeaterStudentIds) ? [...job.repeaterStudentIds].sort() : undefined;
     if (lockedRepeaters && bodyRepeaters && JSON.stringify(lockedRepeaters) !== JSON.stringify(bodyRepeaters)) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres redoublants. Ils ne peuvent plus être modifiés.");
-    const repeaterStudentIds = lockedRepeaters ?? bodyRepeaters ?? [];
+    const repeaterStudentIds = lockedRepeaters ?? bodyRepeaters ?? (Array.isArray(draft?.repeaterStudentIds) ? [...draft.repeaterStudentIds].sort() : []);
     if (repeaterStudentIds.some((id) => retainedStudentIds.includes(id))) fail(400, "invalid-argument", "Un élève ne peut pas être à la fois redoublant et en attente.");
     if (!source.students.length) {
       if (perform) fail(409, "failed-precondition", "Aucun élève dans l’année source archivée.");
@@ -629,7 +651,7 @@ export async function importArchivedStudents({ db, caller, body }) {
     const parents = new Map(docs(parentRows).map((item) => [item.id, item])), parentUsers = docs(parentUserRows);
     const now = new Date().toISOString();
     const plan = planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions, retained: new Set(retainedStudentIds), repeaters: new Set(repeaterStudentIds), exitedIds, actor: caller.uid, now });
-    const review = { ...plan.review, decisions, retainedStudentIds, repeaterStudentIds, decisionsLocked: Boolean(job) };
+    const review = { ...plan.review, decisions, retainedStudentIds, repeaterStudentIds, decisionsLocked: Boolean(job), ...trace, ...(draft ? { draft: { step: draft.step ?? 0 } } : {}) };
     if (perform && plan.review.decisionRequired) {
       const pending = plan.review.groups.filter((group) => group.decisionRequired).map((group) => `${group.sourceClassName}${group.option ? ` (${group.option})` : ""} → ${group.targetClassName}`);
       fail(409, "failed-precondition", `Décision requise pour : ${pending.join(", ")}. Choisissez « Ouvrir la classe suivante » ou « Les élèves quittent l’école ».`);
@@ -695,14 +717,17 @@ export async function importArchivedStudents({ db, caller, body }) {
     for (const [id, ids] of parentLinks) transaction.update(db.doc(`parents/${id}`), { studentIds: FieldValue.arrayUnion(...ids) });
     for (const [id, ids] of userLinks) transaction.update(db.doc(`users/${id}`), { studentIds: FieldValue.arrayUnion(...ids) });
     const processedItems = (job?.processedItems ?? 0) + selected.length;
-    const jobDocument = { version: 2, schoolId, sourceYearId, schoolYearId, signature, decisions, retainedStudentIds, repeaterStudentIds, status: complete ? "complete" : "in_progress", phase: result.phase, processedItems, result: { ...result, complete, status: complete ? "complete" : "partial" }, createdBy: job?.createdBy ?? caller.uid, updatedAt: FieldValue.serverTimestamp() };
+    // Trace : la première demande de confirmation est notée une fois ; la fin du passage nomme qui l'a confirmé.
+    const confirmEntry = job?.history?.findLast?.((item) => item.action === "confirmed") ?? historyEntry(caller, user, "confirmed", undefined, new Date().toISOString());
+    const jobDocument = { version: 2, schoolId, sourceYearId, schoolYearId, signature, decisions, retainedStudentIds, repeaterStudentIds, status: complete ? "complete" : "in_progress", phase: result.phase, processedItems, result: { ...result, complete, status: complete ? "complete" : "partial" }, createdBy: job?.createdBy ?? caller.uid,
+      startedBy: trace.startedBy ?? confirmEntry, history: job ? trace.history : [...trace.history, confirmEntry].slice(-200), ...(complete ? { completedBy: confirmEntry } : {}), updatedAt: FieldValue.serverTimestamp() };
     transaction.set(jobRef, jobDocument);
     if (complete) {
       transaction.update(yearRef, { studentsImportedFromArchivedYear: true, studentsImportedFromYearId: sourceYearId, studentsImportedAt: new Date().toISOString(), annualImportStatus: "COMPLETED", annualImportJobId: jobId });
       const auditRef = db.doc(`auditLogs/archived-import-${jobId}`);
       transaction.set(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.STUDENTS_IMPORTED, actor: caller, schoolId, schoolYearId, resourceType: "schoolYear", resourceId: schoolYearId, metadata: { sourceYearId, ...plan.counts, importedItems: processedItems, importedCollections: result.importedCollections, decisions, retainedStudentIds } }));
     } else if (year.studentsImportedFromArchivedYear) transaction.update(yearRef, { studentsImportedFromArchivedYear: false, annualImportStatus: "IN_PROGRESS" });
-    return { ...result, ...review, decisionsLocked: true, complete, status: complete ? "complete" : "partial" };
+    return { ...result, ...review, ...(complete ? { completedBy: confirmEntry } : {}), startedBy: trace.startedBy ?? confirmEntry, decisionsLocked: true, complete, status: complete ? "complete" : "partial" };
   });
 }
 

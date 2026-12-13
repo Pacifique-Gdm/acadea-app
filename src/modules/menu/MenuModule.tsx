@@ -11,7 +11,8 @@ import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
-import { Banknote, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
+import { ArchivedStudentsImportDrawer } from "../../components/students/ArchivedStudentsImportDrawer";
+import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -143,6 +144,8 @@ export function MenuModule({
   const [schoolLogoDraft, setSchoolLogoDraft] = useState<string | null>(null);
   const currentSchoolLogo = useSchoolLogo(school);
   const [cashierArchiveOpen, setCashierArchiveOpen] = useState(false);
+  // Passage d'année (1.74.0, étape 4) : l'Administrateur le fait avec le Secrétaire.
+  const [yearPassageOpen, setYearPassageOpen] = useState(false);
   const [schoolSaveStatus, setSchoolSaveStatus] = useState<"success" | "error" | "">("");
   const [schoolSaveMessage, setSchoolSaveMessage] = useState("");
   const [schoolSaving, setSchoolSaving] = useState(false);
@@ -1573,11 +1576,15 @@ export function MenuModule({
       const section = visibleMenuSections.find((item) => item.id === id);
       return section ? [{ key: section.id, title: section.title, description: section.description, icon: section.icon, onOpen: () => openMenuSection(section.id) }] : [];
     };
+    const yearPassageYear = years.find((item) => item.id === school.activeSchoolYearId && item.status === "active");
     const adminMenuFamilies: MenuFamily[] = [
       { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'établissement, année et horaire.", icon: Building2, colorClass: "bg-ink", tools: [
         ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
         ...sectionTool("biometrics"),
         { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
+        ...(yearPassageYear ? [{ key: "yearPassage", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, avec le Secrétaire.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage",
+          render: (trigger: MenuToolTrigger) => <>{trigger(() => setYearPassageOpen(true))}
+            <ArchivedStudentsImportDrawer open={yearPassageOpen} onClose={() => setYearPassageOpen(false)} user={user} data={data} school={school} year={yearPassageYear} updateData={updateData} /></> }] : []),
         ...sectionTool("school"),
       ] },
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
