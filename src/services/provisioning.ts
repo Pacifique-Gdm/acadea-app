@@ -288,6 +288,16 @@ export async function requestSchoolSubclassDeletion(input: { schoolId: string; s
   return payload;
 }
 
+/** Retrait d'une option : seul le serveur peut le faire, et il refuse si des élèves actifs la suivent encore. */
+export async function requestSchoolOptionDeletion(input: { schoolId: string; option: string; confirmation: string }) {
+  const payload = await provisionSchoolAccount<{ option?: string; schoolOptions?: string[]; status?: "removed" | "already-removed" }>({
+    action: "remove-school-option",
+    ...input,
+  }, { showEndpointOnNotFound: true });
+  if (!Array.isArray(payload.schoolOptions) || !payload.status) throw new Error("Réponse de suppression d'option incomplète.");
+  return { ...payload, schoolOptions: payload.schoolOptions };
+}
+
 export async function createSchoolSubclasses(input: { schoolId: string; schoolYearId: string; parentId: string; parentName: string; labels: string[]; classOptionKey?: string; confirmation: string }) {
   const payload = await provisionSchoolAccount<{ parentId?: string; subclassIds?: string[] }>({
     action: "create-school-subclasses",
