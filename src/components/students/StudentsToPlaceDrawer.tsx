@@ -144,6 +144,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
                         <span className="font-bold">{student.nom}</span> <span>{student.postnom}</span> <span>{student.prenom}</span>
                       </span>
                       <span className="col-start-2 whitespace-nowrap text-[13px] text-slate-500 sm:col-start-auto">{student.matricule || "—"}</span>
+                      {group.code === "missing-subclass" && student.previousSubClassLabel && <span className="col-start-2 text-[13px] text-blue-700 sm:col-span-4">L'an dernier : {student.previousSubClassLabel} (seulement proposé)</span>}
                     </label>
                   </li>
                 ))}

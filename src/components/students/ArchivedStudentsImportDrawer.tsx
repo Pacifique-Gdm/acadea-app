@@ -2,7 +2,7 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { AdminDrawer, Metric } from "../ui";
-import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type ArchivedStudentsImportStatus } from "../../services/provisioning";
+import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualRosterStudent, type ArchivedStudentsImportStatus } from "../../services/provisioning";
 import { annualExitReason } from "../../utils/studentYearTransition.js";
 import { loadFirestoreYearData } from "../../services/firestoreData";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -14,6 +14,15 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 
 /** Phrase à saisir, identique au bouton final (1.74.0). */
 const YEAR_PASSAGE_PHRASE = "CONFIRMER LE PASSAGE D'ANNÉE";
+
+/** Étapes de l'écran, dans l'ordre de la maquette validée le 13/12. */
+const STEPS = ["Redoublants", "Classes suivantes", "Résumé", "Confirmation"] as const;
+
+/** 4ème Humanité qui ne redouble pas : en attente de l'Examen d'État, gardée dans l'ancienne année (aucun frais). */
+export function pendingFinalistIds(status: ArchivedStudentsImportStatus | undefined, repeaters: Set<string>) {
+  const finalists = status?.roster ? status.roster.filter((student) => student.terminal) : status?.finalists ?? [];
+  return finalists.map((student) => student.id).filter((id) => !repeaters.has(id));
+}
 
 export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school, year, updateData }: {
   open: boolean; onClose: () => void; user: AppUser; data: AppData; school: School; year: SchoolYear;
@@ -30,6 +39,8 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   const [finished, setFinished] = useState(false);
   const [decisions, setDecisions] = useState<Record<string, AnnualDecision>>({});
   const [retained, setRetained] = useState<Set<string>>(new Set());
+  const [repeaters, setRepeaters] = useState<Set<string>>(new Set());
+  const [step, setStep] = useState(0);
   const inFlight = useRef(false);
   const contextVersion = useRef(0);
   const canImport = user.role === "secretary" && user.status === "active" && user.schoolId === school.id
@@ -38,7 +49,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   useEffect(() => {
     const version = ++contextVersion.current;
-    setStatus(undefined); setErrorLoad(""); setFinished(false); setDecisions({}); setRetained(new Set());
+    setStatus(undefined); setErrorLoad(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0);
     if (!open || !sourceYearId || !canImport) { setChecking(false); return; }
     setChecking(true);
     void requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "inspect" })
@@ -46,12 +57,29 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
         if (version !== contextVersion.current) return;
         setStatus(next);
         // Import déjà commencé : les décisions enregistrées s'appliquent et ne changent plus.
-        if (next.decisionsLocked) { setDecisions(next.decisions ?? {}); setRetained(new Set(next.retainedStudentIds ?? [])); }
+        if (next.decisionsLocked) { setDecisions(next.decisions ?? {}); setRetained(new Set(next.retainedStudentIds ?? [])); setRepeaters(new Set(next.repeaterStudentIds ?? [])); }
       })
       .catch((caught) => { if (version === contextVersion.current) setErrorLoad(userFacingError(caught, "Vérification du passage d'année impossible.")); })
       .finally(() => { if (version === contextVersion.current) setChecking(false); });
     return () => { contextVersion.current += 1; };
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);
+
+  /** Après l'étape Redoublants : le serveur recalcule les classes suivantes sans les redoublants. */
+  async function continueAfterRepeaters() {
+    if (!canImport || !sourceYearId || checking || busy) return;
+    if (status?.decisionsLocked) { setStep(1); return; }
+    const version = contextVersion.current;
+    const nextRetained = new Set(pendingFinalistIds(status, repeaters));
+    setChecking(true); setError("");
+    try {
+      const next = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "inspect", retainedStudentIds: [...nextRetained], repeaterStudentIds: [...repeaters] });
+      if (version !== contextVersion.current) return;
+      setStatus((current) => ({ ...next, roster: next.roster ?? current?.roster }));
+      setRetained(nextRetained); setStep(1);
+    } catch (caught) {
+      if (version === contextVersion.current) setError(userFacingError(caught, "Vérification du passage d'année impossible."));
+    } finally { if (version === contextVersion.current) setChecking(false); }
+  }
 
   async function importStudents() {
     if (!canImport || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE) || !sourceYearId || checking || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
@@ -62,7 +90,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       // Continuation requests perform actual bounded transactions; this is not
       // polling. A failed call stops here and can be resumed safely by the user.
       do {
-        next = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "import", confirmation, decisions, retainedStudentIds: [...retained] });
+        next = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "import", confirmation, decisions, retainedStudentIds: [...retained], repeaterStudentIds: [...repeaters] });
         if (version !== contextVersion.current) return;
         setStatus(next);
       } while (!next.complete && next.remaining > 0);
@@ -79,15 +107,16 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   function close() {
     if (inFlight.current) return;
-    setSourceYearId(""); setConfirmation(""); setStatus(undefined); setError(""); setFinished(false); setDecisions({}); setRetained(new Set()); onClose();
+    setSourceYearId(""); setConfirmation(""); setStatus(undefined); setError(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); onClose();
   }
   const locked = Boolean(status?.decisionsLocked) || busy;
-  const toggleRetained = (id: string) => setRetained((current) => {
+  const toggleRepeater = (id: string) => setRepeaters((current) => {
     const next = new Set(current);
     if (next.has(id)) next.delete(id); else next.add(id);
     return next;
   });
-  const review = summarize(status, decisions, retained);
+  const review = summarize(status, decisions, retained, repeaters);
+  const working = Boolean(status && !status.complete && status.sourceCount > 0);
   if (!open) return null;
   return <AdminDrawer title="Passage d'année" onClose={close} closeLabel="Fermer le passage d'année">
     <div className="grid min-w-0 gap-4">
@@ -116,17 +145,30 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               <p className="rounded border border-slate-200 p-2"><strong>{status.importedCollections?.timetableEntries ?? 0}</strong><br/>créneaux d’horaire</p>
             </div>}
             {status?.status === "empty" && <p>Aucun élève dans l'année source archivée.</p>}
-            {status && !status.complete && <AnnualDecisions status={status} decisions={decisions} retained={retained} locked={locked}
-              onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} onToggleRetained={toggleRetained} />}
-            {status && !status.complete && status.sourceCount > 0 && <AnnualSummary review={review} />}
-            {status?.complete ? <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
+            {working && <ol className="flex flex-wrap gap-1 text-xs" aria-label="Étapes du passage d'année">
+              {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={`rounded px-2 py-1 ${index === step ? "bg-blue-600 font-semibold text-white" : index < step ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{index + 1}. {label}</li>)}
+            </ol>}
+            {working && step === 0 && status && <AnnualRepeaters status={status} repeaters={repeaters} locked={locked} onToggle={toggleRepeater} />}
+            {working && step === 1 && status && <AnnualDecisions status={status} decisions={decisions} locked={locked}
+              onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} />}
+            {working && step >= 2 && <AnnualSummary review={review} />}
+            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
+              {step < STEPS.length - 1 && <div className="grid grid-cols-[1fr_3fr] gap-2">
+                <button className="secondary-button justify-center disabled:opacity-50" type="button" disabled={step === 0 || busy || checking} onClick={() => setStep((current) => Math.max(0, current - 1))}>Retour</button>
+                <button className="primary-button justify-center disabled:opacity-50" type="button" disabled={busy || checking || (step === 1 && review.missing.length > 0)} onClick={() => { if (step === 0) void continueAfterRepeaters(); else setStep((current) => current + 1); }}>Continuer</button>
+              </div>}
+              {step === STEPS.length - 1 && <>
               <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
                 <input className="input" placeholder="CONFIRMER LE PASSAGE D'ANNÉE" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
               </label>
+              <div className="grid grid-cols-[1fr_3fr] gap-2">
+              <button className="secondary-button justify-center disabled:opacity-50" type="button" disabled={busy || checking} onClick={() => setStep((current) => current - 1)}>Annuler</button>
               <button className="primary-button justify-center disabled:opacity-50" type="button" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
                 <Upload className="h-4 w-4" />{busy ? `Passage d'année en cours… ${status?.phase ?? "préparation"}` : "Confirmer le passage d'année"}
               </button>
+              </div>
+              </>}
             </>}
           </>}
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
@@ -136,6 +178,8 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
 type Review = {
   promoted: number;
+  repeated: number;
+  pending: Array<{ id: string; name: string }>;
   departures: Array<{ id: string; name: string; className: string; reason: string }>;
   openedClasses: string[];
   withoutOption: Array<{ id: string; name: string }>;
@@ -145,23 +189,23 @@ type Review = {
 const effectiveDecision = (group: AnnualDecisionGroup, decisions: Record<string, AnnualDecision>) => decisions[group.key] ?? group.defaultDecision;
 
 /** Résumé avant confirmation, recalculé à chaque choix de la Secrétaire.
- * Le serveur refait le même calcul et refuse toute décision manquante. */
-export function summarize(status: ArchivedStudentsImportStatus | undefined, decisions: Record<string, AnnualDecision>, retained: Set<string>): Review {
-  const groups = status?.groups ?? [];
+ * Le serveur refait le même calcul et refuse toute décision manquante.
+ * 1.74.0 : plus de case « Garder ». Les 4ème Humanité qui ne redoublent pas sont en attente
+ * de l'Examen d'État (gardées dans l'ancienne année, aucun frais) ; elles ne partent jamais ici. */
+export function summarize(status: ArchivedStudentsImportStatus | undefined, decisions: Record<string, AnnualDecision>, retained: Set<string>, repeaters: Set<string> = new Set()): Review {
+  const groups = (status?.groups ?? []).map((group) => ({ ...group, students: group.students.filter((student) => !repeaters.has(student.id)) })).filter((group) => group.students.length > 0);
   const serverOpened = groups.filter((group) => group.decision === "open").reduce((total, group) => total + group.students.length, 0);
   const opened = groups.filter((group) => effectiveDecision(group, decisions) === "open");
+  // Le résumé n'est montré qu'après une vérification du serveur faite AVEC les redoublants : ses nombres les excluent déjà.
   const promoted = Math.max(0, (status?.promotedCount ?? 0) - serverOpened) + opened.reduce((total, group) => total + group.students.length, 0);
-  const finalistReason = annualExitReason("finalist").exitReasonDetails;
-  const departures = [
-    ...(status?.finalists ?? []).filter((student) => !retained.has(student.id)).map((student) => ({ ...student, reason: finalistReason })),
-    ...groups.filter((group) => effectiveDecision(group, decisions) === "leave").flatMap((group) => group.students
-      .filter((student) => !retained.has(student.id))
-      .map((student) => ({ ...student, reason: annualExitReason(group.kind, group.section).exitReasonDetails }))),
-  ];
+  const pending = (status?.roster ? status.roster.filter((student) => student.terminal) : status?.finalists ?? []).filter((student) => !repeaters.has(student.id));
+  const departures = groups.filter((group) => effectiveDecision(group, decisions) === "leave").flatMap((group) => group.students
+    .filter((student) => !retained.has(student.id))
+    .map((student) => ({ ...student, reason: annualExitReason(group.kind, group.section).exitReasonDetails })));
   const openedClasses = [...new Set(opened.map((group) => `${group.targetClassName}${group.kind !== "missing-cycle" && group.option ? ` (option ${group.option})` : ""}`))];
-  const withoutOption = [...(status?.withoutOption ?? []), ...opened.filter((group) => group.sourceClassName === "8ème CTEB" && group.decision !== "open").flatMap((group) => group.students)];
+  const withoutOption = [...(status?.withoutOption ?? []).filter((student) => !repeaters.has(student.id)), ...opened.filter((group) => group.sourceClassName === "8ème CTEB" && group.decision !== "open").flatMap((group) => group.students)];
   const missing = groups.filter((group) => !effectiveDecision(group, decisions) && group.students.some((student) => !retained.has(student.id)));
-  return { promoted, departures, openedClasses, withoutOption, missing };
+  return { promoted, repeated: repeaters.size, pending, departures, openedClasses, withoutOption, missing };
 }
 
 const KIND_LABELS: Record<AnnualDecisionGroup["kind"], string> = {
@@ -170,47 +214,84 @@ const KIND_LABELS: Record<AnnualDecisionGroup["kind"], string> = {
   "missing-cycle": "cycle non organisé dans l'école",
 };
 
-export function AnnualDecisions({ status, decisions, retained, locked, onDecide, onToggleRetained }: {
-  status: ArchivedStudentsImportStatus; decisions: Record<string, AnnualDecision>; retained: Set<string>; locked: boolean;
-  onDecide: (key: string, value: AnnualDecision) => void; onToggleRetained: (id: string) => void;
+const PENDING_LABEL = "4ème Humanité : en attente des résultats de l'Examen d'État";
+const normalizedSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Étape « Redoublants » : tous passent en classe supérieure, sauf les élèves cochés.
+ * Un redoublant garde sa classe, son option et sa sous-classe. Rien n'est coché au départ. */
+export function AnnualRepeaters({ status, repeaters, locked, onToggle }: {
+  status: ArchivedStudentsImportStatus; repeaters: Set<string>; locked: boolean; onToggle: (id: string) => void;
+}) {
+  const [search, setSearch] = useState("");
+  const roster = status.roster ?? [];
+  const query = normalizedSearch(search);
+  const shown = roster.filter((student) => !query || normalizedSearch(`${student.name} ${student.matricule} ${student.className}`).includes(query));
+  const byClass = new Map<string, AnnualRosterStudent[]>();
+  for (const student of shown) byClass.set(student.className, [...(byClass.get(student.className) ?? []), student]);
+  return <div className="grid min-w-0 gap-3 text-sm" aria-label="Redoublants">
+    <p className="font-semibold">Tous les élèves passent en classe supérieure, sauf :</p>
+    <p className="text-xs text-slate-600">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{repeaters.size > 1 ? "s" : ""}.</p>
+    {status.decisionsLocked && <p role="status">Le passage d'année a déjà commencé : la liste des redoublants ne peut plus être modifiée.</p>}
+    <input className="input" type="search" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
+    {roster.length === 0 && <p>Aucun élève à afficher.</p>}
+    {roster.length > 0 && shown.length === 0 && <p>Aucun élève ne correspond à la recherche.</p>}
+    {[...byClass].map(([className, students]) => <fieldset key={className} className="grid min-w-0 gap-1 rounded border border-slate-200 p-2">
+      <legend className="px-1 font-semibold">{className} ({students.length})</legend>
+      {students.map((student) => <label key={student.id} className="flex min-w-0 items-start gap-2 py-1">
+        <input type="checkbox" className="mt-1" checked={repeaters.has(student.id)} disabled={locked} onChange={() => onToggle(student.id)} />
+        <span className="min-w-0 break-words">{student.name} <span className="text-xs text-slate-500">{student.matricule}{student.option ? ` · ${student.option}` : ""}{student.subClassLabel ? ` · ${student.subClassLabel}` : ""}</span>
+          <br /><span className="text-xs text-slate-600">{repeaters.has(student.id) ? `Redouble : reste en ${student.className}` : student.terminal ? "En attente de l'Examen d'État" : `Passe en ${student.nextClassName}`}</span></span>
+      </label>)}
+    </fieldset>)}
+  </div>;
+}
+
+export function AnnualDecisions({ status, decisions, locked, onDecide }: {
+  status: ArchivedStudentsImportStatus; decisions: Record<string, AnnualDecision>; locked: boolean;
+  onDecide: (key: string, value: AnnualDecision) => void;
 }) {
   const groups = status.groups ?? [];
   const finalists = status.finalists ?? [];
-  if (!groups.length && !finalists.length) return null;
-  const keep = (id: string) => <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={retained.has(id)} disabled={locked} onChange={() => onToggleRetained(id)} />Garder (retirer des partants)</label>;
+  if (!groups.length && !finalists.length) return <p className="text-sm">Toutes les classes suivantes existent déjà. Rien à décider ici.</p>;
   return <div className="grid gap-3" aria-label="Décisions du passage d'année">
     {status.decisionsLocked && <p role="status" className="text-sm">Le passage d'année a déjà commencé : les décisions enregistrées s'appliquent et ne peuvent plus être modifiées.</p>}
     {groups.map((group) => {
       const decision = effectiveDecision(group, decisions);
-      return <fieldset key={group.key} className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm">
+      return <fieldset key={group.key} className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm">
         <legend className="font-semibold">{group.sourceClassName}{group.option ? ` (option ${group.option})` : ""} → {group.targetClassName} : {KIND_LABELS[group.kind]}{group.kind === "missing-cycle" ? ` (${group.section})` : ""}</legend>
         <p>{countLabel(group.students.length, "élève")}. {group.kind === "missing-cycle" ? "Sans décision, les élèves quittent l'école." : "Décision obligatoire."}</p>
         <label className="flex items-center gap-2"><input type="radio" name={`decision-${group.key}`} checked={decision === "open"} disabled={locked || !group.canOpen} onChange={() => onDecide(group.key, "open")} />Ouvrir la classe suivante{group.kind === "missing-option" ? " (et son option)" : ""}</label>
         {!group.canOpen && group.openBlockedReason && <p className="text-xs">{group.openBlockedReason}</p>}
         <label className="flex items-center gap-2"><input type="radio" name={`decision-${group.key}`} checked={decision === "leave"} disabled={locked} onChange={() => onDecide(group.key, "leave")} />Les élèves quittent l'école</label>
-        <ul className="grid gap-1">{group.students.map((student) => <li key={student.id} className="flex flex-wrap items-center justify-between gap-2">
-          <span>{student.name} <span className="text-xs text-slate-500">{student.matricule}</span></span>{decision === "leave" && keep(student.id)}
+        <ul className="grid gap-1">{group.students.map((student) => <li key={student.id} className="min-w-0 break-words">
+          {student.name} <span className="text-xs text-slate-500">{student.matricule}</span>
         </li>)}</ul>
       </fieldset>;
     })}
-    {finalists.length > 0 && <div className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
-      <p className="font-semibold">Finalistes de 4ème Humanité ({finalists.length}) : archivés « Finaliste : fin du cycle secondaire »</p>
-      <ul className="grid gap-1">{finalists.map((student) => <li key={student.id} className="flex flex-wrap items-center justify-between gap-2">
-        <span>{student.name} <span className="text-xs text-slate-500">{student.matricule}</span></span>{keep(student.id)}
+    {finalists.length > 0 && <div className="grid min-w-0 gap-2 rounded border border-slate-200 p-3 text-sm">
+      <p className="font-semibold">{PENDING_LABEL} ({finalists.length})</p>
+      <p className="text-xs text-slate-600">Ils restent dans l'ancienne année, sans aucun frais, et apparaissent dans « Élèves à placer » jusqu'aux résultats.</p>
+      <ul className="grid gap-1">{finalists.map((student) => <li key={student.id} className="min-w-0 break-words">
+        {student.name} <span className="text-xs text-slate-500">{student.matricule}</span>
       </li>)}</ul>
     </div>}
   </div>;
 }
 
 export function AnnualSummary({ review }: { review: Review }) {
-  return <div className="grid gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm" aria-label="Résumé avant confirmation">
+  return <div className="grid min-w-0 gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm" aria-label="Résumé avant confirmation">
     <p className="font-semibold">Résumé avant confirmation</p>
     <p><strong>{review.promoted}</strong> {isPluralCount(review.promoted) ? "élèves montent" : "élève monte"} dans la classe suivante.</p>
+    <p><strong>{review.repeated}</strong> {isPluralCount(review.repeated) ? "redoublants restent" : "redoublant reste"} dans leur classe, leur option et leur sous-classe.</p>
+    {review.pending.length > 0 && <>
+      <p>{PENDING_LABEL} ({review.pending.length}) : vers « Élèves à placer », sans frais.</p>
+      <ul className="grid gap-1 text-xs">{review.pending.map((student) => <li key={student.id}>{student.name}</li>)}</ul>
+    </>}
     {review.openedClasses.length > 0 && <p>Classes ouvertes : {review.openedClasses.join(", ")}.</p>}
     <p><strong>{review.departures.length}</strong> {isPluralCount(review.departures.length) ? "élèves archivés (quittent l'école)" : "élève archivé (quitte l'école)"}.</p>
     {review.departures.length > 0 && <ul className="grid gap-1 text-xs">{review.departures.map((student) => <li key={student.id}>{student.name} ({student.className}) : {student.reason}</li>)}</ul>}
     {review.withoutOption.length > 0 && <>
-      <p>Élèves entrant en 1ère Humanité sans option ({review.withoutOption.length}) :</p>
+      <p>Élèves entrant en 1ère Humanité sans option ({review.withoutOption.length}) : vers « Élèves à placer ».</p>
       <ul className="grid gap-1 text-xs">{review.withoutOption.map((student) => <li key={student.id}>{student.name}</li>)}</ul>
     </>}
     {review.missing.length > 0 && <p role="alert" className="font-semibold text-red-700">Décision requise pour : {review.missing.map((group) => `${group.sourceClassName}${group.option ? ` (${group.option})` : ""} → ${group.targetClassName}`).join(", ")}.</p>}

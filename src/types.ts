@@ -143,6 +143,8 @@ export interface Student {
   /** Structured class references. Optional for backward compatibility. */
   classId?: string;
   subClassId?: string;
+  /** Passage d'année (1.74.0) : lettre de l'an dernier, seulement proposée dans « Élèves à placer ». */
+  previousSubClassLabel?: string;
   /** Stable option identity used to scope secondary subclasses. */
   classOptionKey?: string;
   section?: SchoolSection;

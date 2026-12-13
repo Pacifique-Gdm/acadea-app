@@ -86,6 +86,8 @@ describe("passage d'année : redoublants et choix A", () => {
     // Celui qui passe : 7ème CTEB, classe parent, aucune sous-classe (lettre à confirmer dans « Élèves à placer »).
     expect(byName.PASS).toMatchObject({ className: "7ème CTEB" });
     expect(byName.PASS.subClassId).toBeUndefined();
+    expect(byName.PASS.previousSubClassLabel).toBe("B");
+    expect(byName.REP.previousSubClassLabel).toBeUndefined();
     expect(classes[String(byName.PASS.classId)]).toMatchObject({ name: "7ème CTEB" });
     expect(classes[String(byName.PASS.classId)].parentClassId).toBeUndefined();
     // Redoublant du primaire : 6ème Primaire, sous-classe B de la nouvelle année.

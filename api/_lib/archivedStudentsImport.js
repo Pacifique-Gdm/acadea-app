@@ -140,6 +140,8 @@ function studentIdentityDocument(source, schoolId, yearId, transition, targetCla
     id: annualId("students", schoolId, yearId, source.id), schoolId, schoolYearId: yearId, annee_scolaire_id: yearId,
     className: transition.className, section: getClassSection(transition.className), option: transition.option,
     ...targetClass, status: "ACTIVE", importedFromStudentId: source.id, importedFromSchoolYearId: source.schoolYearId,
+    // Choix A : celui qui passe arrive dans la classe parent ; sa lettre de l'an dernier est seulement proposée.
+    ...(!transition.repeated && source.subClassLabel ? { previousSubClassLabel: source.subClassLabel } : {}),
   });
 }
 
