@@ -95,6 +95,8 @@ const mergedNote = (sub: AllocationSubLine, rows: AllocationRow[]) => !allocatio
   {sub.tree.modelName && <span className="ml-1 inline-block text-xs text-slate-500" data-model-name>(modèle : {sub.tree.modelName})</span>}
   {sub.tree.merged && <span className="block text-[11px] text-slate-500" data-merged-lines><span className="inline-block">regroupe : {sub.tree.merged.replace(/ %/g, "\u00a0%")}</span></span>}</>;
 const message = (cause: unknown) => userFacingError(cause, "Répartition indisponible.");
+/** 1.73.1 : en haut du drawer, l'année et son état, au lieu de « Active » seul. */
+export const allocationYearStatusLabel = (yearName: string, active: boolean) => `Année ${yearName}${active ? " (en cours)" : " : répartition en préparation"}`;
 /** Durée maximale de la vérification des montants affichés (11/12/2026). */
 export const ALLOCATION_CHECK_TIMEOUT_MS = 20_000;
 type Props = { user: AppUser; schools: School[]; selectedSchoolId?: string; onSchoolChange?: (id: string) => void; institution?: School; trigger?: MenuToolTrigger };
@@ -278,7 +280,9 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   if (configurable && model && useModel) return <AllocationModelScreen model={model} onClose={() => setUseModel(false)}
     onSaved={(text) => { setUseModel(false); setNotice(text); void reloadModel(); void refresh("reload"); }} />;
   // Version 1.15.2 : tous les textes du drawer et de ses formulaires sont justifiés.
-  return <div className="grid min-w-0 gap-4 text-justify" aria-label="Configuration préparatoire des répartitions" data-justified>
+  // 1.73.1 (Pacifique) : le contenu prend toute la hauteur visible du drawer ; la barre de défilement des tableaux
+  // (dernier élément, « mt-auto ») est donc TOUJOURS collée en bas de la partie visible, tableau court ou long.
+  return <div className="flex min-h-full min-w-0 flex-col gap-4 text-justify" aria-label="Configuration préparatoire des répartitions" data-justified data-allocation-content>
     {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}
     {configurable && <div role="tablist" aria-label="Onglets de la répartition" className="sticky top-0 z-20 -mt-1 grid grid-cols-2 border-b border-slate-200 bg-white pt-1">
       {([["annual", "Répartition annuelle"], ["sharing", "Partage répartition"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
@@ -286,7 +290,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     </div>}
     {configurable && tab === "sharing" && <SharingTab schoolId={workspaces[0].school.id} shares={sharing.shares} error={sharing.error} names={shareNames} onChanged={sharing.setShares} />}
     {!(configurable && tab === "sharing") && <>
-    {ready && user.role !== 'school_admin' && <p className="text-sm" role="status">{workspaces.map(w => `${multipleSchools ? w.school.name + ' : ' : ''}${w.ledger?.status === 'ACTIVE' ? 'Active' : 'En préparation'}`).join(' · ')}</p>}
+    {ready && user.role !== 'school_admin' && <p className="text-sm" role="status">{workspaces.map(w => `${multipleSchools ? w.school.name + ' : ' : ''}${allocationYearStatusLabel(w.year.name, w.ledger?.status === 'ACTIVE')}`).join(' · ')}</p>}
     {/* Version 1.15.2 : l'état d'activation reste affiché pendant une mise à jour ou après une erreur passagère (plus de rechargement sans fin). */}
     {user.role === "school_admin" && workspaces.length === 1 && !loading && workspaces[0].canConfigure && <FeeAllocationActivation workspace={workspaces[0]} onChanged={() => void refresh("reload")}/>}
     {configurable && <RubricCatalogPanel schoolId={workspaces[0].school.id} onChanged={() => void refresh("reload")} order={rubricOrder} shares={sharing.shares} onSharesChanged={sharing.setShares} />}
