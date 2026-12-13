@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import manageSchool from "../api/manage-school.js";
+import availability from "../api/_lib/teacherAvailabilityHandler.js";
 import { fixture, invoke } from "./support/emulatorRecipe";
 
 // 13/12/2026 (décision de Pacifique) : au moins une section pour les rôles à sections ; « Toutes les sections » ;
@@ -116,5 +117,30 @@ test("ancien compte sans section : message ; comptes avec sections, Caisse, Secr
       } finally { await context.close(); }
     }
     test.info().annotations.push({ type: "résultat", description: JSON.stringify(outcome) });
+  } finally { await f.cleanup(); }
+});
+
+test("Directeur des études AVEC ses sections : voit les demandes d'indisponibilité de ses enseignants (par le serveur)", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const f = fixture();
+  try {
+    await f.seed(["school_admin"]);
+    await addAccount(f, "directeur", "study_director", ["Secondaire"]);
+    await addAccount(f, "prof", "teacher", ["Secondaire"]);
+    const prof = f.accounts.prof.uid;
+    await f.put(`teachers/${prof}`, { id: prof, schoolId: f.school, schoolYearId: f.year, userId: prof, fullName: "Enseignant fictif", sectionIds: ["Secondaire"], status: "active", active: true });
+    await f.put(`teacherAvailabilityRequests/${f.tag}-demande`, { id: `${f.tag}-demande`, schoolId: f.school, schoolYearId: f.year, teacherId: prof, userId: prof, createdBy: prof,
+      requestedDate: "2099-08-11", requestType: "FULL_DAY", reason: "Motif fictif de la recette", status: "PENDING", createdAt: "2099-01-01T00:00:00.000Z" });
+    // La liste passe par le serveur (règle de la base : pas de lecture directe).
+    const list = (req: { method: string; headers: { authorization: string }; body: unknown }, res: unknown) =>
+      (availability as (a: unknown, b: unknown) => Promise<void>)({ ...req, query: { view: "availability-requests", schoolYearId: f.year } }, res);
+    const { page, context } = await f.session(browser, "directeur", { "/api/manage-teacher-availability-request": list });
+    try {
+      await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+      await page.getByRole("button", { name: /Demandes d’indisponibilité/ }).first().click();
+      const drawer = page.getByRole("dialog", { name: "Demandes d’indisponibilité" });
+      await expect(drawer.getByRole("button", { name: /Compte fictif prof 2099-08-11/ })).toBeVisible({ timeout: 45_000 });
+      await shots(page, null, "4-directeur-avec-sections-demandes");
+    } finally { await context.close(); }
   } finally { await f.cleanup(); }
 });
