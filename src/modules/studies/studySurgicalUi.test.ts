@@ -6,7 +6,7 @@ const calendar = readFileSync(new URL("./SchoolCalendarDrawer.tsx", import.meta.
 const published = readFileSync(new URL("./PublishedTimetableReadOnly.tsx", import.meta.url), "utf8");
 
 describe("positionnement des contrôles Direction des études", () => {
-  it("place Salaire/Prime immédiatement après Assistant IA dans l'ordre du DOM", () => {
+  it("place Salaire / Prime immédiatement après Assistant IA dans l'ordre du DOM", () => {
     expect(portal).toMatch(/<StudyAiAssistant[^>]*\s*\/>\s*<OwnPayrollEntry[^>]*\s*\/>/);
   });
   it("garde le formulaire d'événement auprès du déclencheur et Annuler avant Ajouter", () => {

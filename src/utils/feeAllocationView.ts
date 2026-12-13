@@ -59,6 +59,8 @@ export const CHILD_LINES_LEGEND = "↳↳ = détail de la sous-rubrique (déjà 
 export const allocationTreeView = (rows: AllocationRow[]) => rows.some((row) => row.financial && row.subLines?.length);
 /** « Total FC » dans l'arbre (« Total CDF » ailleurs, comme avant). */
 export const treeCurrencyLabel = (currency: "USD" | "CDF") => currency === "CDF" ? "FC" : currency;
+/** 11/12/2026 (Pacifique) : « Total ($) » / « Total (FC) », le signe de la monnaie, plus « Total USD ». */
+export const totalCurrencyLabel = (currency: "USD" | "CDF") => currency === "CDF" ? "(FC)" : "($)";
 /** Colonne « % » de l'arbre : vide pour une ligne partagée seule (« Rubrique ↳ Ligne »), dont le pourcentage n'a pas de sens pour le personnel. */
 export const treePercent = (row: AllocationRow) => row.rubricName.includes("↳") ? "" : row.percentLabel ?? "";
 

@@ -213,7 +213,7 @@ try {
       const history = page.getByRole('dialog', { name: 'Historique du contrôle' });
       const toolbar = history.getByRole('button');
       const labels = await toolbar.allTextContents();
-      assert.ok(labels.indexOf('Autres entrées') >= 0 && labels.indexOf('Autres entrées') < labels.indexOf('Salaire/Prime'));
+      assert.ok(labels.indexOf('Autres entrées') >= 0 && labels.indexOf('Autres entrées') < labels.indexOf('Salaire / Prime'));
       await history.getByRole('button', { name: 'Autres entrées', exact: true }).click();
       await expect(history.getByText('Recette exceptionnelle fictive', { exact: false })).toBeVisible({ timeout: 60000 });
       await expect(history.getByText('Frais de fonctionnement reçus', { exact: false })).toBeVisible();

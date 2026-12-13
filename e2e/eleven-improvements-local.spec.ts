@@ -188,7 +188,7 @@ test.describe("améliorations Super Administrateur — navigateur local isolé",
     } finally { await context.close(); }
   });
 
-  test("Salaire/Prime des trois autres rôles et en-têtes Coordination restent lisibles", async ({ browser }) => {
+  test("Salaire / Prime des trois autres rôles et en-têtes Coordination restent lisibles", async ({ browser }) => {
     for (const account of additionalAccounts) {
       const route = account.role === "study_director" ? "/studies" : account.role === "teacher" ? "/teacher" : account.role.includes("coordination") ? "/coordination" : "/dashboard";
       const { context, page, remoteRequests } = await localPage(browser, { email: account.email, route });
@@ -200,15 +200,15 @@ test.describe("améliorations Super Administrateur — navigateur local isolé",
           await page.getByRole("button", { name: "Contrôle", exact: true }).last().click();
           await page.getByRole("button", { name: "Historique", exact: true }).click();
           const history = page.getByRole("dialog", { name: "Historique du contrôle" });
-          await history.getByRole("button", { name: "Salaire/Prime", exact: true }).click();
+          await history.getByRole("button", { name: "Salaire / Prime", exact: true }).click();
           await expect(history.getByText("Aucun salaire ou prime versé dans ce périmètre.")).toBeVisible({ timeout: 30_000 });
           await fits(page);
         } else {
           await page.getByRole("button", { name: "Menu", exact: true }).last().click();
-          const payroll = page.getByRole("button", { name: /Salaire\/Prime/ }).first();
+          const payroll = page.getByRole("button", { name: /Salaire \/ Prime/ }).first();
           await expect(payroll).toBeVisible({ timeout: 30_000 });
           await payroll.click();
-          await expect(page.getByRole("dialog", { name: "Salaire/Prime" })).toBeVisible();
+          await expect(page.getByRole("dialog", { name: "Salaire / Prime" })).toBeVisible();
           await fits(page);
           await page.getByRole("button", { name: "Fermer mes salaires et primes" }).click();
         }

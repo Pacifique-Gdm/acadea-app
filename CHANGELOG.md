@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.72.2] — 2026-12-13 — Correction
+## [1.73.1] — 2026-12-13 — Correction
 - Refus de supprimer une sous-classe ou une option qui a des élèves
+
+## [1.73.0] — 2026-12-12 — Fonctionnalité
+- Lot du Secrétaire : Menu en familles, Répartition, Année scolaire
 
 ## [1.72.1] — 2026-12-12 — Correction
 - Sections des Directeurs et Conseillers

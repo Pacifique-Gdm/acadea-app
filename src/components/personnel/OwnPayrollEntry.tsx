@@ -44,12 +44,12 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
             : "min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"}
       onClick={() => setOpen(true)}
     >
-      {user.role === "secretary" ? <><span className="rounded bg-blue-50 p-2 text-blue-700"><Banknote className="h-5 w-5" /></span><span className="font-bold text-ink">Salaire/Prime</span></>
-        : user.role === "study_director" ? <><Banknote className="h-5 w-5 shrink-0" /><strong>Salaire/Prime</strong></>
-          : user.role === "teacher" ? <><span className="flex items-center gap-3"><Banknote className="h-5 w-5 shrink-0" /><span className="font-semibold">Salaire/Prime</span></span><p className="mt-1 pl-8 text-xs text-slate-500">Mes paiements</p></>
-            : <span className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Banknote className="h-5 w-5" /></span><span className="min-w-0"><span className="block break-words font-bold text-ink">Salaire/Prime</span><span className="mt-1 block break-words text-sm text-slate-500">Mes paiements</span></span></span>}
+      {user.role === "secretary" ? <><span className="rounded bg-blue-50 p-2 text-blue-700"><Banknote className="h-5 w-5" /></span><span className="font-bold text-ink">Salaire / Prime</span></>
+        : user.role === "study_director" ? <><Banknote className="h-5 w-5 shrink-0" /><strong>Salaire / Prime</strong></>
+          : user.role === "teacher" ? <><span className="flex items-center gap-3"><Banknote className="h-5 w-5 shrink-0" /><span className="font-semibold">Salaire / Prime</span></span><p className="mt-1 pl-8 text-xs text-slate-500">Mes paiements</p></>
+            : <span className="flex min-w-0 items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Banknote className="h-5 w-5" /></span><span className="min-w-0"><span className="block break-words font-bold text-ink">Salaire / Prime</span><span className="mt-1 block break-words text-sm text-slate-500">Mes paiements</span></span></span>}
     </button>}
-    {open && <AdminDrawer title="Salaire/Prime" closeLabel="Fermer mes salaires et primes" onClose={() => setOpen(false)}>
+    {open && <AdminDrawer title="Salaire / Prime" closeLabel="Fermer mes salaires et primes" onClose={() => setOpen(false)}>
       {loading && <LoadingSkeleton label="Chargement des paiements…" shape="rows" />}
       <ErrorNotice error={error} onRetry={errorRetry.retry} />
       {!loading && !error && payments.length === 0 && <p>Aucun salaire ou prime enregistré.</p>}

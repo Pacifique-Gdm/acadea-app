@@ -4,7 +4,7 @@
 // La recherche « Rechercher un outil… » cherche dans le nom et la description, sans tenir compte des accents,
 // et ouvre d'elle-même les familles qui ont un résultat.
 // Les outils restent TOUJOURS montés (seule leur carte est cachée) : un tiroir ouvert ne se ferme pas,
-// et les préparations faites à l'affichage du Menu (Salaire/Prime) continuent.
+// et les préparations faites à l'affichage du Menu (Salaire / Prime) continuent.
 // Ouvrir une famille (ou toucher son titre pendant une recherche) fait défiler l'écran jusqu'à elle,
 // vers le haut ou vers le bas : son titre arrive juste sous l'en-tête. La fermer ne fait pas bouger l'écran.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";

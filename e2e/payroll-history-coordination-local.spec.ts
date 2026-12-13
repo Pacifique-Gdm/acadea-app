@@ -55,7 +55,7 @@ async function routeFinance(route: Route) {
   await route.fulfill({ status: statusCode, contentType, body: responseBody });
 }
 
-test.describe("historique Salaire/Prime Coordination — navigateur local isolé", () => {
+test.describe("historique Salaire / Prime Coordination — navigateur local isolé", () => {
   test.setTimeout(300_000);
   test.beforeAll(async () => {
     assertLocalOnly();
@@ -107,7 +107,7 @@ test.describe("historique Salaire/Prime Coordination — navigateur local isolé
         await page.getByRole("button", { name: "Contrôle", exact: true }).last().click();
         await page.getByRole("button", { name: "Historique", exact: true }).click();
         const history = page.getByRole("dialog", { name: "Historique du contrôle" });
-        await history.getByRole("button", { name: "Salaire/Prime" }).click();
+        await history.getByRole("button", { name: "Salaire / Prime" }).click();
         await history.getByLabel("Date début historique").fill("2026-10-10");
         await history.getByLabel("Date fin historique").fill("2026-10-10");
         await expect(history.getByRole("article").first()).toBeVisible({ timeout: 30_000 });
