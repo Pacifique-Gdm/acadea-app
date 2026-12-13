@@ -10,6 +10,9 @@ export function importedStudentDocument(source: Student, schoolId: string, yearI
 export function importArchivedStudents(input: {
   db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
 }): Promise<ArchivedStudentsImportStatus>;
+export function consultYearPassages(input: {
+  db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
+}): Promise<{ passages: import("../../src/services/provisioning").YearPassageRecord[] }>;
 export function reenrollTerminalStudent(input: {
   db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
 }): Promise<Record<string, unknown>>;

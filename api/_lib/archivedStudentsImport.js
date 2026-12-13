@@ -333,8 +333,11 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
   const studentIds = new Map(), studentWrites = [], studentLinkWrites = [], exitWrites = [], openedWrites = [];
   const groups = new Map(), finalists = [], departures = [], withoutOption = [], repeated = [], roster = [];
   // Étape 5 (1.74.0) : résumé par classe de l'année qui se termine (classe, option, lettre).
-  const byClass = new Map();
+  const byClass = new Map(), outcomes = [];
   const bump = (student, field, extra = {}) => {
+    // Étape 6 : sort de chaque élève, gardé pour la consultation en lecture seule.
+    outcomes.push({ ...studentSummary(student), from: [canonicalAnnualClassName(student.className) ?? student.className, student.option, student.subClassLabel ? `- ${student.subClassLabel}` : ""].filter(Boolean).join(" "), outcome: field,
+      ...(extra.target ? { to: extra.target } : field === "repeated" ? { to: canonicalAnnualClassName(student.className) ?? student.className } : {}), ...(extra.reason ? { reason: extra.reason } : {}) });
     const label = [canonicalAnnualClassName(student.className) ?? student.className, student.option, student.subClassLabel ? `- ${student.subClassLabel}` : ""].filter(Boolean).join(" ");
     const row = byClass.get(label) ?? { label, className: canonicalAnnualClassName(student.className) ?? student.className, promoted: 0, repeated: 0, left: 0, pending: 0, kept: 0, targets: [], opened: false, withoutOption: false };
     row[field] += 1;
@@ -374,7 +377,7 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
 
   const depart = (student, kind, section, groupKey) => {
     if (retained.has(student.id)) { counts.retainedCount += 1; bump(student, kind === ANNUAL_EXIT_KINDS.FINALIST ? "pending" : "kept"); return; }
-    bump(student, "left");
+    bump(student, "left", { reason: annualExitReason(kind, section).exitReasonDetails });
     const reason = annualExitReason(kind, section);
     departures.push({ ...studentSummary(student), kind, ...reason });
     counts.archivedCount += 1;
@@ -462,7 +465,8 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     return { ...group, ...(decisions[group.key] ? { decision: decisions[group.key] } : {}), decisionRequired: Boolean(group.decisionRequired), students: members.map(({ student }) => studentSummary(student)) };
   });
   const classSummary = [...byClass.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
-  const review = { groups: decisionGroups, finalists, departures, withoutOption, repeated, roster, classSummary, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
+  outcomes.sort((a, b) => a.from.localeCompare(b.from, "fr", { numeric: true }) || a.name.localeCompare(b.name, "fr"));
+  const review = { groups: decisionGroups, finalists, departures, withoutOption, repeated, roster, classSummary, outcomes, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
 
   const teacherIds = semanticTargetMap(source.teachers, target.teachers, (item) => normalized(item.userId || item.email || item.fullName), "teachers", schoolId, schoolYearId);
   const subjectIds = semanticTargetMap(source.subjects, target.subjects, (item) => `${normalized(item.name)}|${normalized(item.section)}`, "subjects", schoolId, schoolYearId);
@@ -720,7 +724,7 @@ export async function importArchivedStudents({ db, caller, body }) {
     // Trace : la première demande de confirmation est notée une fois ; la fin du passage nomme qui l'a confirmé.
     const confirmEntry = job?.history?.findLast?.((item) => item.action === "confirmed") ?? historyEntry(caller, user, "confirmed", undefined, new Date().toISOString());
     const jobDocument = { version: 2, schoolId, sourceYearId, schoolYearId, signature, decisions, retainedStudentIds, repeaterStudentIds, status: complete ? "complete" : "in_progress", phase: result.phase, processedItems, result: { ...result, complete, status: complete ? "complete" : "partial" }, createdBy: job?.createdBy ?? caller.uid,
-      startedBy: trace.startedBy ?? confirmEntry, history: job ? trace.history : [...trace.history, confirmEntry].slice(-200), ...(complete ? { completedBy: confirmEntry } : {}), updatedAt: FieldValue.serverTimestamp() };
+      startedBy: trace.startedBy ?? confirmEntry, history: job ? trace.history : [...trace.history, confirmEntry].slice(-200), ...(complete ? { completedBy: confirmEntry, classSummary: plan.review.classSummary, outcomes: plan.review.outcomes } : {}), updatedAt: FieldValue.serverTimestamp() };
     transaction.set(jobRef, jobDocument);
     if (complete) {
       transaction.update(yearRef, { studentsImportedFromArchivedYear: true, studentsImportedFromYearId: sourceYearId, studentsImportedAt: new Date().toISOString(), annualImportStatus: "COMPLETED", annualImportJobId: jobId });
@@ -729,6 +733,27 @@ export async function importArchivedStudents({ db, caller, body }) {
     } else if (year.studentsImportedFromArchivedYear) transaction.update(yearRef, { studentsImportedFromArchivedYear: false, annualImportStatus: "IN_PROGRESS" });
     return { ...result, ...review, ...(complete ? { completedBy: confirmEntry } : {}), startedBy: trace.startedBy ?? confirmEntry, decisionsLocked: true, complete, status: complete ? "complete" : "partial" };
   });
+}
+
+/** Étape 6 (1.74.0) : consultation en LECTURE SEULE des passages d'année de l'école.
+ * Administrateur et Secrétaire actifs de l'école ; rien n'est écrit. */
+export async function consultYearPassages({ db, caller, body }) {
+  const schoolId = body?.schoolId;
+  if (!identifier(schoolId)) fail(400, "invalid-argument", "École requise.");
+  if (!YEAR_PASSAGE_ROLES.includes(caller.role) || caller.schoolId !== schoolId) fail(403, "permission-denied", "Consultation réservée au Secrétaire et à l'Administrateur de cette école.");
+  const userSnap = await db.doc(`users/${caller.uid}`).get();
+  const user = userSnap.data();
+  if (!userSnap.exists || user.role !== caller.role || user.schoolId !== schoolId || user.status !== "active" || user.active === false || user.archivedAt) fail(403, "permission-denied", "Compte Secrétaire ou Administrateur actif requis.");
+  const snapshot = await db.collection("archivedStudentImports").where("schoolId", "==", schoolId).get();
+  const passages = snapshot.docs.map((document) => document.data()).filter((job) => job.schoolId === schoolId).map((job) => ({
+    sourceYearId: job.sourceYearId, schoolYearId: job.schoolYearId, status: job.status,
+    ...(job.startedBy ? { startedBy: job.startedBy } : {}), ...(job.completedBy ? { completedBy: job.completedBy } : {}),
+    history: Array.isArray(job.history) ? job.history : [],
+    classSummary: Array.isArray(job.classSummary) ? job.classSummary : [],
+    outcomes: Array.isArray(job.outcomes) ? job.outcomes : [],
+    counts: Object.fromEntries(["promotedCount", "repeatedCount", "archivedCount", "retainedCount", "openedClassCount"].map((key) => [key, Number(job.result?.[key] ?? 0)])),
+  }));
+  return { passages };
 }
 
 function adminRole(role) {

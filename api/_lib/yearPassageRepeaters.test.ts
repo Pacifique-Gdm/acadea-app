@@ -2,19 +2,22 @@
 // dans la classe parent sans sous-classe (choix A), 4ème Humanité en attente gardée dans l'ancienne année.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { importArchivedStudents } from "./archivedStudentsImport.js";
+import { consultYearPassages, importArchivedStudents } from "./archivedStudentsImport.js";
 
 type Document = Record<string, unknown>;
 type Reference = { path: string; id: string };
-type Query = { collection: string; filters: Array<[string, unknown]>; where: (field: string, operator: string, value: unknown) => Query };
+type Query = { collection: string; filters: Array<[string, unknown]>; where: (field: string, operator: string, value: unknown) => Query; get: () => Promise<unknown> };
 
 function memoryDb(seed: Record<string, Document>) {
   const records = new Map<string, Document>(Object.entries(seed));
   const db = {
     records,
-    doc(path: string): Reference { return { path, id: path.split("/").at(-1) ?? "" }; },
+    doc(path: string) {
+      return { path, id: path.split("/").at(-1) ?? "", get: async () => ({ exists: records.has(path), data: () => records.get(path) }) };
+    },
     collection(collection: string): Query {
-      const make = (filters: Array<[string, unknown]>): Query => ({ collection, filters, where: (field, _operator, value) => make([...filters, [field, value]]) });
+      const make = (filters: Array<[string, unknown]>): Query => ({ collection, filters, where: (field, _operator, value) => make([...filters, [field, value]]),
+        get: async () => ({ docs: [...records].filter(([path, value]) => path.startsWith(`${collection}/`) && filters.every(([key, expected]) => value[key] === expected)).map(([, value]) => ({ data: () => value })) }) });
       return make([]);
     },
     async runTransaction<T>(operation: (transaction: Record<string, (...args: never[]) => unknown>) => Promise<T>): Promise<T> {
@@ -153,5 +156,21 @@ describe("passage d'année : redoublants et choix A", () => {
     await expect(run(fixture(), { mode: "inspect" }, "teacher", "teacher")).rejects.toMatchObject({ statusCode: 403 });
     await expect(run(fixture(), { mode: "inspect" }, "secretary", "school_admin")).rejects.toMatchObject({ statusCode: 403 });
     await expect(run(fixture(), { mode: "save", step: 9 }, "admin", "school_admin")).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("consultation en lecture seule : qui, quand, résumé par classe et sort de chaque élève, sans rien écrire", async () => {
+    const db = fixture();
+    await run(db, { mode: "save", step: 1, repeaterStudentIds: ["rep"], retainedStudentIds: ["final"] });
+    await run(db, { mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNÉE" }, "admin", "school_admin");
+    const before = JSON.stringify([...db.records]);
+    const { passages } = await consultYearPassages({ db: db as never, caller: { uid: "secretary", role: "secretary", schoolId: "school" }, body: { schoolId: "school" } });
+    expect(JSON.stringify([...db.records])).toBe(before);
+    expect(passages).toHaveLength(1);
+    expect(passages[0]).toMatchObject({ sourceYearId: "old", schoolYearId: "new", status: "complete", startedBy: { name: "Marie Kabila", role: "secretary" }, completedBy: { name: "Jean Mukendi", role: "school_admin" },
+      counts: { promotedCount: 2, repeatedCount: 1, retainedCount: 1 } });
+    expect(passages[0].outcomes.map((item) => [item.id, item.outcome, item.to ?? null])).toEqual([
+      ["rep-h3", "promoted", "4ème Humanité Sciences"], ["final", "pending", null], ["pass", "promoted", "7ème CTEB"], ["rep", "repeated", "6ème Primaire"],
+    ]);
+    await expect(consultYearPassages({ db: db as never, caller: { uid: "teacher", role: "teacher", schoolId: "school" }, body: { schoolId: "school" } })).rejects.toMatchObject({ statusCode: 403 });
   });
 });

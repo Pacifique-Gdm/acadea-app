@@ -2,7 +2,7 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { AdminDrawer, Metric } from "../ui";
-import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualClassSummaryRow, type AnnualRosterStudent, type ArchivedStudentsImportStatus, type YearPassageTraceEntry } from "../../services/provisioning";
+import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualClassSummaryRow, type AnnualRosterStudent, type ArchivedStudentsImportStatus } from "../../services/provisioning";
 import { annualExitReason } from "../../utils/studentYearTransition.js";
 import { loadFirestoreYearData } from "../../services/firestoreData";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
@@ -11,18 +11,12 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { traceLabel } from "./yearPassageTrace";
+import { YearPassageConsultation } from "./YearPassageConsultation";
+export { traceLabel };
 
 /** Phrase à saisir, identique au bouton final (1.74.0). */
 const YEAR_PASSAGE_PHRASE = "CONFIRMER LE PASSAGE D'ANNÉE";
-
-const ROLE_LABELS: Record<string, string> = { secretary: "Secrétaire", school_admin: "Administrateur" };
-/** « Marie Kabila, Secrétaire, le 2 septembre 2027 à 9 h 14 » */
-export function traceLabel(entry: YearPassageTraceEntry | undefined) {
-  if (!entry) return "";
-  const date = new Date(entry.at);
-  const when = Number.isNaN(date.getTime()) ? "" : `, le ${date.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} à ${date.getHours()} h ${String(date.getMinutes()).padStart(2, "0")}`;
-  return `${entry.name || "Compte sans nom"}, ${ROLE_LABELS[entry.role] ?? entry.role}${when}`;
-}
 
 /** Étapes de l'écran, dans l'ordre de la maquette validée le 13/12. */
 const STEPS = ["Redoublants", "Classes suivantes", "Résumé", "Confirmation"] as const;
@@ -51,6 +45,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   const [repeaters, setRepeaters] = useState<Set<string>>(new Set());
   const [step, setStep] = useState(0);
   const [resumed, setResumed] = useState(false);
+  const [view, setView] = useState<"passage" | "consult">("passage");
   const inFlight = useRef(false);
   const contextVersion = useRef(0);
   // Étape 4 (1.74.0) : Secrétaire ET Administrateur ; le serveur vérifie de nouveau le rôle et le compte.
@@ -157,6 +152,12 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   if (!open) return null;
   return <AdminDrawer title="Passage d'année" onClose={close} closeLabel="Fermer le passage d'année">
     <div className="grid min-w-0 gap-4">
+      <div className="grid grid-cols-2 gap-1 rounded border border-slate-200 p-1 text-sm" role="tablist" aria-label="Passage d'année">
+        <button type="button" role="tab" aria-selected={view === "passage"} className={`rounded px-2 py-1.5 font-semibold ${view === "passage" ? "bg-blue-600 text-white" : "text-slate-700"}`} onClick={() => setView("passage")}>Faire le passage</button>
+        <button type="button" role="tab" aria-selected={view === "consult"} className={`rounded px-2 py-1.5 font-semibold ${view === "consult" ? "bg-blue-600 text-white" : "text-slate-700"}`} onClick={() => setView("consult")} disabled={busy}>Consulter</button>
+      </div>
+      {view === "consult" && <YearPassageConsultation school={school} years={data.schoolYears.filter((item) => item.schoolId === school.id)} />}
+      {view === "passage" && <>
       <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</p>
       {!canImport ? <p role="alert">Le passage d'année nécessite un Secrétaire ou un Administrateur actif et l'année active de son école. Les archives restent en lecture seule.</p>
         : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour le passage d'année.</p>
@@ -216,6 +217,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             </>}
           </>}
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+      </>}
     </div>
   </AdminDrawer>;
 }

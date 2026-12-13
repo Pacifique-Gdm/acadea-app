@@ -345,6 +345,7 @@ export type ArchivedStudentsImportStatus = {
   roster?: AnnualRosterStudent[];
   /** 1.74.0 : résumé par classe de l'année qui se termine. */
   classSummary?: AnnualClassSummaryRow[];
+  outcomes?: YearPassageOutcome[];
   openedClasses?: string[];
   decisionRequired?: boolean;
   decisions?: Record<string, AnnualDecision>;
@@ -359,6 +360,19 @@ export type ArchivedStudentsImportStatus = {
   saved?: boolean;
   step?: number;
 };
+
+export type YearPassageOutcome = AnnualStudentSummary & { from: string; outcome: "promoted" | "repeated" | "left" | "pending" | "kept"; to?: string; reason?: string };
+/** 1.74.0, étape 6 : un passage d'année tel qu'il a été fait (lecture seule). */
+export type YearPassageRecord = {
+  sourceYearId: string; schoolYearId: string; status: string;
+  startedBy?: YearPassageTraceEntry; completedBy?: YearPassageTraceEntry; history: YearPassageTraceEntry[];
+  classSummary: AnnualClassSummaryRow[]; outcomes: YearPassageOutcome[];
+  counts: { promotedCount: number; repeatedCount: number; archivedCount: number; retainedCount: number; openedClassCount: number };
+};
+
+export async function requestYearPassages(input: { schoolId: string }) {
+  return provisionSchoolAccount<{ passages: YearPassageRecord[] }>({ action: "consult-year-passages", ...input });
+}
 
 export type YearPassageTraceEntry = { uid: string; name: string; role: string; action: "saved" | "confirmed"; step?: number; at: string };
 

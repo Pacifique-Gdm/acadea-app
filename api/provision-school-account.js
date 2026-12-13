@@ -4,7 +4,7 @@ import { firebaseAdminPublicError, initAdmin } from "./_lib/firebaseAdmin.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./_lib/serverAudit.js";
 import { API_RATE_LIMITS, enforceApiRateLimit, sendRateLimitError } from "./_lib/rateLimit.js";
 import { requireActiveSchoolYear } from "./_lib/schoolYear.js";
-import { importArchivedStudents, reenrollTerminalStudent } from "./_lib/archivedStudentsImport.js";
+import { consultYearPassages, importArchivedStudents, reenrollTerminalStudent } from "./_lib/archivedStudentsImport.js";
 import { requireActiveApiUser, verifyActorIdToken } from "./_lib/activeUser.js";
 import { deleteSchoolSubclass } from "./_lib/schoolSubclassDeletion.js";
 import { removeSchoolOption } from "./_lib/schoolOptionRemoval.js";
@@ -951,6 +951,10 @@ export default async function handler(req, res) {
       if (!requestId) throw Object.assign(new Error("Identifiant de demande requis."), { statusCode: 400, code: "invalid-argument" });
       const result = await findProvisioningReceipt(db, requestId, caller.uid, "account", JSON.stringify([role, schoolId, schoolYearId, email]));
       sendJson(res, result ? 200 : 202, result ?? { status: "pending" });
+      return;
+    }
+    if (action === "consult-year-passages") {
+      sendJson(res, 200, await consultYearPassages({ db, caller, body }));
       return;
     }
     if (action === "import-archived-students") {
