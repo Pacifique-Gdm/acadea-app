@@ -3,6 +3,9 @@ import { requireActiveSchoolYear } from "./schoolYear.js";
 
 const confirmationText = "SUPPRIMER CETTE SOUS-CLASSE";
 const maxStudentsPerTransaction = 400;
+/** Décision du 12/12/2026 : une sous-classe qui contient encore des élèves ne se supprime pas. */
+export const SUBCLASS_NOT_EMPTY_MESSAGE = "Cette sous-classe contient encore des élèves. Placez d'abord ses élèves dans une autre classe.";
+const activeStudent = (student) => String(student.status ?? "ACTIVE").toUpperCase() === "ACTIVE" && !student.deletedAt && !student.archivedAt;
 
 function reject(message, statusCode, code) {
   throw Object.assign(new Error(message), { statusCode, code });
@@ -47,6 +50,9 @@ export async function deleteSchoolSubclass({ db, caller, body }) {
       const student = snapshot.data();
       if (student.schoolId !== schoolId || student.schoolYearId !== schoolYearId) reject("Référence élève hors périmètre.", 409, "reference-mismatch");
     }
+    // Plus aucun renvoi automatique vers la classe parent : l'école place d'abord ses élèves ailleurs.
+    if ([...students.values()].some((snapshot) => activeStudent(snapshot.data()))) reject(SUBCLASS_NOT_EMPTY_MESSAGE, 409, "subclass-not-empty");
+    // Élèves archivés seulement : leur référence est retirée comme avant (ils ne sont plus en classe).
     for (const snapshot of students.values()) {
       const student = snapshot.data();
       transaction.update(snapshot.ref, {

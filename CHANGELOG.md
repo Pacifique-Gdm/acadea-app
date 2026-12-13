@@ -4,8 +4,7 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.73.2] — 2026-12-13 — Correction
-- Au moins une section obligatoire pour les rôles à sections
-- Création et modification d’un compte : « Choisissez au moins une section. » à l’écran et au serveur (Enseignant, Directeurs, Conseillers, Caissier, Secrétaire) ; raccourci « Toutes les sections » ; « aucune section » ne veut plus dire « toute l’école » pour Enseignant, Directeurs et Conseillers (écran « Aucune section ne vous est attribuée… ») ; Caissier et Secrétaire : accès inchangé ; changer son propre mot de passe n’est jamais bloqué par la section
+- Refus de supprimer une sous-classe ou une option qui a des élèves
 
 ## [1.73.1] — 2026-12-13 — Correction
 - Répartition des frais : barre de défilement toujours collée en bas du drawer, titres de colonnes à la ligne, année affichée

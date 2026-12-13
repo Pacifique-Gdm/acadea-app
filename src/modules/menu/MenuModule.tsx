@@ -20,7 +20,7 @@ import { deleteFeeType } from "../../services/feeTypesRepository";
 import { FeeArrearsCarrySwitch } from "./FeeArrearsCarry";
 import { FeeArrearsTag } from "./FeeArrearsTag";
 import { addFeeKind as persistFeeKind, FeeTypeSaveError, saveFeeTypes, type FeeKindAddRequest, type FeeTypeSaveRequest } from "../../services/feeTypeMutations";
-import { deleteParentAccount, provisionSchoolUser } from "../../services/provisioning";
+import { deleteParentAccount, provisionSchoolUser, requestSchoolOptionDeletion } from "../../services/provisioning";
 import { STUDY_FUNCTION_LABELS, type StudyFunction } from "../../utils/studyFunction";
 import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
@@ -39,6 +39,7 @@ import { subscribeToSchoolTeacherAccounts } from "../../services/teacherAccounts
 import { persistSchoolEducationLevel, persistSchoolOption, persistSchoolSettings } from "../../services/schoolOptionsRepository";
 import { isSchoolSectionConfirmation, SCHOOL_SECTION_CONFIRMATIONS, type SchoolSectionAction } from "../../utils/schoolSectionConfirmation";
 import { canonicalSchoolOption, isSchoolOptionAddConfirmation, isSchoolOptionDeleteConfirmation, normalizeSchoolOptions, schoolOptionDisplayName, SCHOOL_OPTION_ADD_CONFIRMATION, SCHOOL_OPTION_DELETE_CONFIRMATION } from "../../utils/schoolOptions";
+import { isArchivedStudent } from "../../utils/studentUtils";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { defaultFeeAmount, formatCurrencyMoney, resolveSchoolYearCurrency, schoolCurrencySymbol } from "../../utils/currency";
 import { toMoneyMinor } from "../../utils/money";
@@ -904,16 +905,18 @@ export function MenuModule({
     const option = schoolOptionDeleteTarget;
     if (!option || !isSchoolOptionDeleteConfirmation(schoolOptionDeleteConfirmation)) return;
     const optionKey = canonicalSchoolOption(option).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr");
-    if (data.students.some((student) => canonicalSchoolOption(student.option ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr") === optionKey)) {
-      setSchoolOptionDeleteError("Cette option est encore utilisée par au moins un élève et ne peut pas être supprimée.");
+    // Même message à l'écran et au serveur ; un élève archivé ne bloque pas.
+    if (data.students.some((student) => !isArchivedStudent(student) && canonicalSchoolOption(student.option ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("fr") === optionKey)) {
+      setSchoolOptionDeleteError("Cette option est encore utilisée par des élèves. Placez d'abord ses élèves dans une autre classe.");
       return;
     }
     setSchoolOptionDeleting(true);
     setSchoolOptionDeleteError("");
     try {
+      // Retrait par le serveur seulement : la règle de la base refuse le retrait par écriture directe.
       const desiredSchool = { ...schoolForm, schoolOptions: normalizeSchoolOptions(schoolForm.schoolOptions).filter((item) => item !== option) };
       const savedSchool = canUseFirestoreData()
-        ? await persistSchoolSettings(school, school.schoolOptions, desiredSchool)
+        ? { ...school, schoolOptions: (await requestSchoolOptionDeletion({ schoolId: school.id, option, confirmation: schoolOptionDeleteConfirmation })).schoolOptions }
         : desiredSchool;
       updateData({ schools: data.schools.map((item) => (item.id === school.id ? savedSchool : item)) }, { persist: false });
       setSchoolForm(savedSchool);

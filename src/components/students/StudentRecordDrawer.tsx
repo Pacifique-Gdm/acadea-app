@@ -8,7 +8,7 @@ import { applyParentLinkResult, applyParentUnlinkResult, PARENT_LINK_CONFIRMATIO
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { persistSchoolOption } from "../../services/schoolOptionsRepository";
 import { getClassSection } from "../../utils/studentClasses";
-import { emptyStudent, studentForPersistence, validateStudentForSave } from "../../utils/studentUtils";
+import { emptyStudent, isArchivedStudent, studentForPersistence, validateStudentForSave } from "../../utils/studentUtils";
 import type { AppData, ParentProfile, School, SchoolClass, SchoolClassRecord, SchoolYear, Student } from "../../types";
 import { CLASSES } from "../../types";
 import { resolveStudentParentClass, schoolClassOptionKey, studentSchoolClassOptionKey, subscribeToSchoolClasses, validateStudentAcademicSelection } from "../../services/schoolSubclasses";
@@ -453,7 +453,9 @@ export function StudentRecordDrawer({
         canAddOption={capabilities.canManageOptions}
         structuredClasses={structuredClasses}
         onAddSubclasses={(parent, labels, classOptionKey, confirmation) => createSchoolSubclasses({ schoolId: school.id, schoolYearId: year.id, parentId: parent.id, parentName: parent.name, labels, classOptionKey, confirmation }).then(() => undefined)}
-        onDeleteSubclass={(subclass, confirmation) => requestSchoolSubclassDeletion({ schoolId: school.id, schoolYearId: year.id, subclassId: subclass.id, confirmation }).then(() => undefined)}
+        onDeleteSubclass={(subclass, confirmation) => studentRecords.some((item) => (item.subClassId === subclass.id || item.classId === subclass.id) && !isArchivedStudent(item))
+          ? Promise.reject(new Error("Cette sous-classe contient encore des élèves. Placez d'abord ses élèves dans une autre classe."))
+          : requestSchoolSubclassDeletion({ schoolId: school.id, schoolYearId: year.id, subclassId: subclass.id, confirmation }).then(() => undefined)}
       />
     </AdminDrawer>
   );

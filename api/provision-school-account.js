@@ -7,6 +7,7 @@ import { requireActiveSchoolYear } from "./_lib/schoolYear.js";
 import { importArchivedStudents, reenrollTerminalStudent } from "./_lib/archivedStudentsImport.js";
 import { requireActiveApiUser, verifyActorIdToken } from "./_lib/activeUser.js";
 import { deleteSchoolSubclass } from "./_lib/schoolSubclassDeletion.js";
+import { removeSchoolOption } from "./_lib/schoolOptionRemoval.js";
 import { createSchoolSubclasses } from "./_lib/schoolSubclassCreation.js";
 import { saveManualStudent } from "./_lib/manualStudentSave.js";
 import { placeStudents } from "./_lib/studentSubclassPlacement.js";
@@ -986,7 +987,7 @@ export default async function handler(req, res) {
       sendJson(res, 200, result);
       return;
     }
-    const destructive = action === "delete-parent" || action === "delete-school-subclass" || action === "unlink-parent-from-student" || action === "remove-school-admin" || action === "set-school-admin-status" || action === "archive-personnel" || action === "reactivate-personnel";
+    const destructive = action === "delete-parent" || action === "delete-school-subclass" || action === "remove-school-option" || action === "unlink-parent-from-student" || action === "remove-school-admin" || action === "set-school-admin-status" || action === "archive-personnel" || action === "reactivate-personnel";
     await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? "platform"), action: destructive ? `provision.${action}` : "provision.account", ...(destructive ? API_RATE_LIMITS.PROVISION_DESTRUCTIVE : API_RATE_LIMITS.PROVISION_ACCOUNT) });
 
     if (action === "delete-parent") {
@@ -997,6 +998,11 @@ export default async function handler(req, res) {
 
     if (action === "delete-school-subclass") {
       sendJson(res, 200, await deleteSchoolSubclass({ db, caller, body }));
+      return;
+    }
+
+    if (action === "remove-school-option") {
+      sendJson(res, 200, await removeSchoolOption({ db, caller, body }));
       return;
     }
 

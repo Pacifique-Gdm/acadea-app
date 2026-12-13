@@ -65,6 +65,17 @@ export function mergeSchoolOptions(current: unknown, additions: readonly string[
   return normalizedStrings([...normalizeSchoolOptions(current), ...additions]);
 }
 
+/**
+ * Liste écrite dans l'école : l'existant est gardé tel quel (anciennes variantes comprises), les nouvelles options
+ * s'ajoutent à la fin. La règle de la base refuse toute écriture directe qui ferait disparaître une option :
+ * seul le serveur retire une option, et seulement si aucun élève actif ne la suit.
+ */
+export function appendOnlySchoolOptions(current: unknown, next: readonly string[]): unknown[] {
+  if (!Array.isArray(current)) return [...next];
+  const keys = new Set(normalizeSchoolOptions(current).map(schoolOptionKey));
+  return [...current, ...next.filter((option) => !keys.has(schoolOptionKey(option)))];
+}
+
 export type SchoolOptionStudentReference = {
   schoolId?: unknown;
   option?: unknown;
