@@ -1,7 +1,7 @@
 import { deleteField, doc, runTransaction } from "firebase/firestore";
 import { db } from "../firebase";
 import type { School } from "../types";
-import { canonicalSchoolOption, mergeSchoolOptions, normalizeSchoolOptions, reconcileSchoolOptions, schoolOptionDisplayName } from "../utils/schoolOptions";
+import { appendOnlySchoolOptions, canonicalSchoolOption, mergeSchoolOptions, normalizeSchoolOptions, reconcileSchoolOptions, schoolOptionDisplayName } from "../utils/schoolOptions";
 import { getSchoolEducationLevels, toggleSchoolEducationLevel } from "../utils/schoolConfig";
 import { SCHOOL_LOGO_COLLECTION, computeSchoolLogoVersion, primeSchoolLogo } from "./schoolLogo";
 
@@ -18,7 +18,7 @@ export async function persistSchoolOption(schoolId: string, option: string) {
       throw new Error("Une option de cette école porte déjà ce nom.");
     }
     const schoolOptions = mergeSchoolOptions(current.schoolOptions, [canonical]);
-    transaction.update(schoolRef, { schoolOptions });
+    transaction.update(schoolRef, { schoolOptions: appendOnlySchoolOptions(current.schoolOptions, schoolOptions) });
     return { schoolOptions, option: canonical };
   });
 }
@@ -49,8 +49,10 @@ export async function persistSchoolSettings(currentSchool: School, baselineOptio
       schoolOptions: normalizeSchoolOptions(schoolOptions),
       activeSchoolYearId: desiredSchool.activeSchoolYearId,
     } satisfies Partial<School>;
+    // Rien ne disparaît par cette écriture : le retrait d'une option passe par le serveur.
+    const written = { ...settings, schoolOptions: appendOnlySchoolOptions(latest.schoolOptions, settings.schoolOptions) };
     if (!logoChange) {
-      transaction.update(schoolRef, settings);
+      transaction.update(schoolRef, written);
       return { ...latest, ...settings } as School;
     }
     const logoRef = doc(database, SCHOOL_LOGO_COLLECTION, currentSchool.id);
@@ -59,7 +61,7 @@ export async function persistSchoolSettings(currentSchool: School, baselineOptio
     } else {
       transaction.delete(logoRef);
     }
-    transaction.update(schoolRef, { ...settings, logoUrl: deleteField(), logoVersion });
+    transaction.update(schoolRef, { ...written, logoUrl: deleteField(), logoVersion });
     const savedSchool: School = { ...latest, ...settings, logoVersion };
     delete savedSchool.logoUrl;
     return savedSchool;

@@ -35,20 +35,13 @@ describe("suppression sûre d'une sous-classe", () => {
     expect(transaction.update).toHaveBeenCalledTimes(1);
     expect(transaction.update).toHaveBeenCalledWith(expect.objectContaining({ path: "classes/sub-a" }), expect.objectContaining({ active: false }));
   });
-  it("détache plusieurs élèves tout en préservant identité, parent et option", async () => {
+  it("refuse tant que des élèves actifs y sont", async () => {
     const { input, transaction } = fixture([
       { id: "student-1", classId: "parent", subClassId: "sub-a" },
       { id: "student-2", classId: "sub-a", subClassId: "sub-a" },
     ]);
-    await expect(deleteSchoolSubclass(input)).resolves.toMatchObject({ updatedStudents: 2, status: "deactivated" });
-    expect(transaction.update).toHaveBeenCalledTimes(3);
-    const first = transaction.update.mock.calls.find(([ref]) => ref.path === "students/student-1")?.[1];
-    const second = transaction.update.mock.calls.find(([ref]) => ref.path === "students/student-2")?.[1];
-    expect(first).toHaveProperty("subClassId");
-    expect(first).not.toHaveProperty("classId");
-    expect(first).not.toHaveProperty("option");
-    expect(second).toMatchObject({ classId: "parent", className: "7ème CTEB" });
-    expect(transaction.update.mock.calls.some(([ref]) => ref.path === "students/student-1" && first?.deletedAt)).toBe(false);
+    await expect(deleteSchoolSubclass(input)).rejects.toMatchObject({ code: "subclass-not-empty", message: "Cette sous-classe contient encore des élèves. Placez d'abord ses élèves dans une autre classe." });
+    expect(transaction.update).not.toHaveBeenCalled();
   });
   it("refuse une référence inter-école avant toute écriture", async () => {
     const { input, transaction } = fixture([{ id: "student-1", subClassId: "sub-a", schoolId: "school-b" }]);

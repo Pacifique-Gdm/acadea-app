@@ -14,8 +14,8 @@ describe("référentiel des options dans Paramètres école", () => {
   });
 
   it("persiste la suppression via le référentiel école", () => {
-    expect(source).toContain("persistSchoolSettings(school, school.schoolOptions, desiredSchool)");
-    expect(source).toContain("Cette option est encore utilisée par au moins un élève");
+    expect(source).toContain("requestSchoolOptionDeletion({ schoolId: school.id, option, confirmation: schoolOptionDeleteConfirmation })");
+    expect(source).toContain("Cette option est encore utilisée par des élèves. Placez d'abord ses élèves dans une autre classe.");
   });
 
   it("persiste directement les options ajoutées depuis Paramètres école", () => {
