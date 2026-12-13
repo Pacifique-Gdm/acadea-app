@@ -10,9 +10,9 @@ export function hasDeclaredSections(user: Pick<AppUser, "section" | "sectionIds"
 export function disciplineStudentScope(user: Pick<AppUser, "role" | "section" | "sectionIds">, students: readonly Student[]) {
   if (user.role !== "discipline_director") return [...students];
   const assigned = userSectionIds(user);
-  // Règle unique des sections (lot B) : sans section = toute l'école.
+  // 13/12/2026 (décision de Pacifique) : sans section = aucun élève (toute l'école = toutes les sections cochées).
   // Sections renseignées mais toutes invalides : aucun élève (jamais élargi).
-  if (assigned.length === 0) return hasDeclaredSections(user) ? [] : [...students];
+  if (assigned.length === 0) return [];
   return students.filter((student) => assigned.includes(getStudentSection(student)));
 }
 

@@ -8,6 +8,7 @@
 
 import { normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 import { createClassSectionResolver, resolveClassSectionWithLookup } from "../../src/utils/classSection.js";
+import { NO_SECTION, isSectionAccessRole } from "../../src/utils/sectionRoles.js";
 
 const clean = (values) => [...new Set(values.filter((value) => typeof value === "string" && value))];
 
@@ -27,6 +28,8 @@ export function authoritySections(user, school) {
   // Sections renseignées mais toutes invalides : le compte reste limité à ces valeurs telles qu'écrites
   // (comme avant), jamais élargi à toute l'école.
   if (!userSectionIds(user ?? {}).length && profileSections(user).length) return profileSections(user);
+  // 13/12/2026 (décision de Pacifique) : un rôle à sections sans section ne voit rien (section impossible).
+  if (!profileSections(user).length && isSectionAccessRole(user?.role)) return [NO_SECTION];
   const authority = resolveSectionAuthority(user ?? {}, school ?? {});
   if (authority.wholeSchool) return [];
   return authority.sections.length ? authority.sections : userSectionIds(user ?? {});
@@ -34,7 +37,7 @@ export function authoritySections(user, school) {
 
 /** Même calcul en lisant l'école seulement si le compte a des sections (sinon : toute l'école, sans lecture). */
 export async function authoritySectionsFor(db, user, schoolId) {
-  if (!profileSections(user).length) return [];
+  if (!profileSections(user).length) return isSectionAccessRole(user?.role) ? [NO_SECTION] : [];
   let school = {};
   try {
     const snapshot = await db.doc(`schools/${schoolId}`).get();
@@ -62,6 +65,8 @@ export function teacherSections(teacher, teacherUser) {
 /** Calcul pur. `classSectionById` : Map identifiant de classe → section. */
 export function teacherInSections({ sections, teacherId, teacher, teacherUser, assignments = [], classSectionById = new Map() }) {
   if (!sections.length) return true;
+  // 13/12/2026 : un compte sans section ne voit aucun enseignant, même sans section.
+  if (sections.includes(NO_SECTION)) return false;
   const own = teacherSections(teacher, teacherUser);
   if (!own.length) return true;
   if (own.some((section) => sections.includes(section))) return true;
@@ -78,6 +83,7 @@ const serialize = (snapshot) => (snapshot.docs ?? []).map((item) => ({ id: item.
  */
 export async function teacherInSectionsWithReads({ db, read, sections, schoolId, schoolYearId, teacherId, teacher, teacherUser }) {
   if (!sections.length) return true;
+  if (sections.includes(NO_SECTION)) return false;
   const own = teacherSections(teacher, teacherUser);
   if (!own.length || own.some((section) => sections.includes(section))) return true;
   const assignments = serialize(await read(db.collection("pedagogicalAssignments").where("schoolId", "==", schoolId)

@@ -4,9 +4,9 @@ import { readPublishedTimetable } from "./publishedTimetableRead.js";
 function fixture() {
   const data = new Map<string, Record<string, unknown>>([
     ["users/admin-a", { role: "school_admin", schoolId: "school-a", status: "active" }],
-    ["users/director-a", { role: "study_director", schoolId: "school-a", status: "active" }],
-    ["users/discipline-a", { role: "discipline_director", schoolId: "school-a", status: "active" }],
-    ["users/teacher-user-a", { role: "teacher", schoolId: "school-a", status: "active" }],
+    ["users/director-a", { role: "study_director", schoolId: "school-a", status: "active", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] }],
+    ["users/discipline-a", { role: "discipline_director", schoolId: "school-a", status: "active", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] }],
+    ["users/teacher-user-a", { role: "teacher", schoolId: "school-a", status: "active", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] }],
     ["users/secretary-a", { role: "secretary", schoolId: "school-a", status: "active" }],
     ["users/cashier-a", { role: "cashier", schoolId: "school-a", status: "active" }],
     ["schoolYears/year-a", { schoolId: "school-a", status: "archived" }],

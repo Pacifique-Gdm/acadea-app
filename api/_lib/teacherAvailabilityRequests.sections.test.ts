@@ -75,9 +75,10 @@ describe("R2 — décision sur une demande", () => {
   it("accepte un enseignant sans section", async () => {
     await expect(review({ ...base, "teachers/t": { schoolId: "s", schoolYearId: "y", userId: "u", status: "active" } })).resolves.toMatchObject({ status: "REJECTED" });
   });
-  it("compte sans section : traite toute l'école, comme avant", async () => {
+  // 13/12/2026 (décision de Pacifique) : sans section = rien (jamais toute l'école).
+  it("compte sans section : refusé", async () => {
     await expect(review({ ...base, "users/d": { ...base["users/d"], sectionIds: [] }, "teachers/t": { ...base["teachers/t"], sectionIds: ["Secondaire"] } }))
-      .resolves.toMatchObject({ status: "REJECTED" });
+      .rejects.toMatchObject({ status: 403 });
   });
   it("lit l'ancienne section du compte", async () => {
     await expect(review({ ...base, "users/d": { ...base["users/d"], sectionIds: undefined, section: "Maternelle" } })).rejects.toMatchObject({ status: 403 });
@@ -91,10 +92,11 @@ describe("R2 — prévenir à la création", () => {
     await createAvailabilityRequest({ db, caller: { uid: "u", role: "teacher", schoolId: "s" }, request });
     return db.writes.filter((item) => item.path.startsWith("notifications/")).map((item) => item.data.recipientUserId).sort();
   };
-  it("prévient les comptes de la section de l'enseignant et les comptes sans section, pas les autres", async () => {
+  // 13/12/2026 (décision de Pacifique) : un compte sans section n'est plus prévenu (il ne voit rien).
+  it("prévient les comptes de la section de l'enseignant, pas les autres ni les comptes sans section", async () => {
     expect(await recipients({ ...base,
       "users/other": { schoolId: "s", role: "study_director", active: true, sectionIds: ["Secondaire"] },
-      "users/all": { schoolId: "s", role: "study_director", active: true } })).toEqual(["all", "d"]);
+      "users/all": { schoolId: "s", role: "study_director", active: true } })).toEqual(["d"]);
   });
   it("si aucun compte ne couvre l'enseignant, tous sont prévenus comme avant", async () => {
     expect(await recipients({ ...base, "teachers/t": { ...base["teachers/t"], sectionIds: ["Maternelle"] },

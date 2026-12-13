@@ -19,7 +19,7 @@ function fakeDb(role = "teacher") {
         .map((record) => ({ id: record.id, data: () => record })) };
     },
   };
-  return { doc: (path: string) => ({ get: async () => ({ exists: true, data: () => path.startsWith("users/") ? { role, schoolId: "s", active: true } : { schoolId: "s" } }) }), collection: () => query };
+  return { doc: (path: string) => ({ get: async () => ({ exists: true, data: () => path.startsWith("users/") ? { role, schoolId: "s", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] } : { schoolId: "s" } }) }), collection: () => query };
 }
 
 describe("historique pédagogique serveur", () => {

@@ -3,6 +3,8 @@
 // de src/utils/schoolConfig.ts et userSectionIds de src/utils/userSections.ts).
 // Un test vérifie que les deux côtés donnent toujours le même résultat.
 
+import { isSectionAccessRole } from "../../src/utils/sectionRoles.js";
+
 export const SCHOOL_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 const EDUCATION_LEVEL_CHOICES = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 
@@ -82,7 +84,8 @@ export function userSectionIds(user = {}) {
 export function resolveSectionAuthority(user, school, options = {}) {
   const schoolSections = getSchoolSections(school);
   const assigned = userSectionIds(user);
-  const wholeSchool = assigned.length === 0
+  // 13/12/2026 (décision de Pacifique) : un rôle à sections SANS section n'agit sur rien (jamais « toute l'école »).
+  const wholeSchool = (assigned.length === 0 && !isSectionAccessRole(user?.role))
     || (schoolSections.length > 0 && schoolSections.every((section) => assigned.includes(section)));
   const sections = wholeSchool ? [...schoolSections] : schoolSections.filter((section) => assigned.includes(section));
   const managers = options?.sectionSettingsManagers ?? {};

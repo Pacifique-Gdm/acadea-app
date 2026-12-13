@@ -43,8 +43,9 @@ describe("Lot B — liste des demandes filtrée par le serveur", () => {
   it("compte d'une partie des sections : ses enseignants (section lue sur le compte) et ceux sans section", async () => {
     expect(await ids(base)).toEqual(["rn", "rp"]);
   });
-  it("compte sans section : toute l'école, triée de la plus récente à la plus ancienne", async () => {
-    expect(await ids({ ...base, "users/d": { ...base["users/d"], sectionIds: [] } })).toEqual(["rs", "rn", "rp"]);
+  // 13/12/2026 (décision de Pacifique) : sans section = rien (jamais toute l'école).
+  it("compte sans section : aucune demande", async () => {
+    expect(await ids({ ...base, "users/d": { ...base["users/d"], sectionIds: [] } })).toEqual([]);
   });
   it("compte couvrant toutes les sections de l'école : toute l'école", async () => {
     expect(await ids({ ...base, "schools/s": { schoolType: "CTEB et Secondaire" }, "users/d": { ...base["users/d"], sectionIds: ["CTEB", "Secondaire"] } }))

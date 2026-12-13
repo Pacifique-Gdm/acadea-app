@@ -49,8 +49,9 @@ describe("lecteur des classes de présence", () => {
     if (reason === "sections") f.data.get("users/d")!.sectionIds = ["invalide"];
     await expect(readDisciplineClasses({ ...f, schoolYearId: "y" })).rejects.toMatchObject({ code: "permission-denied" });
   });
-  it("préserve le périmètre historique sans sections dans le seul établissement", async () => {
+  // 13/12/2026 (décision de Pacifique) : sans section = aucune classe (toute l'école = toutes les sections cochées).
+  it("compte sans section : aucune classe", async () => {
     const f = fixture(); delete f.data.get("users/d")!.sectionIds;
-    expect((await readDisciplineClasses({ ...f, schoolYearId: "y" })).map((r: { id: string }) => r.id)).toEqual(["base", "sub", "empty", "secondary"]);
+    expect((await readDisciplineClasses({ ...f, schoolYearId: "y" })).map((r: { id: string }) => r.id)).toEqual([]);
   });
 });
