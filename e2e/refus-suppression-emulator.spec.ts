@@ -79,6 +79,10 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     await page.getByRole("button", { name: "Ajouter un élève", exact: true }).click();
     const drawer = page.getByRole("dialog", { name: "Ajouter un élève" });
     await drawer.getByRole("combobox", { name: "Classe", exact: true }).selectOption("7ème CTEB");
+    // Les sous-classes arrivent de la base un peu après l'ouverture de la fiche : on attend qu'elles soient proposées
+    // (A et B) avant de cliquer, sinon la fiche répond « Cette classe n'a pas de sous-classe ».
+    const subclassChoice = drawer.getByRole("combobox", { name: /^Sous-classe/ });
+    await expect(subclassChoice.locator("option")).toHaveText(["Choisir une sous-classe", "A", "B"], { timeout: 30_000 });
     await drawer.getByRole("button", { name: "Supp. sous-classe", exact: true }).click();
     await drawer.getByRole("button", { name: "Supprimer la sous-classe A", exact: true }).click();
     const subclassDialog = drawer.getByRole("dialog", { name: "Confirmer la suppression de sous-classe" });
@@ -92,11 +96,13 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     await expect(drawer).toHaveCount(0);
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
     await page.getByRole("button", { name: /^École et organisation/ }).click();
-    await page.getByRole("button", { name: /Paramètres école/ }).click();
-    await page.getByRole("button", { name: "Retirer l'option Commerciale et Gestion", exact: true }).click();
-    await page.getByLabel("Confirmation de suppression de l’option").fill("SUPPRIMER CETTE OPTION");
-    await page.getByRole("button", { name: "Supprimer", exact: true }).click();
-    await expect(page.getByText(OPTION_MESSAGE).first()).toBeVisible();
+    await page.getByRole("button", { name: /^Paramètres école/ }).click();
+    const settings = page.getByRole("dialog", { name: "Paramètres école" });
+    await settings.getByRole("button", { name: "Retirer l'option Commerciale et Gestion", exact: true }).click();
+    const optionDialog = settings.getByRole("dialog", { name: "Supprimer l’option Commerciale et Gestion" });
+    await optionDialog.getByLabel("Confirmation de suppression de l’option").fill("SUPPRIMER CETTE OPTION");
+    await optionDialog.getByRole("button", { name: "Supprimer", exact: true }).click();
+    await expect(optionDialog).toContainText(OPTION_MESSAGE);
     await shot(page, "2-refus-option", OPTION_MESSAGE);
 
     // Rien n'a bougé : élèves identiques, sous-classe toujours active, option toujours là.
@@ -104,6 +110,10 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     expect(studentsAfter).toEqual(studentsBefore);
     expect((await f.db.doc(`classes/${cteb}-A`).get()).data()?.active).toBe(true);
     expect((await f.db.doc("schools/" + f.school).get()).data()?.schoolOptions).toEqual(["Sciences", "Commerciale et Gestion"]);
+  } catch (error) {
+    // Capture de l'écran au moment de l'échec (la configuration n'en prend pas), pour trouver la vraie cause.
+    for (const session of sessions) for (const opened of session.pages()) await opened.screenshot({ path: test.info().outputPath("echec.png"), fullPage: true }).catch(() => undefined);
+    throw error;
   } finally {
     for (const session of sessions) await session.close();
     await f.cleanup();
