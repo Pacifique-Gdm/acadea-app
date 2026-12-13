@@ -20,7 +20,7 @@ beforeEach(async () => {
   await cleanup(); const batch = db.batch();
   const fixtures = {
     "schools/school": { status: "active" }, "schoolYears/year": { schoolId: "school", status: "active" },
-    "users/director": { ...caller, role: "study_director", active: true },
+    "users/director": { ...caller, role: "study_director", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
     "teachers/teacher": { ...scope, status: "active", fullName: "Enseignant fictif" },
     "classes/class": { ...scope, name: "Classe fictive", section: "Secondaire", active: true },
     "subjects/math": { ...scope, name: "Mathématiques", active: true },

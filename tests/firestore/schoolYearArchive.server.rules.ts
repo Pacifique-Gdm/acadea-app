@@ -37,7 +37,7 @@ beforeEach(async () => {
     "pedagogicalAssignments/assignment": { ...scope, teacherId: "teacher", classId: "class", subjectId: "subject" },
     "disciplineSanctions/sanction": { ...scope, studentId: "child" },
   };
-  roles.forEach((role) => { fixtures[`users/${role}-user`] = { schoolId: "school", role, status: "active", ...(role === "parent" ? { parentId: "parent-profile" } : {}), ...(role === "discipline_director" ? { sectionIds: ["Secondaire"] } : {}) }; });
+  roles.forEach((role) => { fixtures[`users/${role}-user`] = { schoolId: "school", role, status: "active", ...(role === "parent" ? { parentId: "parent-profile" } : {}), ...(role === "discipline_director" ? { sectionIds: ["Secondaire"] } : {}), ...(role === "study_director" || role === "teacher" ? { sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] } : {}) }; });
   Object.entries(fixtures).forEach(([path, value]) => batch.set(db.doc(path), value));
   await batch.commit();
 }, 30000);
