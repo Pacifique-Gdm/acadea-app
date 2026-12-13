@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { MenuToolTrigger } from "../../components/ui/MenuFamilies";
+import { useMenuToolTrigger, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { createPortal } from "react-dom";
 import { CalendarClock, Download } from "lucide-react";
 import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
@@ -90,7 +90,9 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   </section>;
 }
 
-export function PublishedTimetableDrawerEntry({ user, school, year, trigger }: { user: AppUser; school: School; year: SchoolYear; trigger?: MenuToolTrigger }) {
+export function PublishedTimetableDrawerEntry({ user, school, year, trigger: triggerProp }: { user: AppUser; school: School; year: SchoolYear; trigger?: MenuToolTrigger }) {
+  // Rendu par App dans le Menu en familles du Secrétaire : la carte vient alors du contexte du Menu.
+  const trigger = useMenuToolTrigger(triggerProp);
   const [open, setOpen] = useState(false);
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
 

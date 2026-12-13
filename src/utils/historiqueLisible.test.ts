@@ -103,7 +103,7 @@ describe("vraie fonction de la Direction des études", () => {
     expect(administrativeRecipientLabel({ role: "cashier" })).toBe("Caissier");
   });
 
-  it("Salaire/Prime : plus de code brut « study_director » ; ancien paiement sans fonction connue = « Direction des études »", () => {
+  it("Salaire / Prime : plus de code brut « study_director » ; ancien paiement sans fonction connue = « Direction des études »", () => {
     expect(payrollJobTitleText("study_director", true)).toBe("Direction des études");
     expect(payrollJobTitleText("study_director", true, "nursery_director")).toBe("Directrice maternelle");
     expect(payrollJobTitleText("study_director", true, "")).toBe("Directeur des études");

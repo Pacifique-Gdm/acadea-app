@@ -2,7 +2,7 @@ import { isValidElement, type ReactNode } from "react";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { SecretaryMenuModule } from "./SecretaryMenuModule";
+import { SecretaryMenuModule, secretaryYearSelector } from "./SecretaryMenuModule";
 
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -28,7 +28,8 @@ describe.each([false, true])("accès Secrétaire aux archives — coordination=%
     for (const [year, next] of [[active, archived], [archived, active]]) {
       const tree = SecretaryMenuModule({ user, data, yearData: data, school, year, updateData, onYearChange, createId: () => "unused", onLogout: vi.fn(), valvesUploadsEnabled: true, maxValveDocumentBytes: 1000 });
       const elements = descendants(tree);
-      const selector = elements.find((element) => element.type === "select" && element.props["aria-label"] === "Année scolaire");
+      // 12/12/2026 : la liste est dans le drawer « Année scolaire » (propriété yearSelector), plus dans le Menu.
+      const selector = descendants(secretaryYearSelector({ data, school, year, onYearChange })).find((element) => element.type === "select" && element.props["aria-label"] === "Année scolaire");
       expect(selector, "le Secrétaire doit pouvoir sélectionner une archive existante").toBeDefined();
       expect(selector!.props.value).toBe(year.id);
       expect(descendants(selector!.props.children as ReactNode).filter((element) => element.type === "option").map((element) => element.props.value)).toEqual(["active", "archived"]);
@@ -44,4 +45,6 @@ describe.each([false, true])("accès Secrétaire aux archives — coordination=%
 it("raccorde la consultation Secrétaire au changement d'année déjà utilisé par l'Administrateur", () => {
   const app = readFileSync(new URL("../../App.tsx", import.meta.url), "utf8");
   expect(app).toMatch(/<SecretaryMenuModule[^>]*onYearChange=\{enterSchoolYear\}/);
+  const menu = readFileSync(new URL("./SecretaryMenuModule.tsx", import.meta.url), "utf8");
+  expect(menu).toContain("yearSelector={secretaryYearSelector({ data, school, year, onYearChange })}");
 });

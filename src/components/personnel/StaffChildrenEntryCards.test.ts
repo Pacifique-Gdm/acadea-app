@@ -30,10 +30,12 @@ describe("carte « Enfants » : même carré que les autres cartes de chaque Men
     expect(card("admin")).toContain("Enfants à votre charge dans cet établissement");
   });
 
-  it("Secrétariat : carré bleu et carte des autres entrées du Menu", () => {
+  it("Secrétariat : carte « Enfants » présente dans le Menu en familles (12/12/2026), comme les autres outils", () => {
     const path = "src/modules/secretary/SecretaryMenuModule.tsx";
-    expect(squareClass(card("secretary"))).toBe(constant(path, "menuIconClass"));
-    expect(buttonClass(card("secretary"))).toBe(constant(path, "menuButtonClass"));
+    // Dans le Menu en familles, la carte vient du Menu (même carte que tous les outils) ; hors Menu, l'ancienne reste.
+    expect(source(path)).toMatch(/\{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement\.", icon: Baby,[^}]*\}, render: \(\) => renderStaffChildren\(\) \}/);
+    expect(source("src/components/personnel/StaffChildrenContent.tsx")).toContain("const trigger = useMenuToolTrigger(triggerProp);");
+    expect(card("secretary")).toContain("Enfants");
   });
 
   it("Direction des études et conseillers : même carte que leurs voisines (icône sans carré)", () => {
@@ -80,7 +82,8 @@ describe("« Bibliothèque » n'a plus la même icône que « Valves »", () => 
     expect(text).toMatch(/\{ id: "valves", title: "Valves", [^}]*icon: BookOpen \}/);
     expect(text).toMatch(/\{ id: "library", title: "Bibliothèque", [^}]*icon: Library \}/);
     const secretary = source("src/modules/secretary/SecretaryMenuModule.tsx");
-    expect(secretary).toMatch(/<BookOpen className="h-5 w-5" \/><\/span><span className="font-bold text-ink">Valves/);
-    expect(secretary).toMatch(/<Library className="h-5 w-5" \/><\/span><span className="font-bold text-ink">Bibliothèque/);
+    // Secrétaire, Menu en familles (12/12/2026) : mêmes icônes, dans la liste des outils.
+    expect(secretary).toMatch(/\{ key: "valves", title: "Valves", [^}]*icon: BookOpen,/);
+    expect(secretary).toMatch(/\{ key: "library", title: "Bibliothèque", [^}]*icon: Library,/);
   });
 });

@@ -29,7 +29,7 @@ const toolsByFamily: Record<string, string[]> = {
   argent: ["Cas sociaux et prises en charge", "Rapport financier", "Types de frais", "Répartition des frais"],
   pedagogie: ["Fiches de visite", "Notes de suivi (orientation)", "Bibliothèque"],
   communication: ["Valves", "Historique"],
-  moi: ["Salaire/Prime", "Enfants", "Apparence", "Changer mon mot de passe"],
+  moi: ["Salaire / Prime", "Enfants", "Apparence", "Changer mon mot de passe"],
 };
 
 describe("Menu de l'Administrateur rangé par familles (9/12/2026)", () => {

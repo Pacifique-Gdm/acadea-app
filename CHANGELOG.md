@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.73.0] — 2026-12-12 — Fonctionnalité
+- Lot du Secrétaire : Menu en familles, Répartition, Année scolaire
+
 ## [1.72.1] — 2026-12-12 — Correction
 - Sections des Directeurs et Conseillers
 - Sections des classes : une classe sans section enregistrée et au nom ambigu n'est plus rangée en Primaire ; Directeurs et Conseillers ne voient que leurs sections (classes, périodes, horaires, enseignants, publication des cotes) ; Conseillers : noms des enseignants et des élèves, cours comptés, horaire publié ouvert au Conseiller pédagogique ; la section passe à tous les étages d'une classe (niveau, options, sous-classes) et vient des élèves pour les écoles sans document « classes » ; deux écoles de même nom se distinguent par l'adresse dans les listes de choix ; périodes : « Toutes les classes » pour un compte de toute l’école, « Toutes mes classes » pour plusieurs sections (ses classes seulement), aucun des deux pour une seule section

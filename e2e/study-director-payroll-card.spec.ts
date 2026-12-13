@@ -7,7 +7,7 @@ test.skip(!email || !password, "Identifiants E2E Directeur des études Staging a
 test.setTimeout(180_000);
 
 for (const width of [390, 768, 1440]) {
-  test(`Salaire/Prime reste cliquable dans le menu Directeur des études à ${width}px`, async ({ page }) => {
+  test(`Salaire / Prime reste cliquable dans le menu Directeur des études à ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/login", { waitUntil: "domcontentloaded" });
     await page.getByRole("textbox", { name: "E-mail", exact: true }).fill(email!);
@@ -17,11 +17,11 @@ for (const width of [390, 768, 1440]) {
 
     const menu = page.getByRole("button", { name: "Menu", exact: true }).last();
     await menu.click();
-    const payroll = page.getByRole("button", { name: "Salaire/Prime", exact: true });
+    const payroll = page.getByRole("button", { name: "Salaire / Prime", exact: true });
     const bottomNavigation = page.getByRole("navigation", { name: "Navigation Direction des études" });
     await expect(payroll).toBeVisible();
     await payroll.click({ timeout: 6_000 });
-    const drawer = page.getByRole("dialog", { name: "Salaire/Prime" });
+    const drawer = page.getByRole("dialog", { name: "Salaire / Prime" });
     await expect(drawer).toBeVisible();
     await expect(drawer.getByText(/Aucun salaire ou prime enregistré|Net payé/).first()).toBeVisible({ timeout: 30_000 });
     await drawer.getByRole("button", { name: "Fermer mes salaires et primes" }).click();
