@@ -35,7 +35,7 @@ describe("outils administratifs Élèves partagés", () => {
   it("propose toutes les classes actives et aligne les trois filtres", () => {
     expect(tools).toContain("studentBelongsToOperationalClass");
     expect(tools).not.toContain("classesWithEnrolledStudents");
-    expect(tools).toContain("grid min-w-0 grid-cols-3 gap-2");
+    expect(tools).toContain("grid min-w-0 gap-2 sm:grid-cols-3");
     expect(tools).toContain('className="input min-w-0" aria-label="Classe"');
   });
 
