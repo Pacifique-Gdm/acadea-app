@@ -7,7 +7,7 @@ import { parentEmailDomain, parentEmailExists } from "../../utils/parents";
 import { applyParentLinkResult, applyParentUnlinkResult, PARENT_LINK_CONFIRMATION, PARENT_UNLINK_CONFIRMATION, studentBeforeParentMutation } from "../../utils/parentStudentLink";
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { persistSchoolOption } from "../../services/schoolOptionsRepository";
-import { getClassSection } from "../../utils/studentClasses";
+import { studentFormSection } from "../../utils/studentFormSection";
 import { emptyStudent, isArchivedStudent, studentForPersistence, validateStudentForSave } from "../../utils/studentUtils";
 import type { AppData, ParentProfile, School, SchoolClass, SchoolClassRecord, SchoolYear, Student } from "../../types";
 import { CLASSES } from "../../types";
@@ -70,7 +70,7 @@ export function StudentRecordDrawer({
 }) {
   const emptyCurrentStudent = () => {
     const className = classChoices[0] ?? CLASSES[0];
-    return { ...emptyStudent(school.id, year.id), className, section: getClassSection(className) };
+    return { ...emptyStudent(school.id, year.id), className, section: studentFormSection({ className }, []) };
   };
   const [form, setForm] = useState<Student>(() => target.mode === "edit"
     ? { ...target.student, option: target.student.option ? canonicalSchoolOption(target.student.option) : undefined }
@@ -188,7 +188,7 @@ export function StudentRecordDrawer({
         })(),
         option: form.option ? canonicalSchoolOption(form.option) : undefined,
         matricule: exists ? form.matricule : "",
-        section: getClassSection(form.className),
+        section: studentFormSection(form, structuredClasses, previousStudent),
         status: form.status ?? "ACTIVE",
         schoolId: school.id,
         schoolYearId: targetYearId,

@@ -6,6 +6,7 @@ import { getApplicableFeeTypes } from "../utils/stats";
 import { supportBalance } from "../../api/_lib/socialSupportMath.js";
 import { loadTeacherGrading, loadTeacherGradingRoster } from "../modules/teacher/teacherGradingService";
 import { loadDisciplineOfflineData } from "./firestoreData";
+import { getSchoolSections } from "../utils/schoolConfig";
 import { readOfflineContext, saveOfflineContext, type OfflineScope } from "./offlineQueue";
 
 /** Lot 26c : `netByFee` = montant net (après réduction ou prise en charge) des frais concernés, pour le Caissier hors connexion. */
@@ -18,7 +19,9 @@ export type OfflineGradeCourse = { assignmentId: string; classId: string; subjec
 export type OfflineContext = { role: AppUser["role"]; savedAt: string; schoolId: string; schoolYearId: string;
   students: OfflineStudent[]; classes: OfflineClass[];
   fees: Array<{ id: string; name: string; amount: number; currency: "CDF" | "USD" }>;
-  courses: OfflineGradeCourse[]; existingAttendanceIds: string[] };
+  courses: OfflineGradeCourse[]; existingAttendanceIds: string[];
+  /** Sections de l'école, pour demander celle de l'élève quand la classe ne la dit pas. */
+  sections?: string[] };
 
 const studentName = (row: { nom?: string; postnom?: string; prenom?: string }) =>
   [row.nom, row.postnom, row.prenom].filter(Boolean).join(" ").trim();
@@ -81,6 +84,7 @@ export async function prepareOfflineContext(user: AppUser, school: School, year:
     } else {
       const classes = await getDocs(query(collection(db, "classes"), where("schoolId", "==", school.id), where("schoolYearId", "==", year.id)));
       const operational = new Map(operationalSchoolClasses(classes.docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id } as SchoolClassRecord)), school.id, year.id).map((item) => [item.id, item]));
+      context.sections = getSchoolSections(school);
       context.classes = classes.docs.filter((snapshot) => snapshot.data().active !== false)
         .map((snapshot) => ({ id: snapshot.id, name: String(snapshot.data().name ?? ""),
           operational: operational.has(snapshot.id), label: operational.get(snapshot.id)?.name,

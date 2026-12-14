@@ -5,7 +5,7 @@ import { captureOfflineDraft } from "../../services/offlineDrafts";
 import type { OfflineScope } from "../../services/offlineQueue";
 import { attendanceRecordId } from "../../utils/attendance";
 import { formatCurrencyMoney } from "../../utils/currency";
-import { offlineEnrollmentClasses, offlineFeeChoices, sortedOfflineStudents } from "../../utils/offlineFormChoices";
+import { offlineEnrollmentClasses, offlineEnrollmentSection, offlineFeeChoices, offlineSectionChoices, sortedOfflineStudents } from "../../utils/offlineFormChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
@@ -36,6 +36,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const [attendanceStatus, setAttendanceStatus] = useState<"present" | "absent" | "late">("present");
   const [reason, setReason] = useState("");
   const [classId, setClassId] = useState("");
+  const [studentSection, setStudentSection] = useState("");
   const [nom, setNom] = useState("");
   const [postnom, setPostnom] = useState("");
   const [prenom, setPrenom] = useState("");
@@ -62,6 +63,8 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const selectedClass = enrollmentClasses.find((item) => item.id === classId);
   const parentClass = selectedClass?.parentClassId
     ? context?.classes.find((item) => item.id === selectedClass.parentClassId) : selectedClass;
+  // 14/12/2026 : section de la classe inconnue = demandée ici, sinon le serveur refuserait l'inscription à la reconnexion.
+  const sectionNeeded = Boolean(selectedClass) && !offlineEnrollmentSection(context, classId);
   const fees = offlineFeeChoices(context, studentId);
   const fee = fees.find((item) => item.id === feeTypeId);
   const students = sortedOfflineStudents(role === "teacher" ? course?.students ?? [] : context?.students ?? []);
@@ -87,12 +90,13 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
           status: attendanceStatus, manualReason: reason, expectedAttendanceVersion: null });
       } else if (role === "school_admin" || role === "secretary") {
         if (!selectedClass || !parentClass) throw new Error("Classe préchargée indisponible.");
+        if (sectionNeeded && !studentSection) throw new Error("Choisissez la section de l'élève.");
         await captureOfflineDraft(scope.userId, "student_enrollment", { nom, postnom, prenom, sexe, birthDate,
           classId: parentClass.id, className: parentClass.name,
           ...(selectedClass.parentClassId ? { subClassId: selectedClass.id } : {}),
           ...(selectedClass.classOptionKey ? { classOptionKey: selectedClass.classOptionKey } : {}),
           ...(selectedClass.option ? { option: selectedClass.option } : {}),
-          ...(selectedClass.section ? { section: selectedClass.section } : {}) });
+          ...(sectionNeeded ? { section: studentSection } : selectedClass.section ? { section: selectedClass.section } : {}) });
       } else if (role === "cashier") {
         if (!studentId || !fee) throw new Error("Élève ou frais préchargé indisponible.");
         await captureOfflineDraft(scope.userId, "payment_proposal", { studentId, feeTypeId: fee.id,
@@ -103,7 +107,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       }
       setMessage("Brouillon local enregistré. Aucune opération n'est encore confirmée par le serveur.");
       if (role === "school_admin" || role === "secretary") {
-        setNom(""); setPostnom(""); setPrenom(""); setSexe("M"); setBirthDate(""); setClassId("");
+        setNom(""); setPostnom(""); setPrenom(""); setSexe("M"); setBirthDate(""); setClassId(""); setStudentSection("");
       }
       setConfirmation(""); setScore(""); setReason(""); setAmount(""); setNote("");
     } catch (cause) { setMessage(userFacingError(cause, "Brouillon local impossible.")); }
@@ -130,8 +134,12 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       <input className="input" aria-label="Motif manuel" value={reason} onChange={(event) => setReason(event.target.value)} />
     </>}
     {(role === "school_admin" || role === "secretary") && <>
-      <select className="input" aria-label="Classe préchargée" value={classId} onChange={(event) => setClassId(event.target.value)}><option value="">Choisir une classe</option>{enrollmentClasses.map((item) => <option key={item.id} value={item.id}>{item.label ?? item.name}</option>)}</select>
+      <select className="input" aria-label="Classe préchargée" value={classId} onChange={(event) => { setClassId(event.target.value); setStudentSection(""); }}><option value="">Choisir une classe</option>{enrollmentClasses.map((item) => <option key={item.id} value={item.id}>{item.label ?? item.name}</option>)}</select>
       {!enrollmentClasses.length && <p role="status">Aucune classe opérationnelle préchargée. Actualisez les références en ligne avant une inscription.</p>}
+      {sectionNeeded && <div className="grid gap-1">
+        <p className="text-sm text-ink">La section de cette classe n'est pas connue. Choisissez la section de l'élève.</p>
+        <select className="input" aria-label="Section de l'élève" value={studentSection} onChange={(event) => setStudentSection(event.target.value)}><option value="">Choisir une section</option>{offlineSectionChoices(context).map((section) => <option key={section} value={section}>{section}</option>)}</select>
+      </div>}
       <input className="input" aria-label="Nom" placeholder="Nom" value={nom} onChange={(event) => setNom(event.target.value)} />
       <input className="input" aria-label="Post-nom" placeholder="Post-nom" value={postnom} onChange={(event) => setPostnom(event.target.value)} />
       <input className="input" aria-label="Prénom" placeholder="Prénom" value={prenom} onChange={(event) => setPrenom(event.target.value)} />

@@ -12,6 +12,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { offlineInterventionNeeded } from "./offlineIntervention";
+import { offlineEnrollmentSummary } from "../../utils/offlineFormChoices";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -26,6 +27,12 @@ const statusLabel: Record<OfflineOperation["status"], string> = {
 const AUTH_NOTICE = "Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.";
 const INTERVENTION_NOTICE = "Des opérations nécessitent votre intervention.";
 const OPERATION_NOTICES = [AUTH_NOTICE, INTERVENTION_NOTICE];
+
+/** 14/12/2026 : l'élève du brouillon reste lisible, pour pouvoir le ressaisir après un refus. */
+function EnrollmentLines({ payload }: { payload: unknown }) {
+  const summary = offlineEnrollmentSummary(payload);
+  return summary && <div className="min-w-0 break-words" data-offline-enrollment><div className="font-semibold text-ink">{summary.name}</div><div className="text-xs text-slate-600">{summary.details}</div></div>;
+}
 
 export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }: { scope: OfflineScope; autoSync: boolean; role: OfflineAccess["role"]; initialOpen?: boolean }) {
   const stableScope = useMemo(() => ({ userId: scope.userId, schoolId: scope.schoolId,
@@ -147,6 +154,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <ul className="mt-3 grid gap-2">
         {(loading ? [] : operations).map((operation) => <li key={operation.id} className="rounded border border-slate-200 p-2 text-sm">
           <div className="font-semibold">{kindLabel[operation.kind]}</div>
+          {operation.kind === "student_enrollment" && <EnrollmentLines payload={operation.payload} />}
           <div>{statusLabel[operation.status]}</div>
           <div className="text-xs text-slate-500">Créée le {formatDateAtHour(operation.createdAt)}</div>
           {operation.error && <p className="mt-1 text-xs text-amber-800">{userFacingError(operation.error, operation.error)}</p>}
