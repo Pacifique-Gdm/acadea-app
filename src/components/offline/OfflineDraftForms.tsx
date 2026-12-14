@@ -10,6 +10,7 @@ import type { SchoolSection } from "../../types";
 import { UNKNOWN_SECTION_CHOICES } from "../../utils/studentSectionRequired.js";
 import { userFacingError } from "../../utils/userFacingError";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 import { formatDateAtHour } from "../../utils/roleLabels";
 
 const slots = ["period_1", "period_2", "semester_1_exam", "period_3", "period_4", "semester_2_exam"];
@@ -157,7 +158,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       <input className="input" aria-label="Note facultative" value={note} onChange={(event) => setNote(event.target.value)} />
       <p className="font-semibold text-amber-800">Proposition provisoire uniquement : aucun reçu ni solde actualisé avant validation serveur.</p>
     </>}
-    {message && <p role="status" className="text-sm">{message}</p>}
+    {message && <p role="status" className="text-sm">{espacesInsecables(message)}</p>}
     <button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void save()}>Enregistrer le brouillon local</button>
   </section>;
 }

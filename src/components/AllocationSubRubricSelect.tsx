@@ -78,6 +78,6 @@ export function AllocationSubRubricSelect({ spend, rubricId, value, onChange, de
       </select>
     </label>}
     {check.kind === "ready" && check.availableMinor < 0 && <p className="text-sm font-semibold text-red-700" data-sub-rubric-negative>{negativeSubRubricMessage(check.availableMinor, currency)}</p>}
-    {check.kind === "ready" && check.over && <p role="alert" className="rounded bg-red-50 p-2 text-sm font-semibold text-red-700">Solde insuffisant sur « {subRubricLabel(check.sub)} » : il manque {formatRubricAmount(debitMinor - check.availableMinor, currency)}. Rien n'est enregistré.</p>}
+    {check.kind === "ready" && check.over && <p role="alert" className="rounded bg-red-50 p-2 text-sm font-semibold text-red-700">Solde insuffisant sur «&nbsp;{subRubricLabel(check.sub)}&nbsp;»&nbsp;: il manque {formatRubricAmount(debitMinor - check.availableMinor, currency)}. Rien n'est enregistré.</p>}
   </div>;
 }

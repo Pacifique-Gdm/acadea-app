@@ -8,6 +8,8 @@ vi.mock("../modules/advisors/advisorService", () => ({ useAdvisorData: () => ({}
 
 import { buildCashFlowSummary, cashFlowSentence } from "./cashFlowSummary";
 import { PrefectDashboardSection } from "../modules/studies/PrefectDashboardSection";
+import { ErrorNotice } from "../components/ui/ErrorNotice";
+import { AllocationActionButton } from "../modules/menu/AllocationActionButton";
 import manageTeacherGrading from "../../api/manage-teacher-grading.js";
 
 // 14/12/2026, suite du petit lot « Petits défauts d'affichage ».
@@ -56,5 +58,28 @@ describe("hors connexion", () => {
     const form = source("components/offline/OfflineDraftForms.tsx");
     expect(form.match(/est inconnue/g)).toHaveLength(1);
     expect(form).toContain("Section de l’élève, à choisir");
+  });
+});
+
+describe("à 320 px", () => {
+  it("un message d'erreur ne laisse jamais « » », « : » ou « ? » seul en début de ligne", () => {
+    const html = renderToStaticMarkup(createElement(ErrorNotice, { error: "La classe « Classe passerelle » est inconnue : choisissez-en une." }));
+    expect(html).toContain("«\u00a0Classe passerelle\u00a0» est inconnue\u00a0: choisissez-en une.");
+    expect(source("components/offline/OfflineDraftForms.tsx")).toContain("{espacesInsecables(message)}");
+  });
+  it("un nom variable entre guillemets garde ses guillemets sur la même ligne", () => {
+    expect(source("modules/menu/SubRubricsPanel.tsx")).toContain("Sous-rubriques de «&nbsp;{rubric.name}&nbsp;»");
+    expect(source("modules/control/ControlModule.tsx")).toContain("«&nbsp;{rubric.rubric.name}&nbsp;»&nbsp;: ");
+    expect(source("components/students/StudentForm.tsx")).toContain("«&nbsp;{newOption.trim()}&nbsp;»");
+  });
+  it("exemples de champs : courts, sinon terminés par « … »", () => {
+    expect(source("styles.css")).toContain(".input:placeholder-shown { text-overflow: ellipsis; }");
+    expect(source("modules/platform/PlatformModule.tsx")).toContain('placeholder="SUPPRIMER ADMINISTRATEUR"');
+    expect(source("components/platform/AdCampaignsDrawer.tsx")).toContain('placeholder="Rechercher une école…"');
+  });
+  it("bouton étroit « PDF » : le mot caché « Chargement... » ne le fait plus déborder", () => {
+    const html = renderToStaticMarkup(createElement(AllocationActionButton, { children: "PDF" }));
+    expect(html).toContain("grid-cols-[minmax(0,auto)]");
+    expect(html).toMatch(/<span class="min-w-0 max-w-full truncate"[^>]*>Chargement\.\.\.</);
   });
 });

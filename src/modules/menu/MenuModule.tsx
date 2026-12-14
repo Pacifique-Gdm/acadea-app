@@ -980,7 +980,7 @@ export function MenuModule({
             {schoolSectionPending && (
               <div role="group" aria-labelledby="school-section-confirmation-title" className="grid min-w-0 max-w-full gap-3 rounded border border-amber-200 bg-amber-50 p-3">
                 <p id="school-section-confirmation-title" className="break-words text-sm font-semibold text-amber-950">
-                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section « {schoolSectionPending.level} », saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
+                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section «&nbsp;{schoolSectionPending.level}&nbsp;», saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
                 </p>
                 <input aria-label="Phrase de confirmation de la section" value={schoolSectionConfirmation} onChange={(event) => setSchoolSectionConfirmation(event.target.value)} className="input min-w-0 w-full max-w-full" autoComplete="off" disabled={schoolSectionSaving} />
                 <ErrorNotice error={schoolSectionError} onRetry={() => void confirmSchoolSectionChange()} />
@@ -1031,7 +1031,7 @@ export function MenuModule({
                   <Plus className="h-4 w-4" /> Ajouter
                 </button>
                 {schoolOptionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 sm:col-span-2">
-                  <p className="text-sm font-semibold text-amber-900">Pour ajouter « {canonicalSchoolOption(schoolOptionDraft)} », saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
+                  <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{canonicalSchoolOption(schoolOptionDraft)}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                   <input aria-label="Phrase de confirmation de l'ajout de l'option" value={schoolOptionAddConfirmation} onChange={(event) => setSchoolOptionAddConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" disabled={schoolOptionAdding} />
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setSchoolOptionAddPending(false); setSchoolOptionAddConfirmation(""); }} disabled={schoolOptionAdding}>Annuler</button>

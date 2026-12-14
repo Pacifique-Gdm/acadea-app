@@ -23,7 +23,7 @@ export function blockNonTyped(event: FormEvent<HTMLInputElement>) {
 
 /** Phrase à taper à la main (renommage) : coller et remplissage automatique refusés. */
 export function HandTypedPhraseField({ phrase, value, onChange }: { phrase: string; value: string; onChange: (value: string) => void }) {
-  return <label className="mt-2 grid gap-1 text-justify text-sm">Pour confirmer, tapez à la main « {phrase} »
+  return <label className="mt-2 grid gap-1 text-justify text-sm">Pour confirmer, tapez à la main «&nbsp;{phrase}&nbsp;»
     <input className="input" value={value} name={`phrase-${phrase.length}`} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} data-lpignore="true" data-1p-ignore="true"
       aria-label={`Tapez à la main « ${phrase} »`} onBeforeInput={blockNonTyped} onPaste={(event) => event.preventDefault()} onDrop={(event) => event.preventDefault()}
       onChange={(event) => onChange(event.target.value)} /></label>;
@@ -32,7 +32,7 @@ export function HandTypedPhraseField({ phrase, value, onChange }: { phrase: stri
 export const BUTTON_ROW = "grid w-full min-w-0 auto-cols-fr grid-flow-col gap-2";
 
 function PhraseField({ phrase, value, onChange }: { phrase: string; value: string; onChange: (value: string) => void }) {
-  return <label className="mt-3 grid gap-1 text-sm">Pour confirmer, tapez exactement « {phrase} »
+  return <label className="mt-3 grid gap-1 text-sm">Pour confirmer, tapez exactement «&nbsp;{phrase}&nbsp;»
     <input className="input" value={value} onChange={(event) => onChange(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label={`Tapez exactement « ${phrase} »`} /></label>;
 }
 

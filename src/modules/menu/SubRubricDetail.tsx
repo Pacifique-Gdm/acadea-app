@@ -53,22 +53,22 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
   // Modèle ECP, version 3 : détail d'une ligne « ↳↳ » (sous-sous-rubrique), présenté de la même façon.
   const parent = sub.level === 3 ? row.subLines?.find((line) => line.id === sub.parentId) : undefined;
   return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-justify" data-justified data-sub-rubric-detail>
-    {sub.level === 3 ? <p className="text-sm text-slate-600" data-child-rubric-detail>Sous-sous-rubrique de « {parent?.name ?? ""} », dans « {row.rubricName} »</p>
-      : <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>}
+    {sub.level === 3 ? <p className="text-sm text-slate-600" data-child-rubric-detail>Sous-sous-rubrique de «&nbsp;{parent?.name ?? ""}&nbsp;», dans «&nbsp;{row.rubricName}&nbsp;»</p>
+      : <p className="text-sm text-slate-600">Sous-rubrique de «&nbsp;{row.rubricName}&nbsp;»</p>}
     <ErrorNotice error={error} />
     <dl className="grid gap-2 text-sm">{fields.map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
     {rest && redistributedAt && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</p>}
     {rest && !redistributedAt && canRedistribute && restAvailableMinor > 0 && !preview
       && <button type="button" className="primary-button min-h-11 w-full justify-center" disabled={busy} onClick={() => void open()} data-redistribute-rest>Répartir le Reste</button>}
     {rest && preview && <section className="grid gap-2 rounded border border-indigo-200 p-3 text-sm" aria-label="Confirmer la répartition du Reste" data-redistribute-confirm>
-      <h4 className="font-semibold">Répartir le Reste de « {row.rubricName} »</h4>
+      <h4 className="font-semibold">Répartir le Reste de «&nbsp;{row.rubricName}&nbsp;»</h4>
       <p>Les {money(preview.restMinor)} de « Reste » seront partagés <strong>une seule fois</strong>, selon le % de chaque sous-rubrique :</p>
       <ul className="grid gap-1">{preview.lines.flatMap((line) => [<li key={line.subRubricId} className="flex justify-between gap-2"><span>{line.name}</span><span className="whitespace-nowrap font-semibold text-emerald-700">+ {money(line.amountMinor)}</span></li>,
         // Modèle ECP, version 3 : part des sous-sous-rubriques, comptée DANS la sous-rubrique.
         ...(line.children ?? []).map((child) => <li key={`${line.subRubricId}/${child.childId}`} className="flex justify-between gap-2 pl-4 text-xs text-slate-600" data-redistribute-child><span>↳↳ {child.name}</span><span className="whitespace-nowrap">dont {money(child.amountMinor)}</span></li>)])}
         <li className="flex justify-between gap-2 italic text-slate-600"><span>Reste (ce qui n'a pas de %)</span><span className="whitespace-nowrap">{money(preview.remainingMinor)} restent</span></li></ul>
       <p>Un mouvement daté sera enregistré. Les anciens mouvements ne changent pas.</p>
-      <label className="grid gap-1">Tapez exactement « {SUB_REST_PHRASE} » :
+      <label className="grid gap-1">Tapez exactement «&nbsp;{SUB_REST_PHRASE}&nbsp;»&nbsp;:
         <input className="input" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label={`Tapez exactement « ${SUB_REST_PHRASE} »`} /></label>
       <p className={`text-xs ${exact ? "text-emerald-700" : "text-red-700"}`}>{exact ? "Texte exact : « Répartir » est activé." : "Le texte n'est pas exact : « Répartir » reste désactivé."}</p>
       <div className={BUTTON_ROW}>
