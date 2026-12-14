@@ -1,5 +1,6 @@
 import type { CashInflow, Payment } from "../types";
 import type { SchoolCurrency } from "./currency";
+import { matchesDateFilter } from "./dashboardDates";
 import { sumMoney } from "./money";
 
 /** Tout l'argent reçu pendant l'année : frais, arriérés et autres entrées de caisse. Mêmes opérations que le solde de
@@ -10,7 +11,7 @@ export function sumCashReceived(payments: readonly Payment[], cashInflows: reado
   startDate?: string;
   endDate?: string;
 }) {
-  const inPeriod = (value: string) => { const day = value.slice(0, 10); return (!startDate || day >= startDate) && (!endDate || day <= endDate); };
+  const inPeriod = (value: string) => matchesDateFilter(value, startDate, endDate);
   const received = new Map<string, number>();
   for (const payment of payments) {
     // Un arriéré compte dans l'année où il est encaissé, pas dans celle de la dette.
