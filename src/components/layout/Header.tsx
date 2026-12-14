@@ -22,7 +22,6 @@ import { LoadingSkeleton } from "../ui";
 import { HeaderRotation } from "./HeaderRotation";
 import { usePhoneBack } from "../ui/phoneBack";
 import { userInitials } from "../../utils/userInitials";
-import { Notice } from "../ui/Notice";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 

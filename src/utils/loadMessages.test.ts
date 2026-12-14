@@ -5,6 +5,7 @@ const reportClientFailure = vi.fn();
 vi.mock("../services/clientFailureTelemetry", () => ({ reportClientFailure: (...args: unknown[]) => reportClientFailure(...args) }));
 import { validateClientFailure } from "../../api/_lib/clientFailureTelemetry.js";
 import { LOAD_MESSAGES, loadErrorMessage, refreshErrorMessage } from "./refreshErrors";
+import { SERVER_MESSAGES } from "./userFacingError";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); reportClientFailure.mockClear(); });
 
@@ -32,6 +33,11 @@ describe("messages de chargement", () => {
     for (const error of [{ code: "permission-denied" }, { code: "internal" }, new TypeError("Cannot read properties of undefined")]) {
       expect(refreshErrorMessage(error)).toBe(LOAD_MESSAGES.acadea);
     }
+  });
+
+  it("garde « Impossible de joindre Acadéa » quand seul notre site ne répond pas", () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    expect(refreshErrorMessage(new TypeError("Failed to fetch"))).toBe(SERVER_MESSAGES.unreachable);
   });
 
   it("garde une explication déjà écrite en clair par Acadéa", () => {

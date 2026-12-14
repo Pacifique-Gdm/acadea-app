@@ -30,8 +30,9 @@ export function loadFailureKind(error: unknown): "offline" | "slow" | "acadea" |
   if (kind === "business" || kind === "update") return "business";
   if (kind === "session") return "session";
   if (kind === "network") return "offline";
-  // « server » : le site d'Acadéa n'a pas répondu à cet appareil, souvent un réseau trop faible.
-  if (kind === "timeout" || kind === "server") return "slow";
+  // « server » : téléphone relié à Internet mais pas au site d'Acadéa ; le message existant le dit mieux.
+  if (kind === "server") return "business";
+  if (kind === "timeout") return "slow";
   return "acadea";
 }
 
