@@ -69,7 +69,7 @@ describe("décisions annuelles terminales dans les archives", () => {
 describe("feedback de la transition annuelle", () => {
   it("distingue promotions, fins de cycle et élèves non réimportés", () => {
     for (const field of ["promotedCount", "terminalExitCount", "schoolCycleExitCount", "skippedCount"]) expect(drawer).toContain(field);
-    expect(drawer).toContain("Transition terminée");
+    expect(drawer).toContain("Passage d'année terminé");
   });
   it("affiche les compteurs cumulés des données annuelles reconduites", () => {
     for (const field of ["studentMedicalRecords", "feeTypes", "pedagogicalAssignments", "timetableEntries"]) expect(drawer).toContain(field);

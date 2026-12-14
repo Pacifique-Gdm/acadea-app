@@ -74,7 +74,9 @@ var ANNUAL_EXIT_KINDS = Object.freeze({
   FINALIST: "finalist",
   MISSING_CLASS: "missing-class",
   MISSING_OPTION: "missing-option",
-  MISSING_CYCLE: "missing-cycle"
+  MISSING_CYCLE: "missing-cycle",
+  /** 1.74.0 : 4ème Humanité en attente des résultats de l'Examen d'État (jamais un départ). */
+  EXAM_PENDING: "exam-pending"
 });
 function normalizeAnnualClassName(value) {
   if (typeof value !== "string") return "";
