@@ -12,6 +12,7 @@ import { withoutRealtimeCollections } from "../../utils/realtimeManagedCollectio
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { traceLabel } from "./yearPassageTrace";
+import { yearWithPassageProgress } from "../../utils/yearPassageCard";
 import { YearPassageConsultation } from "./YearPassageConsultation";
 export { traceLabel };
 
@@ -70,6 +71,14 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       .finally(() => { if (version === contextVersion.current) setChecking(false); });
     return () => { contextVersion.current += 1; };
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);
+
+  // Carte de l'Accueil : l'année déjà chargée suit ce que dit le serveur (commencé, confirmé, terminé). Rien n'est écrit ni relu.
+  useEffect(() => {
+    if (!open || !status) return;
+    const current = data.schoolYears.find((item) => item.id === year.id);
+    const next = current && yearWithPassageProgress(current, status);
+    if (next && next !== current) updateData({ schoolYears: data.schoolYears.map((item) => item.id === next.id ? next : item) }, { persist: false });
+  }, [data.schoolYears, open, status, updateData, year.id]);
 
   /** Reprise d'un passage en cours (commencé par le Secrétaire ou l'Administrateur) : ses choix reviennent tels quels. */
   function resumeDraft() {

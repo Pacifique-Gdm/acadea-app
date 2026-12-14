@@ -121,6 +121,13 @@ export interface SchoolYear {
   studentsImportedFromArchivedYear?: boolean;
   studentsImportedFromYearId?: string;
   studentsImportedAt?: string;
+  /** Passage d'année : écrit par le serveur (« IN_PROGRESS » si un passage terminé a dû être repris). */
+  annualImportStatus?: "IN_PROGRESS" | "COMPLETED";
+  /** Carte « Passage d'année » : écrit par le serveur à la première étape enregistrée. */
+  yearPassageStartedAt?: string;
+  /** Année ouverte par la Coordination : son nom et son auteur, écrits par le serveur. */
+  openedByCoordinationName?: string;
+  createdBy?: string;
   customFeeKindChoices?: FeeKind[];
 }
 
