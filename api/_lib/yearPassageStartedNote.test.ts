@@ -57,8 +57,7 @@ describe("note « commencé » sur l'année", () => {
   it("un passage commencé avant cette version est noté à l'étape suivante", async () => {
     const db = fixture();
     const first = await save(db);
-    const { yearPassageStartedAt: _note, ...year } = db.records.get("schoolYears/new")!;
-    db.records.set("schoolYears/new", year);
+    delete db.records.get("schoolYears/new")!.yearPassageStartedAt;
     await save(db, 2);
     expect(db.records.get("schoolYears/new")?.yearPassageStartedAt).toBe((first.startedBy as { at: string }).at);
   });
