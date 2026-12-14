@@ -12,9 +12,11 @@ function buildAcronym(value: string) {
 
 export function SchoolLogo({ school }: { school: School }) {
   const logoUrl = useSchoolLogo(school);
+  const acronym = school.acronym ?? buildAcronym(school.name);
+  // Sigle de 5 lettres ou plus : caractères plus petits, pour tenir dans le carré.
   return (
-    <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50 text-sm font-bold text-ink">
-      {logoUrl ? <img src={logoUrl} alt="" className="h-full w-full object-cover" /> : school.acronym ?? buildAcronym(school.name)}
+    <div className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-50 font-bold text-ink ${!logoUrl && acronym.length > 4 ? "text-[10px]" : "text-sm"}`}>
+      {logoUrl ? <img src={logoUrl} alt="" className="h-full w-full object-cover" /> : acronym}
     </div>
   );
 }

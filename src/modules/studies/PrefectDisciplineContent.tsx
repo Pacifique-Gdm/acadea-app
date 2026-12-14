@@ -34,7 +34,7 @@ export function PrefectDisciplineContent({ uid, schoolId, schoolYearId }: { uid:
     {sanctions && sanctions.length > 0 && <ul className="grid gap-2">{sanctions.map((sanction) => <li key={sanction.id} className="grid gap-1 rounded border border-slate-200 bg-white p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <strong className="text-ink">{sanction.studentName}</strong>
-        <span className="text-slate-500">· {sanction.className}</span>
+        <span className="text-slate-500">{sanction.className}</span>
         <span className={`rounded px-2 py-0.5 text-xs font-bold ${sanction.status === "completed" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>{sanction.status === "completed" ? "Clôturé" : "En cours"}</span>
       </div>
       <p className="text-slate-700">{sanction.sanctionType}{sanction.duration ? ` · ${sanction.duration} jour${sanction.duration > 1 ? "s" : ""}` : ""}{sanction.recurrenceNumber > 1 ? ` · récidive n° ${sanction.recurrenceNumber}` : ""}</p>
