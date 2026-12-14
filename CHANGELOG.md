@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.73.10] — 2026-12-14 — Correction
+- Enseignants limités aux sections des Directeurs et du Préfet
+
 ## [1.73.7] — 2026-12-14 — Correction
 - Fiche d'un élève ouverte par un Directeur ou le Préfet : plus de faux montants « 0,00 », de faux « Aucun paiement » ni de faux « Parent : Non renseigné »
 
