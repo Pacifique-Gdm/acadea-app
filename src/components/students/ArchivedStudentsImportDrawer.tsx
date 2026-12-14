@@ -1,7 +1,7 @@
 import { countLabel, isPluralCount, plural } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
-import { AdminDrawer, Metric } from "../ui";
+import { AdminDrawer } from "../ui";
 import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualClassSummaryRow, type AnnualRosterStudent, type ArchivedStudentsImportStatus } from "../../services/provisioning";
 import { annualExitReason } from "../../utils/studentYearTransition.js";
 import { loadFirestoreYearData } from "../../services/firestoreData";
@@ -171,8 +171,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               </select>
             </label>
             {checking && <p role="status">Vérification des élèves et du passage d'année…</p>}
-            {status && <Metric label="Élèves disponibles" value={String(status.sourceCount)} />}
-            {status && <PassageCards cards={passageCards(status, decisions, retained, repeaters)} />}
+            {status && <PassageCards available={status.sourceCount} cards={passageCards(status, decisions, retained, repeaters)} />}
             {status && <CollectionCards status={status} />}
             {status?.status === "empty" && <p>Aucun élève dans l'année source archivée.</p>}
             {waitingResume && status && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm" role="status">
@@ -245,14 +244,17 @@ export function passageCards(status: ArchivedStudentsImportStatus, decisions: Re
   return { promoted: Math.max(0, promoted), repeated, pending, departures, undecided, skipped };
 }
 
-function PassageCards({ cards }: { cards: PassageCardCounts }) {
-  return <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3" aria-label="Répartition des élèves disponibles">
+function PassageCards({ available, cards }: { available: number; cards: PassageCardCounts }) {
+  return <div className="grid min-w-0 gap-2">
+  <p className="text-sm font-semibold">Élèves disponibles : <strong data-available-count>{available}</strong></p>
+  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3" aria-label="Répartition des élèves disponibles">
     <p className="rounded bg-green-50 p-2"><strong>{cards.promoted}</strong><br />{plural(cards.promoted, "promu", "promus")}</p>
     <p className="rounded bg-blue-50 p-2"><strong>{cards.repeated}</strong><br />{plural(cards.repeated, "redoublant", "redoublants")}</p>
     <p className="rounded bg-slate-100 p-2"><strong>{cards.pending}</strong><br />en attente de l'Examen d'État</p>
     <p className="rounded bg-amber-50 p-2"><strong>{cards.departures}</strong><br />{plural(cards.departures, "fin de cycle dans l'école", "fins de cycle dans l'école")}</p>
     {cards.undecided > 0 && <p className="rounded bg-red-50 p-2"><strong>{cards.undecided}</strong><br />décision à prendre</p>}
     <p className="rounded bg-slate-100 p-2"><strong>{cards.skipped}</strong><br />{plural(cards.skipped, "non réimporté", "non réimportés")}</p>
+  </div>
   </div>;
 }
 

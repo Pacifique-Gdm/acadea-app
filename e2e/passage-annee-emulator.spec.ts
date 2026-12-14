@@ -189,10 +189,12 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     const cards = drawer.getByLabel("Répartition des élèves disponibles");
     await expect(cards).toContainText("1redoublant");
     const cardSum = async () => (await cards.locator("strong").allInnerTexts()).reduce((total, value) => total + Number(value), 0);
-    const available = Number((await drawer.getByText("Élèves disponibles", { exact: true }).locator("xpath=following-sibling::p").innerText()).trim());
+    const available = Number((await drawer.locator("[data-available-count]").innerText()).trim());
     expect(await cardSum()).toBe(available);
     await expect(drawer.getByLabel("Données annuelles reconduites")).toContainText("types de frais à reprendre");
-    await shot(page, "1-passage-redoublants");
+    await drawer.locator(":scope > div.overflow-y-auto").evaluate((element) => { element.scrollTop = 0; });
+    await shot(page, "0-passage-haut-du-tiroir");
+    await shot(page, "1-passage-redoublants", drawer.getByRole("checkbox", { name: /REDOUB/ }));
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await expect(drawer).toContainText("4ème Humanité : en attente des résultats de l'Examen d'État (2)");
     await shot(page, "2-passage-classes-suivantes", drawer.getByRole("button", { name: "Continuer" }));

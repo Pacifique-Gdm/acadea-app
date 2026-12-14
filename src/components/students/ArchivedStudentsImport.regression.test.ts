@@ -42,7 +42,7 @@ describe("régression de l'import avant normalisation et publication", () => {
     year.studentsImportedFromArchivedYear = true;
     const tree = ArchivedStudentsImportDrawer({ open: true, onClose: vi.fn(), user, data, school, year, updateData: vi.fn() });
     const button = descendants(tree).find((element) => element.type === "button" && typeof element.props.onClick === "function"
-      && ([] as unknown[]).concat(element.props.children).includes("Confirmer le passage d'année"));
+      && element.props["aria-label"] === "Confirmer le passage d'année" && ([] as unknown[]).concat(element.props.children).includes("Confirmer"));
     expect(button).toBeDefined();
     (button!.props.onClick as () => void)();
     await vi.waitFor(() => expect(harness.request).toHaveBeenCalledOnce());
