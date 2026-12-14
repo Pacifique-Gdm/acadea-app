@@ -242,6 +242,26 @@ service cloud.firestore {
       return false;
     }
 
+    // Grande règle par section (PRÉPARÉE, NON PUBLIÉE, 14/12/2026) : lecture des classes, horaires et présences.
+    // Règle unique : sections du compte = toutes celles de l'école -> toute l'école ; sinon ses sections seulement ;
+    // compte sans section -> rien. Une donnée sans section n'est lue que par un compte de toute l'école.
+    function studyDirectorReadsSection(data, field) {
+      return accountSectionsCoverSchool()
+        || ((field in data) && studyDirectorSectionAllowed(data[field]));
+    }
+
+    // Le compte a-t-il au moins une section ? (sans section = rien, même pour un horaire de toute l'école)
+    function accountHasSections() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let ids = user.get("sectionIds", []);
+      return (ids is list && ids.size() > 0) || user.get("section", null) is string;
+    }
+
+    function disciplineDirectorReadsSection(data, field) {
+      return accountSectionsCoverSchool()
+        || ((field in data) && disciplineDirectorSectionAllowed(data[field]));
+    }
+
     function activeTeacher() {
       return request.auth != null && role() == "teacher"
         && tenantSchoolId() is string
@@ -1472,7 +1492,9 @@ service cloud.firestore {
           && getAfter(titularPath).data.updatedBy == request.auth.uid
           && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "parentClassId", "classOptionKey", "subClassLabel", "option", "vacation", "saturdayVacation", "saturdayEnabled", "createdBy", "createdAt", "updatedAt"]);
       }
-      allow read: if superAdmin() || sameTenantResource() || studyTenantResource() || teacherTenantResource();
+      allow read: if superAdmin() || sameTenantResource()
+        || (studyTenantResource() && studyDirectorReadsSection(resource.data, "section"))
+        || teacherTenantResource();
       allow create: if validClassSectionOnCreate(request.resource.data)
         && ((schoolAdmin() && activeTenantYearCreate() && !("parentClassId" in request.resource.data) && !("dayVacations" in request.resource.data)) || validSecretaryBaseClassCreate() || validStudyLegacyClassCreate() || validStudyOperationalClassCreate());
       // Legacy vacation fields also affect established timetables; only the server API may change them.
@@ -1856,8 +1878,18 @@ service cloud.firestore {
         return !("sectionId" in data)
           || (data.sectionId in ["Maternelle", "Primaire", "CTEB", "Secondaire"] && studyDirectorSectionAllowed(data.sectionId));
       }
-      allow read: if superAdmin() || studyTenantResource()
-        || (publishedScheduleReader() && resource.data.schoolId == tenantSchoolId() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true)
+      // Grande règle par section : horaire de toute l'école (sans sectionId) lisible par tout compte d'études
+      // de l'école ayant au moins une section (il contient ses classes) ; horaire d'une section : cette section seulement.
+      function timetableReadableBySection(data) {
+        return studyDirectorReadsSection(data, "sectionId") || (!("sectionId" in data) && accountHasSections());
+      }
+      function disciplineTimetableReadableBySection(data) {
+        return disciplineDirectorReadsSection(data, "sectionId") || (!("sectionId" in data) && accountHasSections());
+      }
+      allow read: if superAdmin()
+        || (studyTenantResource() && timetableReadableBySection(resource.data))
+        || (publishedScheduleReader() && role() != "discipline_director" && resource.data.schoolId == tenantSchoolId() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true)
+        || (disciplineTenantResource() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true && disciplineTimetableReadableBySection(resource.data))
         || (teacherTenantResource() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true);
       allow create: if activeStudyYearCreate()
         && validTimetableShape()
@@ -1919,11 +1951,30 @@ service cloud.firestore {
               && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.schoolYearId == request.resource.data.schoolYearId
               && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.active == true));
       }
-      allow read: if superAdmin() || studyTenantResource()
-        || (publishedScheduleReader() && resource.data.schoolId == tenantSchoolId()
+      // Grande règle par section : un créneau est lu par un compte limité si le créneau porte une section
+      // de ce compte, ou s'il appartient à l'horaire d'une de ses sections. Créneau d'un horaire de toute
+      // l'école sans section : seulement les comptes de toute l'école.
+      function entrySectionReadable(data) {
+        return studyDirectorReadsSection(data, "section")
+          || (exists(/databases/$(database)/documents/timetables/$(data.scheduleId))
+            && ("sectionId" in get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data)
+            && studyDirectorSectionAllowed(get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data.sectionId));
+      }
+      function disciplineEntrySectionReadable(data) {
+        return disciplineDirectorReadsSection(data, "section")
+          || (("sectionId" in get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data)
+            && disciplineDirectorSectionAllowed(get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data.sectionId));
+      }
+      allow read: if superAdmin() || (studyTenantResource() && entrySectionReadable(resource.data))
+        || (publishedScheduleReader() && role() != "discipline_director" && resource.data.schoolId == tenantSchoolId()
           && exists(/databases/$(database)/documents/timetables/$(resource.data.scheduleId))
           && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "PUBLISHED"
           && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.activePublished == true)
+        || (disciplineTenantResource()
+          && exists(/databases/$(database)/documents/timetables/$(resource.data.scheduleId))
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "PUBLISHED"
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.activePublished == true
+          && disciplineEntrySectionReadable(resource.data))
         || (teacherTenantResource()
           && exists(/databases/$(database)/documents/teachers/$(resource.data.teacherId))
           && get(/databases/$(database)/documents/teachers/$(resource.data.teacherId)).data.userId == request.auth.uid
@@ -1985,7 +2036,9 @@ service cloud.firestore {
       allow read: if superAdmin()
         || (sameTenantResource() && role() != "parent")
         || parentLinkedAcademicResource()
-        || disciplineTenantResource();
+        // Grande règle par section : une fiche de présence est lue par un Directeur de discipline limité
+        // seulement si elle porte une section de ce compte (champ « section »).
+        || (disciplineTenantResource() && disciplineDirectorReadsSection(resource.data, "section"));
       allow create: if activeDisciplineYearCreate()
         && request.resource.data.schoolYearId is string
         && exists(/databases/$(database)/documents/schoolYears/$(request.resource.data.schoolYearId))

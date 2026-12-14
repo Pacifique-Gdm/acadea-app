@@ -1,0 +1,2543 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && activeActorProfile()
+        && (request.auth.token.role in ["super_admin", "coordination_admin", "sub_coordination_admin"]
+          || tenantSchoolActive());
+    }
+
+    function tenantSchoolActive() {
+      let schoolPath = /databases/$(database)/documents/schools/$(request.auth.token.schoolId);
+      return tenantSchoolId() is string
+        && (!exists(schoolPath)
+          || !(get(schoolPath).data.get("status", "active") in ["suspended", "inactive", "deleting"]));
+    }
+
+    function activeActorProfile() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return profile.get("status", "active") != "inactive"
+        && profile.get("active", true) != false
+        && (request.auth.token.role in ["admin", "school_admin", "super_admin", "coordination_admin", "sub_coordination_admin"]
+          ? ((profile.get("role", "") == request.auth.token.role
+              || (request.auth.token.role == "admin" && profile.get("role", "") == "school_admin")
+              || (request.auth.token.role == "school_admin" && profile.get("role", "") == "admin")
+              || (request.auth.token.role == "super_admin" && !("role" in profile)))
+            && (request.auth.token.role in ["super_admin", "coordination_admin", "sub_coordination_admin"]
+              || profile.get("schoolId", "") == request.auth.token.schoolId))
+          // The administrative branch above already enumerates its supported roles.
+          // Gate only the fallback to avoid repeated work in coordination reads.
+          : (request.auth.token.role in ["cashier", "secretary", "teacher", "parent", "study_director", "discipline_director"]
+            && profile.role == request.auth.token.role
+            && profile.schoolId == request.auth.token.schoolId));
+    }
+
+    function role() {
+      return request.auth.token.role == "admin"
+        ? "school_admin"
+        : request.auth.token.role;
+    }
+
+    function tenantSchoolId() {
+      return request.auth.token.schoolId;
+    }
+
+    function tenantParentId() {
+      let claimedParentId = request.auth.token.get("parentId", null);
+      return claimedParentId == null
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("parentId", null)
+        : claimedParentId;
+    }
+
+    function tenantSchoolNotDeleting() {
+      return !exists(/databases/$(database)/documents/schools/$(tenantSchoolId()))
+        || get(/databases/$(database)/documents/schools/$(tenantSchoolId())).data.status != "deleting";
+    }
+
+    function superAdmin() {
+      return request.auth != null && role() == "super_admin" && signedIn();
+    }
+
+    function coordinator() {
+      return request.auth != null && role() == "coordination_admin"
+        && request.auth.token.coordinationId is string && signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.coordinationId == request.auth.token.coordinationId;
+    }
+
+    function subCoordinator() {
+      return request.auth != null && role() == "sub_coordination_admin"
+        && request.auth.token.coordinationId is string
+        && request.auth.token.subCoordinationId is string && signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.coordinationId == request.auth.token.coordinationId
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.subCoordinationId == request.auth.token.subCoordinationId;
+    }
+
+    function coordinationActor() {
+      return coordinator() || subCoordinator();
+    }
+
+    function coordinatorOwnsCoordination(coordinationId) {
+      return coordinationActor() && coordinationId == request.auth.token.coordinationId
+        && get(/databases/$(database)/documents/coordinations/$(coordinationId)).data.status == "active";
+    }
+
+    function coordinatorSchool(schoolId) {
+      return coordinatorOwnsCoordination(request.auth.token.coordinationId)
+        && exists(/databases/$(database)/documents/coordinationSchools/$(request.auth.token.coordinationId + "__" + schoolId))
+        && get(/databases/$(database)/documents/coordinationSchools/$(request.auth.token.coordinationId + "__" + schoolId)).data.schoolId == schoolId
+        && get(/databases/$(database)/documents/coordinationSchools/$(request.auth.token.coordinationId + "__" + schoolId)).data.active == true
+        && (coordinator()
+          || (subCoordinator()
+            && exists(/databases/$(database)/documents/subCoordinations/$(request.auth.token.subCoordinationId))
+            && get(/databases/$(database)/documents/subCoordinations/$(request.auth.token.subCoordinationId)).data.coordinationId == request.auth.token.coordinationId
+            && get(/databases/$(database)/documents/subCoordinations/$(request.auth.token.subCoordinationId)).data.coordinatorUserId == request.auth.uid
+            && get(/databases/$(database)/documents/subCoordinations/$(request.auth.token.subCoordinationId)).data.active == true
+            && get(/databases/$(database)/documents/subCoordinations/$(request.auth.token.subCoordinationId)).data.status == "active"
+            && exists(/databases/$(database)/documents/subCoordinationSchools/$(request.auth.token.subCoordinationId + "__" + schoolId))
+            && get(/databases/$(database)/documents/subCoordinationSchools/$(request.auth.token.subCoordinationId + "__" + schoolId)).data.coordinationId == request.auth.token.coordinationId
+            && get(/databases/$(database)/documents/subCoordinationSchools/$(request.auth.token.subCoordinationId + "__" + schoolId)).data.schoolId == schoolId
+            && get(/databases/$(database)/documents/subCoordinationSchools/$(request.auth.token.subCoordinationId + "__" + schoolId)).data.active == true));
+    }
+
+    function schoolUnderActiveCoordination(schoolId) {
+      return exists(/databases/$(database)/documents/schools/$(schoolId))
+        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get("activeCoordinationId", null) is string
+        && get(/databases/$(database)/documents/schools/$(schoolId)).data.get("activeCoordinationId", "").size() > 0
+        && exists(/databases/$(database)/documents/coordinations/$(get(/databases/$(database)/documents/schools/$(schoolId)).data.get("activeCoordinationId", "")))
+        && get(/databases/$(database)/documents/coordinations/$(get(/databases/$(database)/documents/schools/$(schoolId)).data.get("activeCoordinationId", ""))).data.status == "active";
+    }
+
+    function schoolAdminRelatedCoordination(coordinationId) {
+      return schoolAdmin()
+        && get(/databases/$(database)/documents/schools/$(tenantSchoolId())).data.get("activeCoordinationId", null) == coordinationId
+        && get(/databases/$(database)/documents/coordinations/$(coordinationId)).data.status == "active"
+        && get(/databases/$(database)/documents/coordinationSchools/$(coordinationId + "__" + tenantSchoolId())).data.active == true;
+    }
+
+    function schoolAdminRelatedCoordinatorUser(userId) {
+      return schoolAdmin()
+        && resource.data.role in ["coordination_admin", "sub_coordination_admin"]
+        && resource.data.coordinationId is string
+        && schoolAdminRelatedCoordination(resource.data.coordinationId)
+        && ((resource.data.role == "coordination_admin"
+            && get(/databases/$(database)/documents/coordinations/$(resource.data.coordinationId)).data.principalCoordinatorUserId == userId)
+          || (resource.data.role == "sub_coordination_admin"
+            && resource.data.subCoordinationId is string
+            && get(/databases/$(database)/documents/subCoordinations/$(resource.data.subCoordinationId)).data.coordinationId == resource.data.coordinationId
+            && get(/databases/$(database)/documents/subCoordinations/$(resource.data.subCoordinationId)).data.coordinatorUserId == userId
+            && get(/databases/$(database)/documents/subCoordinations/$(resource.data.subCoordinationId)).data.active == true
+            && get(/databases/$(database)/documents/subCoordinationSchools/$(resource.data.subCoordinationId + "__" + tenantSchoolId())).data.active == true));
+    }
+
+    function billingControlsShape() {
+      return request.resource.data.keys().hasOnly(["valvesUploadsEnabled", "reason", "updatedAt", "updatedBy"])
+        && request.resource.data.valvesUploadsEnabled is bool
+        && request.resource.data.updatedAt is string
+        && (!("reason" in request.resource.data) || request.resource.data.reason is string)
+        && (!("updatedBy" in request.resource.data) || request.resource.data.updatedBy is string);
+    }
+
+    function schoolUser() {
+      return request.auth != null
+        && role() in ["school_admin", "cashier", "secretary", "parent"]
+        && tenantSchoolId() is string && signedIn();
+    }
+
+    function schoolAdmin() {
+      return request.auth != null && role() == "school_admin" && tenantSchoolId() is string && signedIn();
+    }
+
+    function parentUser() {
+      return request.auth != null && role() == "parent"
+        && tenantSchoolId() is string
+        && tenantParentId() is string && signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.parentId == tenantParentId();
+    }
+
+    function secretary() {
+      return request.auth != null && role() == "secretary" && tenantSchoolId() is string && signedIn();
+    }
+
+    function activeCashier() {
+      return request.auth != null && role() == "cashier"
+        && tenantSchoolId() is string
+        && signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "cashier"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != "inactive"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active != false;
+    }
+
+    function studyDirector() {
+      return request.auth != null && role() == "study_director" && tenantSchoolId() is string && signedIn();
+    }
+
+    // 13/12/2026 (décision de Pacifique) : sans section = aucune section (jamais toute l'école).
+    function studyDirectorSectionAllowed(section) {
+      return studyDirector()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
+        && ((("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              && section in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds)
+          || (("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              && section == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section));
+    }
+
+    // 13/12/2026 (décision de Pacifique) : sans section = aucune section (jamais toute l'école).
+    function disciplineDirectorSectionAllowed(section) {
+      return disciplineDirector()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
+        && ((("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              && section in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds)
+          || (("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              && section == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section));
+    }
+
+    // Lot R3 : un Directeur de discipline rattaché à des sections n'écrit plus directement
+    // les réglages de présence : il passe par le serveur (api/manage-teacher-grading.js), qui
+    // vérifie si ses sections couvrent toutes les sections de l'école.
+    // Sans section : écriture directe, inchangée.
+    function disciplineDirectorHasSections() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && ((("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds.size() > 0)
+          || (("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+              && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section != null));
+    }
+
+    // Lot B (règle unique des sections) : les sections du compte couvrent-elles toutes celles de l'école ?
+    // Même calcul que src/utils/sectionAuthority.ts et que les fonctions du calendrier (R4), utilisable partout.
+    function accountSectionsCoverSchool() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let ids = user.get("sectionIds", []);
+      let mine = (ids is list && ids.size() > 0) ? ids : (user.get("section", null) is string ? [user.section] : []);
+      let school = get(/databases/$(database)/documents/schools/$(tenantSchoolId())).data;
+      let type = school.get("schoolType", "");
+      let levels = school.get("educationLevels", []);
+      let schoolSections = type == "Primaire uniquement" ? ["Primaire"]
+        : type == "CTEB uniquement" ? ["CTEB"]
+        : type == "Secondaire uniquement" ? ["Secondaire"]
+        : type == "CTEB et Secondaire" ? ["CTEB", "Secondaire"]
+        : (levels is list && levels.size() > 0)
+          ? (levels.hasAny(["Maternelle", "maternelle", "Mixte", "mixte"]) ? ["Maternelle"] : [])
+            .concat(levels.hasAny(["Primaire", "primaire", "Primaire uniquement", "primaire uniquement", "Mixte", "mixte"]) ? ["Primaire"] : [])
+            .concat(levels.hasAny(["CTEB", "cteb", "CETB", "cetb", "CTEB uniquement", "cteb uniquement", "CETB uniquement", "cetb uniquement", "CTEB et Secondaire", "cteb et secondaire", "Mixte", "mixte"]) ? ["CTEB"] : [])
+            .concat(levels.hasAny(["Secondaire", "secondaire", "Secondaire uniquement", "secondaire uniquement", "CTEB et Secondaire", "cteb et secondaire", "Mixte", "mixte"]) ? ["Secondaire"] : [])
+        : (type == null || type == "" || type == "Mixte" || type == "Secondaire") ? ["Maternelle", "Primaire", "CTEB", "Secondaire"]
+        : type == "CTEB" ? ["Maternelle", "Primaire", "CTEB"]
+        : type in ["Maternelle", "maternelle"] ? ["Maternelle"]
+        : type in ["Primaire", "primaire"] ? ["Primaire"]
+        : type in ["cteb", "CETB", "cetb"] ? ["CTEB"]
+        : type == "secondaire" ? ["Secondaire"]
+        : [];
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && user.schoolId == tenantSchoolId()
+        && mine.size() > 0 && schoolSections.size() > 0 && mine.hasAll(schoolSections);
+    }
+
+    // 14/12/2026 (oui de Pacifique) : Directeurs et Préfet ne lisent que les comptes enseignants de leurs sections.
+    // Règle unique : sections du compte = toutes celles de l'école -> toute l'école ; sinon au moins une section
+    // commune ; compte sans section -> rien. Enseignant sans section : seulement pour toute l'école.
+    function studyDirectorTeacherInScope(data) {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let ids = me.get("sectionIds", []);
+      let mine = (ids is list && ids.size() > 0) ? ids : (me.get("section", null) is string ? [me.section] : []);
+      let theirIds = data.get("sectionIds", []);
+      let theirs = (theirIds is list && theirIds.size() > 0) ? theirIds : (data.get("section", null) is string ? [data.section] : []);
+      return accountSectionsCoverSchool() || (mine.size() > 0 && theirs.hasAny(mine));
+    }
+
+    // 13/12/2026 (décision de Pacifique) : un compte sans section ne lit plus toute l'école.
+    function studyDirectorHasNoSectionScope() {
+      return false;
+    }
+
+    // Grande règle par section (PRÉPARÉE, NON PUBLIÉE, 14/12/2026) : lecture des classes, horaires et présences.
+    // Règle unique : sections du compte = toutes celles de l'école -> toute l'école ; sinon ses sections seulement ;
+    // compte sans section -> rien. Une donnée sans section n'est lue que par un compte de toute l'école.
+    function studyDirectorReadsSection(data, field) {
+      return accountSectionsCoverSchool()
+        || ((field in data) && studyDirectorSectionAllowed(data[field]));
+    }
+
+    // Le compte a-t-il au moins une section ? (sans section = rien, même pour un horaire de toute l'école)
+    function accountHasSections() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let ids = user.get("sectionIds", []);
+      return (ids is list && ids.size() > 0) || user.get("section", null) is string;
+    }
+
+    function disciplineDirectorReadsSection(data, field) {
+      return accountSectionsCoverSchool()
+        || ((field in data) && disciplineDirectorSectionAllowed(data[field]));
+    }
+
+    function activeTeacher() {
+      return request.auth != null && role() == "teacher"
+        && tenantSchoolId() is string
+        && signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "teacher"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != "inactive"
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active != false;
+    }
+
+    function teacherTenantResource() {
+      return activeTeacher() && resource.data.schoolId == tenantSchoolId();
+    }
+
+    function teacherOwnProfile() {
+      return teacherTenantResource()
+        && resource.data.userId == request.auth.uid;
+    }
+
+    function teacherOwnAssignment() {
+      return teacherTenantResource()
+        && exists(/databases/$(database)/documents/teachers/$(resource.data.teacherId))
+        && get(/databases/$(database)/documents/teachers/$(resource.data.teacherId)).data.schoolId == tenantSchoolId()
+        && get(/databases/$(database)/documents/teachers/$(resource.data.teacherId)).data.userId == request.auth.uid;
+    }
+
+    function studyTenantResource() {
+      return studyDirector() && resource.data.schoolId == tenantSchoolId();
+    }
+
+    function publishedScheduleReader() {
+      return signedIn()
+        && role() in ["school_admin", "secretary", "discipline_director"]
+        && tenantSchoolId() is string;
+    }
+
+    function activeStudyYearCreate() {
+      return studyDirector()
+        && tenantSchoolNotDeleting()
+        && request.resource.data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    function activeStudyYearUpdate() {
+      return studyTenantResource()
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    function validValveAttachment(attachment, valveId) {
+      return attachment is map
+        && attachment.keys().hasOnly(["name", "type", "url", "path", "size"])
+        && attachment.name is string
+        && attachment.name.size() > 0
+        && attachment.type in ["application/pdf", "image/jpeg", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
+        && attachment.size is int
+        && attachment.size > 0
+        && attachment.size <= 10 * 1024 * 1024
+        && attachment.path is string
+        && attachment.path.matches("^valves/" + tenantSchoolId() + "/" + request.resource.data.schoolYearId + "/" + valveId + "/[0-9a-fA-F-]+\\.(pdf|jpg|jpeg|png|docx)$")
+        && attachment.url is string
+        && (attachment.url.matches("^https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/valves%2F" + tenantSchoolId() + "%2F" + request.resource.data.schoolYearId + "%2F" + valveId + "%2F[^/?]+\\?[^#]+$")
+          || attachment.url.matches("^https://storage\\.googleapis\\.com/[^/]+/valves/" + tenantSchoolId() + "/" + request.resource.data.schoolYearId + "/" + valveId + "/[^/?]+$"));
+    }
+
+    function validValveAttachments(valveId) {
+      return !("attachments" in request.resource.data)
+        || (request.resource.data.attachments is list
+          && request.resource.data.attachments.size() <= 5
+          && (request.resource.data.attachments.size() < 1 || validValveAttachment(request.resource.data.attachments[0], valveId))
+          && (request.resource.data.attachments.size() < 2 || validValveAttachment(request.resource.data.attachments[1], valveId))
+          && (request.resource.data.attachments.size() < 3 || validValveAttachment(request.resource.data.attachments[2], valveId))
+          && (request.resource.data.attachments.size() < 4 || validValveAttachment(request.resource.data.attachments[3], valveId))
+          && (request.resource.data.attachments.size() < 5 || validValveAttachment(request.resource.data.attachments[4], valveId)));
+    }
+
+    function validValveAttachmentWrite(valveId) {
+      return !request.resource.data.keys().hasAny(["attachmentDataUrl", "attachmentUrl", "attachmentPath"])
+        && validValveAttachments(valveId);
+    }
+
+    function medicalRecordUser() {
+      return signedIn()
+        && role() in ["school_admin", "secretary"]
+        && tenantSchoolId() is string;
+    }
+
+    function medicalRecordStudentInTenant(studentId) {
+      return exists(/databases/$(database)/documents/students/$(studentId))
+        && get(/databases/$(database)/documents/students/$(studentId)).data.schoolId == tenantSchoolId();
+    }
+
+    function medicalRecordStudentInYear(studentId, schoolYearId) {
+      return medicalRecordStudentInTenant(studentId)
+        && get(/databases/$(database)/documents/students/$(studentId)).data.schoolYearId == schoolYearId;
+    }
+
+    function medicalRecordReadInTenant(studentId) {
+      return resource == null
+        ? medicalRecordStudentInTenant(studentId)
+        : resource.data.schoolId == tenantSchoolId();
+    }
+
+    function parentLinkedMedicalRecordStudent(studentId) {
+      return parentUser()
+        && medicalRecordStudentInTenant(studentId)
+        && get(/databases/$(database)/documents/students/$(studentId)).data.parentId == tenantParentId();
+    }
+
+    function parentMedicalRecordRead(studentId) {
+      return parentLinkedMedicalRecordStudent(studentId)
+        && (resource == null
+          || (resource.data.schoolId == tenantSchoolId()
+            && resource.data.studentId == studentId
+            && resource.data.schoolYearId == get(/databases/$(database)/documents/students/$(studentId)).data.schoolYearId));
+    }
+
+    function secretaryStudentCreate() {
+      return false; // Manual creation is mediated by the atomic student API.
+    }
+
+    function secretaryStudentUpdate() {
+      return secretary()
+        && activeTenantYearUpdate()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "sexe", "birthDate", "address", "phone", "photoUrl", "parentId", "updatedAt"
+        ]);
+    }
+
+    // Lot E : la classe d'un élève ne change que par le serveur (« change-student-class »), qui rattache aussi ses paiements.
+    function studentClassUnchanged() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(["className", "classId", "subClassId", "classOptionKey", "section", "option"]);
+    }
+
+    function secretaryParentLinkUpdate() {
+      return secretary()
+        && activeTenantYearUpdate()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["studentIds", "updatedAt"]);
+    }
+
+    function secretaryParentWrite() {
+      return secretary()
+        && activeTenantYearUpdate()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "fullName", "phone", "email", "address", "studentIds", "status", "updatedAt"
+        ]);
+    }
+
+    // 13/12/2026 : une option ne disparaît jamais par écriture directe. L'ajout reste permis ;
+    // le retrait passe par le serveur (provision-school-account, action remove-school-option),
+    // qui refuse tant que des élèves actifs suivent l'option. Ancien format (non-liste) : inchangé.
+    function schoolOptionsNotRemoved() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(["schoolOptions"])
+        || !(resource.data.schoolOptions is list)
+        || (request.resource.data.schoolOptions is list
+          && request.resource.data.schoolOptions.hasAll(resource.data.schoolOptions));
+    }
+
+    // Lot C : le caissier ajoute une option depuis la fiche élève, comme le secrétaire.
+    function secretarySchoolOptionsUpdate(schoolId) {
+      return (secretary() || activeCashier())
+        && schoolId == tenantSchoolId()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["schoolOptions"])
+        && schoolOptionsNotRemoved();
+    }
+
+    function secretarySchoolYearImportUpdate() {
+      return secretary()
+        && sameTenantUpdate()
+        && sameYearUpdate()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "studentsImportedFromArchivedYear", "studentsImportedFromYearId", "studentsImportedAt"
+        ]);
+    }
+
+    function disciplineDirector() {
+      return request.auth != null && role() == "discipline_director"
+        && tenantSchoolId() is string && signedIn();
+    }
+
+    function sameTenantResource() {
+      return schoolUser() && resource.data.schoolId == tenantSchoolId();
+    }
+
+    function parentLinkedAcademicResource() {
+      return parentUser()
+        && resource.data.schoolId == tenantSchoolId()
+        && ("studentId" in resource.data)
+        && resource.data.studentId is string
+        && exists(/databases/$(database)/documents/students/$(resource.data.studentId))
+        && get(/databases/$(database)/documents/students/$(resource.data.studentId)).data.schoolId == tenantSchoolId()
+        && get(/databases/$(database)/documents/students/$(resource.data.studentId)).data.parentId == tenantParentId()
+        && (!("schoolYearId" in resource.data)
+          || get(/databases/$(database)/documents/students/$(resource.data.studentId)).data.schoolYearId == resource.data.schoolYearId)
+        && (!("parentId" in resource.data) || resource.data.parentId == tenantParentId());
+    }
+
+    function sameTenantCreate() {
+      return schoolUser()
+        && tenantSchoolNotDeleting()
+        && request.resource.data.schoolId is string
+        && request.resource.data.schoolId == tenantSchoolId();
+    }
+
+    function disciplineTenantResource() {
+      return disciplineDirector() && resource.data.schoolId == tenantSchoolId();
+    }
+
+    function disciplineTenantCreate() {
+      return disciplineDirector()
+        && tenantSchoolNotDeleting()
+        && request.resource.data.schoolId is string
+        && request.resource.data.schoolId == tenantSchoolId();
+    }
+
+    function sameTenantUpdate() {
+      return sameTenantResource()
+        && request.resource.data.schoolId == resource.data.schoolId;
+    }
+
+    function sameYearUpdate() {
+      return !("schoolYearId" in resource.data)
+        || request.resource.data.schoolYearId == resource.data.schoolYearId;
+    }
+
+    function schoolYearBelongsToSchool(schoolYearId, schoolId) {
+      return schoolYearId is string
+        && schoolYearId.size() > 0
+        && get(/databases/$(database)/documents/schoolYears/$(schoolYearId)).data.schoolId == schoolId;
+    }
+
+    function activeSchoolYearBelongsToSchool(schoolYearId, schoolId) {
+      return schoolYearBelongsToSchool(schoolYearId, schoolId)
+        && get(/databases/$(database)/documents/schoolYears/$(schoolYearId)).data.status == "active";
+    }
+
+    function activeTenantYearCreate() {
+      return sameTenantCreate()
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    function activeTenantYearUpdate() {
+      return sameTenantUpdate()
+        && sameYearUpdate()
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    function activeDisciplineYearCreate() {
+      return disciplineTenantCreate()
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    function activeDisciplineYearUpdate() {
+      return disciplineTenantResource()
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    function schoolReadable(schoolId) {
+      return superAdmin() || coordinatorSchool(schoolId) || (request.auth != null && activeActorProfile() && schoolId == tenantSchoolId()) || (schoolUser() && schoolId == tenantSchoolId()) || (disciplineDirector() && schoolId == tenantSchoolId()) || (studyDirector() && schoolId == tenantSchoolId()) || (activeTeacher() && schoolId == tenantSchoolId());
+    }
+
+    function schoolSettingsUpdate(schoolId) {
+      return schoolAdmin()
+        && schoolId == tenantSchoolId()
+        && request.resource.data.id == resource.data.id
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["aiAssistant"])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["activeSchoolYearId"])
+          || !schoolUnderActiveCoordination(schoolId))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          "name",
+          "motto",
+          "address",
+          "phone",
+          "email",
+          "logoUrl",
+          "logoVersion",
+          "acronym",
+          "educationLevels",
+          "schoolOptions",
+          "schoolType",
+          "activeSchoolYearId",
+          "updatedAt",
+          "updatedBy"
+        ])
+        && schoolOptionsNotRemoved();
+    }
+
+    function superAdminAiAssistantUpdate() {
+      return superAdmin()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["schoolOptionDisplayNames", "schoolOptions"])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["aiAssistant"])
+          || (request.resource.data.aiAssistant is map
+            && request.resource.data.aiAssistant.keys().hasOnly(["enabled", "monthlyLimit", "monthlyUsage", "usageMonth", "updatedAt", "updatedBy"])
+            && (!("enabled" in request.resource.data.aiAssistant) || request.resource.data.aiAssistant.enabled is bool)
+            && (!("monthlyLimit" in request.resource.data.aiAssistant)
+              || (request.resource.data.aiAssistant.monthlyLimit is int
+                && request.resource.data.aiAssistant.monthlyLimit >= 1
+                && request.resource.data.aiAssistant.monthlyLimit <= 1000))
+            && (!("monthlyUsage" in request.resource.data.aiAssistant)
+              || (request.resource.data.aiAssistant.monthlyUsage is int
+                && request.resource.data.aiAssistant.monthlyUsage >= 0))
+            && (!("usageMonth" in request.resource.data.aiAssistant)
+              || request.resource.data.aiAssistant.usageMonth is string)
+            && request.resource.data.aiAssistant.updatedBy == request.auth.uid
+            && request.resource.data.aiAssistant.updatedAt is timestamp
+            && ((!("aiAssistant" in resource.data) && !("monthlyUsage" in request.resource.data.aiAssistant))
+              || ("aiAssistant" in resource.data
+                && request.resource.data.aiAssistant.monthlyUsage == resource.data.aiAssistant.monthlyUsage))
+            && ((!("aiAssistant" in resource.data) && !("usageMonth" in request.resource.data.aiAssistant))
+              || ("aiAssistant" in resource.data
+                && request.resource.data.aiAssistant.usageMonth == resource.data.aiAssistant.usageMonth))));
+    }
+
+    function publicAppConfigShape() {
+      return request.resource.data.keys().hasOnly(["loginLogoUrl", "updatedAt"])
+        && (!("loginLogoUrl" in request.resource.data) || request.resource.data.loginLogoUrl is string)
+        && (!("updatedAt" in request.resource.data) || request.resource.data.updatedAt is string);
+    }
+
+    match /publicConfig/appConfig {
+      allow read: if true;
+      allow create, update: if superAdmin() && publicAppConfigShape();
+      allow delete: if false;
+    }
+
+    // Document historique : jamais public. Les deux champs autorisés sont
+    // désormais isolés dans publicConfig/appConfig.
+    match /platform/appConfig {
+      allow read: if superAdmin();
+      allow write: if false;
+    }
+
+    match /platform/{document=**} {
+      allow read: if superAdmin();
+      allow write: if false;
+    }
+
+    match /platformSettings/billingControls {
+      allow read: if signedIn();
+      allow create, update: if superAdmin() && billingControlsShape();
+      allow delete: if false;
+    }
+
+    // ---------------- Campagnes publicitaires de l'en-tête ----------------
+    // Lecture par les appareils sans aucune lecture supplémentaire dans les règles :
+    // le rôle vient du jeton signé par le serveur (contenu publicitaire, rien de privé).
+    function adReader() {
+      return request.auth != null && request.auth.token.role is string;
+    }
+
+    function adAudienceRole() {
+      return role() in ["coordination_admin", "sub_coordination_admin"] ? "coordination" : role();
+    }
+
+    function adCountOk(field, max) {
+      let after = request.resource.data.get(field, 0);
+      let before = resource == null ? 0 : resource.data.get(field, 0);
+      return after is int && before is int && after - before >= 0 && after - before <= max;
+    }
+
+    function adStatsFields() {
+      let audience = adAudienceRole();
+      let base = ["v", "c", "vd", "vp", "cd", "cp", "r_" + audience + "_v", "r_" + audience + "_c"];
+      return audience == "coordination"
+        ? base
+        : base.concat(["s_" + tenantSchoolId() + "_v", "s_" + tenantSchoolId() + "_c"]);
+    }
+
+    function adStatsCountsOk() {
+      let audience = adAudienceRole();
+      return adCountOk("v", 2000) && adCountOk("c", 500)
+        && adCountOk("vd", 2000) && adCountOk("vp", 2000)
+        && adCountOk("cd", 500) && adCountOk("cp", 500)
+        && adCountOk("r_" + audience + "_v", 2000) && adCountOk("r_" + audience + "_c", 500)
+        && (audience == "coordination"
+          || (adCountOk("s_" + tenantSchoolId() + "_v", 2000) && adCountOk("s_" + tenantSchoolId() + "_c", 500)));
+    }
+
+    function adStatsWriter() {
+      return adReader()
+        && adAudienceRole() in ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "parent", "coordination"]
+        && (adAudienceRole() == "coordination" || tenantSchoolId() is string);
+    }
+
+    match /platformSettings/adsActive {
+      allow read: if adReader();
+      allow create, update: if superAdmin()
+        && request.resource.data.keys().hasOnly(["rotationSeconds", "campaigns", "updatedAt"])
+        && request.resource.data.rotationSeconds is int
+        && request.resource.data.rotationSeconds >= 10
+        && request.resource.data.rotationSeconds <= 600
+        && request.resource.data.campaigns is list
+        && request.resource.data.campaigns.size() <= 30
+        && request.resource.data.updatedAt is string;
+      allow delete: if false;
+    }
+
+    match /adCampaigns/{campaignId} {
+      allow read: if superAdmin();
+      allow create, update: if superAdmin()
+        && campaignId.matches("^[A-Za-z0-9-]{1,40}$")
+        && request.resource.data.id == campaignId
+        && request.resource.data.keys().hasOnly(["id", "brand", "linkUrl", "startDate", "endDate", "targetMode", "schoolIds", "coordinationId", "roles", "weight", "status", "desktopVersion", "phoneVersion", "createdAt", "updatedAt", "updatedBy"])
+        && request.resource.data.brand is string
+        && request.resource.data.brand.size() > 0
+        && request.resource.data.brand.size() <= 60
+        && request.resource.data.linkUrl is string
+        && (request.resource.data.linkUrl == "" || request.resource.data.linkUrl.matches("^https://[^\\s]{1,490}$"))
+        && request.resource.data.targetMode in ["all", "schools", "coordination"]
+        && request.resource.data.schoolIds is list
+        && request.resource.data.schoolIds.size() <= 500
+        && request.resource.data.roles is list
+        && request.resource.data.weight is int
+        && request.resource.data.weight >= 1
+        && request.resource.data.weight <= 10
+        && request.resource.data.status in ["draft", "scheduled", "stopped"];
+      allow delete: if superAdmin();
+    }
+
+    match /adCreatives/{creativeId} {
+      allow read: if adReader();
+      allow create, update: if superAdmin()
+        && request.resource.data.keys().hasOnly(["campaignId", "format", "imageUrl", "version", "updatedAt"])
+        && request.resource.data.format in ["desktop", "phone"]
+        && creativeId == request.resource.data.campaignId + "_" + request.resource.data.format
+        && request.resource.data.imageUrl is string
+        && request.resource.data.imageUrl.size() <= 80000
+        && request.resource.data.imageUrl.matches("^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")
+        && request.resource.data.version is string
+        && request.resource.data.version.size() <= 64;
+      allow delete: if superAdmin();
+    }
+
+    // Compteurs groupés : un envoi par appareil, par campagne et par jour.
+    // Seulement des additions plafonnées, sur les champs du rôle et de l'école du jeton.
+    match /adStats/{statId} {
+      allow read: if superAdmin();
+      allow create: if adStatsWriter()
+        && request.resource.data.campaignId is string
+        && request.resource.data.campaignId.matches("^[A-Za-z0-9-]{1,40}$")
+        && request.resource.data.date is string
+        && request.resource.data.date.matches("^20[0-9]{2}-[0-1][0-9]-[0-3][0-9]$")
+        && request.resource.data.shard is int
+        && request.resource.data.shard >= 0
+        && request.resource.data.shard < 20
+        && statId == request.resource.data.campaignId + "_" + request.resource.data.date + "_" + string(request.resource.data.shard)
+        && request.resource.data.keys().hasOnly(["campaignId", "date", "shard"].concat(adStatsFields()))
+        && adStatsCountsOk();
+      allow update: if adStatsWriter()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(adStatsFields())
+        && adStatsCountsOk();
+      allow delete: if false;
+    }
+
+    match /platformSettings/schoolOptionsCatalog {
+      allow read: if superAdmin();
+      allow create, update: if superAdmin()
+        && request.resource.data.keys().hasOnly(["options", "updatedAt"])
+        && request.resource.data.keys().hasAll(["options", "updatedAt"])
+        && request.resource.data.options is list
+        && request.resource.data.options.size() <= 100
+        && request.resource.data.updatedAt is string;
+      allow delete: if false;
+    }
+
+    match /schools/{schoolId} {
+      allow read: if schoolReadable(schoolId);
+      allow create: if superAdmin();
+      allow update: if superAdminAiAssistantUpdate() || schoolSettingsUpdate(schoolId) || secretarySchoolOptionsUpdate(schoolId);
+      allow delete: if superAdmin();
+    }
+
+    // Logo de l'école rangé à part : mêmes lecteurs que l'école. Écriture par le
+    // Super Administrateur ou l'administrateur de l'école, avec le même repère
+    // logoVersion que l'école après l'enregistrement (écriture groupée).
+    // Compteur de changements de la Répartition des frais (1.15.2) : tenu par le serveur seul,
+    // lu par les comptes de l’école (et les coordinations) pour recharger le drawer seulement quand il bouge.
+    match /feeAllocationChangeCounters/{counterId} {
+      allow read: if schoolReadable(counterId.split('__')[0]);
+      allow write: if false;
+    }
+
+    // Lot R6 : responsable des réglages de chaque section (CTEB, Secondaire). Lu par les comptes de l'école ;
+    // écrit uniquement par le serveur, à la demande de l'administrateur de l'école (un seul par section).
+    match /sectionSettingsManagers/{schoolId} {
+      allow read: if schoolReadable(schoolId);
+      allow write: if false;
+    }
+
+    match /schoolLogos/{schoolId} {
+      allow read: if schoolReadable(schoolId);
+      allow create, update: if (superAdmin() || (schoolAdmin() && schoolId == tenantSchoolId()))
+        && request.resource.data.keys().hasOnly(["schoolId", "logoUrl", "logoVersion", "updatedAt", "updatedBy"])
+        && request.resource.data.schoolId == schoolId
+        && request.resource.data.logoUrl is string
+        && request.resource.data.logoUrl.size() > 0
+        && request.resource.data.logoUrl.size() <= 300000
+        && request.resource.data.logoUrl.matches("^(data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https://.+)$")
+        && request.resource.data.logoVersion is string
+        && request.resource.data.logoVersion.size() > 0
+        && request.resource.data.logoVersion.size() <= 64
+        && existsAfter(/databases/$(database)/documents/schools/$(schoolId))
+        && getAfter(/databases/$(database)/documents/schools/$(schoolId)).data.logoVersion == request.resource.data.logoVersion;
+      allow delete: if superAdmin() || (schoolAdmin() && schoolId == tenantSchoolId());
+    }
+
+    match /schools/{schoolId}/aiUsageReservations/{reservationId} {
+      allow read, write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if superAdmin()
+        || (coordinationActor() && coordinatorSchool(resource.data.schoolId))
+        || (coordinator()
+          && resource.data.role == "sub_coordination_admin"
+          && resource.data.coordinationId == request.auth.token.coordinationId)
+        || (request.auth != null && activeActorProfile() && request.auth.uid == userId)
+        || (request.auth != null && request.auth.uid == userId
+          && resource.data.role == "teacher"
+          && resource.data.schoolId == tenantSchoolId()
+          && (resource.data.status == "inactive" || resource.data.active == false))
+        || (schoolAdmin()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.role in ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher"])
+        || (activeCashier()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.role in ["school_admin", "cashier", "discipline_director"])
+        || schoolAdminRelatedCoordinatorUser(userId)
+        || (studyDirector()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.role == "teacher"
+          && studyDirectorTeacherInScope(resource.data));
+      allow create: if (superAdmin()
+          && request.resource.data.id == userId
+          && request.resource.data.role == "school_admin"
+          && request.resource.data.schoolId is string
+          && !('storageAssignmentKeys' in request.resource.data))
+        || (schoolAdmin()
+          && request.resource.data.id == userId
+          && request.resource.data.role == "parent"
+          && request.resource.data.schoolId == tenantSchoolId()
+          && request.resource.data.parentId is string
+          && !('storageAssignmentKeys' in request.resource.data));
+      allow update: if signedIn()
+        && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["id", "name", "email", "role", "schoolId", "coordinationId", "subCoordinationId", "parentId", "studentIds", "section", "sectionIds", "status", "active", "archivedAt", "archivedBy", "reactivatedAt", "reactivatedBy", "storageAssignmentKeys", "lastName", "middleName", "firstName", "gender"]);
+      allow delete: if false;
+
+      match /pushTokens/{tokenId} {
+        allow read, delete: if signedIn() && request.auth.uid == userId;
+        allow create, update: if signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.userId == userId
+          && request.resource.data.deviceId == tokenId
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0
+          && request.resource.data.platform == "web"
+          && request.resource.data.active is bool
+          && request.resource.data.createdAt is string
+          && request.resource.data.updatedAt is string
+          && request.resource.data.keys().hasOnly([
+            "userId",
+            "deviceId",
+            "token",
+            "platform",
+            "active",
+            "createdAt",
+            "updatedAt"
+          ]);
+      }
+    }
+
+    match /schoolYears/{yearId} {
+      // Lot 15 : école libre — seulement le nom « AAAA-AAAA » ; dates calculées (1er septembre → 31 juillet) ;
+      // année en cours (bascule le 1er août) ou suivante à partir du 1er juillet, heure de Kinshasa (UTC+1).
+      function openableSchoolYearName() {
+        let name = request.resource.data.name;
+        let local = request.time + duration.value(1, 'h');
+        let current = local.month() >= 8 ? local.year() : local.year() - 1;
+        return name is string && name.matches('^[0-9]{4}-[0-9]{4}$')
+          && int(name.split('-')[1]) == int(name.split('-')[0]) + 1
+          && request.resource.data.startsAt == name.split('-')[0] + '-09-01'
+          && request.resource.data.endsAt == name.split('-')[1] + '-07-31'
+          && (int(name.split('-')[0]) == current || (local.month() == 7 && int(name.split('-')[0]) == local.year()));
+      }
+      allow read: if superAdmin() || coordinatorSchool(resource.data.schoolId) || sameTenantResource() || disciplineTenantResource() || (studyDirector() && resource.data.schoolId == tenantSchoolId()) || teacherTenantResource();
+      allow create: if schoolAdmin() && sameTenantCreate() && !schoolUnderActiveCoordination(tenantSchoolId()) && openableSchoolYearName();
+      allow update: if schoolAdmin() && sameTenantUpdate() && sameYearUpdate()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["currency"])
+        && !schoolUnderActiveCoordination(tenantSchoolId());
+      allow delete: if false;
+    }
+
+    match /schoolCalendars/{yearId} {
+      function validCalendarMetadata() {
+        return request.resource.data.keys().hasOnly(["schoolId", "schoolYearId", "status", "updatedAt", "updatedBy", "sourcePdf", "sectionStatus", "updatedScope"])
+          && request.resource.data.keys().hasAll(["schoolId", "schoolYearId", "status", "updatedAt", "updatedBy"])
+          && validCalendarSectionStatus()
+          && (!request.resource.data.keys().hasAny(["updatedScope"])
+            || (request.resource.data.updatedScope == "school" && calendarWholeSchool()))
+          && request.resource.data.schoolId == tenantSchoolId()
+          && request.resource.data.schoolYearId == yearId
+          && request.resource.data.status in ["draft", "validated"]
+          && request.resource.data.updatedAt is string
+          && request.resource.data.updatedAt.size() > 0
+          && request.resource.data.updatedBy == request.auth.uid
+          && (!request.resource.data.keys().hasAny(["sourcePdf"])
+            || (request.resource.data.sourcePdf is map
+              && request.resource.data.sourcePdf.keys().hasOnly(["path", "name", "size", "pageCount", "sha256", "uploadedAt", "uploadedBy"])
+              && request.resource.data.sourcePdf.keys().hasAll(["path", "name", "size", "pageCount", "sha256", "uploadedAt", "uploadedBy"])
+              && request.resource.data.sourcePdf.path is string
+              && request.resource.data.sourcePdf.path.matches("^school-calendars/" + tenantSchoolId() + "/" + yearId + "/[0-9a-fA-F-]{36}\\.pdf$")
+              && request.resource.data.sourcePdf.name is string
+              && request.resource.data.sourcePdf.name.size() > 0
+              && request.resource.data.sourcePdf.name.size() <= 120
+              && request.resource.data.sourcePdf.size is int
+              && request.resource.data.sourcePdf.size > 0
+              && request.resource.data.sourcePdf.size <= 10 * 1024 * 1024
+              && request.resource.data.sourcePdf.pageCount is int
+              && request.resource.data.sourcePdf.pageCount > 0
+              && request.resource.data.sourcePdf.pageCount <= 30
+              && request.resource.data.sourcePdf.sha256 is string
+              && request.resource.data.sourcePdf.sha256.matches("^[0-9a-f]{64}$")
+              && request.resource.data.sourcePdf.uploadedAt is string
+              && request.resource.data.sourcePdf.uploadedBy is string
+              && (resource == null
+                ? request.resource.data.sourcePdf.uploadedBy == request.auth.uid
+                : (resource.data.keys().hasAny(["sourcePdf"])
+                  ? request.resource.data.sourcePdf == resource.data.sourcePdf
+                  : (request.resource.data.sourcePdf.uploadedBy == request.auth.uid
+                    && get(/databases/$(database)/documents/schools/$(tenantSchoolId())).data.activeSchoolYearId == yearId)))));
+      }
+      // Lot R4 : calendrier par section (règle unique des sections, même calcul que
+      // src/utils/sectionAuthority.ts). Un compte sans section, ou dont les sections
+      // couvrent toutes celles de l'école, règle toute l'école ; sinon seulement ses sections.
+      function calendarUserSections() {
+        let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+        let ids = user.get("sectionIds", []);
+        return (ids is list && ids.size() > 0) ? ids
+          : (user.get("section", null) is string ? [user.section] : []);
+      }
+      function calendarSchoolSections() {
+        let school = get(/databases/$(database)/documents/schools/$(tenantSchoolId())).data;
+        let type = school.get("schoolType", "");
+        let levels = school.get("educationLevels", []);
+        return type == "Primaire uniquement" ? ["Primaire"]
+          : type == "CTEB uniquement" ? ["CTEB"]
+          : type == "Secondaire uniquement" ? ["Secondaire"]
+          : type == "CTEB et Secondaire" ? ["CTEB", "Secondaire"]
+          : (levels is list && levels.size() > 0)
+            ? (levels.hasAny(["Maternelle", "maternelle", "Mixte", "mixte"]) ? ["Maternelle"] : [])
+              .concat(levels.hasAny(["Primaire", "primaire", "Primaire uniquement", "primaire uniquement", "Mixte", "mixte"]) ? ["Primaire"] : [])
+              .concat(levels.hasAny(["CTEB", "cteb", "CETB", "cetb", "CTEB uniquement", "cteb uniquement", "CETB uniquement", "cetb uniquement", "CTEB et Secondaire", "cteb et secondaire", "Mixte", "mixte"]) ? ["CTEB"] : [])
+              .concat(levels.hasAny(["Secondaire", "secondaire", "Secondaire uniquement", "secondaire uniquement", "CTEB et Secondaire", "cteb et secondaire", "Mixte", "mixte"]) ? ["Secondaire"] : [])
+          : (type == null || type == "" || type == "Mixte" || type == "Secondaire") ? ["Maternelle", "Primaire", "CTEB", "Secondaire"]
+          : type == "CTEB" ? ["Maternelle", "Primaire", "CTEB"]
+          : type in ["Maternelle", "maternelle"] ? ["Maternelle"]
+          : type in ["Primaire", "primaire"] ? ["Primaire"]
+          : type in ["cteb", "CETB", "cetb"] ? ["CTEB"]
+          : type == "secondaire" ? ["Secondaire"]
+          : [];
+      }
+      // Calcul complet (coûteux) : fait une seule fois par enregistrement, quand le compte
+      // a des sections et déclare agir pour toute l'école (`updatedScope: "school"`).
+      function calendarSectionsCoverSchool(mine) {
+        let schoolSections = calendarSchoolSections();
+        return schoolSections.size() > 0 && mine.hasAll(schoolSections);
+      }
+      function calendarWholeSchool() {
+        return calendarUserSections().size() == 0 || calendarSectionsCoverSchool(calendarUserSections());
+      }
+      // Version rapide : compte sans section, ou enregistrement « toute l'école » déjà vérifié sur le calendrier.
+      function calendarWholeSchoolWrite(metadata) {
+        return calendarUserSections().size() == 0 || metadata.get("updatedScope", "") == "school";
+      }
+      function validCalendarSectionStatus() {
+        return !request.resource.data.keys().hasAny(["sectionStatus"])
+          || (request.resource.data.sectionStatus is map
+            && request.resource.data.sectionStatus.keys().hasOnly(["Maternelle", "Primaire", "CTEB", "Secondaire"])
+            && request.resource.data.sectionStatus.get("Maternelle", "draft") in ["draft", "validated"]
+            && request.resource.data.sectionStatus.get("Primaire", "draft") in ["draft", "validated"]
+            && request.resource.data.sectionStatus.get("CTEB", "draft") in ["draft", "validated"]
+            && request.resource.data.sectionStatus.get("Secondaire", "draft") in ["draft", "validated"]);
+      }
+      // Responsable désigné (lot R6, `sectionSettingsManagers`, écrit par le serveur seul) : pour un
+      // compte limité à ses sections, une section (CTEB ou Secondaire) confiée à un autre compte reste
+      // fermée. Le chemin « toute l'école » ne passe pas par ce contrôle. Sans désignation : rien ne change.
+      function calendarSectionFree(managers, section) {
+        return !(managers.get(section, null) is map)
+          || !(managers.get(section, {}).get("userId", "") is string)
+          || managers.get(section, {}).get("userId", "") in ["", request.auth.uid];
+      }
+      function calendarSectionsFree(sections) {
+        let path = /databases/$(database)/documents/sectionSettingsManagers/$(tenantSchoolId());
+        return (!sections.hasAny(["CTEB", "Secondaire"]) || !exists(path))
+          || ((!sections.hasAny(["CTEB"]) || calendarSectionFree(get(path).data.get("managers", {}), "CTEB"))
+            && (!sections.hasAny(["Secondaire"]) || calendarSectionFree(get(path).data.get("managers", {}), "Secondaire")));
+      }
+      // Compte d'une partie des sections : seulement l'heure, l'auteur et le statut de SES sections.
+      // Le cas « mes sections » est vérifié d'abord (peu coûteux), puis le calcul complet.
+      function calendarMetadataCreateScopeAllowed() {
+        return (request.resource.data.status == "draft"
+            && !request.resource.data.keys().hasAny(["sourcePdf"])
+            && request.resource.data.get("sectionStatus", {}).keys().hasOnly(calendarUserSections())
+            && calendarSectionsFree(request.resource.data.get("sectionStatus", {}).keys()))
+          || calendarWholeSchoolWrite(request.resource.data);
+      }
+      function calendarMetadataUpdateScopeAllowed() {
+        return (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["updatedAt", "updatedBy", "sectionStatus", "updatedScope"])
+            && request.resource.data.get("sectionStatus", {}).diff(resource.data.get("sectionStatus", {})).affectedKeys().hasOnly(calendarUserSections())
+            && calendarSectionsFree(request.resource.data.get("sectionStatus", {}).diff(resource.data.get("sectionStatus", {})).affectedKeys()))
+          || calendarWholeSchoolWrite(request.resource.data);
+      }
+      // Événement sans sections = toute l'école : réservé à un compte qui règle toute l'école.
+      function calendarEventInScope(data) {
+        return (data.get("sectionIds", []) is list
+            && data.get("sectionIds", []).size() > 0
+            && data.get("sectionIds", []).hasOnly(calendarUserSections())
+            && calendarSectionsFree(data.get("sectionIds", [])))
+          || calendarWholeSchoolWrite(getAfter(/databases/$(database)/documents/schoolCalendars/$(yearId)).data);
+      }
+
+      allow get: if (studyDirector() || activeTeacher())
+        && schoolYearBelongsToSchool(yearId, tenantSchoolId())
+        && (!exists(/databases/$(database)/documents/schoolCalendars/$(yearId))
+          || (resource.data.schoolId == tenantSchoolId()
+            && resource.data.schoolYearId == yearId));
+      allow list: if false;
+      allow create: if studyDirector()
+        && tenantSchoolNotDeleting()
+        && schoolYearBelongsToSchool(yearId, tenantSchoolId())
+          && validCalendarMetadata()
+          && calendarMetadataCreateScopeAllowed()
+          && (!request.resource.data.keys().hasAny(["sourcePdf"])
+            || get(/databases/$(database)/documents/schools/$(tenantSchoolId())).data.activeSchoolYearId == yearId);
+      allow update: if studyDirector()
+        && tenantSchoolNotDeleting()
+        && schoolYearBelongsToSchool(yearId, tenantSchoolId())
+        && resource.data.schoolId == tenantSchoolId()
+        && resource.data.schoolYearId == yearId
+        && validCalendarMetadata()
+        && calendarMetadataUpdateScopeAllowed()
+        && request.resource.data.updatedAt != resource.data.updatedAt;
+      allow delete: if false;
+
+      match /events/{eventId} {
+        function calendarParentPath() {
+          return /databases/$(database)/documents/schoolCalendars/$(yearId);
+        }
+        function calendarParentWritten() {
+          return getAfter(calendarParentPath()).data.schoolId == tenantSchoolId()
+            && getAfter(calendarParentPath()).data.schoolYearId == yearId
+            && getAfter(calendarParentPath()).data.updatedBy == request.auth.uid
+            && (!exists(calendarParentPath())
+              || getAfter(calendarParentPath()).data.updatedAt != get(calendarParentPath()).data.updatedAt);
+        }
+        function validCalendarEvent() {
+          return request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "title", "kind", "startsAt", "endsAt", "origin", "sourceUrl", "publishedAt", "educationLevel", "suspendsCourses", "startTime", "endTime", "sourcePdfPath", "sourcePage", "sectionIds"])
+            && (!request.resource.data.keys().hasAny(["sectionIds"])
+              || (request.resource.data.sectionIds is list
+                && request.resource.data.sectionIds.size() > 0
+                && request.resource.data.sectionIds.size() <= 4
+                && request.resource.data.sectionIds.hasOnly(["Maternelle", "Primaire", "CTEB", "Secondaire"])))
+            && request.resource.data.keys().hasAll(["id", "schoolId", "schoolYearId", "title", "kind", "startsAt", "endsAt", "origin"])
+            && request.resource.data.id == eventId
+            && eventId.size() <= 120
+            && request.resource.data.schoolId == tenantSchoolId()
+            && request.resource.data.schoolYearId == yearId
+            && request.resource.data.title is string
+            && request.resource.data.title.size() > 0
+            && request.resource.data.title.size() <= 120
+            && request.resource.data.kind in ["vacation", "holiday", "pedagogical", "suspension", "resumption", "meeting", "ceremony", "classCouncil", "exam", "activity"]
+            && request.resource.data.startsAt is timestamp
+            && request.resource.data.endsAt is timestamp
+            && request.resource.data.startsAt <= request.resource.data.endsAt
+            && request.resource.data.origin in ["local", "official-proposal", "pdf-import"]
+            && (!request.resource.data.keys().hasAny(["suspendsCourses"])
+              || request.resource.data.suspendsCourses is bool)
+            && (request.resource.data.kind != "resumption"
+              || request.resource.data.get("suspendsCourses", false) == false)
+            && (request.resource.data.keys().hasAny(["startTime", "endTime"])
+              ? (request.resource.data.keys().hasAll(["startTime", "endTime", "suspendsCourses"])
+                && request.resource.data.suspendsCourses == true
+                && request.resource.data.startsAt == request.resource.data.endsAt
+                && request.resource.data.startTime is string
+                && request.resource.data.endTime is string
+                && request.resource.data.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+                && request.resource.data.endTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+                && request.resource.data.startTime < request.resource.data.endTime)
+              : true)
+            && (request.resource.data.origin == "local"
+              ? !request.resource.data.keys().hasAny(["sourceUrl", "publishedAt", "educationLevel", "sourcePdfPath", "sourcePage"])
+              : (request.resource.data.origin == "pdf-import"
+                ? (request.resource.data.keys().hasAll(["sourcePdfPath", "sourcePage", "educationLevel"])
+                  && !request.resource.data.keys().hasAny(["sourceUrl", "publishedAt"])
+                  && request.resource.data.sourcePdfPath is string
+                  && getAfter(calendarParentPath()).data.keys().hasAny(["sourcePdf"])
+                  && request.resource.data.sourcePdfPath == getAfter(calendarParentPath()).data.sourcePdf.path
+                  && request.resource.data.sourcePage is int
+                  && request.resource.data.sourcePage >= 1
+                  && request.resource.data.sourcePage <= getAfter(calendarParentPath()).data.sourcePdf.pageCount
+                  && request.resource.data.educationLevel is string
+                  && request.resource.data.educationLevel.size() > 0
+                  && request.resource.data.educationLevel.size() <= 80)
+                : (request.resource.data.keys().hasAll(["sourceUrl", "educationLevel"])
+                && !request.resource.data.keys().hasAny(["sourcePdfPath", "sourcePage"])
+                && request.resource.data.sourceUrl is string
+                && request.resource.data.sourceUrl.size() <= 1024
+                && request.resource.data.sourceUrl.matches('^https://edu-nc\\.gouv\\.cd(/.*)?$')
+                && request.resource.data.educationLevel is string
+                && request.resource.data.educationLevel.size() > 0
+                && request.resource.data.educationLevel.size() <= 80
+                && (!request.resource.data.keys().hasAny(["publishedAt"])
+                  || request.resource.data.publishedAt is timestamp))));
+        }
+        allow get: if (studyDirector() || activeTeacher())
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.schoolYearId == yearId
+          && schoolYearBelongsToSchool(yearId, tenantSchoolId());
+        allow list: if (studyDirector() || activeTeacher())
+          && schoolYearBelongsToSchool(yearId, tenantSchoolId());
+        allow create, update: if studyDirector()
+          && tenantSchoolNotDeleting()
+          && schoolYearBelongsToSchool(yearId, tenantSchoolId())
+          && validCalendarEvent()
+          && calendarParentWritten()
+          && calendarEventInScope(request.resource.data)
+          && (!exists(/databases/$(database)/documents/schoolCalendars/$(yearId)/events/$(eventId))
+            || (resource.data.schoolId == tenantSchoolId()
+              && resource.data.schoolYearId == yearId
+              && calendarEventInScope(resource.data)));
+        allow delete: if studyDirector()
+          && tenantSchoolNotDeleting()
+          && schoolYearBelongsToSchool(yearId, tenantSchoolId())
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.schoolYearId == yearId
+          && calendarEventInScope(resource.data)
+          && calendarParentWritten();
+      }
+    }
+
+    function validStudentClassReferences() {
+      return (!("classId" in request.resource.data) || request.resource.data.classId == null
+          || (request.resource.data.classId is string
+            && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.schoolId == tenantSchoolId()
+            && get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.schoolYearId == request.resource.data.schoolYearId
+            && !("parentClassId" in get(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data)))
+        && (!("subClassId" in request.resource.data) || request.resource.data.subClassId == null
+          || (request.resource.data.subClassId is string
+            && get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data.schoolId == tenantSchoolId()
+            && get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data.schoolYearId == request.resource.data.schoolYearId
+            && (!("active" in get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data)
+              || get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data.active != false)
+            && get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data.parentClassId == request.resource.data.classId
+            && (!("classOptionKey" in get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data)
+              || (("classOptionKey" in request.resource.data)
+                && request.resource.data.classOptionKey == get(/databases/$(database)/documents/classes/$(request.resource.data.subClassId)).data.classOptionKey))));
+    }
+
+    match /students/{studentId} {
+      // Le Super admin ne lit pas les fiches (réductions et prises en charge) : ses comptages viennent du serveur (oui du 7/12/2026).
+      allow read: if coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier", "secretary"] && sameTenantResource())
+        // Lot B : un compte dont les sections couvrent toute l'école lit aussi les élèves sans section.
+        || (studyTenantResource() && (studyDirectorHasNoSectionScope() || accountSectionsCoverSchool() || (("section" in resource.data) && studyDirectorSectionAllowed(resource.data.section))))
+        || (disciplineTenantResource() && accountSectionsCoverSchool())
+        || (disciplineTenantResource() && ("section" in resource.data) && disciplineDirectorSectionAllowed(resource.data.section))
+        || (parentUser() && resource.data.schoolId == tenantSchoolId() && resource.data.parentId == tenantParentId());
+      allow create: if false; // Annual import and manual creation use Admin SDK server workflows.
+      allow update: if schoolAdmin() && activeTenantYearUpdate() && validStudentClassReferences() && studentClassUnchanged()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["financialSupport"])
+        && request.resource.data.get("nom", "") == resource.data.get("nom", "")
+        && request.resource.data.get("postnom", "") == resource.data.get("postnom", "")
+        && request.resource.data.get("prenom", "") == resource.data.get("prenom", "");
+      allow delete: if false;
+    }
+
+    match /parents/{parentId} {
+      allow read: if superAdmin()
+        || (role() in ["school_admin", "cashier", "secretary"] && sameTenantResource())
+        || disciplineTenantResource()
+        || (parentUser() && resource.data.schoolId == tenantSchoolId() && parentId == tenantParentId());
+      allow create: if schoolAdmin() && activeTenantYearCreate();
+      allow update: if schoolAdmin() && activeTenantYearUpdate();
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /socialSupportDecisions/{decisionId} {
+      allow read: if (role() in ["school_admin", "cashier", "secretary"] && schoolUser() && sameTenantResource())
+        || coordinatorSchool(resource.data.schoolId);
+      allow write: if false;
+    }
+    match /socialSupportAudit/{eventId} {
+      allow read: if (role() in ["school_admin", "cashier", "secretary"] && schoolUser() && sameTenantResource())
+        || coordinatorSchool(resource.data.schoolId);
+      allow write: if false;
+    }
+    // Passage d'année (1.74.0) : 4ème Humanité en attente des résultats de l'Examen d'État.
+    // Lecture : Administrateur et Secrétaire de l'école seulement. Écriture : le serveur seulement.
+    match /examPendingStudents/{pendingId} {
+      allow read: if role() in ["school_admin", "secretary"] && schoolUser() && sameTenantResource();
+      allow write: if false;
+    }
+    match /socialSupportFeeLocks/{feeId} { allow read: if schoolAdmin() && sameTenantResource(); allow write: if false; }
+    match /socialSupportRequests/{requestId} { allow read, write: if false; }
+    // Super admin sans finances (oui de Pacifique du 7/12/2026) : le Super admin ne lit JAMAIS les paiements, dépenses,
+    // autres entrées, types de frais ni l'historique des écoles. Ne pas remettre superAdmin() dans ces lectures.
+    match /payments/{paymentId} {
+      allow read: if coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier", "secretary"] && sameTenantResource())
+        || (parentUser() && resource.data.schoolId == tenantSchoolId() && resource.data.parentId == tenantParentId());
+      // Financial mutations are performed exclusively by the authenticated
+      // server endpoint using Firebase Admin and an atomic transaction.
+      allow create, update, delete: if false;
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if coordinatorSchool(resource.data.schoolId) || role() in ["school_admin", "cashier"] && sameTenantResource();
+      allow create, update, delete: if false;
+    }
+
+    // Lot A (oui de Pacifique du 4/12/2026, étape 4) : résumés financiers pré-calculés par le serveur.
+    // Lus seulement par l'école (administrateur, caissier) et par ses Coordinations / Sous-coordinations ;
+    // JAMAIS par le Super admin (décision du 30/11 : aucune donnée financière). Personne n'écrit, sauf le serveur.
+    // Les lignes internes (summaryStudentLines, summaryOperationLines) n'ont aucune règle : illisibles par tous.
+    match /schoolSummaries/{summaryId} {
+      allow read: if !superAdmin() && (coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier"] && sameTenantResource()));
+      allow create, update, delete: if false;
+    }
+
+    match /schoolDaySummaries/{summaryId} {
+      allow read: if !superAdmin() && (coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier"] && sameTenantResource()));
+      allow create, update, delete: if false;
+    }
+
+    match /cashInflows/{inflowId} {
+      allow read: if coordinatorSchool(resource.data.schoolId)
+        || (role() in ["school_admin", "cashier"] && sameTenantResource());
+      // Encaissements créés uniquement par la transaction Admin vérifiée.
+      allow create, update, delete: if false;
+    }
+
+    match /financialCounters/{counterId} {
+      allow read, write: if false;
+    }
+
+    match /financialIdempotency/{requestId} {
+      allow read, write: if false;
+    }
+
+    // Paie confidentielle : lecture et mutations uniquement via l'API Admin,
+    // qui vérifie l'identité du bénéficiaire à chaque requête.
+    match /personnelPayments/{paymentId} {
+      allow read, write: if false;
+    }
+
+    match /personnelPaymentIdempotency/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /financialCorrectionAudits/{auditId} {
+      allow read, write: if false;
+    }
+
+    match /servicePersonnelPhoneLocks/{lockId} {
+      allow read, write: if false;
+    }
+
+    // Lot C : historique des fiches élèves (avant / après), écrit par le serveur seul, lu par l'administrateur de l'école.
+    match /studentChangeLogs/{logId} {
+      allow read: if superAdmin() || (schoolAdmin() && sameTenantResource());
+      allow create, update, delete: if false;
+    }
+
+    // Le Super admin ne lit pas l'historique directement : le serveur lui envoie les lignes sans argent (api/_lib/schoolDrawerSummary.js).
+    match /auditLogs/{auditLogId} {
+      allow read: if (resource.data.schoolId is string && coordinatorSchool(resource.data.schoolId))
+        || (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
+        || (subCoordinator() && resource.data.subCoordinationId == request.auth.token.subCoordinationId)
+        || schoolAdmin() && sameTenantResource()
+        || secretary() && sameTenantResource() && resource.data.actorId == request.auth.uid
+        || activeCashier() && sameTenantResource() && resource.data.actorId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /coordinations/{coordinationId} {
+      allow read: if superAdmin() || coordinatorOwnsCoordination(coordinationId) || schoolAdminRelatedCoordination(coordinationId);
+      allow create, update, delete: if superAdmin();
+    }
+
+    match /coordinationSchools/{relationId} {
+      allow read: if superAdmin() || (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId && resource.data.active == true);
+      allow create, update, delete: if superAdmin();
+    }
+
+    match /subCoordinations/{subCoordinationId} {
+      allow read: if superAdmin()
+        || (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
+        || (subCoordinator()
+          && subCoordinationId == request.auth.token.subCoordinationId
+          && resource.data.coordinationId == request.auth.token.coordinationId
+          && resource.data.coordinatorUserId == request.auth.uid
+          && resource.data.active == true)
+        || (schoolAdmin()
+          && resource.data.coordinationId is string
+          && schoolAdminRelatedCoordination(resource.data.coordinationId)
+          && exists(/databases/$(database)/documents/subCoordinationSchools/$(subCoordinationId + "__" + tenantSchoolId()))
+          && get(/databases/$(database)/documents/subCoordinationSchools/$(subCoordinationId + "__" + tenantSchoolId())).data.active == true);
+      allow create, update, delete: if false;
+    }
+
+    match /subCoordinationSchools/{relationId} {
+      allow read: if superAdmin()
+        || (coordinator() && resource.data.coordinationId == request.auth.token.coordinationId)
+        || (subCoordinator()
+          && resource.data.subCoordinationId == request.auth.token.subCoordinationId
+          && resource.data.coordinationId == request.auth.token.coordinationId
+          && resource.data.active == true)
+        || (schoolAdmin()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.get("coordinationId", "") is string
+          && schoolAdminRelatedCoordination(resource.data.get("coordinationId", "")));
+      allow create, update, delete: if false;
+    }
+
+    match /personnelProfiles/{personnelId} {
+      allow list: if superAdmin()
+        || coordinatorSchool(resource.data.schoolId)
+        || (schoolAdmin() && resource.data.schoolId == tenantSchoolId());
+      allow get: if superAdmin()
+        || coordinatorSchool(resource.data.schoolId)
+        || (schoolAdmin() && (
+          (exists(/databases/$(database)/documents/personnelProfiles/$(personnelId))
+            && resource.data.schoolId == tenantSchoolId())
+          || (!exists(/databases/$(database)/documents/personnelProfiles/$(personnelId))
+            && exists(/databases/$(database)/documents/users/$(personnelId))
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.schoolId == tenantSchoolId())
+        ))
+        || (studyDirector() && (
+          (exists(/databases/$(database)/documents/personnelProfiles/$(personnelId))
+            && resource.data.schoolId == tenantSchoolId()
+            && exists(/databases/$(database)/documents/users/$(personnelId))
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.schoolId == tenantSchoolId()
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.role == "teacher"
+            && studyDirectorTeacherInScope(get(/databases/$(database)/documents/users/$(personnelId)).data))
+          || (!exists(/databases/$(database)/documents/personnelProfiles/$(personnelId))
+            && exists(/databases/$(database)/documents/users/$(personnelId))
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.schoolId == tenantSchoolId()
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.role == "teacher"
+            && studyDirectorTeacherInScope(get(/databases/$(database)/documents/users/$(personnelId)).data))
+        ));
+      allow create, update, delete: if false;
+    }
+
+    match /schoolYears/{yearId} {
+      allow update: if secretarySchoolYearImportUpdate();
+    }
+
+    match /disciplineSanctions/{sanctionId} {
+      allow read: if superAdmin()
+        || (schoolAdmin() && sameTenantResource())
+        || disciplineTenantResource();
+      allow create: if activeDisciplineYearCreate()
+        && request.resource.data.schoolId is string
+        && request.resource.data.schoolId.size() > 0
+        && request.resource.data.schoolYearId is string
+        && request.resource.data.schoolYearId.size() > 0
+        && request.resource.data.studentId is string
+        && request.resource.data.studentId.size() > 0
+        && request.resource.data.studentName is string
+        && request.resource.data.studentName.size() > 0
+        && request.resource.data.className is string
+        && request.resource.data.className.size() > 0
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.sanctionType is string
+        && request.resource.data.sanctionType.size() > 0
+        && (request.resource.data.duration is int || request.resource.data.duration is float)
+        && request.resource.data.duration > 0
+        && request.resource.data.startDate is string
+        && request.resource.data.startDate.size() > 0
+        && request.resource.data.expectedEndDate is string
+        && request.resource.data.expectedEndDate.size() > 0
+        && request.resource.data.status == "active"
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdBy is string
+        && request.resource.data.createdBy.size() > 0
+        && request.resource.data.createdAt is string
+        && request.resource.data.createdAt.size() > 0;
+      allow update: if activeDisciplineYearUpdate()
+        && resource.data.status == "active"
+        && request.resource.data.status == "completed"
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.completedBy == request.auth.uid
+        && request.resource.data.completedBy is string;
+      allow delete: if false;
+    }
+
+    match /feeTypes/{feeTypeId} {
+      allow read: if coordinatorSchool(resource.data.schoolId) || sameTenantResource();
+      // Lot « Arriérés par type de frais » (Pacifique, 10/12/2026) : un nouveau frais reporte
+      // toujours ses arriérés (Oui) ; l'interrupteur ne change que par le serveur (phrase + historique).
+      allow create: if schoolAdmin() && activeTenantYearCreate()
+        && request.resource.data.get("carryArrears", true) == true
+        && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId));
+      allow update: if schoolAdmin() && activeTenantYearUpdate()
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["carryArrears"])
+        && !exists(/databases/$(database)/documents/feeAllocationFeeGuards/$(feeTypeId))
+        && (!exists(/databases/$(database)/documents/socialSupportFeeLocks/$(feeTypeId))
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(["amount", "className", "classOptionKey"]))
+        // Lot « Frais jamais baissés » (oui de Pacifique, 1/12/2026) : un frais peut
+        // seulement être augmenté ; la classe d'un frais (peut-être payé) se change
+        // uniquement par le serveur, qui compte les paiements.
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["amount"])
+          || (request.resource.data.get("amount", null) is number
+            && (!(resource.data.get("amount", null) is number) || request.resource.data.amount >= resource.data.amount)))
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["className", "classOptionKey"]);
+      // Suppression uniquement par le serveur (action delete-fee-type) : les règles
+      // ne peuvent pas compter les paiements, et un frais payé ne se supprime jamais.
+      allow delete: if false;
+    }
+
+    // Historique de l'interrupteur des arriérés : écrit et lu par le serveur seul (sans montant).
+    match /feeTypeArrearsHistory/{id} { allow read, write: if false; }
+
+    // Phase 1 is server-only. The Admin SDK checks stored profiles, scope and
+    // active school year; clients cannot forge configurations or activation.
+    match /feeAllocationStates/{id} { allow read, write: if false; }
+    match /feeAllocationConfigs/{id} { allow read, write: if false; }
+    match /feeAllocationVersions/{id} { allow read, write: if false; }
+    // Lot 27c-4 : partie 2 (cas sociaux), écrite uniquement par le serveur.
+    match /feeAllocationSocialVersions/{id} { allow read, write: if false; }
+    // Lot « Deux onglets » : partage des rubriques avec le personnel, lu et écrit uniquement par le serveur.
+    match /feeAllocationShares/{id} { allow read, write: if false; }
+    match /feeAllocationFeeGuards/{id} { allow read, write: if false; }
+    match /feeAllocationRequests/{id} { allow read, write: if false; }
+    match /feeAllocationOpeningAudits/{id} { allow read, write: if false; }
+    match /feeAllocationAnchors/{id} { allow read, write: if false; }
+    match /feeAllocationMovements/{id} { allow read, write: if false; }
+    match /feeAllocationBalances/{id} { allow read, write: if false; }
+    match /feeAllocationReconciliationRuns/{id} { allow read, write: if false; }
+    match /feeAllocationTestScopes/{id} { allow read, write: if false; }
+    match /feeAllocationForecastCaches/{id} { allow read, write: if false; }
+    match /feeAllocationArrearsCaches/{id} { allow read, write: if false; }
+
+    match /teachers/{teacherId} {
+      allow read: if superAdmin() || sameTenantResource() || studyTenantResource() || teacherOwnProfile();
+      allow create: if schoolAdmin() && activeTenantYearCreate()
+        && request.resource.data.get("storageAssignmentIds", []) == [];
+      allow update: if (schoolAdmin() && activeTenantYearUpdate()
+          && request.resource.data.get("storageAssignmentIds", []) == resource.data.get("storageAssignmentIds", []))
+        || (activeStudyYearUpdate()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["storageAssignmentIds"])
+          && request.resource.data.storageAssignmentIds is list
+          && request.resource.data.storageAssignmentIds.size() <= 200
+          && request.resource.data.storageAssignmentIds.size() == request.resource.data.storageAssignmentIds.toSet().size());
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /classes/{classId} {
+      // Optional daily organization. Historical classes keep the weekday/Saturday fields.
+      function validStudyDayVacations(data) {
+        return !("dayVacations" in data) || (data.dayVacations is map
+          && data.dayVacations.keys().hasOnly(["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"])
+          && (!("monday" in data.dayVacations) || data.dayVacations.monday in ["morning", "afternoon", "full", "none"])
+          && (!("tuesday" in data.dayVacations) || data.dayVacations.tuesday in ["morning", "afternoon", "full", "none"])
+          && (!("wednesday" in data.dayVacations) || data.dayVacations.wednesday in ["morning", "afternoon", "full", "none"])
+          && (!("thursday" in data.dayVacations) || data.dayVacations.thursday in ["morning", "afternoon", "full", "none"])
+          && (!("friday" in data.dayVacations) || data.dayVacations.friday in ["morning", "afternoon", "full", "none"])
+          && (!("saturday" in data.dayVacations) || data.dayVacations.saturday in ["morning", "afternoon", "full", "none"]));
+      }
+      // Section de la classe, étape 1 (oui de Pacifique, 14/12/2026) : acceptée à la création ;
+      // si elle est présente, une des quatre valeurs exactes. Les mises à jour ne changent pas.
+      function validClassSectionOnCreate(data) {
+        return !("section" in data) || data.section in ["Maternelle", "Primaire", "CTEB", "Secondaire"];
+      }
+      function validSecretaryBaseClassCreate() {
+        return secretary()
+          && activeTenantYearCreate()
+          && !("parentClassId" in request.resource.data)
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "createdBy", "createdAt", "updatedAt"]);
+      }
+      function validStudyLegacyClassCreate() {
+        return !("parentClassId" in request.resource.data)
+          && studyDirector()
+          && activeStudyYearCreate()
+          && classId.matches("^" + tenantSchoolId() + "__" + request.resource.data.schoolYearId + "__.+$")
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "createdBy", "createdAt", "updatedAt", "vacation", "saturdayVacation", "saturdayEnabled"])
+          && (!("vacation" in request.resource.data) || request.resource.data.vacation in ["morning", "afternoon"])
+          && (!("saturdayEnabled" in request.resource.data) || request.resource.data.saturdayEnabled is bool)
+          && (!("saturdayVacation" in request.resource.data) || request.resource.data.saturdayVacation == null || request.resource.data.saturdayVacation in ["morning", "afternoon"]);
+      }
+      function validStudyOperationalClassCreate() {
+        let titularId = request.resource.data.schoolId + "__" + request.resource.data.schoolYearId + "__" + classId;
+        let titularPath = /databases/$(database)/documents/classTitulars/$(titularId);
+        return studyDirector()
+          && activeStudyYearCreate()
+          && request.resource.data.id == classId
+          && request.resource.data.parentClassId is string
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && (((request.resource.data.classOptionKey is string
+              && classId == request.resource.data.classOptionKey
+              && request.resource.data.classOptionKey.matches("^" + request.resource.data.parentClassId + "::.+$"))
+            || (request.resource.data.subClassLabel is string
+              && request.resource.data.subClassLabel.size() > 0)))
+          && existsAfter(/databases/$(database)/documents/classes/$(request.resource.data.parentClassId))
+          && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.parentClassId)).data.schoolId == tenantSchoolId()
+          && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.parentClassId)).data.schoolYearId == request.resource.data.schoolYearId
+          && request.resource.data.createdBy == request.auth.uid
+          && existsAfter(titularPath)
+          && getAfter(titularPath).data.classId == classId
+          && getAfter(titularPath).data.updatedBy == request.auth.uid
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "parentClassId", "classOptionKey", "subClassLabel", "option", "vacation", "saturdayVacation", "saturdayEnabled", "createdBy", "createdAt", "updatedAt"]);
+      }
+      allow read: if superAdmin() || sameTenantResource()
+        || (studyTenantResource() && studyDirectorReadsSection(resource.data, "section"))
+        || teacherTenantResource();
+      allow create: if validClassSectionOnCreate(request.resource.data)
+        && ((schoolAdmin() && activeTenantYearCreate() && !("parentClassId" in request.resource.data) && !("dayVacations" in request.resource.data)) || validSecretaryBaseClassCreate() || validStudyLegacyClassCreate() || validStudyOperationalClassCreate());
+      // Legacy vacation fields also affect established timetables; only the server API may change them.
+      allow update: if (schoolAdmin() && activeTenantYearUpdate()
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["dayVacations", "vacation", "saturdayVacation", "saturdayEnabled"])
+          && (!("parentClassId" in resource.data)
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(["vacation", "saturdayVacation", "saturdayEnabled", "updatedAt"])))
+        ; // Director vacation changes are transactionally checked by the API.
+      allow delete: if schoolAdmin() && sameTenantResource() && !("parentClassId" in resource.data)
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if superAdmin() || studyTenantResource() || teacherTenantResource();
+      allow create: if activeStudyYearCreate()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.active is bool
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      allow update: if activeStudyYearUpdate()
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "active", "updatedAt"]);
+      allow delete: if false;
+    }
+
+    match /pedagogicalAssignments/{assignmentId} {
+      function clientCannotBypassServerGrantSync() {
+        let teacher = get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data;
+        return !(teacher.get("userId", null) is string)
+          || !('storageAssignmentKeys' in get(/databases/$(database)/documents/users/$(teacher.userId)).data);
+      }
+      function storageGrantMatchesAssignment() {
+        let teacher = getAfter(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data;
+        return !('storageAssignmentIds' in teacher)
+          || (teacher.storageAssignmentIds is list
+            && ((request.resource.data.active == true && assignmentId in teacher.storageAssignmentIds)
+              || (request.resource.data.active == false && !(assignmentId in teacher.storageAssignmentIds))));
+      }
+      function assignmentTeacherIsActive() {
+        let teacher = get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data;
+        return teacher.status != "inactive"
+          && (!("userId" in teacher)
+            || (teacher.userId is string
+              && exists(/databases/$(database)/documents/users/$(teacher.userId))
+              && get(/databases/$(database)/documents/users/$(teacher.userId)).data.schoolId == tenantSchoolId()
+              && get(/databases/$(database)/documents/users/$(teacher.userId)).data.role == "teacher"
+              && get(/databases/$(database)/documents/users/$(teacher.userId)).data.status != "inactive"
+              && get(/databases/$(database)/documents/users/$(teacher.userId)).data.active != false));
+      }
+      function assignmentReferencesAreValid() {
+        return get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.schoolId == tenantSchoolId()
+          && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.schoolYearId == request.resource.data.schoolYearId
+          && assignmentTeacherIsActive()
+          && get(/databases/$(database)/documents/subjects/$(request.resource.data.subjectId)).data.schoolId == tenantSchoolId()
+          && get(/databases/$(database)/documents/subjects/$(request.resource.data.subjectId)).data.schoolYearId == request.resource.data.schoolYearId
+          && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.schoolId == tenantSchoolId()
+          && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.schoolYearId == request.resource.data.schoolYearId
+          && (!("titularClassId" in request.resource.data) || request.resource.data.titularClassId == null
+            || (request.resource.data.titularClassId is string
+              && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.titularClassId)).data.schoolId == tenantSchoolId()
+              && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.titularClassId)).data.schoolYearId == request.resource.data.schoolYearId
+              && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.titularClassId)).data.active != false))
+          && (!("preferredRoomId" in request.resource.data) || request.resource.data.preferredRoomId == null
+            || (request.resource.data.preferredRoomId is string
+              && get(/databases/$(database)/documents/rooms/$(request.resource.data.preferredRoomId)).data.schoolId == tenantSchoolId()
+              && get(/databases/$(database)/documents/rooms/$(request.resource.data.preferredRoomId)).data.schoolYearId == request.resource.data.schoolYearId
+              && get(/databases/$(database)/documents/rooms/$(request.resource.data.preferredRoomId)).data.active == true));
+      }
+      function validAssignmentBlock(blocks, index) {
+        return blocks.size() <= index || (blocks[index] is int && blocks[index] > 0 && blocks[index] <= 6);
+      }
+      function validAssignmentBlockTotal(blocks, weeklyPeriods) {
+        return (blocks.size() == 1 && blocks[0] == weeklyPeriods)
+          || (blocks.size() == 2 && blocks[0] + blocks[1] == weeklyPeriods)
+          || (blocks.size() == 3 && blocks[0] + blocks[1] + blocks[2] == weeklyPeriods)
+          || (blocks.size() == 4 && blocks[0] + blocks[1] + blocks[2] + blocks[3] == weeklyPeriods)
+          || (blocks.size() == 5 && blocks[0] + blocks[1] + blocks[2] + blocks[3] + blocks[4] == weeklyPeriods)
+          || (blocks.size() == 6 && blocks[0] + blocks[1] + blocks[2] + blocks[3] + blocks[4] + blocks[5] == weeklyPeriods);
+      }
+      function validAssignmentSessionPattern() {
+        return !("sessionPattern" in request.resource.data)
+          || (request.resource.data.sessionPattern is map
+            && request.resource.data.sessionPattern.keys().hasOnly(["mode", "blocks"])
+            && request.resource.data.sessionPattern.mode == "blocks"
+            && request.resource.data.sessionPattern.blocks is list
+            && request.resource.data.sessionPattern.blocks.size() >= 1
+            && request.resource.data.sessionPattern.blocks.size() <= 6
+            && validAssignmentBlock(request.resource.data.sessionPattern.blocks, 0)
+            && validAssignmentBlock(request.resource.data.sessionPattern.blocks, 1)
+            && validAssignmentBlock(request.resource.data.sessionPattern.blocks, 2)
+            && validAssignmentBlock(request.resource.data.sessionPattern.blocks, 3)
+            && validAssignmentBlock(request.resource.data.sessionPattern.blocks, 4)
+            && validAssignmentBlock(request.resource.data.sessionPattern.blocks, 5)
+            && validAssignmentBlockTotal(request.resource.data.sessionPattern.blocks, request.resource.data.weeklyPeriods));
+      }
+      function validAssignmentShape() {
+        return request.resource.data.id == assignmentId
+          && (((!("courseScope" in request.resource.data))
+              && !("targetOptionIds" in request.resource.data)
+              && !("studentGroupKey" in request.resource.data)
+              && assignmentId == request.resource.data.schoolId + "__" + request.resource.data.schoolYearId + "__" + request.resource.data.teacherId + "__" + request.resource.data.subjectId + "__" + request.resource.data.classId)
+            || (request.resource.data.courseScope in ["common", "option"]
+              && request.resource.data.targetOptionIds is list
+              && request.resource.data.targetOptionIds.size() == request.resource.data.targetOptionIds.toSet().size()
+              && ((request.resource.data.courseScope == "common" && request.resource.data.targetOptionIds.size() >= 2)
+                || (request.resource.data.courseScope == "option" && request.resource.data.targetOptionIds.size() == 1))
+              && request.resource.data.studentGroupKey is string
+              && request.resource.data.studentGroupKey.matches("^(common|option)--.+$")
+              && assignmentId == request.resource.data.schoolId + "__" + request.resource.data.schoolYearId + "__" + request.resource.data.teacherId + "__" + request.resource.data.subjectId + "__" + request.resource.data.classId + "__" + request.resource.data.studentGroupKey))
+          && request.resource.data.weeklyPeriods is int
+          && request.resource.data.weeklyPeriods > 0
+          && request.resource.data.weeklyPeriods <= 60
+          && (!("blockSize" in request.resource.data) || request.resource.data.blockSize in [1, 2])
+          && validAssignmentSessionPattern()
+          && request.resource.data.active is bool
+          && request.resource.data.createdBy is string
+          && request.resource.data.updatedBy is string
+          && request.resource.data.createdAt is string
+          && request.resource.data.updatedAt is string;
+      }
+      function activeAssignmentLockIsValid() {
+        let lockId = request.resource.data.schoolId + "__" + request.resource.data.schoolYearId + "__" + request.resource.data.subjectId + "__" + request.resource.data.classId + (("studentGroupKey" in request.resource.data) ? "__" + request.resource.data.studentGroupKey : "");
+        let lockPath = /databases/$(database)/documents/pedagogicalAssignmentLocks/$(lockId);
+        return request.resource.data.active == false
+          ? true
+          : (existsAfter(lockPath)
+            && getAfter(lockPath).data.assignmentId == assignmentId
+            && getAfter(lockPath).data.teacherId == request.resource.data.teacherId);
+      }
+      allow read: if superAdmin() || studyTenantResource() || teacherOwnAssignment();
+      allow create: if activeStudyYearCreate()
+        && validAssignmentShape()
+        && assignmentReferencesAreValid()
+        && clientCannotBypassServerGrantSync()
+        && storageGrantMatchesAssignment()
+        && activeAssignmentLockIsValid()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow update: if activeStudyYearUpdate()
+        && validAssignmentShape()
+        && assignmentReferencesAreValid()
+        && (clientCannotBypassServerGrantSync()
+          || request.resource.data.diff(resource.data).affectedKeys().hasOnly(["blockSize", "updatedAt", "updatedBy"]))
+        && storageGrantMatchesAssignment()
+        && activeAssignmentLockIsValid()
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.subjectId == resource.data.subjectId
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.get("courseScope", null) == resource.data.get("courseScope", null)
+        && request.resource.data.get("targetOptionIds", []) == resource.data.get("targetOptionIds", [])
+        && request.resource.data.get("studentGroupKey", null) == resource.data.get("studentGroupKey", null)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+
+    match /pedagogicalAssignmentLocks/{lockId} {
+      function validAssignmentLockShape() {
+        let assignmentPath = /databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId);
+        return request.resource.data.id == lockId
+          && lockId == request.resource.data.schoolId + "__" + request.resource.data.schoolYearId + "__" + request.resource.data.subjectId + "__" + request.resource.data.classId + (("studentGroupKey" in request.resource.data) ? "__" + request.resource.data.studentGroupKey : "")
+          && request.resource.data.schoolId == tenantSchoolId()
+          && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId())
+          && request.resource.data.updatedBy == request.auth.uid
+          && existsAfter(assignmentPath)
+          && getAfter(assignmentPath).data.active == true
+          && getAfter(assignmentPath).data.schoolId == request.resource.data.schoolId
+          && getAfter(assignmentPath).data.schoolYearId == request.resource.data.schoolYearId
+          && getAfter(assignmentPath).data.teacherId == request.resource.data.teacherId
+          && getAfter(assignmentPath).data.subjectId == request.resource.data.subjectId
+          && getAfter(assignmentPath).data.classId == request.resource.data.classId
+          && (((!("studentGroupKey" in request.resource.data)) && !("studentGroupKey" in getAfter(assignmentPath).data))
+            || (("studentGroupKey" in request.resource.data)
+              && request.resource.data.studentGroupKey == getAfter(assignmentPath).data.studentGroupKey
+              && request.resource.data.courseScope == getAfter(assignmentPath).data.courseScope
+              && request.resource.data.targetOptionIds == getAfter(assignmentPath).data.targetOptionIds));
+      }
+      allow get: if studyDirector() && (!exists(/databases/$(database)/documents/pedagogicalAssignmentLocks/$(lockId)) || studyTenantResource());
+      allow list: if studyTenantResource();
+      allow create: if studyDirector() && validAssignmentLockShape();
+      allow update: if studyDirector() && validAssignmentLockShape()
+        && (request.resource.data.assignmentId == resource.data.assignmentId
+          || getAfter(/databases/$(database)/documents/pedagogicalAssignments/$(resource.data.assignmentId)).data.active != true);
+      allow delete: if false;
+    }
+
+    match /classTitulars/{titularId} {
+      function titularMatchesAssignment() {
+        let assignment = getAfter(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data;
+        let titularClass = getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data;
+        return assignment.classId == request.resource.data.classId
+          || (titularClass.parentClassId == assignment.classId
+            && (!("classOptionKey" in titularClass)
+              || !("targetOptionIds" in assignment)
+              || titularClass.classOptionKey in assignment.targetOptionIds));
+      }
+      function validTitularShape() {
+        return request.resource.data.id == titularId
+          && titularId == request.resource.data.schoolId + "__" + request.resource.data.schoolYearId + "__" + request.resource.data.classId
+          && request.resource.data.schoolId == tenantSchoolId()
+          && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId())
+          && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.schoolId == tenantSchoolId()
+          && getAfter(/databases/$(database)/documents/classes/$(request.resource.data.classId)).data.schoolYearId == request.resource.data.schoolYearId
+          && getAfter(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.schoolId == tenantSchoolId()
+          && getAfter(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.schoolYearId == request.resource.data.schoolYearId
+          && getAfter(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.teacherId == request.resource.data.teacherId
+          && titularMatchesAssignment()
+          && getAfter(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.active == true
+          && request.resource.data.updatedBy == request.auth.uid;
+      }
+      allow get: if studyDirector() && (!exists(/databases/$(database)/documents/classTitulars/$(titularId)) || studyTenantResource());
+      allow list: if studyTenantResource();
+      allow create: if studyDirector() && validTitularShape();
+      allow update: if studyDirector() && validTitularShape()
+        && (request.resource.data.teacherId == resource.data.teacherId || resource.data.active == false);
+      allow delete: if studyTenantResource();
+    }
+
+    // Cotations are mediated by the authenticated server endpoint, which verifies
+    // the assignment, teacher profile, student class and titular read scope.
+    match /courseGradingConfigs/{configId} {
+      allow read, create, update, delete: if false;
+    }
+
+    match /gradeEntries/{entryId} {
+      allow read, create, update, delete: if false;
+    }
+
+    function ownTeacherLearningData(data) {
+      return activeTeacher()
+        && data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(data.schoolYearId, tenantSchoolId())
+        && exists(/databases/$(database)/documents/teachers/$(data.teacherId))
+        && get(/databases/$(database)/documents/teachers/$(data.teacherId)).data.userId == request.auth.uid
+        && get(/databases/$(database)/documents/teachers/$(data.teacherId)).data.schoolId == data.schoolId
+        && get(/databases/$(database)/documents/teachers/$(data.teacherId)).data.schoolYearId == data.schoolYearId;
+    }
+
+    function ownTeacherLearningResource(data) {
+      return ownTeacherLearningData(data)
+        && exists(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId))
+        && get(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId)).data.teacherId == data.teacherId
+        && get(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId)).data.schoolId == data.schoolId
+        && get(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId)).data.schoolYearId == data.schoolYearId
+        && get(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId)).data.classId == data.classId
+        && get(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId)).data.subjectId == data.subjectId
+        && get(/databases/$(database)/documents/pedagogicalAssignments/$(data.assignmentId)).data.active == true;
+    }
+
+    match /teachingProgress/{progressId} {
+      allow read: if ownTeacherLearningData(resource.data) || studyTenantResource();
+      allow create: if request.resource.data.id == progressId
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.status in ["TODO", "IN_PROGRESS", "COMPLETED"]
+        && request.resource.data.periodsUsed is int
+        && request.resource.data.periodsUsed > 0
+        && ownTeacherLearningResource(request.resource.data);
+      allow update: if request.resource.data.id == resource.data.id
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.assignmentId == resource.data.assignmentId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.updatedBy == request.auth.uid
+        && ownTeacherLearningResource(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /teacherStudentObservations/{observationId} {
+      allow read: if ownTeacherLearningData(resource.data) || studyTenantResource();
+      // The authenticated grading API writes the observation and its immutable
+      // activity record in one atomic batch. Direct writes would bypass the audit.
+      allow create, update, delete: if false;
+    }
+
+    match /pedagogicalDocuments/{documentId} {
+      allow read: if ownTeacherLearningData(resource.data) || studyTenantResource();
+      allow create: if request.resource.data.id == documentId
+        && !("fileUrl" in request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.archived == false
+        && ownTeacherLearningResource(request.resource.data);
+      allow update: if request.resource.data.id == resource.data.id
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.assignmentId == resource.data.assignmentId
+        && request.resource.data.storagePath == resource.data.storagePath
+        && request.resource.data.get("fileUrl", null) == resource.data.get("fileUrl", null)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.updatedBy == request.auth.uid
+        && ownTeacherLearningResource(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /teacherAvailabilities/{availabilityId} {
+      allow read: if superAdmin() || studyTenantResource();
+      allow create: if activeStudyYearCreate() && request.resource.data.teacherId is string && request.resource.data.dayOfWeek in ["monday","tuesday","wednesday","thursday","friday","saturday"] && request.resource.data.status in ["available","unavailable","rest"] && request.resource.data.active is bool && request.resource.data.createdBy == request.auth.uid && exists(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)) && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.schoolId == tenantSchoolId() && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.schoolYearId == request.resource.data.schoolYearId;
+      allow update: if activeStudyYearUpdate() && request.resource.data.teacherId == resource.data.teacherId && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
+    match /teacherAvailabilityRequests/{requestId} {
+      function ownTeacherRequest() {
+        return activeTeacher()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.userId == request.auth.uid
+          && exists(/databases/$(database)/documents/teachers/$(resource.data.teacherId))
+          && get(/databases/$(database)/documents/teachers/$(resource.data.teacherId)).data.userId == request.auth.uid;
+      }
+      function validTeacherRequestCreate() {
+        return activeTeacher()
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "teacherId", "userId", "requestedDate", "requestType", "startTime", "endTime", "reason", "status", "createdAt", "createdBy"])
+          && request.resource.data.id == requestId
+          && request.resource.data.schoolId == tenantSchoolId()
+          && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId())
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.status == "PENDING"
+          && request.resource.data.requestType in ["FULL_DAY", "TIME_RANGE"]
+          && request.resource.data.requestedDate is string
+          && request.resource.data.requestedDate.size() == 10
+          && request.resource.data.reason is string
+          && request.resource.data.reason.size() > 0
+          && request.resource.data.reason.size() <= 1000
+          && request.resource.data.createdAt is string
+          && exists(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId))
+          && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.userId == request.auth.uid
+          && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.schoolId == tenantSchoolId()
+          && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.schoolYearId == request.resource.data.schoolYearId
+          && get(/databases/$(database)/documents/teachers/$(request.resource.data.teacherId)).data.status != "inactive"
+          && ((request.resource.data.requestType == "FULL_DAY" && !request.resource.data.keys().hasAny(["startTime", "endTime"]))
+            || (request.resource.data.requestType == "TIME_RANGE"
+              && request.resource.data.startTime is string
+              && request.resource.data.endTime is string
+              && request.resource.data.startTime < request.resource.data.endTime));
+      }
+      // Lot B : la Direction des études lit la liste par le serveur (filtrée par sections) ;
+      // seul un compte sans section garde la lecture directe.
+      allow read: if superAdmin() || (studyTenantResource() && studyDirectorHasNoSectionScope()) || ownTeacherRequest();
+      // Submission is server-mediated so request, notification and activity
+      // record are committed together.
+      allow create: if false;
+      allow update, delete: if false;
+    }
+
+    match /schedulePeriods/{periodId} {
+      // Targeted periods are written only by the authenticated server API,
+      // which verifies every class/day and established timetable atomically.
+      function validPeriodTargets(data) { return !("targetPairs" in data); }
+      allow read: if superAdmin() || studyTenantResource() || teacherTenantResource();
+      allow create: if activeStudyYearCreate() && request.resource.data.label is string && request.resource.data.startTime is string && request.resource.data.endTime is string && request.resource.data.startTime < request.resource.data.endTime && request.resource.data.order is int && request.resource.data.order > 0 && request.resource.data.type in ["course","break","recess"] && (!request.resource.data.keys().hasAny(["vacation"]) || request.resource.data.vacation in ["morning","afternoon"]) && (!request.resource.data.keys().hasAny(["dayScope"]) || request.resource.data.dayScope in ["weekdays","saturday"]) && validPeriodTargets(request.resource.data) && request.resource.data.active is bool && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false; // Even historical periods may back a VALID/PUBLISHED timetable.
+      allow delete: if false;
+    }
+
+    match /timetables/{scheduleId} {
+      function validTimetableShape() {
+        return request.resource.data.id == scheduleId
+          && request.resource.data.version is int
+          && request.resource.data.version > 0
+          && request.resource.data.status in ["DRAFT", "VALID", "PUBLISHED"]
+          && request.resource.data.activeDraft is bool
+          && request.resource.data.createdBy is string
+          && request.resource.data.createdAt is string
+          && request.resource.data.updatedAt is string;
+      }
+      // Lot R5 : un brouillon de section (sectionId) n'est créé ou activé que par
+      // un compte d'études de cette section (ou sans section). Sans sectionId :
+      // horaire de toute l'école, inchangé.
+      function timetableSectionAllowed(data) {
+        return !("sectionId" in data)
+          || (data.sectionId in ["Maternelle", "Primaire", "CTEB", "Secondaire"] && studyDirectorSectionAllowed(data.sectionId));
+      }
+      // Grande règle par section : horaire de toute l'école (sans sectionId) lisible par tout compte d'études
+      // de l'école ayant au moins une section (il contient ses classes) ; horaire d'une section : cette section seulement.
+      function timetableReadableBySection(data) {
+        return studyDirectorReadsSection(data, "sectionId") || (!("sectionId" in data) && accountHasSections());
+      }
+      function disciplineTimetableReadableBySection(data) {
+        return disciplineDirectorReadsSection(data, "sectionId") || (!("sectionId" in data) && accountHasSections());
+      }
+      allow read: if superAdmin()
+        || (studyTenantResource() && timetableReadableBySection(resource.data))
+        || (publishedScheduleReader() && role() != "discipline_director" && resource.data.schoolId == tenantSchoolId() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true)
+        || (disciplineTenantResource() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true && disciplineTimetableReadableBySection(resource.data))
+        || (teacherTenantResource() && resource.data.status == "PUBLISHED" && resource.data.activePublished == true);
+      allow create: if activeStudyYearCreate()
+        && validTimetableShape()
+        && request.resource.data.status == "DRAFT"
+        && request.resource.data.get("activePublished", false) == false
+        && !request.resource.data.keys().hasAny(["validationDigest", "workflowVersion", "validatedAt", "validatedBy", "publishedAt", "publishedBy", "validationRequestId", "publicationRequestId"])
+        && ((request.resource.data.activeDraft == true
+            && request.resource.data.get("persistenceState", "COMPLETE") == "COMPLETE")
+          || (request.resource.data.activeDraft == false
+            && request.resource.data.persistenceState == "PENDING"))
+        && timetableSectionAllowed(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if activeStudyYearUpdate()
+        && validTimetableShape()
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.version == resource.data.version
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && timetableSectionAllowed(resource.data)
+        && ((resource.data.status == "DRAFT" && resource.data.get("persistenceState", "COMPLETE") == "PENDING"
+             && request.resource.data.status == "DRAFT"
+             && request.resource.data.activeDraft == true
+             && request.resource.data.persistenceState == "COMPLETE"
+             && resource.data.createdBy == request.auth.uid
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activeDraft", "persistenceState", "updatedAt"]))
+          || (resource.data.status == "DRAFT" && resource.data.get("persistenceState", "COMPLETE") == "COMPLETE"
+             && request.resource.data.status == "DRAFT"
+             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activeDraft", "updatedAt"]))
+          ); // VALID/PUBLISHED transitions are exclusively server-transactional.
+      allow delete: if studyDirector()
+        && resource.data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId())
+        && resource.data.status == "DRAFT"
+        && resource.data.activeDraft == false
+        && resource.data.get("persistenceState", "COMPLETE") == "PENDING"
+        && resource.data.createdBy == request.auth.uid;
+    }
+
+    match /timetablePublicationStates/{stateId} {
+      allow read, write: if false; // Admin SDK transaction only.
+    }
+
+    match /timetableEntries/{entryId} {
+      function entryReferencesAreValid() {
+        return getAfter(/databases/$(database)/documents/timetables/$(request.resource.data.scheduleId)).data.schoolId == request.resource.data.schoolId
+          && getAfter(/databases/$(database)/documents/timetables/$(request.resource.data.scheduleId)).data.schoolYearId == request.resource.data.schoolYearId
+          && getAfter(/databases/$(database)/documents/timetables/$(request.resource.data.scheduleId)).data.status == "DRAFT"
+          && get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.schoolId == request.resource.data.schoolId
+          && get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.schoolYearId == request.resource.data.schoolYearId
+          && get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.teacherId == request.resource.data.teacherId
+          && get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.classId == request.resource.data.classId
+          && get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.subjectId == request.resource.data.subjectId
+          && request.resource.data.get("courseScope", null) == get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.get("courseScope", null)
+          && request.resource.data.get("targetOptionIds", []) == get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.get("targetOptionIds", [])
+          && request.resource.data.get("studentGroupKey", null) == get(/databases/$(database)/documents/pedagogicalAssignments/$(request.resource.data.assignmentId)).data.get("studentGroupKey", null)
+          && get(/databases/$(database)/documents/schedulePeriods/$(request.resource.data.periodId)).data.type == "course"
+          && (request.resource.data.roomId == null
+            || (get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.schoolId == request.resource.data.schoolId
+              && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.schoolYearId == request.resource.data.schoolYearId
+              && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.active == true));
+      }
+      // Grande règle par section : un créneau est lu par un compte limité si le créneau porte une section
+      // de ce compte, ou s'il appartient à l'horaire d'une de ses sections. Créneau d'un horaire de toute
+      // l'école sans section : seulement les comptes de toute l'école.
+      function entrySectionReadable(data) {
+        return studyDirectorReadsSection(data, "section")
+          || (exists(/databases/$(database)/documents/timetables/$(data.scheduleId))
+            && ("sectionId" in get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data)
+            && studyDirectorSectionAllowed(get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data.sectionId));
+      }
+      function disciplineEntrySectionReadable(data) {
+        return disciplineDirectorReadsSection(data, "section")
+          || (("sectionId" in get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data)
+            && disciplineDirectorSectionAllowed(get(/databases/$(database)/documents/timetables/$(data.scheduleId)).data.sectionId));
+      }
+      allow read: if superAdmin() || (studyTenantResource() && entrySectionReadable(resource.data))
+        || (publishedScheduleReader() && role() != "discipline_director" && resource.data.schoolId == tenantSchoolId()
+          && exists(/databases/$(database)/documents/timetables/$(resource.data.scheduleId))
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "PUBLISHED"
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.activePublished == true)
+        || (disciplineTenantResource()
+          && exists(/databases/$(database)/documents/timetables/$(resource.data.scheduleId))
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "PUBLISHED"
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.activePublished == true
+          && disciplineEntrySectionReadable(resource.data))
+        || (teacherTenantResource()
+          && exists(/databases/$(database)/documents/teachers/$(resource.data.teacherId))
+          && get(/databases/$(database)/documents/teachers/$(resource.data.teacherId)).data.userId == request.auth.uid
+          && exists(/databases/$(database)/documents/timetables/$(resource.data.scheduleId))
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "PUBLISHED"
+          && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.activePublished == true);
+      allow create: if activeStudyYearCreate()
+        && request.resource.data.id == entryId
+        && request.resource.data.dayOfWeek in ["monday","tuesday","wednesday","thursday","friday","saturday"]
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string
+        && entryReferencesAreValid();
+      allow update: if activeStudyYearUpdate()
+        && resource.data.scheduleId == request.resource.data.scheduleId
+        && resource.data.createdAt == request.resource.data.createdAt
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "DRAFT"
+        && entryReferencesAreValid();
+      allow delete: if studyDirector()
+        && resource.data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId())
+        && exists(/databases/$(database)/documents/timetables/$(resource.data.scheduleId))
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.schoolId == tenantSchoolId()
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.schoolYearId == resource.data.schoolYearId
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.status == "DRAFT"
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.activeDraft == false
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.get("persistenceState", "COMPLETE") == "PENDING"
+        && get(/databases/$(database)/documents/timetables/$(resource.data.scheduleId)).data.createdBy == request.auth.uid;
+    }
+
+    match /rooms/{roomId} {
+      allow read: if superAdmin() || studyTenantResource()
+        || (publishedScheduleReader() && resource.data.schoolId == tenantSchoolId())
+        || teacherTenantResource();
+      allow create: if activeStudyYearCreate()
+        && request.resource.data.id == roomId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.active is bool
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      allow update: if activeStudyYearUpdate()
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "active", "updatedAt"]);
+      allow delete: if false;
+    }
+
+    match /grades/{gradeId} {
+      allow read: if superAdmin() || (sameTenantResource() && role() != "parent") || parentLinkedAcademicResource();
+      allow create: if schoolAdmin() && activeTenantYearCreate();
+      allow update: if schoolAdmin() && activeTenantYearUpdate();
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if superAdmin()
+        || (sameTenantResource() && role() != "parent")
+        || parentLinkedAcademicResource()
+        // Grande règle par section : une fiche de présence est lue par un Directeur de discipline limité
+        // seulement si elle porte une section de ce compte (champ « section »).
+        || (disciplineTenantResource() && disciplineDirectorReadsSection(resource.data, "section"));
+      allow create: if activeDisciplineYearCreate()
+        && request.resource.data.schoolYearId is string
+        && exists(/databases/$(database)/documents/schoolYears/$(request.resource.data.schoolYearId))
+        && get(/databases/$(database)/documents/schoolYears/$(request.resource.data.schoolYearId)).data.schoolId == tenantSchoolId();
+      allow update: if activeDisciplineYearUpdate()
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && exists(/databases/$(database)/documents/schoolYears/$(resource.data.schoolYearId))
+        && get(/databases/$(database)/documents/schoolYears/$(resource.data.schoolYearId)).data.schoolId == tenantSchoolId();
+      allow delete: if false;
+    }
+
+    match /attendanceSettings/{settingsId} {
+      allow read: if superAdmin()
+        || (schoolAdmin() && sameTenantResource())
+        || disciplineTenantResource()
+        || studyTenantResource();
+      allow create: if activeDisciplineYearCreate() && !disciplineDirectorHasSections();
+      allow update: if activeDisciplineYearUpdate() && !disciplineDirectorHasSections();
+      allow delete: if false;
+    }
+
+    match /biometricTerminals/{terminalId} {
+      allow read, create, update: if superAdmin();
+      allow delete: if false;
+    }
+
+    match /bulletins/{bulletinId} {
+      allow read: if superAdmin() || (sameTenantResource() && role() != "parent") || parentLinkedAcademicResource();
+      allow create: if schoolAdmin() && activeTenantYearCreate();
+      allow update: if schoolAdmin() && activeTenantYearUpdate();
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /documents/{documentId} {
+      allow read: if superAdmin() || (sameTenantResource() && role() != "parent") || parentLinkedAcademicResource();
+      allow create: if schoolAdmin() && activeTenantYearCreate();
+      allow update: if schoolAdmin() && activeTenantYearUpdate();
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if superAdmin() || sameTenantResource();
+      allow create: if schoolAdmin() && activeTenantYearCreate();
+      allow update: if schoolAdmin() && activeTenantYearUpdate();
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    // Public d'une publication Valves (1.24.x) : « Tous les parents » (audienceAll) ou liste des
+    // parents concernés par la section ou la classe (audienceParentIds), cohérent avec la Visibilité.
+    function validValveAudience() {
+      return request.resource.data.audienceAll is bool
+        && request.resource.data.audienceParentIds is list
+        && request.resource.data.audienceParentIds.size() <= 5000
+        && ((request.resource.data.audienceAll == true
+            && request.resource.data.visibility in ["all_parents", "parents", "all", "staff"]
+            && request.resource.data.audienceParentIds.size() == 0)
+          || (request.resource.data.audienceAll == false
+            && request.resource.data.visibility is string
+            && !(request.resource.data.visibility in ["all_parents", "parents", "all", "staff"])));
+    }
+
+    // Un parent ne lit que les publications de son école dont il fait partie du public.
+    function parentValveReader() {
+      return parentUser()
+        && resource.data.schoolId == tenantSchoolId()
+        && (resource.data.audienceAll == true
+          || tenantParentId() in resource.data.audienceParentIds);
+    }
+
+    match /valves/{valveId} {
+      allow read: if superAdmin()
+        || (sameTenantResource() && role() != "parent")
+        || disciplineTenantResource()
+        || parentValveReader();
+      allow create: if (schoolAdmin() || secretary()) && activeTenantYearCreate() && validValveAttachmentWrite(valveId) && validValveAudience();
+      allow update: if (schoolAdmin() || secretary()) && activeTenantYearUpdate()
+        && validValveAudience()
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["attachments", "attachmentDataUrl", "attachmentUrl", "attachmentPath"])
+          || validValveAttachmentWrite(valveId));
+      allow delete: if (schoolAdmin() || secretary()) && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /messages/{messageId} {
+      // Le Super admin ne lit que les messages auxquels il participe (oui de Pacifique du 7/12/2026).
+      allow read: if (superAdmin() && request.auth.uid in resource.data.participantIds)
+        // Lot 23 : messages du Super administrateur et réponses, lisibles par leurs seuls participants.
+        || (signedIn() && resource.data.get("platformMessage", false) == true
+          && request.auth.uid in resource.data.participantIds)
+        || (coordinatorSchool(resource.data.schoolId)
+          && request.auth.uid in resource.data.participantIds)
+        || (schoolAdmin() && sameTenantResource()
+          && (resource.data.schoolRecipient in ["admin", "both"] || request.auth.uid in resource.data.participantIds))
+        || (signedIn() && role() == "cashier" && sameTenantResource()
+          && (resource.data.schoolRecipient in ["cashier", "both"] || request.auth.uid in resource.data.participantIds))
+        || (secretary() && sameTenantResource()
+          && request.auth.uid in resource.data.participantIds)
+        || ((activeTeacher() || studyDirector()) && resource.data.schoolId == tenantSchoolId()
+          && request.auth.uid in resource.data.participantIds)
+        || (disciplineTenantResource()
+          && (resource.data.schoolRecipient == "discipline" || request.auth.uid in resource.data.participantIds))
+        || (parentUser() && resource.data.schoolId == tenantSchoolId()
+          && (resource.data.threadParentId == tenantParentId()
+            || request.auth.uid in resource.data.participantIds));
+      allow create: if !request.resource.data.keys().hasAny(["participantIds", "recipientIds", "attachments"])
+        && ((signedIn()
+          && role() in ["school_admin", "cashier"]
+          && activeTenantYearCreate())
+        || (activeDisciplineYearCreate()
+          && request.resource.data.schoolRecipient == "discipline"));
+      allow update: if schoolAdmin() && activeTenantYearUpdate();
+      allow delete: if schoolAdmin() && sameTenantResource()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId());
+    }
+
+    match /conversations/{conversationId} {
+      // Même règle que les messages : seulement les conversations auxquelles il participe.
+      allow read: if (superAdmin() && request.auth.uid in resource.data.participantIds)
+        || (coordinatorSchool(resource.data.schoolId)
+          && request.auth.uid in resource.data.participantIds)
+        || (schoolAdmin() && sameTenantResource()
+          && (resource.data.schoolRecipient in ["admin", "both"] || request.auth.uid in resource.data.participantIds))
+        || (signedIn() && role() == "cashier" && sameTenantResource()
+          && (resource.data.schoolRecipient in ["cashier", "both"] || request.auth.uid in resource.data.participantIds))
+        || (disciplineTenantResource()
+          && (resource.data.schoolRecipient == "discipline" || request.auth.uid in resource.data.participantIds))
+        || (secretary() && sameTenantResource()
+          && request.auth.uid in resource.data.participantIds)
+        || ((activeTeacher() || studyDirector()) && resource.data.schoolId == tenantSchoolId()
+          && request.auth.uid in resource.data.participantIds)
+        || (parentUser() && resource.data.schoolId == tenantSchoolId()
+          && (resource.data.parentId == tenantParentId()
+            || request.auth.uid in resource.data.participantIds));
+      allow create: if !request.resource.data.keys().hasAny(["participantIds"])
+        && ((schoolAdmin()
+          && activeTenantYearCreate()
+          && request.resource.data.schoolRecipient == "admin")
+        || (signedIn()
+          && role() == "cashier"
+          && activeTenantYearCreate()
+          && request.resource.data.schoolRecipient == "cashier")
+        || (activeDisciplineYearCreate()
+          && request.resource.data.schoolRecipient == "discipline"));
+      allow update: if (schoolAdmin()
+          && activeTenantYearUpdate()
+          && resource.data.schoolRecipient in ["admin", "both"]
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.schoolYearId == resource.data.schoolYearId
+          && request.resource.data.parentId == resource.data.parentId
+          && request.resource.data.threadId == resource.data.threadId
+          && request.resource.data.threadParentId == resource.data.threadParentId
+          && request.resource.data.schoolRecipient == resource.data.schoolRecipient)
+        || (signedIn()
+          && role() == "cashier"
+          && activeTenantYearUpdate()
+          && resource.data.schoolRecipient in ["cashier", "both"]
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.schoolYearId == resource.data.schoolYearId
+          && request.resource.data.parentId == resource.data.parentId
+          && request.resource.data.threadId == resource.data.threadId
+          && request.resource.data.threadParentId == resource.data.threadParentId
+          && request.resource.data.schoolRecipient == resource.data.schoolRecipient)
+        || (disciplineDirector()
+          && activeDisciplineYearUpdate()
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.schoolYearId == resource.data.schoolYearId
+          && request.resource.data.parentId == resource.data.parentId
+          && request.resource.data.threadId == resource.data.threadId
+          && request.resource.data.threadParentId == resource.data.threadParentId
+          && request.resource.data.schoolRecipient == resource.data.schoolRecipient
+          && resource.data.schoolRecipient == "discipline")
+        || (parentUser()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.parentId == tenantParentId()
+          && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId())
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.schoolYearId == resource.data.schoolYearId
+          && request.resource.data.parentId == resource.data.parentId
+          && request.resource.data.threadId == resource.data.threadId
+          && request.resource.data.threadParentId == resource.data.threadParentId
+          && request.resource.data.schoolRecipient == resource.data.schoolRecipient);
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      // Le Super admin ne lit que SES notifications (celles des écoles contiennent des montants).
+      allow read: if (superAdmin() && resource.data.recipientUserId == request.auth.uid)
+        || (signedIn() && resource.data.get("platformMessage", false) == true
+          && resource.data.recipientUserId == request.auth.uid)
+        || (coordinatorSchool(resource.data.schoolId)
+          && resource.data.recipientUserId == request.auth.uid)
+        || (role() in ["school_admin", "cashier"] && sameTenantResource()
+          && (("type" in resource.data && resource.data.type == "financial_correction") ?
+            ("recipientUserId" in resource.data && resource.data.recipientUserId == request.auth.uid)
+            : (resource.data.type != "message" || !("recipientUserId" in resource.data) || resource.data.recipientUserId == request.auth.uid)))
+        || (secretary() && sameTenantResource()
+          && (resource.data.type != "message" && resource.data.type != "financial_correction" || resource.data.recipientUserId == request.auth.uid))
+        || ((activeTeacher() || studyDirector()) && resource.data.schoolId == tenantSchoolId()
+          && resource.data.recipientUserId == request.auth.uid)
+        || (disciplineTenantResource() && resource.data.recipientUserId == request.auth.uid)
+        || (disciplineTenantResource()
+          && "recipientRole" in resource.data
+          && resource.data.recipientRole == "school"
+          && resource.data.schoolRecipient == "discipline")
+        || (parentUser() && resource.data.schoolId == tenantSchoolId()
+          && (!("type" in resource.data) || resource.data.type != "financial_correction" || ("recipientUserId" in resource.data && resource.data.recipientUserId == request.auth.uid))
+          && (("parentId" in resource.data && resource.data.parentId == tenantParentId())
+            || ("recipientUserId" in resource.data && resource.data.recipientUserId == request.auth.uid)));
+      allow create: if !("type" in request.resource.data && request.resource.data.type == "financial_correction")
+        && !request.resource.data.keys().hasAny(["recipientUserId"])
+        && signedIn()
+        && ((role() in ["school_admin", "cashier", "secretary"] && activeTenantYearCreate())
+          || (activeDisciplineYearCreate()
+            && ((request.resource.data.recipientRole == "school" && request.resource.data.schoolRecipient == "discipline")
+              || (request.resource.data.recipientRole == "parent" && request.resource.data.parentId is string))));
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+        && request.resource.data.read is bool
+        && (!("recipientUserId" in resource.data) || resource.data.recipientUserId == request.auth.uid)
+        && (!("type" in resource.data && resource.data.type == "financial_correction")
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])
+            && "recipientUserId" in resource.data && resource.data.recipientUserId == request.auth.uid))
+        // Lot 23 : notification du Super administrateur (ou réponse) — seul son destinataire la marque « lue ».
+        && ((resource.data.get("platformMessage", false) == true && signedIn()
+          && resource.data.recipientUserId == request.auth.uid)
+        || (role() in ["school_admin", "cashier"]
+          && activeTenantYearUpdate()
+          && (resource.data.type != "message"
+            || !("recipientUserId" in resource.data)
+            || (resource.data.recipientUserId == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"]))))
+        || (coordinationActor()
+          && coordinatorSchool(resource.data.schoolId)
+          && resource.data.recipientUserId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"]))
+        || (signedIn()
+          && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId())
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.recipientUserId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"]))
+        || (secretary()
+          && activeTenantYearUpdate()
+          && resource.data.recipientUserId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"]))
+        || (disciplineDirector()
+          && activeDisciplineYearUpdate()
+          && resource.data.schoolRecipient == "discipline"
+          && request.resource.data.schoolId == resource.data.schoolId
+          && request.resource.data.schoolYearId == resource.data.schoolYearId
+          && request.resource.data.schoolRecipient == resource.data.schoolRecipient)
+        || (parentUser()
+        && resource.data.schoolId == tenantSchoolId()
+        && resource.data.parentId == tenantParentId()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId())
+        && request.resource.data.parentId == resource.data.parentId
+        && request.resource.data.schoolId == resource.data.schoolId));
+      allow delete: if false;
+    }
+
+    match /messageIdempotency/{schoolId}/signals/{signalId} {
+      allow get: if disciplineDirector() && schoolId == tenantSchoolId();
+      allow list: if false;
+      allow create: if disciplineDirector()
+        && schoolId == tenantSchoolId()
+        && request.resource.data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId())
+        && request.resource.data.sanctionId is string
+        && request.resource.data.messageId is string
+        && request.resource.data.notificationId is string
+        && request.resource.data.createdAt is string
+        && request.resource.data.type == "discipline-sanction-signal"
+        && request.resource.data.keys().hasOnly([
+          "schoolId",
+          "schoolYearId",
+          "sanctionId",
+          "messageId",
+          "notificationId",
+          "createdAt",
+          "type"
+        ]);
+      allow update, delete: if false;
+    }
+
+    match /parentDailyMessageLimits/{limitId} {
+      allow get: if parentUser()
+        && resource.data.schoolId == tenantSchoolId()
+        && resource.data.parentId == tenantParentId();
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // Secretary writes remain limited to student administration; manual
+    // identity changes and student creation are mediated by the server API.
+    match /students/{studentId} {
+      allow create: if secretaryStudentCreate() && validStudentClassReferences() && !request.resource.data.keys().hasAny(["financialSupport"]);
+      allow update: if secretaryStudentUpdate() && validStudentClassReferences() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["financialSupport"]);
+    }
+
+    match /parents/{parentId} {
+      allow create: if secretary() && activeTenantYearCreate();
+      allow update: if secretaryParentLinkUpdate() || secretaryParentWrite();
+      allow delete: if false;
+    }
+
+    match /auditLogs/{auditLogId} {
+      allow create, update, delete: if false;
+    }
+
+    match /correspondences/{correspondenceId} {
+      allow read: if secretary() && sameTenantResource();
+      allow create: if secretary()
+        && activeTenantYearCreate()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.schoolYearId is string
+        && request.resource.data.direction in ["incoming", "outgoing"]
+        && (request.resource.data.direction != "outgoing"
+          || (request.resource.data.outgoing is map
+            && request.resource.data.outgoing.version == 1
+            && request.resource.data.outgoing.signer.userId is string
+            && request.resource.data.outgoing.recipient is map));
+      allow update: if secretary()
+        && activeTenantYearUpdate()
+        && resource.data.status != "archived"
+        && request.resource.data.status != "archived"
+        && resource.data.createdBy == request.resource.data.createdBy
+        && resource.data.referenceNumber == request.resource.data.referenceNumber
+        && resource.data.schoolId == request.resource.data.schoolId
+        && resource.data.schoolYearId == request.resource.data.schoolYearId
+        && !(resource.data.status == "archived" && request.resource.data.diff(resource.data).affectedKeys().hasAny(["direction", "date", "subject", "sender", "recipient", "content", "copiePourInformation", "attachment"]));
+      allow delete: if false;
+    }
+
+    match /secretaryCounters/{counterId} {
+      allow get: if secretary()
+        && (!exists(/databases/$(database)/documents/secretaryCounters/$(counterId))
+          || resource.data.schoolId == tenantSchoolId());
+      allow list: if false;
+      allow create: if secretary()
+        && tenantSchoolNotDeleting()
+        && request.resource.data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(request.resource.data.schoolYearId, tenantSchoolId())
+        && request.resource.data.kind in ["correspondence", "report"]
+        && request.resource.data.value == 1;
+      allow update: if secretary()
+        && tenantSchoolNotDeleting()
+        && resource.data.schoolId == tenantSchoolId()
+        && activeSchoolYearBelongsToSchool(resource.data.schoolYearId, tenantSchoolId())
+        && request.resource.data.schoolId == resource.data.schoolId
+        && request.resource.data.schoolYearId == resource.data.schoolYearId
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.serviceCode == resource.data.serviceCode
+        && request.resource.data.year == resource.data.year
+        && request.resource.data.value == resource.data.value + 1;
+      allow delete: if false;
+    }
+
+    match /studentMedicalRecords/{studentId} {
+      allow read: if (medicalRecordUser() && medicalRecordReadInTenant(studentId))
+        || parentMedicalRecordRead(studentId);
+      allow create: if medicalRecordUser()
+        && activeTenantYearCreate()
+        && medicalRecordStudentInYear(studentId, request.resource.data.schoolYearId)
+        && request.resource.data.id == studentId
+        && request.resource.data.studentId == studentId
+        && request.resource.data.schoolYearId is string
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+      allow update: if medicalRecordUser()
+        && activeTenantYearUpdate()
+        && medicalRecordStudentInYear(studentId, request.resource.data.schoolYearId)
+        && resource.data.studentId == studentId
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt is timestamp;
+      allow delete: if false;
+    }
+
+    match /secretaryReports/{reportId} {
+      allow read: if secretary() && sameTenantResource();
+      allow create: if secretary()
+        && activeTenantYearCreate()
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.status == "draft";
+      allow update: if secretary()
+        && activeTenantYearUpdate()
+        && resource.data.authorId == request.resource.data.authorId
+        && resource.data.reportNumber == request.resource.data.reportNumber
+        && ((resource.data.status == "draft" && request.resource.data.status == "draft")
+          || (resource.data.status == "draft"
+            && request.resource.data.status == "finalized"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "finalizedAt", "updatedAt"]))
+          );
+      allow delete: if false;
+    }
+
+    match /aiUsageLogs/{requestId} {
+      allow read: if secretary() && resource.data.schoolId == tenantSchoolId() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    match /_rateLimits/{counterId} {
+      allow read, create, update, delete: if false;
+    }
+
+    // ===== Lots 10 et 11 : conseillers (pedagogical_advisor, orientation_advisor) =====
+    // Règles AJOUTÉES seulement : aucune règle existante n'est modifiée. Aucun accès à l'argent.
+    // Élèves, cotes, fiches de visite et notes de suivi passent par le serveur (collections fermées au navigateur).
+    function schoolAdvisor() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return request.auth != null
+        && request.auth.token.role in ["pedagogical_advisor", "orientation_advisor"]
+        && tenantSchoolId() is string
+        && tenantSchoolActive()
+        && profile.get("role", "") == request.auth.token.role
+        && profile.get("schoolId", "") == tenantSchoolId()
+        && profile.get("status", "active") != "inactive"
+        && profile.get("active", true) != false;
+    }
+
+    match /users/{userId} {
+      // Le conseiller lit son propre profil ; l'administrateur lit les comptes conseillers de son école.
+      allow read: if (schoolAdvisor() && request.auth.uid == userId)
+        || (schoolAdmin()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.role in ["pedagogical_advisor", "orientation_advisor"]);
+
+      match /pushTokens/{tokenId} {
+        allow read, delete: if schoolAdvisor() && request.auth.uid == userId;
+        allow create, update: if schoolAdvisor()
+          && request.auth.uid == userId
+          && request.resource.data.userId == userId
+          && request.resource.data.deviceId == tokenId
+          && request.resource.data.token is string
+          && request.resource.data.token.size() > 0
+          && request.resource.data.platform == "web"
+          && request.resource.data.active is bool
+          && request.resource.data.createdAt is string
+          && request.resource.data.updatedAt is string
+          && request.resource.data.keys().hasOnly(["userId", "deviceId", "token", "platform", "active", "createdAt", "updatedAt"]);
+      }
+    }
+
+    match /schools/{schoolId} {
+      allow read: if schoolAdvisor() && schoolId == tenantSchoolId();
+    }
+
+    match /schoolYears/{yearId} {
+      allow read: if schoolAdvisor() && resource.data.schoolId == tenantSchoolId();
+    }
+
+    match /schoolCalendars/{yearId} {
+      allow get: if schoolAdvisor()
+        && schoolYearBelongsToSchool(yearId, tenantSchoolId())
+        && (!exists(/databases/$(database)/documents/schoolCalendars/$(yearId))
+          || (resource.data.schoolId == tenantSchoolId() && resource.data.schoolYearId == yearId));
+
+      match /events/{eventId} {
+        allow get: if schoolAdvisor()
+          && resource.data.schoolId == tenantSchoolId()
+          && resource.data.schoolYearId == yearId
+          && schoolYearBelongsToSchool(yearId, tenantSchoolId());
+        allow list: if schoolAdvisor() && schoolYearBelongsToSchool(yearId, tenantSchoolId());
+      }
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if schoolAdvisor()
+        && resource.data.schoolId == tenantSchoolId()
+        && resource.data.recipientUserId == request.auth.uid;
+    }
+
+    match /messages/{messageId} {
+      allow read: if schoolAdvisor()
+        && resource.data.schoolId == tenantSchoolId()
+        && request.auth.uid in resource.data.participantIds;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
