@@ -9,7 +9,7 @@ const ABOUT_MONEY = /paiement|montant|frais|caisse|arriéré|salaire|dépense|co
 
 function withHint(cause: string, hint: string) {
   if (!RETRY_INVITATION.test(cause)) return `${cause} ${hint}.`;
-  return cause.replace(RETRY_INVITATION, (_all, then?: string, or?: string) => `${then ? `, puis ${hint[0].toLowerCase()}` : hint[0]}${hint.slice(1)}${or ? ", ou " : ""}`);
+  return cause.replace(RETRY_INVITATION, (_all, then?: string, or?: string) => `${then ? `, puis ${hint[0].toLowerCase()}` : hint[0]}${then ? hint.slice(1).replace("ermez puis", "ermez et") : hint.slice(1)}${or ? ", ou " : ""}`);
 }
 function withoutInvitation(cause: string) {
   return cause.split(/(?<=\.)\s+/).filter((sentence) => !/^(?:veuillez réessayer|réessayez)/i.test(sentence)).join(" ").replace(/, puis réessayez(?=\.)/i, "");

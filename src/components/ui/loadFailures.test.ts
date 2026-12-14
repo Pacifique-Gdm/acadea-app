@@ -124,6 +124,7 @@ describe("texte des cartes : ce qui manque, la cause et la consigne, une seule f
     expect(failedLoadText(params)).toBe(`Les paiements n'ont pas pu être chargés. Connexion Internet trop lente. ${RELOAD_HINT}, ou rapprochez-vous d'un meilleur réseau.`);
     expect(failedLoadText({ ...params, place: "drawer" })).toContain(REOPEN_HINT);
     expect(failedLoadText({ ...params, place: "drawer" })).not.toMatch(/↻|Réessayez/);
+    expect(failedLoadText({ ...params, cause: SERVER_MESSAGES.unreachable, place: "drawer" })).toContain(", puis fermez et rouvrez cette fenêtre pour réessayer.");
     expect(failedLoadText({ ...params, cause: LOAD_MESSAGES.acadea })).toBe("Les paiements n'ont pas pu être chargés. Problème de chargement chez Acadéa. Appuyez sur ↻ en haut pour réessayer ; si cela continue, prévenez l'Administrateur.");
   });
 

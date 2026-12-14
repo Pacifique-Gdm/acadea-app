@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.75.2] — 2026-12-14 — Correction
+- Messages de chargement clairs : la flèche ↻ de l'en-tête, avec un point rouge, est le seul moyen de réessayer ; textes alignés à gauche
+
 ## [1.75.1] — 2026-12-14 — Correction
 - Petits défauts d'affichage
 - Nombre de classes : même définition partout (classes ouvertes, « dont X sans élèves ») sur l'Accueil de l'école, son PDF et l'Accueil du Préfet ; une classe divisée n'est plus comptée en double
