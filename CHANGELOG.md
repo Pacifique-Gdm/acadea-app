@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.73.5] — 2026-12-14 — Correction
+- Accueil des Directeurs et Conseillers filtré par section
+- Directeur des études, Directeur primaire, Directrice maternelle, Préfet d’études, Conseillers : bloc « Direction des études · école · année » retiré de l’Accueil ; « Avec indisponibilités » et « Avec jours de repos » ne comptent plus que les enseignants des sections du compte (toute l’école si le compte couvre toutes les sections) ; « Aucun enseignant dans votre section » quand il n’y en a aucun ; Horaires : « Vos sections : … » ou « Toute l’école » sous le titre
+
 ## [1.73.4] — 2026-12-13 — Correction
 - Au moins une section obligatoire pour les rôles à sections
 - Création et modification d’un compte : « Choisissez au moins une section. » à l’écran et au serveur (Enseignant, Directeurs, Conseillers, Caissier, Secrétaire) ; raccourci « Toutes les sections » ; « aucune section » ne veut plus dire « toute l’école » pour Enseignant, Directeurs et Conseillers (écran « Aucune section ne vous est attribuée… ») ; Caissier et Secrétaire : accès inchangé ; changer son propre mot de passe n’est jamais bloqué par la section
