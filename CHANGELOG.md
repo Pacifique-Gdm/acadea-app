@@ -5,6 +5,17 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.75.0] — 2026-12-14 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
+- Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes
+- « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles
+
+## [1.74.5] — 2026-12-14 — Correction
+- Trois messages distincts, chacun avec quoi faire : « Pas d'Internet », « Impossible de joindre Acadéa », « Accès refusé »
+- Paiement : « Rien n'est enregistré » seulement quand c'est certain ; si la réponse s'est perdue, vérifier l'historique avant de recommencer
+- Nouvelle version : bandeau « Mettre à jour », reçue en entier avant tout rechargement, sans perdre la saisie
+- Version minimum pour enregistrer de l'argent : prête, livrée éteinte (rien ne change)
+
+## [1.74.4] — 2026-12-14 — Correction
+- Situation des paiements du Préfet : année en cours et arriérés
 
 ## [1.74.3] — 2026-12-14 — Correction
 - Enseignants limités aux sections des Directeurs et du Préfet

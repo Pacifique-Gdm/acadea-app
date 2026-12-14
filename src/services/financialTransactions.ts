@@ -1,7 +1,6 @@
 import type { CashInflow, Expense, Payment } from "../types";
-import { resolveApiUrl } from "../config/apiUrl";
 import { apiErrorMessage } from "../utils/rateLimitErrors";
-import { getCurrentFirebaseIdToken } from "./auth";
+import { postFinancial } from "./serverRequest";
 import { validateArrearsTotals, type ArrearsTotals } from "../utils/arrearsFilter";
 
 type FinancialAction =
@@ -66,13 +65,8 @@ export type HistoricalDebt = {
 };
 
 async function financialRequest(input: Record<string, unknown> & { action: FinancialAction | "list-arrears" | "list-arrears-batch" | "list-resolved-expense-currencies" | "search-former-students" | "list-former-debts" | "list-former-students"; clientRequestId?: string }) {
-  const token = await getCurrentFirebaseIdToken();
-  const response = await fetch(resolveApiUrl("/api/manage-financial-transaction"), {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
-  const payload = await response.json().catch(() => ({})) as FinancialResponse;
+  // Tout ce qui n'est pas une lecture (« list-… », « search-… ») enregistre quelque chose.
+  const { response, payload } = await postFinancial<FinancialResponse>(input, !/^(?:list|search)-/.test(input.action));
   if (!response.ok) throw new FinancialRequestError(response.status,
     typeof payload.code === "string" ? payload.code : response.status === 429 ? "resource-exhausted" : "unknown",
     apiErrorMessage(response.status, payload, "Opération financière impossible."));
