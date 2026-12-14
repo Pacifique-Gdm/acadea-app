@@ -1,5 +1,4 @@
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
-import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ArchiveRestore, Download, Eye, FileText, Plus, Search, Trash2 } from "lucide-react";
@@ -59,13 +58,14 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [loadError, setLoadError] = useState("");
-  const { token: loadToken, retry: retryLoad } = useLoadRetry(Boolean(loadError), () => setLoadError(""));
   const [sensitiveAction, setSensitiveAction] = useState<{ kind: "delete"; target: Correspondence } | null>(null);
   const [confirmationText, setConfirmationText] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [pdfBusyId, setPdfBusyId] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadToken, setLoadToken] = useState(0);
+  const retryLoad = () => { setLoadError(""); setLoadToken((value) => value + 1); };
   const saveLock = useRef(false);
   const canManage = year.status === "active";
   const readOnly = !canManage || editing?.status === "archived";

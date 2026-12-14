@@ -1,4 +1,3 @@
-import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { useEffect, useMemo, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ArchiveRestore, Download, FilePlus2, FileText, Trash2 } from "lucide-react";
@@ -52,14 +51,15 @@ export function SecretaryReportsModule({ user, school, year, people }: { user: A
   const [archiveView, setArchiveView] = useState<"active" | "archived">("active");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [loadError, setLoadError] = useState("");
-  const { token: loadToken, retry: retryLoad } = useLoadRetry(Boolean(loadError), () => setLoadError(""));
   const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<SecretaryReport | null>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pdfBusyId, setPdfBusyId] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadToken, setLoadToken] = useState(0);
+  const retryLoad = () => { setLoadError(""); setLoadToken((value) => value + 1); };
   useEffect(() => subscribeToSecretaryReports({ user, schoolId: school.id, schoolYearId: year.id, onData: (rows) => { setReports(rows); setLoadError(""); }, onError: (error) => setLoadError(refreshErrorMessage(error)) }), [school.id, user, year.id, loadToken]);
   const visible = useMemo(() => filterSecretaryReports(reports, queryText, typeFilter || "all", labels).filter((report) => archiveView === "archived" ? report.status === "archived" : report.status !== "archived"), [archiveView, queryText, reports, typeFilter]);
   const aiSections = useMemo(() => buildReportAiSections(type, content), [content, type]);
