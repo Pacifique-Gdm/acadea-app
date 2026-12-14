@@ -3,6 +3,7 @@ import { validateTimetable, type ScheduleProblem } from "./scheduleValidation";
 import { overlaps } from "./studySchedule";
 import { logicalStudyClasses } from "./studyCourseGroups";
 import { studyClassSection } from "./studyScope";
+import { blocksForSection, withBlocks } from "./blockedHours";
 import type { SchedulePeriod, ScheduleValidationIssue, ScheduleValidationReport, StudyClass, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
 
 /**
@@ -42,7 +43,7 @@ function classSections(classes: readonly StudyClass[]) {
 export function sectionScheduleProblem<T extends ScheduleProblem>(problem: T, section: SchoolSection): T {
   const classes = (problem.classes ?? []).filter((item) => studyClassSection(item) === section);
   const classIds = new Set(classes.map((item) => item.id));
-  return { ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) };
+  return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, section));
 }
 
 /**

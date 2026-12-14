@@ -2,6 +2,7 @@ import { arePeriodsPedagogicallyConsecutive, getActiveCoursePeriods, isRestDay, 
 import { validateTimetable, type ScheduleProblem } from "./scheduleValidation";
 import type { PedagogicalAssignment, SchedulePeriod, StudyDay, TimetableEntry } from "./studyTypes";
 import { periodAppliesToAssignment } from "./studyScope";
+import { hourIsBlockedForAssignment } from "./blockedHours";
 import { assignmentsShareStudents, normalizedAssignmentScope } from "./studyCourseGroups";
 import { assignmentUsesDistinctBlockDays, canonicalAssignmentBlockSizes, MAX_ASSIGNMENT_BLOCK_SIZE, validateAssignmentSessionPattern } from "./assignmentSessionPattern";
 
@@ -24,7 +25,7 @@ function candidateAnalysis(assignment:PedagogicalAssignment,problem:ScheduleProb
   let activePeriodSlots=0,classCompatibleSlots=0,afterTeacherRest=0,teacherCompatibleSlots=0;
   for(const day of problem.days??STUDY_DAYS){
     activePeriodSlots+=periods.length;
-    const compatible=periods.filter(period=>periodAppliesToAssignment(period,assignment,classes,day));
+    const compatible=periods.filter(period=>periodAppliesToAssignment(period,assignment,classes,day)&&!hourIsBlockedForAssignment(problem,assignment,day,period));
     classCompatibleSlots+=compatible.length;
     afterTeacherRest+=isRestDay(assignment.teacherId,day,problem.availabilities)?0:compatible.length;
     teacherCompatibleSlots+=compatible.filter(period=>teacherAvailableAt(assignment.teacherId,day,period,problem.availabilities)).length;
