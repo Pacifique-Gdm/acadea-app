@@ -3,14 +3,21 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.9] — 2026-12-14 — Correction
+## [1.74.10] — 2026-12-14 — Correction
 - Petits défauts d'affichage
+- Nombre de classes : même définition partout (classes ouvertes, « dont X sans élèves ») sur l'Accueil de l'école, son PDF et l'Accueil du Préfet ; une classe divisée n'est plus comptée en double
+- Accueil du Préfet : titre « Pilotage de l'école » quand il couvre toute l'école ; message clair quand le serveur a une panne
+- Phrase des dépenses de l'Accueil plus simple quand il n'y a aucune dépense (montants inchangés)
 - Préfet : quand le serveur ne répond pas, message clair « Impossible de joindre Acadéa… » au lieu de « Personnel de mes sections indisponible »
-- « ? », « » » et « : » ne commencent plus une ligne (titres de confirmation, Répartition, Historique)
+- « ? », « » » et « : » ne commencent plus une ligne sur petit téléphone ; bouton « PDF » de la Répartition entier
 - Détail d'une demande d'indisponibilité : date en français
 - Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
 - Homogénéité d'âge : les 3 filtres lisibles à 320 px (un par ligne)
 - Conseiller d'orientation, Résultats : nom complet de la classe (option, lettre de sous-classe) à côté du rang
+- Hors connexion : l'avertissement « section inconnue » n'apparaît plus deux fois
+
+## [1.74.9] — 2026-12-14 — Correction
+- Section obligatoire partout : plus jamais « Primaire » d'office ; refus clair à la création, la modification, la réinscription, le passage d'année et l'import ; « Toute l'école » sur la fiche de l'Administrateur ; section demandée hors connexion
 
 ## [1.74.8] — 2026-12-14 — Correction
 - Écrans solides : un paiement sans date ne fait plus disparaître l'Accueil (montants identiques au centime) ; Conseiller d'orientation, Résultats : chaque élève une seule fois

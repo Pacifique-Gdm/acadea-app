@@ -20,8 +20,11 @@ export async function readPrefectPayload<T>(response: Response): Promise<T & { e
 
 export interface PrefectDashboard {
   sections: string[];
+  /** Vrai : le Préfet couvre toute l'école (toutes ses sections). */
+  wholeSchool?: boolean;
   today: string;
-  enrollment: { students: number; classes: number };
+  /** `classes` : classes ouvertes ; `emptyClasses` : parmi elles, celles sans élève (absent = aucune). */
+  enrollment: { students: number; classes: number; emptyClasses?: number };
   presence: { recorded: number; present: number; absent: number; rate: number | null };
   difficulty: { slot: string | null; slotLabel: string | null; threshold: number; evaluated: number; count: number };
   approvedAbsences: { count: number; items: Array<{ teacherName: string; requestType: "FULL_DAY" | "TIME_RANGE"; startTime?: string; endTime?: string }> };

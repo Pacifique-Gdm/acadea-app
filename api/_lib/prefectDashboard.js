@@ -2,6 +2,7 @@ import { GradingApiError, studentMatchesAssignment } from "./teacherGrading.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { calculateConsolidatedReport, GRADE_SLOTS } from "./consolidatedGrading.js";
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
+import { canonicalOperationalClasses, openClassCount } from "../../src/utils/operationalClasses.js";
 import { authoritySections, comparableSection, teacherSections } from "./studySectionScope.js";
 import { getSchoolSections } from "./sectionAuthority.js";
 import { NO_SECTION } from "../../src/utils/sectionRoles.js";
@@ -76,7 +77,10 @@ export function computePrefectDashboard({ sections, wholeSchool = false, today, 
   const allowed = new Set(sections), scope = { sections, wholeSchool };
   const scopedStudents = students.filter((student) => sectionInScope(scope, student.section) && (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt);
   const studentIds = new Set(scopedStudents.map((student) => student.id));
-  const classNames = new Set(scopedStudents.map((student) => String(student.className ?? "").trim()).filter(Boolean));
+  // 14/12/2026 : « classes » = toutes les classes OUVERTES de son périmètre, même calcul que l'Accueil de l'école.
+  const { schoolId, schoolYearId } = classes[0] ?? scopedStudents[0] ?? {};
+  const openClasses = openClassCount(canonicalOperationalClasses(classes, scopedStudents.map((student) => ({ ...student, className: String(student.className ?? "") })),
+    schoolId, schoolYearId, wholeSchool ? undefined : sections.map(comparableSection)), scopedStudents);
 
   const todayRecords = new Map();
   for (const record of attendance) if (record.attendanceDate === today && studentIds.has(record.studentId)) todayRecords.set(record.studentId, record.status);
@@ -121,7 +125,7 @@ export function computePrefectDashboard({ sections, wholeSchool = false, today, 
 
   return {
     sections: [...allowed], wholeSchool, today,
-    enrollment: { students: scopedStudents.length, classes: classNames.size },
+    enrollment: { students: scopedStudents.length, classes: openClasses.total, ...(openClasses.empty ? { emptyClasses: openClasses.empty } : {}) },
     presence,
     difficulty: { slot, slotLabel: slot ? SLOT_LABELS[slot] : null, threshold: DIFFICULTY_THRESHOLD, evaluated: evaluated.size, count: struggling.size },
     approvedAbsences: { count: absences.length, items: absences },
