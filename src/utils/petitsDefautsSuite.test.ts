@@ -10,6 +10,7 @@ import { buildCashFlowSummary, cashFlowSentence } from "./cashFlowSummary";
 import { PrefectDashboardSection } from "../modules/studies/PrefectDashboardSection";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { AllocationActionButton } from "../modules/menu/AllocationActionButton";
+// @ts-expect-error fichier du serveur sans types
 import manageTeacherGrading from "../../api/manage-teacher-grading.js";
 
 // 14/12/2026, suite du petit lot « Petits défauts d'affichage ».

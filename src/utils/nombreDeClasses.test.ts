@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SchoolClassRecord, Student } from "../types";
 import { canonicalOperationalClasses, emptyClassesLabel, openClassCount } from "./operationalClasses.js";
+// @ts-expect-error fichier du serveur sans types
 import { computePrefectDashboard } from "../../api/_lib/prefectDashboard.js";
 
 // 14/12/2026 : « Nombre de classes » veut dire la même chose partout = toutes les classes OUVERTES, avec « dont X sans élèves ».

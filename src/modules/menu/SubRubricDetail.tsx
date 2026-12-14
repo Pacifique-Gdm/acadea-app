@@ -54,7 +54,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
   const parent = sub.level === 3 ? row.subLines?.find((line) => line.id === sub.parentId) : undefined;
   return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-justify" data-justified data-sub-rubric-detail>
     {sub.level === 3 ? <p className="text-sm text-slate-600" data-child-rubric-detail>Sous-sous-rubrique de «&nbsp;{parent?.name ?? ""}&nbsp;», dans «&nbsp;{row.rubricName}&nbsp;»</p>
-      : <p className="text-sm text-slate-600">Sous-rubrique de «&nbsp;{row.rubricName}&nbsp;»</p>}
+      : <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>}
     <ErrorNotice error={error} />
     <dl className="grid gap-2 text-sm">{fields.map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
     {rest && redistributedAt && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</p>}
