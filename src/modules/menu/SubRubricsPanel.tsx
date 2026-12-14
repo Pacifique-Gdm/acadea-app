@@ -72,7 +72,7 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
     } catch (cause) { setError(userFacingError(cause, "Sous-rubriques non enregistrées.")); } finally { setBusy(false); }
   }
   return <section className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-2" aria-label={`Sous-rubriques de « ${rubric.name} »`} data-sub-rubrics-panel>
-    <h4 className="font-semibold">Sous-rubriques de « {rubric.name} »</h4>
+    <h4 className="font-semibold">Sous-rubriques de «&nbsp;{rubric.name}&nbsp;»</h4>
     <p className="text-justify text-xs text-slate-600" data-sub-rubrics-rule>Le montant fixe est converti en %. Ce qui n'est pas réparti va dans « {SUB_REST_NAME} ».</p>
     {!!rubric.subView?.length && saved.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs" data-sub-rubric-balances>
       <thead><tr className="text-left"><th className="p-1">Sous-rubrique</th><th className="p-1">Part</th><th className="p-1">Reçu</th><th className="p-1">Dépensé</th><th className="p-1">Disponible</th></tr></thead>

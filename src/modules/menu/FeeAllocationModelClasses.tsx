@@ -35,7 +35,7 @@ export function ModelClassesTable({ classes, template, currency, value, disabled
             </select>
             : item.status === "primary" ? "Primaire (gratuité) — non concernée"
             : item.status === "none" ? <span className="text-slate-500">Aucune catégorie</span>
-            : <>{nameOf(item.categoryId)}{item.status === "alias" && <span className="block text-[11px] font-bold text-emerald-700">✓ reconnue (autre nom « {item.matchedName ?? item.option} »)</span>}</>}
+            : <>{nameOf(item.categoryId)}{item.status === "alias" && <span className="block text-[11px] font-bold text-emerald-700">✓ reconnue (autre nom «&nbsp;{item.matchedName ?? item.option}&nbsp;»)</span>}</>}
             {item.status === "choose" && item.needed && <span className="block text-[11px] font-bold text-red-700">⚠ obligatoire</span>}
           </td>
           <td className={`${cell} text-right ${item.status === "primary" ? "whitespace-normal text-slate-500" : "whitespace-nowrap"}`}>{item.status === "primary" ? "Aucun montant fixe" : amount ? money(amount) : "—"}</td>

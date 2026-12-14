@@ -24,6 +24,16 @@ const required = (value, label) => {
 const inSections = (sections, section) => !sections.length || sections.includes(comparableSection(section));
 // 11/12/2026 : les élèves ont nom, postnom, prenom (même ordre que partout).
 const studentName = (student) => studentDisplayName(student);
+// 14/12/2026 : le rang est calculé dans la sous-classe ou l'option : son nom complet est affiché
+// (« 1ère Sciences », « 1ère Primaire A »), sinon deux « 1er » semblent dans la même classe.
+export function advisorClassLabel(schoolClass) {
+  const name = textField(schoolClass.name) || "Classe";
+  const option = textField(schoolClass.option);
+  let label = option ? `${name.replace(/\s+Humanit[ée]s?$/i, "").trim() || name} ${option}` : name;
+  const letter = textField(schoolClass.subClassLabel);
+  if (letter && !label.split(/\s+/).includes(letter)) label = `${label} ${letter}`;
+  return label;
+}
 
 /** Calcul pur : résultat de chaque élève à la dernière période complète de sa classe (pourcentage, rang, effectif évalué). */
 export function computeAdvisorResults(input) {
@@ -39,7 +49,7 @@ export function computeAdvisorResults(input) {
       if ((rowByStudent.get(row.student.id)?.level ?? -1) >= level) continue;
       const evaluation = slot ? row.evaluations[slot] : undefined;
       rowByStudent.set(row.student.id, { level, result: {
-        studentId: row.student.id, studentName: studentName(row.student), className: textField(schoolClass.name) || "Classe",
+        studentId: row.student.id, studentName: studentName(row.student), className: advisorClassLabel(schoolClass),
         section: sectionOfClass(schoolClass) ?? "",
         slot: slot ?? null, slotLabel: slot ? SLOT_LABELS[slot] : null,
         percentage: evaluation?.complete ? Math.round(evaluation.percentage * 10) / 10 : null,

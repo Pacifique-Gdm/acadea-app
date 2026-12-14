@@ -163,7 +163,7 @@ export function ActivityHistoryContent({
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="break-words font-semibold text-ink">{item.title}</p>
+                  <p className="break-words font-semibold text-ink">{espacesInsecables(item.title)}</p>
                   <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase text-slate-500">
                     {historyTypeLabels[item.type]}
                   </span>

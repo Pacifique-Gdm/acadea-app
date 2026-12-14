@@ -552,7 +552,7 @@ export function ControlModule({
     return <section aria-label={rubric ? "Disponible de la rubrique" : "Solde de caisse"} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
       {rubric ? rubric.kind === "loading" ? <p role="status">Vérification de la répartition…</p>
         : rubric.kind === "choose" ? <p role="status">Choisissez la rubrique d'imputation pour voir son disponible.</p> : <>
-        <p>Disponible de la rubrique « {rubric.rubric.name} » : <strong>{rubricMoney(rubric.availableMinor)}</strong></p>
+        <p>Disponible de la rubrique «&nbsp;{rubric.rubric.name}&nbsp;»&nbsp;: <strong>{rubricMoney(rubric.availableMinor)}</strong></p>
         <p>{label} : <strong>{rubricMoney(debit)}</strong></p>
         <p>Disponible après opération : <strong>{rubricMoney(rubric.availableMinor - debit)}</strong></p>
         {rubric.over && <p role="alert" className="rounded bg-red-50 p-2 font-semibold text-red-700">Montant supérieur au disponible de la rubrique : {rubricMoney(rubric.availableMinor)}</p>}
