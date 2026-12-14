@@ -21,6 +21,7 @@ import { MessagesModule } from "../messages/MessagesModule";
 import { PublishedTimetableReadOnly } from "../studies/PublishedTimetableReadOnly";
 import { AdvisorCalendarContent, AdvisorGradesContent, AdvisorStudentsContent, AdvisorTeachersContent, sectionsNote } from "./AdvisorContents";
 import { ClassVisitsContent } from "./ClassVisitsContent";
+import { NO_TEACHER_IN_SECTION } from "../studies/studyDashboardScope";
 import { useAdvisorData, type AdvisorOverview, type ClassVisit } from "./advisorService";
 import { pedagogicalAdvisorTabs, type PedagogicalAdvisorTab } from "./advisorNavigation";
 
@@ -44,14 +45,15 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
   ] as const;
   const close = () => setDrawer(null);
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
-    {activeTab === "dashboard" && <section className="grid gap-4"><div><h1 className="text-2xl font-bold text-ink">Conseiller pédagogique</h1><p className="mt-1 break-words text-sm text-slate-600">{school.name} · Année scolaire {year.name} · {sectionsNote(overview.value?.sections)}</p></div>
+    {activeTab === "dashboard" && <section className="grid gap-4">
+      {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-700">{NO_TEACHER_IN_SECTION}</p>}
       <SphereGrid items={[
         ...cards.map(([label, value, tone]) => ({ label, value: value ?? (overview.error ? "—" : undefined), tone })),
         { label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", onClick: () => setActiveTab("visits") },
       ]} /></section>}
     {activeTab === "teachers" && <AdvisorTeachersContent overview={overview.value} loading={overview.loading} error={overview.error} onRetry={overview.retry} />}
     {activeTab === "visits" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Fiches de visite</h1><ClassVisitsContent scope={scope} overview={overview.value} canWrite readOnlyYear={year.status === "archived"} /></section>}
-    {activeTab === "schedules" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Horaires</h1><p className="text-sm text-slate-600">Horaire publié, en lecture seule.</p><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
+    {activeTab === "schedules" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Horaires</h1><p className="text-sm text-slate-600">Horaire publié, en lecture seule · {sectionsNote(overview.value?.sections)}</p><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
     {activeTab === "menu" && <section className="grid gap-3">
       <button type="button" className={menuButton} onClick={() => setDrawer("students")}><GraduationCap className="h-5 w-5 shrink-0"/><strong>Élèves</strong></button>
       <button type="button" className={menuButton} onClick={() => setDrawer("grades")}><BookOpenCheck className="h-5 w-5 shrink-0"/><strong>Cotes (lecture)</strong></button>

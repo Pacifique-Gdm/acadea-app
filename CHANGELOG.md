@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.73.6] — 2026-12-14 — Correction
+- Accueil des Directeurs et Conseillers filtré par section
+- Directeur des études, Directeur primaire, Directrice maternelle, Préfet d’études, Conseillers : bloc « Direction des études · école · année » retiré de l’Accueil ; « Avec indisponibilités » et « Avec jours de repos » ne comptent plus que les enseignants des sections du compte (toute l’école si le compte couvre toutes les sections) ; « Aucun enseignant dans votre section » quand il n’y en a aucun ; Horaires : « Vos sections : … » ou « Toute l’école » sous le titre
+
 ## [1.73.5] — 2026-12-14 — Correction
 - Consignes : règle des anciens tests (dangereux ou non) et règle de mémoire des sous-sessions (14/12)
 
