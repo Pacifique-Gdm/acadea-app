@@ -9,6 +9,7 @@ import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { orderSchoolYears } from "../../utils/schoolYears";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { withoutRealtimeCollections } from "../../utils/realtimeManagedCollections";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { traceLabel } from "./yearPassageTrace";
@@ -129,7 +130,8 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       const refreshed = await loadFirestoreYearData(user, year.id);
       if (version !== contextVersion.current) return;
       if (!refreshed) throw new Error("Passage d'année terminé, mais actualisation des élèves indisponible. Rouvrez l'outil pour vérifier.");
-      updateData(refreshed, { persist: false });
+      // Élèves, frais, paiements… : le temps réel seul les met à jour (une relecture en retard les effacerait).
+      updateData(withoutRealtimeCollections(refreshed, user.role), { persist: false });
       setFinished(true);
     } catch (caught) {
       if (version === contextVersion.current) setError(userFacingError(caught, "Passage d'année interrompu. Vous pouvez le reprendre sans doublon."));
