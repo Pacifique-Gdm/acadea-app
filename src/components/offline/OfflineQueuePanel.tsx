@@ -12,6 +12,7 @@ import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { registerOfflineQueueOpener } from "./offlineQueueOpener";
 import { offlineInterventionNeeded } from "./offlineIntervention";
 import { refusedPaymentMessage, stalePaymentsMessage, waitingPayments, waitingPaymentsLabel } from "./offlinePaymentNotices";
 import { offlineEnrollmentStudentName } from "../../utils/offlineFormChoices";
@@ -120,6 +121,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     const timer = window.setTimeout(() => sync(true), offlineRetryDelay(Math.max(...retryable.map((item) => item.attempts))));
     return () => window.clearTimeout(timer);
   }, [autoSync, online, authRequired, loading, operations, sync]);
+  // « Voir les brouillons » de l'avertissement de déconnexion ouvre cette liste.
+  useEffect(() => initialOpen ? undefined : registerOfflineQueueOpener(() => { refresh(); setOpen(true); }), [initialOpen, refresh]);
   const hasRetryable = !loading && operations.some((item) => item.status === "RETRYABLE_ERROR");
   const outstanding = loading ? 0 : operations.filter((operation) => operation.status !== "SERVER_CONFIRMED").length + unreadableCount;
   // 14/12/2026 : compteur des paiements pas encore envoyés, et message bien visible après 24 h d'attente.

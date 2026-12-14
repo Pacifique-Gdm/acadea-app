@@ -94,7 +94,8 @@ export function MobileBottomNavigation<T extends string>({
       </div>
       <div
         className={`mobile-bottom-navigation__grid ${maxWidthClass}`}
-        style={{ gridTemplateColumns: fitLabels ? `repeat(${columnCount}, minmax(max-content, 1fr))` : `repeat(${columnCount}, minmax(0, 1fr))` }}
+        data-nav-even={fitLabels ? undefined : ""}
+        style={{ ["--nav-columns" as string]: columnCount, gridTemplateColumns: fitLabels ? `repeat(${columnCount}, minmax(max-content, 1fr))` : `repeat(${columnCount}, minmax(0, 1fr))` }}
       >
         {items.map((item) => {
           const Icon = item.icon;

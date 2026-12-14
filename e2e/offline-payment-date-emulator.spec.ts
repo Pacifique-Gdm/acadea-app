@@ -104,10 +104,22 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     await page.getByRole("button", { name: "Déconnexion", exact: true }).click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText("4 brouillons non envoyés");
+    // 125,35 + 10 + 20 + 30 = 185,35 FC, au centime.
+    await expect(dialog).toContainText(/4 paiements \(185,35\sFC\)/);
+    await expect(dialog).toContainText("de l'argent reçu n'est pas encore dans la caisse d'Acadéa");
+    await noHorizontalOverflow(page);
+    // Barre du bas : aucun nom coupé à 320.
+    expect(await page.locator(".mobile-bottom-navigation__label").evaluateAll((labels) =>
+      labels.filter((label) => label.scrollWidth > label.clientWidth).map((label) => label.textContent))).toEqual([]);
+    expect(await page.locator("[data-install-label]").evaluateAll((labels) =>
+      labels.filter((label) => (label.firstElementChild as HTMLElement).offsetWidth > label.clientWidth).length)).toBe(0);
     await shot(page, "320-avertissement-deconnexion");
     await page.setViewportSize({ width: 1366, height: 900 });
     await shot(page, "1366-avertissement-deconnexion");
-    await dialog.getByRole("button", { name: "Rester connecté" }).click();
+    await dialog.getByRole("button", { name: "Voir les brouillons" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(panel.getByText("4 paiements en attente d'envoi")).toBeVisible();
+    await panel.getByRole("button", { name: "Fermer" }).click();
     await page.keyboard.press("Escape");
 
     // Retour du réseau le lendemain : envoi automatique.
@@ -161,6 +173,7 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
       }).observe(document.body, { childList: true, subtree: true });
     });
     await page.getByRole("button", { name: "Contrôle", exact: true }).last().click();
+    await page.getByRole("button", { name: "Historique", exact: true }).click();
     await page.getByTitle("Voir le reçu PDF").first().click();
     const receiptHtml = await expect.poll(() => page.evaluate(() => (window as Window & { acadeaReceiptHtml?: string }).acadeaReceiptHtml ?? ""), { timeout: 30_000 })
       .toContain("Saisi hors ligne le").then(() => page.evaluate(() => (window as Window & { acadeaReceiptHtml?: string }).acadeaReceiptHtml ?? ""));

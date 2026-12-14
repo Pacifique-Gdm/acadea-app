@@ -6,6 +6,8 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.74.11] — 2026-12-14 — Correction
 - Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
 - Changer mon mot de passe : l'historique est toujours écrit
+- Brouillons non envoyés : avant la déconnexion, la fenêtre dit leur nature, le total en argent et permet de les voir
+- Petit téléphone : les noms des onglets du bas sont écrits en entier
 
 ## [1.74.10] — 2026-12-14 — Correction
 - Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair
