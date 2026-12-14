@@ -102,12 +102,12 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
     <button type="button" className="secondary-button w-full justify-center" aria-expanded={open} onClick={() => open ? setOpen(false) : begin()}>Partager</button>
     {open && <AdminDrawer title={`Partager « ${rubric.name} »`} closeLabel="Fermer le partage" onClose={() => { if (!busy) setOpen(false); }}>
       <div className="grid gap-1 text-justify text-sm">
-      {several && <><p className="mb-2 text-left font-semibold">1. Que partager ? <span className="font-normal text-slate-600">(cochez une ou plusieurs lignes)</span></p>
-        <fieldset className="mb-3 grid gap-1" aria-label="Que partager ?">
+      {several && <><p className="mb-2 text-left font-semibold">1. Que partager&nbsp;? <span className="font-normal text-slate-600">(cochez une ou plusieurs lignes)</span></p>
+        <fieldset className="mb-3 grid gap-1" aria-label="Que partager&nbsp;?">
           {groups.flatMap((group) => [pick(group.rubric.id, 0, group.tree.length ? <><b>{group.rubric.name}</b> (toute la rubrique, avec toutes ses sous-lignes)</> : <b>{group.rubric.name}</b>),
             ...group.tree.map((line) => pick(line.key, line.depth, <TreeArrowName text={`${line.depth === 1 ? "↳" : "↳↳"} ${line.name}`} />))])}
         </fieldset></>}
-      <p className="mb-2 text-left font-semibold">{several ? `2. Avec qui partager « ${targetName} » ?` : "Avec qui partager cette rubrique ?"}</p>
+      <p className="mb-2 text-left font-semibold">{several ? `2. Avec qui partager «\u00a0${targetName}\u00a0»\u00a0?` : "Avec qui partager cette rubrique\u00a0?"}</p>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "all"} onChange={() => setMode("all")} />Tout le personnel (y compris celui ajouté plus tard)</label>
       <label className="flex items-start gap-2 py-1"><input type="radio" name={`mode-${rubric.id}`} checked={mode === "some"} onChange={() => setMode("some")} />Des personnes au choix :</label>
       {mode === "some" && <fieldset className="ml-6 grid gap-1" aria-label="Personnes au choix">

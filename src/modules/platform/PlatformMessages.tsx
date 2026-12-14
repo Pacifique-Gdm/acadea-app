@@ -26,7 +26,7 @@ const shortSearchPlaceholders: Record<PlatformRecipientRole, string> = {
   school_admin: "École : nom, sigle, ville…",
 };
 /** 10/12/2026 : question du 2e champ et mots de la ligne du compte, selon le choix « Envoyer à ». */
-const recipientQuestions: Record<PlatformRecipientRole, string> = { coordination_admin: "Quelles coordinations ?", sub_coordination_admin: "Quelles sous-coordinations ?", school_admin: "Quelles écoles ?" };
+const recipientQuestions: Record<PlatformRecipientRole, string> = { coordination_admin: "Quelles coordinations\u00a0?", sub_coordination_admin: "Quelles sous-coordinations\u00a0?", school_admin: "Quelles écoles ?" };
 const recipientWords: Record<PlatformRecipientRole, [string, string]> = { coordination_admin: ["coordination", "coordinations"], sub_coordination_admin: ["sous-coordination", "sous-coordinations"], school_admin: ["école", "écoles"] };
 /** Délai avant d'envoyer la recherche pendant la frappe (une seule demande pour un mot tapé d'un trait). */
 export const RECIPIENT_SEARCH_DELAY_MS = 300;

@@ -2139,7 +2139,7 @@ export function PlatformModule({
       )}
 
       {adminRemovalTarget && (
-        <AdminDrawer title="Supprimer cet administrateur ?" onClose={closeAdminRemovalDialog} closeLabel="Annuler le retrait de l'administrateur">
+        <AdminDrawer title="Supprimer cet administrateur&nbsp;?" onClose={closeAdminRemovalDialog} closeLabel="Annuler le retrait de l'administrateur">
           <div className="grid gap-4">
             <p className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               Cette action retirera l'accès de cet administrateur à l'école tout en conservant les données historiques associées.
