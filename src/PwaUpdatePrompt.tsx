@@ -28,9 +28,10 @@ export function VersionNotice({ status, feedback, busy, onLater, onAct }: {
   const outdated = status === "outdated";
   return (
     <div role="status" aria-live="polite" data-version-notice={status} className="fixed inset-x-3 bottom-4 z-[90] mx-auto max-w-xl rounded border border-blue-100 bg-white p-4 shadow-2xl sm:bottom-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="grid min-w-0 gap-3">
         <p className="min-w-0 break-words text-sm font-semibold text-ink">{VERSION_NOTICES[feedback || status]}</p>
-        <div className="flex shrink-0 gap-2">
+        {/* 14/12/2026 (demande de Pacifique) : deux boutons de même largeur, sur toute la largeur du bandeau. */}
+        <div className="grid min-w-0 grid-cols-2 gap-2">
           <button type="button" onClick={onLater} disabled={busy} className="secondary-button justify-center disabled:opacity-50">
             {outdated ? "Plus tard" : "Masquer"}
           </button>
