@@ -1,4 +1,5 @@
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { useMemo, useState } from "react";
 import { Ban, FileText, Fingerprint, Radio, RefreshCw } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle, LoadingSkeleton } from "../../components/ui";
@@ -35,7 +36,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
         </FormPanel>
       )}
       {!loading && !error && visibleStudents.length > 0 && (
-        <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className={`${isFingerprintMode ? "min-w-[720px]" : "min-w-[840px]"} w-full text-left text-sm`}>
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -63,7 +64,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
               })}
             </tbody>
           </table>
-        </div>
+        </div></ReliefTable>
       )}
       {selectedStudent && (
         <AdminDrawer title={`${selectedStudent.nom} ${selectedStudent.postnom} ${selectedStudent.prenom}`} onClose={() => { setHistoryOpen(false); setSelectedStudentId(null); }} closeLabel="Fermer le détail biométrique">
@@ -84,12 +85,12 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
       {historyOpen && selectedStudent && (
         <AdminDrawer title={isFingerprintMode ? "Historique des empreintes" : "Historique des cartes"} onClose={() => setHistoryOpen(false)} closeLabel="Fermer l’historique">
           <div className="grid min-w-0 gap-4">
-            <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+            <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
               <table className="min-w-[620px] w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Date</th>{!isFingerprintMode && <th className="px-3 py-3">UID</th>}<th className="px-3 py-3">Action</th><th className="px-3 py-3">Utilisateur</th><th className="px-3 py-3">Terminal</th></tr></thead>
                 <tbody><tr className="border-t border-slate-100"><td colSpan={isFingerprintMode ? 4 : 5} className="px-3 py-8 text-center text-slate-500">Aucun historique disponible.</td></tr></tbody>
               </table>
-            </div>
+            </div></ReliefTable>
           </div>
         </AdminDrawer>
       )}

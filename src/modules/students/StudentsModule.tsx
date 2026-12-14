@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
 import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
@@ -364,7 +365,7 @@ export function StudentsModule({
         {missingSexNotice(statusCounts) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{missingSexNotice(statusCounts)}</p>}
         {studentPage.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Impossible de charger les élèves : {studentPage.error}</p>}
         {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
-        <div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+        <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className="min-w-[980px] w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
@@ -441,7 +442,7 @@ export function StudentsModule({
               })}
             </tbody>
           </table>
-        </div>
+        </div></ReliefTable>
         {studentPage.total > STUDENTS_PAGE_SIZE && (
           <nav aria-label="Pagination des élèves" className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{studentPage.total} élèves · page {page}/{pageCount}</span>

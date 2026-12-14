@@ -209,7 +209,7 @@ test("élèves à placer : rappel, Menu, tiroir, sous-classe et option, argent a
     await page.locator('[data-menu-family="communication"] > button').click();
     await page.locator('[data-menu-tool="history"]').click();
     await expect(page.getByText(/Élève placé/).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/Frais de l'année : 15,05\s*FC → 225,45\s*FC/).first()).toBeVisible();
+    await expect(page.getByText(/Frais de l'année\s*: 15,05\s*FC → 225,45\s*FC/).first()).toBeVisible();
     await expect(page.getByText(`Élève placé — 7ème CTEB → 7ème CTEB - A`, { exact: false }).first()).toBeVisible();
     await expect(page.getByText("Références internes mises à jour")).toHaveCount(0);
     await shot(page, "6-historique");

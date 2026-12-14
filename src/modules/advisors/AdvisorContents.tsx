@@ -35,7 +35,7 @@ export function AdvisorStudentsContent({ scope }: { scope: Scope }) {
   const shown = useMemo(() => filterAdvisorStudents(value?.students ?? [], search), [value, search]);
   return <div className="grid gap-3">
     <p className="text-sm text-slate-600">Lecture seule, sans aucune information d'argent · {sectionsNote(value?.sections)}</p>
-    <input className="input" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
+    <input className="input" placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
     <ErrorNotice error={error} fallback="Élèves indisponibles." onRetry={retry} />
     {!value && loading && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
     {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
