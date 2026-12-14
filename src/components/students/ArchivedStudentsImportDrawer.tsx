@@ -21,9 +21,10 @@ const YEAR_PASSAGE_PHRASE = "CONFIRMER LE PASSAGE D'ANNÉE";
 /** Étapes de l'écran, dans l'ordre de la maquette validée le 13/12. */
 const STEPS = ["Redoublants", "Classes suivantes", "Résumé", "Confirmation"] as const;
 
-/** 4ème Humanité qui ne redouble pas : en attente de l'Examen d'État, gardée dans l'ancienne année (aucun frais). */
+/** 4ème Humanité qui ne redouble pas : en attente de l'Examen d'État, gardée dans l'ancienne année (aucun frais).
+ * Jamais un élève déjà décidé (fin de scolarité confirmée, ou déjà réinscrit) : son sort ne change plus. */
 export function pendingFinalistIds(status: ArchivedStudentsImportStatus | undefined, repeaters: Set<string>) {
-  const finalists = status?.roster ? status.roster.filter((student) => student.terminal) : status?.finalists ?? [];
+  const finalists = status?.roster ? status.roster.filter((student) => student.terminal && !student.terminalDecision) : status?.finalists ?? [];
   return finalists.map((student) => student.id).filter((id) => !repeaters.has(id));
 }
 
@@ -77,20 +78,39 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
     setStep(Math.min(STEPS.length - 1, Math.max(0, status.draft?.step ?? 0))); setResumed(true);
   }
 
-  /** Chaque changement d'étape est enregistré et tracé au serveur (qui, quand, quelle étape). */
+  /** Chaque changement d'étape est enregistré et tracé au serveur (qui, quand, quelle étape).
+   * `revision` : dernière étape lue par cet écran ; le serveur refuse si une autre personne a enregistré depuis. */
   async function saveStep(nextStep: number, values: { repeaters?: Set<string>; retained?: Set<string> } = {}) {
     if (status?.decisionsLocked) return true;
     const saved = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "save", step: nextStep, decisions,
-      repeaterStudentIds: [...(values.repeaters ?? repeaters)], retainedStudentIds: [...(values.retained ?? retained)] });
-    setStatus((current) => current ? { ...current, startedBy: saved.startedBy, history: saved.history } : current);
+      repeaterStudentIds: [...(values.repeaters ?? repeaters)], retainedStudentIds: [...(values.retained ?? retained)], revision: status?.revision });
+    setStatus((current) => current ? { ...current, startedBy: saved.startedBy, history: saved.history, revision: saved.revision ?? current.revision } : current);
     return true;
   }
 
   async function goToStep(nextStep: number) {
     if (busy || checking) return;
-    setError("");
-    try { await saveStep(nextStep); setStep(nextStep); }
-    catch (caught) { setError(userFacingError(caught, "Étape non enregistrée. Réessayez.")); }
+    const version = contextVersion.current;
+    setError(""); setChecking(true);
+    try {
+      await saveStep(nextStep);
+      if (version !== contextVersion.current) return;
+      // Résumé par classe : recalculé par le serveur avec les décisions prises à l'étape « Classes suivantes ».
+      if (step === 1 && nextStep === 2 && !status?.decisionsLocked) {
+        const next = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "inspect", decisions, retainedStudentIds: [...retained], repeaterStudentIds: [...repeaters] });
+        if (version !== contextVersion.current) return;
+        showRecalculated(next);
+      }
+      setStep(nextStep);
+    } catch (caught) { if (version === contextVersion.current) setError(userFacingError(caught, "Étape non enregistrée. Réessayez.")); }
+    finally { if (version === contextVersion.current) setChecking(false); }
+  }
+
+  /** Nouveau calcul du serveur. Le repère reste celui de NOTRE dernier enregistrement : un choix fait entre-temps
+   * par une autre personne sera donc bien refusé à l'étape suivante. */
+  function showRecalculated(next: ArchivedStudentsImportStatus) {
+    setStatus((current) => ({ ...next, roster: next.roster ?? current?.roster, startedBy: current?.startedBy ?? next.startedBy, history: current?.history ?? next.history, revision: current?.revision ?? next.revision }));
+    setResumed(true);
   }
 
   /** Après l'étape Redoublants : le serveur recalcule les classes suivantes sans les redoublants. */
@@ -105,7 +125,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       if (version !== contextVersion.current) return;
       await saveStep(1, { retained: nextRetained });
       if (version !== contextVersion.current) return;
-      setStatus((current) => ({ ...next, roster: next.roster ?? current?.roster, startedBy: current?.startedBy ?? next.startedBy, history: current?.history ?? next.history }));
+      showRecalculated(next);
       setRetained(nextRetained); setStep(1);
     } catch (caught) {
       if (version === contextVersion.current) setError(userFacingError(caught, "Vérification du passage d'année impossible."));
@@ -121,7 +141,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       // Continuation requests perform actual bounded transactions; this is not
       // polling. A failed call stops here and can be resumed safely by the user.
       do {
-        next = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "import", confirmation, decisions, retainedStudentIds: [...retained], repeaterStudentIds: [...repeaters] });
+        next = await requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "import", confirmation, decisions, retainedStudentIds: [...retained], repeaterStudentIds: [...repeaters], revision: status.revision });
         if (version !== contextVersion.current) return;
         setStatus(next);
       } while (!next.complete && next.remaining > 0);
@@ -187,7 +207,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} />}
             {working && step === 2 && status && <AnnualClassSummary rows={status.classSummary ?? []} />}
             {working && step >= 2 && <AnnualSummary review={review} />}
-            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l'école, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
+            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.repeatedCount ?? 0, "redoublant")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l'école, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
               {step < STEPS.length - 1 && <div className="grid grid-cols-2 gap-2">
                 <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={step === 0 || busy || checking} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>
@@ -230,16 +250,18 @@ export function passageCards(status: ArchivedStudentsImportStatus, decisions: Re
     return { promoted: (status.promotedCount ?? 0) + others, repeated: status.repeatedCount ?? 0, pending, departures, undecided: 0, skipped };
   }
   const roster = status.roster;
-  const repeated = roster.filter((student) => repeaters.has(student.id)).length;
-  const pending = roster.filter((student) => student.terminal && !repeaters.has(student.id)).length;
-  let departures = 0, undecided = 0;
+  const repeated = roster.filter((student) => !student.terminalDecision && repeaters.has(student.id)).length;
+  const pending = roster.filter((student) => student.terminal && !student.terminalDecision && !repeaters.has(student.id)).length;
+  // Fin de scolarité déjà confirmée : fin de cycle. Déjà réinscrit : compté par le serveur dans « non réimportés ».
+  const reenrolled = roster.filter((student) => student.terminalDecision === "reenrolled").length;
+  let departures = roster.filter((student) => student.terminalDecision === "completed").length, undecided = 0;
   for (const group of status.groups ?? []) {
     const members = group.students.filter((student) => !repeaters.has(student.id) && roster.some((item) => item.id === student.id));
     const decision = effectiveDecision(group, decisions);
     if (decision === "leave") departures += members.filter((student) => !retained.has(student.id)).length;
     else if (decision !== "open") undecided += members.length;
   }
-  const promoted = roster.length - repeated - pending - departures - undecided;
+  const promoted = roster.length - repeated - pending - departures - undecided - reenrolled;
   return { promoted: Math.max(0, promoted), repeated, pending, departures, undecided, skipped };
 }
 
@@ -294,14 +316,15 @@ export function summarize(status: ArchivedStudentsImportStatus | undefined, deci
   // Le résumé n'est montré qu'après une vérification du serveur faite AVEC les redoublants : ses nombres les excluent déjà.
   const promoted = status?.roster ? passageCards(status, decisions, retained, repeaters).promoted
     : Math.max(0, (status?.promotedCount ?? 0) - serverOpened) + opened.reduce((total, group) => total + group.students.length, 0);
-  const pending = (status?.roster ? status.roster.filter((student) => student.terminal) : status?.finalists ?? []).filter((student) => !repeaters.has(student.id));
-  const departures = groups.filter((group) => effectiveDecision(group, decisions) === "leave").flatMap((group) => group.students
+  const pending = (status?.roster ? status.roster.filter((student) => student.terminal && !student.terminalDecision) : status?.finalists ?? []).filter((student) => !repeaters.has(student.id));
+  const finished = (status?.roster ?? []).filter((student) => student.terminalDecision === "completed").map((student) => ({ ...student, reason: annualExitReason("finalist").exitReasonDetails }));
+  const departures = [...finished, ...groups.filter((group) => effectiveDecision(group, decisions) === "leave").flatMap((group) => group.students
     .filter((student) => !retained.has(student.id))
-    .map((student) => ({ ...student, reason: annualExitReason(group.kind, group.section).exitReasonDetails })));
+    .map((student) => ({ ...student, reason: annualExitReason(group.kind, group.section).exitReasonDetails })))];
   const openedClasses = [...new Set(opened.map((group) => `${group.targetClassName}${group.kind !== "missing-cycle" && group.option ? ` (option ${group.option})` : ""}`))];
   const withoutOption = [...(status?.withoutOption ?? []).filter((student) => !repeaters.has(student.id)), ...opened.filter((group) => group.sourceClassName === "8ème CTEB" && group.decision !== "open").flatMap((group) => group.students)];
   const missing = groups.filter((group) => !effectiveDecision(group, decisions) && group.students.some((student) => !retained.has(student.id)));
-  return { promoted, repeated: status?.roster ? status.roster.filter((student) => repeaters.has(student.id)).length : repeaters.size, pending, departures, openedClasses, withoutOption, missing };
+  return { promoted, repeated: status?.roster ? status.roster.filter((student) => !student.terminalDecision && repeaters.has(student.id)).length : repeaters.size, pending, departures, openedClasses, withoutOption, missing };
 }
 
 const KIND_LABELS: Record<AnnualDecisionGroup["kind"], string> = {
@@ -334,9 +357,9 @@ export function AnnualRepeaters({ status, repeaters, locked, onToggle }: {
     {[...byClass].map(([className, students]) => <fieldset key={className} className="grid min-w-0 gap-1 rounded border border-slate-200 p-2">
       <legend className="px-1 font-semibold">{className} ({students.length})</legend>
       {students.map((student) => <label key={student.id} className="flex min-w-0 items-start gap-2 py-1">
-        <input type="checkbox" className="mt-1" checked={repeaters.has(student.id)} disabled={locked} onChange={() => onToggle(student.id)} />
+        <input type="checkbox" className="mt-1" checked={!student.terminalDecision && repeaters.has(student.id)} disabled={locked || Boolean(student.terminalDecision)} onChange={() => onToggle(student.id)} />
         <span className="min-w-0 break-words">{student.name} <span className="text-xs text-slate-500">{student.matricule}{student.option ? ` · ${student.option}` : ""}{student.subClassLabel ? ` · ${student.subClassLabel}` : ""}</span>
-          <br /><span className="text-xs text-slate-600">{repeaters.has(student.id) ? `Redouble : reste en ${student.className}` : student.terminal ? "En attente de l'Examen d'État" : `Passe en ${student.nextClassName}`}</span></span>
+          <br /><span className="text-xs text-slate-600">{student.terminalDecision ? (student.terminalDecision === "completed" ? "Fin de scolarité déjà confirmée" : "Déjà réinscrit dans la nouvelle année") : repeaters.has(student.id) ? `Redouble : reste en ${student.className}` : student.terminal ? "En attente de l'Examen d'État" : `Passe en ${student.nextClassName}`}</span></span>
       </label>)}
     </fieldset>)}
   </div>;

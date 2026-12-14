@@ -7,6 +7,8 @@ export const SCHOOL_OWNED_COLLECTIONS = Object.freeze([
   "notifications", "auditLogs", "valves", "conversations", "parentDailyMessageLimits",
   "disciplineSanctions", "correspondences", "secretaryReports", "secretaryCounters",
   "studentMedicalRecords", "aiUsageLogs", "schoolLogos", "studentChangeLogs",
+  // Passage d'année : noms, sexe et date de naissance des élèves.
+  "examPendingStudents", "archivedStudentImports",
 ]);
 
 export const SCHOOL_OWNED_SUBCOLLECTIONS = Object.freeze([

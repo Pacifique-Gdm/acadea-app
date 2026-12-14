@@ -6,6 +6,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.75.0] — 2026-12-14 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
 - Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes
+- Passage d'année à deux : les choix de l'autre personne ne sont jamais écrasés (refus clair) ; finaliste déjà sorti jamais remis en attente ; élève en attente toujours visible l'année suivante
 - « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
 
 ## [1.74.9] — 2026-12-14 — Correction

@@ -353,7 +353,7 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
   const bump = (student, field, extra = {}) => {
     // Étape 6 : sort de chaque élève, gardé pour la consultation en lecture seule.
     outcomes.push({ ...studentSummary(student), from: [canonicalAnnualClassName(student.className) ?? student.className, student.option, student.subClassLabel ? `- ${student.subClassLabel}` : ""].filter(Boolean).join(" "), outcome: field,
-      ...(extra.target ? { to: extra.target } : field === "repeated" ? { to: canonicalAnnualClassName(student.className) ?? student.className } : {}), ...(extra.reason ? { reason: extra.reason } : {}) });
+      ...(extra.target ? { to: extra.target } : field === "repeated" ? { to: [canonicalAnnualClassName(student.className) ?? student.className, student.option].filter(Boolean).join(" ") } : {}), ...(extra.reason ? { reason: extra.reason } : {}) });
     const label = [canonicalAnnualClassName(student.className) ?? student.className, student.option, student.subClassLabel ? `- ${student.subClassLabel}` : ""].filter(Boolean).join(" ");
     const row = byClass.get(label) ?? { label, className: canonicalAnnualClassName(student.className) ?? student.className, promoted: 0, repeated: 0, left: 0, pending: 0, kept: 0, targets: [], opened: false, withoutOption: false };
     row[field] += 1;
@@ -391,13 +391,13 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     }
   };
 
-  const depart = (student, kind, section, groupKey) => {
-    if (retained.has(student.id)) { counts.retainedCount += 1; bump(student, kind === ANNUAL_EXIT_KINDS.FINALIST ? "pending" : "kept"); return; }
+  const depart = (student, kind, section, groupKey, alreadyDecided = false) => {
+    if (retained.has(student.id) && !alreadyDecided) { counts.retainedCount += 1; bump(student, kind === ANNUAL_EXIT_KINDS.FINALIST ? "pending" : "kept"); return; }
     bump(student, "left", { reason: annualExitReason(kind, section).exitReasonDetails });
     const reason = annualExitReason(kind, section);
     departures.push({ ...studentSummary(student), kind, ...reason });
     counts.archivedCount += 1;
-    if (kind !== ANNUAL_EXIT_KINDS.FINALIST) counts.schoolCycleExitCount += 1;
+    if (kind !== ANNUAL_EXIT_KINDS.FINALIST || alreadyDecided) counts.schoolCycleExitCount += 1;
     if (exitedIds.has(student.id)) return;
     const previous = Object.fromEntries(EXIT_RESTORE_FIELDS.map((key) => [key, student[key] ?? null]));
     exitWrites.push({
@@ -437,8 +437,18 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     const transition = annualStudentTransition(student, true);
     if (transition.result === "INVALID_CLASS") fail(409, "failed-precondition", `Classe source non reconnue pour ${student.matricule || student.id}.`);
     if (transition.result === ANNUAL_TRANSITION_RESULTS.SKIPPED_INACTIVE) { counts.skippedCount += 1; continue; }
+    // Finaliste déjà décidé dans l'année archivée (fin de scolarité confirmée, ou déjà réinscrit) : ce choix l'emporte toujours.
+    const terminalDecision = transition.result === ANNUAL_TRANSITION_RESULTS.TERMINAL_EXIT && ["completed", "reenrolled"].includes(student.terminalDecision?.type) ? student.terminalDecision.type : undefined;
     // Liste complète, classe par classe, pour l'étape « Redoublants » de l'écran.
-    if (transition.result !== "INVALID_CLASS") roster.push({ ...studentSummary(student), ...(student.option ? { option: student.option } : {}), ...(student.subClassLabel ? { subClassLabel: student.subClassLabel } : {}), nextClassName: transition.className ?? null, terminal: transition.result === ANNUAL_TRANSITION_RESULTS.TERMINAL_EXIT });
+    if (transition.result !== "INVALID_CLASS") roster.push({ ...studentSummary(student), ...(student.option ? { option: student.option } : {}), ...(student.subClassLabel ? { subClassLabel: student.subClassLabel } : {}), nextClassName: transition.className ?? null, terminal: transition.result === ANNUAL_TRANSITION_RESULTS.TERMINAL_EXIT, ...(terminalDecision ? { terminalDecision } : {}) });
+    if (terminalDecision) {
+      counts.terminalExitCount += 1;
+      // Fin de scolarité déjà confirmée : il part, jamais « en attente » ni redoublant.
+      if (terminalDecision === "completed") depart(student, ANNUAL_EXIT_KINDS.FINALIST, undefined, undefined, true);
+      // Déjà réinscrit par le workflow terminal : il est dans la nouvelle année, rien à refaire ni à archiver.
+      else counts.skippedCount += 1;
+      continue;
+    }
     if (repeaters.has(student.id)) {
       // Redoublant : même classe, même option, même sous-classe (copiée dans la nouvelle année).
       const sourceClassName = canonicalAnnualClassName(student.className);
@@ -453,8 +463,6 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     }
     if (transition.result === ANNUAL_TRANSITION_RESULTS.TERMINAL_EXIT) {
       counts.terminalExitCount += 1;
-      // Un finaliste déjà réinscrit par le workflow terminal continue : rien à archiver.
-      if (student.terminalDecision?.type === "reenrolled") continue;
       finalists.push(studentSummary(student));
       // L'écran envoie les finalistes qui ne redoublent pas dans retainedStudentIds : ils sont mis en attente.
       if (retained.has(student.id)) holdForExam(student);
@@ -623,11 +631,31 @@ const YEAR_PASSAGE_ROLES = ["secretary", "school_admin"];
 const YEAR_PASSAGE_STEPS = 4;
 const historyEntry = (caller, user, action, step, at) => ({ uid: caller.uid, name: typeof user?.name === "string" ? user.name : "", role: caller.role, action, ...(Number.isInteger(step) ? { step } : {}), at });
 
+/** Repère de la dernière étape enregistrée : l'écran renvoie celui qu'il a lu. Vide = aucun passage commencé. */
+function passageRevision(job) {
+  if (!job) return "";
+  const last = Array.isArray(job.history) ? job.history.at(-1) : undefined;
+  return last ? `${last.at}|${last.uid}` : "sans-trace";
+}
+
+/** Choix écrasés (1.75.0) : refus si une autre personne a enregistré après la lecture de l'écran. Rien n'est écrit.
+ * Passent quand même : un écran d'avant cette version (repère absent) et le renvoi des MÊMES choix par la même
+ * personne (double clic, réponse perdue), car rien n'est alors effacé. */
+function assertPassageUpToDate(storedJob, caller, revision, sent) {
+  if (revision === undefined || revision === null || revision === passageRevision(storedJob)) return;
+  const last = Array.isArray(storedJob?.history) ? storedJob.history.at(-1) : undefined;
+  const choices = (value) => JSON.stringify([Object.entries(value.decisions ?? {}).sort(([a], [b]) => a.localeCompare(b)), [...(value.repeaterStudentIds ?? [])].sort(), [...(value.retainedStudentIds ?? [])].sort()]);
+  if (last?.uid === caller.uid && choices(storedJob) === choices(sent)) return;
+  const name = typeof last?.name === "string" && last.name.trim() ? last.name.trim() : "Une autre personne";
+  fail(409, "choices-changed", `${name} a modifié les choix. Fermez et rouvrez pour voir la dernière version.`);
+}
+
 export async function importArchivedStudents({ db, caller, body }) {
   const { schoolId, schoolYearId, sourceYearId } = body;
   const perform = body.mode === "import", save = body.mode === "save";
   if (body.mode !== undefined && !["inspect", "import", "save"].includes(body.mode)) fail(400, "invalid-argument", "Mode du passage d'année invalide.");
   if (save && (!Number.isInteger(body.step) || body.step < 0 || body.step >= YEAR_PASSAGE_STEPS)) fail(400, "invalid-argument", "Étape du passage d'année invalide.");
+  if (body.revision !== undefined && body.revision !== null && (typeof body.revision !== "string" || body.revision.length > 400)) fail(400, "invalid-argument", "Repère du passage d'année invalide.");
   if (![schoolId, schoolYearId, sourceYearId].every(identifier) || schoolYearId === sourceYearId) fail(400, "invalid-argument", "École et années source/cible distinctes requises.");
   if (!YEAR_PASSAGE_ROLES.includes(caller.role) || caller.schoolId !== schoolId) fail(403, "permission-denied", "Passage d'année réservé au Secrétaire et à l'Administrateur de cette école.");
   if (perform && !confirmationMatches(body.confirmation, YEAR_PASSAGE_CONFIRMATION) && !confirmationMatches(body.confirmation, ARCHIVED_IMPORT_CONFIRMATION)) fail(400, "invalid-argument", `Veuillez saisir exactement ${YEAR_PASSAGE_CONFIRMATION}.`);
@@ -657,10 +685,11 @@ export async function importArchivedStudents({ db, caller, body }) {
       const savedRepeaters = parseRepeaters(body.repeaterStudentIds) ?? draft?.repeaterStudentIds ?? [];
       const savedRetained = parseRetained(body.retainedStudentIds) ?? draft?.retainedStudentIds ?? [];
       if (savedRepeaters.some((id) => savedRetained.includes(id))) fail(400, "invalid-argument", "Un élève ne peut pas être à la fois redoublant et en attente.");
+      assertPassageUpToDate(draft, caller, body.revision, { decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained });
       const startedBy = draft?.startedBy ?? entry;
       const history = [...trace.history, entry].slice(-200);
       transaction.set(jobRef, { version: 2, schoolId, sourceYearId, schoolYearId, status: "draft", step: body.step, decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained, startedBy, history, updatedAt: FieldValue.serverTimestamp() });
-      return { status: "draft", saved: true, step: body.step, startedBy, history, decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained };
+      return { status: "draft", saved: true, step: body.step, startedBy, history, revision: passageRevision({ history }), decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained };
     }
 
     const snapshots = await Promise.all(ANNUAL_COLLECTIONS.flatMap((name) => [
@@ -677,6 +706,8 @@ export async function importArchivedStudents({ db, caller, body }) {
     const decisions = { ...(lockedDecisions ?? (bodyDecisions ? {} : draft?.decisions ?? {})) };
     for (const [key, value] of Object.entries(bodyDecisions ?? {})) {
       if (lockedDecisions?.[key] !== undefined && lockedDecisions[key] !== value) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
+      // Cycle suivant non organisé : sans décision enregistrée, les élèves quittent déjà l'école. Un écran en retard ne peut plus l'ouvrir.
+      if (lockedDecisions && lockedDecisions[key] === undefined && value === "open") fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres décisions. Elles ne peuvent plus être modifiées.");
       decisions[key] = value;
     }
     const lockedRetained = Array.isArray(job?.retainedStudentIds) ? [...job.retainedStudentIds].sort() : undefined;
@@ -686,9 +717,11 @@ export async function importArchivedStudents({ db, caller, body }) {
     if (lockedRepeaters && bodyRepeaters && JSON.stringify(lockedRepeaters) !== JSON.stringify(bodyRepeaters)) fail(409, "failed-precondition", "Le passage d’année a déjà commencé avec d’autres redoublants. Ils ne peuvent plus être modifiés.");
     const repeaterStudentIds = lockedRepeaters ?? bodyRepeaters ?? (Array.isArray(draft?.repeaterStudentIds) ? [...draft.repeaterStudentIds].sort() : []);
     if (repeaterStudentIds.some((id) => retainedStudentIds.includes(id))) fail(400, "invalid-argument", "Un élève ne peut pas être à la fois redoublant et en attente.");
+    // Confirmation : mêmes choix que la dernière étape lue. Un passage déjà commencé est verrouillé plus haut : sa reprise n'est pas concernée.
+    if (perform && !job) assertPassageUpToDate(draft, caller, body.revision, { decisions, repeaterStudentIds, retainedStudentIds });
     if (!source.students.length) {
       if (perform) fail(409, "failed-precondition", "Aucun élève dans l’année source archivée.");
-      return { status: "empty", sourceCount: 0, uniqueCount: 0, remaining: 0, importedCount: 0, existingCount: 0, complete: false, sourceYearId, schoolYearId, promotedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0 };
+      return { status: "empty", revision: passageRevision(storedJob), sourceCount: 0, uniqueCount: 0, remaining: 0, importedCount: 0, existingCount: 0, complete: false, sourceYearId, schoolYearId, promotedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0 };
     }
     const signature = sourceSignature(source);
     if (job && job.signature !== signature) fail(409, "failed-precondition", "Les données source ont changé depuis le début de l’import. Une vérification administrative est nécessaire.");
@@ -700,7 +733,7 @@ export async function importArchivedStudents({ db, caller, body }) {
     const parents = new Map(docs(parentRows).map((item) => [item.id, item])), parentUsers = docs(parentUserRows);
     const now = new Date().toISOString();
     const plan = planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions, retained: new Set(retainedStudentIds), repeaters: new Set(repeaterStudentIds), exitedIds, examPendingTargets, actor: caller.uid, now });
-    const review = { ...plan.review, decisions, retainedStudentIds, repeaterStudentIds, decisionsLocked: Boolean(job), ...trace, ...(draft ? { draft: { step: draft.step ?? 0 } } : {}) };
+    const review = { ...plan.review, decisions, retainedStudentIds, repeaterStudentIds, decisionsLocked: Boolean(job), revision: passageRevision(storedJob), ...trace, ...(draft ? { draft: { step: draft.step ?? 0 } } : {}) };
     if (perform && plan.review.decisionRequired) {
       const pending = plan.review.groups.filter((group) => group.decisionRequired).map((group) => `${group.sourceClassName}${group.option ? ` (${group.option})` : ""} → ${group.targetClassName}`);
       fail(409, "failed-precondition", `Décision requise pour : ${pending.join(", ")}. Choisissez « Ouvrir la classe suivante » ou « Les élèves quittent l’école ».`);
@@ -896,12 +929,19 @@ export async function resolveExamPending({ db, caller, body }) {
     if (!schoolSnap.exists || school.status !== "active") fail(403, "permission-denied", "École inactive ou inaccessible.");
     if (!pendingSnap.exists || pending.schoolId !== schoolId || !identifier(pending.sourceStudentId) || !identifier(pending.schoolYearId)) fail(404, "not-found", "Élève en attente introuvable dans cette école.");
     if (pending.status !== "pending") fail(409, "already-resolved", "La décision a déjà été prise pour cet élève : rien n'a été refait.");
-    const yearId = pending.schoolYearId;
-    if (school.activeSchoolYearId !== yearId) fail(409, "failed-precondition", "L'année du passage n'est plus l'année active de l'école.");
+    // Attente d'une année passée (1.75.0) : la décision se prend dans l'année active du moment.
+    const passageYearId = pending.schoolYearId, yearId = school.activeSchoolYearId;
+    if (!identifier(yearId)) fail(409, "failed-precondition", "Aucune année scolaire active n’est disponible.");
     const sourceRef = db.doc(`students/${pending.sourceStudentId}`);
-    const [sourceSnap, yearSnap, jobSnap] = await Promise.all([transaction.get(sourceRef), transaction.get(db.doc(`schoolYears/${yearId}`)), transaction.get(db.doc(`archivedStudentImports/${digest(`${schoolId}/${yearId}`)}`))]);
+    const [sourceSnap, yearSnap, jobSnap, passageYearSnap] = await Promise.all([transaction.get(sourceRef), transaction.get(db.doc(`schoolYears/${yearId}`)), transaction.get(db.doc(`archivedStudentImports/${digest(`${schoolId}/${passageYearId}`)}`)), transaction.get(db.doc(`schoolYears/${passageYearId}`))]);
     const year = yearSnap.data(), source = sourceSnap.exists ? { ...sourceSnap.data(), id: sourceSnap.id } : undefined;
     if (!yearSnap.exists || year.schoolId !== schoolId || year.status !== "active") fail(409, "failed-precondition", "L'année active est incohérente.");
+    if (passageYearId !== yearId) {
+      // L'année active doit venir APRÈS celle du passage : jamais de décision dans une ancienne année remise active.
+      const passageYear = passageYearSnap.data();
+      if (!passageYearSnap.exists || passageYear.schoolId !== schoolId) fail(409, "failed-precondition", "L'année du passage est introuvable.");
+      assertChronology(passageYear, year);
+    }
     if (jobSnap.data()?.status !== "complete") fail(409, "failed-precondition", "Le passage d'année doit être terminé avant cette décision.");
     if (!source || source.schoolId !== schoolId || source.status !== "TRANSFERRED" || source.annualExit?.kind !== ANNUAL_EXIT_KINDS.EXAM_PENDING) {
       fail(409, "failed-precondition", "La fiche de l'ancienne année n'est plus en attente de l'Examen d'État.");

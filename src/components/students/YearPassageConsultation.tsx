@@ -6,7 +6,7 @@ import { requestYearPassages, type YearPassageOutcome, type YearPassageRecord } 
 import type { School, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
-import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview, type PdfTableColumn } from "../../utils/pdf";
 import { traceLabel } from "./yearPassageTrace";
 import { StickyScrollGroup, StickyScrollTable } from "../../modules/menu/StickyScrollTable";
 
@@ -29,6 +29,13 @@ export const yearPassageLabel = (passage: YearPassageRecord, years: SchoolYear[]
   const name = (id: string) => years.find((year) => year.id === id)?.name ?? id;
   return `${name(passage.sourceYearId)} → ${name(passage.schoolYearId)}`;
 };
+
+/** Largeurs fixes : sans elles, « MATRICULE » était coupé en deux dans l'en-tête du PDF. */
+export const PASSAGE_PDF_STUDENT_COLUMNS: PdfTableColumn<YearPassageOutcome>[] = [
+  { header: "N°", render: (_row, index) => index + 1, align: "center", weight: 6 }, { header: "Élève", render: (row) => row.name, weight: 25 },
+  { header: "Matricule", render: (row) => row.matricule || "—", weight: 19 }, { header: "Classe", render: (row) => row.from, weight: 18 },
+  { header: "Sort", render: (row) => OUTCOME_LABELS[row.outcome], weight: 13 }, { header: "Vers / motif", render: (row) => row.to ?? row.reason ?? "—", weight: 19 },
+];
 
 export function YearPassageConsultation({ school, years }: { school: School; years: SchoolYear[] }) {
   const [passages, setPassages] = useState<YearPassageRecord[]>();
@@ -77,11 +84,7 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
             { header: "Redoublent", render: (row) => row.repeated, align: "center" }, { header: "Quittent", render: (row) => row.left, align: "center" },
             { header: "En attente", render: (row) => row.pending, align: "center" },
           ], passage.classSummary, "Aucune classe.")),
-          pdfSection("Élèves", pdfTable([
-            { header: "N°", render: (_row, index) => index + 1, align: "center" }, { header: "Élève", render: (row) => row.name },
-            { header: "Matricule", render: (row) => row.matricule || "—" }, { header: "Classe", render: (row) => row.from },
-            { header: "Sort", render: (row) => OUTCOME_LABELS[row.outcome] }, { header: "Vers / motif", render: (row) => row.to ?? row.reason ?? "—" },
-          ], shown, "Aucun élève.")),
+          pdfSection("Élèves", pdfTable(PASSAGE_PDF_STUDENT_COLUMNS, shown, "Aucun élève.")),
         ],
       });
     } catch (caught) { setError(userFacingError(caught, "PDF impossible pour le moment.")); }

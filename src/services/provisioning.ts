@@ -361,6 +361,8 @@ export type ArchivedStudentsImportStatus = {
   startedBy?: YearPassageTraceEntry;
   completedBy?: YearPassageTraceEntry;
   history?: YearPassageTraceEntry[];
+  /** 1.75.0 : repère de la dernière étape enregistrée ; renvoyé au serveur, qui refuse si elle a changé. */
+  revision?: string;
   draft?: { step: number };
   saved?: boolean;
   step?: number;
@@ -388,7 +390,9 @@ export async function resolveExamPending(input: { schoolId: string; pendingId: s
 export type YearPassageTraceEntry = { uid: string; name: string; role: string; action: "saved" | "confirmed"; step?: number; at: string };
 
 export type AnnualClassSummaryRow = { label: string; className: string; promoted: number; repeated: number; left: number; pending: number; kept: number; targets: string[]; opened: boolean; withoutOption: boolean };
-export type AnnualRosterStudent = AnnualStudentSummary & { option?: string; subClassLabel?: string; nextClassName: string | null; terminal: boolean };
+export type AnnualRosterStudent = AnnualStudentSummary & { option?: string; subClassLabel?: string; nextClassName: string | null; terminal: boolean;
+  /** Finaliste déjà décidé avant le passage : fin de scolarité confirmée, ou déjà réinscrit. */
+  terminalDecision?: "completed" | "reenrolled" };
 
 export type AnnualDecision = "open" | "leave";
 export type AnnualStudentSummary = { id: string; matricule: string; name: string; className: string };
@@ -413,6 +417,7 @@ export async function requestArchivedStudentsImport(input: {
   decisions?: Record<string, AnnualDecision>;
   retainedStudentIds?: string[];
   repeaterStudentIds?: string[];
+  revision?: string;
 }) {
   return provisionSchoolAccount<ArchivedStudentsImportStatus>({ action: "import-archived-students", ...input });
 }

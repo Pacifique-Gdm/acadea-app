@@ -211,8 +211,33 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
     await shot(page, "3b-passage-confirmation", drawer.getByRole("button", { name: "Confirmer le passage d'année" }));
+    // 1.75.0 : pendant que l'Administrateur est sur la confirmation, le Secrétaire coche aussi PASSE comme redoublant.
+    // L'écran en retard est refusé et RIEN n'est écrit ; le Secrétaire remet ses choix, l'Administrateur rouvre et confirme.
+    const secretaryToken = await f.token("secretary");
+    const passageRequest = { action: "import-archived-students", schoolId: f.school, schoolYearId: newYear, sourceYearId: oldYear };
+    const secretarySaves = async (repeaterStudentIds: string[]) => {
+      const read = await invoke(provision, secretaryToken, { ...passageRequest, mode: "inspect" });
+      expect(read.status).toBe(200);
+      const saved = await invoke(provision, secretaryToken, { ...passageRequest, mode: "save", step: 3, decisions: {}, repeaterStudentIds, retainedStudentIds: [ids.FINALA, ids.FINALB], revision: (read.payload as { revision: string }).revision });
+      expect(saved.status).toBe(200);
+    };
+    await secretarySaves([ids.REDOUB, ids.PASSE]);
     await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
-    await expect(drawer).toContainText("Passage d'année terminé", { timeout: 90_000 });
+    await expect(drawer).toContainText("a modifié les choix. Fermez et rouvrez pour voir la dernière version.", { timeout: 60_000 });
+    await shot(page, "3c-passage-refuse-choix-modifies", drawer.getByText("a modifié les choix", { exact: false }).first());
+    expect(await newYearStudents()).toEqual([]);
+    expect(await oldYearRows()).toEqual(oldBefore);
+    const passageJobs = (await f.db.collection("archivedStudentImports").where("schoolId", "==", f.school).get()).docs.map((document) => document.data());
+    expect(passageJobs.map((job) => [job.status, [...job.repeaterStudentIds].sort()])).toEqual([["draft", [ids.REDOUB, ids.PASSE].sort()]]);
+    await secretarySaves([ids.REDOUB]);
+    await page.getByRole("button", { name: "Fermer le passage d'année" }).click();
+    await openMenuTool(page, "Passage", "yearPassage");
+    await drawer.getByLabel("Année qui se termine").selectOption({ label: "2026-2027" });
+    await drawer.getByRole("button", { name: "Reprendre ce passage" }).click({ timeout: 60_000 });
+    await expect(cards).toContainText("1redoublant");
+    await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
+    await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
+    await expect(drawer).toContainText("Passage d'année terminé : 2 élèves promus, 1 redoublant, 2 élèves en attente de l'Examen d'État", { timeout: 90_000 });
     await expect(drawer).toContainText("2 élèves en attente de l'Examen d'État");
     expect(await cardSum()).toBe(available);
     await expect(drawer).toContainText("0 fin de cycle dans l'école");
@@ -238,6 +263,7 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await drawer.getByLabel("Rechercher un élève du passage").fill("redoub");
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("Élèves (1)");
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("Redouble");
+    await expect(drawer.getByLabel("Élèves du passage")).toContainText("3ème Humanité Sciences");
     await shot(page, "6-consultation-recherche", drawer.getByLabel("Élèves du passage"));
     await drawer.getByLabel("Rechercher un élève du passage").fill("");
     await page.evaluate(() => {

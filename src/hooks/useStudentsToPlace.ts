@@ -37,7 +37,7 @@ export function useStudentsToPlace({ enabled, schoolId, schoolYearId, students, 
     setExamPending([]);
     setExamPendingError(false);
     if (!enabled || !schoolId || !schoolYearId) return undefined;
-    return subscribeToExamPendingStudents(schoolId, schoolYearId, (items) => { setExamPending(items); setExamPendingError(false); }, () => setExamPendingError(true));
+    return subscribeToExamPendingStudents(schoolId, (items) => { setExamPending(items); setExamPendingError(false); }, () => setExamPendingError(true));
   }, [enabled, schoolId, schoolYearId]);
   const sectionsKey = (allowedSections ?? []).join("|");
   const visiblePending = useMemo(() => examPendingVisible(examPending, sectionsKey ? sectionsKey.split("|") : []), [examPending, sectionsKey]);

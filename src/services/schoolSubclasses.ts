@@ -351,10 +351,11 @@ export function subclassCreationScopeIsValid(parent: Pick<SchoolClassRecord, "sc
   return Boolean(parent.schoolYearId && parent.schoolId === schoolId && parent.schoolYearId === schoolYearId);
 }
 
-/** 1.74.0 : élèves en attente de l'Examen d'État de l'année (Administrateur et Secrétaire de l'école). */
-export function subscribeToExamPendingStudents(schoolId: string, schoolYearId: string, onData: (items: ExamPendingStudent[]) => void, onError: (error: Error) => void) {
+/** 1.74.0 : élèves en attente de l'Examen d'État (Administrateur et Secrétaire de l'école).
+ * 1.75.0 : toutes les années de l'école, pour qu'un élève jamais décidé ne disparaisse pas quand l'année change. */
+export function subscribeToExamPendingStudents(schoolId: string, onData: (items: ExamPendingStudent[]) => void, onError: (error: Error) => void) {
   if (!db) return () => undefined;
-  return onSnapshot(query(collection(db as Firestore, "examPendingStudents"), where("schoolId", "==", schoolId), where("schoolYearId", "==", schoolYearId)), (snapshot) => {
+  return onSnapshot(query(collection(db as Firestore, "examPendingStudents"), where("schoolId", "==", schoolId)), (snapshot) => {
     onData(snapshot.docs.map((item) => ({ ...item.data(), id: item.id }) as ExamPendingStudent).filter((item) => item.status === "pending"));
   }, onError);
 }
