@@ -4,8 +4,8 @@ import type { TeacherGradingData } from "./teacherGradingService";
 
 describe("protections de la fiche de cotation", () => {
   it("distingue la première confirmation de la modification persistée", () => {
-    expect(maxScoreConfirmation(false)).toBe("ENREGISTRER LA CÔTE MAXIMALE");
-    expect(maxScoreConfirmation(true)).toBe("MODIFIER LA CÔTE MAXIMALE");
+    expect(maxScoreConfirmation(false)).toBe("ENREGISTRER LA COTE MAXIMALE");
+    expect(maxScoreConfirmation(true)).toBe("MODIFIER LA COTE MAXIMALE");
   });
 
   it("n'expose que la titularité active de l'enseignant dans son école et son année", () => {

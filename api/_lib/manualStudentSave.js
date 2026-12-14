@@ -3,7 +3,7 @@ import { studentForPersistence } from "../../src/utils/studentYearTransition.js"
 import { studentIdentityKey } from "../../src/utils/studentSearch.js";
 import { CLASS_CHANGE_WITH_PAYMENTS_MESSAGE, hasYearPayments, isClassChange } from "../../src/utils/classChangeGuard.js";
 import { buildStudentChangeLog, summarizeStudentChanges } from "./studentChangeLog.js";
-import { requiredStudentSection } from "./studentSection.js";
+import { resolvedStudentSection } from "./studentSection.js";
 import { assertStudentPlacement } from "./studentPlacement.js";
 import { placementChanged } from "../../src/utils/studentPlacement.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
@@ -154,7 +154,7 @@ export async function saveManualStudent({ db, caller, body }) {
     };
     if (existing) for (const key of OPTIONAL_FIELDS) if (!(key in fields)) delete next[key];
     // Section obligatoire : calculée d'après la classe si elle manque, refusée si inconnue.
-    next.section = requiredStudentSection(next);
+    next.section = await resolvedStudentSection(transaction, db, next);
     // Protection provisoire : un élève qui a déjà au moins un paiement cette année ne change pas de classe
     // (rattachement des paiements et remboursement du trop-perçu pas encore en ligne).
     if (existing && isClassChange(existing, next)) {

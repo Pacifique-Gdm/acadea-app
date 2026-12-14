@@ -46,8 +46,8 @@ describe("Accueil de l'école : icônes des cartes", () => {
       expect(html).toContain('class="relief-montants relief-montants--icones"');
       expect(text(html)).toBe(`Officiel${amount}`);
       expect(amount.replace(/\s/g, " ")).toBe(written.replace(/\s/g, " "));
-      // Petit téléphone : le chiffre peut passer à la ligne entre deux groupes de milliers, jamais au milieu d'un groupe ; la monnaie aussi.
-      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(nbsp)).split(thin).join(`${thin}<wbr/>`)}</span>${nbsp}<wbr/><small>`);
+      // Le montant entier ne se coupe jamais (14/12/2026) : aucun point de coupure entre les milliers ni avant la monnaie.
+      expect(html).toContain(`<span class="relief-chiffre">${amount.slice(0, amount.lastIndexOf(nbsp))}</span>${nbsp}<small>`);
     }
   });
 
