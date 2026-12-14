@@ -7,6 +7,7 @@ import { SUPPORT_BEFORE_TITLE, SUPPORT_DETAIL_CLOSE_LABEL, SUPPORT_DETAIL_TITLE,
 import { supportStatusLabel } from "./supportHistoryDetailView";
 import { socialBeneficiaryLabel } from "./socialBeneficiary";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FinancialWaiting, useFinancialReadiness } from "../../components/finance/FinancialReadiness";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { AdminDrawer, MoneyInput, LoadingSkeleton } from "../../components/ui";
 import {
@@ -72,6 +73,8 @@ export function SocialSupportDrawer({
   onEdited?: (decision: SupportDecision) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  // Soldes des frais : jamais calculés avant l'arrivée de tous les paiements de l'année.
+  const financialReadiness = useFinancialReadiness();
   // Lot 26c : seul l'Administrateur accorde, modifie ou retire ; les autres rôles consultent seulement.
   const readOnly = readOnlyRequested || !["school_admin", "admin"].includes(user.role);
   const scopedSchools = scopeSchools?.length ? scopeSchools : [school];
@@ -471,6 +474,7 @@ export function SocialSupportDrawer({
     setEditDirty(false);
     setEditTarget(d);
   }
+  if (financialReadiness.pending || financialReadiness.error) return <FinancialWaiting readiness={financialReadiness} />;
   return (
     <div className="grid min-w-0 gap-4" data-social-line>
       {!editingDecision && <div role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
