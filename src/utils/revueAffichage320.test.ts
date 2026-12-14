@@ -80,8 +80,9 @@ describe("revue à 320 px : composants", () => {
     expect(lire("../modules/studies/PrefectDisciplineContent.tsx")).not.toContain("· {sanction.className}");
   });
 
-  it("« Demandes d'indisponibilité » : une phrase quand la liste est vide", () => {
+  it("« Demandes d'indisponibilité » : date française, et une phrase quand la liste est vide", () => {
     const source = lire("../modules/studies/StudyAvailabilityRequestsDrawer.tsx");
+    expect(source).toContain("formatFrenchDay(item.requestedDate)");
     expect(source).toContain("Aucune demande ");
   });
 
