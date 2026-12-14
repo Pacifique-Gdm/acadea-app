@@ -144,7 +144,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     const contextSchool = schools.find((school) => school.id === (historySchoolId || selectedSchoolId)) ?? schools[0];
     if (!contextSchool) return;
     const payments = await collectPayrollHistoryForExport(historySchoolId, historyStart, historyEnd);
-    await renderAcadPdfPreview({ filename: "historique-salaire-prime.pdf", title: "HISTORIQUE SALAIRE/PRIME",
+    await renderAcadPdfPreview({ filename: "historique-salaire-prime.pdf", title: "HISTORIQUE SALAIRE / PRIME",
       school: coordinationPdfInstitution(coordination, contextSchool),
       subtitle: "École : " + (historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles") + " | Période : " + (historyDay(historyStart) || "Début") + " au " + (historyDay(historyEnd) || "Fin"),
       sections: personnelPayrollHistoryPdfSections(payments, schools) });

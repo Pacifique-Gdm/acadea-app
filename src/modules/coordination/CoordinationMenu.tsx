@@ -1,10 +1,10 @@
-import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
-import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
 import type { ReactNode } from "react";
 import { ArrowRightLeft, BookOpen, CalendarRange, FileClock, HeartPulse, Landmark, Layers, Network, Printer, Settings, UsersRound } from "lucide-react";
-import { AdminDrawer, ImageUploadField, LogoutButton, LoadingSkeleton } from "../../components/ui";
+import { AdminDrawer, ImageUploadField, LoadingSkeleton } from "../../components/ui";
+import type { MenuTool } from "../../components/ui/MenuFamilies";
+import { RoleMenuFamilies, feeAllocationTool, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import type { AppUser, Coordination, CoordinationYearGovernance, PersonnelProfile, School, SubCoordination } from "../../types";
 import { loadCoordinationReadModel, type CoordinationReadModel } from "../../services/coordinationReadModel";
@@ -292,12 +292,29 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
   const transferDestinations = schools.filter((school) => school.id !== selectedPersonnel?.schoolId && school.status === "active");
   const transferAllowed = user.role === "coordination_admin" && selectedPersonnel?.active !== false && selectedPersonnel?.status !== "inactive" && transferDestinations.length > 0;
   const transferReady = Boolean(transferForm.destinationSchoolId && transferForm.mutationDate && transferForm.reason.trim() && transferForm.confirmation === PERSONNEL_TRANSFER_CONFIRMATION);
-  return <section className="grid min-w-0 gap-3">
-    <FeeAllocationEntry user={user} schools={schools} selectedSchoolId={selectedSchoolId} onSchoolChange={onSchoolChange} institution={coordinationPdfInstitution(coordination)} />
-    {items.filter(([id]) => id !== "years").map(([id, label, Icon]) => <button key={id} type="button" onClick={() => { setDrawerSchoolId(selectedSchoolId); setDrawer(id); setSearch(""); setSelectedPersonnel(undefined); setTransferMessage(""); }} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Icon className="h-5 w-5"/></div><span className="break-words font-bold text-ink">{label}</span></div></button>)}
-    <button type="button" onClick={() => { setDrawerSchoolId(selectedSchoolId); setDrawer("years"); setSearch(""); setSelectedPersonnel(undefined); setTransferMessage(""); }} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"><div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5"/></div><span className="break-words font-bold text-ink">Année scolaire</span></div></button>
-    <OwnPasswordEntry email={user.email} /><AppearanceSettings />
-    <div className="mt-2 border-t border-slate-200 pt-4"><LogoutButton onClick={onLogout}/></div>
+  // 14/12/2026 : Menu de la Coordination en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change.
+  const openCoordinationDrawer = (id: Drawer) => { setDrawerSchoolId(selectedSchoolId); setDrawer(id); setSearch(""); setSelectedPersonnel(undefined); setTransferMessage(""); };
+  const coordinationTool = (id: Drawer, description: string): MenuTool[] => {
+    const item = items.find(([itemId]) => itemId === id);
+    return item ? [{ key: id, title: item[1], description, icon: item[2], onOpen: () => openCoordinationDrawer(id) }] : [];
+  };
+  return <RoleMenuFamilies role={user.role} onLogout={onLogout} families={[
+    roleFamily("ecole", "Coordination, sous-coordinations et années scolaires.", [
+      ...coordinationTool("settings", "Informations de la Coordination."),
+      ...coordinationTool("subCoordinations", "Créer et suivre les sous-coordinations."),
+      ...coordinationTool("years", "Année active de chaque école et alignement."),
+    ], "Coordination et organisation"),
+    roleFamily("personnes", "Personnel des écoles du périmètre.", coordinationTool("personnel", "Personnels des écoles, fiche et mutation.")),
+    roleFamily("argent", "Frais, répartition, rapports et prises en charge.", [
+      ...coordinationTool("socialSupport", "Bénéficiaires des écoles, en lecture seule."),
+      ...coordinationTool("fees", "Types de frais des écoles, par devise."),
+      ...coordinationTool("templates", "Modèle commun de répartition des frais."),
+      ...coordinationTool("finance", "Encaissements, paiements et dépenses des écoles."),
+      ...feeAllocationTool(true, (trigger) => <FeeAllocationEntry user={user} schools={schools} selectedSchoolId={selectedSchoolId} onSchoolChange={onSchoolChange} institution={coordinationPdfInstitution(coordination)} trigger={trigger} />),
+    ]),
+    roleFamily("communication", "Ce qui a été fait dans les écoles.", coordinationTool("history", "Activités enregistrées dans les écoles.")),
+    myOwnSpaceFamily({ user }),
+  ]}>
     {drawer && <AdminDrawer width={drawer === "settings" ? "default" : "wide"} title={items.find(([id]) => id === drawer)?.[1] ?? "Coordination"} closeLabel="Fermer" toolbar={drawerToolbar()} footer={drawerFooter()} onClose={() => { if (yearLock.current) return; setDrawer(null); setYearConfirmation(null); setSelectedPersonnel(undefined); setTransferOpen(false); }}>{drawer !== "templates" && <><ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />{loading && <p className="text-sm text-slate-500">Chargement…</p>}</>}{drawerContent()}</AdminDrawer>}
     {drawer === "years" && yearConfirmation && <AdminDrawer title={yearConfirmation.action === "close" ? "Confirmer la clôture des années scolaires" : "Confirmer la réactivation des années scolaires"} closeLabel="Annuler" onClose={() => { if (!yearLock.current) setYearConfirmation(null); }} footer={<button type="button" className="primary-button w-full justify-center" disabled={yearBusy || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[yearConfirmation.action])} onClick={() => void mutateYears(yearConfirmation.action)}>{yearBusy ? "Traitement…" : "Confirmer"}</button>}>
       <p className="text-sm text-slate-600">Cette opération concerne toutes les écoles du périmètre de la Coordination, indépendamment du filtre d’affichage. Les données historiques sont conservées.</p>
@@ -321,7 +338,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
         <label className="grid min-w-0 gap-1 font-semibold">Saisissez exactement « {PERSONNEL_TRANSFER_CONFIRMATION} »<input className="input min-w-0 w-full" autoComplete="off" spellCheck={false} value={transferForm.confirmation} onChange={(event) => setTransferForm({ ...transferForm, confirmation: event.target.value })} disabled={transferBusy || !transferForm.destinationSchoolId} /></label>
       </div>
     </AdminDrawer>}
-  </section>;
+  </RoleMenuFamilies>;
 }
 
 function SchoolPdfControls({ schools, schoolId, user, onSchoolChange, onExport }: { schools: School[]; schoolId: string; user: AppUser; onSchoolChange: (schoolId: string) => void; onExport: () => void }) { return <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group><select className="input min-w-0" data-line="list-school" aria-label="Filtrer le Drawer par école" value={schoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"}</option>{schools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select><button className="pdf-export-button min-w-0" data-line="button" type="button" onClick={onExport}>Exporter PDF</button></div>; }

@@ -69,8 +69,11 @@ describe("Menu : « Enfants » est le 3e bouton de la liste", () => {
     const adminMenu = app.slice(app.indexOf('{!standaloneAdminRoute && activeTab === "menu" && ('));
     expect(increasing(order(adminMenu, ["<PublishedTimetableDrawerEntry", "<MenuModule"]))).toBe(true);
     expect(app).toContain('renderStaffChildren={() => <>{user.role === "school_admin" && <StaffChildrenEntry school={school} menu="admin" />}</>}');
+    // 14/12/2026 : le Caissier a aussi son Menu en familles ; dans « Mon espace », Salaire / Prime vient en premier (pas d’Enfants : c’est un onglet).
     const menu = read("src/modules/menu/MenuModule.tsx");
-    expect(menu).toContain("      <OwnPayrollEntry user={user} school={school} />\n      {renderStaffChildren?.()}\n      <FeeAllocationEntry user={user} schools={[school]} />\n      {visibleMenuSections");
+    const myspace = menu.slice(menu.indexOf('{ id: "moi"'));
+    expect(increasing(order(myspace, ["<OwnPayrollEntry", "renderStaffChildren()"]))).toBe(true);
+    expect(menu).toContain("myOwnSpaceFamily({ user, school }),");
   });
 
   it("secrétaire : dans « Mon espace », Salaire / Prime puis Enfants (Menu en familles, 12/12/2026)", () => {
@@ -86,7 +89,13 @@ describe("Menu : « Enfants » est le 3e bouton de la liste", () => {
   // Préfet d'études = Enfants 3e puis Discipline (bouton affiché pour le Préfet seulement).
   it("direction des études : Assistant IA, Salaire / Prime, Enfants, puis Répartition (Préfet : Enfants, puis Discipline)", () => {
     const portal = read("src/modules/studies/StudyDirectorPortal.tsx");
-    expect(portal).toContain("<StudyAiAssistant user={user} school={school} year={year} data={data} /><OwnPayrollEntry user={user} school={school} /><StaffChildrenEntry school={school} />{isPrefectOfStudies(user) && <button type=\"button\" className={menuButton} onClick={() => setDrawer(\"grade-validation\")}><ClipboardCheck className=\"h-5 w-5 shrink-0\"/><strong>Validation des bulletins</strong></button>}{isPrefectOfStudies(user) && <button type=\"button\" className={menuButton} onClick={() => setDrawer(\"prefect-discipline\")}><ShieldAlert className=\"h-5 w-5 shrink-0\"/><strong>Discipline</strong></button>}<FeeAllocationEntry user={user} schools={[school]} />");
+    // 14/12/2026 : Menu en familles. L’assistant reste au-dessus ; dans « Mon espace », Salaire / Prime puis Enfants (modèle commun) ;
+    // « Discipline » (Préfet seulement) est dans la famille « Personnes ».
+    expect(portal).toContain("top={<><StudyAiAssistant user={user} school={school} year={year} data={data} />");
+    expect(portal).toContain("myOwnSpaceFamily({ user, school, staffChildren: true })");
+    const roleMenu = read("src/modules/menu/RoleMenuFamilies.tsx");
+    expect(increasing(order(roleMenu, ["<OwnPayrollEntry", "<StaffChildrenEntry"]))).toBe(true);
+    expect(portal).toMatch(/\.\.\.\(isPrefectOfStudies\(user\) \? \[\{ key: "prefectDiscipline", title: "Discipline"/);
   });
 
   it("enseignant, caissier et discipline : « Enfants » reste un onglet (pas dans le Menu)", () => {

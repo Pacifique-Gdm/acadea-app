@@ -66,6 +66,9 @@ async function bottomTab(page: Page, label: string) {
 
 async function openMenuDrawer(page: Page, entry: string) {
   await bottomTab(page, "Menu");
+  // 14/12/2026 : Menu en familles ; on ouvre la famille de l'outil si elle est fermée.
+  const family = page.locator(`[data-menu-family="${entry === "Publication des cotes" ? "pedagogie" : "ecole"}"] > button`);
+  if (await family.getAttribute("aria-expanded") !== "true") await family.click();
   await page.getByRole("button", { name: entry }).first().click();
   await expect(page.getByRole("dialog").last()).toBeVisible({ timeout: 30_000 });
 }

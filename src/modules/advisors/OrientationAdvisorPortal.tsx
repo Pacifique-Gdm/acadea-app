@@ -3,19 +3,15 @@
 // Ajouté : notes de suivi confidentielles, résultats en lecture.
 // Retiré : Enseignants, Horaires, création d'enseignant, publication des cotes, périodes, écriture du calendrier,
 // demandes d'indisponibilité. AUCUN accès à l'argent. Rechargement par la flèche ronde de l'en-tête.
-import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
-import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, LogOut, MessageSquare, Library } from "lucide-react";
-import { AppVersion } from "../../components/ui/AppVersion";
+import { CalendarDays, CalendarRange, MessageSquare, Library } from "lucide-react";
 import { AdminDrawer, ErrorNotice, LoadingSkeleton, SphereGrid } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
-import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { StaffChildrenEntry } from "../../components/personnel/StaffChildrenContent";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { FeeAllocationEntry } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { MessagesModule } from "../messages/MessagesModule";
 import { localDateKey } from "../studies/prefectDashboard";
@@ -25,7 +21,6 @@ import { filterAdvisorStudents, useAdvisorData, type AdvisorResult, type Advisor
 import { orientationAdvisorTabs, type OrientationAdvisorTab } from "./advisorNavigation";
 
 type MenuDrawer = "library" | "messages" | "calendar" | "school-years" | null;
-const menuButton = "flex items-center gap-3 rounded border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600";
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
 
 function AdvisorResultsContent({ scope }: { scope: { uid: string; schoolId: string; schoolYearId: string } }) {
@@ -64,6 +59,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   // Chiffre absent : sphère d'attente pendant la lecture, « — » si la lecture a échoué.
   const notesMissing = notes.error ? "—" : undefined;
   const close = () => setDrawer(null);
+  const feeAllocationVisible = useFeeAllocationVisible(user);
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">
       <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} />
@@ -80,24 +76,26 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} /></section>}
     {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} /></section>}
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
-    {activeTab === "menu" && <section className="grid gap-3">
-      <OwnPayrollEntry user={user} school={school} />
-      <StaffChildrenEntry school={school} />
-      <FeeAllocationEntry user={user} schools={[school]} />
-      <PushNotificationSettings user={user} />
-      <button type="button" className={menuButton} onClick={() => setDrawer("library")}><Library className="h-5 w-5 shrink-0"/><strong>Bibliothèque</strong></button>
-      <button type="button" className={menuButton} onClick={() => setDrawer("messages")}><MessageSquare className="h-5 w-5 shrink-0"/><strong>Message</strong></button>
-      <button type="button" className={menuButton} onClick={() => setDrawer("calendar")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Calendrier scolaire</strong></button>
-      <button type="button" className={menuButton + " w-full"} onClick={() => setDrawer("school-years")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Année scolaire</strong></button>
-      <OwnPasswordEntry email={user.email} /><AppearanceSettings />
-      <button type="button" onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500"><LogOut className="h-4 w-4"/> Déconnexion</button>
-      <AppVersion />
-    </section>}
+    {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
+    {activeTab === "menu" && <RoleMenuFamilies role="orientation_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
+      roleFamily("ecole", "Calendrier et années scolaires.", [
+        { key: "calendar", title: "Calendrier scolaire", description: "Jours de cours, congés et événements.", icon: CalendarDays, onOpen: () => setDrawer("calendar") },
+        { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },
+      ]),
+      roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
+      roleFamily("pedagogie", "Ressources éducatives.", [
+        { key: "library", title: "Bibliothèque", description: "Cours et ressources éducatives externes.", icon: Library, onOpen: () => setDrawer("library") },
+      ]),
+      roleFamily("communication", "Échanges avec l’école.", [
+        { key: "messages", title: "Message", description: "Écrire et lire vos messages.", icon: MessageSquare, keywords: "messagerie", onOpen: () => setDrawer("messages") },
+      ]),
+      myOwnSpaceFamily({ user, school, staffChildren: true }),
+    ]} />}
   </main>
   {drawer === "library" && <LibraryDrawer audience="study_director" onClose={close} />}
   {drawer === "messages" && <AdminDrawer title="Message" closeLabel="Fermer la messagerie" onClose={close}><MessagesModule user={user} data={appData} yearData={{ parents: [], students: [], messages: appData.messages }} school={school} year={year} updateData={updateData} createId={createId} /></AdminDrawer>}
   {drawer === "calendar" && <AdminDrawer title="Calendrier scolaire" closeLabel="Fermer le calendrier" onClose={close}><AdvisorCalendarContent user={user} school={school} year={year} /></AdminDrawer>}
-  {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} onClose={close} />}
+  {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={close} />}
   <MobileBottomNavigation ariaLabel="Navigation Conseiller d'orientation" items={orientationAdvisorTabs} activeId={activeTab} onSelect={setActiveTab} maxWidthClass="max-w-3xl" />
   </div>;
 }

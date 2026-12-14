@@ -1,9 +1,6 @@
-import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
-import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useState } from "react";
-import { AppVersion } from "../../components/ui/AppVersion";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
-import { BarChart3, CalendarClock, CalendarDays, GraduationCap, History, LogOut, MessageSquare, UserRoundCheck, UsersRound, Library } from "lucide-react";
+import { BarChart3, CalendarClock, CalendarDays, GraduationCap, History, MessageSquare, UserRoundCheck, UsersRound, Library } from "lucide-react";
 import type { ReactNode } from "react";
 import { AdminDrawer, SphereGrid } from "../../components/ui";
 import { AgeHomogeneityDrawer } from "../../components/students/StudentAdministrativeTools";
@@ -28,12 +25,11 @@ import { ActivityHistoryContent } from "../../components/history/ActivityHistory
 import { PersonnelDrawerContent } from "../menu/PersonnelDrawerContent";
 import { StudyTeacherCreateContent } from "./StudyTeacherManagement";
 import { LibraryDrawer } from "../library/LibraryDrawer";
-import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { FeeAllocationEntry } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { SchoolCalendarDrawer } from "./SchoolCalendarDrawer";
 import { GradePublicationDrawer } from "./GradePublicationDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
-import { StaffChildrenEntry } from "../../components/personnel/StaffChildrenContent";
 import { PrefectDashboardSection } from "./PrefectDashboardSection";
 import { isPrefectOfStudies } from "./prefectDashboard";
 import { PrefectDisciplineContent } from "./PrefectDisciplineContent";
@@ -45,12 +41,12 @@ import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
 
 type MenuDrawer = "orientation-notes" | "class-visits" | "prefect-discipline" | "grade-validation" | "messages" | "grade-publication" | "school-years" | "requests" | "activity-history" | "periods" | "age" | "teacher-personnel" | "library" | "calendar" | null;
-const menuButton = "flex items-center gap-3 rounded border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600";
 
 export function StudyDirectorPortal({ user, school, year, appData, refreshToken = 0, updateData, createId, formatArchiveDate, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void; createId: (prefix: string) => string; formatArchiveDate: (value?: string) => string; renderHeader: (state: { isRefreshing: boolean; refreshError?: string; onOpenAvailabilityRequests: (requestId?: string) => void }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [createTeacherOpen, setCreateTeacherOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<StudyDirectorTab>("dashboard"), [drawer, setDrawer] = useState<MenuDrawer>(null), [selectedStudentId, setSelectedStudentId] = useState<string>();
   const [focusedRequestId, setFocusedRequestId] = useState<string>();
+  const feeAllocationVisible = useFeeAllocationVisible(user);
   const data = useStudyData(user, school.id, year.id, refreshToken, activeTab !== "students" || Boolean(selectedStudentId), school);
   // 14/12/2026 (Lot B) : toutes les cartes « enseignants » de l'Accueil suivent les sections du compte (règle unique).
   const dashboardTeachers = dashboardScopedTeachers({ sectionScope: data.sectionScope, teachers: data.teachers, assignments: data.assignments });
@@ -70,9 +66,35 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: !data.error && (!data.generationReady || !data.schedulesReady), refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setDrawer("requests"); } })}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">{isPrefectOfStudies(user) && <PrefectDashboardSection uid={user.id} schoolId={school.id} schoolYearId={year.id} onOpenClassVisits={() => setDrawer("class-visits")} onOpenOrientationNotes={() => setDrawer("orientation-notes")} />}{isPrefectOfStudies(user) && <PrefectPaymentsSection uid={user.id} schoolId={school.id} schoolYearId={year.id} />}{noTeacherInSection && <p role="status" className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-700">{NO_TEACHER_IN_SECTION}</p>}<SphereGrid items={dashboardCards.map(([label, value, tone]) => ({ label, value: data.generationReady || data.error ? value : undefined, tone }))} /></section>}
     {activeTab === "teachers" && <StudyTeachersModule user={user} school={school} year={year} data={data} />}{activeTab === "students" && (selectedStudentId ? <StudentDetailPage studentId={selectedStudentId} user={user} data={appData} yearData={{ students: data.students, parents: appData.parents, feeTypes: appData.feeTypes, payments: appData.payments, auditLogs: appData.auditLogs }} year={year} school={school} updateData={updateData} onBack={() => setSelectedStudentId(undefined)} createId={createId} formatArchiveDate={formatArchiveDate} canLinkParent={false} showPayments={false} showParent={false} /> : <StudentsModule user={user} data={appData} yearData={{ students: data.students, parents: appData.parents }} school={school} year={year} updateData={updateData} onOpenStudent={setSelectedStudentId} uid={createId} formatArchiveDate={formatArchiveDate} allowedSections={userSectionIds(user)} capabilities={{ canCreate: false, canEdit: false, canArchive: false, canReactivate: false, canCreateParent: false, canManageOptions: false }} />)}{activeTab === "schedules" && <StudySchedulesModule user={user} school={school} year={year} data={data} />}
-    {activeTab === "menu" && <section className="grid gap-3"><StudyAiAssistant user={user} school={school} year={year} data={data} /><OwnPayrollEntry user={user} school={school} /><StaffChildrenEntry school={school} />{isPrefectOfStudies(user) && <button type="button" className={menuButton} onClick={() => setDrawer("grade-validation")}><ClipboardCheck className="h-5 w-5 shrink-0"/><strong>Validation des bulletins</strong></button>}{isPrefectOfStudies(user) && <button type="button" className={menuButton} onClick={() => setDrawer("prefect-discipline")}><ShieldAlert className="h-5 w-5 shrink-0"/><strong>Discipline</strong></button>}<FeeAllocationEntry user={user} schools={[school]} /><PushNotificationSettings user={user} /><button type="button" className={menuButton} onClick={() => setDrawer("library")}><Library className="h-5 w-5 shrink-0"/><strong>Bibliothèque</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("messages")}><MessageSquare className="h-5 w-5 shrink-0"/><strong>Message</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("grade-publication")}><GraduationCap className="h-5 w-5 shrink-0"/><strong>Publication des cotes</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("class-visits")}><ClipboardCheck className="h-5 w-5 shrink-0"/><strong>Fiches de visite</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("orientation-notes")}><ClipboardCheck className="h-5 w-5 shrink-0"/><strong>Notes de suivi (orientation)</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("teacher-personnel")}><UsersRound className="h-5 w-5 shrink-0"/><strong>Personnels enseignants</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("age")}><BarChart3 className="h-5 w-5 shrink-0"/><strong>Tableau d’homogénéité d’âge</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("requests")}><UserRoundCheck className="h-5 w-5 shrink-0"/><strong>Demandes d’indisponibilité</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("periods")}><CalendarClock className="h-5 w-5 shrink-0"/><strong>Périodes & tranches horaires</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("calendar")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Calendrier scolaire</strong></button><button type="button" className={menuButton} onClick={() => setDrawer("activity-history")}><History className="h-5 w-5 shrink-0"/><strong>Historique</strong></button><button type="button" className={menuButton + " w-full"} onClick={() => setDrawer("school-years")}><CalendarDays className="h-5 w-5 shrink-0"/><strong>Année scolaire</strong></button><OwnPasswordEntry email={user.email} /><AppearanceSettings /><button type="button" onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-red-500"><LogOut className="h-4 w-4"/> Déconnexion</button><AppVersion /></section>}
+    {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. L'assistant reste au-dessus. */}
+    {activeTab === "menu" && <RoleMenuFamilies role="study_director" onLogout={onLogout} top={<><StudyAiAssistant user={user} school={school} year={year} data={data} /><PushNotificationSettings user={user} /></>} families={[
+      roleFamily("ecole", "Périodes, calendrier et années scolaires.", [
+        { key: "periods", title: "Périodes & tranches horaires", description: "Périodes de cours et pauses de la journée.", icon: CalendarClock, keywords: "horaire periode", onOpen: () => setDrawer("periods") },
+        { key: "calendar", title: "Calendrier scolaire", description: "Jours de cours, congés et événements.", icon: CalendarDays, onOpen: () => setDrawer("calendar") },
+        { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarDays, keywords: "archives annee archivee", onOpen: () => setDrawer("school-years") },
+      ]),
+      roleFamily("personnes", "Enseignants, demandes et discipline.", [
+        { key: "teacherPersonnel", title: "Personnels enseignants", description: "Fiches des enseignants de l’école.", icon: UsersRound, onOpen: () => setDrawer("teacher-personnel") },
+        { key: "requests", title: "Demandes d’indisponibilité", description: "Demandes envoyées par les enseignants.", icon: UserRoundCheck, keywords: "indisponibilite absence", onOpen: () => setDrawer("requests") },
+        ...(isPrefectOfStudies(user) ? [{ key: "prefectDiscipline", title: "Discipline", description: "Sanctions et suivi disciplinaire.", icon: ShieldAlert, onOpen: () => setDrawer("prefect-discipline") }] : []),
+      ]),
+      roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
+      roleFamily("pedagogie", "Cotes, bulletins, visites et ressources.", [
+        { key: "gradePublication", title: "Publication des cotes", description: "Publier les cotes pour les parents.", icon: GraduationCap, keywords: "notes", onOpen: () => setDrawer("grade-publication") },
+        ...(isPrefectOfStudies(user) ? [{ key: "gradeValidation", title: "Validation des bulletins", description: "Vérifier et valider les bulletins.", icon: ClipboardCheck, onOpen: () => setDrawer("grade-validation") }] : []),
+        { key: "classVisits", title: "Fiches de visite", description: "Visites de classe des conseillers.", icon: ClipboardCheck, onOpen: () => setDrawer("class-visits") },
+        { key: "orientationNotes", title: "Notes de suivi (orientation)", description: "Notes du conseiller d’orientation.", icon: ClipboardCheck, onOpen: () => setDrawer("orientation-notes") },
+        { key: "ageHomogeneity", title: "Tableau d’homogénéité d’âge", description: "Âges des élèves, classe par classe.", icon: BarChart3, onOpen: () => setDrawer("age") },
+        { key: "library", title: "Bibliothèque", description: "Cours et ressources éducatives externes.", icon: Library, onOpen: () => setDrawer("library") },
+      ]),
+      roleFamily("communication", "Messages et activités.", [
+        { key: "messages", title: "Message", description: "Écrire et lire vos messages.", icon: MessageSquare, keywords: "messagerie", onOpen: () => setDrawer("messages") },
+        { key: "history", title: "Historique", description: "Activités enregistrées pour ce compte.", icon: History, onOpen: () => setDrawer("activity-history") },
+      ]),
+      myOwnSpaceFamily({ user, school, staffChildren: true }),
+    ]} />}
   </main>
-  {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} onClose={() => setDrawer(null)} />}
+  {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setDrawer(null)} />}
   {drawer === "prefect-discipline" && isPrefectOfStudies(user) && <AdminDrawer title="Discipline" closeLabel="Fermer la discipline" onClose={() => setDrawer(null)}><PrefectDisciplineContent uid={user.id} schoolId={school.id} schoolYearId={year.id} /></AdminDrawer>}
   {drawer === "grade-validation" && isPrefectOfStudies(user) && <AdminDrawer title="Validation des bulletins" closeLabel="Fermer la validation des bulletins" onClose={() => setDrawer(null)}><GradeValidationContent school={school} year={year} classes={data.classes} sections={userSectionIds(user)} /></AdminDrawer>}
   {/* Lot 10 : fiches de visite des conseillers pédagogiques (sections du compte), en lecture seule. */}

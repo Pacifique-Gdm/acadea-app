@@ -77,6 +77,7 @@ test("Super admin : nom, mot de passe donné ; la personne change ensuite le sie
     cashier.password = given;
     const own = await f.session(browser, "cashier", handlers); contexts.push(own.context);
     await own.page.getByRole("button", { name: "Menu", exact: true }).last().click();
+    await own.page.locator('[data-menu-family="moi"] > button').click(); // 14/12/2026 : Menu en familles.
     await own.page.getByRole("button", { name: /Changer mon mot de passe/ }).click();
     const mine = own.page.getByRole("dialog", { name: "Changer mon mot de passe" });
     const chosen = "Local-" + randomUUID().slice(0, 12);
