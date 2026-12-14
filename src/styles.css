@@ -1134,13 +1134,14 @@ html.dark {
 .relief-periodes { gap: 4px; padding: 4px; border: 1px solid var(--relief-bord); border-radius: 4px; }
 .relief-periodes > button { border-radius: 4px; }
 /* Tableau comme celui de l'onglet Élèves, barre de défilement toujours visible. */
-.relief-tableau > .overflow-x-auto { scrollbar-width: none; }
-.relief-tableau > .overflow-x-auto::-webkit-scrollbar { display: none; }
+:is(.relief-tableau, .barre-tableau) > .overflow-x-auto { scrollbar-width: none; }
+:is(.relief-tableau, .barre-tableau) > .overflow-x-auto::-webkit-scrollbar { display: none; }
 .relief-tableau thead { background: var(--relief-entete); }
 .relief-tableau :is(th, td) { padding-left: 4px; padding-right: 4px; }
 .relief-tableau th { font-size: 10.5px; }
 .relief-barre-place { height: 12px; margin-top: 8px; }
 .relief-barre-place[hidden] { display: none; }
+.barre-tableau > .relief-barre-place { margin: 6px 0; }
 .relief-barre { position: relative; height: 12px; border-radius: 99px; background: var(--relief-creux); cursor: pointer; touch-action: none; }
 .relief-barre--fixe { position: fixed; z-index: 10; }
 .relief-barre > div { position: absolute; top: 2px; bottom: 2px; border-radius: 99px; background: var(--relief-poignee); }

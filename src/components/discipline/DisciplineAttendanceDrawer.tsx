@@ -1,4 +1,5 @@
 import { countLabel, isPluralCount } from "../../utils/plural";
+import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, RotateCcw, Search } from "lucide-react";
 import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -611,7 +612,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               <h2 className="break-words font-bold text-ink">{group.className}{group.option !== "—" ? ` - ${group.option}` : ""}</h2>
               <p className="mt-1 text-sm font-semibold text-slate-500">{countLabel(group.students.length, "élève")}</p>
             </div>
-            <div className="overflow-x-auto">
+            <ReliefTable simple><div className="overflow-x-auto">
               <table className="min-w-[980px] w-full text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
@@ -658,7 +659,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                   ))}
                 </tbody>
               </table>
-            </div>
+            </div></ReliefTable>
           </article>
         ))}
       </section>

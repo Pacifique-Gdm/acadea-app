@@ -1727,7 +1727,7 @@ export function PlatformModule({
                   {!drawerYear && <span className="text-xs text-amber-700">Aucune année scolaire disponible.</span>}
                 </label>
                 <InfoRow label="Niveau de l'école" value={schoolLevelFromConfig(drawerSchool)} />
-                <InfoRow label="Statut" value={drawerSchool.status} />
+                <InfoRow label="Statut" value={drawerSchool.status === "active" ? "Active" : drawerSchool.status === "suspended" ? "Suspendue" : "Inactive"} />
                 <InfoRow label="Date de création" value={drawerSchool.createdAt ? new Date(drawerSchool.createdAt).toLocaleDateString("fr-FR") : "-"} />
                 <InfoRow label="Administrateur principal" value={drawerMainAdmin?.name ?? "-"} />
                 <InfoRow label="Niveaux" value={(drawerSchool.educationLevels ?? []).join(", ") || "-"} />
@@ -1740,7 +1740,7 @@ export function PlatformModule({
                     <label className="grid gap-1">Nouveau nom<input className="input" value={optionRenameName} onChange={(event) => setOptionRenameName(event.target.value)} disabled={optionRenameSaving} /></label>
                     <p>Saisissez exactement : <strong>{SCHOOL_OPTION_RENAME_CONFIRMATION}</strong></p>
                     <input aria-label="Confirmation du renommage de l'option" className="input" autoComplete="off" value={optionRenameConfirmation} onChange={(event) => setOptionRenameConfirmation(event.target.value)} disabled={optionRenameSaving} />
-                    <ErrorNotice error={optionRenameError} onRetry={() => void saveSchoolOptionName()} />
+                    <ErrorNotice error={optionRenameError} onRetry={() => void saveSchoolOptionName()} retryOnlyIfUseful />
                     <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></div>
                   </div>}
                 </div>

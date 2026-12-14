@@ -1,4 +1,5 @@
 import type { PdfGenerationSettings } from "../../utils/pdfSettings";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 import { PDF_FONT_FAMILIES, PDF_FONT_SIZES, PDF_LINE_SPACINGS, PDF_PAGE_SIZES, storePdfSettings } from "../../utils/pdfSettings";
 
 export function PdfSettingsFields({ value, onChange, disabled = false }: {
@@ -19,7 +20,7 @@ export function PdfSettingsFields({ value, onChange, disabled = false }: {
       <PdfSelect label="Interligne" value={String(value.lineSpacing)} disabled={disabled} onChange={(next) => update("lineSpacing", Number(next) as PdfGenerationSettings["lineSpacing"])} options={PDF_LINE_SPACINGS.map((item) => [String(item), String(item).replace(".", ",")])} />
       <PdfSelect label="Format de page" value={value.pageSize} disabled={disabled} onChange={(next) => update("pageSize", next as PdfGenerationSettings["pageSize"])} options={PDF_PAGE_SIZES.map((item) => [item, item === "LETTER" ? "Lettre" : item])} />
     </div>
-    <p className="text-xs text-slate-500">Police : {value.fontFamily} — Taille : {value.fontSize} pt — Interligne : {String(value.lineSpacing).replace(".", ",")} — Format : {value.pageSize === "LETTER" ? "Lettre" : value.pageSize}</p>
+    <p className="text-xs text-slate-500">{espacesInsecables(`Police : ${value.fontFamily} — Taille : ${value.fontSize} pt — Interligne : ${String(value.lineSpacing).replace(".", ",")} — Format : ${value.pageSize === "LETTER" ? "Lettre" : value.pageSize}`)}</p>
   </section>;
 }
 
