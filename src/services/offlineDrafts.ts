@@ -21,7 +21,9 @@ type PaymentProposal = {
   studentId: string; feeTypeId: string; amount: number; currency: "CDF" | "USD";
   expectedFeeAmount: number; note?: string; proposedAt?: string;
   /** Pour l'affichage seulement (liste des paiements gardés) : jamais envoyés au serveur. */
-  studentName?: string; feeName?: string;
+  studentName?: string; feeName?: string; className?: string; cashierName?: string; schoolName?: string; schoolYearName?: string;
+  /** Numéro interne du paiement refusé que celui-ci corrige. */
+  replaces?: string;
   /** Paiement EN LIGNE resté sans réponse : contenu exact déjà envoyé (voir onlinePaymentGuard). */
   request?: OnlinePaymentRequest;
 };
@@ -88,7 +90,7 @@ export function validateOfflineDraft<K extends OfflineOperationKind>(kind: K, dr
 
 /** Local preparation only. This function never sends a request or issues a receipt. */
 export async function captureOfflineDraft<K extends OfflineOperationKind>(
-  userId: string, kind: K, draft: OfflineDraftPayloads[K], now = Date.now(),
+  userId: string, kind: K, draft: OfflineDraftPayloads[K], now = Date.now(), replacesId?: string,
 ): Promise<OfflineOperation<OfflineDraftPayloads[K]>> {
   const ticket = await readOfflineAccess(userId, now);
   if (!ticket || !roles[kind].includes(ticket.role)) throw new Error("Session locale ou rôle non autorisé.");
@@ -96,7 +98,7 @@ export async function captureOfflineDraft<K extends OfflineOperationKind>(
   const scope: OfflineScope = { userId: ticket.userId, schoolId: ticket.schoolId, schoolYearId: ticket.schoolYearId };
   const save = async () => {
     const operations = await listOfflineOperations(scope);
-    const existing = operations.find((operation) => operation.kind === kind
+    const existing = operations.find((operation) => operation.kind === kind && !operation.replacedBy && operation.id !== replacesId
       && operation.status !== "SERVER_CONFIRMED" && operation.status !== "REJECTED"
       && targetKey(kind, operation.payload) === targetKey(kind, draft));
     if (existing && kind === "payment_proposal" && existing.status !== "CONFLICT") {
@@ -108,11 +110,14 @@ export async function captureOfflineDraft<K extends OfflineOperationKind>(
     if (verified) throw new Error(verified);
     // Only new proposals receive a capture date. Never rewrite old queue entries
     // or alter their request fingerprints after a potentially successful send.
-    return queueOfflineOperation(scope, kind, kind === "payment_proposal" ? { ...draft, proposedAt: new Date(now).toISOString() } : draft);
+    if (kind !== "payment_proposal") return queueOfflineOperation(scope, kind, draft);
+    const payment = { ...draft, proposedAt: new Date(now).toISOString(), schoolName: ticket.schoolName, schoolYearName: ticket.schoolYearName,
+      ...(replacesId ? { replaces: replacesId } : {}) };
+    return replacesId ? queueOfflineOperation(scope, kind, payment, undefined, replacesId) : queueOfflineOperation(scope, kind, payment);
   };
   const operation = typeof navigator !== "undefined" && "locks" in navigator
     ? await navigator.locks.request(`acadea-offline-draft-${scope.userId}`, { mode: "exclusive" }, save)
     : await save();
-  if (typeof window !== "undefined") window.dispatchEvent(new Event("acadea:offline-operation-queued"));
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("acadea:offline-operation-queued", { detail: operation }));
   return operation;
 }

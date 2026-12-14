@@ -705,7 +705,8 @@ export function ControlModule({
       const payment = await createPaymentTransaction({ schoolYearId: year.id, studentId, feeTypeId: selectedFeeTypeValue, ...(selectedPaymentDebt ? { debtSchoolYearId: selectedPaymentDebt.schoolYearId } : {}), amount: paymentAmount, note: trimmedNote || undefined, clientRequestId: requestId },
         // Garde-fou du double paiement : gardé sur l'appareil avant l'envoi, vérifié avec le même numéro.
         { userId: user.id, schoolId: school.id, studentName: [selectedPaymentStudent.nom, selectedPaymentStudent.postnom, selectedPaymentStudent.prenom].filter(Boolean).join(" "),
-          feeName: selectedPaymentDebt?.feeName ?? selectedPaymentFee?.name, currency: selectedPaymentDebt?.currency ?? year.currency ?? school.currency });
+          feeName: selectedPaymentDebt?.feeName ?? selectedPaymentFee?.name, currency: selectedPaymentDebt?.currency ?? year.currency ?? school.currency,
+          className: selectedPaymentStudent.className, cashierName: user.name, schoolName: school.name, schoolYearName: year.name });
       const recovered = (payment as { recovered?: boolean }).recovered;
       paymentHistory.prependItem(payment);
       void refreshExpenseCashBalance().catch(() => {});

@@ -24,6 +24,9 @@ export type OfflineOperation<T = unknown> = {
   online?: true;
   /** Reçu officiel rendu par le serveur quand un paiement resté sans réponse a été vérifié. */
   receiptNumber?: string;
+  paymentId?: string;
+  /** Paiement refusé puis corrigé : numéro interne du paiement qui le remplace. Plus jamais envoyé ni compté. */
+  replacedBy?: string;
 };
 
 type StoredOperation = Omit<OfflineOperation, "payload"> & { partition: string; iv: number[]; ciphertext: ArrayBuffer };
@@ -163,7 +166,7 @@ const nextStatus: Record<OfflineOperationStatus, OfflineOperationStatus[]> = {
 };
 
 export async function queueOfflineOperation<T>(scope: OfflineScope, kind: OfflineOperationKind, payload: T,
-  onlinePaymentId?: string): Promise<OfflineOperation<T>> {
+  onlinePaymentId?: string, replacesId?: string): Promise<OfflineOperation<T>> {
   const scopeKey = partition(scope);
   if (!["grade", "attendance", "student_enrollment", "payment_proposal"].includes(kind)) throw new Error("Type d'opération locale invalide.");
   const database = await openDatabase();
@@ -177,6 +180,16 @@ export async function queueOfflineOperation<T>(scope: OfflineScope, kind: Offlin
       // Paiement en ligne : il part tout de suite, il est donc déjà « en cours de vérification ».
       ...(onlinePaymentId ? { status: "SYNCING", attempts: 1, online: true } : { status: "LOCAL_PENDING", attempts: 0 }), payload };
     const write = database.transaction("operations", "readwrite");
+    if (replacesId) {
+      // Une seule écriture pour les deux : jamais un nouveau paiement sans que l'ancien refusé soit marqué « remplacé ».
+      const refused = await requestResult(write.objectStore("operations").get(replacesId)) as StoredOperation | undefined;
+      if (!refused || refused.partition !== scopeKey || refused.kind !== "payment_proposal" || refused.replacedBy
+        || !["CONFLICT", "REJECTED"].includes(refused.status)) {
+        write.abort();
+        throw new Error("Seul un paiement refusé, pas encore remplacé, peut être corrigé.");
+      }
+      write.objectStore("operations").put({ ...refused, replacedBy: operation.id } satisfies StoredOperation);
+    }
     const metadata = { id: operation.id, kind: operation.kind, scope: operation.scope,
       createdAt: operation.createdAt, expiresAt: operation.expiresAt, status: operation.status, attempts: operation.attempts,
       ...(operation.online ? { online: operation.online } : {}) };
@@ -223,15 +236,15 @@ export async function countUnsentOfflineOperations(userId: string): Promise<numb
 }
 
 /** Partie pure du comptage (testée sans IndexedDB). */
-export function countUnsentRows(rows: readonly Pick<OfflineOperation, "scope" | "status">[], userId: string): number {
-  return rows.filter((row) => row.scope?.userId === userId && UNSENT_OFFLINE_STATUSES.includes(row.status)).length;
+export function countUnsentRows(rows: readonly Pick<OfflineOperation, "scope" | "status" | "replacedBy">[], userId: string): number {
+  return rows.filter((row) => row.scope?.userId === userId && !row.replacedBy && UNSENT_OFFLINE_STATUSES.includes(row.status)).length;
 }
 
 export async function listOfflineOperations<T = unknown>(scope: OfflineScope): Promise<OfflineOperation<T>[]> {
   return (await inspectOfflineOperations<T>(scope)).operations;
 }
 
-export async function transitionOfflineOperation(scope: OfflineScope, id: string, status: OfflineOperationStatus, error?: string, receiptNumber?: string): Promise<void> {
+export async function transitionOfflineOperation(scope: OfflineScope, id: string, status: OfflineOperationStatus, error?: string, receipt?: { receiptNumber?: string; paymentId?: string }): Promise<void> {
   const scopeKey = partition(scope);
   const database = await openDatabase();
   try {
@@ -241,7 +254,7 @@ export async function transitionOfflineOperation(scope: OfflineScope, id: string
     if (!row || row.partition !== scopeKey) throw new Error("Opération locale introuvable dans ce périmètre.");
     if (!nextStatus[row.status].includes(status)) throw new Error("Transition de synchronisation invalide.");
     store.put({ ...row, status, attempts: status === "SYNCING" ? row.attempts + 1 : row.attempts, error: error?.slice(0, 300),
-      ...(receiptNumber ? { receiptNumber: receiptNumber.slice(0, 60) } : {}) });
+      ...(receipt?.receiptNumber ? { receiptNumber: receipt.receiptNumber.slice(0, 60), paymentId: receipt.paymentId?.slice(0, 160) } : {}) });
     await finished(write);
   } finally { database.close(); }
 }

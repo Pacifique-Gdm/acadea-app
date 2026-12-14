@@ -13,9 +13,11 @@ import { listOfflineOperations, queueOfflineOperation, removeSettledOnlinePaymen
  */
 export type OnlinePaymentRequest = { schoolYearId: string; studentId?: string; formerStudentId?: string; feeTypeId: string;
   debtSchoolYearId?: string; amount: number; note?: string; clientRequestId: string };
-export type PaymentGuardContext = { userId: string; schoolId: string; studentName?: string; feeName?: string; currency?: "CDF" | "USD" };
+export type PaymentGuardContext = { userId: string; schoolId: string; studentName?: string; feeName?: string; currency?: "CDF" | "USD";
+  /** Pour le bon provisoire, si la réponse se perd. */
+  className?: string; cashierName?: string; schoolName?: string; schoolYearName?: string };
 export type GuardedPaymentPayload = { studentId: string; feeTypeId: string; amount: number; currency?: "CDF" | "USD";
-  studentName?: string; feeName?: string; request?: OnlinePaymentRequest };
+  studentName?: string; feeName?: string; className?: string; cashierName?: string; schoolName?: string; schoolYearName?: string; request?: OnlinePaymentRequest };
 type Operation = OfflineOperation<GuardedPaymentPayload>;
 
 /** La liste locale a changé : le panneau la relit, sans envoyer tout de suite. */
@@ -74,7 +76,7 @@ export function alreadyVerifiedMessage(operations: readonly Operation[], payload
 }
 
 export function findWaitingPayment(operations: readonly Operation[], payload: GuardedPaymentPayload): Operation | undefined {
-  return operations.find((item) => item.kind === "payment_proposal" && WAITING.includes(item.status) && samePayment(item.payload, payload));
+  return operations.find((item) => item.kind === "payment_proposal" && !item.replacedBy && WAITING.includes(item.status) && samePayment(item.payload, payload));
 }
 
 /** Contenu envoyé à nouveau : strictement le même ; le jour d'origine n'est ajouté que si l'on a changé de jour. */
@@ -151,7 +153,8 @@ export async function sendGuardedPayment<P extends { receiptNumber?: string }>(i
   // Copie exacte de ce qui part sur le réseau : mêmes champs, même ordre, donc même empreinte au serveur.
   const request = JSON.parse(JSON.stringify(input)) as OnlinePaymentRequest;
   const payload: GuardedPaymentPayload = { studentId: input.formerStudentId ?? input.studentId ?? "", feeTypeId: input.feeTypeId, amount: input.amount,
-    currency: context.currency, studentName: context.studentName, feeName: context.feeName, request };
+    currency: context.currency, studentName: context.studentName, feeName: context.feeName, className: context.className, cashierName: context.cashierName,
+    schoolName: context.schoolName, schoolYearName: context.schoolYearName, request };
   const entry = await withPaymentEntryLock(scope.userId, () => claim(scope, request, payload));
   const keep = async (error: unknown) => {
     await transitionOfflineOperation(scope, entry.id, "RETRYABLE_ERROR", UNCERTAIN_PAYMENT_MESSAGE).catch(() => undefined);

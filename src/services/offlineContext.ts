@@ -18,7 +18,9 @@ export type OfflineGradeCourse = { assignmentId: string; classId: string; subjec
 export type OfflineContext = { role: AppUser["role"]; savedAt: string; schoolId: string; schoolYearId: string;
   students: OfflineStudent[]; classes: OfflineClass[];
   fees: Array<{ id: string; name: string; amount: number; currency: "CDF" | "USD" }>;
-  courses: OfflineGradeCourse[]; existingAttendanceIds: string[] };
+  courses: OfflineGradeCourse[]; existingAttendanceIds: string[];
+  /** Nom du compte, écrit sur le bon provisoire du Caissier. */
+  userName?: string };
 
 const studentName = (row: { nom?: string; postnom?: string; prenom?: string }) =>
   [row.nom, row.postnom, row.prenom].filter(Boolean).join(" ").trim();
@@ -31,7 +33,8 @@ export async function prepareOfflineContext(user: AppUser, school: School, year:
     || year.status !== "active" || school.status !== "active") return;
   const scope: OfflineScope = { userId: user.id, schoolId: school.id, schoolYearId: year.id };
   const context: OfflineContext = { role: user.role, savedAt: new Date().toISOString(), schoolId: school.id,
-    schoolYearId: year.id, students: [], classes: [], fees: [], courses: [], existingAttendanceIds: [] };
+    schoolYearId: year.id, students: [], classes: [], fees: [], courses: [], existingAttendanceIds: [],
+    ...(user.role === "cashier" && user.name ? { userName: user.name } : {}) };
   if (user.role === "teacher") {
     const grading = await loadTeacherGrading(school.id, year.id);
     if (grading.teacher.userId !== user.id) return;

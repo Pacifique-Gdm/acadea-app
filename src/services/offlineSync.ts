@@ -118,7 +118,7 @@ async function verifyOnlinePayment(scope: OfflineScope, operation: PendingOperat
     } catch { return "DONE"; } // réglé entre-temps devant le Caissier
     try {
       const { payment } = await submit(scope, operation);
-      await transitionOfflineOperation(scope, operation.id, "SERVER_CONFIRMED", undefined, payment?.receiptNumber);
+      await transitionOfflineOperation(scope, operation.id, "SERVER_CONFIRMED", undefined, { receiptNumber: payment?.receiptNumber, paymentId: payment?.id });
       announcePaymentVerified(operation.id, payment?.receiptNumber ?? "", payment);
       if (typeof window !== "undefined") window.dispatchEvent(new Event("acadea:financial-projection-changed"));
       return "DONE";
@@ -147,7 +147,9 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
       continue;
     }
     if (operation.status === "SYNCING") await transitionOfflineOperation(scope, operation.id, "RETRYABLE_ERROR", "Vérification après interruption.");
-    if (Date.parse(operation.expiresAt) <= Date.now()) {
+    // Paiement déjà envoyé au moins une fois : il est peut-être enregistré, seul le serveur peut le dire.
+    const maybeRecorded = operation.kind === "payment_proposal" && operation.attempts > 0;
+    if (!maybeRecorded && Date.parse(operation.expiresAt) <= Date.now()) {
       await transitionOfflineOperation(scope, operation.id, "REJECTED", operation.kind === "payment_proposal"
         ? "Ce paiement n'a pas été enregistré : il n'a pas été envoyé dans les 30 jours. Montrez-le à l'Administrateur."
         : "Brouillon expiré : vérification humaine nécessaire.");
@@ -157,8 +159,9 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
     await transitionOfflineOperation(scope, operation.id, "SYNCING");
     onChange?.();
     try {
-      await submit(scope, operation);
-      await transitionOfflineOperation(scope, operation.id, "SERVER_CONFIRMED");
+      const { payment } = await submit(scope, operation);
+      await transitionOfflineOperation(scope, operation.id, "SERVER_CONFIRMED", undefined,
+        payment ? { receiptNumber: payment.receiptNumber, paymentId: payment.id } : undefined);
       if (typeof window !== 'undefined' && ['student_enrollment', 'payment_proposal'].includes(operation.kind)) {
         window.dispatchEvent(new Event('acadea:financial-projection-changed'));
       }
@@ -166,9 +169,12 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
       const error = cause as Error & { status?: number; code?: string };
       const authenticationFailure = error.status === 401 || error.code === "unauthenticated"
         || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
-      const temporaryFailure = [408, 425, 429].includes(error.status ?? 0);
-      const status = error.status === 409 ? "CONFLICT" : authenticationFailure || temporaryFailure || !error.status || error.status >= 500
-        ? "RETRYABLE_ERROR" : "REJECTED";
+      // « La caisse a changé pendant l'opération » : passager, le même paiement repart avec le même numéro.
+      const temporaryFailure = [408, 425, 429].includes(error.status ?? 0) || (operation.kind === "payment_proposal" && error.code === "cash-balance-conflict")
+        // Droit refusé avant tout contrôle du numéro interne : ne prouve pas qu'un envoi précédent n'a rien enregistré.
+        || (maybeRecorded && error.status === 403);
+      const status = authenticationFailure || temporaryFailure || !error.status || error.status >= 500 ? "RETRYABLE_ERROR"
+        : error.status === 409 ? "CONFLICT" : "REJECTED";
       await transitionOfflineOperation(scope, operation.id, status, error.message || "Réponse serveur indisponible.");
       if (authenticationFailure) { onChange?.(); return "AUTH_REQUIRED"; }
     }

@@ -79,7 +79,7 @@ export function FormerStudentPaymentForm({ userId, school, year, students, payme
       submitting.current = true; setBusy(true);
       const payment = await createFormerStudentPaymentTransaction({ ...payload, clientRequestId: requestId },
         // Garde-fou du double paiement : gardé sur l'appareil avant l'envoi, vérifié avec le même numéro.
-        { userId, schoolId: school.id, studentName: selected.name, feeName: debt.feeName, currency: debt.currency });
+        { userId, schoolId: school.id, studentName: selected.name, feeName: debt.feeName, currency: debt.currency, className: selected.className, schoolName: school.name, schoolYearName: year.name });
       attempt.current = null;
       setRecorded({ payment, student: selected });
       setAmount(""); setNote("");
