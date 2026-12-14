@@ -109,6 +109,10 @@ export async function changeOwnPassword(current: string, next: string) {
     const code = typeof (cause as { code?: unknown })?.code === "string" ? (cause as { code: string }).code : "";
     throw new Error(OWN_PASSWORD_ERRORS[code] ?? "Le mot de passe n'a pas pu être changé. Réessayez.");
   }
+  // 14/12/2026 : Firebase annule tout jeton dont l'heure de CONNEXION est plus ancienne que la seconde du changement, et
+  // renouveler un jeton ne change pas cette heure. Quand la vérification et le changement tombaient sur deux secondes
+  // différentes, la trace était refusée deux fois puis perdue. Se reconnecter ici, avec le nouveau mot de passe, règle l'heure.
+  await authModule.reauthenticateWithCredential(user, authModule.EmailAuthProvider.credential(user.email, next)).catch(() => undefined);
   // La trace ne bloque jamais : le mot de passe est déjà changé.
   // Petit lot 2 (10/12/2026) : changer le mot de passe annule les anciens jetons, et le serveur refuse un jeton annulé
   // (verifyIdToken(token, true)). La trace part donc avec un jeton NEUF pris après le changement ; si le serveur le refuse
