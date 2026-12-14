@@ -120,7 +120,7 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     expect(new Set(receipts).size).toBe(receipts.length);
     expect(payment.receiptNumber).toMatch(/^REC-\d{4}-\d{4}$/);
     // Caisse : +125,35 FC exactement.
-    const cashAfter = await readCashBalance({ db: db!, schoolId: f.school, schoolYearId: f.year, currency: "CDF", yearCurrency: "CDF" });
+    const cashAfter = await readCashBalance({ db: f.db, schoolId: f.school, schoolYearId: f.year, currency: "CDF", yearCurrency: "CDF" });
     expect(cashAfter.availableCents - cashBefore.availableCents).toBe(12_535);
     expect(sent.body.proposedAt).toBe(new Date(dayJ).toISOString());
     expect((await f.db.collection("payments").where("studentId", "==", studentId).get()).size).toBe(1);
