@@ -4,6 +4,7 @@
 // ronde de l'en-tête (même signal que « Enfants »). Aucun bouton « Actualiser ».
 import { getCurrentFirebaseIdToken } from "../../services/auth";
 import { resolveApiUrl } from "../../config/apiUrl";
+import { readPrefectPayload } from "./prefectDashboard";
 
 export interface PrefectPaymentClass { className: string; students: number; settled: number; remaining: number; unknown: number; settledRate: number | null; remainingRate: number | null }
 export interface PrefectPayments {
@@ -36,7 +37,7 @@ export async function loadPrefectPayments(uid: string, schoolId: string, schoolY
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "prefect-payments", schoolId, schoolYearId }),
   });
-  const payload = await response.json().catch(() => ({})) as Partial<PrefectPayments> & { error?: string };
+  const payload = await readPrefectPayload<Partial<PrefectPayments>>(response);
   if (!response.ok || !Array.isArray(payload.classes) || !payload.overall) throw new Error(payload.error || "Situation des paiements indisponible.");
   const payments = payload as PrefectPayments;
   cache.set(cacheKey(uid, schoolId, schoolYearId), { payments, refreshSeen: options.headerRefresh ?? 0 });

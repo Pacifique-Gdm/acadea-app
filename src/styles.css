@@ -809,6 +809,8 @@ html.dark .secondary-button:not(.acadea-pdf *) { background-color: #0f172a; bord
 html.dark .dashboard-date-input:not(.acadea-pdf *) { color: #e2e8f0; }
 /* 7/12/2026 : texte d'exemple assez clair pour être lu, et champs sans fond choisi posés sur leur carte (le navigateur
    leur donnait un carré gris). « :where » : le moindre style propre à un champ passe avant. */
+/* Exemple trop long pour un petit téléphone : il finit par « … », jamais au milieu d'une lettre (14/12/2026). */
+.input:placeholder-shown { text-overflow: ellipsis; }
 html.dark .input::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input, textarea)::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], .acadea-pdf *), textarea:not(.acadea-pdf *)) { background-color: transparent; }

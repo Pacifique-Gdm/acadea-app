@@ -160,7 +160,7 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
       <p className="mx-0.5 mt-1.5 min-h-[18px] text-[12.5px] text-slate-500" aria-live="polite" data-menu-summary>{summary}</p>
     </div>
     {!anyMatch && <div className="rounded-md border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-600" role="status">
-      <p className="font-bold text-ink">Aucun outil ne correspond à « {query.trim()} ».</p>
+      <p className="font-bold text-ink">Aucun outil ne correspond à «&nbsp;{query.trim()}&nbsp;».</p>
       <p>Vérifiez l'orthographe ou essayez un autre mot.</p>
       <button type="button" className="secondary-button mx-auto mt-3" onClick={() => setQuery("")}>Effacer la recherche</button>
     </div>}

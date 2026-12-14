@@ -3,6 +3,22 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.76.0] — 2026-12-14 — Fonctionnalité
+- Horaires : réserver des heures sans cours (récréation, sport commun, réunion) ; moins de cours que d'heures accepté, le reste devient « Heure libre (étude) » ; seule la surcharge est refusée
+
+## [1.75.1] — 2026-12-14 — Correction
+- Petits défauts d'affichage
+- Nombre de classes : même définition partout (classes ouvertes, « dont X sans élèves ») sur l'Accueil de l'école, son PDF et l'Accueil du Préfet ; une classe divisée n'est plus comptée en double
+- Accueil du Préfet : titre « Pilotage de l'école » quand il couvre toute l'école ; message clair quand le serveur a une panne
+- Phrase des dépenses de l'Accueil plus simple quand il n'y a aucune dépense (montants inchangés)
+- Préfet : quand le serveur ne répond pas, message clair « Impossible de joindre Acadéa… » au lieu de « Personnel de mes sections indisponible »
+- « ? », « » » et « : » ne commencent plus une ligne sur petit téléphone ; bouton « PDF » de la Répartition entier
+- Détail d'une demande d'indisponibilité : date en français
+- Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
+- Homogénéité d'âge : les 3 filtres lisibles à 320 px (un par ligne)
+- Conseiller d'orientation, Résultats : nom complet de la classe (option, lettre de sous-classe) à côté du rang
+- Hors connexion : l'avertissement « section inconnue » n'apparaît plus deux fois
+
 ## [1.75.0] — 2026-12-14 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
 - Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes

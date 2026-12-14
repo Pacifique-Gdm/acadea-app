@@ -23,7 +23,7 @@ export function SchoolAcronymEditDrawer({ school, saving, error, onClose, onSave
   }>
     <label className="grid gap-1 text-sm font-semibold">Nouveau sigle<input className="input" value={acronym} onChange={(event) => setAcronym(event.target.value)} disabled={saving} /></label>
     <p className="text-sm text-slate-600">Le nouveau sigle changera les futures propositions d’adresses e-mail. Les adresses des comptes existants resteront inchangées.</p>
-    <label className="grid gap-1 text-sm font-semibold">Saisissez exactement « {SCHOOL_ACRONYM_CONFIRMATION} »<input className="input" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck={false} disabled={saving} /></label>
+    <label className="grid gap-1 text-sm font-semibold">Saisissez exactement «&nbsp;{SCHOOL_ACRONYM_CONFIRMATION}&nbsp;»<input className="input" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" spellCheck={false} disabled={saving} /></label>
     <ErrorNotice error={validationError} />
     <ErrorNotice error={error} />
   </AdminDrawer>;

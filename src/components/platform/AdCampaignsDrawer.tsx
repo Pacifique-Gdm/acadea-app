@@ -428,7 +428,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
 
           {draft.targetMode === "schools" && (
             <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3">
-              <input className="input" placeholder="Rechercher une école (nom ou sigle)…" value={schoolSearch} onChange={(event) => setSchoolSearch(event.target.value)} />
+              <input className="input" placeholder="Rechercher une école…" value={schoolSearch} onChange={(event) => setSchoolSearch(event.target.value)} />
               {filteredSchools.length > 0 && (
                 <div className="grid gap-1">
                   {filteredSchools.map((school) => (
