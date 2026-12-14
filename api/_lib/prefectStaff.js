@@ -1,7 +1,7 @@
 import { GradingApiError } from "./teacherGrading.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { teacherDisplayName } from "../../src/utils/personDisplay.js";
-import { requirePrefect } from "./prefectDashboard.js";
+import { emptyPrefectScope, requirePrefect, sectionInScope } from "./prefectDashboard.js";
 import { teacherSections } from "./studySectionScope.js";
 
 // Lot P3 (Préfet d'études) : enseignants de SES sections, avec leurs cours, leur charge
@@ -25,17 +25,17 @@ const sectionOfClassIn = (classes) => createClassSectionResolver({ classes });
  * est une section du Préfet, ou s'il a une affectation active dans une classe de ses sections.
  * Seuls les cours des classes de ses sections sont comptés.
  */
-export function computePrefectStaff({ sections, today, teachers, teacherUsers = [], classes, subjects, assignments, requests }) {
-  const allowed = new Set(sections);
+export function computePrefectStaff({ sections, wholeSchool = false, today, teachers, teacherUsers = [], classes, subjects, assignments, requests }) {
+  const allowed = new Set(sections), scope = { sections, wholeSchool };
   const sectionOfClass = sectionOfClassIn(classes);
-  const scopedClasses = new Map(classes.filter((item) => allowed.has(sectionOfClass(item)) && item.active !== false).map((item) => [item.id, item]));
+  const scopedClasses = new Map(classes.filter((item) => sectionInScope(scope, sectionOfClass(item)) && item.active !== false).map((item) => [item.id, item]));
   const subjectName = new Map(subjects.map((item) => [item.id, textField(item.name)]));
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
   const activeAssignments = assignments.filter((item) => item.active !== false && scopedClasses.has(item.classId));
 
   const rows = teachers.filter((teacher) => teacher.status !== "inactive" && !teacher.deletedAt).map((teacher) => {
     const own = activeAssignments.filter((item) => item.teacherId === teacher.id);
-    const inSections = teacherSections(teacher, userById.get(teacher.userId)).some((section) => allowed.has(section));
+    const inSections = wholeSchool || teacherSections(teacher, userById.get(teacher.userId)).some((section) => sectionInScope(scope, section));
     if (!inSections && !own.length) return null;
     const courses = own.map((item) => ({
       subjectName: subjectName.get(item.subjectId) || "Cours",
@@ -61,8 +61,9 @@ export async function listPrefectStaff({ db, caller, body }) {
   const schoolId = text(body.schoolId, "École"), schoolYearId = text(body.schoolYearId, "Année scolaire");
   const today = text(body.today, "Date");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new GradingApiError(400, "invalid-argument", "Date invalide.");
-  const { sections } = await requirePrefect(db, caller, schoolId, schoolYearId);
-  if (!sections.length) return { sections: [], today, teachers: [] };
+  const scope = await requirePrefect(db, caller, schoolId, schoolYearId);
+  const { sections, wholeSchool } = scope;
+  if (emptyPrefectScope(scope)) return { sections: [], today, teachers: [] };
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
   const [teachers, teacherUsers, classes, subjects, assignments, requests] = await Promise.all([
     scoped("teachers").get().then(serialize),
@@ -72,5 +73,5 @@ export async function listPrefectStaff({ db, caller, body }) {
     scoped("pedagogicalAssignments").where("active", "==", true).get().then(serialize),
     scoped("teacherAvailabilityRequests").where("status", "==", "APPROVED").get().then(serialize),
   ]);
-  return computePrefectStaff({ sections, today, teachers, teacherUsers, classes, subjects, assignments, requests });
+  return computePrefectStaff({ sections, wholeSchool, today, teachers, teacherUsers, classes, subjects, assignments, requests });
 }

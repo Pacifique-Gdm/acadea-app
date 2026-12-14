@@ -1,5 +1,5 @@
 import { GradingApiError } from "./teacherGrading.js";
-import { requirePrefect } from "./prefectDashboard.js";
+import { emptyPrefectScope, prefectScopedStudents, requirePrefect, sectionInScope } from "./prefectDashboard.js";
 
 // Lot P2 (Préfet d'études) : discipline de SES sections, en lecture seule.
 // Le serveur lit les sanctions saisies par le Directeur de discipline et ne renvoie que celles
@@ -11,12 +11,11 @@ const text = (value, label) => {
   return value.trim();
 };
 const serialize = (snapshot) => snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
-const chunks = (values) => Array.from({ length: Math.ceil(values.length / 30) }, (_, index) => values.slice(index * 30, index * 30 + 30));
 const textField = (value) => typeof value === "string" ? value : "";
 
-export function projectPrefectSanctions({ sections, students, sanctions }) {
-  const allowed = new Set(sections);
-  const scoped = new Map(students.filter((student) => allowed.has(student.section) && !student.deletedAt).map((student) => [student.id, student]));
+export function projectPrefectSanctions({ sections, wholeSchool = false, students, sanctions }) {
+  const scope = { sections, wholeSchool };
+  const scoped = new Map(students.filter((student) => sectionInScope(scope, student.section) && !student.deletedAt).map((student) => [student.id, student]));
   return sanctions.filter((sanction) => scoped.has(sanction.studentId))
     .map((sanction) => {
       const student = scoped.get(sanction.studentId);
@@ -37,12 +36,12 @@ export function projectPrefectSanctions({ sections, students, sanctions }) {
 
 export async function listPrefectDiscipline({ db, caller, body }) {
   const schoolId = text(body.schoolId, "École"), schoolYearId = text(body.schoolYearId, "Année scolaire");
-  const { sections } = await requirePrefect(db, caller, schoolId, schoolYearId);
-  if (!sections.length) return { sanctions: [] };
+  const scope = await requirePrefect(db, caller, schoolId, schoolYearId);
+  if (emptyPrefectScope(scope)) return { sanctions: [] };
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
   const [students, sanctions] = await Promise.all([
-    Promise.all(chunks(sections).map((part) => scoped("students").where("section", "in", part).get())).then((list) => list.flatMap(serialize)),
+    prefectScopedStudents(scoped, scope),
     scoped("disciplineSanctions").get().then(serialize),
   ]);
-  return { sanctions: projectPrefectSanctions({ sections, students, sanctions }) };
+  return { sanctions: projectPrefectSanctions({ sections: scope.sections, wholeSchool: scope.wholeSchool, students, sanctions }) };
 }
