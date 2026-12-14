@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { AppUser, School, SchoolYear, Student, UserRole } from "../types";
+import type { AppUser, School, SchoolYear, Student } from "../types";
 import { YearPassageCard } from "../components/students/YearPassageCard";
 import { yearPassageCard, yearWithPassageProgress } from "./yearPassageCard";
 
@@ -14,7 +14,7 @@ function situation({ debut = 2027, role = "school_admin", neuve = {}, vieille = 
 } = {}) {
   const year = annee(debut, "active", neuve);
   return yearPassageCard({
-    user: { id: "u", schoolId: "e1", role: role as UserRole, status: "active", ...compte } as AppUser,
+    user: { id: "u", schoolId: "e1", role: role as AppUser["role"], status: "active", ...compte } as AppUser,
     school: { id: "e1", status: "active", activeSchoolYearId: `y${debut}`, ...ecole } as School,
     year, schoolYears: [year, annee(debut - 1, "archived", vieille)], students,
   });
