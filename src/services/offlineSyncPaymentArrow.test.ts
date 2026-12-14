@@ -105,4 +105,10 @@ describe("paiement hors ligne et flèche ↻", () => {
     expect(panel).toContain("useLoadFailure(waitingToSend ?");
     expect(panel).toContain("await syncOfflineOperations(stableScope, refresh)");
   });
+
+  it("l'avis hors ligne est posé sous l'en-tête : il ne cache jamais la flèche ↻", () => {
+    const panel = readFileSync("src/components/offline/OfflineQueuePanel.tsx", "utf8");
+    expect(panel).toContain('className="fixed left-3 right-3 top-[4.5rem] z-[80]');
+    expect(panel).not.toContain("right-3 top-4 z-[80]");
+  });
 });

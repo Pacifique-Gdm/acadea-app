@@ -138,7 +138,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     if (!loading && outstanding === 0 && OPERATION_NOTICES.includes(notice)) setNotice("");
   }, [loading, outstanding, notice]);
   const content = <div>
-    {(notice || needsIntervention) && !open && <Notice tone="wait" role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-4 z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
+    {/* PR 330 : sous l'en-tête, jamais sur la flèche ↻ (seul moyen de réessayer). */}
+    {(notice || needsIntervention) && !open && <Notice tone="wait" role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
       action={(needsIntervention || !online || hasRetryable || authRequired) ? <button type="button" className="secondary-button" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button> : undefined}>
       <span>{needsIntervention ? error || action.error || `Des opérations nécessitent votre intervention (${outstanding}).` : notice}</span>
     </Notice>}
