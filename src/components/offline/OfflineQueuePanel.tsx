@@ -14,6 +14,7 @@ import { formatDateAtHour } from "../../utils/roleLabels";
 import { offlineInterventionNeeded } from "./offlineIntervention";
 import { offlineEnrollmentStudentName } from "../../utils/offlineFormChoices";
 import { Notice } from "../ui/Notice";
+import { useLoadFailure } from "../ui/loadFailures";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -64,8 +65,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   }, [stableScope, scopeKey]);
   const sync = useCallback((automatic = false) => {
     // A manual retry may succeed even when navigator.onLine is stale.
-    if (automatic && (!autoSync || navigator.onLine === false)) return;
-    void run("sync", async () => {
+    if (automatic && (!autoSync || navigator.onLine === false)) return Promise.resolve();
+    return run("sync", async () => {
       const before = await inspectOfflineOperations(stableScope);
       const result = await syncOfflineOperations(stableScope, refresh);
       const after = await inspectOfflineOperations(stableScope);
@@ -90,13 +91,13 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   }, [autoSync, refresh, stableScope, run]);
   useEffect(() => {
     refresh();
-    sync(true);
-    const onOnline = () => { setOnline(true); setNotice("Connexion détectée. Vérification de la session et des services en cours."); refresh(); sync(true); };
+    void sync(true);
+    const onOnline = () => { setOnline(true); setNotice("Connexion détectée. Vérification de la session et des services en cours."); refresh(); void sync(true); };
     const onOffline = () => { setOnline(false); setNotice("Connexion interrompue. Les opérations compatibles restent locales."); refresh(); };
-    const onFocus = () => { refresh(); sync(true); };
+    const onFocus = () => { refresh(); void sync(true); };
     const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
     const unsubscribeAuth = auth ? onAuthStateChanged(auth, (user) => {
-      if (user?.uid === stableScope.userId) { setAuthRequired(false); sync(true); }
+      if (user?.uid === stableScope.userId) { setAuthRequired(false); void sync(true); }
     }) : undefined;
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -116,10 +117,15 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   useEffect(() => {
     const retryable = operations.filter((item) => item.status === "RETRYABLE_ERROR");
     if (!autoSync || !online || authRequired || loading || !retryable.length) return;
-    const timer = window.setTimeout(() => sync(true), offlineRetryDelay(Math.max(...retryable.map((item) => item.attempts))));
+    const timer = window.setTimeout(() => void sync(true), offlineRetryDelay(Math.max(...retryable.map((item) => item.attempts))));
     return () => window.clearTimeout(timer);
   }, [autoSync, online, authRequired, loading, operations, sync]);
   const hasRetryable = !loading && operations.some((item) => item.status === "RETRYABLE_ERROR");
+  // PR 330 : la flèche ↻ de l'en-tête lance seulement l'envoi habituel (même numéro interne, un seul envoi à la fois).
+  // Elle ne reprend que ce qui attend ou a été refusé par le réseau ; un refus de montant, de règle ou un doute reste arrêté.
+  const waitingToSend = autoSync && !loading && operations.some((item) => item.status === "LOCAL_PENDING" || item.status === "RETRYABLE_ERROR");
+  const sendFromArrow = useCallback(() => sync(), [sync]);
+  useLoadFailure(waitingToSend ? "Des opérations hors connexion attendent l'envoi" : "", sendFromArrow);
   const outstanding = loading ? 0 : operations.filter((operation) => operation.status !== "SERVER_CONFIRMED").length + unreadableCount;
   const needsIntervention = offlineInterventionNeeded({ loading, operations, unreadableCount, authRequired, readError: error, syncError: action.error });
   useEffect(() => {

@@ -18,7 +18,12 @@ export function offlineRetryDelay(attempts: number, random = Math.random()): num
 }
 
 async function submit(scope: OfflineScope, operation: PendingOperation): Promise<void> {
-  const token = await getCurrentFirebaseIdToken();
+  const token = await getCurrentFirebaseIdToken().catch((cause: unknown) => {
+    // Rien n'est parti : ce n'est jamais un doute sur un paiement.
+    const error = (cause instanceof Error ? cause : new Error(String(cause))) as Error & { network?: boolean };
+    error.network = true;
+    throw error;
+  });
   if (auth?.currentUser?.uid !== scope.userId) {
     const error = new Error("Le compte connecté ne correspond plus au brouillon local.") as Error & { code: string };
     error.code = "auth/account-mismatch";
@@ -63,9 +68,17 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   let response: Response;
   let result: ApiResult;
   try {
-    response = await fetch(resolveApiUrl(endpoint), { method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...VERSION_HEADERS },
-      body: JSON.stringify(body), signal: controller.signal });
+    try {
+      response = await fetch(resolveApiUrl(endpoint), { method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...VERSION_HEADERS },
+        body: JSON.stringify(body), signal: controller.signal });
+    } catch (cause) {
+      // Aucune réponse : refus du RÉSEAU. Le renvoi garde le même numéro interne ; le serveur rend alors le même paiement.
+      const error = new Error("Réseau indisponible : l'opération est gardée sur cet appareil.") as Error & { network: boolean; cause: unknown };
+      error.network = true;
+      error.cause = cause;
+      throw error;
+    }
     result = await response.json().catch(() => ({})) as ApiResult;
   } finally {
     clearTimeout(timeout);
@@ -86,6 +99,20 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
       || result.payment.schoolYearId !== scope.schoolYearId || result.payment.studentId !== proposal.studentId
       || result.payment.currency !== proposal.currency) throw new Error("Accusé de paiement incomplet ou incohérent.");
   }
+}
+
+/** Consigne d'un paiement hors ligne qui ne sera pas renvoyé. */
+export const SHOW_ADMIN = "Montrez-le à l'Administrateur.";
+
+/**
+ * PR 330 (demande de Pacifique) : un paiement hors ligne n'est renvoyé que s'il a été refusé par le RÉSEAU
+ * (aucune réponse, session à rétablir, serveur occupé 408/425/429). Refus de montant ou de règle : « REJECTED ».
+ * Dans le doute (accusé incomplet, erreur 5xx, réponse illisible) : « CONFLICT », jamais renvoyé.
+ */
+export function paymentFailureStatus(error: { status?: number; network?: boolean }, notProcessed: boolean): "RETRYABLE_ERROR" | "REJECTED" | "CONFLICT" {
+  if (error.network || notProcessed) return "RETRYABLE_ERROR";
+  if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409) return "REJECTED";
+  return "CONFLICT";
 }
 
 async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise<OfflineSyncResult> {
@@ -113,6 +140,15 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
       const authenticationFailure = error.status === 401 || error.code === "unauthenticated"
         || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
       const temporaryFailure = [408, 425, 429].includes(error.status ?? 0);
+      if (operation.kind === "payment_proposal") {
+        const status = paymentFailureStatus(error, authenticationFailure || temporaryFailure);
+        const message = status === "RETRYABLE_ERROR" ? error.message || "Réseau indisponible."
+          : `${(error.message || "Paiement non confirmé par le serveur.").replace(/\s*$/, "")} ${SHOW_ADMIN}`;
+        await transitionOfflineOperation(scope, operation.id, status, message);
+        if (authenticationFailure) { onChange?.(); return "AUTH_REQUIRED"; }
+        onChange?.();
+        continue;
+      }
       const status = error.status === 409 ? "CONFLICT" : authenticationFailure || temporaryFailure || !error.status || error.status >= 500
         ? "RETRYABLE_ERROR" : "REJECTED";
       await transitionOfflineOperation(scope, operation.id, status, error.message || "Réponse serveur indisponible.");
