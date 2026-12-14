@@ -439,3 +439,126 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await f.cleanup();
   }
 });
+
+// Ajout (1.75.0) : captures et vérifications des corrections B, C et E de la relecture.
+//  - B : FINALC, fin de scolarité DÉJÀ confirmée dans l'année archivée → « fin de cycle », case « redoublant » bloquée, jamais en attente.
+//  - C : 1ère Humanité sans 2ème Humanité, choix « Ouvrir la classe suivante » → le résumé par classe dit « 2 passent », jamais « quittent ».
+//  - E : FINALD en attente depuis 2027-2028 ; en 2028-2029, le Secrétaire le voit encore et « Reprend l'année » crée sa fiche dans 2028-2029.
+test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attente d'une année passée", async ({ browser }) => {
+  test.setTimeout(360_000);
+  const f = fixture(), sessions: BrowserContext[] = [];
+  const shot = async (page: Page, name: string, focus?: Locator) => {
+    for (const size of [WIDE, NARROW]) {
+      await page.setViewportSize(size);
+      await settled(page);
+      if (focus) await focus.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath(`${name}-${size.width}.png`) });
+      expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-drawer-panel], [role=dialog]")]
+        .every((element) => element.scrollWidth <= element.clientWidth + 1)), `${name} : débordement à ${size.width}`).toBe(true);
+    }
+    await page.setViewportSize(WIDE);
+  };
+  try {
+    await f.seed(["school_admin", "secretary"]);
+    const oldYear = f.year, newYear = f.tag + "-new", thirdYear = f.tag + "-third";
+    await f.db.doc(`schoolYears/${oldYear}`).update({ startsAt: "2026-09-01", endsAt: "2027-07-31" });
+    const scope = { schoolId: f.school, schoolYearId: oldYear, active: true };
+    const h1 = f.tag + "-h1", h4 = f.tag + "-h4";
+    for (const [id, name] of [[h1, "1ère Humanité"], [h4, "4ème Humanité"]]) {
+      await f.put("classes/" + id, { ...scope, id, name, section: "Secondaire" });
+      await f.put(`classes/${id}-sc-A`, { ...scope, id: `${id}-sc-A`, name: `${name} - Sciences - A`, parentClassId: id, classOptionKey: `${id}::sciences`, option: "Sciences", subClassLabel: "A", section: "Secondaire" });
+    }
+    const sciences = (classId: string, className: string) => ({ classId, className, option: "Sciences", classOptionKey: `${classId}::sciences`, subClassId: `${classId}-sc-A`, subClassLabel: "A", section: "Secondaire" });
+    const ids: Record<string, string> = {};
+    const pupils: Array<[string, Record<string, unknown>]> = [
+      ["FINALC", { ...sciences(h4, "4ème Humanité"), terminalDecision: { type: "completed", decidedBy: f.tag + "-school_admin", decidedAt: "2027-07-01T09:00:00.000Z", sourceSchoolYearId: oldYear } }],
+      ["FINALD", sciences(h4, "4ème Humanité")],
+      ["HUMA1", sciences(h1, "1ère Humanité")], ["HUMA2", sciences(h1, "1ère Humanité")],
+    ];
+    for (const [index, [nom, place]] of pupils.entries()) {
+      ids[nom] = `${f.tag}-${nom.toLowerCase()}`;
+      await f.put("students/" + ids[nom], studentForPersistence({ id: ids[nom], schoolId: f.school, schoolYearId: oldYear, nom, postnom: "Fictif", prenom: "Deux", sexe: "M", birthDate: "2008-03-01", status: "ACTIVE", matricule: `E2E-PB-${index + 1}`, ...place }));
+    }
+    const activate = async (yearId: string, name: string, startsAt: string, endsAt: string, previous: string) => {
+      await f.put("schoolYears/" + yearId, { id: yearId, schoolId: f.school, name, status: "active", currency: "CDF", startsAt, endsAt });
+      await f.db.doc(`schoolYears/${previous}`).update({ status: "archived" });
+      await f.db.doc(`schools/${f.school}`).update({ activeSchoolYearId: yearId });
+      for (const role of ["school_admin", "secretary"]) await f.db.doc(`users/${f.tag}-${role}`).update({ activeSchoolYearId: yearId });
+    };
+    await activate(newYear, "2027-2028", "2027-09-01", "2028-07-31", oldYear);
+
+    const handlers = { "/api/provision-school-account": provision, "/api/manage-school": manageSchool, "/api/manage-financial-transaction": manageFinancial, "/api/manage-teacher-grading": manageTeacherGrading };
+    const admin = await f.session(browser, "school_admin", handlers); sessions.push(admin.context);
+    const page = admin.page;
+    page.setDefaultTimeout(40_000);
+    await page.setViewportSize(WIDE);
+    await openMenuTool(page, "Passage", "yearPassage");
+    const drawer = page.getByRole("dialog").filter({ hasText: "Faire le passage" });
+    await drawer.getByLabel("Année qui se termine").selectOption({ label: "2026-2027" });
+
+    // B : case bloquée, « Fin de scolarité déjà confirmée », compté en fin de cycle, jamais en attente.
+    const finalC = drawer.getByRole("checkbox", { name: /FINALC/ });
+    await expect(finalC).toBeVisible({ timeout: 60_000 });
+    await expect(finalC).toBeDisabled();
+    await expect(finalC).not.toBeChecked();
+    await expect(drawer.locator("label").filter({ hasText: "FINALC" })).toContainText("Fin de scolarité déjà confirmée");
+    const cards = drawer.getByLabel("Répartition des élèves disponibles");
+    await expect(cards).toContainText("1fin de cycle dans l'école");
+    await expect(cards).toContainText("1en attente de l'Examen d'État");
+    await shot(page, "B-finaliste-deja-sorti", finalC);
+
+    // C : classe suivante absente → « Ouvrir la classe suivante » ; le résumé par classe le compte comme passant.
+    await drawer.getByRole("button", { name: "Continuer" }).click();
+    const group = drawer.getByRole("group").filter({ hasText: "1ère Humanité" });
+    await expect(group).toContainText("classe suivante non organisée");
+    await group.getByRole("radio", { name: /Ouvrir la classe suivante/ }).check();
+    await shot(page, "C-ouvrir-classe-suivante", group);
+    await drawer.getByRole("button", { name: "Continuer" }).click();
+    const summary = drawer.getByLabel("Résumé par classe", { exact: true });
+    await expect(summary).toContainText(/1ère Humanité Sciences - A : 2 passent → 2ème Humanité/);
+    await expect(summary).toContainText("(classe suivante ouverte)");
+    await expect(summary.locator("li, p, div").filter({ hasText: "1ère Humanité" }).last()).not.toContainText(/quitt/i);
+    await expect(summary).toContainText("4ème Humanité Sciences - A : 1 en attente de l'Examen d'État");
+    await expect(drawer).not.toContainText(/\bpartis?\b/i);
+    await shot(page, "C-resume-par-classe-juste", summary);
+    await drawer.getByRole("button", { name: "Continuer" }).click();
+    await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
+    await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
+    await expect(drawer).toContainText("Passage d'année terminé : 2 élèves promus, 0 redoublant, 1 élève en attente de l'Examen d'État", { timeout: 90_000 });
+    await page.getByRole("button", { name: "Fermer le passage d'année" }).click();
+
+    // B (base) : FINALC n'a aucune attente ; il reste « Fin de scolarité ». C (base) : 2 fiches actives en 2ème Humanité.
+    expect((await f.db.doc(`examPendingStudents/${examPendingId(f.school, newYear, ids.FINALC)}`).get()).exists).toBe(false);
+    const second = (await f.db.collection("students").where("schoolId", "==", f.school).where("schoolYearId", "==", newYear).get()).docs.map((document) => document.data());
+    expect(second.map((item) => [item.nom, item.className, item.status]).sort()).toEqual([["HUMA1", "2ème Humanité", "ACTIVE"], ["HUMA2", "2ème Humanité", "ACTIVE"]]);
+
+    // E : personne ne décide en 2027-2028 ; l'école passe en 2028-2029 (4ème Humanité organisée).
+    await activate(thirdYear, "2028-2029", "2028-09-01", "2029-07-31", newYear);
+    await f.put(`classes/${thirdYear}-h4`, { schoolId: f.school, schoolYearId: thirdYear, active: true, id: `${thirdYear}-h4`, name: "4ème Humanité", section: "Secondaire" });
+    await f.put(`classes/${thirdYear}-h4-sc-A`, { schoolId: f.school, schoolYearId: thirdYear, active: true, id: `${thirdYear}-h4-sc-A`, name: "4ème Humanité - Sciences - A", parentClassId: `${thirdYear}-h4`, classOptionKey: `${thirdYear}-h4::sciences`, option: "Sciences", subClassLabel: "A", section: "Secondaire" });
+    const secretary = await f.session(browser, "secretary", handlers); sessions.push(secretary.context);
+    const spage = secretary.page;
+    spage.setDefaultTimeout(40_000);
+    await spage.setViewportSize(WIDE);
+    await openMenuTool(spage, "placer", "studentsToPlace");
+    const examGroup = spage.locator("[data-exam-pending]");
+    await expect(examGroup).toBeVisible({ timeout: 30_000 });
+    await expect(examGroup).toContainText("En attente de l'Examen d'État — 1 élève");
+    await expect(examGroup).toContainText("FINALD");
+    await expect(examGroup).not.toContainText(/FINALC|\bpartis?\b|quitt/i);
+    await shot(spage, "E-attente-annee-passee", examGroup);
+    await examGroup.getByRole("listitem").filter({ hasText: "FINALD" }).getByRole("button", { name: "Reprend l'année" }).click();
+    const decision = spage.getByRole("alertdialog", { name: "Confirmer la décision de l'Examen d'État" });
+    await expect(decision).toContainText("FINALD Fictif Deux reprend l'année en 4ème Humanité Sciences ?");
+    await shot(spage, "E-confirmation-reprend", decision.getByRole("button", { name: "Confirmer" }));
+    await decision.getByRole("button", { name: "Confirmer" }).click();
+    await expect(spage.locator("[data-students-to-place]").getByRole("status")).toContainText("FINALD Fictif Deux reprend l'année en 4ème Humanité Sciences.");
+    await expect(examGroup).toHaveCount(0);
+    const third = (await f.db.collection("students").where("schoolId", "==", f.school).where("schoolYearId", "==", thirdYear).get()).docs.map((document) => document.data());
+    expect(third.map((item) => [item.nom, item.className, item.option, item.status])).toEqual([["FINALD", "4ème Humanité", "Sciences", "ACTIVE"]]);
+    expect((await f.db.collection("students").where("schoolId", "==", f.school).where("schoolYearId", "==", newYear).where("nom", "==", "FINALD").get()).size).toBe(0);
+  } finally {
+    for (const session of sessions) await session.close();
+    await f.cleanup();
+  }
+});
