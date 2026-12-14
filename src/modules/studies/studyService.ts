@@ -2,7 +2,7 @@ import { collection, doc, onSnapshot, query, runTransaction, setDoc, where } fro
 import type { Firestore } from "@firebase/firestore";
 import { db } from "../../firebase";
 import type { AppUser, AttendanceSettings, SchoolSection, Student } from "../../types";
-import { subscribeToScopedTeacherAccounts, type TeacherReadScope } from "../../services/teacherAccounts";
+import { createUnsectionedTeacherLookup, subscribeToScopedTeacherAccounts, type TeacherReadScope } from "../../services/teacherAccounts";
 import { activeAssignmentLockId, pedagogicalAssignmentId, validateWeeklyPeriods } from "./studyAssignments";
 import type { AssignmentSessionPattern, ClassTitular, PedagogicalAssignment, SchedulePeriod, StudyClass, StudyDay, StudyDayVacation, StudyRoom, StudySubject, StudyTeacher, StudyVacation, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
 import { DAY_LABELS, detectAvailabilityConflicts, validTimeRange, validateAvailabilityRanges, validatePeriod } from "./studySchedule";
@@ -70,8 +70,16 @@ export function subscribeToStudyData(input: { user: AppUser; schoolId: string; s
   let teacherUsers: AppUser[] = [];
   let profilesReady = false;
   let usersReady = false;
+  // Directeur limité à ses sections : les enseignants sans section sont cherchés à part, pour n'en perdre aucun.
+  const unsectioned = input.teacherScope?.kind === "sections" ? createUnsectionedTeacherLookup(database, input.schoolId, () => emitTeachers(), input.onError) : undefined;
   const emitTeachers = () => {
-    if (profilesReady && usersReady) input.onTeachers(mergeStudyTeachers(teacherProfiles, teacherUsers));
+    if (!profilesReady || !usersReady) return;
+    if (unsectioned) {
+      const known = new Set(teacherUsers.map((item) => item.id));
+      unsectioned.follow(teacherProfiles.flatMap((item) => item.userId && !known.has(item.userId) ? [item.userId] : []));
+      if (!unsectioned.ready()) return;
+    }
+    input.onTeachers(mergeStudyTeachers(teacherProfiles, unsectioned ? [...teacherUsers, ...unsectioned.users()] : teacherUsers));
   };
   const teacherProfilesUnsubscribe = scopedSubscription<StudyTeacher>("teachers", input.schoolId, input.schoolYearId, (items) => {
     teacherProfiles = items;
@@ -93,6 +101,7 @@ export function subscribeToStudyData(input: { user: AppUser; schoolId: string; s
   return [
     teacherProfilesUnsubscribe,
     teacherUsersUnsubscribe,
+    () => unsectioned?.stop(),
     scopedSubscription("subjects", input.schoolId, input.schoolYearId, input.onSubjects, input.onError),
     scopedSubscription("classes", input.schoolId, input.schoolYearId, input.onClasses, input.onError),
     ...(input.includeStudents === false ? [] : [scopedSubscription("students", input.schoolId, input.schoolYearId, input.onStudents, input.onError, allowedSections)]),

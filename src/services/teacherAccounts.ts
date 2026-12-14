@@ -1,4 +1,4 @@
-import { collection, onSnapshot, query, where } from "@firebase/firestore";
+import { collection, doc, onSnapshot, query, where } from "@firebase/firestore";
 import type { Firestore } from "@firebase/firestore";
 import { db } from "../firebase";
 import type { AppUser, School, SchoolSection } from "../types";
@@ -74,6 +74,46 @@ export function subscribeToSectionTeacherAccounts(
     onError,
   );
   return () => { stopSection(); stopList(); };
+}
+
+/**
+ * 14/12/2026 : enseignants SANS section (anciens comptes), pour un Directeur limité à ses sections.
+ * Aucune lecture par section ne peut les trouver : leurs comptes sont lus un par un, à partir des fiches
+ * de l'année. Seuls les comptes vraiment sans section sont gardés ; l'écran ne montre ensuite que ceux qui
+ * ont un cours dans ses classes, ou aucun cours (useStudyData). Un compte refusé par la base est d'une
+ * autre section : il est ignoré. Toute autre erreur est affichée.
+ */
+export function createUnsectionedTeacherLookup(database: Firestore, schoolId: string, onChange: () => void, onError: (error: Error) => void) {
+  const entries = new Map<string, { settled: boolean; user?: AppUser; stop?: () => void }>();
+  return {
+    /** Comptes à chercher : les autres écoutes s'arrêtent. */
+    follow(userIds: readonly string[]) {
+      const wanted = new Set(userIds);
+      entries.forEach((entry, id) => { if (!wanted.has(id)) { entry.stop?.(); entries.delete(id); } });
+      const added = [...wanted].filter((id) => !entries.has(id));
+      added.forEach((id) => entries.set(id, { settled: false }));
+      added.forEach((id) => {
+        const entry = entries.get(id);
+        if (!entry) return;
+        const settle = (user?: AppUser) => {
+          if (entries.get(id) !== entry) return;
+          entry.settled = true;
+          entry.user = user;
+          onChange();
+        };
+        entry.stop = onSnapshot(doc(database, "users", id), (snapshot) => {
+          const user = snapshot.exists() ? ({ id: snapshot.id, ...snapshot.data() } as AppUser) : undefined;
+          settle(user && user.schoolId === schoolId && user.role === "teacher" && !userSectionIds(user).length ? user : undefined);
+        }, (cause) => {
+          if ((cause as { code?: string }).code === "permission-denied") settle();
+          else onError(cause);
+        });
+      });
+    },
+    ready: () => [...entries.values()].every((entry) => entry.settled),
+    users: () => [...entries.values()].flatMap((entry) => entry.user ? [entry.user] : []),
+    stop() { entries.forEach((entry) => entry.stop?.()); entries.clear(); },
+  };
 }
 
 /** Lit les comptes enseignants selon le périmètre ; « toute l'école » utilise la lecture donnée par l'appelant. */

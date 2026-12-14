@@ -12,11 +12,16 @@ const TEACHERS = [
   { key: "sec", name: "Tamufu Secondaire", sectionIds: ["Secondaire"], section: "Secondaire", className: "1ère Humanité" },
   { key: "mat", name: "Kapinga Maternelle", sectionIds: [], section: "Maternelle", className: "2ème Maternelle" },
   { key: "deux", name: "Ilunga Deux", sectionIds: ["Primaire", "Secondaire"], section: "Primaire", className: "4ème Primaire" },
+  // Section principale Secondaire : la section du Directeur primaire n'est que dans la liste « sectionIds ».
+  { key: "liste", name: "Kabeya Liste", sectionIds: ["Primaire", "Secondaire"], section: "Secondaire", className: "2ème Humanité" },
+  // Anciens comptes sans aucune section : retrouvés par les classes de leurs cours.
+  { key: "sansp", name: "Mbuyi Ancien", sectionIds: [], section: undefined, classSection: "Primaire", className: "5ème Primaire" },
+  { key: "sanss", name: "Ngoy Ancien", sectionIds: [], section: undefined, classSection: "Secondaire", className: "3ème Humanité" },
 ] as const;
 const ACCOUNTS = [
-  { key: "dir1", fn: "primary_director", sections: ["Primaire"], sees: ["Mwamba Primaire", "Ilunga Deux"], hidden: ["Tamufu Secondaire", "Kapinga Maternelle"] },
-  { key: "dir2", fn: "nursery_director", sections: ["Maternelle", "Primaire"], sees: ["Mwamba Primaire", "Ilunga Deux", "Kapinga Maternelle"], hidden: ["Tamufu Secondaire"] },
-  { key: "prefet", fn: "prefect_of_studies", sections: ALL, sees: ["Mwamba Primaire", "Ilunga Deux", "Kapinga Maternelle", "Tamufu Secondaire"], hidden: [] },
+  { key: "dir1", fn: "primary_director", sections: ["Primaire"], sees: ["Mwamba Primaire", "Ilunga Deux", "Kabeya Liste", "Mbuyi Ancien"], hidden: ["Ngoy Ancien", "Tamufu Secondaire", "Kapinga Maternelle"] },
+  { key: "dir2", fn: "nursery_director", sections: ["Maternelle", "Primaire"], sees: ["Mwamba Primaire", "Ilunga Deux", "Kabeya Liste", "Kapinga Maternelle", "Mbuyi Ancien"], hidden: ["Ngoy Ancien", "Tamufu Secondaire"] },
+  { key: "prefet", fn: "prefect_of_studies", sections: ALL, sees: ["Mwamba Primaire", "Ilunga Deux", "Kabeya Liste", "Kapinga Maternelle", "Tamufu Secondaire", "Mbuyi Ancien", "Ngoy Ancien"], hidden: [] },
 ] as const;
 const BROKEN = /indisponible|Chargement impossible|Impossible d.actualiser|permission/i;
 
@@ -56,11 +61,11 @@ test("Portail du Directeur : enseignants par section, sans « indisponible » (c
   await f.put(`subjects/fr-${f.tag}`, { ...base, id: `fr-${f.tag}`, name: "Français", active: true, createdAt: now });
   for (const row of TEACHERS) {
     const classId = `c-${row.key}-${f.tag}`;
-    const classSection = row.section;
+    const classSection = "classSection" in row ? row.classSection : row.section;
     await f.put(`classes/${classId}`, { ...base, id: classId, name: row.className, section: classSection, active: true, createdAt: now });
     const uid = `${f.tag}-t-${row.key}`;
     await f.put(`users/${uid}`, { id: uid, role: "teacher", schoolId: f.school, name: row.name, email: `${uid}@example.invalid`, status: "active", active: true,
-      ...(row.sectionIds.length ? { sectionIds: [...row.sectionIds] } : {}), section: row.section });
+      ...(row.sectionIds.length ? { sectionIds: [...row.sectionIds] } : {}), ...(row.section ? { section: row.section } : {}) });
     await f.put(`teachers/t-${row.key}-${f.tag}`, { ...base, id: `t-${row.key}-${f.tag}`, userId: uid, status: "active", active: true, createdAt: now, updatedAt: now });
     await f.put(`pedagogicalAssignments/a-${row.key}-${f.tag}`, { ...base, id: `a-${row.key}-${f.tag}`, teacherId: `t-${row.key}-${f.tag}`, subjectId: `fr-${f.tag}`, classId, weeklyPeriods: 4, blockSize: 1, active: true, createdAt: now, updatedAt: now });
   }
