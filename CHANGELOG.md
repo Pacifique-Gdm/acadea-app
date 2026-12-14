@@ -9,6 +9,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Passage d'année à deux : les choix de l'autre personne ne sont jamais écrasés (refus clair) ; finaliste déjà sorti jamais remis en attente ; élève en attente toujours visible l'année suivante
 - « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
 - Passage d'année et « Élèves à placer » : cartes, étapes et boutons en parts égales sur toute la largeur, sans trou (2 par ligne sur téléphone)
+- Passage d'année : cartes du haut, liste des élèves et Résumé comptent chaque élève au même endroit ; une classe sans classe suivante reste « à confirmer » tant que la suite n'est pas choisie
 
 ## [1.74.10] — 2026-12-14 — Correction
 - Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair
