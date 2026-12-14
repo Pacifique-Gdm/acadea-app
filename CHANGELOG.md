@@ -3,12 +3,15 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.7] — 2026-12-14 — Correction
+## [1.74.8] — 2026-12-14 — Correction
 - Petits défauts d'affichage
 - Préfet : quand le serveur ne répond pas, message clair « Impossible de joindre Acadéa… » au lieu de « Personnel de mes sections indisponible »
 - « ? », « » » et « : » ne commencent plus une ligne (titres de confirmation, Répartition, Historique)
 - Détail d'une demande d'indisponibilité : date en français
 - Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
+
+## [1.74.7] — 2026-12-14 — Correction
+- Accueil du Préfet : règle unique des sections (toute l'école, ses sections seulement, ou rien) ; consignes des deux comptes
 
 ## [1.74.6] — 2026-12-14 — Correction
 - Compte de Direction sans section : aucun enseignant créé, modifié, archivé ou réactivé

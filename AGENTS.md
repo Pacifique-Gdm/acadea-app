@@ -39,6 +39,13 @@ Ces règles s'appliquent à **tout agent** qui travaille sur Acadéa. Claude Cod
   Puis elle avance sans attendre.
 - Si `ship-lot.sh` s'arrête après la fusion (coupure réseau, par exemple), la mise en ligne n'est pas faite. On la reprend à l'étape 4 du script : construction, 9 vérifications, mise en ligne, 9 vérifications.
 
+## Deux comptes à tour de rôle (règle de Pacifique, 14/12/2026)
+- Pacifique fait travailler **deux comptes à tour de rôle**, à pleine puissance. **Un seul compte travaille à la fois** (une seule session mère active) : le compte qui reprend écrit d'abord « REPRISE par l'autre compte » dans la PASSATION.
+- **Limite des 5 heures à 90 % : arrêt propre immédiat, sans reprise programmée sur ce compte.** Rien à moitié fait, sous-sessions arrêtées, **tout poussé sur GitHub** (aucun travail seulement sur le PC), PASSATION et TEXTE-DE-REPRISE à jour (deux copies, `cmp`), puis le **texte de reprise complet en un seul bloc** est donné à Pacifique, qui le colle dans l'autre compte.
+- Le TEXTE-DE-REPRISE est mis à jour après **chaque mise en ligne et chaque étape importante**, pour être prêt à tout moment.
+- **Priorités** si tout ne peut pas être fini : (a) ce qui n'existe que sur le PC, à mettre à l'abri ; (b) les lots presque prêts ; (c) la section obligatoire partout et sa règle ; (d) le Passage d'année avec les corrections de Pacifique. Mieux vaut moins de lots finis proprement que beaucoup à moitié.
+- **Rapport court à chaque version :** numéro, ce qui change, % des 5 heures et de la semaine.
+
 ## Sous-sessions (règle permanente de Pacifique, 1/12/2026)
 - **Mémoire (14/12/2026) : trois sous-sessions permises. La 3e est mise en pause seulement quand la mémoire libre descend sous 1 Go, et reprend dès qu'elle remonte au-dessus de 1 Go. Sous 0,5 Go : pause courte de toutes les sous-sessions sauf une.**
 - Quand une sous-session a fini son travail et que la session mère l'a mis en ligne (ou mis en attente de la décision de Pacifique), la session mère la remplace automatiquement par la sous-session suivante, dans l'ordre des chantiers de Pacifique, sans lui redemander.
