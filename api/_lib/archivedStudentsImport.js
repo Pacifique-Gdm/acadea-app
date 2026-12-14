@@ -654,6 +654,16 @@ function assertPassageUpToDate(storedJob, caller, revision, sent) {
   fail(409, "choices-changed", `${name} a modifié les choix. Fermez et rouvrez pour voir la dernière version.`);
 }
 
+/** Carte « Passage d'année » de l'Accueil : une seule écriture par passage, à la première étape enregistrée.
+ * Faite APRÈS l'enregistrement, hors transaction : une panne ou une lenteur de cette note ne fait jamais échouer le passage. */
+async function noteYearPassageStarted(yearRef, startedAt) {
+  let timer;
+  try {
+    await Promise.race([yearRef.update({ yearPassageStartedAt: startedAt }), new Promise((resolve) => { timer = setTimeout(resolve, 3000); })]);
+  } catch { /* la prochaine étape enregistrée refera la note */ }
+  finally { clearTimeout(timer); }
+}
+
 export async function importArchivedStudents({ db, caller, body }) {
   const { schoolId, schoolYearId, sourceYearId } = body;
   const perform = body.mode === "import", save = body.mode === "save";
@@ -665,7 +675,9 @@ export async function importArchivedStudents({ db, caller, body }) {
   if (perform && !confirmationMatches(body.confirmation, YEAR_PASSAGE_CONFIRMATION) && !confirmationMatches(body.confirmation, ARCHIVED_IMPORT_CONFIRMATION)) fail(400, "invalid-argument", `Veuillez saisir exactement ${YEAR_PASSAGE_CONFIRMATION}.`);
   const jobId = digest(`${schoolId}/${schoolYearId}`), jobRef = db.doc(`archivedStudentImports/${jobId}`), yearRef = db.doc(`schoolYears/${schoolYearId}`);
 
-  return db.runTransaction(async (transaction) => {
+  let startedAt;
+  const response = await db.runTransaction(async (transaction) => {
+    startedAt = undefined;
     const contextReads = await Promise.all([
       transaction.get(db.doc(`users/${caller.uid}`)), transaction.get(db.doc(`schools/${schoolId}`)), transaction.get(db.doc(`schoolYears/${sourceYearId}`)), transaction.get(yearRef), transaction.get(jobRef),
     ]);
@@ -692,6 +704,7 @@ export async function importArchivedStudents({ db, caller, body }) {
       assertPassageUpToDate(draft, caller, body.revision, { decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained });
       const startedBy = draft?.startedBy ?? entry;
       const history = [...trace.history, entry].slice(-200);
+      if (!year.yearPassageStartedAt) startedAt = startedBy.at;
       transaction.set(jobRef, { version: 2, schoolId, sourceYearId, schoolYearId, status: "draft", step: body.step, decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained, startedBy, history, updatedAt: FieldValue.serverTimestamp() });
       return { status: "draft", saved: true, step: body.step, startedBy, history, revision: passageRevision({ history }), decisions: savedDecisions, repeaterStudentIds: savedRepeaters, retainedStudentIds: savedRetained };
     }
@@ -815,6 +828,8 @@ export async function importArchivedStudents({ db, caller, body }) {
     } else if (year.studentsImportedFromArchivedYear) transaction.update(yearRef, { studentsImportedFromArchivedYear: false, annualImportStatus: "IN_PROGRESS" });
     return { ...result, ...review, ...(complete ? { completedBy: confirmEntry } : {}), startedBy: trace.startedBy ?? confirmEntry, decisionsLocked: true, complete, status: complete ? "complete" : "partial" };
   });
+  if (startedAt) await noteYearPassageStarted(yearRef, startedAt);
+  return response;
 }
 
 /** Étape 6 (1.74.0) : consultation en LECTURE SEULE des passages d'année de l'école.

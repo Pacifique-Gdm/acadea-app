@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.77.0] — 2026-12-14 — Fonctionnalité
+- Horaires : heures bloquées (récréation, sport commun, réunion) sans aucun cours ; moins de cours que d'heures accepté, le reste devient « Heure libre (étude) » ; seule la surcharge est refusée ; « Place des heures libres » (début, milieu, fin de journée ou Laisser Acadéa choisir), réglée par l'école et par section, après les disponibilités des enseignants ; résumé « Avant de générer »
+
 ## [1.76.0] — 2026-12-14 — Fonctionnalité
-- Horaires : réserver des heures sans cours (récréation, sport commun, réunion) ; moins de cours que d'heures accepté, le reste devient « Heure libre (étude) » ; seule la surcharge est refusée
+- Carte « Passage d'année » sur l'Accueil de l'Administrateur et l'écran « Élèves » du Secrétaire, à partir de l'année 2027-2028 ; filtre « Toutes les sections » de l'Accueil lisible en entier sur ordinateur
 
 ## [1.75.1] — 2026-12-14 — Correction
 - Petits défauts d'affichage

@@ -10,7 +10,7 @@ import { saveFreeHourPlacement, type ManagedFreeHourPlacement } from "./hourBloc
 
 const choice = (selected: boolean) => `secondary-button min-w-0 justify-center px-1 ${selected ? "horaire-choisi" : ""}`;
 /** « du Primaire », « de la Maternelle ». */
-export const ofSection = (section: SchoolSection) => section === "Maternelle" ? "de la Maternelle" : `du ${section}`;
+const ofSection = (section: SchoolSection) => section === "Maternelle" ? "de la Maternelle" : `du ${section}`;
 
 /** Six petites cases : une journée de cours ; en bleu, l'heure libre. */
 function DayPreview({ free }: { free: readonly number[] }) {

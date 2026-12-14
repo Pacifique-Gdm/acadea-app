@@ -14,7 +14,8 @@ export function isHiddenSchoolYear(year: Pick<SchoolYear, "name"> & { hidden?: b
   return year.hidden === true || /\(ne pas utiliser\)\s*$/i.test(year.name ?? "");
 }
 
-function schoolYearStart(year: SchoolYear) {
+/** Première année du nom (« 2027-2028 » → 2027), sinon celle de la date de début ; inconnue = infini. */
+export function schoolYearStart(year: SchoolYear) {
   const named = year.name.match(/(?:^|\D)(\d{4})\s*[-–/]\s*(\d{4})(?:\D|$)/);
   if (named) return Number(named[1]);
   const dated = year.startsAt?.match(/^(\d{4})-/);
