@@ -98,7 +98,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     setBusy(true); setVacationError(""); setSuccess("");
     try {
       const values = Object.fromEntries(selectedClasses.map((item) => [item.id, Object.fromEntries(classDays(item).map((day) => [day, dayDraft[item.id]?.[day] ?? studyDayVacation(item, day)]))])) as Record<string, Partial<Record<StudyDay, StudyDayVacation>>>;
-      await saveStudyClassDayVacations({ user, classes: selectedClasses, sourceClasses: data.sourceClasses, days: schoolDays, classDays: Object.fromEntries(selectedClasses.map((item) => [item.id, classDays(item)])), values });
+      await saveStudyClassDayVacations({ user, classes: selectedClasses, sourceClasses: data.sourceClasses, students: data.students, days: schoolDays, classDays: Object.fromEntries(selectedClasses.map((item) => [item.id, classDays(item)])), values });
       setVacationConfirmation(""); setDayDraft({}); setSuccess("Vacations journalières enregistrées pour les classes sélectionnées.");
     } catch (cause) { setVacationError(userFacingError(cause, "Enregistrement impossible.")); }
     finally { setBusy(false); }

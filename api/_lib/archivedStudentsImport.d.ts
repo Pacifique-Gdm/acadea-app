@@ -12,3 +12,4 @@ export function importArchivedStudents(input: {
 export function reenrollTerminalStudent(input: {
   db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
 }): Promise<Record<string, unknown>>;
+export declare function classMaps(sourceClasses: Record<string, unknown>[], targetClasses: Record<string, unknown>[], schoolId: string, yearId: string): { ids: Map<string, string>; payloads: { collection: string; id: string; payload: Record<string, unknown>; source: Record<string, unknown> }[]; planned: Record<string, unknown>[] };
