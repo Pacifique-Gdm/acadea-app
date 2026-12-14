@@ -698,7 +698,7 @@ describe("API de provisionnement Acadéa", () => {
 
   it("recrée seulement un profil vide pour l'année active lors d'une réactivation sans profil courant", async () => {
     mocks.auth.getUser.mockResolvedValue({ uid: "teacher-1", disabled: false, customClaims: { role: "teacher", schoolId: "school-1" } });
-    mocks.db.doc.mockImplementation((path: string) => ({ path, get: vi.fn().mockResolvedValue({ exists: true, data: () => path === "schools/school-1" ? { activeSchoolYearId: "year-1", status: "active" } : path === "users/admin-1" ? { role: "school_admin", schoolId: "school-1", status: "active" } : { role: "teacher", schoolId: "school-1", status: "inactive", active: false } }) }));
+    mocks.db.doc.mockImplementation((path: string) => ({ path, get: vi.fn().mockResolvedValue({ exists: true, data: () => path === "schools/school-1" ? { activeSchoolYearId: "year-1", status: "active" } : path === "users/admin-1" ? { role: "school_admin", schoolId: "school-1", status: "active" } : { role: "teacher", schoolId: "school-1", status: "inactive", active: false, sectionIds: ["Secondaire"] } }) }));
     const res = response();
     await provisionSchoolAccount(request({ action: "reactivate-personnel", schoolId: "school-1", personnelId: "teacher-1" }), res);
     expect(res.statusCode).toBe(200);
@@ -820,7 +820,7 @@ describe("API de provisionnement Acadéa", () => {
         : path === "schools/school-1"
           ? { exists: true, data: () => ({ id: "school-1", status: "active" }) }
         : path === "users/teacher-1"
-          ? { exists: true, data: () => ({ role: "teacher", schoolId: "school-1", status: "inactive", active: false, activeSchoolYearId: "year-1" }) }
+          ? { exists: true, data: () => ({ role: "teacher", schoolId: "school-1", status: "inactive", active: false, sectionIds: ["Secondaire"], activeSchoolYearId: "year-1" }) }
           : path === assignmentLockRef.path
             ? { exists: true, data: () => ({ assignmentId: "old-assignment", schoolId: "school-1", schoolYearId: "year-1" }) }
           : { exists: false }),

@@ -84,7 +84,7 @@ describe("transactions hors connexion sur Firestore réel émulé", () => {
     const operationId = randomUUID();
     const body = { offlineOperationId: operationId, student: {
       id: `student-${operationId}`, schoolId: "school", schoolYearId: "year", status: "ACTIVE",
-      classId: "class", className: "Classe fictive", nom: "Essai", postnom: "Local", prenom: "Alice",
+      classId: "class", className: "Classe fictive", section: "Primaire", nom: "Essai", postnom: "Local", prenom: "Alice",
       sexe: "F", birthDate: "2015-04-05",
     } };
     const first = await saveManualStudent({ db, caller: secretary, body });

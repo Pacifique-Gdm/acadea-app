@@ -161,6 +161,7 @@ export function archivePersonnel(input: { schoolId: string; personnelId: string 
   return requestPersonnelAction({ action: "archive-personnel", ...input });
 }
 
-export function reactivatePersonnel(input: { schoolId: string; personnelId: string }) {
+// 14/12/2026 (oui de Pacifique) : `sectionIds` obligatoire pour réactiver un compte d'un rôle à sections qui n'en a aucune.
+export function reactivatePersonnel(input: { schoolId: string; personnelId: string; sectionIds?: SchoolSection[] }) {
   return requestPersonnelAction({ action: "reactivate-personnel", ...input });
 }
