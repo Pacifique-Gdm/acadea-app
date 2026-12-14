@@ -285,7 +285,7 @@ async function publishGrades(writer, transaction, caller, body, schoolId, school
     schoolId, schoolYearId, recipientRole: "parent", recipientUserId: recipient.id, parentId: recipient.parentId,
     studentId: row.student.id, type: "grade_publication", module: "grades", event: "grades_published", destination: "/dashboard",
     publicationId: runId, slot: criteria.slot, title: "Publication des cotes",
-    body: `Madame, Monsieur,\n\nNous vous informons que les cotes de votre enfant ${[row.student.nom, row.student.postnom, row.student.prenom].filter(Boolean).join(" ")}, inscrit(e) en ${classSnapshot.data()?.name ?? row.student.className}, pour la ${slotLabels[criteria.slot]}, sont désormais disponibles.\n\nNous vous invitons à les consulter dans votre espace « Côtes de mes enfants » sur Acadéa.\n\nLa Direction des études.`,
+    body: `Madame, Monsieur,\n\nNous vous informons que les cotes de votre enfant ${[row.student.nom, row.student.postnom, row.student.prenom].filter(Boolean).join(" ")}, inscrit(e) en ${classSnapshot.data()?.name ?? row.student.className}, pour la ${slotLabels[criteria.slot]}, sont désormais disponibles.\n\nNous vous invitons à les consulter dans votre espace « Cotes de mes enfants » sur Acadéa.\n\nLa Direction des études.`,
     createdAt: now, read: false,
   })));
   const run = {

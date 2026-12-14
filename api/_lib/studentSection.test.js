@@ -27,7 +27,8 @@ describe("section obligatoire d'un élève", () => {
   });
 
   it("est appliquée à la création, à la modification et au changement de classe", () => {
-    expect(readFileSync(new URL("./manualStudentSave.js", import.meta.url), "utf8")).toContain("next.section = requiredStudentSection(next);");
-    expect(readFileSync(new URL("./studentClassChange.js", import.meta.url), "utf8")).toContain("next.section = requiredStudentSection(next);");
+    // 14/12/2026 (oui de Pacifique) : section calculée avec la règle unique des classes.
+    expect(readFileSync(new URL("./manualStudentSave.js", import.meta.url), "utf8")).toContain("next.section = await resolvedStudentSection(transaction, db, next);");
+    expect(readFileSync(new URL("./studentClassChange.js", import.meta.url), "utf8")).toContain("resolvedStudentSection(transaction, db, ");
   });
 });

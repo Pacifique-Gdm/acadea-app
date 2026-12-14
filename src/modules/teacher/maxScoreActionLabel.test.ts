@@ -7,6 +7,6 @@ describe("libellé du maximum de cotation", () => {
   });
 
   it("propose la modification dès qu'une configuration persistée est chargée", () => {
-    expect(maxScoreActionLabel(true)).toBe("Modifier la côte");
+    expect(maxScoreActionLabel(true)).toBe("Modifier la cote");
   });
 });
