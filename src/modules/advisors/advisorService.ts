@@ -21,6 +21,8 @@ export interface ClassVisit {
   teacherId: string; teacherName: string; subjectId: string; subjectName: string;
   visitDate: string; strengths: string; improvements: string; advice: string; nextVisitDate: string;
   authorId: string; authorName: string; createdAt?: string; updatedAt?: string;
+  // 15/12/2026 : envoi à l'enseignant et sa réponse (chaînes vides si rien).
+  sentAt?: string; teacherReadAt?: string; replyText?: string; replySentAt?: string; replyUpdatedAt?: string;
 }
 // Lot 11 : résultats en lecture et notes de suivi confidentielles du Conseiller d'orientation.
 export interface AdvisorResult { studentId: string; studentName: string; className: string; section: string; slot: string | null; slotLabel: string | null; percentage: number | null; rank: number | null; evaluated: number }
@@ -82,8 +84,25 @@ export function useAdvisorData<T>(action: string, payload: { uid: string; school
   return { value, loading, error, retry: () => setRetry((count) => count + 1), reload: () => setLocalRevision((count) => count + 1) };
 }
 
-export function saveClassVisit(input: { schoolId: string; schoolYearId: string; visitId?: string; visit: ClassVisitInput }, fetcher?: Fetcher) {
+export function saveClassVisit(input: { schoolId: string; schoolYearId: string; visitId?: string; visit: ClassVisitInput; send?: boolean }, fetcher?: Fetcher) {
   return callAdvisorAction<{ visit: ClassVisit }>("class-visit-save", input, fetcher);
+}
+
+// 15/12/2026 : suppression (auteur et administrateur ; notée dans l'Historique sans le contenu).
+export function deleteClassVisit(input: { schoolId: string; schoolYearId: string; visitId: string }, fetcher?: Fetcher) {
+  return callAdvisorAction<{ deleted: string }>("class-visit-delete", input, fetcher);
+}
+export function deleteOrientationNote(input: { schoolId: string; schoolYearId: string; noteId: string }, fetcher?: Fetcher) {
+  return callAdvisorAction<{ deleted: string }>("orientation-note-delete", input, fetcher);
+}
+
+// 15/12/2026 : l'enseignant (ses fiches envoyées seulement), sa lecture et sa réponse.
+export interface TeacherVisits { visits: ClassVisit[]; unread: number }
+export function markTeacherVisitRead(input: { schoolId: string; schoolYearId: string; visitId: string }, fetcher?: Fetcher) {
+  return callAdvisorAction<{ visit: ClassVisit }>("teacher-visit-read", input, fetcher);
+}
+export function saveTeacherVisitReply(input: { schoolId: string; schoolYearId: string; visitId: string; reply: string }, fetcher?: Fetcher) {
+  return callAdvisorAction<{ visit: ClassVisit }>("teacher-visit-reply", input, fetcher);
 }
 
 export function saveOrientationNote(input: { schoolId: string; schoolYearId: string; noteId?: string; note: OrientationNoteInput }, fetcher?: Fetcher) {

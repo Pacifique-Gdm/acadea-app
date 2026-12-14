@@ -84,6 +84,21 @@ describe("conseillers : ce qui est refusé", () => {
     await assertFails(getDoc(doc(as("teacher", "teacher"), "orientationNotes/n1")));
     await assertFails(getDoc(doc(as("admin", "school_admin"), "orientationNotes/n1")));
   });
+  // 15/12/2026 : une fiche ENVOYÉE à l'enseignant (avec sa réponse) reste lue et écrite par le serveur seulement.
+  it("fiche envoyée à l'enseignant : toujours fermée au navigateur (enseignant, parent, élève, autre école)", async () => {
+    await environment.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "classVisits/sent"), { schoolId: "school-a", schoolYearId: "year-a", authorId: "pedagogical_advisor", teacherUserId: "teacher", sentAt: "2026-12-10", replyText: "Réponse" });
+    });
+    const teacher = as("teacher", "teacher");
+    await assertFails(getDoc(doc(teacher, "classVisits/sent")));
+    await assertFails(getDocs(query(collection(teacher, "classVisits"), where("teacherUserId", "==", "teacher"))));
+    await assertFails(updateDoc(doc(teacher, "classVisits/sent"), { replyText: "Changée" }));
+    await assertFails(deleteDoc(doc(teacher, "classVisits/sent")));
+    for (const [uid, role, schoolId] of [["parent", "parent", "school-a"], ["student", "student", "school-a"], ["other", "school_admin", "school-b"], ["admin", "school_admin", "school-a"]]) {
+      await assertFails(getDoc(doc(as(uid, role, schoolId), "classVisits/sent")));
+      await assertFails(deleteDoc(doc(as(uid, role, schoolId), "classVisits/sent")));
+    }
+  });
   it("ni les notifications ni les messages des autres, ni le profil des autres", async () => {
     const db = as("pedagogical_advisor", "pedagogical_advisor");
     await assertFails(getDoc(doc(db, "notifications/other")));
