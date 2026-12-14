@@ -1416,6 +1416,11 @@ service cloud.firestore {
           && (!("friday" in data.dayVacations) || data.dayVacations.friday in ["morning", "afternoon", "full", "none"])
           && (!("saturday" in data.dayVacations) || data.dayVacations.saturday in ["morning", "afternoon", "full", "none"]));
       }
+      // Section de la classe, étape 1 (oui de Pacifique, 14/12/2026) : acceptée à la création ;
+      // si elle est présente, une des quatre valeurs exactes. Les mises à jour ne changent pas.
+      function validClassSectionOnCreate(data) {
+        return !("section" in data) || data.section in ["Maternelle", "Primaire", "CTEB", "Secondaire"];
+      }
       function validSecretaryBaseClassCreate() {
         return secretary()
           && activeTenantYearCreate()
@@ -1423,7 +1428,7 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.createdBy == request.auth.uid
-          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "active", "createdBy", "createdAt", "updatedAt"]);
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "createdBy", "createdAt", "updatedAt"]);
       }
       function validStudyLegacyClassCreate() {
         return !("parentClassId" in request.resource.data)
@@ -1433,7 +1438,7 @@ service cloud.firestore {
           && request.resource.data.name is string
           && request.resource.data.name.size() > 0
           && request.resource.data.createdBy == request.auth.uid
-          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "active", "createdBy", "createdAt", "updatedAt", "vacation", "saturdayVacation", "saturdayEnabled"])
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "createdBy", "createdAt", "updatedAt", "vacation", "saturdayVacation", "saturdayEnabled"])
           && (!("vacation" in request.resource.data) || request.resource.data.vacation in ["morning", "afternoon"])
           && (!("saturdayEnabled" in request.resource.data) || request.resource.data.saturdayEnabled is bool)
           && (!("saturdayVacation" in request.resource.data) || request.resource.data.saturdayVacation == null || request.resource.data.saturdayVacation in ["morning", "afternoon"]);
@@ -1459,10 +1464,11 @@ service cloud.firestore {
           && existsAfter(titularPath)
           && getAfter(titularPath).data.classId == classId
           && getAfter(titularPath).data.updatedBy == request.auth.uid
-          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "active", "parentClassId", "classOptionKey", "subClassLabel", "option", "vacation", "saturdayVacation", "saturdayEnabled", "createdBy", "createdAt", "updatedAt"]);
+          && request.resource.data.keys().hasOnly(["id", "schoolId", "schoolYearId", "name", "section", "active", "parentClassId", "classOptionKey", "subClassLabel", "option", "vacation", "saturdayVacation", "saturdayEnabled", "createdBy", "createdAt", "updatedAt"]);
       }
       allow read: if superAdmin() || sameTenantResource() || studyTenantResource() || teacherTenantResource();
-      allow create: if (schoolAdmin() && activeTenantYearCreate() && !("parentClassId" in request.resource.data) && !("dayVacations" in request.resource.data)) || validSecretaryBaseClassCreate() || validStudyLegacyClassCreate() || validStudyOperationalClassCreate();
+      allow create: if validClassSectionOnCreate(request.resource.data)
+        && ((schoolAdmin() && activeTenantYearCreate() && !("parentClassId" in request.resource.data) && !("dayVacations" in request.resource.data)) || validSecretaryBaseClassCreate() || validStudyLegacyClassCreate() || validStudyOperationalClassCreate());
       // Legacy vacation fields also affect established timetables; only the server API may change them.
       allow update: if (schoolAdmin() && activeTenantYearUpdate()
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(["dayVacations", "vacation", "saturdayVacation", "saturdayEnabled"])
