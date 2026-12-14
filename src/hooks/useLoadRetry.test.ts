@@ -69,9 +69,9 @@ describe("les chargements en échec se relancent seuls", () => {
 
   it("l'onglet Écoles du Super administrateur relance ses chargements", () => {
     const source = read("modules/platform/PlatformModule.tsx");
-    expect(source).toContain("<ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} />");
-    expect(source).toContain("<ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} />");
-    expect(source).toMatch(/<ErrorNotice error=\{platformLoadError\} onRetry=\{platformRetry\.retry\} \/>/);
+    expect(source).toContain("<ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} load="Les écoles recherchées n'ont pas pu être chargées" />");
+    expect(source).toContain("<ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} load="La liste des écoles n'a pas pu être chargée" />");
+    expect(source).toMatch(/<ErrorNotice error=\{platformLoadError\} onRetry=\{platformRetry\.retry\} load="Les chiffres de la plateforme n'ont pas pu être chargés" \/>/);
   });
 });
 
