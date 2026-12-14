@@ -237,6 +237,19 @@ service cloud.firestore {
         && mine.size() > 0 && schoolSections.size() > 0 && mine.hasAll(schoolSections);
     }
 
+    // 14/12/2026 (oui de Pacifique) : Directeurs et Préfet ne lisent que les comptes enseignants de leurs sections.
+    // Règle unique : sections du compte = toutes celles de l'école -> toute l'école ; sinon au moins une section
+    // commune ; compte sans section -> rien. Enseignant sans section : seulement pour toute l'école.
+    // Écrit en deux conditions simples (liste « sectionIds », ou ancien champ « section ») pour que la base
+    // accepte les deux lectures par section des écrans (src/services/teacherAccounts.ts).
+    function studyDirectorTeacherInScope(data) {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let ids = me.get("sectionIds", []);
+      let mine = (ids is list && ids.size() > 0) ? ids : (me.get("section", null) is string ? [me.section] : []);
+      return accountSectionsCoverSchool()
+        || (mine.size() > 0 && (data.get("sectionIds", []).hasAny(mine) || data.get("section", "") in mine));
+    }
+
     // 13/12/2026 (décision de Pacifique) : un compte sans section ne lit plus toute l'école.
     function studyDirectorHasNoSectionScope() {
       return false;
@@ -776,7 +789,8 @@ service cloud.firestore {
         || schoolAdminRelatedCoordinatorUser(userId)
         || (studyDirector()
           && resource.data.schoolId == tenantSchoolId()
-          && resource.data.role == "teacher");
+          && resource.data.role == "teacher"
+          && studyDirectorTeacherInScope(resource.data));
       allow create: if (superAdmin()
           && request.resource.data.id == userId
           && request.resource.data.role == "school_admin"
@@ -1291,11 +1305,13 @@ service cloud.firestore {
             && resource.data.schoolId == tenantSchoolId()
             && exists(/databases/$(database)/documents/users/$(personnelId))
             && get(/databases/$(database)/documents/users/$(personnelId)).data.schoolId == tenantSchoolId()
-            && get(/databases/$(database)/documents/users/$(personnelId)).data.role == "teacher")
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.role == "teacher"
+            && studyDirectorTeacherInScope(get(/databases/$(database)/documents/users/$(personnelId)).data))
           || (!exists(/databases/$(database)/documents/personnelProfiles/$(personnelId))
             && exists(/databases/$(database)/documents/users/$(personnelId))
             && get(/databases/$(database)/documents/users/$(personnelId)).data.schoolId == tenantSchoolId()
-            && get(/databases/$(database)/documents/users/$(personnelId)).data.role == "teacher")
+            && get(/databases/$(database)/documents/users/$(personnelId)).data.role == "teacher"
+            && studyDirectorTeacherInScope(get(/databases/$(database)/documents/users/$(personnelId)).data))
         ));
       allow create, update, delete: if false;
     }
