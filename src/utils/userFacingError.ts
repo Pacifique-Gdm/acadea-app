@@ -1,27 +1,29 @@
+import { internetSeenRecently } from "./internetWitness";
+
 /** Classement unique des erreurs affichées à l'écran.
  *
  * Règle : un message clair déjà écrit en français par Acadéa (règle métier)
  * reste affiché tel quel. Tout texte technique (Firebase, fetch, codes,
  * anglais…) est remplacé par l'un des cinq messages ci-dessous, ou par un
  * message « serveur d'Acadéa » quand c'est notre site qui ne répond pas. */
-export type ErrorKind = "network" | "timeout" | "session" | "permission" | "other" | "server" | "unconfirmed" | "business";
+export type ErrorKind = "network" | "timeout" | "session" | "permission" | "other" | "server" | "unconfirmed" | "update" | "business";
 
 export const ERROR_MESSAGES = Object.freeze({
-  network: "Connexion Internet instable ou indisponible. Vérifiez votre connexion, puis réessayez.",
+  network: "Pas d'Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.",
   timeout: "Le service met plus de temps que prévu à répondre. Veuillez réessayer dans un instant.",
   session: "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
-  permission: "Vous n'avez pas l'autorisation d'effectuer cette opération. Contactez votre administrateur si nécessaire.",
+  permission: "Accès refusé. Votre compte n'a pas le droit de faire cette opération. Contactez l'administrateur de votre école.",
   other: "Une erreur est survenue. Veuillez réessayer. Si le problème persiste, contactez l'assistance Acadéa.",
-} satisfies Record<Exclude<ErrorKind, "business" | "server" | "unconfirmed">, string>);
+} satisfies Record<Exclude<ErrorKind, "business" | "server" | "unconfirmed" | "update">, string>);
 
-/** L'appareil est relié à Internet, mais le serveur d'Acadéa ne lui répond pas. */
+/** Internet marche, mais Acadéa ne répond pas à cet appareil. */
 export const SERVER_MESSAGES = Object.freeze({
   /** Lecture, ou opération dont on ne sait rien de plus : ne dit rien de l'enregistrement. */
-  unreachable: "Le serveur d'Acadéa ne répond pas depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
+  unreachable: "Impossible de joindre Acadéa depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
   /** Seulement quand il est CERTAIN que rien n'a été envoyé. */
-  notSaved: "Le serveur d'Acadéa ne répond pas depuis cet appareil. Rien n'est enregistré. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
+  notSaved: "Impossible de joindre Acadéa depuis cet appareil. Rien n'est enregistré. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
   /** Envoi parti, réponse perdue : l'opération a pu être enregistrée. */
-  unconfirmed: "La réponse du serveur d'Acadéa s'est perdue. L'opération est peut-être déjà enregistrée : vérifiez l'historique avant de recommencer.",
+  unconfirmed: "La réponse d'Acadéa s'est perdue. L'opération est peut-être déjà enregistrée : vérifiez l'historique avant de recommencer.",
 });
 
 /** Échec brut de `fetch` ou d'un fichier de l'application : seul notre site est appelé ainsi
@@ -71,14 +73,21 @@ export function classifyError(error: unknown): ErrorKind {
   const text = errorText(error).trim();
   const canonical = CANONICAL.get(text);
   if (canonical) return canonical;
+  if (text.startsWith("Mettez à jour Acadéa")) return "update";
   // Un message clair déjà rédigé par Acadéa reste affiché tel quel.
   if (text && !isTechnicalText(text)) return "business";
   const code = errorCode(error).toLowerCase();
   const status = typeof error === "object" && error !== null && "status" in error ? Number((error as { status: unknown }).status) || "" : "";
   const name = error instanceof Error ? error.name : "";
   const detail = `${code} ${name} ${text} ${status}`.toLowerCase();
-  if (!code && RAW_FETCH_FAILURE.test(text) && typeof navigator !== "undefined" && navigator.onLine === true) return "server";
-  if (NETWORK.test(detail)) return "network";
+  if (NETWORK.test(detail) || RAW_FETCH_FAILURE.test(text)) {
+    const onLine = typeof navigator === "undefined" ? undefined : navigator.onLine;
+    if (onLine === false) return "network";
+    // Google ou notre site vient de répondre : Internet marche, ce n'est pas lui la cause.
+    if (internetSeenRecently()) return "server";
+    // Sans témoin, seul l'échec d'un appel à notre site désigne Acadéa ; un appel Google en échec désigne Internet.
+    return !code && RAW_FETCH_FAILURE.test(text) && onLine === true ? "server" : "network";
+  }
   if (TIMEOUT.test(detail)) return "timeout";
   if (SESSION.test(detail)) return "session";
   if (PERMISSION.test(detail)) return "permission";
@@ -92,7 +101,7 @@ export function userFacingError(error: unknown, fallback: string): string {
   const text = errorText(error).trim();
   if (!text && !errorCode(error)) return fallback;
   const kind = classifyError(error);
-  if (kind === "business" || CANONICAL.has(text)) return text;
+  if (kind === "business" || kind === "update" || CANONICAL.has(text)) return text;
   return kind === "server" ? SERVER_MESSAGES.unreachable : kind === "unconfirmed" ? SERVER_MESSAGES.unconfirmed : ERROR_MESSAGES[kind];
 }
 

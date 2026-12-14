@@ -1,3 +1,4 @@
+import { noteInternetWorks } from "./utils/internetWitness";
 import { createVersionCheck } from "./utils/versionCheck";
 
 const CURRENT_BUILD_ID = __ACADEA_BUILD_ID__;
@@ -19,6 +20,7 @@ async function readDeployedVersion() {
     });
     const payload = response.ok ? (await response.json()) as { version?: unknown } : {};
     if (typeof payload.version !== "string" || !payload.version) throw new Error("Version en ligne illisible.");
+    noteInternetWorks();
     return payload.version;
   } finally {
     window.clearTimeout(timer);
@@ -49,6 +51,8 @@ function watchVersion() {
     if (document.visibilityState === "visible") void checkVersion();
   });
   window.addEventListener("online", () => { void checkVersion(); });
+  // Le serveur vient de refuser cette copie, trop ancienne (voir serverRequest.ts).
+  window.addEventListener("acadea:update-required", () => { void checkVersion(); });
   void checkVersion();
 }
 

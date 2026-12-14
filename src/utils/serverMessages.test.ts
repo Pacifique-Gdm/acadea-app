@@ -2,13 +2,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
+import { forgetInternetWitness, noteInternetWorks } from "./internetWitness";
 import { classifyError, ERROR_MESSAGES, isTechnicalText, SERVER_MESSAGES, userFacingError } from "./userFacingError";
 
 const html = (error: unknown) => renderToStaticMarkup(createElement(ErrorNotice, { error, onRetry: () => undefined }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); forgetInternetWitness(); });
 
 describe("le serveur d'Acadéa ne répond pas, mais Internet marche", () => {
-  it("un appel au site en échec ne dit plus « Connexion Internet instable »", () => {
+  it("un appel au site en échec dit « Impossible de joindre Acadéa »", () => {
     vi.stubGlobal("navigator", { onLine: true });
     for (const text of ["Failed to fetch", "Failed to fetch (acadea-app.vercel.app)", "Load failed", "NetworkError when attempting to fetch resource.",
       "Failed to fetch dynamically imported module: https://acadea-app.vercel.app/assets/a.js"]) {
@@ -25,6 +26,29 @@ describe("le serveur d'Acadéa ne répond pas, mais Internet marche", () => {
       new TypeError("Failed to fetch (firebasestorage.googleapis.com)"), new Error("Chargement Firestore impossible pour schools : Failed to fetch")]) {
       expect(userFacingError(error, "Repli")).toBe(ERROR_MESSAGES.network);
     }
+  });
+
+  it("témoin : Google ou notre site vient de répondre, donc ce n'est jamais « Pas d'Internet »", () => {
+    vi.stubGlobal("navigator", { onLine: true });
+    const failures = [new TypeError("Failed to fetch"), { code: "firestore/unavailable" }, new Error("Firebase: Error (auth/network-request-failed).")];
+    noteInternetWorks();
+    for (const error of failures) expect(userFacingError(error, "Repli")).toBe(SERVER_MESSAGES.unreachable);
+    // Témoin trop vieux : il ne prouve plus rien.
+    noteInternetWorks(Date.now() - 3 * 60_000);
+    expect(userFacingError(failures[1], "Repli")).toBe(ERROR_MESSAGES.network);
+    // Appareil qui se sait hors ligne : le témoin ne compte plus.
+    noteInternetWorks();
+    vi.stubGlobal("navigator", { onLine: false });
+    expect(userFacingError(failures[0], "Repli")).toBe(ERROR_MESSAGES.network);
+  });
+
+  it("trois messages distincts, chacun avec quoi faire", () => {
+    expect(ERROR_MESSAGES.network).toMatch(/^Pas d'Internet\. Vérifiez/);
+    expect(SERVER_MESSAGES.unreachable).toMatch(/^Impossible de joindre Acadéa.*Essayez un autre réseau/);
+    expect(ERROR_MESSAGES.permission).toMatch(/^Accès refusé\..*Contactez/);
+    vi.stubGlobal("navigator", { onLine: true });
+    noteInternetWorks();
+    expect(userFacingError({ code: "permission-denied" }, "Repli")).toBe(ERROR_MESSAGES.permission);
   });
 
   it("les nouveaux messages passent tels quels d'un écran à l'autre", () => {

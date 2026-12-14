@@ -23,6 +23,7 @@ import { reconciliationActions, manageAllocationReconciliation } from "./_lib/fe
 import { readScopedJustifications, justificationPhotoSigner } from "./_lib/feeAllocationJustifications.js";
 import { allowClientFailure, validateClientFailure } from "./_lib/clientFailureTelemetry.js";
 import { verifyMaintenanceCaller } from "./_lib/maintenanceAuth.js";
+import { minimumVersionRefusal } from "./_lib/minimumVersion.js";
 import { runAllocationMaintenance, runAllocationNightlyCheck } from "./_lib/feeAllocationMaintenance.js";
 
 function parseJsonBody(raw) {
@@ -79,6 +80,9 @@ export default async function handler(req, res) {
     const caller = await verifyActorIdToken(auth, token);
     const body = await readBody(req);
     const requestedAction = typeof body.action === "string" ? body.action : "";
+    // Copie trop ancienne : plus aucune écriture d'argent (interrupteur éteint par défaut, voir minimumVersionPolicy.js).
+    const refusal = minimumVersionRefusal(requestedAction, req.headers["x-acadea-version"]);
+    if (refusal) throw new FinancialApiError(refusal.status, refusal.code, refusal.message);
     if (requestedAction === "report-client-failure") {
       const event = validateClientFailure(body.event);
       if (!event || Object.keys(body).some((key) => key !== "action" && key !== "event")) {

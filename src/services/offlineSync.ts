@@ -1,6 +1,7 @@
 import { auth } from "../firebase";
 import { resolveApiUrl } from "../config/apiUrl";
 import { getCurrentFirebaseIdToken } from "./auth";
+import { noteUpdateRequired, VERSION_HEADERS } from "./serverRequest";
 import { inspectOfflineOperations, transitionOfflineOperation, type OfflineOperation, type OfflineOperationKind, type OfflineScope } from "./offlineQueue";
 import type { OfflineDraftPayloads } from "./offlineDrafts";
 
@@ -63,13 +64,14 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   let result: ApiResult;
   try {
     response = await fetch(resolveApiUrl(endpoint), { method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...VERSION_HEADERS },
       body: JSON.stringify(body), signal: controller.signal });
     result = await response.json().catch(() => ({})) as ApiResult;
   } finally {
     clearTimeout(timeout);
   }
   if (!response.ok) {
+    noteUpdateRequired(result.code);
     const error = new Error(result.error || `Synchronisation refusée (HTTP ${response.status}).`) as Error & { status: number; code?: string };
     error.status = response.status;
     error.code = result.code;

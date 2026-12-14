@@ -1,3 +1,4 @@
+import { noteInternetWorks } from "../utils/internetWitness";
 import { initializeApp } from "firebase/app";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db, firebaseConfig, firebaseReady } from "../firebase";
@@ -173,7 +174,10 @@ export async function getCurrentFirebaseIdToken() {
   }
 
   const authModule = (await import("firebase/auth")) as unknown as FirebaseAuthModule;
-  return authModule.getIdToken(currentUser, true);
+  const token = await authModule.getIdToken(currentUser, true);
+  // Google vient de répondre : Internet marche sur cet appareil.
+  noteInternetWorks();
+  return token;
 }
 
 export async function subscribeToFirebaseUser(

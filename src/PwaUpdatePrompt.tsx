@@ -8,12 +8,12 @@ import { hasWriteInProgress } from "./services/serverRequest";
 import type { VersionState } from "./utils/versionCheck";
 
 export const VERSION_NOTICES = Object.freeze({
-  outdated: "Nouvelle version d'Acadéa disponible. Rechargez pour l'utiliser.",
-  unverifiable: `Cet appareil ne peut pas vérifier sa version : le serveur d'Acadéa ne répond pas. La version ouverte (${appVersion}) est peut-être ancienne. Essayez un autre réseau (Wi-Fi ou autre opérateur).`,
-  stillUnverifiable: "Le serveur d'Acadéa ne répond toujours pas depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur).",
-  failed: "La nouvelle version n'a pas pu être téléchargée. Vous gardez la version actuelle. Essayez un autre réseau, puis rechargez.",
-  ready: "La nouvelle version est prête. Terminez votre saisie, puis rechargez.",
-  saving: "Un enregistrement est en cours. Attendez la fin, puis rechargez.",
+  outdated: "Nouvelle version d'Acadéa disponible.",
+  unverifiable: `Cet appareil ne peut pas vérifier sa version : impossible de joindre Acadéa. La version ouverte (${appVersion}) est peut-être ancienne. Essayez un autre réseau (Wi-Fi ou autre opérateur).`,
+  stillUnverifiable: "Toujours impossible de joindre Acadéa depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur).",
+  failed: "La nouvelle version n'a pas pu être téléchargée. Vous gardez la version actuelle. Essayez un autre réseau, puis recommencez.",
+  ready: "La nouvelle version est prête. Terminez votre saisie, puis mettez à jour.",
+  saving: "Un enregistrement est en cours. Attendez la fin, puis mettez à jour.",
 });
 
 type Feedback = "" | "stillUnverifiable" | "failed" | "ready" | "saving";
@@ -35,7 +35,7 @@ export function VersionNotice({ status, feedback, busy, onLater, onAct }: {
             {outdated ? "Plus tard" : "Masquer"}
           </button>
           <button type="button" onClick={onAct} disabled={busy} className="primary-button justify-center disabled:opacity-50">
-            {outdated ? (busy ? "Téléchargement…" : "Recharger") : (busy ? "Vérification…" : "Vérifier")}
+            {outdated ? (busy ? "Téléchargement…" : "Mettre à jour") : (busy ? "Vérification…" : "Vérifier")}
           </button>
         </div>
       </div>

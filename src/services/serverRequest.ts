@@ -1,4 +1,6 @@
+import { appVersion } from "../components/ui/AppVersion";
 import { resolveApiUrl } from "../config/apiUrl";
+import { noteInternetWorks } from "../utils/internetWitness";
 import { SERVER_MESSAGES } from "../utils/userFacingError";
 import { getCurrentFirebaseIdToken } from "./auth";
 
@@ -28,6 +30,7 @@ export async function isServerReachable(timeoutMs = SERVER_PROBE_TIMEOUT_MS): Pr
   try {
     const url = resolveApiUrl("/api/").replace(/\/api\/$/, "/version.json");
     await fetch(url, { cache: "no-store", mode: "no-cors", signal: controller.signal });
+    noteInternetWorks();
     return true;
   } catch {
     return false;
@@ -35,6 +38,17 @@ export async function isServerReachable(timeoutMs = SERVER_PROBE_TIMEOUT_MS): Pr
     clearTimeout(timer);
   }
 }
+
+/** Numéro de cette copie, lu par le serveur pour les écritures d'argent (version minimum). */
+export const VERSION_HEADERS = Object.freeze({ "X-Acadea-Version": appVersion });
+/** Le serveur refuse cette copie, trop ancienne : le bandeau « Mettre à jour » se réaffiche. */
+export const UPDATE_REQUIRED_EVENT = "acadea:update-required";
+export function noteUpdateRequired(code: unknown) {
+  if (code === "update-required" && typeof window !== "undefined") window.dispatchEvent(new Event(UPDATE_REQUIRED_EVENT));
+}
+
+/** Demandes envoyées dont la réponse s'est perdue : un nouvel essai non envoyé ne permet pas de dire « rien n'est enregistré ». */
+const unconfirmedRequests = new Set<unknown>();
 
 let writesInProgress = 0;
 /** Vrai pendant l'envoi d'un enregistrement : recharger l'écran en perdrait la réponse. */
@@ -52,17 +66,23 @@ export async function postFinancial<T>(body: Record<string, unknown>, write: boo
   try {
     // Hors navigateur (tests de service), il n'y a pas de réseau de téléphone à vérifier.
     const reachable = write && typeof window !== "undefined" ? isServerReachable() : Promise.resolve(true);
+    const requestId = body.clientRequestId;
+    const notSent = () => new ServerReachError(unconfirmedRequests.has(requestId) ? "unconfirmed" : "notSaved");
+    const lostReply = (cause?: unknown) => {
+      if (requestId) unconfirmedRequests.add(requestId);
+      return new ServerReachError("unconfirmed", cause);
+    };
     const token = await getCurrentFirebaseIdToken();
-    if (!await reachable) throw new ServerReachError("notSaved");
+    if (!await reachable) throw notSent();
     let response: Response;
     try {
       response = await fetch(resolveApiUrl("/api/manage-financial-transaction"), {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...VERSION_HEADERS },
         body: JSON.stringify(body),
       });
     } catch (cause) {
-      if (write) throw new ServerReachError("unconfirmed", cause);
+      if (write) throw lostReply(cause);
       // Appareil vraiment sans Internet : le message habituel reste le bon.
       if (typeof navigator !== "undefined" && navigator.onLine === false) throw cause;
       throw new ServerReachError("unreachable", cause);
@@ -70,7 +90,10 @@ export async function postFinancial<T>(body: Record<string, unknown>, write: boo
     let lost = false;
     const payload = await response.json().catch(() => { lost = true; return {}; }) as T;
     // Réponse coupée en route, ou page d'erreur de l'hébergeur (délai dépassé) : l'enregistrement a pu être fait.
-    if (write && lost && (response.ok || response.status >= 500)) throw new ServerReachError("unconfirmed");
+    if (write && lost && (response.ok || response.status >= 500)) throw lostReply();
+    if (response.ok) unconfirmedRequests.delete(requestId);
+    noteInternetWorks();
+    noteUpdateRequired((payload as { code?: unknown }).code);
     return { response, payload };
   } finally {
     if (write) writesInProgress -= 1;

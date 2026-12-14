@@ -8,6 +8,7 @@ import { createPaymentTransaction, deleteFinancialTransaction, loadStudentArrear
 import { createPersonnelPayment } from "./personnelPayroll";
 import { failureKind, isRetryableFailure } from "./requestFailure";
 import { hasWriteInProgress } from "./serverRequest";
+import { forgetInternetWitness } from "../utils/internetWitness";
 
 // 14/12/2026 : le téléphone d'une caissière atteignait la base (Google) mais pas le site d'Acadéa.
 const payment = { schoolYearId: "year-a", studentId: "student-a", feeTypeId: "fee-a", amount: 20, clientRequestId: "request-payment-001" };
@@ -25,6 +26,7 @@ const json = (body: unknown, status = 200) => () => Promise.resolve(new Response
 const shown = (operation: Promise<unknown>) => operation.then(() => "réussi", (error: unknown) => userFacingError(error, "Repli"));
 
 beforeEach(() => {
+  forgetInternetWitness();
   mocks.getToken.mockResolvedValue("jeton-fictif");
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("navigator", { onLine: true });
@@ -81,6 +83,32 @@ describe("paiement quand le serveur d'Acadéa ne répond pas à cet appareil", (
       const error = await createPaymentTransaction(payment).catch((cause: unknown) => cause);
       expect(isRetryableFailure(failureKind(error))).toBe(false);
     }
+  });
+});
+
+describe("nouvel essai après une réponse perdue", () => {
+  it("serveur injoignable au deuxième essai : ne dit pas « rien n'est enregistré » pour cette même demande", async () => {
+    const uncertain = { ...payment, clientRequestId: "request-perdue-001" };
+    answer(reachable, unreachable);
+    await shown(createPaymentTransaction(uncertain));
+    answer(unreachable, unreachable);
+    expect(await shown(createPaymentTransaction(uncertain))).toBe(SERVER_MESSAGES.unconfirmed);
+    expect(sent()).toBe(0);
+  });
+});
+
+describe("numéro de version", () => {
+  it("accompagne chaque demande d'argent ; un refus affiche la consigne et réveille le bandeau", async () => {
+    const dispatch = vi.fn();
+    vi.stubGlobal("dispatchEvent", dispatch);
+    const refusal = "Mettez à jour Acadéa avant d'encaisser. Cette demande n'a pas été enregistrée.";
+    answer(reachable, json({ error: refusal, code: "update-required" }, 425));
+    const error = await createPaymentTransaction(payment).catch((cause: unknown) => cause);
+    expect(userFacingError(error, "Repli")).toBe(refusal);
+    expect(classifyError(error)).toBe("update");
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const [, init] = server.mock.calls.find(([url]) => !isProbe(url)) as [string, RequestInit];
+    expect(init.headers).toMatchObject({ "X-Acadea-Version": "1.0.0-test" });
   });
 });
 
