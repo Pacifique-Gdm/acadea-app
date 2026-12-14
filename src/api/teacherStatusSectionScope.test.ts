@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assertStudyDirectorTeacherStatusScope, managePersonnel } from "../../api/provision-school-account.js";
+import { assertStudyDirectorSections, assertStudyDirectorTeacherStatusScope, managePersonnel } from "../../api/provision-school-account.js";
+import { NO_SECTION_ASSIGNED_MESSAGE } from "../utils/sectionRoles";
 
 // 14/12/2026 (oui de Pacifique) : Directeurs et Préfet n'archivent et ne réactivent que les enseignants de leurs sections.
 const refused = (run: () => void) => { try { run(); return 0; } catch (error) { return (error as { statusCode?: number }).statusCode ?? -1; } };
@@ -88,5 +89,23 @@ describe("Enseignants limités aux sections des Directeurs et du Préfet — arc
     const setup = fakeFirebase(docs({ sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] }, { sectionIds: ["Secondaire"] }));
     const result = await run(setup, "archive-personnel");
     expect(result.user).toMatchObject({ status: "inactive" });
+  });
+  // 14/12/2026 (oui de Pacifique, « Oui, ferme-le ») : un compte de Direction sans section n'agit sur aucun enseignant.
+  it("compte de Direction sans section : créer, modifier, archiver et réactiver refusés", () => {
+    for (const director of [{ role: "study_director" }, { role: "study_director", sectionIds: [] }, { role: "study_director", section: "" }]) {
+      expect(refused(() => assertStudyDirectorSections(director, ["Primaire"]))).toBe(403);
+      expect(refused(() => assertStudyDirectorSections(director, ["Primaire"], ["Primaire"]))).toBe(403);
+      expect(refused(() => assertStudyDirectorTeacherStatusScope(director, mixte, ["Primaire"]))).toBe(403);
+      expect(refused(() => assertStudyDirectorTeacherStatusScope(director, mixte, []))).toBe(403);
+    }
+  });
+
+  it("compte de Direction sans section : archiver et réactiver refusés avant toute écriture, avec le message clair", async () => {
+    for (const action of ["archive-personnel", "reactivate-personnel"] as const) {
+      const setup = fakeFirebase(docs({ sectionIds: [] }, { sectionIds: ["Primaire"], ...(action === "reactivate-personnel" ? { status: "inactive", active: false } : {}) }));
+      await expect(run(setup, action)).rejects.toMatchObject({ statusCode: 403, message: NO_SECTION_ASSIGNED_MESSAGE });
+      expect(setup.writes).toHaveLength(0);
+      expect(setup.authCalls).toHaveLength(0);
+    }
   });
 });

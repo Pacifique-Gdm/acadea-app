@@ -78,8 +78,8 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
     setSaving(true); setMessage("");
     try {
       if (role === "teacher") {
-        if (!course || !config || !studentId || (existingGrade && !confirmationMatches(confirmation, "MODIFIER LA CÔTE"))) {
-          throw new Error(existingGrade ? "Saisissez exactement MODIFIER LA CÔTE." : "Cours, élève ou maximum préchargé indisponible.");
+        if (!course || !config || !studentId || (existingGrade && !confirmationMatches(confirmation, "MODIFIER LA COTE"))) {
+          throw new Error(existingGrade ? "Saisissez exactement MODIFIER LA COTE." : "Cours, élève ou maximum préchargé indisponible.");
         }
         await captureOfflineDraft(scope.userId, "grade", { assignmentId: course.assignmentId, classId: course.classId,
           subjectId: course.subjectId, studentId, gradingSlot: slot, status,
@@ -128,7 +128,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       <p>Maximum préchargé : {config?.maxScore ?? "indisponible"}</p>
       <select className="input" aria-label="Statut de la cote" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}><option value="graded">Coté</option><option value="not_graded">Non coté</option><option value="absent">Absent</option></select>
       {status === "graded" && <input className="input" aria-label="Cote locale" type="number" min="0" max={config?.maxScore} step="0.01" value={score} onChange={(event) => setScore(event.target.value)} />}
-      {existingGrade && <input className="input" aria-label="Confirmation de modification de cote" placeholder="MODIFIER LA CÔTE" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />}
+      {existingGrade && <input className="input" aria-label="Confirmation de modification de cote" placeholder="MODIFIER LA COTE" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />}
     </>}
     {role === "discipline_director" && <>
       <select className="input" aria-label="Élève" value={studentId} onChange={(event) => setStudentId(event.target.value)}><option value="">Choisir un élève</option>{students.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
