@@ -1,0 +1,294 @@
+// Passage d'année 1.74.0 : essai complet au centime sur émulateurs (données fictives seulement).
+// Année 2026-2027 (qui se termine) → 2027-2028 (active).
+//  - REDOUB (3ème Humanité Sciences - A) redouble : frais de SA classe (150,20), jamais ceux de la 4ème Humanité.
+//  - PASSE (3ème Humanité Sciences - A) passe en 4ème Humanité Sciences (80,25), classe parent sans sous-classe.
+//  - CTEB8 (8ème CTEB) passe en 1ère Humanité sans option : « Élèves à placer ».
+//  - FINALA et FINALB (4ème Humanité Sciences) : « En attente de l'Examen d'État » ; aucune fiche ni aucun frais en 2027-2028.
+//    FINALA : arriéré 50,15 (80,25 − 30,10) ; 20,00 payés pendant l'attente par « Paiement anciens élèves » ;
+//    « Reprend l'année » → arriéré 30,15 (jamais 50,15 ni 10,15) et frais 2027-2028 dès l'activation.
+//    FINALB : « Réussi : fin de scolarité ».
+// L'ancienne année reste intacte. Captures 1366 et 320 après la fin des chargements ; montants joints en JSON.
+import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import provision from "../api/provision-school-account.js";
+import manageSchool from "../api/manage-school.js";
+import manageFinancial from "../api/manage-financial-transaction.js";
+import manageTeacherGrading from "../api/manage-teacher-grading.js";
+import { feeAppliesToHistoricalStudent } from "../api/_lib/financialTransactions.js";
+import { examPendingId } from "../api/_lib/archivedStudentsImport.js";
+import { toMoneyMinor } from "../api/_lib/money.js";
+import { studentForPersistence } from "../src/utils/studentYearTransition.js";
+import { fixture, invoke, students as openStudents } from "./support/emulatorRecipe";
+
+const WIDE = { width: 1366, height: 900 };
+const NARROW = { width: 320, height: 800 };
+
+async function settled(page: Page) {
+  await expect(page.getByTestId("loading-skeleton")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator("[data-students-to-place-loading]")).toHaveCount(0);
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity).map((animation) => animation.finished.catch(() => undefined))),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]));
+}
+
+async function openMenuTool(page: Page, search: string, key: string) {
+  await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+  await page.getByLabel("Rechercher un outil").fill(search);
+  await page.locator(`[data-menu-tool="${key}"]`).click();
+}
+
+test("passage d'année : redoublant, attente de l'Examen d'État, arriéré compté une fois, au centime", async ({ browser }) => {
+  test.setTimeout(480_000);
+  const f = fixture(), sessions: BrowserContext[] = [];
+  const shot = async (page: Page, name: string) => {
+    await settled(page);
+    await page.setViewportSize(WIDE);
+    await settled(page);
+    await page.screenshot({ path: test.info().outputPath(`${name}-1366.png`) });
+    await page.setViewportSize(NARROW);
+    await settled(page);
+    await page.screenshot({ path: test.info().outputPath(`${name}-320.png`) });
+    await page.setViewportSize(WIDE);
+  };
+  try {
+    await f.seed(["school_admin", "secretary", "cashier"]);
+    const oldYear = f.year, newYear = f.tag + "-new";
+    await f.db.doc(`schoolYears/${oldYear}`).update({ startsAt: "2026-09-01", endsAt: "2027-07-31" });
+    const scope = { schoolId: f.school, schoolYearId: oldYear, active: true };
+    const h3 = f.tag + "-h3", h4 = f.tag + "-h4", c8 = f.tag + "-c8", h1 = f.tag + "-h1";
+    await f.put("classes/" + h3, { ...scope, id: h3, name: "3ème Humanité", section: "Secondaire" });
+    await f.put(`classes/${h3}-sc-A`, { ...scope, id: `${h3}-sc-A`, name: "3ème Humanité - Sciences - A", parentClassId: h3, classOptionKey: `${h3}::sciences`, option: "Sciences", subClassLabel: "A", section: "Secondaire" });
+    await f.put("classes/" + h4, { ...scope, id: h4, name: "4ème Humanité", section: "Secondaire" });
+    await f.put(`classes/${h4}-sc-A`, { ...scope, id: `${h4}-sc-A`, name: "4ème Humanité - Sciences - A", parentClassId: h4, classOptionKey: `${h4}::sciences`, option: "Sciences", subClassLabel: "A", section: "Secondaire" });
+    await f.put("classes/" + c8, { ...scope, id: c8, name: "8ème CTEB", section: "CTEB" });
+    await f.put("classes/" + h1, { ...scope, id: h1, name: "1ère Humanité", section: "Secondaire" });
+    // Frais 2026-2027 (CDF) ; le passage les reconduit en 2027-2028.
+    const fee = (id: string, value: Record<string, unknown>) => f.put(`feeTypes/${f.tag}-${id}`, { id: `${f.tag}-${id}`, schoolId: f.school, schoolYearId: oldYear, currency: "CDF", ...value });
+    await fee("h3", { name: "Minerval 3ème Sciences", className: "3ème Humanité", classOptionKey: "3ème Humanité::option::Sciences", amount: 150.2 });
+    await fee("h4", { name: "Minerval 4ème Sciences", className: "4ème Humanité", classOptionKey: "4ème Humanité::option::Sciences", amount: 80.25 });
+    await fee("c8", { name: "Minerval 8ème CTEB", className: "8ème CTEB", amount: 60.1 });
+
+    const identity = (nom: string, matricule: string) => ({ schoolId: f.school, schoolYearId: oldYear, nom, postnom: "Fictif", prenom: "Un", sexe: "F", birthDate: "2008-03-01", status: "ACTIVE", matricule });
+    const sciences = (classId: string, className: string) => ({ classId, className, option: "Sciences", classOptionKey: `${classId}::sciences`, subClassId: `${classId}-sc-A`, subClassLabel: "A", section: "Secondaire" });
+    const ids: Record<string, string> = {};
+    const pupils: Array<[string, Record<string, unknown>]> = [
+      ["FINALA", sciences(h4, "4ème Humanité")], ["FINALB", sciences(h4, "4ème Humanité")],
+      ["REDOUB", sciences(h3, "3ème Humanité")], ["PASSE", sciences(h3, "3ème Humanité")],
+      ["CTEB8", { classId: c8, className: "8ème CTEB", section: "CTEB" }],
+    ];
+    for (const [index, [nom, place]] of pupils.entries()) {
+      ids[nom] = `${f.tag}-${nom.toLowerCase()}`;
+      await f.put("students/" + ids[nom], studentForPersistence({ id: ids[nom], ...identity(nom, `E2E-PA-${index + 1}`), ...place }));
+    }
+    // FINALA a payé 30,10 sur 80,25 en 2026-2027 : il reste 50,15.
+    await f.put(`payments/${f.tag}-pay-finala`, { id: `${f.tag}-pay-finala`, schoolId: f.school, schoolYearId: oldYear, studentId: ids.FINALA, feeTypeId: `${f.tag}-h4`, amount: 30.1, currency: "CDF",
+      paidAt: "2027-05-02", createdAt: "2027-05-02T09:00:00.000Z", cashierId: f.tag + "-cashier", receiptNumber: "E2E-PA-OLD" });
+
+    // 2026-2027 se termine (archivée) ; 2027-2028 devient l'année active.
+    await f.put("schoolYears/" + newYear, { id: newYear, schoolId: f.school, name: "2027-2028", status: "active", currency: "CDF", startsAt: "2027-09-01", endsAt: "2028-07-31" });
+    await f.db.doc(`schoolYears/${oldYear}`).update({ status: "archived" });
+    await f.db.doc(`schools/${f.school}`).update({ activeSchoolYearId: newYear });
+    for (const role of ["school_admin", "secretary", "cashier"]) await f.db.doc(`users/${f.tag}-${role}`).update({ activeSchoolYearId: newYear });
+
+    // Photo de l'ancienne année AVANT le passage (frais, classes, paiements, fiches).
+    const oldYearRows = async () => {
+      const rows: Record<string, unknown> = {};
+      for (const collection of ["feeTypes", "classes", "payments", "students"]) {
+        for (const document of (await f.db.collection(collection).where("schoolId", "==", f.school).where("schoolYearId", "==", oldYear).get()).docs) rows[`${collection}/${document.id}`] = document.data();
+      }
+      return rows;
+    };
+    const oldBefore = await oldYearRows();
+
+    const adminToken = await f.token("school_admin"), cashierToken = await f.token("cashier");
+    const newYearStudents = async () => (await f.db.collection("students").where("schoolId", "==", f.school).where("schoolYearId", "==", newYear).get()).docs.map((document) => ({ ...document.data(), id: document.id }) as Record<string, unknown> & { id: string });
+    /** Frais 2027-2028 d'une fiche, payé cette année, et arriérés lus par le serveur (« list-arrears »). */
+    async function money(studentId: string) {
+      const student = (await f.db.doc("students/" + studentId).get()).data()!;
+      const fees = (await f.db.collection("feeTypes").where("schoolId", "==", f.school).where("schoolYearId", "==", newYear).get()).docs.map((document) => document.data());
+      const feesMinor = fees.filter((item) => Number(item.amount) > 0 && feeAppliesToHistoricalStudent(item, student)).reduce((sum, item) => sum + toMoneyMinor(Number(item.amount)), 0);
+      const paidMinor = (await f.db.collection("payments").where("studentId", "==", studentId).get()).docs.map((document) => document.data())
+        .filter((payment) => payment.schoolYearId === newYear).reduce((sum, payment) => sum + toMoneyMinor(Number(payment.amount)), 0);
+      const arrears = await invoke(manageFinancial, adminToken, { action: "list-arrears", schoolYearId: newYear, studentId });
+      expect(arrears.status).toBe(200);
+      const arrearsMinor = (arrears.payload as { debts: Array<{ remaining: number }> }).debts.reduce((sum, debt) => sum + toMoneyMinor(Number(debt.remaining)), 0);
+      return { className: student.className, option: student.option ?? null, subClassId: student.subClassId ?? null, feesMinor, paidMinor, arrearsMinor };
+    }
+    /** Dettes d'un ancien élève (« Paiement anciens élèves ») : status HTTP et total restant. */
+    async function formerDebts(studentId: string) {
+      const result = await invoke(manageFinancial, cashierToken, { action: "list-former-debts", schoolYearId: newYear, formerStudentId: studentId });
+      const debts = result.status === 200 ? (result.payload as { debts: Array<{ remaining: number; schoolYearId: string }> }).debts : [];
+      return { status: result.status, remainingMinor: debts.reduce((sum, debt) => sum + toMoneyMinor(Number(debt.remaining)), 0), years: [...new Set(debts.map((debt) => debt.schoolYearId))] };
+    }
+
+    const handlers = { "/api/provision-school-account": provision, "/api/manage-school": manageSchool, "/api/manage-financial-transaction": manageFinancial, "/api/manage-teacher-grading": manageTeacherGrading };
+    const admin = await f.session(browser, "school_admin", handlers); sessions.push(admin.context);
+    const page = admin.page;
+    page.setDefaultTimeout(40_000);
+    await page.setViewportSize(WIDE);
+
+    // 1. Passage d'année par l'écran de l'Administrateur : redoublant coché, attente, résumé par classe, confirmation.
+    await openMenuTool(page, "Passage", "yearPassage");
+    const drawer = page.getByRole("dialog").filter({ hasText: "Faire le passage" });
+    await drawer.getByLabel("Année qui se termine").selectOption({ label: "2026-2027" });
+    await expect(drawer.getByRole("checkbox", { name: /REDOUB/ })).toBeVisible({ timeout: 60_000 });
+    await drawer.getByRole("checkbox", { name: /REDOUB/ }).check();
+    await expect(drawer.getByRole("checkbox", { name: /FINALA/ })).toBeVisible();
+    await expect(drawer).toContainText("En attente de l'Examen d'État");
+    await shot(page, "1-passage-redoublants");
+    await drawer.getByRole("button", { name: "Continuer" }).click();
+    await expect(drawer).toContainText("4ème Humanité : en attente des résultats de l'Examen d'État (2)");
+    await shot(page, "2-passage-classes-suivantes");
+    await drawer.getByRole("button", { name: "Continuer" }).click();
+    const summary = drawer.getByLabel("Résumé par classe", { exact: true });
+    await expect(summary).toContainText("3ème Humanité Sciences - A : 1 passe → 4ème Humanité Sciences");
+    await expect(summary).toContainText("1 redouble");
+    await expect(summary).toContainText("4ème Humanité Sciences - A : 2 en attente de l'Examen d'État");
+    await expect(summary).toContainText("8ème CTEB : 1 passe en 1ère Humanité, à placer dans une option");
+    await expect(drawer.getByLabel("Résumé avant confirmation")).toContainText("0 élève archivé (quitte l'école)");
+    await shot(page, "3-passage-resume-par-classe");
+    await drawer.getByRole("button", { name: "Continuer" }).click();
+    await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
+    await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
+    await expect(drawer).toContainText("Passage d'année terminé", { timeout: 90_000 });
+    await expect(drawer).toContainText("2 élèves en attente de l'Examen d'État");
+    await shot(page, "4-passage-termine");
+
+    // 2. Consultation en lecture seule (Administrateur) : résumé, filtre « En attente », recherche, PDF.
+    await drawer.getByRole("tab", { name: "Consulter" }).click();
+    await expect(drawer.getByLabel("Qui et quand")).toContainText("Confirmé par");
+    const consultTable = drawer.getByLabel("Résumé par classe de la consultation");
+    await expect(consultTable.getByRole("row").filter({ hasText: "4ème Humanité Sciences - A" })).toContainText("2");
+    await shot(page, "5-consultation-admin");
+    await drawer.getByLabel("Filtrer par sort").selectOption({ label: "En attente" });
+    await expect(drawer.getByLabel("Élèves du passage")).toContainText("Élèves (2)");
+    await expect(drawer.getByLabel("Élèves du passage")).toContainText("En attente de l'Examen d'État");
+    await drawer.getByLabel("Filtrer par sort").selectOption({ label: "Quittent" });
+    await expect(drawer.getByLabel("Élèves du passage")).toContainText("Élèves (0)");
+    await drawer.getByLabel("Filtrer par sort").selectOption({ label: "Tous" });
+    await drawer.getByLabel("Rechercher un élève du passage").fill("redoub");
+    await expect(drawer.getByLabel("Élèves du passage")).toContainText("Élèves (1)");
+    await expect(drawer.getByLabel("Élèves du passage")).toContainText("Redouble");
+    await shot(page, "6-consultation-recherche");
+    await drawer.getByLabel("Rechercher un élève du passage").fill("");
+    await drawer.getByRole("button", { name: "Exporter PDF" }).click();
+    await expect(page.locator("iframe[data-pdf-frame]")).toBeVisible({ timeout: 30_000 });
+    await shot(page, "7-consultation-pdf");
+    await page.locator("button[data-pdf-close]").click();
+    await page.getByRole("button", { name: "Fermer le passage d'année" }).click();
+
+    // 3. Pendant l'attente : aucune fiche 2027-2028 pour FINALA et FINALB, donc aucun frais ni effectif.
+    const during = await newYearStudents();
+    expect(during.map((item) => String(item.nom)).sort()).toEqual(["CTEB8", "PASSE", "REDOUB"]);
+    const pendingA = examPendingId(f.school, newYear, ids.FINALA), pendingB = examPendingId(f.school, newYear, ids.FINALB);
+    expect((await f.db.doc(`examPendingStudents/${pendingA}`).get()).data()).toMatchObject({ status: "pending", sourceStudentId: ids.FINALA, className: "4ème Humanité", option: "Sciences" });
+    expect((await f.db.doc(`students/${ids.FINALA}`).get()).data()).toMatchObject({ status: "TRANSFERRED", exitReasonDetails: "En attente des résultats de l'Examen d'État" });
+    const byName = Object.fromEntries(during.map((item) => [String(item.nom), item.id]));
+    const redoub = await money(byName.REDOUB), passe = await money(byName.PASSE), cteb8 = await money(byName.CTEB8);
+    // Redoublant : frais de SA classe (3ème Humanité Sciences, 150,20) ; arriéré 2026-2027 de la même classe : 150,20.
+    expect(redoub).toMatchObject({ className: "3ème Humanité", option: "Sciences", feesMinor: 15020, paidMinor: 0, arrearsMinor: 15020 });
+    expect(redoub.subClassId).not.toBeNull();
+    expect(passe).toMatchObject({ className: "4ème Humanité", option: "Sciences", subClassId: null, feesMinor: 8025, arrearsMinor: 15020 });
+    expect(cteb8).toMatchObject({ className: "1ère Humanité", option: null, feesMinor: 0, arrearsMinor: 6010 });
+    const pendingDebtsBefore = await formerDebts(ids.FINALA);
+    expect(pendingDebtsBefore).toMatchObject({ status: 200, remainingMinor: 5015, years: [oldYear] });
+    // 20,00 payés pendant l'attente par « Paiement anciens élèves » (caisse 2027-2028, dette 2026-2027).
+    const paid = await invoke(manageFinancial, cashierToken, { action: "create-payment", schoolYearId: newYear, formerStudentId: ids.FINALA, feeTypeId: `${f.tag}-h4`, debtSchoolYearId: oldYear, amount: 20, clientRequestId: `pa${randomUUID().replace(/-/g, "")}` });
+    expect(paid.status).toBe(200);
+    const pendingDebtsAfter = await formerDebts(ids.FINALA);
+    expect(pendingDebtsAfter).toMatchObject({ status: 200, remainingMinor: 3015 });
+
+    // Élève en attente absent des listes de classe de 2027-2028.
+    await openStudents(page);
+    await expect(page.getByRole("row").filter({ hasText: "PASSE" })).toHaveCount(1, { timeout: 30_000 });
+    await expect(page.getByRole("row").filter({ hasText: "FINALA" })).toHaveCount(0);
+    await expect(page.getByRole("row").filter({ hasText: "FINALB" })).toHaveCount(0);
+    await shot(page, "8-liste-eleves-sans-attente");
+
+    // 4. « Élèves à placer » : groupe « En attente de l'Examen d'État » compté dans le badge.
+    await page.getByRole("button", { name: "Menu", exact: true }).last().click();
+    await page.getByLabel("Rechercher un outil").fill("placer");
+    const tool = page.locator('[data-menu-tool="studentsToPlace"]');
+    // PASSE (sans sous-classe), CTEB8 (sans option), FINALA et FINALB (en attente) : 4.
+    await expect(tool.locator("[data-menu-tool-badge]")).toHaveText("4", { timeout: 30_000 });
+    await tool.click();
+    const toPlace = page.locator("[data-students-to-place]");
+    const examGroup = page.locator("[data-exam-pending]");
+    await expect(examGroup).toContainText("En attente de l'Examen d'État — 2 élèves");
+    await expect(page.getByRole("region", { name: "À placer : 1ère Humanité", exact: true })).toContainText("1 élève sans option");
+    await shot(page, "9-eleves-a-placer-attente");
+    await examGroup.getByRole("listitem").filter({ hasText: "FINALA" }).getByRole("button", { name: "Reprend l'année" }).click();
+    const decision = page.getByRole("alertdialog", { name: "Confirmer la décision de l'Examen d'État" });
+    await expect(decision).toContainText("FINALA Fictif Un reprend l'année en 4ème Humanité Sciences ?");
+    await expect(decision).toContainText("Les frais de cette année s'appliquent dès maintenant.");
+    await shot(page, "10-confirmation-reprend");
+    await decision.getByRole("button", { name: "Confirmer" }).click();
+    await expect(toPlace.getByRole("status")).toContainText("FINALA Fictif Un reprend l'année en 4ème Humanité Sciences.");
+    await examGroup.getByRole("listitem").filter({ hasText: "FINALB" }).getByRole("button", { name: "Réussi : fin de scolarité" }).click();
+    await expect(decision).toContainText("FINALB Fictif Un : réussi, fin de scolarité ?");
+    await shot(page, "11-confirmation-reussi");
+    await decision.getByRole("button", { name: "Confirmer" }).click();
+    await expect(toPlace.getByRole("status")).toContainText("FINALB Fictif Un : réussi, fin de scolarité.");
+    await expect(examGroup).toHaveCount(0);
+    await shot(page, "12-eleves-a-placer-apres");
+
+    // 5. Après « Reprend l'année » : fiche ACTIVE 2027-2028, frais dès l'activation, arriéré 30,15 compté une seule fois.
+    const after = await newYearStudents();
+    const finalA = after.find((item) => item.nom === "FINALA")!;
+    expect(finalA).toMatchObject({ status: "ACTIVE", importedFromStudentId: ids.FINALA, className: "4ème Humanité", option: "Sciences" });
+    expect(after.some((item) => item.nom === "FINALB")).toBe(false);
+    const finalAMoney = await money(finalA.id);
+    expect(finalAMoney).toMatchObject({ feesMinor: 8025, paidMinor: 0, arrearsMinor: 3015, subClassId: null });
+    // Plus payable comme ancien élève (sinon l'arriéré serait compté deux fois).
+    expect((await formerDebts(ids.FINALA)).status).toBe(409);
+    // Total des arriérés de l'école (lot) : FINALA une seule fois, 30,15.
+    const batch = await invoke(manageFinancial, adminToken, { action: "list-arrears-batch", schoolYearId: newYear, studentIds: after.map((item) => item.id) });
+    expect(batch.status).toBe(200);
+    const totals = (batch.payload as { totals: Record<string, { CDF: number }> }).totals;
+    expect(toMoneyMinor(totals[finalA.id].CDF)).toBe(3015);
+    expect(Object.values(totals).reduce((sum, total) => sum + toMoneyMinor(total.CDF), 0)).toBe(3015 + 15020 + 15020 + 6010);
+    // FINALB : fin de scolarité, arriéré 80,25 toujours payable par « Paiement anciens élèves ».
+    expect((await f.db.doc(`students/${ids.FINALB}`).get()).data()).toMatchObject({ status: "TRANSFERRED", exitReason: "Fin de scolarité" });
+    expect(await formerDebts(ids.FINALB)).toMatchObject({ status: 200, remainingMinor: 8025 });
+    expect((await f.db.doc(`examPendingStudents/${pendingB}`).get()).data()).toMatchObject({ status: "passed" });
+
+    // 6. Ancienne année intacte : seules différences permises, le paiement de 20,00 et la décision posée sur les fiches.
+    const oldAfter = await oldYearRows();
+    const newPayments = Object.keys(oldAfter).filter((path) => !(path in oldBefore));
+    expect(newPayments).toHaveLength(1);
+    expect(oldAfter[newPayments[0]]).toMatchObject({ studentId: ids.FINALA, schoolYearId: oldYear, collectionSchoolYearId: newYear, amount: 20, formerStudent: true });
+    for (const [path, before] of Object.entries(oldBefore)) {
+      const current = { ...(oldAfter[path] as Record<string, unknown>) };
+      if (path === `students/${ids.FINALA}`) delete current.terminalDecision;
+      if (path === `students/${ids.FINALB}`) {
+        expect(current).toMatchObject({ status: "TRANSFERRED", exitReason: "Fin de scolarité", terminalDecision: { type: "completed" } });
+        continue;
+      }
+      expect(current, path).toEqual(before);
+    }
+
+    // 7. Consultation par le Secrétaire (lecture seule).
+    const secretary = await f.session(browser, "secretary", handlers); sessions.push(secretary.context);
+    secretary.page.setDefaultTimeout(40_000);
+    await secretary.page.setViewportSize(WIDE);
+    await openMenuTool(secretary.page, "Passage", "archivedImport");
+    const secretaryDrawer = secretary.page.getByRole("dialog").filter({ hasText: "Faire le passage" });
+    await secretaryDrawer.getByRole("tab", { name: "Consulter" }).click();
+    await expect(secretaryDrawer.getByLabel("Qui et quand")).toContainText("Confirmé par");
+    await expect(secretaryDrawer.getByLabel("Élèves du passage")).toContainText("Élèves (5)");
+    await shot(secretary.page, "13-consultation-secretaire");
+
+    const amounts = {
+      unite: "centimes (CDF)",
+      redoublant_REDOUB: redoub, passe_PASSE: passe, ctebVersHumanite_CTEB8: cteb8,
+      attente_FINALA: { arriereAvantPaiement: pendingDebtsBefore.remainingMinor, payePendantAttente: 2000, arriereApresPaiement: pendingDebtsAfter.remainingMinor, apresReprendLAnnee: finalAMoney },
+      reussi_FINALB: { arrierePayableAncienEleve: 8025 },
+    };
+    await writeFile(test.info().outputPath("montants-passage-annee.json"), JSON.stringify(amounts, null, 2));
+  } finally {
+    for (const session of sessions) await session.close();
+    await f.cleanup();
+  }
+});
