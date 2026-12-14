@@ -38,6 +38,8 @@ describe("lot 3 : « Enfants » pour le personnel (écran)", () => {
     const app = read("src/App.tsx");
     expect(app).toContain('{user.role === "school_admin" && <StaffChildrenEntry school={school} menu="admin" />}');
     expect(app).toContain('renderStaffChildren={() => <StaffChildrenEntry school={school} menu="secretary" />}');
-    expect(read("src/modules/studies/StudyDirectorPortal.tsx")).toContain("<StaffChildrenEntry school={school} />");
+    // 14/12/2026 : Menu en familles ; « Enfants » est dans « Mon espace » (modèle commun RoleMenuFamilies).
+    expect(read("src/modules/studies/StudyDirectorPortal.tsx")).toContain("myOwnSpaceFamily({ user, school, staffChildren: true })");
+    expect(read("src/modules/menu/RoleMenuFamilies.tsx")).toContain("<StaffChildrenEntry school={school} trigger={trigger} />");
   });
 });

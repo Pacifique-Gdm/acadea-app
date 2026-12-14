@@ -1627,7 +1627,7 @@ export default function App() {
             <PushNotificationSettings user={user} />
             {secondaryRefreshIssues.valves && <p className="text-sm text-amber-800" role="status">Valves non actualisées. {secondaryRefreshIssues.valves}</p>}
             {secondaryRefreshIssues.attendance && <p className="text-sm text-amber-800" role="status">Présences non actualisées. {secondaryRefreshIssues.attendance}</p>}
-            {/* Administrateur : « Horaire publié » est dans la famille « École et organisation » du Menu. */}{canReadPublishedTimetable(user) && user.role !== "school_admin" && <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />}<MenuModule
+            {/* Administrateur et Caissier : « Horaire publié » est dans la famille « École et organisation » du Menu. */}{canReadPublishedTimetable(user) && user.role !== "school_admin" && user.role !== "cashier" && <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />}<MenuModule
             user={user}
             data={data}
             yearData={yearData}

@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.0] — 2026-12-14 — Fonctionnalité
+- Menu en familles pour tous les rôles
+- Caissier, Enseignant, Parent, Directeur des études, Préfet, Conseillers et Coordination : même Menu que l'Administrateur (recherche, familles, Déconnexion juste après) ; mêmes outils, mêmes droits
+- « Salaire / Prime » écrit partout de la même façon (Contrôle, historique, PDF de l'historique)
+- Drawer « Année scolaire » uniforme (Caissier, Enseignant, Parent, Directeur des études, Préfet, Conseillers) : une seule liste, étiquettes « En cours » / « Archivée (lecture seule) », bouton « Afficher cette année »
+
 ## [1.73.7] — 2026-12-14 — Correction
 - Fiche d'un élève ouverte par un Directeur ou le Préfet : plus de faux montants « 0,00 », de faux « Aucun paiement » ni de faux « Parent : Non renseigné »
 
