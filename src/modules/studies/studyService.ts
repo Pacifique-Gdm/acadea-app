@@ -8,6 +8,7 @@ import { DAY_LABELS, detectAvailabilityConflicts, validTimeRange, validateAvaila
 import { persistGeneratedTimetable } from "./timetablePersistence";
 import { normalizeSectionIds, userSectionIds } from "../../utils/userSections";
 import { normalizeSectionField } from "../../utils/schoolSections";
+import { requireNewClassSection } from "../../utils/studentSectionRequired.js";
 import { alreadyModifiedMessage } from "../../services/staffLabels";
 
 // Lot R1 : même affectation, deux personnes : le premier gagne. Si une AUTRE personne l'a modifiée
@@ -185,21 +186,26 @@ async function mutateStudyPeriods(body: Record<string, unknown>) {
 }
 export async function saveSchedulePeriod(input:{user:AppUser;item:SchedulePeriod;existing:SchedulePeriod[]}){requireScope(input.user,input.item.schoolId,input.item.schoolYearId);const error=validatePeriod(input.item,input.existing,input.item.id);if(error)throw new Error(error);await mutateStudyPeriods({action:"study-period-save",schoolId:input.item.schoolId,schoolYearId:input.item.schoolYearId,item:input.item,expectedUpdatedAt:input.existing.find((entry)=>entry.id===input.item.id)?.updatedAt??null});}
 export async function setSchedulePeriodActive(user:AppUser,item:SchedulePeriod,active:boolean){requireScope(user,item.schoolId,item.schoolYearId);if(active)throw new Error("La réactivation nécessite une nouvelle période.");await mutateStudyPeriods({action:"study-period-active",schoolId:item.schoolId,schoolYearId:item.schoolYearId,item:{id:item.id,schoolId:item.schoolId,schoolYearId:item.schoolYearId,createdBy:item.createdBy,active:false},expectedUpdatedAt:item.updatedAt});}
-export async function setStudyClassVacation(input:{user:AppUser;item:StudyClass;vacation:StudyVacation;saturdayEnabled:boolean;saturdayVacation?:StudyVacation|null;persisted:boolean}){
+export async function setStudyClassVacation(input:{user:AppUser;item:StudyClass;vacation:StudyVacation;saturdayEnabled:boolean;saturdayVacation?:StudyVacation|null;persisted:boolean;sourceClasses?:StudyClass[];students?:Student[]}){
   const database=requireScope(input.user,input.item.schoolId,input.item.schoolYearId);
   const now=new Date().toISOString();
   const vacationFields={vacation:input.vacation,saturdayEnabled:input.saturdayEnabled,saturdayVacation:input.saturdayEnabled?(input.saturdayVacation??input.vacation):null,updatedAt:now};
   if(input.persisted){await setDoc(doc(database,"classes",input.item.id),vacationFields,{merge:true});return;}
-  await setDoc(doc(database,"classes",input.item.id),{id:input.item.id,schoolId:input.item.schoolId,schoolYearId:input.item.schoolYearId,name:input.item.name.trim(),active:true,createdBy:input.user.id,createdAt:now,...vacationFields});
+  // Section obligatoire (14/12/2026) : section certaine, sinon refus clair avant toute écriture.
+  const section=requireNewClassSection(input.item,{classes:input.sourceClasses,students:input.students});
+  await setDoc(doc(database,"classes",input.item.id),{id:input.item.id,schoolId:input.item.schoolId,schoolYearId:input.item.schoolYearId,name:input.item.name.trim(),section,active:true,createdBy:input.user.id,createdAt:now,...vacationFields});
 }
 
-export async function saveStudyClassDayVacations(input: { user: AppUser; classes: StudyClass[]; sourceClasses: StudyClass[]; days: readonly StudyDay[]; classDays?: Record<string, readonly StudyDay[]>; values: Record<string, Partial<Record<StudyDay, StudyDayVacation>>> }) {
+export async function saveStudyClassDayVacations(input: { user: AppUser; classes: StudyClass[]; sourceClasses: StudyClass[]; students?: Student[]; days: readonly StudyDay[]; classDays?: Record<string, readonly StudyDay[]>; values: Record<string, Partial<Record<StudyDay, StudyDayVacation>>> }) {
   if (!input.classes.length || input.classes.length > 400 || !input.days.length) throw new Error("Sélection de classes invalide.");
   const first = input.classes[0];
   requireScope(input.user, first.schoolId, first.schoolYearId);
   const now = new Date().toISOString();
   const updates: { id: string; dayVacations: Partial<Record<StudyDay, StudyDayVacation>>; expectedUpdatedAt?: string }[] = [];
   const known = new Set(input.sourceClasses.filter((item) => item.schoolId === first.schoolId && item.schoolYearId === first.schoolYearId).map((item) => item.id));
+  // Section obligatoire (14/12/2026) : toutes les sections sont vérifiées avant la première écriture.
+  const scopedSources = input.sourceClasses.filter((item) => item.schoolId === first.schoolId && item.schoolYearId === first.schoolYearId);
+  const newSections = new Map(input.classes.filter((item) => !known.has(item.id)).map((item) => [item.id, requireNewClassSection(item, { classes: scopedSources, students: input.students })]));
   for (const item of input.classes) {
     if (item.schoolId !== first.schoolId || item.schoolYearId !== first.schoolYearId || item.active === false) throw new Error("Classe hors périmètre.");
     const next = { ...(item.dayVacations ?? {}) };
@@ -209,7 +215,7 @@ export async function saveStudyClassDayVacations(input: { user: AppUser; classes
       if (!value || !["morning", "afternoon", "full", "none"].includes(value)) throw new Error("Vacation journalière invalide.");
       next[day] = value;
     }
-    if (!known.has(item.id)) await conditionalFirestoreWrite("classes", item.id, { id: item.id, schoolId: item.schoolId, schoolYearId: item.schoolYearId, name: item.name.trim(), active: true, createdBy: input.user.id, createdAt: now, updatedAt: now, vacation: item.vacation ?? "morning", saturdayEnabled: item.saturdayEnabled ?? false, saturdayVacation: item.saturdayVacation ?? null }, false);
+    if (!known.has(item.id)) await conditionalFirestoreWrite("classes", item.id, { id: item.id, schoolId: item.schoolId, schoolYearId: item.schoolYearId, name: item.name.trim(), section: newSections.get(item.id), active: true, createdBy: input.user.id, createdAt: now, updatedAt: now, vacation: item.vacation ?? "morning", saturdayEnabled: item.saturdayEnabled ?? false, saturdayVacation: item.saturdayVacation ?? null }, false);
     updates.push({ id: item.id, dayVacations: next, expectedUpdatedAt: known.has(item.id) ? input.sourceClasses.find((source) => source.id === item.id)?.updatedAt : now });
   }
   await mutateStudyPeriods({action:"study-class-vacations",schoolId:first.schoolId,schoolYearId:first.schoolYearId,updates});

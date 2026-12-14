@@ -1,5 +1,6 @@
 import { authoritySections } from "./studySectionScope.js";
 import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
+import { knownNewClassSection, requireNewClassSection } from "../../src/utils/studentSectionRequired.js";
 const fail = (message, statusCode = 409) => { throw Object.assign(new Error(message), { statusCode, code: statusCode === 403 ? "permission-denied" : "failed-precondition" }); };
 const unique = (values) => [...new Set(values)];
 const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 500 && !value.includes("/") ? value : fail("Identifiant pédagogique invalide.", 400);
@@ -94,6 +95,22 @@ export async function saveStudyAssignments({ db, caller, body }) {
     // 11/12/2026 : section certaine (champ, ascendantes, nom sans ambiguïté) ; inconnue = hors périmètre limité.
     const sectionOfClass = createClassSectionResolver({ classes: [...legacyById.entries(), ...classById.entries()].filter(([, value]) => value).map(([id, value]) => ({ ...value, id })) });
     if (allowedSections.length && requiredClassIds.some((classId) => !sectionInScope(allowedSections, sectionOfClass(classId)))) fail("Classe hors périmètre du Directeur des études.", 403);
+    // Section obligatoire (14/12/2026) : une classe créée ici reçoit sa section certaine, calculée par le serveur
+    // (la section envoyée par l'écran n'est pas crue) ; inconnue = refus clair, rien n'est enregistré.
+    const storedClasses = [...classById.entries()].filter(([, value]) => value && value.schoolId === schoolId && value.schoolYearId === schoolYearId).map(([classId, value]) => ({ ...value, id: classId }));
+    const newSections = new Map();
+    for (const [classId, item] of legacyById) {
+      if (classById.get(classId)) continue;
+      const candidate = { id: classId, name: item.name.trim(), ...(item.parentClassId ? { parentClassId: id(item.parentClassId) } : {}) };
+      let section = knownNewClassSection(candidate, { classes: storedClasses });
+      if (!section) {
+        // École sans document « classes » : la section enregistrée des élèves de cette classe fait foi.
+        const students = await transaction.get(db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).where("className", "==", candidate.name));
+        section = requireNewClassSection(candidate, { classes: storedClasses, students: students.docs.map((snapshot) => snapshot.data()) });
+      }
+      if (!sectionInScope(allowedSections, section)) fail("Classe hors périmètre du Directeur des études.", 403);
+      newSections.set(classId, section);
+    }
     const persistedOptionIds = new Set(classRefs.filter((_, index) => classes[index].exists).map((ref) => ref.id));
     const optionClassValues = [...classRefs.map((ref, index) => classes[index].exists ? { ...classes[index].data(), id: ref.id } : legacyById.get(ref.id)), ...optionChildren.flatMap((result) => result.docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id })))].filter(Boolean);
     for (const selection of selections) {
@@ -129,7 +146,7 @@ export async function saveStudyAssignments({ db, caller, body }) {
     const additions = activeAssignment ? targets.map(grantKey) : [];
     const removals = [...removed, ...(!activeAssignment ? targets.map(grantKey) : [])];
     // Toutes les lectures précèdent les écritures ci-dessous.
-    for (const [classId, item] of legacyById) if (!classById.get(classId)) transaction.create(db.doc(`classes/${classId}`), { id: classId, schoolId, schoolYearId, name: item.name.trim(), active: true, ...(item.parentClassId ? { parentClassId: id(item.parentClassId) } : {}), ...(item.classOptionKey ? { classOptionKey: String(item.classOptionKey) } : {}), ...(item.subClassLabel ? { subClassLabel: String(item.subClassLabel) } : {}), ...(item.option ? { option: String(item.option) } : {}), ...(item.vacation ? { vacation: item.vacation } : {}), ...(item.saturdayEnabled !== undefined ? { saturdayEnabled: item.saturdayEnabled } : {}), ...(item.saturdayVacation !== undefined ? { saturdayVacation: item.saturdayVacation } : {}), createdBy: caller.uid, createdAt: now, updatedAt: now });
+    for (const [classId, item] of legacyById) if (!classById.get(classId)) transaction.create(db.doc(`classes/${classId}`), { id: classId, schoolId, schoolYearId, name: item.name.trim(), section: newSections.get(classId), active: true, ...(item.parentClassId ? { parentClassId: id(item.parentClassId) } : {}), ...(item.classOptionKey ? { classOptionKey: String(item.classOptionKey) } : {}), ...(item.subClassLabel ? { subClassLabel: String(item.subClassLabel) } : {}), ...(item.option ? { option: String(item.option) } : {}), ...(item.vacation ? { vacation: item.vacation } : {}), ...(item.saturdayEnabled !== undefined ? { saturdayEnabled: item.saturdayEnabled } : {}), ...(item.saturdayVacation !== undefined ? { saturdayVacation: item.saturdayVacation } : {}), createdBy: caller.uid, createdAt: now, updatedAt: now });
     if (current?.exists && removed.length) transaction.update(current.ref, { active: false, titularClassId: null, updatedAt: now, updatedBy: caller.uid });
     for (const target of targets) {
       const selectedTitular = target.subjectId === subjectIds[0] ? titularClassIds.find((classId) => classId === target.classId || target.targetOptionIds?.includes(optionKey(classById.get(classId)) || classId)) : undefined;

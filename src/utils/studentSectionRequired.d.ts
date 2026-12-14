@@ -12,4 +12,7 @@ export declare class UnknownClassSectionError extends Error {
 export declare function knownSectionFromClassName(className: unknown): SchoolSection | undefined;
 export declare function knownStudentSection(input?: { className?: unknown; classRecord?: ClassLike | string; classes?: readonly ClassLike[]; previousSection?: unknown }): SchoolSection | undefined;
 export declare function requireKnownStudentSection(input?: { className?: unknown; classRecord?: ClassLike | string; classes?: readonly ClassLike[]; previousSection?: unknown }): SchoolSection;
+type NewClassContext = { classes?: readonly ClassLike[]; students?: readonly { section?: unknown; className?: unknown; classId?: unknown; subClassId?: unknown; classOptionKey?: unknown; deletedAt?: unknown }[] };
+export declare function knownNewClassSection(item: ClassLike, context?: NewClassContext): SchoolSection | undefined;
+export declare function requireNewClassSection(item: ClassLike, context?: NewClassContext): SchoolSection;
 export declare function sectionsOfActiveClasses(classes?: readonly ClassLike[]): Set<SchoolSection>;
