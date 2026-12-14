@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 /** « Accueil plat » (demande de Pacifique, 8/12/2026) : petites pièces communes à l'Accueil de
@@ -10,13 +10,6 @@ const MONEY = /^(.*\d)(\s)(FC|\$)$/;
 /** Petit lot 3 (11/12/2026) : tailles essayées sur téléphone, de la plus lisible à la plus petite. */
 const PHONE_AMOUNT_SIZES = [14, 13, 12, 11, 10, 9, 8];
 
-/** Petit lot 3 (accord de Pacifique, 11/12/2026) : coupure possible entre deux groupes de milliers (après l'espace fine),
- * jamais au milieu d'un groupe. Elle n'agit que sur petit téléphone (styles.css) ; ailleurs le chiffre reste sur une ligne. */
-function thousandGroups(number: string) {
-  const groups = number.split("\u202f");
-  return groups.map((group, index) => index < groups.length - 1 ? <Fragment key={index}>{group}{"\u202f"}<wbr /></Fragment> : <Fragment key={index}>{group}</Fragment>);
-}
-
 /** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque montant tient sur sa ligne,
  * la même pour les 6 cartes. La monnaie reste collée au dernier groupe de chiffres (petit lot « Cotes », 14/12/2026 :
  * le « $ » ne part plus seul à la ligne) ; rien ne déborde. */
@@ -24,8 +17,7 @@ function fitPhoneAmounts(box: HTMLElement) {
   const values = [...box.querySelectorAll<HTMLElement>(".relief-case > p:last-child")];
   for (const value of values) value.style.fontSize = "";
   if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 639px)").matches) return;
-  // Petit téléphone (moins de 400 px) : le chiffre peut passer sur 2 lignes entre les milliers ; il suffit que rien ne déborde.
-  // La monnaie étant collée au chiffre, on mesure toute la ligne (chiffre et monnaie) sur tous les téléphones.
+  // Le montant entier (chiffre et monnaie) reste sur une ligne : on mesure toute la ligne, sans jamais la couper.
   const fits = () => values.every((value) => value.scrollWidth <= value.clientWidth + 0.5);
   for (const size of PHONE_AMOUNT_SIZES) {
     for (const value of values) value.style.fontSize = `${size}px`;
@@ -62,7 +54,7 @@ export function ReliefAmounts({ items, phoneThree = false }: { items: [label: st
         {parts.map(({ label, value, icon: Icon, match }) => (
           <div key={label} className="relief-case">
             <p className="text-slate-500">{Icon && <span className="relief-icone" aria-hidden="true"><Icon /></span>}<span>{label}</span></p>
-            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{thousandGroups(match[1])}</span>{match[2]}<small>{match[3]}</small></> : value}</p>
+            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{match[1]}</span>{match[2]}<small>{match[3]}</small></> : value}</p>
           </div>
         ))}
       </div>
