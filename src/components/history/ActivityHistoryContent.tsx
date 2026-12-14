@@ -10,7 +10,6 @@ import { localDateInputValue } from "../../utils/coordinationDates";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 import { LoadingSkeleton } from "../ui";
 import { loadErrorMessage } from "../../utils/refreshErrors";
-import { Notice } from "../ui/Notice";
 
 export function ActivityHistoryContent({
   user,

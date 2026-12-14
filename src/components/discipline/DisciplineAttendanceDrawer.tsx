@@ -10,7 +10,6 @@ import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { loadErrorMessage } from "../../utils/refreshErrors";
-import { Notice } from "../ui/Notice";
 
 type ManualAttendanceInput = {
   studentId: string;
