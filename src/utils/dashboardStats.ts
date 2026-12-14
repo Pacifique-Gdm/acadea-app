@@ -183,7 +183,7 @@ export function buildDashboardTransactionDayRows({
 
   payments.forEach((payment) => {
     if (!studentIds.has(payment.studentId)) return;
-    const row = rowsByDate.get(payment.paidAt.slice(0, 10));
+    const row = rowsByDate.get((payment.paidAt ?? "").slice(0, 10));
     if (!row) return;
     row.payments = sumMoney([row.payments, payment.amount]);
     row.paymentsForDate.push(payment);

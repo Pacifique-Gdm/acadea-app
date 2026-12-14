@@ -14,6 +14,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { offlineInterventionNeeded } from "./offlineIntervention";
 import { refusedPaymentMessage, stalePaymentsMessage, waitingPayments, waitingPaymentsLabel } from "./offlinePaymentNotices";
+import { offlineEnrollmentStudentName } from "../../utils/offlineFormChoices";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -157,7 +158,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       {!loading && !error && !operations.length && unreadableCount === 0 && <p className="mt-3 text-sm">Aucune opération locale pour ce compte et cette année.</p>}
       <ul className="mt-3 grid gap-2">
         {(loading ? [] : operations).map((operation) => <li key={operation.id} className="rounded border border-slate-200 p-2 text-sm">
-          <div className="font-semibold">{kindLabel[operation.kind]}</div>
+          <div className="font-semibold break-words">{kindLabel[operation.kind]}{operation.kind === "student_enrollment" && offlineEnrollmentStudentName(operation.payload) ? ` — ${offlineEnrollmentStudentName(operation.payload)}` : ""}</div>
           <div>{statusLabel[operation.status]}</div>
           <div className="text-xs text-slate-500">Créée le {formatDateAtHour(operation.createdAt)}</div>
           {operation.error && operation.kind !== "payment_proposal" && <p className="mt-1 text-xs text-amber-800">{userFacingError(operation.error, operation.error)}</p>}

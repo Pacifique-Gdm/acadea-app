@@ -4,13 +4,13 @@ import {
   ANNUAL_EXIT_KINDS,
   annualExitReason,
   annualStudentTransition,
-  canonicalAnnualClassName,
   getClassSection,
   isEligibleForAnnualTransition,
   isImmediatelyPreviousArchivedYear,
   normalizeAnnualClassName,
   studentImportKey,
 } from "../../src/utils/studentYearTransition.js";
+import { sectionsOfActiveClasses } from "../../src/utils/studentSectionRequired.js";
 
 /** Rattrapage du lot 20 : élèves restés « actifs » dans une année archivée alors
  * qu'ils n'ont pas été repris dans l'année suivante. Simulation par défaut ;
@@ -23,10 +23,11 @@ const yearStart = (year) => Number(String(year?.name ?? "").match(/(\d{4})/)?.[1
 const nextYearName = (year) => { const start = yearStart(year); return start ? `${start + 1}-${start + 2}` : "suivante"; };
 const summary = (student) => ({ id: student.id, matricule: student.matricule ?? "", name: [student.nom, student.postnom, student.prenom].filter(Boolean).join(" "), className: student.className ?? "" });
 
-function configuredSections(school, classes) {
+export function configuredSections(school, classes) {
   const normalized = (value) => String(value ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
   const values = [...(school.educationLevels ?? []), school.schoolType ?? ""].map(normalized);
-  const sections = new Set(classes.map((item) => getClassSection(canonicalAnnualClassName(item.name) ?? item.name)));
+  // 14/12/2026 (lot 1.74.9) : une classe active de section inconnue est refusée (avant : comptée « Primaire »).
+  const sections = sectionsOfActiveClasses(classes);
   if (values.some((item) => item.includes("maternelle") || item === "mixte")) sections.add("Maternelle");
   if (values.some((item) => item.includes("primaire") || ["cteb", "cetb", "secondaire", "mixte"].includes(item))) sections.add("Primaire");
   if (values.some((item) => item.includes("cteb") || item.includes("cetb") || ["secondaire", "mixte"].includes(item))) sections.add("CTEB");

@@ -1,11 +1,10 @@
 import type { PersonnelProfile, School } from "../types";
 import { isArchivedPersonnel, isServicePersonnel, personnelIdentity } from "../services/personnel";
 import type { PersonnelRecord } from "../services/personnel";
-import { schoolSectionLabels } from "./schoolConfig";
-import { userSectionIds } from "./userSections";
 import { personFunctionLabel } from "./roleLabels";
 import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
 import { sexLabel } from "./sexLabel";
+import { personnelSectionsLabel } from "./personnelSections";
 
 function personnelDate(value: unknown) {
   if (!value) return "-";
@@ -43,7 +42,7 @@ export async function printPersonnelListPdf(school: School, personnel: Personnel
     sections: [pdfTable([
       { header: "Nom", render: (item) => item.name },
       { header: "Fonction", render: (item) => isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item) },
-      { header: "Sections", render: (item) => (isServicePersonnel(item) ? item.sectionIds ?? [] : userSectionIds(item)).map((section) => schoolSectionLabels[section]).join(", ") || "Non renseignées" },
+      { header: "Sections", render: (item) => personnelSectionsLabel(item) || "Non renseignées" },
       { header: "Téléphone", render: (item) => item.phone || "Non renseigné" },
       { header: "E-mail", render: (item) => isServicePersonnel(item) ? "Sans compte Acadéa" : item.email || "Non renseigné" },
       { header: "Statut", render: () => archived ? "Archivé" : "Actif" },
@@ -56,7 +55,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
   const printedAt = profileOrPrintedAt instanceof Date ? profileOrPrintedAt : requestedPrintedAt;
   const identity = personnelIdentity(personnel, profile);
   const role = isServicePersonnel(personnel) ? personnel.jobTitle : personFunctionLabel(personnel);
-  const sections = (isServicePersonnel(personnel) ? personnel.sectionIds ?? [] : userSectionIds(personnel)).map((section) => schoolSectionLabels[section]).join(", ") || "-";
+  const sections = personnelSectionsLabel(personnel) || "-";
   const birthDateAndPlace = [personnelDate(profile?.birthDate), value(profile?.birthPlace)].filter((item) => item !== "-").join(" à ") || "-";
   const photo = profile?.photoUrl
     ? `<img src="${escapePdfHtml(profile.photoUrl)}" alt="Photo du personnel" />`
