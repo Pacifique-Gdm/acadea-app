@@ -2,6 +2,7 @@ import { collection, doc, onSnapshot, query, runTransaction, setDoc, where } fro
 import type { Firestore } from "@firebase/firestore";
 import { db } from "../../firebase";
 import type { AppUser, AttendanceSettings, SchoolSection, Student } from "../../types";
+import { subscribeToScopedTeacherAccounts, type TeacherReadScope } from "../../services/teacherAccounts";
 import { activeAssignmentLockId, pedagogicalAssignmentId, validateWeeklyPeriods } from "./studyAssignments";
 import type { AssignmentSessionPattern, ClassTitular, PedagogicalAssignment, SchedulePeriod, StudyClass, StudyDay, StudyDayVacation, StudyRoom, StudySubject, StudyTeacher, StudyVacation, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
 import { DAY_LABELS, detectAvailabilityConflicts, validTimeRange, validateAvailabilityRanges, validatePeriod } from "./studySchedule";
@@ -62,7 +63,7 @@ function scopedSubscription<T>(collectionName: string, schoolId: string, schoolY
   }, onError);
 }
 
-export function subscribeToStudyData(input: { user: AppUser; schoolId: string; schoolYearId: string; includeStudents?: boolean; onTeachers: (items: StudyTeacher[]) => void; onSubjects: (items: StudySubject[]) => void; onClasses: (items: StudyClass[]) => void; onStudents:(items:Student[])=>void;onAssignments: (items: PedagogicalAssignment[]) => void;onTitulars:(items:ClassTitular[])=>void; onAvailabilities:(items:TeacherAvailability[])=>void;onPeriods:(items:SchedulePeriod[])=>void;onTimetables:(items:Timetable[])=>void;onTimetableEntries:(items:TimetableEntry[])=>void;onRooms:(items:StudyRoom[])=>void;onAttendanceSettings?:(items:AttendanceSettings[])=>void; onError: (error: Error) => void }) {
+export function subscribeToStudyData(input: { user: AppUser; schoolId: string; schoolYearId: string; teacherScope?: TeacherReadScope; includeStudents?: boolean; onTeachers: (items: StudyTeacher[]) => void; onSubjects: (items: StudySubject[]) => void; onClasses: (items: StudyClass[]) => void; onStudents:(items:Student[])=>void;onAssignments: (items: PedagogicalAssignment[]) => void;onTitulars:(items:ClassTitular[])=>void; onAvailabilities:(items:TeacherAvailability[])=>void;onPeriods:(items:SchedulePeriod[])=>void;onTimetables:(items:Timetable[])=>void;onTimetableEntries:(items:TimetableEntry[])=>void;onRooms:(items:StudyRoom[])=>void;onAttendanceSettings?:(items:AttendanceSettings[])=>void; onError: (error: Error) => void }) {
   const database = requireScope(input.user, input.schoolId, input.schoolYearId);
   const allowedSections = userSectionIds(input.user);
   let teacherProfiles: StudyTeacher[] = [];
@@ -77,15 +78,18 @@ export function subscribeToStudyData(input: { user: AppUser; schoolId: string; s
     profilesReady = true;
     emitTeachers();
   }, input.onError);
-  const teacherUsersUnsubscribe = onSnapshot(query(
+  const onTeacherUsers = (items: AppUser[]) => {
+    teacherUsers = items.map((item) => normalizeSectionField(item)) as AppUser[];
+    usersReady = true;
+    emitTeachers();
+  };
+  // 14/12/2026 : Directeur limité à ses sections : comptes enseignants lus section par section ;
+  // toutes les sections = toute l'école ; sans section = aucun.
+  const teacherUsersUnsubscribe = subscribeToScopedTeacherAccounts(database, input.schoolId, input.teacherScope ?? { kind: "school" }, () => onSnapshot(query(
     collection(database, "users"),
     where("schoolId", "==", input.schoolId),
     where("role", "==", "teacher"),
-  ), (snapshot) => {
-    teacherUsers = snapshot.docs.map((item) => normalizeSectionField({ id: item.id, ...item.data() })) as AppUser[];
-    usersReady = true;
-    emitTeachers();
-  }, input.onError);
+  ), (snapshot) => onTeacherUsers(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as AppUser)), input.onError), onTeacherUsers, input.onError);
   return [
     teacherProfilesUnsubscribe,
     teacherUsersUnsubscribe,
