@@ -18,6 +18,12 @@ import manageTeacherGrading from "../api/manage-teacher-grading.js";
 import { feeAppliesToHistoricalStudent } from "../api/_lib/financialTransactions.js";
 import { examPendingId } from "../api/_lib/archivedStudentsImport.js";
 import { toMoneyMinor } from "../api/_lib/money.js";
+import { readCashBalance } from "../api/_lib/cashBalance.js";
+import { calculateArrearsForecast, linkHistoricalRecords } from "../api/_lib/feeAllocationArrearsForecast.js";
+import { operationLine, studentLine, summaryView, type Counters } from "../functions/src/summaries/summaryMath";
+import type { School, Student } from "../src/types";
+import { buildCoordinationDashboardStats } from "../src/utils/coordinationDashboardStats";
+import { getClassSection } from "../src/utils/studentClasses";
 import { studentForPersistence } from "../src/utils/studentYearTransition.js";
 import { renderPdfPages } from "../scripts/pdfPagesToPng.mjs";
 import { fixture, invoke, students as openStudents } from "./support/emulatorRecipe";
@@ -126,6 +132,42 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
       return { status: result.status, remainingMinor: debts.reduce((sum, debt) => sum + toMoneyMinor(Number(debt.remaining)), 0), years: [...new Set(debts.map((debt) => debt.schoolYearId))] };
     }
 
+    /** Caisse, rapport et Accueil, résumés du lot A et Répartition : mêmes calculs que les écrans, en centimes. */
+    async function schoolMoney() {
+      type Row = Record<string, unknown> & { id: string };
+      const rows = async (collection: string) => (await f.db.collection(collection).where("schoolId", "==", f.school).get()).docs.map((document) => ({ ...document.data(), id: document.id }) as Row);
+      const [students, feeTypes, payments, expenses, cashInflows, schoolYears] = await Promise.all(["students", "feeTypes", "payments", "expenses", "cashInflows", "schoolYears"].map(rows));
+      const cash = async (schoolYearId: string) => (await readCashBalance({ db: f.db, schoolId: f.school, schoolYearId, currency: "CDF", yearCurrency: "CDF" })).availableCents as number;
+      const school = { ...(await f.db.doc(`schools/${f.school}`).get()).data(), id: f.school } as unknown as School;
+      const model = { students, feeTypes, payments, expenses, cashInflows, personnel: [], schoolYears } as unknown as Parameters<typeof buildCoordinationDashboardStats>[1];
+      const stats = buildCoordinationDashboardStats([school], model, {});
+      const report = stats.financialGroups.find((group) => group.currency === "CDF")!;
+      // Résumés du lot A : une ligne par élève (et par élève qui a un paiement), puis la somme de l'école.
+      const year: Counters = {}, names: Record<string, string> = {}, days: Counters[] = [];
+      const studentIds = new Set([...students.map((item) => item.id), ...payments.map((item) => String(item.studentId))]);
+      const lines = [...studentIds].map((studentId) => studentLine({ schoolId: f.school, schoolYearId: newYear, studentId, student: students.find((item) => item.id === studentId), feeTypes, payments }));
+      lines.push(...expenses.map((item) => operationLine("expense", item, f.school, newYear)), ...cashInflows.map((item) => operationLine("cashInflow", item, f.school, newYear)));
+      for (const line of lines) {
+        for (const [name, value] of Object.entries(line.c)) year[name] = (year[name] ?? 0) + value;
+        days.push(...Object.values(line.d));
+        Object.assign(names, line.names);
+      }
+      const summary = summaryView([{ schoolId: f.school, currency: "CDF", year, days, names }], { sectionOf: (className) => getClassSection(className as Student["className"]), section: undefined, dateFilterActive: false });
+      const summaryGroup = summary.financialGroups.find((group) => group.currency === "CDF")!;
+      // Répartition : arriérés prévus au début de l'année, pour les élèves ACTIFS de la nouvelle année seulement.
+      const past = (items: Row[]) => items.filter((item) => item.schoolYearId === oldYear);
+      const active = students.filter((item) => item.schoolYearId === newYear && item.status === "ACTIVE");
+      const forecast = calculateArrearsForecast({ activeYearId: newYear, linkedRecords: linkHistoricalRecords(active, past(students)),
+        years: [{ year: { id: oldYear, name: "2026-2027" }, fees: past(feeTypes), payments: past(payments), configs: [], versions: [] }] }) as Array<{ amountMinor: number }>;
+      return {
+        caisse2027: await cash(newYear), caisse2026: await cash(oldYear),
+        effectif: stats.totalStudents, effectifResume: summary.totalStudents,
+        rapport: { prevu: toMoneyMinor(report.expected), encaisse: toMoneyMinor(report.paid), anciensEleves: toMoneyMinor(report.formerPaid), reste: toMoneyMinor(report.remaining) },
+        resumeLotA: { prevu: toMoneyMinor(summaryGroup.expected), encaisse: toMoneyMinor(summaryGroup.paid), anciensEleves: toMoneyMinor(summaryGroup.formerPaid), reste: toMoneyMinor(summaryGroup.remaining) },
+        repartitionArrieresPrevus: forecast.reduce((sum, row) => sum + row.amountMinor, 0),
+      };
+    }
+
     const handlers = { "/api/provision-school-account": provision, "/api/manage-school": manageSchool, "/api/manage-financial-transaction": manageFinancial, "/api/manage-teacher-grading": manageTeacherGrading };
     const admin = await f.session(browser, "school_admin", handlers); sessions.push(admin.context);
     const page = admin.page;
@@ -218,6 +260,12 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     const pendingDebtsAfter = await formerDebts(ids.FINALA);
     expect(pendingDebtsAfter).toMatchObject({ status: 200, remainingMinor: 3015 });
 
+    // Pendant l'attente : caisse 20,00 (une fois), frais 2027-2028 = REDOUB 150,20 + PASSE 80,25, effectif 3 (ni FINALA ni FINALB).
+    const moneyDuring = await schoolMoney();
+    const duringTotals = { prevu: 15020 + 8025 + 2000, encaisse: 2000, anciensEleves: 2000, reste: 15020 + 8025 };
+    expect(moneyDuring).toEqual({ caisse2027: 2000, caisse2026: 3010, effectif: 3, effectifResume: 3,
+      rapport: duringTotals, resumeLotA: duringTotals, repartitionArrieresPrevus: 15020 + 15020 + 6010 });
+
     // Élève en attente absent des listes de classe de 2027-2028.
     await openStudents(page);
     await expect(page.getByRole("row").filter({ hasText: "PASSE" })).toHaveCount(1, { timeout: 30_000 });
@@ -270,6 +318,12 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     const totals = (batch.payload as { totals: Record<string, { CDF: number }> }).totals;
     expect(toMoneyMinor(totals[finalA.id].CDF)).toBe(3015);
     expect(Object.values(totals).reduce((sum, total) => sum + toMoneyMinor(total.CDF), 0)).toBe(3015 + 15020 + 15020 + 6010);
+    // Caisse, rapport, résumés du lot A : les 20,00 payés pendant l'attente restent comptés UNE fois ; seuls les frais de FINALA (80,25) s'ajoutent.
+    // Répartition : la dette de FINALA au début de l'année (50,15) apparaît une seule fois ; moins les 20,00 encaissés, il reste 30,15.
+    const moneyAfter = await schoolMoney();
+    const afterTotals = { prevu: 15020 + 8025 + 8025 + 2000, encaisse: 2000, anciensEleves: 2000, reste: 15020 + 8025 + 8025 };
+    expect(moneyAfter).toEqual({ caisse2027: 2000, caisse2026: 3010, effectif: 4, effectifResume: 4,
+      rapport: afterTotals, resumeLotA: afterTotals, repartitionArrieresPrevus: 15020 + 15020 + 6010 + 5015 });
     // FINALB : fin de scolarité, arriéré 80,25 toujours payable par « Paiement anciens élèves ».
     expect((await f.db.doc(`students/${ids.FINALB}`).get()).data()).toMatchObject({ status: "TRANSFERRED", exitReason: "Fin de scolarité" });
     expect(await formerDebts(ids.FINALB)).toMatchObject({ status: 200, remainingMinor: 8025 });
@@ -306,6 +360,7 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
       redoublant_REDOUB: redoub, passe_PASSE: passe, ctebVersHumanite_CTEB8: cteb8,
       attente_FINALA: { arriereAvantPaiement: pendingDebtsBefore.remainingMinor, payePendantAttente: 2000, arriereApresPaiement: pendingDebtsAfter.remainingMinor, apresReprendLAnnee: finalAMoney },
       reussi_FINALB: { arrierePayableAncienEleve: 8025 },
+      ecole_pendantAttente: moneyDuring, ecole_apresDecisions: moneyAfter,
     };
     await writeFile(test.info().outputPath("montants-passage-annee.json"), JSON.stringify(amounts, null, 2));
   } finally {
