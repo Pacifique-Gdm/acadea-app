@@ -93,6 +93,12 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     await expect(page.getByRole("button", { name: "4 paiements en attente d'envoi" })).toBeVisible();
     await noHorizontalOverflow(page);
     await shot(page, "320-entete-compteur-et-message-24h");
+    // Les deux messages se ferment : ils ne cachent plus ni le compteur ni un bouton ; le compteur reste.
+    await page.getByRole("button", { name: "Masquer", exact: true }).click();
+    await page.getByRole("button", { name: "Fermer ce message" }).click();
+    await expect(page.getByText("3 paiements ne sont pas encore envoyés depuis hier", { exact: false })).toHaveCount(0);
+    await page.getByRole("button", { name: "4 paiements en attente d'envoi" }).click({ trial: true });
+    await shot(page, "320-messages-fermes-compteur-rouge");
     // Avertissement avant « Déconnexion » (existant), sans se déconnecter.
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
     await page.getByRole("button", { name: "Déconnexion", exact: true }).click();
