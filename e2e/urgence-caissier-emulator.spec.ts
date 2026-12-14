@@ -32,7 +32,8 @@ async function seedSchool(f: ReturnType<typeof fixture>) {
     // Un élève par caissier : 200,00 attendus, 30,00 déjà payés.
     const student = `${f.tag}-eleve-${key}`;
     await f.put(`students/${student}`, { id: student, schoolId: f.school, schoolYearId: f.year, nom: `ELEVE${key.replace("-", "").toUpperCase()}`, postnom: "FICTIF", prenom: "TEST",
-      matricule: `M-${key}`, className: "1ère Secondaire", section: "Secondaire", status: "ACTIVE" });
+      matricule: `M-${key}`, className: "1ère Secondaire", section: "Secondaire", status: "ACTIVE",
+      sexe: "M", sortName: `eleve${key.replace("-", "")} fictif test`, searchArchived: false });
     await f.put(`payments/${f.tag}-p-${key}`, { id: `${f.tag}-p-${key}`, schoolId: f.school, schoolYearId: f.year, studentId: student, feeTypeId: `${f.tag}-fee`, amount: 30, currency: "USD",
       receiptNumber: `REC-${key}`, createdAt: "2026-11-24T07:52:05.081Z", paidAt: "2026-11-24", cashierName: "Caissier fictif" });
   }
