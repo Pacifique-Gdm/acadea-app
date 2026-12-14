@@ -61,7 +61,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   const close = () => setDrawer(null);
   const feeAllocationVisible = useFeeAllocationVisible(user);
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
-    {activeTab === "dashboard" && <section className="grid gap-4"><div><h1 className="text-2xl font-bold text-ink">Conseiller d'orientation</h1><p className="mt-1 break-words text-sm text-slate-600">{school.name} · Année scolaire {year.name}</p></div>
+    {activeTab === "dashboard" && <section className="grid gap-4">
       <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} />
       <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} />
       <ErrorNotice error={results.error} fallback="Résultats indisponibles." onRetry={results.retry} />

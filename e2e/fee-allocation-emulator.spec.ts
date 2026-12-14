@@ -77,7 +77,7 @@ test("répartition préparatoire : quatre rôles authentifiés, transaction, ver
     for (const role of ["school_admin", "cashier", "coordination_admin", "sub_coordination_admin"]) {
       const s = await f.session(browser, role, { "/api/manage-financial-transaction": handler }); context = s.context; page = s.page; activePage = page;
       await page.getByRole("button", { name: "Menu", exact: true }).last().click();
-      if (role === "school_admin") await page.getByRole("button", { name: /^Argent/ }).click();
+      await page.locator('[data-menu-family="argent"] > button').click(); // 14/12/2026 : Menu en familles pour les quatre rôles.
       await page.getByRole("button", { name: "Répartition des frais", exact: true }).click();
       const drawer = page.getByRole("dialog", { name: "Répartition des frais", exact: true });
       await expect(drawer.getByRole("button", { name: "PDF", exact: true })).toBeEnabled();

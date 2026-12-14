@@ -66,6 +66,9 @@ async function bottomTab(page: Page, label: string) {
 
 async function openMenuDrawer(page: Page, entry: string) {
   await bottomTab(page, "Menu");
+  // 14/12/2026 : Menu en familles ; on ouvre la famille de l'outil si elle est fermée.
+  const family = page.locator(`[data-menu-family="${entry === "Publication des cotes" ? "pedagogie" : "ecole"}"] > button`);
+  if (await family.getAttribute("aria-expanded") !== "true") await family.click();
   await page.getByRole("button", { name: entry }).first().click();
   await expect(page.getByRole("dialog").last()).toBeVisible({ timeout: 30_000 });
 }
@@ -137,7 +140,7 @@ async function visitRoles(browser: import("@playwright/test").Browser, f: Return
     const { page, context } = await f.session(browser, key, handlers, undefined, prepare);
     try {
       page.setDefaultTimeout(60_000);
-      await expect(page.getByRole("heading", { name: "Direction des études" })).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByRole("navigation", { name: "Navigation Direction des études" })).toBeVisible({ timeout: 90_000 });
       await check(page, tokens, `${prefix}-${key}-accueil`, ambiguous && !wholeSchool);
       await bottomTab(page, "Enseignants");
       await expect(page.getByText("Chargement", { exact: false }).first()).toBeHidden({ timeout: 60_000 }).catch(() => undefined);
