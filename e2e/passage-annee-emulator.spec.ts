@@ -211,11 +211,14 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();
     await page.getByLabel("Rechercher un outil").fill("placer");
     const tool = page.locator('[data-menu-tool="studentsToPlace"]');
-    // PASSE (sans sous-classe), CTEB8 (sans option), FINALA et FINALB (en attente) : 4.
-    await expect(tool.locator("[data-menu-tool-badge]")).toHaveText("4", { timeout: 30_000 });
     await tool.click();
     const toPlace = page.locator("[data-students-to-place]");
     const examGroup = page.locator("[data-exam-pending]");
+    // Lecture des élèves en attente : jamais de message d'erreur (règle examPendingStudents).
+    await expect(toPlace.getByText("Lecture des élèves en attente de l'Examen d'État impossible", { exact: false })).toHaveCount(0);
+    await expect(examGroup).toBeVisible({ timeout: 30_000 });
+    // PASSE (sans sous-classe), CTEB8 (sans option), FINALA et FINALB (en attente) : 4.
+    await expect(toPlace.getByText("4 élèves à placer", { exact: true })).toBeVisible();
     await expect(examGroup).toContainText("En attente de l'Examen d'État — 2 élèves");
     await expect(page.getByRole("region", { name: "À placer : 1ère Humanité", exact: true })).toContainText("1 élève sans option");
     await shot(page, "9-eleves-a-placer-attente");
