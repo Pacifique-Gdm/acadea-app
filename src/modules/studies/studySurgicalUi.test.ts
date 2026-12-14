@@ -6,8 +6,16 @@ const calendar = readFileSync(new URL("./SchoolCalendarDrawer.tsx", import.meta.
 const published = readFileSync(new URL("./PublishedTimetableReadOnly.tsx", import.meta.url), "utf8");
 
 describe("positionnement des contrôles Direction des études", () => {
-  it("place Salaire / Prime immédiatement après Assistant IA dans l'ordre du DOM", () => {
-    expect(portal).toMatch(/<StudyAiAssistant[^>]*\s*\/>\s*<OwnPayrollEntry[^>]*\s*\/>/);
+  // 14/12/2026 : Menu en familles. L'Assistant IA reste en haut du Menu ; Salaire / Prime est le premier outil de « Mon espace ».
+  it("garde l'Assistant IA en haut du Menu et Salaire / Prime premier dans « Mon espace »", () => {
+    const common = readFileSync(new URL("../menu/RoleMenuFamilies.tsx", import.meta.url), "utf8");
+    expect(portal).toContain("top={<><StudyAiAssistant");
+    expect(portal).toContain("myOwnSpaceFamily({ user, school, staffChildren: true })");
+    const ownSpace = common.indexOf("export function myOwnSpaceFamily");
+    const payroll = common.indexOf('key: "ownPayroll", title: "Salaire / Prime"', ownSpace);
+    expect(ownSpace).toBeGreaterThan(-1);
+    expect(payroll).toBeGreaterThan(ownSpace);
+    expect(common.indexOf("key: \"", ownSpace)).toBe(payroll);
   });
   it("garde le formulaire d'événement auprès du déclencheur et Annuler avant Ajouter", () => {
     const block = calendar.indexOf('<section className="grid gap-2 rounded border p-3">', calendar.indexOf('>Importer un calendrier scolaire</h3>'));

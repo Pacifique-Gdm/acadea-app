@@ -15,13 +15,18 @@ const loadOwnPayroll = createOwnPayrollCache<PersonnelPayment[]>(listOwnPayroll)
 
 const allowedRoles = new Set(["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 
+/** Vrai si « Salaire / Prime » s'affiche pour cette personne (Menu en familles : l'outil n'est compté que s'il existe). */
+export function ownPayrollVisible(user: AppUser, school: School) {
+  return allowedRoles.has(user.role) && user.schoolId === school.id;
+}
+
 export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; school: School; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const errorRetry = useLoadRetry(Boolean(error), () => setError(""));
   const [payments, setPayments] = useState<PersonnelPayment[]>([]);
-  const allowed = allowedRoles.has(user.role) && user.schoolId === school.id;
+  const allowed = ownPayrollVisible(user, school);
   // Lot 26b : préparation dès l'affichage du Menu (le serveur peut mettre ~5 s à répondre la première fois).
   useEffect(() => { if (allowed) void loadOwnPayroll(user.id).catch(() => undefined); }, [allowed, user.id]);
   useEffect(() => {

@@ -39,7 +39,7 @@ export function personnelPayrollHistoryPdfSections(payments: PayrollHistoryEntry
     item.count++; item.gross += payment.amount; item.net += payment.netPaid;
     totals.set(payment.currency, item);
   }
-  return [pdfSection("HISTORIQUE SALAIRE/PRIME", pdfTable([
+  return [pdfSection("HISTORIQUE SALAIRE / PRIME", pdfTable([
     { header: "École", render: (payment: PayrollHistoryEntry) => allowed.get(payment.schoolId) ?? "" },
     { header: "Date", render: (payment) => payment.paidAt },
     { header: "Nature", render: (payment) => payment.kind === "salary" ? "Salaire" : "Prime" },

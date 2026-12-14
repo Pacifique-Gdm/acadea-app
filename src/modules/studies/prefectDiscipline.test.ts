@@ -31,8 +31,13 @@ describe("lot P2 : discipline du Préfet d'études (écran)", () => {
     expect(cachedPrefectDiscipline("u1", "school-a", "year-1")).toBeUndefined();
   });
 
-  it("bouton « Discipline » juste après « Enfants », pour le Préfet seulement", () => {
-    expect(portal).toContain('<StaffChildrenEntry school={school} />{isPrefectOfStudies(user) && <button type="button" className={menuButton} onClick={() => setDrawer("grade-validation")}><ClipboardCheck className="h-5 w-5 shrink-0"/><strong>Validation des bulletins</strong></button>}{isPrefectOfStudies(user) && <button type="button" className={menuButton} onClick={() => setDrawer("prefect-discipline")}>');
+  // 14/12/2026 : Menu en familles ; « Discipline » est dans la famille Personnes, pour le Préfet seulement.
+  it("bouton « Discipline » dans la famille Personnes, pour le Préfet seulement", () => {
+    const personnes = portal.indexOf('roleFamily("personnes"');
+    const discipline = portal.indexOf('...(isPrefectOfStudies(user) ? [{ key: "prefectDiscipline", title: "Discipline", description: "Sanctions et suivi disciplinaire.", icon: ShieldAlert, onOpen: () => setDrawer("prefect-discipline") }] : [])');
+    expect(personnes).toBeGreaterThan(0);
+    expect(discipline).toBeGreaterThan(personnes);
+    expect(discipline).toBeLessThan(portal.indexOf('roleFamily("argent"'));
     expect(portal).toContain('{drawer === "prefect-discipline" && isPrefectOfStudies(user) && <AdminDrawer title="Discipline"');
   });
 
