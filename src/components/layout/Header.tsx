@@ -27,6 +27,12 @@ import { userInitials } from "../../utils/userInitials";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
+/** Ce que relit l'actualisation générale, selon le rôle. */
+function refreshedData(role: AppUser["role"]) {
+  if (role === "school_admin" || role === "cashier") return "Les élèves et les paiements n'ont pas pu être chargés";
+  return role === "parent" ? "Les données de vos enfants n'ont pas pu être chargées" : "Les dernières données n'ont pas pu être chargées";
+}
+
 type HeaderProps = {
   user: AppUser;
   data: AppData;
@@ -297,7 +303,7 @@ export function Header({
     {/* 14/12/2026 (Pacifique) : aucun message dans l'en-tête ; la carte est en haut du contenu. */}
     {refreshMessage && !alreadyShown && (
       <div className="px-3 pt-5 sm:px-6 lg:px-8" data-testid="refresh-notice">
-        <ErrorNotice error={refreshMessage} onRetry={onRetryFailed ?? onRefresh} load="Les dernières données n'ont pas pu être chargées" />
+        <ErrorNotice declare={false} error={refreshMessage} onRetry={onRetryFailed ?? onRefresh} load={refreshedData(user.role)} />
       </div>
     )}
     <PushNotificationPrompt user={user} />

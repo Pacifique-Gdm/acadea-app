@@ -48,6 +48,11 @@ describe("en-têtes et messages de toute l'application", () => {
     }
   });
 
+  it("la carte générale ne se compte pas elle-même (elle s'affichait et se cachait sans fin : écran blanc)", () => {
+    expect(read("src/components/layout/Header.tsx")).toContain("<ErrorNotice declare={false} error={refreshMessage}");
+    expect(read("src/components/ui/ErrorNotice.tsx")).toContain('useDeclareNotice(declare ? message : "");');
+  });
+
   it("aucun bouton « Réessayer » pour un chargement : seuls restent le démarrage et l'envoi d'une action", () => {
     const withButton = screens.filter((path) => withoutComments(read(path)).includes("Réessayer"));
     expect(withButton.sort()).toEqual(["src/App.tsx", "src/components/auth/OfflineAccessScreen.tsx", "src/components/offline/OfflineQueuePanel.tsx", "src/components/ui/ErrorNotice.tsx"]);

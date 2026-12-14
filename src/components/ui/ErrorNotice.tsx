@@ -21,6 +21,9 @@ type ErrorNoticeProps = {
   /** Texte de secours quand l'erreur n'a aucun texte. */
   fallback?: string;
   className?: string;
+  /** Faux pour la carte générale de l'en-tête : elle s'efface quand une autre carte dit la même chose, elle ne doit
+   * donc pas se compter elle-même (sinon elle s'affiche et se cache sans fin). */
+  declare?: boolean;
 };
 
 /** Composant d'erreur commun : message clair en français.
@@ -37,10 +40,10 @@ function errorMessage(error: unknown, fallback: string) {
 const reconnectButton = <button type="button" className="secondary-button shrink-0" onClick={requestReconnect}>Se reconnecter</button>;
 
 /** Des données n'ont pas pu être lues : ce qui manque, la cause, et la consigne « ↻ » (une seule fois par page). */
-function LoadNotice({ error, load, onRetry, fallback = "", className = "" }: Omit<ErrorNoticeProps, "load"> & { load: string }) {
+function LoadNotice({ error, load, onRetry, fallback = "", className = "", declare = true }: Omit<ErrorNoticeProps, "load"> & { load: string }) {
   const current = errorMessage(error, fallback);
   const message = useMessageKeptWhileReloading(current);
-  useDeclareNotice(message);
+  useDeclareNotice(declare ? message : "");
   const kind = classifyError(message);
   const retryable = Boolean(onRetry) && isReloadable(message);
   const { attach, role, place } = useLoadFailure(message, retryable ? onRetry : undefined);
