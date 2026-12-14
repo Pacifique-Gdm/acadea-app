@@ -448,16 +448,41 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
   test.setTimeout(360_000);
   const f = fixture(), sessions: BrowserContext[] = [];
   const shot = async (page: Page, name: string, focus?: Locator) => {
-    for (const size of [WIDE, NARROW]) {
-      await page.setViewportSize(size);
-      await settled(page);
-      if (focus) await focus.scrollIntoViewIfNeeded();
-      await page.screenshot({ path: test.info().outputPath(`${name}-${size.width}.png`) });
-      expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-drawer-panel], [role=dialog]")]
-        .every((element) => element.scrollWidth <= element.clientWidth + 1)), `${name} : débordement à ${size.width}`).toBe(true);
+    for (const dark of [false, true]) {
+      await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+      for (const size of [WIDE, NARROW]) {
+        await page.setViewportSize(size);
+        await settled(page);
+        if (focus) await focus.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: test.info().outputPath(`${name}${dark ? "-sombre" : ""}-${size.width}.png`) });
+        expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-drawer-panel], [role=dialog]")]
+          .every((element) => element.scrollWidth <= element.clientWidth + 1)), `${name} : débordement à ${size.width}`).toBe(true);
+        expect(await equalRows(page), `${name} : rangée avec un trou ou des parts inégales à ${size.width}`).toEqual([]);
+      }
     }
+    await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.setViewportSize(WIDE);
   };
+  /** 1.75.0 : chaque rangée de cartes ou de boutons occupe toute la largeur, parts égales, aucun texte coupé. */
+  const equalRows = (page: Page) => page.evaluate(() => {
+    const faults: string[] = [];
+    const rows = [...document.querySelectorAll<HTMLElement>(":is([data-drawer-panel], [role=dialog]) :is(.equal-row, [data-exam-pending-actions], [role=tablist])")].filter((row) => row.offsetParent !== null);
+    for (const row of rows) {
+      const box = row.getBoundingClientRect(), label = row.getAttribute("aria-label") ?? row.className;
+      const lines = new Map<number, DOMRect[]>();
+      for (const child of [...row.children] as HTMLElement[]) {
+        const rect = child.getBoundingClientRect();
+        lines.set(Math.round(rect.top), [...(lines.get(Math.round(rect.top)) ?? []), rect]);
+        if (child.scrollWidth > child.clientWidth + 1) faults.push(`${label} : texte coupé`);
+      }
+      for (const line of lines.values()) {
+        const left = Math.min(...line.map((rect) => rect.left)), right = Math.max(...line.map((rect) => rect.right));
+        if (left - box.left > 6 || box.right - right > 6) faults.push(`${label} : trou (${Math.round(left - box.left)} / ${Math.round(box.right - right)} px)`);
+        if (Math.max(...line.map((rect) => rect.width)) - Math.min(...line.map((rect) => rect.width)) > 2) faults.push(`${label} : parts inégales`);
+      }
+    }
+    return faults;
+  });
   try {
     await f.seed(["school_admin", "secretary"]);
     const oldYear = f.year, newYear = f.tag + "-new", thirdYear = f.tag + "-third";
@@ -505,6 +530,8 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
     const cards = drawer.getByLabel("Répartition des élèves disponibles");
     await expect(cards).toContainText("1fin de cycle dans l'école");
     await expect(cards).toContainText("1en attente de l'Examen d'État");
+    await drawer.locator(":scope > div.overflow-y-auto").evaluate((element) => { element.scrollTop = 0; });
+    await shot(page, "F-haut-du-tiroir-cartes-etapes");
     await shot(page, "B-finaliste-deja-sorti", finalC);
 
     // C : classe suivante absente → « Ouvrir la classe suivante » ; le résumé par classe le compte comme passant.

@@ -250,9 +250,9 @@ function ExamPendingGroup({ students, busy, onChoose }: { students: ExamPendingS
           <li key={student.id} className="grid min-w-0 gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0">
             <p className="min-w-0 break-words text-sm"><span className="font-bold">{student.nom}</span> {student.postnom} {student.prenom}
               <span className="block text-[13px] text-slate-500">{[student.matricule, examPendingClass(student)].filter(Boolean).join(" · ")}</span></p>
-            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-              <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => onChoose(student, "passed")}>Réussi : fin de scolarité</button>
-              <button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={() => onChoose(student, "resume")}>Reprend l'année</button>
+            <div className="grid min-w-0 grid-cols-2 gap-2" data-exam-pending-actions>
+              <button type="button" className="secondary-button w-full justify-center whitespace-normal px-2 text-center leading-tight" disabled={busy} onClick={() => onChoose(student, "passed")}>Réussi : fin de scolarité</button>
+              <button type="button" className="primary-button w-full justify-center whitespace-normal px-2 text-center leading-tight" disabled={busy} onClick={() => onChoose(student, "resume")}>Reprend l'année</button>
             </div>
           </li>
         ))}
