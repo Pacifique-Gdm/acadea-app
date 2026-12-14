@@ -640,7 +640,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
       {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length)} />
-        : refreshError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Arriérés encaissés non confirmés : {refreshError}</p>
+        : refreshError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Arriérés encaissés non confirmés.</p>
         : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-3 text-sm">
         <p className="font-semibold">Arriérés encaissés pendant la période, hors recouvrement des frais de l'année</p>
         {arrearsCollections.map((group) => <p key={group.currency}>{formatCurrencyMoney(group.amount, group.currency)}</p>)}

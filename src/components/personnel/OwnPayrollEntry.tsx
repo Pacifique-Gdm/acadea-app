@@ -7,9 +7,9 @@ import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney } from "../../utils/currency";
 import type { AppUser, PersonnelPayment, School } from "../../types";
 import { createOwnPayrollCache } from "./ownPayrollCache";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const loadOwnPayroll = createOwnPayrollCache<PersonnelPayment[]>(listOwnPayroll);
 
@@ -33,7 +33,7 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
     if (!open) return;
     let current = true;
     setLoading(true); setError("");
-    void loadOwnPayroll(user.id).then((items) => { if (current) setPayments(items); }).catch((cause) => { if (current) setError(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (current) setLoading(false); });
+    void loadOwnPayroll(user.id).then((items) => { if (current) setPayments(items); }).catch((cause) => { if (current) setError(loadErrorMessage(cause)); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [open, user.id, errorRetry.token]);
   if (!allowed) return null;

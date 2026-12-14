@@ -12,6 +12,7 @@ import type { AppNotification, AppUser, Message } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../../components/ui";
 import { recipientCountLabel, SEND_TO_LABEL } from "../messages/administrativeRecipientSelection";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const roleLabels: Record<PlatformRecipientRole, string> = { coordination_admin: "Coordinations", sub_coordination_admin: "Sous-coordinations", school_admin: "Administrateurs d'école" };
 const searchPlaceholders: Record<PlatformRecipientRole, string> = {
@@ -88,7 +89,7 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
       setLoading(true); setError("");
       void searchPlatformRecipients(role, text, page)
         .then((next) => { if (active) setResult((current) => ({ key, pages: page === 0 || current.key !== key ? [next] : [...current.pages.slice(0, page), next] })); })
-        .catch((cause: unknown) => { if (active) setError(userFacingError(cause, "Destinataires indisponibles.")); })
+        .catch((cause: unknown) => { if (active) setError(loadErrorMessage(cause)); })
         .finally(() => { if (active) setLoading(false); });
     }, page === 0 ? RECIPIENT_SEARCH_DELAY_MS : 0);
     return () => { active = false; window.clearTimeout(timer); };

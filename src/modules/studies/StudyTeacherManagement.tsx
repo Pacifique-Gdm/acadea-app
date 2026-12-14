@@ -15,6 +15,7 @@ import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function StudyTeacherCreateContent({ user, school, year, appData, updateData }: {
   user: AppUser;
@@ -54,7 +55,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     user,
     schoolId: school.id,
     onData: (items) => { setTeacherAccounts(items); setAccountsLoaded(true); },
-    onError: () => { setAccountsLoaded(true); setErrorLoad("Impossible d’actualiser les comptes enseignants."); },
+    onError: (cause) => { setAccountsLoaded(true); setErrorLoad(loadErrorMessage(cause)); },
   }), [school.id, user, errorLoadRetry.token]);
   useEffect(() => {
     if (!emailEdited) setEmail(generatedEmail);

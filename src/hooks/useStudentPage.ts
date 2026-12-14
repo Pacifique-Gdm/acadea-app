@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../firebase";
 import type { Student } from "../types";
 import { reportClientFailure } from "../services/clientFailureTelemetry";
-import { failureKind, plainFailureMessage } from "../services/requestFailure";
+import { failureKind } from "../services/requestFailure";
+import { refreshErrorMessage } from "../utils/refreshErrors";
 import { useAutoRetry } from "./useAutoRetry";
 import {
   STUDENT_SOURCE_PAGE_SIZE,
@@ -46,7 +47,8 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
     void countStudentResults(filters).then((count) => { if (active) { countSucceeded(); setTotal(count); } }).catch((cause) => {
       if (active) {
         const kind = failureKind(cause);
-        setError(plainFailureMessage(kind, scheduleCountRetry(kind)));
+        scheduleCountRetry(kind);
+        setError(refreshErrorMessage(cause));
         void reportClientFailure("students.count", cause, startedAt);
       }
     });
@@ -67,7 +69,8 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
       setLoading(false);
     }, (cause) => {
       const kind = failureKind(cause);
-      setError(plainFailureMessage(kind, schedulePageRetry(kind)));
+      schedulePageRetry(kind);
+      setError(refreshErrorMessage(cause));
       setLoading(false);
       void reportClientFailure("students.page", cause, startedAt);
     });

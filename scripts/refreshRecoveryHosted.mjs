@@ -123,10 +123,10 @@ try {
   await context.setOffline(true);
   await refresh();
   await expect(pdf).toBeDisabled();
-  await expect(page.getByText(/Données scolaires et financières non confirmées/).first()).toBeVisible();
+  await expect(page.getByText(/Pas de connexion Internet/).first()).toBeVisible();
   await page.screenshot({ path: `${output}/financial-unconfirmed.png`, fullPage: true });
   await tab('Menu').click();
-  await expect(page.getByText(/Données scolaires et financières non confirmées/)).toHaveCount(0);
+  await expect(page.getByText(/Pas de connexion Internet/)).toHaveCount(0);
   pass('Coupure réseau : cache non validé, chiffres conservés, PDF bloqué et avertissement borné aux données touchées');
   await page.getByRole('button', { name: 'Voir les opérations', exact: true }).click();
   const queue = page.getByRole('region', { name: 'État des opérations hors connexion', exact: true });
@@ -146,7 +146,7 @@ try {
   assert.equal(created.length, 1); manifest.paths.push(created[0].ref.path); save();
   await queue.getByRole('button', { name: 'Fermer', exact: true }).click();
   await tab('Dashboard').click(); await expect(pdf).toBeEnabled();
-  await expect(page.getByText(/Données scolaires et financières non confirmées/)).toHaveCount(0);
+  await expect(page.getByText(/Pas de connexion Internet/)).toHaveCount(0);
   await refresh(); await expect(pdf).toBeEnabled();
   assert.equal((await s.db.collection('students').where('schoolId', '==', school).get()).size, before + 1);
   pass('Retour en ligne : confirmation serveur automatique et exactement une inscription synchronisée, même après une seconde actualisation');

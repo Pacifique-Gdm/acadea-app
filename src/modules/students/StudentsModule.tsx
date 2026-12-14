@@ -23,6 +23,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { sexLabel } from "../../utils/sexLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -109,7 +110,7 @@ export function StudentsModule({
 
   useEffect(() => {
     setStructuredClassesLoaded(false);
-    return subscribeToSchoolClasses(school.id, year.id, (items) => { setStructuredClasses(items); setStructuredClassesLoaded(true); }, (cause) => { setStructuredClassesLoaded(false); setSaveError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+    return subscribeToSchoolClasses(school.id, year.id, (items) => { setStructuredClasses(items); setStructuredClassesLoaded(true); }, (cause) => { setStructuredClassesLoaded(false); setSaveError(loadErrorMessage(cause)); });
   }, [school.id, year.id]);
   useEffect(() => {
     if (sectionFilter !== "all" && !studentSectionChoices.includes(sectionFilter)) {
@@ -302,7 +303,7 @@ export function StudentsModule({
       const exportStudents = await loadAllStudentResults(studentFilters, yearData.students);
       await exportStudentsPdf(school, year, exportStudents, filters, structuredClasses);
     } catch (cause) {
-      setPdfError(userFacingError(cause, "Impossible de charger les élèves à exporter."));
+      setPdfError(loadErrorMessage(cause));
     } finally {
       pdfExportLock.current = false;
       setIsExporting(false);

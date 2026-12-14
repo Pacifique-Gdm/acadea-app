@@ -11,6 +11,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school, year, updateData }: {
   open: boolean; onClose: () => void; user: AppUser; data: AppData; school: School; year: SchoolYear;
@@ -45,7 +46,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
         // Import déjà commencé : les décisions enregistrées s'appliquent et ne changent plus.
         if (next.decisionsLocked) { setDecisions(next.decisions ?? {}); setRetained(new Set(next.retainedStudentIds ?? [])); }
       })
-      .catch((caught) => { if (version === contextVersion.current) setErrorLoad(userFacingError(caught, "Vérification de l'import impossible.")); })
+      .catch((caught) => { if (version === contextVersion.current) setErrorLoad(loadErrorMessage(caught)); })
       .finally(() => { if (version === contextVersion.current) setChecking(false); });
     return () => { contextVersion.current += 1; };
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);

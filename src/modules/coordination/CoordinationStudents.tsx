@@ -20,6 +20,7 @@ import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentS
 import { LoadingSkeleton } from "../../components/ui";
 import { sexLabel } from "../../utils/sexLabel";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const emptyPage: CoordinationStudentPage = { students: [], fetchedDocuments: 0, queryCount: 0 };
 
@@ -101,7 +102,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
     setLoading(true); setLoadError("");
     loadCoordinationStudentPage(filters, cursors[pageIndex])
       .then((value) => { if (!cancelled) { setPage(value); setPageKey(currentPageKey); } })
-      .catch(() => { if (!cancelled) setLoadError("Impossible de charger la page des élèves."); })
+      .catch((cause) => { if (!cancelled) setLoadError(loadErrorMessage(cause)); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [classFilterReady, cursors, currentPageKey, filters, pageIndex, yearsError, yearsLoading]);

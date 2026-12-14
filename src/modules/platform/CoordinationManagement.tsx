@@ -11,6 +11,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const ADD_CONFIRMATION = "AJOUTER CETTE ÉCOLE";
 const REMOVE_CONFIRMATION = "RETIRER CETTE ÉCOLE";
@@ -56,8 +57,8 @@ export function CoordinationManagement({ schools, coordinations, coordinationErr
 
   useEffect(() => {
     if (!db) return undefined;
-    const stopRelations = onSnapshot(collection(db, "coordinationSchools"), (snapshot) => setRelations(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as CoordinationSchool))), () => setErrorLoad("Impossible de charger les rattachements."));
-    const stopCoordinators = onSnapshot(query(collection(db, "users"), where("role", "==", "coordination_admin")), (snapshot) => setCoordinators(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as AppUser))), () => setErrorLoad("Impossible de charger les Coordinateurs."));
+    const stopRelations = onSnapshot(collection(db, "coordinationSchools"), (snapshot) => setRelations(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as CoordinationSchool))), (cause) => setErrorLoad(loadErrorMessage(cause)));
+    const stopCoordinators = onSnapshot(query(collection(db, "users"), where("role", "==", "coordination_admin")), (snapshot) => setCoordinators(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as AppUser))), (cause) => setErrorLoad(loadErrorMessage(cause)));
     return () => { stopRelations(); stopCoordinators(); };
   }, [errorLoadRetry.token]);
 

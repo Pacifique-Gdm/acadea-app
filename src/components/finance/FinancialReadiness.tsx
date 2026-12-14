@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import type { AppUser } from "../../types";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoadingSkeleton } from "../ui/Skeleton";
@@ -51,10 +51,25 @@ export function useFinancialReadiness() {
   return useContext(FinancialReadinessContext);
 }
 
+// Nombre de cartes d'échec affichées : l'en-tête n'écrit alors pas le même message une seconde fois.
+let shownCards = 0;
+const cardListeners = new Set<() => void>();
+function changeShownCards(step: number) { shownCards += step; cardListeners.forEach((listener) => listener()); }
+function subscribeCards(listener: () => void) { cardListeners.add(listener); return () => { cardListeners.delete(listener); }; }
+
+export function useLoadErrorCardShown() {
+  return useSyncExternalStore(subscribeCards, () => shownCards > 0, () => false);
+}
+
+function LoadErrorCard({ readiness }: { readiness: FinancialReadiness }) {
+  useEffect(() => { changeShownCards(1); return () => changeShownCards(-1); }, []);
+  return <ErrorNotice error={readiness.error} onRetry={readiness.retry} />;
+}
+
 /** Attente (ou échec avec « Réessayer ») à la place des montants. Jamais 0,00 ni un solde. */
 export function FinancialWaiting({ readiness, label = "Chargement des paiements…" }: { readiness: FinancialReadiness; label?: string }) {
   if (readiness.error) {
-    return <ErrorNotice error={`Paiements non chargés : les montants ne peuvent pas être affichés. ${readiness.error}`} onRetry={readiness.retry} />;
+    return <LoadErrorCard readiness={readiness} />;
   }
   return (
     <div data-testid="financial-waiting" className="grid min-w-0 gap-3">

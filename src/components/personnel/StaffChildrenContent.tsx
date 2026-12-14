@@ -13,13 +13,13 @@ import { formatCurrencyMoney } from "../../utils/currency";
 import { sumMoney } from "../../utils/money";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { generateReceiptPdf } from "../../utils/pdf";
-import { userFacingError } from "../../utils/userFacingError";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import type { School } from "../../types";
 import { formatFrenchDay } from "../../utils/frenchDay";
 import { formatPercentFr } from "../../utils/percentFr";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export const STAFF_NO_CHILDREN_MESSAGE = "Aucun enfant à votre charge n'est enregistré dans cet établissement.";
 
@@ -56,7 +56,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
     const refreshSeen = headerRefresh;
     staffChildrenCache.load(cacheKey, () => loadStaffChildren().then((result) => ({ result, seenPaymentIds, refreshSeen })))
       .then((entry) => { if (active) setData(entry.result); })
-      .catch((reason) => { if (active) setError(userFacingError(reason, "Chargement de vos enfants impossible.")); })
+      .catch((reason) => { if (active) setError(loadErrorMessage(reason)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [cacheKey, paymentSignal, headerRefresh]);

@@ -36,6 +36,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { formatPercentFr } from "../../utils/percentFr";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type Drawer = "fees" | "finance" | "personnel" | "years" | "settings" | "history" | "subCoordinations" | "socialSupport" | "templates";
 const emptyModel: CoordinationReadModel = { students: [], feeTypes: [], payments: [], expenses: [], personnel: [], schoolYears: [], auditLogs: [] };
@@ -111,7 +112,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     const cached = coordinationYearStatusCache.peek(yearStatusKey);
     if (cached) { applyYearStatus(cached); return undefined; }
     let cancelled = false; setYearStatusReady(false); setErrorLoad("");
-    coordinationYearStatusCache.load(yearStatusKey, loadCoordinationSchoolYearStatus).then((result) => { if (!cancelled) applyYearStatus(result); }).catch(() => { if (!cancelled) setErrorLoad("Années indisponibles."); });
+    coordinationYearStatusCache.load(yearStatusKey, loadCoordinationSchoolYearStatus).then((result) => { if (!cancelled) applyYearStatus(result); }).catch((cause) => { if (!cancelled) setErrorLoad(loadErrorMessage(cause)); });
     return () => { cancelled = true; };
   }, [applyYearStatus, drawer, yearStatusKey, errorLoadRetry.token]);
   useEffect(() => {
@@ -187,7 +188,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     if (action !== "open" && (yearConfirmation?.action !== action || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[action]))) return;
     // Lot 15 : même règle que le serveur (année en avance ou passée refusée, avec un message clair).
     const opening = action === "open" ? schoolYearOpeningDecision(yearName) : null;
-    if (opening && !opening.ok) { setError(userFacingError(opening, "Chargement impossible. Veuillez réessayer.")); return; }
+    if (opening && !opening.ok) { setError(loadErrorMessage(opening)); return; }
     const dates = opening?.ok ? { startsAt: opening.startsAt, endsAt: opening.endsAt } : null;
     yearLock.current = true;
     setYearBusy(true); setError("");

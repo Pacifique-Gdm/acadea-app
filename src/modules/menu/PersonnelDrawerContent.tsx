@@ -27,6 +27,7 @@ import { studyFunctionLabel } from "../../utils/studyFunction";
 import { personFunctionLabel } from "../../utils/roleLabels";
 import { SectionSettingsManagerField } from "../../components/personnel/SectionSettingsManagerField";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const REACTIVATION_ADMIN_ONLY_MESSAGE = "Ce compte n'a aucune section : seul l'administrateur de l'école peut lui donner une section et le réactiver.";
 
@@ -86,12 +87,12 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
   useEffect(() => subscribeToSchoolPersonnel({
     user, schoolId: school.id,
     onData: (items) => { setPersonnel(items); setSelected((current) => current && !isServicePersonnel(current) ? items.find((item) => item.id === current.id) : current); setLoading(false); setErrorLoad(""); },
-    onError: () => { setLoading(false); setErrorLoad("Impossible d’actualiser les personnels."); },
+    onError: (cause) => { setLoading(false); setErrorLoad(loadErrorMessage(cause)); },
   }), [school.id, user, errorLoadRetry.token]);
   useEffect(() => subscribeToServicePersonnel({
     user, schoolId: school.id,
     onData: (items) => { setServicePersonnel(items); setSelected((current) => current && isServicePersonnel(current) ? items.find((item) => item.id === current.id) : current); setServiceLoading(false); },
-    onError: () => { setServiceLoading(false); setErrorLoad("Impossible d’actualiser les fiches de service."); },
+    onError: (cause) => { setServiceLoading(false); setErrorLoad(loadErrorMessage(cause)); },
   }), [school.id, user, errorLoadRetry.token]);
   const selectedId = selected?.id;
   useEffect(() => {
@@ -106,7 +107,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       schoolId: school.id,
       personnelId: selectedId,
       onData: (nextProfile) => { setProfile(nextProfile); setProfileReady(true); },
-      onError: () => { setProfileReady(true); setErrorLoad("Impossible d’actualiser la fiche administrative."); },
+      onError: (cause) => { setProfileReady(true); setErrorLoad(loadErrorMessage(cause)); },
     });
   }, [school.id, selectedId, user, errorLoadRetry.token]);
 

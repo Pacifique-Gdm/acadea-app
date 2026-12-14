@@ -9,6 +9,7 @@ import type { School } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const months = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
@@ -87,7 +88,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
     void listPayrollHistoryPage(schoolId, undefined, { startDate, endDate }).then((page) => {
       if (requestId.current === id) { setPayments(page.payments); setCursor(page.nextCursor); }
     }).catch((cause) => {
-      if (requestId.current === id) setErrorLoad(userFacingError(cause, "Historique indisponible."));
+      if (requestId.current === id) setErrorLoad(loadErrorMessage(cause));
     }).finally(() => { if (requestId.current === id) setLoading(false); });
     return () => { requestId.current = id + 1; };
   }, [schoolId, startDate, endDate, refreshToken, errorLoadRetry.token]);
@@ -102,7 +103,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
         setPayments((current) => [...current, ...page.payments.filter((item) => !current.some((existing) => existing.id === item.id))]);
         setCursor(page.nextCursor);
       }
-    } catch (cause) { if (requestId.current === id) setError(userFacingError(cause, "Chargement impossible.")); }
+    } catch (cause) { if (requestId.current === id) setError(loadErrorMessage(cause)); }
     finally { if (requestId.current === id) setLoadingMore(false); }
   }
 

@@ -7,7 +7,7 @@ import { loadStudentArrears, type HistoricalDebt } from "../../services/financia
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import type { AppNotification } from "../../types";
 import { createLoadCache } from "../../utils/loadCache";
-import { userFacingError } from "../../utils/userFacingError";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Notification de paiement (ou de correction) la plus récente. Une page d'anciennes notifications ne la change pas. */
 export function latestPaymentSignal(notifications: readonly Pick<AppNotification, "id" | "createdAt" | "event">[]): string {
@@ -56,7 +56,7 @@ export function useChildArrears({ userId, schoolYearId, studentId, notifications
     let cancelled = false;
     setFailure({ key: "", message: "" });
     readChildArrears(key, schoolYearId, studentId, payment, refresh).then(() => { if (!cancelled) redraw((value) => value + 1); })
-      .catch((reason) => { if (!cancelled) setFailure({ key, message: userFacingError(reason, "Chargement des arriérés impossible.") }); });
+      .catch((reason) => { if (!cancelled) setFailure({ key, message: loadErrorMessage(reason) }); });
     return () => { cancelled = true; };
   }, [key, payment, refresh, schoolYearId, studentId, token]);
 

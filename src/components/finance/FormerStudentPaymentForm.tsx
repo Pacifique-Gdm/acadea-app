@@ -10,6 +10,7 @@ import { formerStudentsRefreshKey, searchFormerStudentsLocally, visibleFormerStu
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Lot 21/22 — « Paiement anciens élèves » : seuls les élèves archivés ayant une
  * dette (année en cours ou années passées) apparaissent ; contrôle final côté serveur. */
@@ -39,7 +40,7 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
     const timer = window.setTimeout(() => {
       void listFormerStudents({ schoolYearId: year.id })
         .then((next) => { if (active) { setList(next); setErrorLoad(""); } })
-        .catch((cause) => { if (active) setErrorLoad(userFacingError(cause, "Liste des anciens élèves indisponible.")); })
+        .catch((cause) => { if (active) setErrorLoad(loadErrorMessage(cause)); })
         .finally(() => { if (active) setLoading(false); });
     }, reload === 0 && list.length === 0 ? 0 : 800);
     return () => { active = false; window.clearTimeout(timer); };

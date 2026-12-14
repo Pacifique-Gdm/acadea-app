@@ -59,6 +59,7 @@ import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrol
 import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type ControlYearData = {
   students: Student[];
@@ -293,7 +294,7 @@ export function ControlModule({
       if (!active) return;
       if (balance.schoolId !== school.id || balance.schoolYearId !== year.id || balance.currency !== expenseCurrency) throw new Error("La caisse ne correspond pas à cet établissement ou à cette devise.");
       setExpenseCashBalance(balance);
-    }).catch((cause) => { if (active) setExpenseCashError(userFacingError(cause, "Solde de caisse indisponible.")); })
+    }).catch((cause) => { if (active) setExpenseCashError(loadErrorMessage(cause)); })
       .finally(() => { if (active) setExpenseCashLoading(false); });
     return () => { active = false; };
   }, [cashierControlDrawer, expenseCurrency, expenseEditTarget, headerRefresh, isArchivedContext, school.id, user.role, year.id]);
@@ -342,7 +343,7 @@ export function ControlModule({
     void cachedHistoricalArrears(key, paymentArrearsFingerprint, () => loadStudentArrears({ schoolYearId: year.id, studentId })).then((result) => {
       if (!cancelled && requestId === paymentStudentRequestRef.current) setPaymentArrears(result.debts);
     }).catch((error) => {
-      if (!cancelled && requestId === paymentStudentRequestRef.current) setArrearsErrorLoad(userFacingError(error, "Chargement des arriérés impossible."));
+      if (!cancelled && requestId === paymentStudentRequestRef.current) setArrearsErrorLoad(loadErrorMessage(error));
     }).finally(() => { if (!cancelled && requestId === paymentStudentRequestRef.current) setArrearsLoading(false); });
     return () => { cancelled = true; };
   }, [studentId, year.id, year.status, user.id, paymentArrearsFingerprint, arrearsErrorLoadRetry.token]);
@@ -575,7 +576,7 @@ export function ControlModule({
       return balance;
     } catch (cause) {
       setExpenseCashBalance(undefined);
-      setExpenseCashError(userFacingError(cause, "Solde de caisse indisponible."));
+      setExpenseCashError(loadErrorMessage(cause));
       throw cause;
     } finally { setExpenseCashLoading(false); }
   }
@@ -1270,7 +1271,7 @@ export function ControlModule({
       ],
       });
     } catch (error) {
-      setHistoryPdfError(userFacingError(error, "Impossible de charger les arriérés pour le PDF."));
+      setHistoryPdfError(loadErrorMessage(error));
     } finally {
       setHistoryPdfLoading(false);
     }

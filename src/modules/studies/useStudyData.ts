@@ -9,8 +9,8 @@ import { canonicalOperationalClasses } from "../../services/schoolSubclasses";
 import { assignmentsForClasses } from "./studyAssignments";
 import { currentTimetableEntries } from "./studyScope";
 import { completedStudyTimetables } from "./studySchedule";
-import { userFacingError } from "../../utils/userFacingError";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function useStudyData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0, includeStudents = true, school?: Pick<School, "educationLevels" | "schoolType">) {
   // 11/12/2026 : sections à voir (vide = toute l'école) ; une classe de section inconnue reste cachée aux autres comptes.
@@ -54,7 +54,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
         setAttendanceSettings(items[0]);
         setLoadedSources((current) => current.has("attendanceSettings") ? current : new Set(current).add("attendanceSettings"));
       },
-      onError: (cause) => { if (active) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); },
+      onError: (cause) => { if (active) setError(loadErrorMessage(cause)); },
     });
     return () => { active = false; unsubscribes.forEach((unsubscribe) => unsubscribe()); };
   }, [refreshToken, schoolId, schoolYearId, user, scope, loadRetryToken]);
@@ -64,7 +64,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
     setStudentsReady(false);
     if (!includeStudents) return;
     const stop = subscribeToStudyStudents(user, schoolId, schoolYearId,
-      (rows) => { if (active) { setStudents(rows); setStudentsReady(true); } }, (cause) => { if (active) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+      (rows) => { if (active) { setStudents(rows); setStudentsReady(true); } }, (cause) => { if (active) setError(loadErrorMessage(cause)); });
     return () => { active = false; stop(); };
   }, [includeStudents, refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
   const scopedClasses = useMemo(() => canonicalOperationalClasses(classes, students, schoolId, schoolYearId, sectionScope), [classes, schoolId, schoolYearId, students, sectionScope]);

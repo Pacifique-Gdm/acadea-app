@@ -34,6 +34,7 @@ import { controlHistoryStudentLabel, findHistoryPaymentStudent } from "../../uti
 import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrollBar";
 import { StickyScrollGroup, StickyScrollTable } from "../menu/StickyScrollTable";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
@@ -78,7 +79,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       .catch((cause) => {
         // Cause d'origine gardée pour le diagnostic (droits, limite des règles, réseau…).
         console.error("Historique du contrôle : chargement impossible.", cause);
-        if (!cancelled) setDocumentErrorLoad("Impossible de charger l'historique du contrôle.");
+        if (!cancelled) setDocumentErrorLoad(loadErrorMessage(cause));
       })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };

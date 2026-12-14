@@ -10,6 +10,7 @@ import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } fro
 import { cancelGradeValidation, loadGradeValidationStatus, validateGrades, validationLabel, type GradeValidationStatus } from "./gradeValidation";
 import type { StudyClass } from "./studyTypes";
 import { LoadingSkeleton } from "../../components/ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 // Lot P6 : contenu du drawer « Validation des bulletins » du Préfet d'études.
 // Le Préfet choisit une classe de SES sections et une période, consulte la fiche consolidée, puis valide.
@@ -32,7 +33,7 @@ export function GradeValidationContent({ school, year, classes, sections }: { sc
     setStatus(undefined); setError("");
     loadGradeValidationStatus(school.id, year.id, classId)
       .then((value) => { if (active) setStatus(value); })
-      .catch((cause: unknown) => { if (active) setError(userFacingError(cause, "Validation des bulletins indisponible.")); });
+      .catch((cause: unknown) => { if (active) setError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, classId, attempt]);
 
@@ -40,7 +41,7 @@ export function GradeValidationContent({ school, year, classes, sections }: { sc
     setShowReport(true);
     if (report) return;
     try { setReport((await loadDirectorConsolidatedReport(school.id, year.id, classId)).report); }
-    catch (cause) { setError(userFacingError(cause, "Fiche consolidée indisponible.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
   }
   async function act(kind: "validate" | "cancel") {
     const state = status?.validations?.[slot];

@@ -6,6 +6,7 @@ import { loadFeeArrearsHistory, setFeeArrearsCarryOnServer, type FeeArrearsHisto
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import type { FeeType } from "../../types";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
 
@@ -32,7 +33,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
     let active = true;
     loadFeeArrearsHistory(feeId)
       .then((result) => { if (active) setEntries(result.entries); })
-      .catch((cause: unknown) => { if (active) setHistoryError(userFacingError(cause, "Historique indisponible.")); });
+      .catch((cause: unknown) => { if (active) setHistoryError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [feeId]);
 

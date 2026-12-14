@@ -22,6 +22,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type Props = { coordination: Coordination; schools: School[]; currentUser: AppUser };
 
@@ -61,13 +62,13 @@ export function SubCoordinationManagement({ coordination, schools, currentUser }
     if (!db || currentUser.role !== "coordination_admin") return undefined;
     const stopItems = onSnapshot(query(collection(db, "subCoordinations"), where("coordinationId", "==", coordination.id)), (snapshot) => {
       setItems(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as SubCoordination)).sort((a, b) => a.circumscription.localeCompare(b.circumscription, "fr")));
-    }, () => setErrorLoad("Impossible de charger les Sous-coordinations."));
+    }, (cause) => setErrorLoad(loadErrorMessage(cause)));
     const stopRelations = onSnapshot(query(collection(db, "subCoordinationSchools"), where("coordinationId", "==", coordination.id)), (snapshot) => {
       setRelations(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as SubCoordinationSchool)));
-    }, () => setErrorLoad("Impossible de charger les écoles déléguées."));
+    }, (cause) => setErrorLoad(loadErrorMessage(cause)));
     const stopAuditLogs = onSnapshot(query(collection(db, "auditLogs"), where("coordinationId", "==", coordination.id)), (snapshot) => {
       setAuditLogs(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as AuditLog)));
-    }, () => setErrorLoad("Impossible de charger l’historique des Sous-coordinations."));
+    }, (cause) => setErrorLoad(loadErrorMessage(cause)));
     return () => { stopItems(); stopRelations(); stopAuditLogs(); };
   }, [coordination.id, currentUser.role, errorLoadRetry.token]);
 
@@ -76,7 +77,7 @@ export function SubCoordinationManagement({ coordination, schools, currentUser }
     let cancelled = false;
     void Promise.all(items.map((item) => getDoc(doc(db!, "users", item.coordinatorUserId)))).then((snapshots) => {
       if (!cancelled) setCoordinators(snapshots.filter((item) => item.exists()).map((item) => ({ id: item.id, ...item.data() } as AppUser)));
-    }).catch(() => { if (!cancelled) setErrorLoad("Impossible de charger les Sous-coordinateurs."); });
+    }).catch((cause) => { if (!cancelled) setErrorLoad(loadErrorMessage(cause)); });
     return () => { cancelled = true; };
   }, [currentUser.role, items, errorLoadRetry.token]);
 

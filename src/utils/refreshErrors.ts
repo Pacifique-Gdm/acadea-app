@@ -1,3 +1,14 @@
+import { reportClientFailure } from "../services/clientFailureTelemetry";
+import { classifyError, userFacingError } from "./userFacingError";
+
+/** Les trois messages affichés quand des données ne se chargent pas. */
+export const LOAD_MESSAGES = Object.freeze({
+  offline: "Pas de connexion Internet. Les montants s'afficheront dès le retour de la connexion.",
+  slow: "Connexion Internet trop lente. Réessayez ou rapprochez-vous d'un meilleur réseau.",
+  acadea: "Problème de chargement chez Acadéa. Réessayez dans un instant ; si cela continue, prévenez l'Administrateur.",
+});
+const SESSION_MESSAGE = "Votre session a expiré. Veuillez vous reconnecter.";
+
 export function firebaseErrorCode(error: unknown) {
   if (typeof error === "object" && error !== null && "code" in error) return String(error.code).replace(/^firestore\//, "");
   if (typeof error === "object" && error !== null && "name" in error && error.name === "QuotaExceededError") return "browser-storage-quota";
@@ -8,19 +19,32 @@ export function retryableRefreshError(error: unknown) {
   return ["unavailable", "deadline-exceeded", "network-request-failed"].includes(firebaseErrorCode(error));
 }
 
+/** Cause d'un chargement en échec. « business » : une règle déjà écrite en clair par Acadéa. */
+export function loadFailureKind(error: unknown): "offline" | "slow" | "acadea" | "session" | "business" {
+  const code = firebaseErrorCode(error).split("/").at(-1) ?? "unknown";
+  if (code === "unauthenticated") return "session";
+  if (code === "network-request-failed" || (typeof navigator !== "undefined" && navigator.onLine === false)) return "offline";
+  if (["client-timeout", "deadline-exceeded", "unavailable"].includes(code)) return "slow";
+  if (code === "permission-denied") return "acadea";
+  const kind = classifyError(error);
+  if (kind === "business" || kind === "update") return "business";
+  if (kind === "session") return "session";
+  if (kind === "network") return "offline";
+  // « server » : le site d'Acadéa n'a pas répondu à cet appareil, souvent un réseau trop faible.
+  if (kind === "timeout" || kind === "server") return "slow";
+  return "acadea";
+}
+
 export function refreshErrorMessage(error: unknown) {
-  switch (firebaseErrorCode(error)) {
-    case "permission-denied": return "Vous n'avez pas l'autorisation d'actualiser ces données pour l'établissement actif.";
-    case "unauthenticated": return "Votre session a expiré. Veuillez vous reconnecter.";
-    case "unavailable": return "Le service est temporairement indisponible. Vérifiez votre connexion puis réessayez.";
-    case "failed-precondition": return "La requête nécessite une configuration supplémentaire. Contactez l'administrateur technique.";
-    case "client-timeout": return "Le chargement des données prend plus de temps que prévu. Les données affichées sont conservées ; vérifiez leur mise à jour avant de réessayer.";
-    case "deadline-exceeded": return "La connexion est lente. Les données déjà affichées sont conservées ; réessayez lorsque le réseau est stable.";
-    case "network-request-failed": return "Connexion impossible. Les données affichées sont conservées.";
-    case "resource-exhausted": return "Le service de données a atteint une limite de ressources. Les données affichées sont conservées mais leur actualisation n'est pas vérifiée.";
-    case "browser-storage-quota": return "Le stockage de ce navigateur a atteint sa limite. Les données affichées sont conservées mais leur actualisation n'est pas vérifiée.";
-    default: return "Impossible d'actualiser les données. Réessayez ou contactez l'assistance.";
-  }
+  const kind = loadFailureKind(error);
+  if (kind === "business") return userFacingError(error, LOAD_MESSAGES.acadea);
+  return kind === "session" ? SESSION_MESSAGE : LOAD_MESSAGES[kind];
+}
+
+/** Chargement d'un écran : message à afficher, et panne d'Acadéa notée. */
+export function loadErrorMessage(error: unknown, module = "load") {
+  logRefreshError({ module, error });
+  return refreshErrorMessage(error);
 }
 
 export function logRefreshError(params: { module: string; error: unknown }) {
@@ -36,4 +60,6 @@ export function logRefreshError(params: { module: string; error: unknown }) {
     durationMs,
     timestamp: new Date().toISOString(),
   });
+  // Refus ou erreur d'Acadéa : noté dans le journal du serveur (code seulement, sans nom ni montant).
+  if (loadFailureKind(params.error) === "acadea") void reportClientFailure("data.load", params.error, Date.now() - (durationMs ?? 0));
 }

@@ -10,6 +10,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ModifiedBy } from "../ui/ModifiedBy";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAttendanceSettingsScope, saveAttendanceSettingsOnServer, type AttendanceSettingsScope } from "../../services/attendanceSettingsScope";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -95,7 +96,7 @@ export function AttendanceSettingsDrawer({
     setScopeError("");
     loadAttendanceSettingsScope(user.id, school.id, { headerRefresh })
       .then((value) => { if (active) setScope(value); })
-      .catch((error: unknown) => { if (active) setScopeError(userFacingError(error, "Droits sur les réglages indisponibles.")); });
+      .catch((error: unknown) => { if (active) setScopeError(loadErrorMessage(error)); });
     return () => { active = false; };
   }, [usesServer, user.id, school.id, headerRefresh]);
 

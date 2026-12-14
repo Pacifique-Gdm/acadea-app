@@ -3,6 +3,7 @@ import type { DocumentSnapshot } from "@firebase/firestore";
 import { loadControlHistoryPage } from "../services/controlHistory";
 import type { ControlHistoryItem, ControlHistoryKind } from "../services/controlHistory";
 import { useLoadRetry } from "./useLoadRetry";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 type UsePaginatedControlHistoryOptions = {
   kind: ControlHistoryKind;
@@ -48,7 +49,7 @@ export function usePaginatedControlHistory<T extends ControlHistoryItem>({
       setHasLoaded(true);
     } catch (error) {
       console.warn("Chargement paginé de l'historique impossible.", error);
-      setLoadError("Impossible de charger l'historique. Veuillez réessayer.");
+      setLoadError(loadErrorMessage(error));
     } finally {
       setIsInitialLoading(false);
     }
@@ -65,7 +66,7 @@ export function usePaginatedControlHistory<T extends ControlHistoryItem>({
       setHasMore(page.hasMore);
     } catch (error) {
       console.warn("Chargement de la page suivante impossible.", error);
-      setLoadError("Impossible de charger la suite de l'historique. Veuillez réessayer.");
+      setLoadError(loadErrorMessage(error));
     } finally {
       setIsLoadingMore(false);
     }

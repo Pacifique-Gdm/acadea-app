@@ -40,6 +40,7 @@ import { coordinationActiveYearLabel } from "../../services/coordinationStudentP
 import { SUPPORT_ACTIVE_YEAR, supportActiveYearOf, supportDecisionMatchesYear } from "./socialSupportYearFilter";
 import { userFacingError } from "../../utils/userFacingError";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -131,7 +132,7 @@ export function SocialSupportDrawer({
   useEffect(() => {
     if (readOnly) return;
     void reconcileSupport().catch((e) =>
-      setError(userFacingError(e, "Actualisation impossible.")),
+      setError(loadErrorMessage(e)),
     );
   }, [school.id, readOnly]);
   useEffect(() => {
@@ -141,7 +142,7 @@ export function SocialSupportDrawer({
       snapshots.set(id, rows);
       setDecisions([...snapshots.values()].flat());
       if (snapshots.size === scopeKey.split("|").filter(Boolean).length) setLoading(false);
-    }, (cause) => { setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); setLoading(false); }));
+    }, (cause) => { setError(loadErrorMessage(cause)); setLoading(false); }));
     return () => stops.forEach((stop) => stop());
   }, [scopeKey]);
   useEffect(() => {
@@ -150,7 +151,7 @@ export function SocialSupportDrawer({
       void loadSupportPersonnel().then((list) => { setAccounts(list); setAccountsReady(true); setStaffReady(true); }).catch(() => undefined);
       return;
     }
-    const onError = (e: Error) => setError(userFacingError(e, "Chargement impossible. Veuillez réessayer."));
+    const onError = (e: Error) => setError(loadErrorMessage(e));
     const a = subscribeToSchoolPersonnel({
       user,
       schoolId: school.id,
@@ -182,7 +183,7 @@ export function SocialSupportDrawer({
       },
       (e) => {
         setContextReady(false);
-        setError(userFacingError(e, "Chargement impossible. Veuillez réessayer."));
+        setError(loadErrorMessage(e));
       },
     );
   }, [school.id, readOnly]);

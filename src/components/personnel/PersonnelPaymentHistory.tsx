@@ -4,9 +4,9 @@ import { listPersonnelPayments } from "../../services/personnelPayroll";
 import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney } from "../../utils/currency";
 import type { PersonnelPayment, School } from "../../types";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function PersonnelPaymentHistory({ beneficiaryId, school, onClose }: { beneficiaryId: string; school: School; onClose: () => void }) {
   const [payments, setPayments] = useState<PersonnelPayment[]>([]);
@@ -15,7 +15,7 @@ export function PersonnelPaymentHistory({ beneficiaryId, school, onClose }: { be
   const errorRetry = useLoadRetry(Boolean(error), () => setError(""));
   useEffect(() => {
     let active = true;
-    void listPersonnelPayments(beneficiaryId).then((items) => { if (active) { setPayments(items); setError(""); } }).catch((cause) => { if (active) setError(userFacingError(cause, "Historique indisponible.")); }).finally(() => { if (active) setLoading(false); });
+    void listPersonnelPayments(beneficiaryId).then((items) => { if (active) { setPayments(items); setError(""); } }).catch((cause) => { if (active) setError(loadErrorMessage(cause)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [beneficiaryId, errorRetry.token]);
   return <AdminDrawer title="Paiements du personnel" closeLabel="Fermer l'historique de paie" onClose={onClose}>

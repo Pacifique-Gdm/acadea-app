@@ -9,6 +9,7 @@ import { attendanceSchoolDayFromDate, attendanceSchoolDayLabels, resolveAllAtten
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type ManualAttendanceInput = {
   studentId: string;
@@ -235,7 +236,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const shownWeekKeys = useMemo(() => Array.from({ length: 6 }, (_, index) => formatDateKey(addDays(parseLocalDate(weekStart), index))), [weekStart]);
   useEffect(() => {
     if (!onShowWeek) return;
-    onShowWeek(shownWeekKeys).catch((loadError) => setError(userFacingError(loadError, "Impossible de charger les présences de cette semaine.")));
+    onShowWeek(shownWeekKeys).catch((loadError) => setError(loadErrorMessage(loadError)));
   }, [attendance, onShowWeek, shownWeekKeys]);
 
   const sectionChoices = useMemo(() => configuredSchoolSections(school), [school]);
@@ -418,7 +419,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     // Lot lectures 2 : une semaine ancienne encore en cours de lecture est attendue, pour un PDF complet.
     let weekRecords: AttendanceRecord[] = [];
     try { weekRecords = onShowWeek ? await onShowWeek(shownWeekKeys) : []; }
-    catch (loadError) { setError(userFacingError(loadError, "Impossible de charger les présences de cette semaine.")); return; }
+    catch (loadError) { setError(loadErrorMessage(loadError)); return; }
     const recordsForPdf = new Map(attendanceByStudentDate);
     weekRecords.forEach((record) => { if (!recordsForPdf.has(`${record.studentId}__${record.attendanceDate}`)) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, record); });
     const sections = groupedStudents.map((group, index) =>

@@ -1,9 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../services/staffChildren";
 import { formatCurrencyMoney } from "../utils/currency";
-import { userFacingError } from "../utils/userFacingError";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { LoadingSkeleton } from "./ui";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 /** Lot « 3 étapes » : justifications des écritures (motif écrit, photo, preuve Acadéa), consultables plus tard.
  * Montrées à l'Administrateur de l'école et au Super administrateur ; le serveur vérifie le rôle et signe les photos (10 minutes). */
@@ -27,7 +27,7 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function refresh() {
     setBusy(true); setError("");
-    try { setResult(await load()); } catch (cause) { setError(userFacingError(cause, "Justifications indisponibles.")); } finally { setBusy(false); }
+    try { setResult(await load()); } catch (cause) { setError(loadErrorMessage(cause)); } finally { setBusy(false); }
   }
   // Petit lot 1.53.4 : la liste est lue dès l'ouverture de l'écran ; sans AUCUNE photo de justification, rien n'est affiché
   // (ni le bloc, ni la phrase sur le lien des photos, ni le bouton). Chaque ouverture du bloc redemande des liens neufs.

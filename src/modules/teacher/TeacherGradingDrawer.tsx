@@ -38,6 +38,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -91,7 +92,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       setError("");
     } catch (cause) {
       setLoadFailed(true);
-      setError(userFacingError(cause, "Chargement impossible."));
+      setError(loadErrorMessage(cause));
     } finally {
       setLoading(false);
     }
@@ -172,7 +173,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     loadTeacherConsolidatedGrades(school.id, year.id, titular.classId).then((loaded) => {
       if (!cancelled) setConsolidatedData(loaded);
     }).catch((cause: unknown) => {
-      if (!cancelled) setConsolidatedError(userFacingError(cause, "Fiche consolidée indisponible."));
+      if (!cancelled) setConsolidatedError(loadErrorMessage(cause));
     }).finally(() => { if (!cancelled) setConsolidatedLoading(false); });
     return () => { cancelled = true; };
   }, [showConsolidated, titular?.classId, school.id, year.id]);

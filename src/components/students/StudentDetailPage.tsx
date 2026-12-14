@@ -21,6 +21,7 @@ import type { AppData, AppUser, ParentProfile, School, SchoolYear } from "../../
 import { StudentPhoto } from "./StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { FinancialWaiting } from "../finance/FinancialReadiness";
 import { closeButtonClass } from "../ui/closeButton";
 import { usePhoneBack } from "../ui/phoneBack";
 import { hasTypedText } from "../ui/typedFields";
@@ -304,7 +305,7 @@ export function StudentDetailPage({
           )}
         </FormPanel>
 
-        {showPayments && showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} onRetry={onFinancialRetry} /> : <FormPanel title="Paiements">
+        {showPayments && showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <FinancialWaiting readiness={{ pending: true, error: financialError, retry: onFinancialRetry }} /> : <FormPanel title="Paiements">
           <Metric label="Total frais" value={formatCurrencyMoney(balance.expected, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Total payé" value={formatCurrencyMoney(balance.paid, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Solde" value={formatCurrencyMoney(balance.remaining, resolveSchoolYearCurrency(year, school))} />

@@ -15,6 +15,7 @@ import { proofPhotoProblem, uploadProofPhoto } from "../../services/feeAllocatio
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const errorText = (e: unknown) => userFacingError(e, "Confirmation serveur indisponible.");
 /** Lot « 3 étapes » : phrases tapées par l'Administrateur. */
@@ -96,7 +97,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
     let disposed = false; stopScan.current = false;
     setActionBusy('initial'); setErrorLoad('');
     void loadAllocationActivation(schoolId).then(v => { if (!disposed) setView(v); })
-      .catch(e => { if (!disposed) setErrorLoad(errorText(e)); }).finally(() => { if (!disposed) setActionBusy(''); });
+      .catch(e => { if (!disposed) setErrorLoad(loadErrorMessage(e)); }).finally(() => { if (!disposed) setActionBusy(''); });
     return () => { disposed = true; stopScan.current = true; };
   }, [schoolId, initialRound, errorLoadRetry.token]);
   async function refresh(page = 0, onlyBlocked = false, key = 'refresh') {

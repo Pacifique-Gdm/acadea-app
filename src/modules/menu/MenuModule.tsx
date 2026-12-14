@@ -26,7 +26,7 @@ import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
 import { subscribeToStudentMedicalRecords } from "../../services/studentMedicalRecords";
-import { refreshErrorMessage } from "../../utils/refreshErrors";
+import { loadErrorMessage, refreshErrorMessage } from "../../utils/refreshErrors";
 import { buildFeeTargetChoices, feeTargetClassName } from "../../utils/feeTargets";
 import { feeTypeBusinessKey } from "../../utils/feeTypeIdentity";
 import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
@@ -538,7 +538,7 @@ export function MenuModule({
     // Lot 15 : seulement le nom ; les dates en sont calculées ; année en avance, passée ou existante refusée.
     const decision = schoolYearOpeningDecision(newYearForm.name, { existingNames: years.map((year) => year.name) });
     if (!decision.ok) {
-      setNewYearError(userFacingError(decision, "Chargement impossible. Veuillez réessayer."));
+      setNewYearError(loadErrorMessage(decision));
       return;
     }
 

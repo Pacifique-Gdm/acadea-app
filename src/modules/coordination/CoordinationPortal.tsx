@@ -32,6 +32,7 @@ import { useAdSuppression } from "../../services/adSuppression";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type CoordinationTab = "dashboard" | "students" | "control" | "messages" | "menu";
 const emptySupervisionModel: CoordinationDashboardReadModel = { students: [], feeTypes: [], payments: [], expenses: [], personnel: [], schoolYears: [] };
@@ -98,7 +99,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     const stopCoordination = onSnapshot(doc(database, "coordinations", coordinationId), (snapshot) => {
       if (!snapshot.exists() || snapshot.data().status !== "active") { setError("Cette Coordination est inactive ou introuvable."); setCoordination(null); return; }
       setCoordination({ id: snapshot.id, ...snapshot.data() } as Coordination); setError("");
-    }, () => setError("Impossible de charger la Coordination."));
+    }, (cause) => setError(loadErrorMessage(cause)));
     const relationCollection = user.role === "sub_coordination_admin" ? "subCoordinationSchools" : "coordinationSchools";
     const relationQuery = user.role === "sub_coordination_admin"
       ? query(collection(database, relationCollection), where("subCoordinationId", "==", user.subCoordinationId!), where("coordinationId", "==", coordinationId), where("active", "==", true))
@@ -128,12 +129,12 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         }, () => { if (revision === relationRevision) { loaded.delete(index); setSchools([]); setError("Impossible de charger les écoles rattachées."); } }));
       });
       setSelectedSchoolId((current) => current && !nextRelations.some((item) => item.schoolId === current) ? "" : current);
-    }, () => setError("Impossible de charger les écoles rattachées."));
+    }, (cause) => setError(loadErrorMessage(cause)));
     const stopSubCoordination = user.role === "sub_coordination_admin" && user.subCoordinationId
       ? onSnapshot(doc(database, "subCoordinations", user.subCoordinationId), (snapshot) => {
         if (!snapshot.exists() || snapshot.data().active !== true || snapshot.data().status !== "active") { setSubCoordination(null); setError("Cette Sous-coordination est inactive ou introuvable."); return; }
         setSubCoordination({ id: snapshot.id, ...snapshot.data() } as SubCoordination);
-      }, () => setError("Impossible de charger la Sous-coordination."))
+      }, (cause) => setError(loadErrorMessage(cause)))
       : undefined;
     return () => { relationRevision++; stopSchoolListeners.forEach((stop) => stop()); stopCoordination(); stopRelations(); stopSubCoordination?.(); };
   }, [refreshToken, user.coordinationId, user.role, user.subCoordinationId, errorRetry.token]);
@@ -191,8 +192,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         setSummaryState(null); setSummaryFallback(false);
         setSupervisionModel(model); setLoadedSupervisionScope(supervisionScope); setLoadedSupervisionKey(`${supervisionScope}#${JSON.stringify(activeYears)}`);
       }
-    } catch {
-      if (requestId === supervisionRequestRef.current && supervisionScopeRef.current === supervisionScope) setSupervisionError("Impossible de charger les données de supervision.");
+    } catch (cause) {
+      if (requestId === supervisionRequestRef.current && supervisionScopeRef.current === supervisionScope) setSupervisionError(loadErrorMessage(cause));
       throw new Error("Chargement de la supervision impossible.");
     } finally { if (requestId === supervisionRequestRef.current) setSupervisionLoading(false); }
   }, [activeYears, supervisionScope, user.role]);
@@ -289,12 +290,12 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     };
     if (summaryMode === "summary") {
       return subscribeCoordinationSummaryUpdates(db as unknown as Firestore, supervisionScope.split("|"), reload,
-        () => setSupervisionError("Actualisation automatique indisponible. Utilisez Actualiser ou vérifiez votre connexion et vos droits."),
+        (cause) => setSupervisionError(loadErrorMessage(cause)),
         activeYears, onReady);
     }
     return subscribeCoordinationDashboardUpdates(db as unknown as Firestore, supervisionScope.split("|"),
       user.role === "sub_coordination_admin", reload,
-      () => setSupervisionError("Actualisation automatique indisponible. Utilisez Actualiser ou vérifiez votre connexion et vos droits."),
+      (cause) => setSupervisionError(loadErrorMessage(cause)),
       activeYears, onReady);
   }, [activeYears, loadSupervision, summaryMode, supervisionScope, user.role]);
 
@@ -328,7 +329,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
       // listeners here briefly clears activeSchools and flashes zero totals.
       // Other tabs still need their refresh token to reload their own data.
       apply: () => { if (tab !== "dashboard") setRefreshToken((value) => value + 1); },
-      onError: () => setRefreshError("Actualisation impossible. Veuillez réessayer."),
+      onError: (cause) => setRefreshError(loadErrorMessage(cause)),
     });
   }
 

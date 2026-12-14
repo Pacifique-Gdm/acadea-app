@@ -14,6 +14,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { typedTextSaved } from "../../components/ui/typedFields";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Phrase tapée par l'Administrateur pour publier une partie 2 (identique au serveur). */
 export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
@@ -100,7 +101,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
       setDrafts(Object.fromEntries(result.map((item) => [item.feeTypeId, socialPartLines(item.partOne.rubrics, item.social?.rubrics)])));
       setNets(Object.fromEntries(result.map((item) => [item.feeTypeId, String(item.partOne.feeAmountMinor / 200)])));
       setSelected((current) => result.some((item) => item.feeTypeId === current) ? current : result[0]?.feeTypeId ?? "");
-    }).catch((cause) => { if (alive) setErrorLoad(message(cause)); }).finally(() => { if (alive) setLoading(false); });
+    }).catch((cause) => { if (alive) setErrorLoad(loadErrorMessage(cause)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [schoolId, errorLoadRetry.token, reload]);
   const saved = useMemo(() => new Map(items.map((item) => [item.feeTypeId, socialPartLines(item.partOne.rubrics, item.social?.rubrics)])), [items]);

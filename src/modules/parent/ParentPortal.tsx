@@ -39,7 +39,6 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { ParentPublishedGradesDrawer, prefetchParentPublishedGrades } from "./ParentPublishedGradesDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { StudentPhoto } from "../../components/students/StudentPhoto";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ArrearsSkeleton, PaymentListSkeleton } from "../../components/ui/Skeleton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
@@ -47,6 +46,7 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -207,7 +207,7 @@ export function ParentPortal({
         setMessageRecipients(recipients);
         setMessageRecipientIds((current) => current.filter((id) => recipients.some((recipient) => recipient.uid === id)));
       })
-      .catch((error) => { if (!cancelled) setMessageRecipientsError(userFacingError(error, "Destinataires indisponibles.")); })
+      .catch((error) => { if (!cancelled) setMessageRecipientsError(loadErrorMessage(error)); })
       .finally(() => { if (!cancelled) setMessageRecipientsLoading(false); });
     return () => { cancelled = true; };
   }, [activeParentTab, parentRecipientsKey, headerRefresh]);

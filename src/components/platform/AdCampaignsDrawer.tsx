@@ -40,6 +40,7 @@ import { useDrawerLevel } from "../ui/drawerLevel";
 import { phoneBack } from "../ui/phoneBack";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type View = "list" | "form" | "stats";
 
@@ -125,7 +126,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
         setRotationInput(String(result.rotationSeconds));
         setError("");
       })
-      .catch((loadError) => { if (active) setError(userFacingError(loadError, "Chargement impossible.")); })
+      .catch((loadError) => { if (active) setError(loadErrorMessage(loadError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [errorRetry.token]);
@@ -301,7 +302,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
     try {
       setStats(summarizeAdStats(await loadAdStatsDocuments(campaign.id)));
     } catch (statsError) {
-      setFeedback(userFacingError(statsError, "Statistiques indisponibles."));
+      setFeedback(loadErrorMessage(statsError));
     }
   }
 

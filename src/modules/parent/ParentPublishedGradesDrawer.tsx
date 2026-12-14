@@ -3,11 +3,11 @@ import { ReliefTable } from "../dashboard/AccueilRelief";
 import { createOwnPayrollCache } from "../../components/personnel/ownPayrollCache";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import type { School, SchoolYear } from "../../types";
-import { userFacingError } from "../../utils/userFacingError";
 import { gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { listParentPublishedGrades, readParentPublishedGrade, type PublishedChild, type PublishedIndividualResult } from "../teacher/gradePublicationService";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const percent = new Intl.NumberFormat("fr", { maximumFractionDigits: 2 });
 // Lot 26b : le serveur des cotes peut mettre ~4 s à se réveiller ; la liste est préparée dès l'affichage du Menu.
@@ -27,7 +27,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   const direct = useRef(Boolean(initialStudentId && initialSlot));
   const refresh = useCallback(async () => {
     try { setChildren((await loadPublishedChildren(`${school.id}|${year.id}`, !firstLoad.current)).children); setError(""); }
-    catch (cause) { setError(userFacingError(cause, "Chargement impossible.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setLoading(false); firstLoad.current = false; }
   }, [school.id, year.id]);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   const open = useCallback(async (studentId: string, slot: EditableGradingSlot) => {
     setSelected(undefined); setReading(true); setError("");
     try { setSelected((await readParentPublishedGrade(school.id, year.id, studentId, slot)).result); }
-    catch (cause) { setError(userFacingError(cause, "Cotes indisponibles.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setReading(false); }
   }, [school.id, year.id]);
   useEffect(() => {

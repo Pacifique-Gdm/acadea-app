@@ -67,6 +67,7 @@ import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
 const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
@@ -248,7 +249,7 @@ export function PlatformModule({
     void loadSchoolOptionCatalog().then((options) => {
       if (active) { setCatalogOptions(options); setCatalogError(""); }
     }).catch((error) => {
-      if (active) setCatalogError(userFacingError(error, "Catalogue des options indisponible."));
+      if (active) setCatalogError(loadErrorMessage(error));
     });
     return () => { active = false; };
   }, [catalogRetry.token]);
@@ -388,7 +389,7 @@ export function PlatformModule({
     if (!needsAllSchools || allSchoolsRequested.current) return;
     allSchoolsRequested.current = true;
     void loadAllPlatformSchools().then(({ schools, schoolYears }) => { setAllSchoolsError(""); mergeKnownSchools(schools, schoolYears); })
-      .catch((cause: unknown) => { allSchoolsRequested.current = false; setAllSchoolsError(userFacingError(cause, "Écoles indisponibles.")); });
+      .catch((cause: unknown) => { allSchoolsRequested.current = false; setAllSchoolsError(loadErrorMessage(cause)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsAllSchools, allSchoolsRetry.token]);
 
@@ -1135,7 +1136,7 @@ export function PlatformModule({
         entry.data = { ...entry.data, history: appendSchoolHistoryPage(entry.data.history, page) };
         setDrawerDetail((current) => (current?.key === key ? { key, data: entry.data } : current));
       })
-      .catch((cause: unknown) => setHistoryError(userFacingError(cause, "Historique de l'école indisponible.")))
+      .catch((cause: unknown) => setHistoryError(loadErrorMessage(cause)))
       .finally(() => setHistoryLoading(false));
   }
 
@@ -1190,7 +1191,7 @@ export function PlatformModule({
         setDrawerYearId(yearId);
         loadSchoolDrawerData(schoolId, yearId);
       }).catch((cause: unknown) => {
-        const message = userFacingError(cause, "École indisponible.");
+        const message = loadErrorMessage(cause);
         setSchoolActionError(message);
         setSchoolActionRetry({ message, run: () => { setSchoolActionError(""); openSchoolDrawer(schoolId); } });
       })

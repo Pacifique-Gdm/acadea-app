@@ -6,6 +6,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { unbreakableMoney, type AllocationRow, type AllocationSubLine } from "../../utils/feeAllocationView";
 import { BUTTON_ROW } from "./FeeAllocationSharing";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** « Répartir le Reste » (décision de l'utilisateur du 28/11/2026) : phrase à taper exactement (même texte que le serveur). */
 export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";
@@ -35,7 +36,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
     if (busy) return;
     setBusy(true); setError("");
     try { setPreview((await allocationRequest<{ preview: Preview }>("preview-sub-rest", { schoolId, rubricId: row.rubricId })).preview); setTyped(""); }
-    catch (cause) { setError(userFacingError(cause, "Aperçu de la répartition indisponible.")); } finally { setBusy(false); }
+    catch (cause) { setError(loadErrorMessage(cause)); } finally { setBusy(false); }
   }
   async function confirm() {
     if (busy || !confirmationMatches(typed, SUB_REST_PHRASE)) return;

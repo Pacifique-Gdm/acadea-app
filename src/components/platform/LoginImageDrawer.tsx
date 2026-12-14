@@ -12,6 +12,7 @@ import {
   loadLoginImage,
   saveLoginImage,
 } from "../../services/loginImage";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type Draft = { dataUrl: string; bytes: number; blurDataUrl: string };
 type Pending = "save" | "reset" | null;
@@ -84,7 +85,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
     setLoadError("");
     loadLoginImage()
       .then((image) => { if (!cancelled) setSavedImage(image.imageDataUrl); })
-      .catch((loadFailure) => { if (!cancelled) setLoadError(userFacingError(loadFailure, "Image de connexion indisponible.")); })
+      .catch((loadFailure) => { if (!cancelled) setLoadError(loadErrorMessage(loadFailure)); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [refreshToken]);

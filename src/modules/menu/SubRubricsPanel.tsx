@@ -6,6 +6,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { SUB_REST_NAME } from "../../utils/feeAllocationView";
 import { BUTTON_ROW, HandTypedPhraseField } from "./FeeAllocationSharing";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Lots 5 et 6 : sous-rubriques d'une rubrique (Administrateur). Une seule répartition pour tous les frais.
  * Montant fixe = par élève et par frais payé, converti en % ; ce qui n'est pas réparti va dans « Reste ».
@@ -122,7 +123,7 @@ export function RubricSubRubricsAccess({ schoolId, rubricId, active, onChanged }
   const [open, setOpen] = useState(false), [error, setError] = useState("");
   const refresh = useCallback(async () => {
     try { const catalog = await loadRubricCatalog(schoolId); setRubric((catalog.rubrics as RubricWithSubs[]).find((item) => item.id === rubricId) ?? null); setCurrency(catalog.currency); setError(""); }
-    catch (cause) { setError(userFacingError(cause, "Sous-rubriques indisponibles.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
   }, [schoolId, rubricId]);
   useEffect(() => { if (active) void refresh(); }, [active, refresh]);
   if (!active) return <p className="rounded bg-slate-100 p-2 text-xs text-slate-600" data-sub-rubrics-inactive>Les sous-rubriques seront disponibles quand la répartition sera activée.</p>;

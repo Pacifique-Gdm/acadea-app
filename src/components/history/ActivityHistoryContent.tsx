@@ -9,6 +9,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { localDateInputValue } from "../../utils/coordinationDates";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 import { LoadingSkeleton } from "../ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function ActivityHistoryContent({
   user,
@@ -50,7 +51,7 @@ export function ActivityHistoryContent({
     setPedagogicalErrorLoad("");
     void listPedagogicalHistory(user.schoolId, scopedYearId).then((page) => {
       if (active) { setPedagogicalLogs(page.items); setPedagogicalCursor(page.nextCursor); }
-    }).catch(() => { if (active) setPedagogicalErrorLoad("Impossible de charger les activités pédagogiques. Veuillez réessayer."); })
+    }).catch((cause) => { if (active) setPedagogicalErrorLoad(loadErrorMessage(cause)); })
       .finally(() => { if (active) setPedagogicalLoading(false); });
     return () => { active = false; };
   }, [role, scopedYearId, user.schoolId, pedagogicalErrorLoadRetry.token]);

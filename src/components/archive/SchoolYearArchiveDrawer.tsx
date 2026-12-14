@@ -1,12 +1,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminDrawer } from "../ui/AdminDrawer";
 import { listArchivedYears, readArchivedYear, type ArchivedYear, type ArchiveSummary } from "../../services/schoolYearArchive";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import { LoadingSkeleton } from "../ui";
 import { isHiddenSchoolYear } from "../../utils/schoolYears";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Archives gardées pendant la session : rouvrir le tiroir les affiche tout de suite. La liste
  * est relue seulement si l'année active de l'école change (une année vient d'être archivée).
@@ -77,7 +77,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     setLoading(true); setError("");
     // 11/12/2026 : les années « … (ne pas utiliser) » restent cachées ici aussi, comme partout (règle du 18/11/2026).
     archivedYearsCache.load(yearsKey, () => listArchivedYears(schoolId).then(({ years: result }) => result.filter((year) => !isHiddenSchoolYear(year)))).then((result) => { if (active) setYears(result); })
-      .catch((cause) => { if (active) setError(userFacingError(cause, "Archives indisponibles.")); })
+      .catch((cause) => { if (active) setError(loadErrorMessage(cause)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [schoolId, yearsKey, retry, switcher]);
@@ -88,7 +88,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     if (cached) { setSummary(cached); setError(""); return; }
     setSummary(undefined); setLoading(true); setError("");
     try { setSummary(await archiveSummaryCache.load(`${viewerId()}:${schoolId}:${yearId}`, () => readArchivedYear(schoolId, yearId))); }
-    catch (cause) { setError(userFacingError(cause, "Archives indisponibles.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setLoading(false); }
   }
   const current: SchoolYearDrawerRow | undefined = currentYear && !isHiddenSchoolYear(currentYear) ? { id: currentYear.id, name: currentYear.name, archived: currentYear.status === "archived" } : undefined;

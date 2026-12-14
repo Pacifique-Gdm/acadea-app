@@ -12,6 +12,7 @@ import { payrollJobTitleText } from "../../utils/roleLabels";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const today = () => {
   const date = new Date();
@@ -58,7 +59,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
   const format = (value: number) => formatCurrencyMoney(value, currency);
   useEffect(() => {
     let active = true;
-    void listPayrollPersonnel().then((items) => { if (active) setPersonnel(items); }).catch((cause) => { if (active) setErrorLoad(userFacingError(cause, "Personnel indisponible.")); }).finally(() => { if (active) setLoading(false); });
+    void listPayrollPersonnel().then((items) => { if (active) setPersonnel(items); }).catch((cause) => { if (active) setErrorLoad(loadErrorMessage(cause)); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [errorLoadRetry.token]);
   useEffect(() => {
@@ -68,7 +69,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
       if (!active) return;
       if (balance.schoolId !== school.id || balance.currency !== currency) throw new Error("La caisse ne correspond pas à cet établissement ou à cette devise.");
       setCashBalance(balance);
-    }).catch((cause) => { if (active) setCashError(userFacingError(cause, "Solde de caisse indisponible.")); })
+    }).catch((cause) => { if (active) setCashError(loadErrorMessage(cause)); })
       .finally(() => { if (active) setCashLoading(false); });
     return () => { active = false; };
   }, [currency, school.id, year.id]);
@@ -76,7 +77,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
     if (!beneficiaryId) { setAdvances([]); setRecoveries({}); return; }
     let active = true;
     setRecoveries({});
-    void listPayrollAdvances(beneficiaryId).then((items) => { if (active) setAdvances(items); }).catch((cause) => { if (active) setErrorLoad(userFacingError(cause, "Avances indisponibles.")); });
+    void listPayrollAdvances(beneficiaryId).then((items) => { if (active) setAdvances(items); }).catch((cause) => { if (active) setErrorLoad(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [beneficiaryId, errorLoadRetry.token]);
 

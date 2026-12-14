@@ -15,6 +15,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { ModifiedBy } from "../../components/ui/ModifiedBy";
 import { LoadingSkeleton } from "../../components/ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type Options = Awaited<ReturnType<typeof loadGradePublicationOptions>>;
 type Screen = "classes" | "report" | "options";
@@ -47,7 +48,7 @@ export function GradePublicationDrawer({ school, year, classes, onClose }: { sch
     let active = true;
     setOptions(undefined);
     loadGradePublicationOptions(school.id, year.id, classId).then((value) => { if (active) setOptions(value); })
-      .catch((cause: unknown) => { if (active) setErrorLoad(userFacingError(cause, "Types de frais indisponibles.")); });
+      .catch((cause: unknown) => { if (active) setErrorLoad(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, classId, screen, optionsAttempt, errorLoadRetry.token]);
 
@@ -55,7 +56,7 @@ export function GradePublicationDrawer({ school, year, classes, onClose }: { sch
   async function showReport(nextClassId: string) {
     setClassId(nextClassId); setScreen("report"); setReport(undefined); setError(""); setLoading(true);
     try { setReport((await loadDirectorConsolidatedReport(school.id, year.id, nextClassId)).report); }
-    catch (cause) { setError(userFacingError(cause, "Fiche consolidée indisponible.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setLoading(false); }
   }
   function openOptions(nextClassId: string) {

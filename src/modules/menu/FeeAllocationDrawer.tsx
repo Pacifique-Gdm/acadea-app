@@ -60,6 +60,7 @@ import { useAllocationModel } from "./feeAllocationModelState";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { CoordinationModelBanner, useCoordinationModelStatus } from "./CoordinationModelBanner";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Version 1.15.2 : description sous le bouton du Menu, comme les autres entrées. */
 export const FEE_ALLOCATION_MENU_DESCRIPTION = "Parts des frais par rubrique, encaissements et dépenses.";
@@ -389,7 +390,7 @@ function AllocationEditor({ workspace, config, onClose, onSaved }: { workspace: 
   const social = showSocial ? socialPartRubrics(socialLines) : null;
   useEffect(() => {
     const controller = new AbortController();
-    void loadRubricCatalog(workspace.school.id, controller.signal).then((result) => setCatalog(result.rubrics)).catch((cause) => { if (!controller.signal.aborted) setErrorLoad(message(cause)); });
+    void loadRubricCatalog(workspace.school.id, controller.signal).then((result) => setCatalog(result.rubrics)).catch((cause) => { if (!controller.signal.aborted) setErrorLoad(loadErrorMessage(cause)); });
     return () => controller.abort();
   }, [workspace.school.id, errorLoadRetry.token]);
   const request = useRef<SaveAllocationDrafts | null>(null);

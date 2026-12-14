@@ -71,7 +71,7 @@ import { schoolEducationLevelChoices } from "./utils/schoolConfig";
 import { loadingPhrase, publishLoadingPhrase } from "./utils/loadingPhrase";
 import { markAuthStep, measureAuthStep } from "./utils/authPerformance";
 import { getPlatformSchoolStats } from "./utils/platformSchoolStats";
-import { firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError } from "./utils/refreshErrors";
+import { loadErrorMessage, firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError } from "./utils/refreshErrors";
 import { userFacingError } from "./utils/userFacingError";
 import { RECONNECT_EVENT } from "./components/ui/reconnect";
 import { runRefreshTask } from "./utils/refreshTask";
@@ -243,7 +243,7 @@ export default function App() {
       if (platformStatsRequestRef.current !== requestId || logoutInProgressRef.current) return;
       console.warn("Chargement des compteurs globaux indisponible.", error);
       setPlatformStats(null);
-      setPlatformLoadError("Statistiques globales indisponibles. Réessayez après actualisation.");
+      setPlatformLoadError(loadErrorMessage(error, "platform-stats"));
     });
   }, []);
   const [platformLoadError, setPlatformLoadError] = useState("");
@@ -287,7 +287,7 @@ export default function App() {
       else if (durationMs >= 15000) console.info("[Acadéa refresh] Confirmation serveur tardive", { section, durationMs });
       if (section === "financial") {
         setFinancialRefreshing(false);
-        setRefreshError(error ? `Données scolaires et financières non confirmées. ${refreshErrorMessage(error)}` : "");
+        setRefreshError(error ? refreshErrorMessage(error) : "");
         if (next) setDataRefreshToken(value => value + 1);
         if (next) markFinancialReceived(refreshUser.schoolId, yearId, FINANCIAL_KEYS);
       } else applySecondaryRefreshResult(section, error ? refreshErrorMessage(error) : "");
@@ -744,8 +744,8 @@ export default function App() {
           if (cancelled || logoutInProgressRef.current) return;
           console.warn("Chargement des données indisponible.", error);
           setData({ ...loadInitialData(), users: [bootstrapUser] });
-          setPlatformLoadError("Impossible de charger les écoles. Réessayez après actualisation.");
-          setAuthError(userFacingError(error, "Chargement des données impossible après connexion."));
+          setPlatformLoadError(loadErrorMessage(error, "platform-schools"));
+          setAuthError(refreshErrorMessage(error));
         }
         return;
       }

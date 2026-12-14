@@ -12,7 +12,8 @@ import { offlineAccessEligible } from "../../services/offlineAccess";
 import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { HeaderAdBanner } from "../ads/HeaderAd";
 import { useHeaderAd } from "../../hooks/useHeaderAd";
-import { userFacingError } from "../../utils/userFacingError";
+import { classifyError, userFacingError } from "../../utils/userFacingError";
+import { useLoadErrorCardShown } from "../finance/FinancialReadiness";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
@@ -93,7 +94,9 @@ export function Header({
   const headerAd = useHeaderAd({ role: user.role, schoolId: school.id, coordinationId: school.activeCoordinationId ?? "", enabled: school.status === "active" });
   // L'icône qui tourne suffit pendant l'actualisation : aucun texte temporaire qui
   // élargit l'en-tête. Seule une vraie erreur est écrite.
-  const refreshStatus = refreshError;
+  // Une carte d'échec déjà à l'écran dit la même chose, avec son bouton : une seule fois.
+  const errorCardShown = useLoadErrorCardShown();
+  const refreshStatus = errorCardShown ? "" : refreshError;
   const notificationHistory = usePaginatedNotifications({
     user,
     schoolId: school.id,
@@ -274,9 +277,10 @@ export function Header({
       </div>
       )}
       {refreshStatus && (
-        <p className="px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
-          {userFacingError(refreshStatus, refreshStatus)}
-        </p>
+        <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
+          <p role="alert" className="min-w-0 break-words">{userFacingError(refreshStatus, refreshStatus)}</p>
+          {classifyError(refreshStatus) !== "session" && <button type="button" className="secondary-button shrink-0" disabled={isRefreshing} onClick={() => void refreshHeaderData()}>Réessayer</button>}
+        </div>
       )}
       {schoolCard}
       {messagingEnabled && notificationsOpen && (

@@ -25,6 +25,7 @@ import { fromMoneyMinor } from "../../utils/money";
 /** Lot F : phrase à taper pour confirmer le remboursement du trop-perçu (le serveur la vérifie aussi). */
 export const REFUND_CONFIRMATION = "REMBOURSER";
 import { classChangePreview } from "../../utils/classChangePreview";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Droits de la fiche élève officielle (création, modification, parent, options et sous-classes). */
 export interface StudentRecordCapabilities {
@@ -112,7 +113,7 @@ export function StudentRecordDrawer({
   useEffect(() => {
     if (!listensItself) return;
     setOwnClassesLoaded(false);
-    return subscribeToSchoolClasses(school.id, year.id, (items) => { setOwnClasses(items); setOwnClassesLoaded(true); }, (cause) => { setOwnClassesLoaded(false); setSaveError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+    return subscribeToSchoolClasses(school.id, year.id, (items) => { setOwnClasses(items); setOwnClassesLoaded(true); }, (cause) => { setOwnClassesLoaded(false); setSaveError(loadErrorMessage(cause)); });
   }, [listensItself, school.id, year.id]);
   useEffect(() => {
     if (!saveError) return;

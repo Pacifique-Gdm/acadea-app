@@ -7,8 +7,8 @@ import { clearPlatformRecipientCache, loadSchoolMessageRecipients, type SchoolMe
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../services/staffChildren";
 import { clearCoordinationRecipientMemory } from "../modules/coordination/coordinationRecipientMemory";
 import type { AppUser, School } from "../types";
-import { userFacingError } from "../utils/userFacingError";
 import { useLoadRetry } from "./useLoadRetry";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 type DirectoryState = {
   recipients: SchoolMessageRecipient[];
@@ -187,7 +187,7 @@ export function useSchoolMessageRecipients(user: AppUser, school: School, school
     let cancelled = false;
     fetchSchoolMessageRecipients(key, schoolYearId)
       .then(() => { if (!cancelled) setFailure({ key: "", message: "" }); })
-      .catch((cause) => { if (!cancelled) setFailure({ key, message: userFacingError(cause, "Destinataires indisponibles. Veuillez réessayer.") }); });
+      .catch((cause) => { if (!cancelled) setFailure({ key, message: loadErrorMessage(cause) }); });
     return () => { cancelled = true; };
     // `version` : une mémoire vidée (changement de compte) pendant une lecture relance la lecture.
   }, [enabled, key, refresh, schoolYearId, loadRetryToken, version]);
