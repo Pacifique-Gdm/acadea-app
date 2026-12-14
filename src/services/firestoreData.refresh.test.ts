@@ -16,6 +16,15 @@ describe("périmètre réel du refresh scolaire", () => {
   beforeEach(() => { vi.clearAllMocks(); reads.getDocs.mockReset().mockResolvedValue({ docs: [], metadata: { fromCache: false } }); });
   afterEach(() => vi.useRealTimers());
 
+  it("reprise par la flèche : relit seulement les groupes qui avaient échoué", async () => {
+    const report = vi.fn();
+    const task = startSchoolRefresh(user("school_admin"), "year-a", report, ["valves"]);
+    await task.done;
+    expect([...new Set(reads.getDocs.mock.calls.map(([path]) => path))]).toEqual(["valves"]);
+    expect(report.mock.calls.map(([result]) => result.section)).toEqual(["valves"]);
+    task.stop();
+  });
+
   it("confirme les finances sans attendre les messages puis applique leur réponse tardive sans relancer de requête", async () => {
     vi.useFakeTimers();
     const deferred: Array<(value: { docs: never[]; metadata: { fromCache: boolean } }) => void> = [];

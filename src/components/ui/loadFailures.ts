@@ -80,9 +80,18 @@ export async function reloadFailures(): Promise<boolean> {
   return true;
 }
 
+/** Quelque chose a échoué sur la page ouverte : point rouge sur la flèche. */
+export const hasLoadFailures = () => openFailures().length > 0;
+
+/** Tiroir rouvert avec un ancien échec encore en mémoire : il est vraiment relu, une seule fois par ouverture. */
+export function rereadOnReopen(node: HTMLElement | null, retry: (() => unknown) | undefined) {
+  if (!node?.closest("[data-drawer-fresh]")) return;
+  void Promise.resolve(retry?.()).catch(() => undefined);
+}
+
 /** État lu par la flèche : quelque chose a échoué, et reprise en cours. */
 export function useLoadFailures() {
-  const failed = useSyncExternalStore(subscribe, () => openFailures().length > 0, () => false);
+  const failed = useSyncExternalStore(subscribe, hasLoadFailures, () => false);
   const reloading = useSyncExternalStore(subscribe, () => running, () => false);
   return { failed, reloading };
 }
@@ -124,8 +133,7 @@ export function useLoadFailure(cause: string, retry: (() => unknown) | undefined
     return addLoadFailure(id, { cause, node: node.current, retry: retryRef.current! });
   }, [active, cause, id]);
   useLayoutEffect(() => {
-    // Tiroir rouvert avec un ancien échec encore en mémoire : il est vraiment relu, une seule fois par ouverture.
-    if (active && node.current?.closest("[data-drawer-fresh]")) void Promise.resolve(retryRef.current?.()).catch(() => undefined);
+    if (active) rereadOnReopen(node.current, retryRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [place, role] = useSyncExternalStore(subscribe, () => cardRole(id), () => "page:full" as const).split(":") as ["page" | "drawer", FailureCardRole];

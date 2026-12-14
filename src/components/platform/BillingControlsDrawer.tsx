@@ -9,7 +9,7 @@ type BillingControlsDrawerProps = {
   controls: BillingControls;
   loading: boolean;
   error: string;
-  /** Relance la lecture des contrôles (bouton « Réessayer »). */
+  /** Relance la lecture des contrôles (flèche ↻ de l'en-tête). */
   onRetry?: () => void;
   updatedBy?: string;
   onSetValvesUploadsEnabled: (enabled: boolean, updatedBy?: string) => Promise<void>;

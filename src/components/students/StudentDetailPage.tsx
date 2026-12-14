@@ -76,7 +76,7 @@ export function StudentDetailPage({
   showParent?: boolean;
   financialLoading?: boolean;
   financialError?: string;
-  /** Bouton « Réessayer » du message d'échec de lecture des paiements. */
+  /** Reprise (flèche ↻ de l'en-tête) du message d'échec de lecture des paiements. */
   onFinancialRetry?: () => void;
   parentLoading?: boolean;
   parentError?: string;

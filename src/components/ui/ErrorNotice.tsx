@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { requestReconnect } from "./reconnect";
-import { classifyError, ERROR_MESSAGES, isRetryableBusinessText, userFacingError } from "../../utils/userFacingError";
+import { classifyError, ERROR_MESSAGES, isReloadable, isRetryableBusinessText, userFacingError } from "../../utils/userFacingError";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 import { failedLoadText } from "../../utils/failedLoadText";
 import { Notice } from "./Notice";
@@ -42,8 +42,7 @@ function LoadNotice({ error, load, onRetry, fallback = "", className = "" }: Omi
   const message = useMessageKeptWhileReloading(current);
   useDeclareNotice(message);
   const kind = classifyError(message);
-  // Session expirée, accès refusé, application trop ancienne : recommencer ne sert à rien.
-  const retryable = Boolean(onRetry) && kind !== "session" && kind !== "permission" && kind !== "update";
+  const retryable = Boolean(onRetry) && isReloadable(message);
   const { attach, role, place } = useLoadFailure(message, retryable ? onRetry : undefined);
   if (!message) return null;
   return <Notice tone="error" ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} data-load-failure className={className} action={kind === "session" ? reconnectButton : undefined}>

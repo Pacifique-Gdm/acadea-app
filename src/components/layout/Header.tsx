@@ -12,10 +12,11 @@ import { offlineAccessEligible } from "../../services/offlineAccess";
 import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { HeaderAdBanner } from "../ads/HeaderAd";
 import { useHeaderAd } from "../../hooks/useHeaderAd";
-import { userFacingError } from "../../utils/userFacingError";
+import { isReloadable, userFacingError } from "../../utils/userFacingError";
 import { Notice } from "../ui/Notice";
 import { useNoticeShown } from "../ui/noticeRegistry";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { useLoadFailure } from "../ui/loadFailures";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoadingSkeleton } from "../ui";
@@ -101,6 +102,8 @@ export function Header({
   const refreshMessage = refreshError ? userFacingError(refreshError, refreshError) : "";
   // Une carte déjà à l'écran dit la même chose : une seule fois.
   const alreadyShown = useNoticeShown(refreshMessage);
+  // Carte non répétée, mais la flèche ↻ relit quand même ces données : un seul appui suffit pour tout.
+  useLoadFailure(alreadyShown && isReloadable(refreshMessage) ? refreshMessage : "", onRetryFailed ?? onRefresh);
   const notificationHistory = usePaginatedNotifications({
     user,
     schoolId: school.id,

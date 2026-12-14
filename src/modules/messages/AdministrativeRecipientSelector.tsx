@@ -24,7 +24,7 @@ type AdministrativeRecipientSelectorProps = {
   onSelectedIdsChange: (ids: string[]) => void;
   isLoading: boolean;
   error: string;
-  /** Relance la lecture des destinataires (bouton « Réessayer »). */
+  /** Relance la lecture des destinataires (flèche ↻ de l'en-tête). */
   onRetry?: () => void;
   showLabel?: boolean;
   kind?: RecipientDirectoryKind;
