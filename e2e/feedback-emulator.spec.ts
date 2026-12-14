@@ -142,7 +142,7 @@ test("offline panel: pending reads are not empty, failed synchronization retains
   await expect(view.getByText("En attente de reprise automatique", { exact: true })).toBeVisible();
   await settle(page, "queue-sync", undefined, "Network unavailable (test)");
   // Texte technique masqué : message réseau clair en français (lot « Messages d'erreur »).
-  await expect(view.getByRole("alert")).toContainText("Connexion Internet instable ou indisponible");
+  await expect(view.getByRole("alert")).toContainText("Pas d'Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.");
   await expect(view.getByRole("alert")).not.toContainText("Network unavailable");
   await expect(view.getByText("En attente de reprise automatique", { exact: true })).toBeVisible();
   await view.getByRole("button", { name: "Réessayer la synchronisation" }).click();
