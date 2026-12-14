@@ -18,7 +18,7 @@ import { prepareManagerCleanup, setSectionSettingsManager } from "./_lib/section
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
 import { readPersonName } from "./_lib/personName.js";
-import { SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
+import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
 
@@ -138,7 +138,8 @@ export const STUDY_FUNCTIONS = new Set(["director_of_studies", "prefect_of_studi
 export function assertStudyDirectorSections(directorProfile, sectionIds, currentSectionIds = []) {
   const raw = Array.isArray(directorProfile?.sectionIds) && directorProfile.sectionIds.length ? directorProfile.sectionIds : (directorProfile?.section ? [directorProfile.section] : []);
   const own = raw.map(normalizeText).filter(Boolean).map(normalizeSchoolSection).filter(Boolean);
-  if (!own.length) return;
+  // 14/12/2026 (oui de Pacifique) : un compte de Direction sans section n'agit sur aucun enseignant.
+  if (!own.length) throw Object.assign(new Error(NO_SECTION_ASSIGNED_MESSAGE), { statusCode: 403, code: "permission-denied" });
   const outside = (list) => list.some((section) => !own.includes(normalizeSchoolSection(normalizeText(section))));
   if (!sectionIds.length || outside(sectionIds) || outside(currentSectionIds)) {
     throw Object.assign(new Error("Vous pouvez créer ou modifier un enseignant uniquement dans vos sections."), { statusCode: 403, code: "permission-denied" });
@@ -149,12 +150,12 @@ export function assertStudyDirectorSections(directorProfile, sectionIds, current
  * 14/12/2026 (oui de Pacifique) : archiver ou réactiver un enseignant, même contrôle de section que créer et modifier.
  * Un Directeur (ou le Préfet) qui couvre toutes les sections de l'école agit pour toute l'école ;
  * sinon l'enseignant doit avoir au moins une section, toutes dans les sections du Directeur.
- * Un compte de Direction sans section reste traité comme pour créer et modifier (voir assertStudyDirectorSections).
+ * Un compte de Direction sans section n'agit sur aucun enseignant (oui de Pacifique du 14/12/2026).
  */
 export function assertStudyDirectorTeacherStatusScope(directorProfile, school, teacherSectionIds = []) {
   const raw = Array.isArray(directorProfile?.sectionIds) && directorProfile.sectionIds.length ? directorProfile.sectionIds : (directorProfile?.section ? [directorProfile.section] : []);
   const own = raw.map(normalizeText).filter(Boolean).map(normalizeSchoolSection).filter(Boolean);
-  if (!own.length) return;
+  if (!own.length) throw Object.assign(new Error(NO_SECTION_ASSIGNED_MESSAGE), { statusCode: 403, code: "permission-denied" });
   const schoolSections = authoritySchoolSections(school ?? {});
   if (schoolSections.length && schoolSections.every((section) => own.includes(section))) return;
   const teacherSections = teacherSectionIds.map(normalizeText).filter(Boolean).map(normalizeSchoolSection).filter(Boolean);
@@ -834,6 +835,16 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
   const userAlreadyInactive = target.status === "inactive" || target.active === false;
   if (archive && userAlreadyInactive && target.role !== "teacher") return { user: { ...target, id: personnelId }, authStatus: "disabled" };
   if (!archive && !userAlreadyInactive) return { user: { ...target, id: personnelId }, authStatus: "enabled" };
+  // 14/12/2026 (oui de Pacifique) : un compte d'un rôle à sections sans aucune section n'est réactivé qu'avec
+  // au moins une section, choisie par l'administrateur de l'école au moment de réactiver.
+  let reactivationSections = null;
+  if (!archive && isSectionRole(target.role) && !(Array.isArray(target.sectionIds) && target.sectionIds.length ? target.sectionIds : [target.section]).map(normalizeText).filter(Boolean).map(normalizeSchoolSection).filter(Boolean).length) {
+    const requested = normalizeSectionIds(Array.isArray(body.sectionIds) ? body.sectionIds : []);
+    if (!requested.length) throw Object.assign(new Error(SECTIONS_REQUIRED_MESSAGE), { statusCode: 400, code: "invalid-argument" });
+    if (caller.role !== "school_admin") throw Object.assign(new Error("Seul l'administrateur de l'école peut donner une section à ce compte avant de le réactiver."), { statusCode: 403, code: "permission-denied" });
+    assertSectionsBelongToSchool(requested, (await db.doc(`schools/${schoolId}`).get()).data?.() ?? {});
+    reactivationSections = requested;
+  }
   const authTarget = await auth.getUser(personnelId);
   const targetClaims = authTarget.customClaims ?? {};
   const previousClaims = { ...targetClaims };
@@ -896,6 +907,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
   const patch = archive
     ? { status: "inactive", active: false, archivedAt: now, archivedBy: caller.uid, updatedAt: now, updatedBy: caller.uid }
     : { status: "active", active: true, archivedAt: null, archivedBy: null, reactivatedAt: now, reactivatedBy: caller.uid, updatedAt: now, updatedBy: caller.uid };
+  if (reactivationSections) Object.assign(patch, { section: reactivationSections[0], sectionIds: reactivationSections });
   if (target.role === "teacher") patch.storageAssignmentKeys = [];
   const batch = db.batch();
   if (!archive || !userAlreadyInactive || teacherGrantNeedsClear) batch.update(targetRef, patch);

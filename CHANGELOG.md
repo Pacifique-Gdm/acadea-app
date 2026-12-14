@@ -6,7 +6,16 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.75.0] — 2026-12-14 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
 - Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes
-- « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles
+- « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
+
+## [1.74.7] — 2026-12-14 — Correction
+- Accueil du Préfet : règle unique des sections (toute l'école, ses sections seulement, ou rien) ; consignes des deux comptes
+
+## [1.74.6] — 2026-12-14 — Correction
+- Compte de Direction sans section : aucun enseignant créé, modifié, archivé ou réactivé
+- Réactiver un compte sans section : la section est demandée
+- Section de l'élève : plus de « Primaire » par défaut quand la classe est inconnue
+- Petit lot : « Cotes » partout et défauts d'affichage
 
 ## [1.74.5] — 2026-12-14 — Correction
 - Trois messages distincts, chacun avec quoi faire : « Pas d'Internet », « Impossible de joindre Acadéa », « Accès refusé »

@@ -499,14 +499,14 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await drawer.getByLabel("Cote de Un").fill("9");
       await drawer.getByRole("button", { name: "Enregistrer", exact: true }).click();
       expect(saveCalls).toBe(1);
-      await drawer.getByLabel("Phrase de confirmation").fill("MODIFIER LA CÔTE");
+      await drawer.getByLabel("Phrase de confirmation").fill("MODIFIER LA COTE");
       failNextSave = true;
       await drawer.getByRole("button", { name: "Confirmer" }).click();
       await expect(drawer.getByRole("alert").filter({ hasText: "Échec de sauvegarde simulé" })).toBeVisible();
       await expect(drawer.getByLabel("Cote de Un")).toHaveValue("9");
       await expect(drawer.getByRole("button", { name: "Enregistrer", exact: true })).toBeEnabled();
       await drawer.getByRole("button", { name: "Enregistrer", exact: true }).click();
-      await drawer.getByLabel("Phrase de confirmation").fill("MODIFIER LA CÔTE");
+      await drawer.getByLabel("Phrase de confirmation").fill("MODIFIER LA COTE");
       await drawer.getByRole("button", { name: "Confirmer" }).click();
       await expect(drawer.getByRole("button", { name: "Enregistrement…" })).toBeDisabled();
       await expect.poll(() => saveCalls).toBe(3);

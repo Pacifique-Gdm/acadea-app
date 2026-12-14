@@ -983,7 +983,7 @@ export function MenuModule({
             {schoolSectionPending && (
               <div role="group" aria-labelledby="school-section-confirmation-title" className="grid min-w-0 max-w-full gap-3 rounded border border-amber-200 bg-amber-50 p-3">
                 <p id="school-section-confirmation-title" className="break-words text-sm font-semibold text-amber-950">
-                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section « {schoolSectionPending.level} », saisissez exactement : {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
+                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section « {schoolSectionPending.level} », saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
                 </p>
                 <input aria-label="Phrase de confirmation de la section" value={schoolSectionConfirmation} onChange={(event) => setSchoolSectionConfirmation(event.target.value)} className="input min-w-0 w-full max-w-full" autoComplete="off" disabled={schoolSectionSaving} />
                 <ErrorNotice error={schoolSectionError} onRetry={() => void confirmSchoolSectionChange()} />
@@ -1014,10 +1014,10 @@ export function MenuModule({
                     <div role="dialog" aria-modal="true" aria-labelledby={`school-option-delete-title-${option}`} className="basis-full grid min-w-0 gap-3 rounded border border-red-200 bg-red-50 p-4">
                       <div className="min-w-0">
                         <h3 id={`school-option-delete-title-${option}`} className="break-words font-bold text-red-900">Supprimer l’option {schoolOptionDeleteTarget}</h3>
-                        <p className="mt-1 break-words text-sm text-red-800">Cette action supprimera cette option de l’école. Pour confirmer, saisissez exactement : {SCHOOL_OPTION_DELETE_CONFIRMATION}</p>
+                        <p className="mt-1 break-words text-sm text-red-800">Cette action supprimera cette option de l’école. Pour confirmer, saisissez exactement&nbsp;: {SCHOOL_OPTION_DELETE_CONFIRMATION}</p>
                       </div>
                       <input aria-label="Confirmation de suppression de l’option" value={schoolOptionDeleteConfirmation} onChange={(event) => setSchoolOptionDeleteConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" />
-                      <ErrorNotice error={schoolOptionDeleteError} onRetry={() => void confirmSchoolOptionRemoval()} />
+                      <ErrorNotice error={schoolOptionDeleteError} onRetry={() => void confirmSchoolOptionRemoval()} retryOnlyIfUseful />
                       <div className="grid w-full grid-cols-2 gap-2">
                         <button type="button" className="secondary-button min-w-0 w-full justify-center" onClick={closeSchoolOptionRemoval} disabled={schoolOptionDeleting}>Annuler</button>
                         <button type="button" className="primary-button min-w-0 w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void confirmSchoolOptionRemoval()} disabled={!isSchoolOptionDeleteConfirmation(schoolOptionDeleteConfirmation) || schoolOptionDeleting}>Supprimer</button>

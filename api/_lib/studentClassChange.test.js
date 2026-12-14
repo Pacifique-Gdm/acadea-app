@@ -33,7 +33,7 @@ async function activate(db) {
 const pay = (db, amount, feeTypeId = "fee") => executeFinancialOperation({ db, caller: cashier, now: paidAt,
   body: { action: "create-payment", schoolYearId: "year", studentId: "student", feeTypeId, amount, clientRequestId: key("payment") } });
 const change = (db, caller = cashier, extra = {}) => executeFinancialOperation({ db, caller, now: changedAt, body: { action: "change-student-class",
-  schoolYearId: "year", studentId: "student", className: "2ème", expectedUpdatedAt: db.records.get("students/student").updatedAt ?? db.records.get("students/student").createdAt,
+  schoolYearId: "year", studentId: "student", className: "2ème", section: "Primaire", expectedUpdatedAt: db.records.get("students/student").updatedAt ?? db.records.get("students/student").createdAt,
   clientRequestId: key("class-change"), ...extra } });
 const balance = (db, rubric) => db.records.get(`feeAllocationBalances/${allocationBalanceId("school", "year", "USD", rubric)}`) ?? { receivedMinor: 0 };
 const movements = (db) => [...db.records].filter(([path]) => path.startsWith("feeAllocationMovements/")).map(([, value]) => value);
@@ -135,7 +135,7 @@ describe("lot E — refus clairs, rien n'est enregistré", () => {
     const db = school();
     await pay(db, 60);
     await expect(change(db, cashier, { expectedUpdatedAt: "2020-01-01T00:00:00.000Z" })).rejects.toMatchObject({ status: 409 });
-    const body = { action: "change-student-class", schoolYearId: "year", studentId: "student", className: "2ème", expectedUpdatedAt: db.records.get("students/student").createdAt, clientRequestId: key("double") };
+    const body = { action: "change-student-class", schoolYearId: "year", studentId: "student", className: "2ème", section: "Primaire", expectedUpdatedAt: db.records.get("students/student").createdAt, clientRequestId: key("double") };
     await executeFinancialOperation({ db, caller: cashier, now: changedAt, body });
     const again = await executeFinancialOperation({ db, caller: cashier, now: changedAt, body });
     expect(again.idempotent).toBe(true);

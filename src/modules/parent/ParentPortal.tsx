@@ -618,7 +618,7 @@ export function ParentPortal({
               { key: "years", title: "Année scolaire", description: "Archives de mes enfants en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setParentArchiveOpen(true) },
             ]),
             roleFamily("pedagogie", "Résultats, santé et ressources pour vos enfants.", [
-              { key: "grades", title: "Côtes de mes enfants", description: "Consulter uniquement les résultats publiés par la Direction des études.", icon: GraduationCap, keywords: "cotes notes bulletin", onOpen: () => setParentGradesOpen(true) },
+              { key: "grades", title: "Cotes de mes enfants", description: "Consulter uniquement les résultats publiés par la Direction des études.", icon: GraduationCap, keywords: "cotes notes bulletin", onOpen: () => setParentGradesOpen(true) },
               { key: "medical", title: "Fiche médicale", description: "Consulter les informations médicales disponibles pour vos enfants.", icon: HeartPulse, keywords: "sante", onOpen: () => setParentMedicalOpen(true) },
               { key: "library", title: "Bibliothèque", description: "Ressources pour aider votre enfant à apprendre et à réviser.", icon: Library, onOpen: () => setParentLibraryOpen(true) },
             ], "Mes enfants"),

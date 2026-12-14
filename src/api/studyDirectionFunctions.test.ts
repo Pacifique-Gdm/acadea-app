@@ -34,9 +34,10 @@ describe("lot 2 : le Directeur des études crée des enseignants seulement dans 
     expect(refused(() => assertStudyDirectorSections({ section: "Secondaire" }, ["Primaire"]))).toBe(403);
   });
 
-  it("un compte historique sans section garde son périmètre non borné (aucune régression)", () => {
-    expect(refused(() => assertStudyDirectorSections({ role: "study_director" }, ["Secondaire"]))).toBe(0);
-    expect(refused(() => assertStudyDirectorSections({ role: "study_director", sectionIds: [] }, []))).toBe(0);
+  // 14/12/2026 (oui de Pacifique, « Oui, ferme-le ») : sans section = aucun enseignant.
+  it("un compte historique sans section ne crée ni ne modifie aucun enseignant", () => {
+    expect(refused(() => assertStudyDirectorSections({ role: "study_director" }, ["Secondaire"]))).toBe(403);
+    expect(refused(() => assertStudyDirectorSections({ role: "study_director", sectionIds: [] }, []))).toBe(403);
   });
 
   it("la vérification est branchée sur la création ET sur la modification d'un enseignant", () => {
