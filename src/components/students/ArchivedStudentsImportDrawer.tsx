@@ -198,7 +198,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               <label className="grid min-w-0 gap-1 text-sm font-semibold">Phrase de confirmation
                 <span className="break-words text-xs font-normal text-slate-600">Saisissez : {YEAR_PASSAGE_PHRASE}</span>
                 {/* Deux lignes possibles : la phrase entière reste lisible même à 320 px. */}
-                <textarea className="input min-h-0 resize-none whitespace-pre-wrap break-words leading-snug" rows={2} spellCheck={false} aria-label="Phrase de confirmation" placeholder={YEAR_PASSAGE_PHRASE} value={confirmation} disabled={busy || checking}
+                <textarea className="input min-h-0 resize-none whitespace-pre-wrap break-words leading-snug" rows={2} spellCheck={false} aria-label="Phrase de confirmation" placeholder="CONFIRMER LE PASSAGE D'ANNÉE" value={confirmation} disabled={busy || checking}
                   onChange={(event) => setConfirmation(event.target.value.replace(/[\r\n]+/g, " "))}
                   onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
               </label>
