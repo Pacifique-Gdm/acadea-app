@@ -1,11 +1,9 @@
 import { plural } from "../../utils/plural";
-import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
-import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { AppVersion } from "../../components/ui/AppVersion";
+import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import type { FormEvent, ReactNode } from "react";
-import { BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, LogOut, MessageSquare, UserRound, Library, X } from "lucide-react";
+import { BookOpen, CalendarRange, Clock3, Download, GraduationCap, HeartPulse, MessageSquare, UserRound, Library, X } from "lucide-react";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { AdminDrawer, FormPanel, Metric } from "../../components/ui";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -613,81 +611,25 @@ export function ParentPortal({
           )}
         </section>
 
+        {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
         {activeParentTab === "menu" && (
-          <section className="grid min-w-0 gap-4">
-            <div className="mt-2 grid gap-3">
-              <button
-                onClick={() => setParentValvesOpen(true)}
-                className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"
-                type="button"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                    <BookOpen className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="break-words font-bold text-ink">Valves</h2>
-                    <p className="mt-1 break-words text-sm text-slate-500">Consulter les communiqués et documents publiés par l'école.</p>
-                  </div>
-                </div>
-              </button>
-              <button
-                onClick={() => setParentLibraryOpen(true)}
-                className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"
-                type="button"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Library className="h-5 w-5" /></div>
-                  <div className="min-w-0"><h2 className="break-words font-bold text-ink">Bibliothèque</h2><p className="mt-1 break-words text-sm text-slate-500">Ressources pour aider votre enfant à apprendre et à réviser.</p></div>
-                </div>
-              </button>
-              <button type="button" onClick={() => setParentGradesOpen(true)} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
-                <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><GraduationCap className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Côtes de mes enfants</h2><p className="mt-1 break-words text-sm text-slate-500">Consulter uniquement les résultats publiés par la Direction des études.</p></div></div>
-              </button>
-              <button
-                onClick={() => setParentAccountOpen(true)}
-                className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"
-                type="button"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                    <UserRound className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="break-words font-bold text-ink">Compte parent</h2>
-                    <p className="mt-1 break-words text-sm text-slate-500">Consulter les informations du compte parent.</p>
-                  </div>
-                </div>
-              </button>
-              <button onClick={() => setParentMedicalOpen(true)} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" type="button">
-                <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><HeartPulse className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Fiche médicale</h2><p className="mt-1 break-words text-sm text-slate-500">Consulter les informations médicales disponibles pour vos enfants.</p></div></div>
-              </button>
-              <button
-                onClick={() => setParentHistoryOpen(true)}
-                className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint"
-                type="button"
-              >
-                <div className="flex min-w-0 items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                    <Clock3 className="h-5 w-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="break-words font-bold text-ink">Historique</h2>
-                    <p className="mt-1 break-words text-sm text-slate-500">Activités et messages liés à ce compte parent.</p>
-                  </div>
-                </div>
-              </button>
-              <button type="button" onClick={() => setParentArchiveOpen(true)} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
-                <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">Archives de mes enfants en lecture seule.</p></div></div>
-              </button>
-              <PushNotificationSettings user={user} />
-              <OwnPasswordEntry email={user.email} /><AppearanceSettings />
-              <button onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100" type="button">
-                <LogOut className="h-4 w-4" /> Déconnexion
-              </button>
-              <AppVersion />
-            </div>
-          </section>
+          <RoleMenuFamilies role="parent" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
+            roleFamily("ecole", "Années scolaires de vos enfants.", [
+              { key: "years", title: "Année scolaire", description: "Archives de mes enfants en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setParentArchiveOpen(true) },
+            ]),
+            roleFamily("pedagogie", "Résultats, santé et ressources pour vos enfants.", [
+              { key: "grades", title: "Côtes de mes enfants", description: "Consulter uniquement les résultats publiés par la Direction des études.", icon: GraduationCap, keywords: "cotes notes bulletin", onOpen: () => setParentGradesOpen(true) },
+              { key: "medical", title: "Fiche médicale", description: "Consulter les informations médicales disponibles pour vos enfants.", icon: HeartPulse, keywords: "sante", onOpen: () => setParentMedicalOpen(true) },
+              { key: "library", title: "Bibliothèque", description: "Ressources pour aider votre enfant à apprendre et à réviser.", icon: Library, onOpen: () => setParentLibraryOpen(true) },
+            ], "Mes enfants"),
+            roleFamily("communication", "Ce qui est publié et ce qui a été fait.", [
+              { key: "valves", title: "Valves", description: "Consulter les communiqués et documents publiés par l'école.", icon: BookOpen, onOpen: () => setParentValvesOpen(true) },
+              { key: "history", title: "Historique", description: "Activités et messages liés à ce compte parent.", icon: Clock3, onOpen: () => setParentHistoryOpen(true) },
+            ]),
+            myOwnSpaceFamily({ user, before: [
+              { key: "parentAccount", title: "Compte parent", description: "Consulter les informations du compte parent.", icon: UserRound, onOpen: () => setParentAccountOpen(true) },
+            ] }),
+          ]} />
         )}
       </main>
 

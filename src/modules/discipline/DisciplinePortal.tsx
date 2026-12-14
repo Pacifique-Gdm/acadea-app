@@ -1,8 +1,7 @@
 import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppVersion } from "../../components/ui/AppVersion";
 import type { ComponentType, ReactNode } from "react";
-import { BarChart3, BookOpen, CalendarRange, CheckCircle2, Clock3, LogOut, Settings, Library } from "lucide-react";
+import { BarChart3, BookOpen, CalendarClock, CalendarRange, CheckCircle2, Clock3, Settings, Library } from "lucide-react";
 import { DisciplineAttendanceDrawer } from "../../components/discipline/DisciplineAttendanceDrawer";
 import { AttendanceSettingsDrawer } from "../../components/discipline/AttendanceSettingsDrawer";
 import { DisciplineHistoryDrawer } from "../../components/discipline/DisciplineHistoryDrawer";
@@ -11,8 +10,8 @@ import { DisciplineStatus } from "../../components/discipline/DisciplineStatus";
 import { NewSanctionDrawer } from "../../components/discipline/NewSanctionDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
 import { AdminDrawer } from "../../components/ui";
-import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { FeeAllocationEntry } from "../menu/FeeAllocationDrawer";
+import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
+import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { completeDisciplineSanction, createDisciplineSanction, saveDisciplineAuditLog } from "../../services/discipline";
@@ -20,8 +19,6 @@ import { markConversationUnreadCountRead, persistMessageWithConversation } from 
 import { attendanceDateInWindow, canUseFirestoreData, existingAttendanceRecordIds, loadAttendanceDates, persistFirestorePatch } from "../../services/firestoreData";
 import { disciplineAttendanceScope } from "../../utils/disciplineSectionScope";
 import { markNotificationsReadTargeted } from "../../services/notificationsPagination";
-import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
-import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { attendanceRecordId, attendanceStatusText, resolveAttendanceStatusForArrival } from "../../utils/attendance";
 import { createAuditLog } from "../../utils/audit";
 import { disciplineClassName, disciplineSignalBody, disciplineStudentName, normalizeDisciplineReason } from "../../utils/discipline";
@@ -176,6 +173,7 @@ export function DisciplinePortal({
   }, [school.id, year.id, user.id, user.role, user.section, user.sectionIds, isRefreshing]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newSanctionOpen, setNewSanctionOpen] = useState(false);
+  const feeAllocationVisible = useFeeAllocationVisible(user);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [attendanceSettingsOpen, setAttendanceSettingsOpen] = useState(false);
@@ -703,43 +701,6 @@ export function DisciplinePortal({
       : feedback.includes("aucun parent") || feedback.includes("déjà")
         ? "border-amber-200 bg-amber-50 text-amber-700"
         : "border-mint/30 bg-mint/10 text-mint";
-  const disciplineMenuSections = [
-    {
-      id: "library",
-      title: "Bibliothèque",
-      description: "Cours et ressources éducatives externes.",
-      icon: Library,
-      onClick: () => setLibraryOpen(true),
-    },
-    {
-      id: "valves",
-      title: "Valves",
-      description: "Communiqués publiés par l'administration.",
-      icon: BookOpen,
-      onClick: () => setDisciplineValvesOpen(true),
-    },
-    {
-      id: "history",
-      title: "Historique",
-      description: "Sanctions en cours et purgées.",
-      icon: Clock3,
-      onClick: () => setHistoryOpen(true),
-    },
-    {
-      id: "stats",
-      title: "Statistiques",
-      description: "Synthèse locale des sanctions chargées.",
-      icon: BarChart3,
-      onClick: () => setStatsOpen(true),
-    },
-    {
-      id: "attendance-settings",
-      title: "Paramètres présence",
-      description: "Heures limites de retard par section ou classe.",
-      icon: Settings,
-      onClick: () => setAttendanceSettingsOpen(true),
-    },
-  ];
   const selectedDisciplineStudentSanctions = selectedDisciplineStudentId
     ? yearData.disciplineSanctions
         .filter((sanction) => sanction.studentId === selectedDisciplineStudentId)
@@ -790,37 +751,25 @@ export function DisciplinePortal({
           <MessagesModuleComponent user={user} data={data} yearData={yearData} school={school} year={year} updateData={updateData} createId={createId} />
         )}
         {activeDisciplineTab === "children" && <StaffChildrenContent school={school} />}
+        {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
         {activeDisciplineTab === "menu" && (
-          <section className="grid min-w-0 gap-3">
-            <OwnPayrollEntry user={user} school={school} /><FeeAllocationEntry user={user} schools={[school]} />
-            {renderPublishedTimetable?.()}
-            {disciplineMenuSections.map((section) => {
-              const Icon = section.icon;
-              return (
-                <button key={section.id} onClick={section.onClick} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" type="button">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="break-words font-bold text-ink">{section.title}</h2>
-                      <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-            <button type="button" onClick={() => setArchiveOpen(true)} className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint">
-              <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">Consulter les archives disciplinaires en lecture seule.</p></div></div>
-            </button>
-            <OwnPasswordEntry email={user.email} /><AppearanceSettings />
-            <div className="mt-2 border-t border-slate-200 pt-4">
-              <button onClick={onLogout} className="inline-flex w-full items-center justify-center gap-2 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700 transition hover:bg-red-100" type="button">
-                <LogOut className="h-4 w-4" /> Déconnexion
-              </button>
-              <AppVersion />
-            </div>
-          </section>
+          <RoleMenuFamilies role="discipline_director" onLogout={onLogout} families={[
+            roleFamily("ecole", "Horaire, présences et années scolaires.", [
+              ...(renderPublishedTimetable ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: () => renderPublishedTimetable() }] : []),
+              { key: "attendanceSettings", title: "Paramètres présence", description: "Heures limites de retard par section ou classe.", icon: Settings, keywords: "retard heure limite", onOpen: () => setAttendanceSettingsOpen(true) },
+              { key: "years", title: "Année scolaire", description: "Consulter les archives disciplinaires en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
+            ]),
+            roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
+            roleFamily("pedagogie", "Chiffres sur les sanctions et ressources.", [
+              { key: "stats", title: "Statistiques", description: "Synthèse locale des sanctions chargées.", icon: BarChart3, onOpen: () => setStatsOpen(true) },
+              { key: "library", title: "Bibliothèque", description: "Cours et ressources éducatives externes.", icon: Library, onOpen: () => setLibraryOpen(true) },
+            ], "Pédagogie et statistiques"),
+            roleFamily("communication", "Ce qui est publié et ce qui a été fait.", [
+              { key: "valves", title: "Valves", description: "Communiqués publiés par l'administration.", icon: BookOpen, onOpen: () => setDisciplineValvesOpen(true) },
+              { key: "history", title: "Historique", description: "Sanctions en cours et purgées.", icon: Clock3, onOpen: () => setHistoryOpen(true) },
+            ]),
+            myOwnSpaceFamily({ user, school }),
+          ]} />
         )}
       </main>
       <DisciplineBottomNavigationComponent

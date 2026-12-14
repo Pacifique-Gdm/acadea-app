@@ -49,7 +49,8 @@ import { SecretaryMedicalRecordsDrawer } from "../secretary/SecretaryMedicalTool
 import { PersonnelDrawerContent } from "./PersonnelDrawerContent";
 import { ServicePersonnelForm } from "../../components/personnel/ServicePersonnelForm";
 import { OwnPayrollEntry } from "../../components/personnel/OwnPayrollEntry";
-import { FEE_ALLOCATION_MENU_DESCRIPTION, FeeAllocationEntry } from "./FeeAllocationDrawer";
+import { FEE_ALLOCATION_MENU_DESCRIPTION, FeeAllocationEntry, useFeeAllocationVisible } from "./FeeAllocationDrawer";
+import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "./RoleMenuFamilies";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import type { StudentMedicalRecord } from "../secretary/secretaryTypes";
@@ -231,6 +232,7 @@ export function MenuModule({
   const canReadAdmin = user.role === "school_admin";
   const canAdmin = canReadAdmin && !isArchivedContext;
   const canViewSocialSupport = canReadAdmin || user.role === "cashier";
+  const feeAllocationVisible = useFeeAllocationVisible(user);
   const yearManagementLocked = Boolean(school.activeCoordinationId);
   const canManageYears = canAdmin && !yearManagementLocked;
   const menuSections = [
@@ -1627,50 +1629,29 @@ export function MenuModule({
     );
   }
 
+  // 14/12/2026 : Menu du Caissier en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change.
+  const cashierSectionTool = (id: MenuSection): MenuTool[] => {
+    const section = visibleMenuSections.find((item) => item.id === id);
+    return section ? [{ key: section.id, title: section.title, description: section.description, icon: section.icon, onOpen: () => openMenuSection(section.id) }] : [];
+  };
   return (
-    <section className="grid min-w-0 gap-3">
-      {schoolSaveNotice}
-      <OwnPayrollEntry user={user} school={school} />
-      {renderStaffChildren?.()}
-      <FeeAllocationEntry user={user} schools={[school]} />
-      {visibleMenuSections.filter((section) => section.id !== "years").map((section) => {
-        const Icon = section.icon;
-        const active = activeMenuSection === section.id;
-        return (
-          <button
-            key={section.id}
-            onClick={() => {
-              clearMenuMessages(); if (section.id === "medicalRecords") setMedicalRecordsOpen(true);
-              else {
-                if (section.id === "school") { setSchoolForm({ ...school, schoolOptions: normalizeSchoolOptions(school.schoolOptions) }); setSchoolLogoDraft(null); closeSchoolSectionConfirmation(); }
-                setActiveMenuSection(section.id);
-              }
-            }}
-            className={`min-w-0 rounded border p-4 text-left shadow-sm transition ${
-              active ? "border-blue-200 bg-blue-50" : "border-slate-200 bg-white hover:border-mint"
-            }`}
-            type="button"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink">
-                <Icon className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="break-words font-bold text-ink">{section.title}</h2>
-                <p className="mt-1 break-words text-sm text-slate-500">{section.description}</p>
-              </div>
-            </div>
-          </button>
-        );
-      })}
+    <RoleMenuFamilies role={user.role} onLogout={onLogout} notices={schoolSaveNotice} families={[
+      roleFamily("ecole", "Horaire et années scolaires.", [
+        ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
+        { key: "years", title: "Année scolaire", description: user.role === "cashier" ? "Archives financières en lecture seule." : "Année active et archives scolaires.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => user.role === "cashier" ? setCashierArchiveOpen(true) : setActiveMenuSection("years") },
+      ]),
+      roleFamily("argent", "Prises en charge et répartition des frais.", [
+        ...cashierSectionTool("socialSupport"),
+        ...schoolFeeAllocationTool(user, school, feeAllocationVisible),
+      ]),
+      roleFamily("pedagogie", "Ressources éducatives.", cashierSectionTool("library")),
+      roleFamily("communication", "Ce qui est publié et ce qui a été fait.", [
+        ...cashierSectionTool("valves"),
+        ...cashierSectionTool("history"),
+      ]),
+      myOwnSpaceFamily({ user, school }),
+    ]}>
       {menuDrawers}
-      <button type="button" className="min-w-0 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint" onClick={() => user.role === "cashier" ? setCashierArchiveOpen(true) : setActiveMenuSection("years")}>
-        <div className="flex min-w-0 items-start gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CalendarRange className="h-5 w-5" /></div><div className="min-w-0"><h2 className="break-words font-bold text-ink">Année scolaire</h2><p className="mt-1 break-words text-sm text-slate-500">{user.role === "cashier" ? "Archives financières en lecture seule." : "Année active et archives scolaires."}</p></div></div>
-      </button>
-      <OwnPasswordEntry email={user.email} /><AppearanceSettings />
-      <div className="mt-2 border-t border-slate-200 pt-4">
-        <LogoutButton onClick={onLogout} />
-      </div>
-    </section>
+    </RoleMenuFamilies>
   );
 }
