@@ -19,6 +19,7 @@ import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
 import { readPersonName } from "./_lib/personName.js";
 import { SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
+import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
@@ -141,6 +142,24 @@ export function assertStudyDirectorSections(directorProfile, sectionIds, current
   const outside = (list) => list.some((section) => !own.includes(normalizeSchoolSection(normalizeText(section))));
   if (!sectionIds.length || outside(sectionIds) || outside(currentSectionIds)) {
     throw Object.assign(new Error("Vous pouvez créer ou modifier un enseignant uniquement dans vos sections."), { statusCode: 403, code: "permission-denied" });
+  }
+}
+
+/**
+ * 14/12/2026 (oui de Pacifique) : archiver ou réactiver un enseignant, même contrôle de section que créer et modifier.
+ * Un Directeur (ou le Préfet) qui couvre toutes les sections de l'école agit pour toute l'école ;
+ * sinon l'enseignant doit avoir au moins une section, toutes dans les sections du Directeur.
+ * Un compte de Direction sans section reste traité comme pour créer et modifier (voir assertStudyDirectorSections).
+ */
+export function assertStudyDirectorTeacherStatusScope(directorProfile, school, teacherSectionIds = []) {
+  const raw = Array.isArray(directorProfile?.sectionIds) && directorProfile.sectionIds.length ? directorProfile.sectionIds : (directorProfile?.section ? [directorProfile.section] : []);
+  const own = raw.map(normalizeText).filter(Boolean).map(normalizeSchoolSection).filter(Boolean);
+  if (!own.length) return;
+  const schoolSections = authoritySchoolSections(school ?? {});
+  if (schoolSections.length && schoolSections.every((section) => own.includes(section))) return;
+  const teacherSections = teacherSectionIds.map(normalizeText).filter(Boolean).map(normalizeSchoolSection).filter(Boolean);
+  if (!teacherSections.length || teacherSections.some((section) => !own.includes(section))) {
+    throw Object.assign(new Error("Vous pouvez archiver ou réactiver un enseignant uniquement dans vos sections."), { statusCode: 403, code: "permission-denied" });
   }
 }
 
@@ -808,6 +827,10 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
     return { user: { ...target, id: personnelId, name, phone, email, section: sectionIds[0], sectionIds, updatedAt: now, updatedBy: caller.uid }, profile: savedProfile };
   }
   const archive = action === "archive-personnel";
+  if (caller.role === "study_director") {
+    const directorSchool = (await db.doc(`schools/${schoolId}`).get()).data?.() ?? {};
+    assertStudyDirectorTeacherStatusScope(callerProfile, directorSchool, Array.isArray(target.sectionIds) && target.sectionIds.length ? target.sectionIds : (target.section ? [target.section] : []));
+  }
   const userAlreadyInactive = target.status === "inactive" || target.active === false;
   if (archive && userAlreadyInactive && target.role !== "teacher") return { user: { ...target, id: personnelId }, authStatus: "disabled" };
   if (!archive && !userAlreadyInactive) return { user: { ...target, id: personnelId }, authStatus: "enabled" };

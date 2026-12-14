@@ -11,6 +11,7 @@ import { historicalArrearsPdfSection } from "../control/historicalArrearsPdf";
 import { formatCurrencyMoney, resolveSchoolCurrency, resolveSchoolYearCurrency } from "../../utils/currency";
 import { getStudentFeeSummaries, getStudentOverpaid } from "../../utils/studentFeeSummary";
 import { sumMoney } from "../../utils/money";
+import { formatDateAtHour } from "../../utils/roleLabels";
 import { pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
 import { loadCoordinationStudentFinancialDetails } from "../../services/coordinationStudentPagination";
@@ -93,10 +94,10 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
     {arrearsCard}
   </>;
   return <div className="grid min-w-0 gap-3">
-    <StudentDetailPage studentId={student.id} user={user} data={data} yearData={{ students: data.students, parents: data.parents, feeTypes: data.feeTypes, payments: data.payments, auditLogs: [] }} year={year} school={school} schoolsById={schoolsById} updateData={() => undefined} onBack={onBack} createId={() => "read-only"} formatArchiveDate={(value) => value || "Non renseignée"} canLinkParent={false} financialLoading={loading} financialError={detailError} parentLoading={parentLoading} parentError={parentError} beforeDetails={context === "control" ? financialOverview : undefined} showPaymentSummary={context !== "control"} header={context === "control" ? <header className="flex min-w-0 items-start gap-2 rounded border border-slate-200 bg-white p-3 sm:gap-3 sm:p-4">
+    <StudentDetailPage studentId={student.id} user={user} data={data} yearData={{ students: data.students, parents: data.parents, feeTypes: data.feeTypes, payments: data.payments, auditLogs: [] }} year={year} school={school} schoolsById={schoolsById} updateData={() => undefined} onBack={onBack} createId={() => "read-only"} formatArchiveDate={(value) => value ? formatDateAtHour(value) : "Non renseignée"} canLinkParent={false} financialLoading={loading} financialError={detailError} parentLoading={parentLoading} parentError={parentError} beforeDetails={context === "control" ? financialOverview : undefined} showPaymentSummary={context !== "control"} header={context === "control" ? <header className="flex min-w-0 flex-wrap items-start gap-2 rounded border border-slate-200 bg-white p-3 sm:gap-3 sm:p-4">
       <button type="button" aria-label="Retour au contrôle" title="Retour au contrôle" className={`order-last shrink-0 ${closeButtonClass}`} onClick={onBack}><X className="h-4 w-4" /></button>
       <h1 className="min-w-0 flex-1 break-words text-lg font-bold text-ink sm:text-2xl">{student.nom} {student.postnom} {student.prenom}</h1>
-      <button type="button" className="pdf-export-button shrink-0 px-2 text-xs sm:text-sm" disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)} onClick={() => void printPdf()}><Download className="h-4 w-4" />Imprimer PDF</button>
+      <button type="button" className="pdf-export-button shrink-0 px-2 text-xs max-[419px]:order-last max-[419px]:w-full sm:text-sm" disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)} onClick={() => void printPdf()}><Download className="h-4 w-4" />Imprimer PDF</button>
     </header> : undefined}/>
   </div>;
 }

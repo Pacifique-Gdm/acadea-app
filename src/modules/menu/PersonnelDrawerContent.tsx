@@ -16,6 +16,7 @@ import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig
 import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
 import { SECTIONS_REQUIRED_MESSAGE, isSectionRole, sectionsMissing } from "../../utils/sectionRoles";
 import { userSectionIds } from "../../utils/userSections";
+import { personnelInSectionScope } from "./personnelSectionScope";
 import { printPersonnelListPdf, printPersonnelProfilePdf } from "../../utils/personnelPdf";
 import { PersonnelProfileReadOnly } from "../../components/personnel/PersonnelProfileReadOnly";
 import { PersonnelPaymentHistory } from "../../components/personnel/PersonnelPaymentHistory";
@@ -103,10 +104,12 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     });
   }, [school.id, selectedId, user, errorLoadRetry.token]);
 
+  // 14/12/2026 (oui de Pacifique) : Directeurs et Préfet ne voient que les enseignants de leurs sections.
   const visible = useMemo(() => ([...personnel, ...servicePersonnel] as PersonnelRecord[])
     .filter((item) => !allowedRoles || !isServicePersonnel(item) && allowedRoles.includes(item.role))
+    .filter((item) => personnelInSectionScope(user, school, item))
     .filter((item) => view === "archived" ? isArchivedPersonnel(item) : !isArchivedPersonnel(item))
-    .sort((left, right) => left.name.localeCompare(right.name, "fr")), [allowedRoles, personnel, servicePersonnel, view]);
+    .sort((left, right) => left.name.localeCompare(right.name, "fr")), [allowedRoles, personnel, school, servicePersonnel, user, view]);
 
   function clearFeedback() { setError(""); setSuccess(""); }
   function closeSelected() { if (busy) return; setSelected(undefined); setEditing(false); setPayrollOpen(false); setConfirming(undefined); setStatusConfirmation(""); clearFeedback(); }

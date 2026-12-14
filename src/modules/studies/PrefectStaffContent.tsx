@@ -48,7 +48,7 @@ export function PrefectStaffContent({ uid, schoolId, schoolYearId }: { uid: stri
             ? <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">Absent aujourd'hui</span>
             : <span className="rounded bg-green-100 px-2 py-0.5 text-xs font-bold text-green-800">Présent aujourd'hui</span>}
         </div>
-        <p className="break-words text-slate-700">{teacher.courses.length ? teacher.courses.map((course) => `${course.subjectName} · ${course.className} (${course.weeklyPeriods})`).join(" ; ") : "Aucun cours dans vos sections"}</p>
+        <p className="break-words text-slate-700">{teacher.courses.length ? teacher.courses.map((course) => `${course.subjectName} · ${course.className} (${course.weeklyPeriods})`).join("\u00a0; ") : "Aucun cours dans vos sections"}</p>
         {teacher.upcomingAbsenceCount > 0 && <p className="text-xs text-slate-500">Absences approuvées à venir : {teacher.upcomingAbsences.map(absenceLabel).join(", ")}{teacher.upcomingAbsenceCount > teacher.upcomingAbsences.length ? ` … (${teacher.upcomingAbsenceCount} au total)` : ""}</p>}
       </li>)}</ul>
     </>}

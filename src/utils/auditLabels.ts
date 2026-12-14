@@ -77,13 +77,21 @@ export function auditActionLabel(log: Partial<Pick<AuditLog, "action" | "eventTy
   return raw.replace(/^(Statut terminal biométrique .+): (unconfigured|connected|offline|disabled)$/, (_, start: string, status: string) => `${start} : ${TERMINAL_STATUS[status]}`);
 }
 
+const gradingSlotLabels: Record<string, string> = {
+  period_1: "1ère Période", period_2: "2ème Période", semester_1_exam: "Examen 1er Semestre",
+  period_3: "3ème Période", period_4: "4ème Période", semester_2_exam: "Examen 2ème Semestre",
+};
+
+/** Les lignes des cotes enregistrent le code de la période (« period_1 ») : on affiche son nom. */
+const withGradingSlotNames = (details: string) => details.replace(/\b(?:period_[1-4]|semester_[12]_exam)\b/g, (code) => gradingSlotLabels[code] ?? code);
+
 /** Texte libre de la ligne, sans code ni numéro technique. */
 export function auditDetailsText(log: Partial<Pick<AuditLog, "action" | "details">>) {
   const details = trimmed(log.details);
   if (isTechnicalCode(details) && (details === trimmed(log.action) || codeLabel(details))) return "";
   // Le numéro de la sanction était écrit après le nom de l'élève.
   if (trimmed(log.action) === "Parent introuvable pour signalement disciplinaire") return details.replace(/\s+-\s+\S+$/, "");
-  return log.details ?? "";
+  return withGradingSlotNames(log.details ?? "");
 }
 
 const isAccountNumber = (name: string, actorId: string) => name === actorId || /^(?=.*\d)[A-Za-z0-9]{20,}$/.test(name);
