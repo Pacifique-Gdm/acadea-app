@@ -172,7 +172,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {status && <Metric label="Élèves disponibles" value={String(status.sourceCount)} />}
             {status && <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
               <p className="rounded bg-green-50 p-2"><strong>{status.promotedCount ?? 0}</strong><br/>promus</p>
-              <p className="rounded bg-slate-100 p-2"><strong>{status.terminalExitCount ?? 0}</strong><br/>fins de cycle terminal</p>
+              <p className="rounded bg-slate-100 p-2"><strong>{status.complete ? status.examPendingCount ?? status.terminalExitCount ?? 0 : pendingFinalistIds(status, repeaters).length}</strong><br/>en attente de l'Examen d'État</p>
               <p className="rounded bg-amber-50 p-2"><strong>{status.schoolCycleExitCount ?? 0}</strong><br/>fins de cycle école</p>
               <p className="rounded bg-slate-100 p-2"><strong>{status.skippedCount ?? 0}</strong><br/>non réimportés</p>
             </div>}
@@ -197,7 +197,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} />}
             {working && step === 2 && status && <AnnualClassSummary rows={status.classSummary ?? []} />}
             {working && step >= 2 && <AnnualSummary review={review} />}
-            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.terminalExitCount ?? 0, "fin")} de cycle terminal, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
+            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
               {step < STEPS.length - 1 && <div className="grid grid-cols-[1fr_3fr] gap-2">
                 <button className="secondary-button justify-center disabled:opacity-50" type="button" disabled={step === 0 || busy || checking} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>

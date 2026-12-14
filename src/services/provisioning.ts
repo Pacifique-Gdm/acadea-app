@@ -329,6 +329,9 @@ export type ArchivedStudentsImportStatus = {
   /** 1.74.0 : redoublants (même classe, même option, même sous-classe). */
   repeatedCount?: number;
   terminalExitCount?: number;
+  /** 1.74.0, étape 3 : 4ème Humanité en attente de l'Examen d'État (jamais comptée parmi les départs). */
+  examPendingCount?: number;
+  examPending?: AnnualStudentSummary[];
   schoolCycleExitCount?: number;
   skippedCount?: number;
   archivedCount?: number;
@@ -367,11 +370,17 @@ export type YearPassageRecord = {
   sourceYearId: string; schoolYearId: string; status: string;
   startedBy?: YearPassageTraceEntry; completedBy?: YearPassageTraceEntry; history: YearPassageTraceEntry[];
   classSummary: AnnualClassSummaryRow[]; outcomes: YearPassageOutcome[];
-  counts: { promotedCount: number; repeatedCount: number; archivedCount: number; retainedCount: number; openedClassCount: number };
+  counts: { promotedCount: number; repeatedCount: number; archivedCount: number; retainedCount: number; examPendingCount?: number; openedClassCount: number };
 };
 
 export async function requestYearPassages(input: { schoolId: string }) {
   return provisionSchoolAccount<{ passages: YearPassageRecord[] }>({ action: "consult-year-passages", ...input });
+}
+
+/** 1.74.0, étape 3 : « Réussi : fin de scolarité » ou « Reprend l'année » pour un élève en attente de l'Examen d'État. */
+export type ExamPendingDecision = "passed" | "resume";
+export async function resolveExamPending(input: { schoolId: string; pendingId: string; decision: ExamPendingDecision }) {
+  return provisionSchoolAccount<{ status: "passed" | "resumed"; pendingId: string; sourceStudentId: string; targetStudentId?: string; schoolYearId: string }>({ action: "resolve-exam-pending", ...input });
 }
 
 export type YearPassageTraceEntry = { uid: string; name: string; role: string; action: "saved" | "confirmed"; step?: number; at: string };

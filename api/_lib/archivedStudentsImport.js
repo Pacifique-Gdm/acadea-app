@@ -201,6 +201,20 @@ function genericPayload(_collection, source, id, schoolId, yearId, changes = {})
   });
 }
 
+export const examPendingId = (schoolId, schoolYearId, sourceStudentId) => annualId("examPendingStudents", schoolId, schoolYearId, sourceStudentId);
+
+/** Document d'attente : identité, ancienne classe et option, lien vers l'ancienne fiche. Aucun champ de frais. */
+function examPendingDocument(student, { id, schoolId, schoolYearId, jobId, actor, now }) {
+  const identity = {};
+  for (const key of ["matricule", "nom", "postnom", "prenom", "sexe", "birthDate", "parentId"]) if (student[key] !== undefined && student[key] !== null) identity[key] = student[key];
+  return studentForPersistence({
+    ...identity, id, schoolId, schoolYearId, sourceStudentId: student.id, sourceSchoolYearId: student.schoolYearId, jobId,
+    className: canonicalAnnualClassName(student.className) ?? student.className, section: getClassSection(canonicalAnnualClassName(student.className) ?? student.className),
+    ...(student.option ? { option: student.option } : {}), ...(student.subClassLabel ? { previousSubClassLabel: student.subClassLabel } : {}),
+    status: "pending", createdBy: actor, createdAt: now,
+  });
+}
+
 const EXIT_RESTORE_FIELDS = ["status", "deletedAt", "exitReason", "exitReasonDetails", "searchArchived"];
 const DECISIONS = new Set(["open", "leave"]);
 
@@ -324,14 +338,14 @@ function openGroupClasses(group, targetClasses, context) {
   return created.map((payload) => ({ collection: "classes", id: payload.id, payload, source: payload, kind: "opened-class" }));
 }
 
-function planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions = {}, retained = new Set(), repeaters = new Set(), exitedIds = new Set(), actor, now }) {
+function planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions = {}, retained = new Set(), repeaters = new Set(), exitedIds = new Set(), examPendingTargets = new Set(), actor, now }) {
   const classPlan = classMaps(source.classes, target.classes, schoolId, schoolYearId);
   const targetClasses = classPlan.planned;
   const students = uniqueStudents(source.students);
   const sourceClassesById = new Map(source.classes.map((item) => [item.id, item]));
   const sections = configuredSections(school, source.classes);
-  const studentIds = new Map(), studentWrites = [], studentLinkWrites = [], exitWrites = [], openedWrites = [];
-  const groups = new Map(), finalists = [], departures = [], withoutOption = [], repeated = [], roster = [];
+  const studentIds = new Map(), studentWrites = [], studentLinkWrites = [], exitWrites = [], openedWrites = [], examPendingWrites = [];
+  const groups = new Map(), finalists = [], departures = [], withoutOption = [], repeated = [], roster = [], examPending = [];
   // Étape 5 (1.74.0) : résumé par classe de l'année qui se termine (classe, option, lettre).
   const byClass = new Map(), outcomes = [];
   const bump = (student, field, extra = {}) => {
@@ -346,7 +360,7 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     if (extra.withoutOption) row.withoutOption = true;
     byClass.set(label, row);
   };
-  const counts = { promotedCount: 0, repeatedCount: 0, terminalExitCount: 0, schoolCycleExitCount: 0, skippedCount: 0, archivedCount: 0, retainedCount: 0, openedClassCount: 0 };
+  const counts = { promotedCount: 0, repeatedCount: 0, terminalExitCount: 0, examPendingCount: 0, schoolCycleExitCount: 0, skippedCount: 0, archivedCount: 0, retainedCount: 0, openedClassCount: 0 };
 
   const promote = (student, transition, resolved, opened = false) => {
     if (transition.repeated) { counts.repeatedCount += 1; repeated.push(studentSummary(student)); bump(student, "repeated"); }
@@ -393,6 +407,29 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     });
   };
 
+  /** Étape 3 (1.74.0) : 4ème Humanité en attente des résultats de l'Examen d'État.
+   * Aucune fiche dans la nouvelle année (donc aucun frais, aucun effectif) : un document
+   * examPendingStudents/{id} seulement. L'ancienne fiche passe en TRANSFERRED avec le motif
+   * d'attente (payable par « Paiement anciens élèves ») et garde son état d'avant dans annualExit.previous.
+   * Jamais compté comme départ : ni archivedCount, ni schoolCycleExitCount. */
+  const holdForExam = (student) => {
+    counts.examPendingCount += 1;
+    bump(student, "pending");
+    examPending.push(studentSummary(student));
+    if (!exitedIds.has(student.id)) {
+      const previous = Object.fromEntries(EXIT_RESTORE_FIELDS.map((key) => [key, student[key] ?? null]));
+      exitWrites.push({
+        collection: "studentExits", id: student.id, source: student, kind: "student-exit",
+        payload: {
+          status: "TRANSFERRED", deletedAt: now, ...annualExitReason(ANNUAL_EXIT_KINDS.EXAM_PENDING), searchArchived: true,
+          annualExit: { jobId, kind: ANNUAL_EXIT_KINDS.EXAM_PENDING, sourceSchoolYearId: student.schoolYearId, targetSchoolYearId: schoolYearId, decidedBy: actor, decidedAt: now, previous },
+        },
+      });
+    }
+    const id = examPendingId(schoolId, schoolYearId, student.id);
+    if (!examPendingTargets.has(id)) examPendingWrites.push({ collection: "examPendingStudents", id, source: student, kind: "exam-pending", payload: examPendingDocument(student, { id, schoolId, schoolYearId, jobId, actor, now }) });
+  };
+
   for (const student of students) {
     if (!student.nom || !student.prenom || !student.className || studentImportKey(student) === "|||") fail(409, "failed-precondition", "Une fiche source ne possède pas l’identité ou la classe nécessaire à l’import.");
     const transition = annualStudentTransition(student, true);
@@ -417,7 +454,9 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
       // Un finaliste déjà réinscrit par le workflow terminal continue : rien à archiver.
       if (student.terminalDecision?.type === "reenrolled") continue;
       finalists.push(studentSummary(student));
-      depart(student, ANNUAL_EXIT_KINDS.FINALIST);
+      // L'écran envoie les finalistes qui ne redoublent pas dans retainedStudentIds : ils sont mis en attente.
+      if (retained.has(student.id)) holdForExam(student);
+      else depart(student, ANNUAL_EXIT_KINDS.FINALIST);
       continue;
     }
     const located = locateTargetClass(transition, student, targetClasses, school, sections, sourceClassesById);
@@ -466,7 +505,7 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
   });
   const classSummary = [...byClass.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { numeric: true }));
   outcomes.sort((a, b) => a.from.localeCompare(b.from, "fr", { numeric: true }) || a.name.localeCompare(b.name, "fr"));
-  const review = { groups: decisionGroups, finalists, departures, withoutOption, repeated, roster, classSummary, outcomes, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
+  const review = { groups: decisionGroups, finalists, examPending, departures, withoutOption, repeated, roster, classSummary, outcomes, decisionRequired, openedClasses: openedWrites.map((item) => item.payload.name) };
 
   const teacherIds = semanticTargetMap(source.teachers, target.teachers, (item) => normalized(item.userId || item.email || item.fullName), "teachers", schoolId, schoolYearId);
   const subjectIds = semanticTargetMap(source.subjects, target.subjects, (item) => `${normalized(item.name)}|${normalized(item.section)}`, "subjects", schoolId, schoolYearId);
@@ -502,7 +541,7 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
     fail(409, "failed-precondition", "Un horaire source possède une référence annuelle incohérente.");
   }
 
-  const plans = [{ name: "classes", writes: [...classPlan.payloads, ...openedWrites] }, { name: "students", writes: studentWrites }, { name: "studentLinks", writes: studentLinkWrites }, { name: "studentExits", writes: exitWrites }];
+  const plans = [{ name: "classes", writes: [...classPlan.payloads, ...openedWrites] }, { name: "students", writes: studentWrites }, { name: "studentLinks", writes: studentLinkWrites }, { name: "studentExits", writes: exitWrites }, { name: "examPendingStudents", writes: examPendingWrites }];
   const addPlan = (name, sourceRows, targetRows, ids, transform) => {
     const targetIds = new Set(targetRows.map((item) => item.id));
     plans.push({ name, writes: sourceRows.flatMap((item) => {
@@ -649,12 +688,14 @@ export async function importArchivedStudents({ db, caller, body }) {
     }
     const signature = sourceSignature(source);
     if (job && job.signature !== signature) fail(409, "failed-precondition", "Les données source ont changé depuis le début de l’import. Une vérification administrative est nécessaire.");
-    const [parentRows, parentUserRows] = await Promise.all([
+    const [parentRows, parentUserRows, examPendingRows] = await Promise.all([
       transaction.get(scoped(db, "parents", schoolId)), transaction.get(scoped(db, "users", schoolId).where("role", "==", "parent")),
+      transaction.get(scoped(db, "examPendingStudents", schoolId, schoolYearId)),
     ]);
+    const examPendingTargets = new Set(examPendingRows.docs.map((item) => item.id));
     const parents = new Map(docs(parentRows).map((item) => [item.id, item])), parentUsers = docs(parentUserRows);
     const now = new Date().toISOString();
-    const plan = planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions, retained: new Set(retainedStudentIds), repeaters: new Set(repeaterStudentIds), exitedIds, actor: caller.uid, now });
+    const plan = planAnnualImport({ school, schoolId, schoolYearId, source, target, parents, parentUsers, jobId, decisions, retained: new Set(retainedStudentIds), repeaters: new Set(repeaterStudentIds), exitedIds, examPendingTargets, actor: caller.uid, now });
     const review = { ...plan.review, decisions, retainedStudentIds, repeaterStudentIds, decisionsLocked: Boolean(job), ...trace, ...(draft ? { draft: { step: draft.step ?? 0 } } : {}) };
     if (perform && plan.review.decisionRequired) {
       const pending = plan.review.groups.filter((group) => group.decisionRequired).map((group) => `${group.sourceClassName}${group.option ? ` (${group.option})` : ""} → ${group.targetClassName}`);
@@ -751,7 +792,7 @@ export async function consultYearPassages({ db, caller, body }) {
     history: Array.isArray(job.history) ? job.history : [],
     classSummary: Array.isArray(job.classSummary) ? job.classSummary : [],
     outcomes: Array.isArray(job.outcomes) ? job.outcomes : [],
-    counts: Object.fromEntries(["promotedCount", "repeatedCount", "archivedCount", "retainedCount", "openedClassCount"].map((key) => [key, Number(job.result?.[key] ?? 0)])),
+    counts: Object.fromEntries(["promotedCount", "repeatedCount", "archivedCount", "retainedCount", "examPendingCount", "openedClassCount"].map((key) => [key, Number(job.result?.[key] ?? 0)])),
   }));
   return { passages };
 }
@@ -826,5 +867,87 @@ export async function reenrollTerminalStudent({ db, caller, body }) {
     const auditRef = db.doc(`auditLogs/terminal-reenrollment-${digest(`${schoolId}/${targetYearId}/${sourceStudentId}`)}`);
     transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.STUDENT_TERMINAL_REENROLLED, actor: caller, schoolId, schoolYearId: targetYearId, resourceType: "student", resourceId: id, metadata: { sourceStudentId, targetStudentId: id, sourceSchoolYearId: source.schoolYearId, targetSchoolYearId: targetYearId, className: "4ème Humanité" } }));
     return { status: "reenrolled", created: true, sourceStudentId, targetStudentId: id, schoolYearId: targetYearId };
+  });
+}
+
+/** Étape 3 (1.74.0) : décision sur un élève de 4ème Humanité en attente de l'Examen d'État.
+ * - « passed » (Réussi : fin de scolarité) : l'ancienne fiche garde TRANSFERRED, motif « Fin de scolarité » ;
+ *   ses arriérés restent payables par « Paiement anciens élèves ».
+ * - « resume » (Reprend l'année) : l'ancienne fiche est remise dans son état d'avant le passage, et une fiche
+ *   ACTIVE est créée en 4ème Humanité, même option, sans sous-classe, liée par importedFromStudentId :
+ *   les frais de la nouvelle année s'appliquent aussitôt ; les paiements faits pendant l'attente restent
+ *   rattachés à l'ancienne fiche, donc l'arriéré n'est compté qu'une fois.
+ * Refusé si la décision a déjà été prise, ou si l'élève existe déjà dans la nouvelle année. */
+export const EXAM_PENDING_DECISIONS = Object.freeze(["passed", "resume"]);
+
+export async function resolveExamPending({ db, caller, body }) {
+  const { schoolId, pendingId, decision } = body ?? {};
+  if (![schoolId, pendingId].every(identifier) || !EXAM_PENDING_DECISIONS.includes(decision)) fail(400, "invalid-argument", "Décision d'Examen d'État invalide.");
+  if (!YEAR_PASSAGE_ROLES.includes(caller.role) || caller.schoolId !== schoolId) fail(403, "permission-denied", "Décision réservée au Secrétaire et à l'Administrateur de cette école.");
+  return db.runTransaction(async (transaction) => {
+    const pendingRef = db.doc(`examPendingStudents/${pendingId}`);
+    const [userSnap, schoolSnap, pendingSnap] = await Promise.all([transaction.get(db.doc(`users/${caller.uid}`)), transaction.get(db.doc(`schools/${schoolId}`)), transaction.get(pendingRef)]);
+    const user = userSnap.data(), school = schoolSnap.data(), pending = pendingSnap.data();
+    if (!userSnap.exists || user.role !== caller.role || !YEAR_PASSAGE_ROLES.includes(user.role) || user.schoolId !== schoolId || user.status !== "active" || user.active === false || user.archivedAt) fail(403, "permission-denied", "Compte Secrétaire ou Administrateur actif requis.");
+    if (!schoolSnap.exists || school.status !== "active") fail(403, "permission-denied", "École inactive ou inaccessible.");
+    if (!pendingSnap.exists || pending.schoolId !== schoolId || !identifier(pending.sourceStudentId) || !identifier(pending.schoolYearId)) fail(404, "not-found", "Élève en attente introuvable dans cette école.");
+    if (pending.status !== "pending") fail(409, "already-resolved", "La décision a déjà été prise pour cet élève : rien n'a été refait.");
+    const yearId = pending.schoolYearId;
+    if (school.activeSchoolYearId !== yearId) fail(409, "failed-precondition", "L'année du passage n'est plus l'année active de l'école.");
+    const sourceRef = db.doc(`students/${pending.sourceStudentId}`);
+    const [sourceSnap, yearSnap, jobSnap] = await Promise.all([transaction.get(sourceRef), transaction.get(db.doc(`schoolYears/${yearId}`)), transaction.get(db.doc(`archivedStudentImports/${digest(`${schoolId}/${yearId}`)}`))]);
+    const year = yearSnap.data(), source = sourceSnap.exists ? { ...sourceSnap.data(), id: sourceSnap.id } : undefined;
+    if (!yearSnap.exists || year.schoolId !== schoolId || year.status !== "active") fail(409, "failed-precondition", "L'année active est incohérente.");
+    if (jobSnap.data()?.status !== "complete") fail(409, "failed-precondition", "Le passage d'année doit être terminé avant cette décision.");
+    if (!source || source.schoolId !== schoolId || source.status !== "TRANSFERRED" || source.annualExit?.kind !== ANNUAL_EXIT_KINDS.EXAM_PENDING) {
+      fail(409, "failed-precondition", "La fiche de l'ancienne année n'est plus en attente de l'Examen d'État.");
+    }
+    const decidedAt = new Date().toISOString();
+    const resolution = { decision, decidedBy: caller.uid, decidedByName: typeof user.name === "string" ? user.name : "", decidedByRole: caller.role, decidedAt };
+    const auditRef = db.doc(`auditLogs/exam-pending-${digest(`${schoolId}/${pendingId}`)}`);
+    if (decision === "passed") {
+      transaction.update(sourceRef, {
+        ...annualExitReason(ANNUAL_EXIT_KINDS.FINALIST), "annualExit.kind": ANNUAL_EXIT_KINDS.FINALIST, "annualExit.examResolution": resolution,
+        terminalDecision: { type: "completed", decidedBy: caller.uid, decidedAt, sourceSchoolYearId: source.schoolYearId },
+      });
+      transaction.update(pendingRef, { status: "passed", resolution, updatedAt: decidedAt });
+      transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.STUDENT_TERMINAL_COMPLETED, actor: caller, schoolId, schoolYearId: source.schoolYearId, resourceType: "student", resourceId: source.id, metadata: { examPending: true, pendingId, sourceSchoolYearId: source.schoolYearId, targetSchoolYearId: yearId } }));
+      return { status: "passed", pendingId, sourceStudentId: source.id, schoolYearId: yearId };
+    }
+    const [classesSnap, targetsSnap, parentSnap, parentUsersSnap, medicalSnap] = await Promise.all([
+      transaction.get(scoped(db, "classes", schoolId, yearId)), transaction.get(scoped(db, "students", schoolId, yearId)),
+      source.parentId ? transaction.get(db.doc(`parents/${source.parentId}`)) : Promise.resolve(undefined),
+      transaction.get(scoped(db, "users", schoolId).where("role", "==", "parent")), transaction.get(db.doc(`studentMedicalRecords/${source.id}`)),
+    ]);
+    // Ancienne fiche telle qu'avant le passage (statut, motif, recherche).
+    const restored = { ...source };
+    const restoreUpdate = { annualExit: FieldValue.delete() };
+    for (const key of EXIT_RESTORE_FIELDS) {
+      const previous = source.annualExit.previous?.[key];
+      if (previous === null || previous === undefined) { delete restored[key]; restoreUpdate[key] = FieldValue.delete(); } else { restored[key] = previous; restoreUpdate[key] = previous; }
+    }
+    delete restored.annualExit;
+    const id = annualId("students", schoolId, yearId, source.id), targets = docs(targetsSnap);
+    if (targets.some((item) => item.id === id || studentImportKey(item) === studentImportKey(restored))) fail(409, "already-enrolled", "Cet élève est déjà inscrit dans la nouvelle année : aucun doublon n'a été créé.");
+    const classes = docs(classesSnap);
+    const targetClass = resolveTargetClass("4ème Humanité", restored.option, classes, school, classes);
+    if (!targetClass) fail(409, "failed-precondition", "La 4ème Humanité n'existe pas dans la nouvelle année.");
+    // Même option, sans sous-classe (repeated : aucune lettre proposée) ; frais de la nouvelle année dès maintenant.
+    const target = studentIdentityDocument(restored, schoolId, yearId, { className: "4ème Humanité", option: restored.option, repeated: true }, targetClass);
+    transaction.create(db.doc(`students/${id}`), target);
+    transaction.update(sourceRef, { ...restoreUpdate, terminalDecision: { type: "reenrolled", decidedBy: caller.uid, decidedAt, sourceSchoolYearId: source.schoolYearId, targetSchoolYearId: yearId, targetStudentId: id } });
+    transaction.update(pendingRef, { status: "resumed", targetStudentId: id, resolution, updatedAt: decidedAt });
+    if (source.parentId) {
+      if (!parentSnap?.exists || parentSnap.data().schoolId !== schoolId) fail(409, "failed-precondition", "Le parent de l'élève est absent ou incohérent.");
+      transaction.update(db.doc(`parents/${source.parentId}`), { studentIds: FieldValue.arrayUnion(id) });
+      const users = docs(parentUsersSnap).filter((item) => item.parentId === source.parentId);
+      if (users.length > 1) fail(409, "failed-precondition", "Plusieurs comptes désignent le même parent.");
+      if (users[0]) transaction.update(db.doc(`users/${users[0].id}`), { studentIds: FieldValue.arrayUnion(id) });
+    }
+    if (medicalSnap.exists && medicalSnap.data().schoolId === schoolId && medicalSnap.data().schoolYearId === source.schoolYearId) {
+      transaction.create(db.doc(`studentMedicalRecords/${id}`), studentForPersistence({ ...medicalSnap.data(), id, studentId: id, schoolId, schoolYearId: yearId, annualImportSourceId: source.id, annualImportSourceSchoolYearId: source.schoolYearId }));
+    }
+    transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.STUDENT_TERMINAL_REENROLLED, actor: caller, schoolId, schoolYearId: yearId, resourceType: "student", resourceId: id, metadata: { examPending: true, pendingId, sourceStudentId: source.id, targetStudentId: id, sourceSchoolYearId: source.schoolYearId, targetSchoolYearId: yearId, className: "4ème Humanité" } }));
+    return { status: "resumed", pendingId, sourceStudentId: source.id, targetStudentId: id, schoolYearId: yearId };
   });
 }

@@ -4,7 +4,7 @@ import { firebaseAdminPublicError, initAdmin } from "./_lib/firebaseAdmin.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./_lib/serverAudit.js";
 import { API_RATE_LIMITS, enforceApiRateLimit, sendRateLimitError } from "./_lib/rateLimit.js";
 import { requireActiveSchoolYear } from "./_lib/schoolYear.js";
-import { consultYearPassages, importArchivedStudents, reenrollTerminalStudent } from "./_lib/archivedStudentsImport.js";
+import { consultYearPassages, importArchivedStudents, reenrollTerminalStudent, resolveExamPending } from "./_lib/archivedStudentsImport.js";
 import { requireActiveApiUser, verifyActorIdToken } from "./_lib/activeUser.js";
 import { deleteSchoolSubclass } from "./_lib/schoolSubclassDeletion.js";
 import { removeSchoolOption } from "./_lib/schoolOptionRemoval.js";
@@ -955,6 +955,11 @@ export default async function handler(req, res) {
     }
     if (action === "consult-year-passages") {
       sendJson(res, 200, await consultYearPassages({ db, caller, body }));
+      return;
+    }
+    if (action === "resolve-exam-pending") {
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: "students.resolve-exam-pending", ...API_RATE_LIMITS.PROVISION_DESTRUCTIVE });
+      sendJson(res, 200, await resolveExamPending({ db, caller, body }));
       return;
     }
     if (action === "import-archived-students") {

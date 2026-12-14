@@ -16,3 +16,8 @@ export function consultYearPassages(input: {
 export function reenrollTerminalStudent(input: {
   db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
 }): Promise<Record<string, unknown>>;
+export function examPendingId(schoolId: string, schoolYearId: string, sourceStudentId: string): string;
+export const EXAM_PENDING_DECISIONS: readonly ["passed", "resume"];
+export function resolveExamPending(input: {
+  db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
+}): Promise<{ status: "passed" | "resumed"; pendingId: string; sourceStudentId: string; targetStudentId?: string; schoolYearId: string }>;

@@ -1158,6 +1158,12 @@ service cloud.firestore {
         || coordinatorSchool(resource.data.schoolId);
       allow write: if false;
     }
+    // Passage d'année (1.74.0) : 4ème Humanité en attente des résultats de l'Examen d'État.
+    // Lecture : Administrateur et Secrétaire de l'école seulement. Écriture : le serveur seulement.
+    match /examPendingStudents/{pendingId} {
+      allow read: if role() in ["school_admin", "secretary"] && schoolUser() && sameTenantResource();
+      allow write: if false;
+    }
     match /socialSupportFeeLocks/{feeId} { allow read: if schoolAdmin() && sameTenantResource(); allow write: if false; }
     match /socialSupportRequests/{requestId} { allow read, write: if false; }
     // Super admin sans finances (oui de Pacifique du 7/12/2026) : le Super admin ne lit JAMAIS les paiements, dépenses,

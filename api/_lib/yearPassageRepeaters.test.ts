@@ -1,5 +1,5 @@
 // Passage d'année 1.74.0 : redoublants (même classe, même option, même sous-classe), élèves qui passent
-// dans la classe parent sans sous-classe (choix A), 4ème Humanité en attente gardée dans l'ancienne année.
+// dans la classe parent sans sous-classe (choix A), 4ème Humanité en attente de l'Examen d'État (étape 3).
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { consultYearPassages, importArchivedStudents } from "./archivedStudentsImport.js";
@@ -81,11 +81,11 @@ describe("passage d'année : redoublants et choix A", () => {
     ]);
   });
 
-  it("le redoublant garde classe, option et sous-classe ; celui qui passe arrive dans la classe parent sans sous-classe ; la 4ème Humanité en attente reste dans l'ancienne année", async () => {
+  it("le redoublant garde classe, option et sous-classe ; celui qui passe arrive dans la classe parent sans sous-classe ; la 4ème Humanité est mise en attente de l'Examen d'État", async () => {
     const db = fixture();
     const before = structuredClone(db.records.get("students/final"));
     const result = await run(db, { mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNÉE", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] });
-    expect(result).toMatchObject({ complete: true, promotedCount: 1, repeatedCount: 2, retainedCount: 1, archivedCount: 0 });
+    expect(result).toMatchObject({ complete: true, promotedCount: 1, repeatedCount: 2, retainedCount: 0, examPendingCount: 1, archivedCount: 0, schoolCycleExitCount: 0 });
     const byName = Object.fromEntries(newStudents(db).map((item) => [String(item.nom), item]));
     const classes = Object.fromEntries([...db.records].filter(([path, value]) => path.startsWith("classes/") && value.schoolYearId === "new").map(([, value]) => [String(value.id), value]));
     // Celui qui passe : 7ème CTEB, classe parent, aucune sous-classe (lettre à confirmer dans « Élèves à placer »).
@@ -101,11 +101,16 @@ describe("passage d'année : redoublants et choix A", () => {
     // Redoublant d'Humanité : même classe, même option, même sous-classe.
     expect(byName["REP-H3"]).toMatchObject({ className: "3ème Humanité", option: "Sciences", subClassLabel: "A" });
     expect(classes[String(byName["REP-H3"].subClassId)]).toMatchObject({ subClassLabel: "A", option: "Sciences", schoolYearId: "new" });
-    // 4ème Humanité en attente : rien dans la nouvelle année (donc aucun frais), fiche d'origine identique.
+    // 4ème Humanité en attente : aucune fiche dans la nouvelle année (donc aucun frais), un document d'attente seulement ;
+    // l'ancienne fiche passe en TRANSFERRED avec le motif d'attente et garde son état d'avant.
     expect(byName.FINAL).toBeUndefined();
-    expect(db.records.get("students/final")).toEqual(before);
+    expect(db.records.get("students/final")).toMatchObject({ ...before, status: "TRANSFERRED", exitReason: "Autre", exitReasonDetails: "En attente des résultats de l'Examen d'État", searchArchived: true,
+      annualExit: { kind: "exam-pending", sourceSchoolYearId: "old", targetSchoolYearId: "new", previous: { status: "ACTIVE", deletedAt: null, exitReason: null, exitReasonDetails: null, searchArchived: null } } });
+    const pending = [...db.records].filter(([path]) => path.startsWith("examPendingStudents/")).map(([, value]) => value);
+    expect(pending).toEqual([expect.objectContaining({ schoolId: "school", schoolYearId: "new", sourceStudentId: "final", sourceSchoolYearId: "old", className: "4ème Humanité", option: "Sciences", status: "pending", nom: "FINAL", matricule: "M-final" })]);
+    expect(pending[0]).not.toHaveProperty("amount");
     const audit = [...db.records].find(([path]) => path.startsWith("auditLogs/"))?.[1] as { metadata: Document };
-    expect(audit.metadata).toMatchObject({ promotedCount: 1, repeatedCount: 2, retainedCount: 1 });
+    expect(audit.metadata).toMatchObject({ promotedCount: 1, repeatedCount: 2, examPendingCount: 1, archivedCount: 0 });
     const job = [...db.records].find(([path]) => path.startsWith("archivedStudentImports/"))?.[1];
     expect(job).toMatchObject({ status: "complete", repeaterStudentIds: ["rep", "rep-h3"], retainedStudentIds: ["final"] });
   });
@@ -167,7 +172,7 @@ describe("passage d'année : redoublants et choix A", () => {
     expect(JSON.stringify([...db.records])).toBe(before);
     expect(passages).toHaveLength(1);
     expect(passages[0]).toMatchObject({ sourceYearId: "old", schoolYearId: "new", status: "complete", startedBy: { name: "Marie Kabila", role: "secretary" }, completedBy: { name: "Jean Mukendi", role: "school_admin" },
-      counts: { promotedCount: 2, repeatedCount: 1, retainedCount: 1 } });
+      counts: { promotedCount: 2, repeatedCount: 1, retainedCount: 0, examPendingCount: 1, archivedCount: 0 } });
     expect(passages[0].outcomes.map((item) => [item.id, item.outcome, item.to ?? null])).toEqual([
       ["rep-h3", "promoted", "4ème Humanité Sciences"], ["final", "pending", null], ["pass", "promoted", "7ème CTEB"], ["rep", "repeated", "6ème Primaire"],
     ]);
