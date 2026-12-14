@@ -120,8 +120,8 @@ describe("SEC-015 — matrice centrale d'isolation tenant", () => {
     const admin = auth("admin-a", "school_admin");
     await assertFails(setDoc(doc(admin, "students", "students-new"), { id: "students-new", schoolId: schoolA, schoolYearId: yearA, status: "ACTIVE" }));
     for (const name of ["parents", "teachers", "classes", "feeTypes"]) {
-      await assertSucceeds(setDoc(doc(admin, name, `${name}-new`), { id: `${name}-new`, schoolId: schoolA, schoolYearId: yearA, status: "active" }));
-      await assertFails(setDoc(doc(admin, name, `${name}-foreign-year`), { id: `${name}-foreign-year`, schoolId: schoolA, schoolYearId: yearB, status: "active" }));
+      await assertSucceeds(setDoc(doc(admin, name, `${name}-new`), { id: `${name}-new`, schoolId: schoolA, schoolYearId: yearA, status: "active", ...(name === "classes" ? { section: "Primaire" } : {}) }));
+      await assertFails(setDoc(doc(admin, name, `${name}-foreign-year`), { id: `${name}-foreign-year`, schoolId: schoolA, schoolYearId: yearB, status: "active", ...(name === "classes" ? { section: "Primaire" } : {}) }));
     }
   });
 
