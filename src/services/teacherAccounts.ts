@@ -38,9 +38,10 @@ export function teacherReadScopeFromKey(key: string): TeacherReadScope {
 
 /**
  * Lit, en temps réel, les comptes enseignants des sections données, section par section :
- * 1) par le champ « section » (accepté par la règle de la base préparée) ;
- * 2) par la liste « sectionIds » (enseignants de plusieurs sections). Si la base refuse cette seconde
- *    lecture, la liste s'affiche quand même avec la première.
+ * 1) par le champ « section » (anciens comptes, qui n'ont que ce champ) ;
+ * 2) par la liste « sectionIds » (enseignants de plusieurs sections).
+ * Les deux lectures doivent réussir : si l'une est refusée, l'écran affiche une erreur (avec « Réessayer »),
+ * jamais une liste incomplète présentée comme complète.
  * Un compte n'est gardé que s'il a au moins une de ces sections (même calcul que la règle de la base).
  */
 export function subscribeToSectionTeacherAccounts(
@@ -70,7 +71,7 @@ export function subscribeToSectionTeacherAccounts(
   const stopList = onSnapshot(
     query(collection(database, "users"), ...base, where("sectionIds", "array-contains-any", [...sections])),
     (snapshot) => { byList = read(snapshot.docs); emit(); },
-    () => { byList = []; emit(); },
+    onError,
   );
   return () => { stopSection(); stopList(); };
 }

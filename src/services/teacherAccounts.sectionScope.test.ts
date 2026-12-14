@@ -67,16 +67,14 @@ describe("écoute des comptes enseignants par section", () => {
     expect(onData.mock.lastCall?.[0].map((item: AppUser) => item.id)).toEqual(["t-mat", "t-deux", "t-sec-prim"]);
   });
 
-  it("si la base refuse la lecture par liste de sections, la liste s'affiche quand même (sans erreur)", () => {
+  it.each([["par section", 0], ["par liste de sections", 1]])("lecture %s refusée : erreur affichée, jamais une liste incomplète en silence", (_label, refused) => {
     const onData = vi.fn();
     const onError = vi.fn();
     subscribeToSchoolTeacherAccounts({ user: director(["Primaire"]), schoolId: "school-a", teacherScope: teacherReadScope(director(["Primaire"]), school), onData, onError });
-    firestore.listeners[1].error(new Error("permission-denied"));
-    firestore.listeners[0].next(snap(teacher("t-prim", { section: "Primaire", sectionIds: ["Primaire"] })));
-    expect(onError).not.toHaveBeenCalled();
-    expect(onData).toHaveBeenLastCalledWith([expect.objectContaining({ id: "t-prim" })]);
-    firestore.listeners[0].error(new Error("permission-denied"));
+    firestore.listeners[refused].error(new Error("permission-denied"));
+    firestore.listeners[1 - refused].next(snap(teacher("t-prim", { section: "Primaire", sectionIds: ["Primaire"] })));
     expect(onError).toHaveBeenCalledTimes(1);
+    expect(onData).not.toHaveBeenCalled();
   });
 
   it("compte de Direction sans section : aucune lecture, liste vide", () => {
