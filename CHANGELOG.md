@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.5] — 2026-12-14 — Correction
+- Compte de Direction sans section : aucun enseignant créé, modifié, archivé ou réactivé
+
 ## [1.74.3] — 2026-12-14 — Correction
 - Enseignants limités aux sections des Directeurs et du Préfet
 
