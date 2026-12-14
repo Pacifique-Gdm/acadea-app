@@ -276,7 +276,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
     <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
     {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement..." shape="rows" />}
-    {!view && actionBusy !== 'initial' && <ErrorNotice error={error} load="L'état de la répartition n'a pas pu être chargé" />}
+    {!view && actionBusy !== 'initial' && <ErrorNotice error={error} onRetry={() => void refresh()} load="L'état de la répartition n'a pas pu être chargé" />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="L'état de la répartition n'a pas pu être chargé" />{view && <ErrorNotice error={error} />}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {uncertain && <Notice tone="wait" role="status" action={<Action busy={busy && actionBusy === 'retry'} disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action>}><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p></Notice>}
