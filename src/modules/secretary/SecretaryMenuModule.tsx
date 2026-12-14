@@ -1,4 +1,3 @@
-import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useState } from "react";
@@ -89,7 +88,8 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const [biometricView, setBiometricView] = useState<SecretaryBiometricView | null>(initialBiometricView ?? null);
   const [medicalRecords, setMedicalRecords] = useState<StudentMedicalRecord[]>([]);
   const [medicalError, setMedicalError] = useState("");
-  const { token: medicalToken, retry: retryMedical } = useLoadRetry(Boolean(medicalError), () => setMedicalError(""));
+  const [medicalToken, setMedicalToken] = useState(0);
+  const retryMedical = () => { setMedicalError(""); setMedicalToken((value) => value + 1); };
   const feeAllocationVisible = useFeeAllocationVisible(user);
   // Rappel « Élèves à placer » : le Menu s'ouvre avec la famille demandée (« Personnes ») dépliée.
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());

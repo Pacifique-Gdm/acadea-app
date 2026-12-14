@@ -1,4 +1,4 @@
-import { trackLoad } from "../../components/ui/loadFailures";
+import { beginLoad, trackLoad } from "../../components/ui/loadFailures";
 import { RefreshArrow } from "../../components/layout/RefreshArrow";
 import { countLabel, plural } from "../../utils/plural";
 import { HeaderRotation } from "../../components/layout/HeaderRotation";
@@ -1188,7 +1188,8 @@ export function PlatformModule({
     // Lot SA-2b : l'école et ses années ne sont pas chargées à l'ouverture : on les lit au clic, puis on ouvre.
     if (!visibleSchools.some((item) => item.id === schoolId) || !data.schoolYears.some((year) => year.schoolId === schoolId)) {
       setSchoolDrawerLoadingId(schoolId);
-      void trackLoad(loadPlatformSchoolWithYears(schoolId)).then(({ school, schoolYears }) => {
+      const endLoad = beginLoad();
+      void loadPlatformSchoolWithYears(schoolId).then(({ school, schoolYears }) => {
         if (school) mergeKnownSchools([school], schoolYears);
         const yearId = schoolYears.find((year) => year.id === school?.activeSchoolYearId)?.id ?? schoolYears[0]?.id ?? "";
         setDrawerYearId(yearId);
@@ -1198,7 +1199,7 @@ export function PlatformModule({
         setSchoolActionError(message);
         setSchoolActionRetry({ message, run: () => { setSchoolActionError(""); openSchoolDrawer(schoolId); } });
       })
-        .finally(() => setSchoolDrawerLoadingId(""));
+        .finally(() => { setSchoolDrawerLoadingId(""); endLoad(); });
       return;
     }
     const school = visibleSchools.find((item) => item.id === schoolId);
