@@ -89,6 +89,7 @@ describe("inscription hors connexion", () => {
     expect(panel).toContain("offlineEnrollmentStudentName(operation.payload)");
     const form = readFileSync("src/components/offline/OfflineDraftForms.tsx", "utf8");
     expect(form).toContain('aria-label="Section de l\'élève"');
+    expect(form).toContain("est inconnue : choisissez la section de l’élève (${UNKNOWN_SECTION_CHOICES})");
     expect(form).not.toContain("...(selectedClass.section ? { section: selectedClass.section } : {})");
   });
 });

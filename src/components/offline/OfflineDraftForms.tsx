@@ -7,7 +7,7 @@ import { attendanceRecordId } from "../../utils/attendance";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { OFFLINE_SECTION_CHOICES, offlineEnrollmentClasses, offlineEnrollmentSection, offlineFeeChoices, sortedOfflineStudents } from "../../utils/offlineFormChoices";
 import type { SchoolSection } from "../../types";
-import { unknownClassSectionMessage } from "../../utils/studentSectionRequired.js";
+import { UNKNOWN_SECTION_CHOICES } from "../../utils/studentSectionRequired.js";
 import { userFacingError } from "../../utils/userFacingError";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
@@ -93,7 +93,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
           status: attendanceStatus, manualReason: reason, expectedAttendanceVersion: null });
       } else if (role === "school_admin" || role === "secretary") {
         if (!selectedClass || !parentClass) throw new Error("Classe préchargée indisponible.");
-        if (!enrollmentSection) throw new Error(`${unknownClassSectionMessage(parentClass.name)} Choisissez la section de l’élève.`);
+        if (!enrollmentSection) throw new Error(`La section de la classe « ${parentClass.name} » est inconnue : choisissez la section de l’élève (${UNKNOWN_SECTION_CHOICES}).`);
         await captureOfflineDraft(scope.userId, "student_enrollment", { nom, postnom, prenom, sexe, birthDate,
           classId: parentClass.id, className: parentClass.name,
           ...(selectedClass.parentClassId ? { subClassId: selectedClass.id } : {}),
