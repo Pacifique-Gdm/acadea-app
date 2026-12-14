@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.11] — 2026-12-14 — Correction
+- Paiement en ligne coupé : même numéro interne vérifié tout seul, jamais deux paiements ; compteur rouge des paiements refusés, élève et montant dans la liste
+
 ## [1.74.10] — 2026-12-14 — Correction
 - Paiements hors ligne : date de la saisie, jamais perdus
 

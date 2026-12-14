@@ -20,6 +20,10 @@ export type OfflineOperation<T = unknown> = {
   attempts: number;
   payload: T;
   error?: string;
+  /** Paiement EN LIGNE gardé avant son envoi (14/12/2026) : son `id` est le numéro interne envoyé au serveur. */
+  online?: true;
+  /** Reçu officiel rendu par le serveur quand un paiement resté sans réponse a été vérifié. */
+  receiptNumber?: string;
 };
 
 type StoredOperation = Omit<OfflineOperation, "payload"> & { partition: string; iv: number[]; ciphertext: ArrayBuffer };
@@ -158,7 +162,8 @@ const nextStatus: Record<OfflineOperationStatus, OfflineOperationStatus[]> = {
   RETRYABLE_ERROR: ["LOCAL_PENDING", "SYNCING", "REJECTED"],
 };
 
-export async function queueOfflineOperation<T>(scope: OfflineScope, kind: OfflineOperationKind, payload: T): Promise<OfflineOperation<T>> {
+export async function queueOfflineOperation<T>(scope: OfflineScope, kind: OfflineOperationKind, payload: T,
+  onlinePaymentId?: string): Promise<OfflineOperation<T>> {
   const scopeKey = partition(scope);
   if (!["grade", "attendance", "student_enrollment", "payment_proposal"].includes(kind)) throw new Error("Type d'opération locale invalide.");
   const database = await openDatabase();
@@ -167,11 +172,14 @@ export async function queueOfflineOperation<T>(scope: OfflineScope, kind: Offlin
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(payload)));
     const createdAt = new Date().toISOString();
-    const operation: OfflineOperation<T> = { id: crypto.randomUUID(), kind, scope, createdAt,
-      expiresAt: new Date(Date.now() + RETENTION_DAYS * 86_400_000).toISOString(), status: "LOCAL_PENDING", attempts: 0, payload };
+    const operation: OfflineOperation<T> = { id: onlinePaymentId ?? crypto.randomUUID(), kind, scope, createdAt,
+      expiresAt: new Date(Date.now() + RETENTION_DAYS * 86_400_000).toISOString(), 
+      // Paiement en ligne : il part tout de suite, il est donc déjà « en cours de vérification ».
+      ...(onlinePaymentId ? { status: "SYNCING", attempts: 1, online: true } : { status: "LOCAL_PENDING", attempts: 0 }), payload };
     const write = database.transaction("operations", "readwrite");
     const metadata = { id: operation.id, kind: operation.kind, scope: operation.scope,
-      createdAt: operation.createdAt, expiresAt: operation.expiresAt, status: operation.status, attempts: operation.attempts };
+      createdAt: operation.createdAt, expiresAt: operation.expiresAt, status: operation.status, attempts: operation.attempts,
+      ...(operation.online ? { online: operation.online } : {}) };
     write.objectStore("operations").add({ ...metadata, partition: scopeKey, iv: [...iv], ciphertext } satisfies StoredOperation);
     await finished(write);
     return operation;
@@ -223,7 +231,7 @@ export async function listOfflineOperations<T = unknown>(scope: OfflineScope): P
   return (await inspectOfflineOperations<T>(scope)).operations;
 }
 
-export async function transitionOfflineOperation(scope: OfflineScope, id: string, status: OfflineOperationStatus, error?: string): Promise<void> {
+export async function transitionOfflineOperation(scope: OfflineScope, id: string, status: OfflineOperationStatus, error?: string, receiptNumber?: string): Promise<void> {
   const scopeKey = partition(scope);
   const database = await openDatabase();
   try {
@@ -232,7 +240,8 @@ export async function transitionOfflineOperation(scope: OfflineScope, id: string
     const row = await requestResult(store.get(id)) as StoredOperation | undefined;
     if (!row || row.partition !== scopeKey) throw new Error("Opération locale introuvable dans ce périmètre.");
     if (!nextStatus[row.status].includes(status)) throw new Error("Transition de synchronisation invalide.");
-    store.put({ ...row, status, attempts: status === "SYNCING" ? row.attempts + 1 : row.attempts, error: error?.slice(0, 300) });
+    store.put({ ...row, status, attempts: status === "SYNCING" ? row.attempts + 1 : row.attempts, error: error?.slice(0, 300),
+      ...(receiptNumber ? { receiptNumber: receiptNumber.slice(0, 60) } : {}) });
     await finished(write);
   } finally { database.close(); }
 }
@@ -246,6 +255,23 @@ export async function removeConfirmedOfflineOperation(scope: OfflineScope, id: s
     const row = await requestResult(store.get(id)) as StoredOperation | undefined;
     if (!row || row.partition !== scopeKey || row.status !== "SERVER_CONFIRMED") throw new Error("Seule une opération confirmée de ce compte peut être nettoyée.");
     store.delete(id);
+    await finished(write);
+  } finally { database.close(); }
+}
+
+/**
+ * Paiement EN LIGNE réglé devant le Caissier (reçu affiché, ou refus certain affiché) : la copie gardée avant l'envoi
+ * ne sert plus. Ne touche jamais à une saisie faite hors connexion.
+ */
+export async function removeSettledOnlinePayment(scope: OfflineScope, id: string): Promise<void> {
+  const scopeKey = partition(scope);
+  const database = await openDatabase();
+  try {
+    const write = database.transaction("operations", "readwrite");
+    const store = write.objectStore("operations");
+    const row = await requestResult(store.get(id)) as StoredOperation | undefined;
+    if (row && (row.partition !== scopeKey || !row.online)) throw new Error("Seul un paiement en ligne de ce compte peut être retiré ici.");
+    if (row) store.delete(id);
     await finished(write);
   } finally { database.close(); }
 }

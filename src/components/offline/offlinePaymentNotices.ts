@@ -1,4 +1,5 @@
 import type { OfflineOperation } from "../../services/offlineQueue";
+import { formatCurrencyMoney } from "../../utils/currency";
 
 /**
  * Lot « date de saisie hors ligne » (14/12/2026, oui de Pacifique) : textes du Caissier pour ses paiements
@@ -17,6 +18,29 @@ export function waitingPayments(rows: readonly Row[]): Row[] {
 /** Compteur toujours visible : « 1 paiement en attente d'envoi », « 2 paiements en attente d'envoi ». */
 export function waitingPaymentsLabel(count: number): string {
   return count > 1 ? `${count} paiements en attente d'envoi` : `${count} paiement en attente d'envoi`;
+}
+
+/** Paiements refusés par le serveur : argent déjà reçu en main, à montrer à l'Administrateur. */
+export function refusedPayments<T extends Row>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.kind === "payment_proposal" && (row.status === "CONFLICT" || row.status === "REJECTED"));
+}
+
+/** Compteur rouge : « 1 paiement refusé », « 2 paiements refusés ». */
+export function refusedPaymentsLabel(count: number): string {
+  return count > 1 ? `${count} paiements refusés` : `${count} paiement refusé`;
+}
+
+type PaymentNames = { students?: readonly { id: string; name: string }[]; fees?: readonly { id: string; name: string }[] } | null;
+
+/** Élève, montant et frais d'un paiement de la liste ; les anciennes saisies sont complétées par la liste préchargée. */
+export function paymentDetails(payload: unknown, names: PaymentNames = null): { student: string; amount: string; fee: string } {
+  const row = (payload ?? {}) as { studentId?: string; feeTypeId?: string; amount?: number; currency?: "CDF" | "USD"; studentName?: string; feeName?: string };
+  return {
+    student: row.studentName?.trim() || names?.students?.find((item) => item.id === row.studentId)?.name || "Nom de l'élève indisponible",
+    amount: Number.isFinite(Number(row.amount)) && row.amount !== undefined
+      ? row.currency ? formatCurrencyMoney(Number(row.amount), row.currency) : String(row.amount) : "Montant indisponible",
+    fee: row.feeName?.trim() || names?.fees?.find((item) => item.id === row.feeTypeId)?.name || "",
+  };
 }
 
 /** Message bien visible quand au moins un paiement attend depuis plus de 24 h ; vide sinon. */

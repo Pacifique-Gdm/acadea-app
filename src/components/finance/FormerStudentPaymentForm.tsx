@@ -10,10 +10,12 @@ import { formerStudentsRefreshKey, searchFormerStudentsLocally, visibleFormerStu
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { usePaymentVerified } from "../../hooks/usePaymentVerified";
 
 /** Lot 21/22 — « Paiement anciens élèves » : seuls les élèves archivés ayant une
  * dette (année en cours ou années passées) apparaissent ; contrôle final côté serveur. */
-export function FormerStudentPaymentForm({ school, year, students, payments, onRecorded }: {
+export function FormerStudentPaymentForm({ userId, school, year, students, payments, onRecorded }: {
+  userId: string;
   school: School; year: SchoolYear; students: Student[]; payments: Payment[]; onRecorded: (payment: Payment) => void;
 }) {
   const [list, setList] = useState<FormerStudentDebts[]>([]);
@@ -75,7 +77,9 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       const requestId = attempt.current?.signature === signature ? attempt.current.id : crypto.randomUUID();
       attempt.current = { signature, id: requestId };
       submitting.current = true; setBusy(true);
-      const payment = await createFormerStudentPaymentTransaction({ ...payload, clientRequestId: requestId });
+      const payment = await createFormerStudentPaymentTransaction({ ...payload, clientRequestId: requestId },
+        // Garde-fou du double paiement : gardé sur l'appareil avant l'envoi, vérifié avec le même numéro.
+        { userId, schoolId: school.id, studentName: selected.name, feeName: debt.feeName, currency: debt.currency });
       attempt.current = null;
       setRecorded({ payment, student: selected });
       setAmount(""); setNote("");
@@ -85,6 +89,16 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       setError(userFacingError(cause, "Enregistrement impossible."));
     } finally { submitting.current = false; setBusy(false); }
   }
+
+  // Garde-fou du double paiement : le paiement resté sans réponse vient d'être vérifié tout seul.
+  usePaymentVerified(({ requestIds, payment }) => {
+    if (submitting.current || !attempt.current || !requestIds.includes(attempt.current.id)) return;
+    attempt.current = null;
+    if (selected && payment) setRecorded({ payment: payment as Payment, student: selected });
+    setAmount(""); setNote(""); setError("");
+    if (payment) onRecorded(payment as Payment);
+    setReload((value) => value + 1);
+  });
 
   function receipt(entry: { payment: Payment; student: FormerStudentDebts }) {
     const [nom = "", ...rest] = entry.student.name.split(" ");
