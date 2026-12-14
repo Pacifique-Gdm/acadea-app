@@ -1,10 +1,19 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import financial from "../api/manage-financial-transaction.js";
 import { fixture } from "./support/emulatorRecipe";
 
 // 14/12/2026 (urgence de Pacifique) : chaque caissier ouvre « Enregistrer un paiement » et encaisse sans message rouge,
 // quelles que soient ses sections ; Administrateur et Secrétariat voient les montants. Données fictives, émulateur seulement.
 const ALL = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
+async function proof(page: Page, name: string, errors: string[]) {
+  await page.screenshot({ path: test.info().outputPath(`echec-${name}.png`), fullPage: true }).catch(() => undefined);
+  const text = await page.locator("body").innerText().catch(() => "");
+  console.log(`ÉCHEC ${name} | ${page.url()} | erreurs : ${errors.slice(0, 4).join(" // ").slice(0, 900)} | écran : ${text.replace(/\s+/g, " ").slice(0, 700)}`);
+}
+const watch = (errors: string[]) => async (context: BrowserContext) => { context.on("page", (page) => {
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+}); };
 const NETWORK = /Connexion Internet instable/;
 
 async function seedSchool(f: ReturnType<typeof fixture>) {
@@ -25,7 +34,7 @@ async function seedSchool(f: ReturnType<typeof fixture>) {
     await f.put(`students/${student}`, { id: student, schoolId: f.school, schoolYearId: f.year, nom: `ELEVE${key.replace("-", "").toUpperCase()}`, postnom: "FICTIF", prenom: "TEST",
       matricule: `M-${key}`, className: "1ère Secondaire", section: "Secondaire", status: "ACTIVE" });
     await f.put(`payments/${f.tag}-p-${key}`, { id: `${f.tag}-p-${key}`, schoolId: f.school, schoolYearId: f.year, studentId: student, feeTypeId: `${f.tag}-fee`, amount: 30, currency: "USD",
-      receiptNumber: `REC-${key}`, createdAt: "2026-11-24T07:52:05.081Z", date: "2026-11-24" });
+      receiptNumber: `REC-${key}`, createdAt: "2026-11-24T07:52:05.081Z", paidAt: "2026-11-24", cashierName: "Caissier fictif" });
   }
   await f.put(`feeTypes/${f.tag}-fee`, { id: `${f.tag}-fee`, schoolId: f.school, schoolYearId: f.year, name: "Frais scolaires", className: "1ère Secondaire", section: "Secondaire", amount: 200 });
 }
@@ -48,7 +57,8 @@ for (const key of ["section", "sans-section", "toute-ecole"]) {
     const f = fixture();
     try {
       await seedSchool(f);
-      const { page, context } = await f.session(browser, key, { "/api/manage-financial-transaction": financial });
+      const errors: string[] = [];
+      const { page, context } = await f.session(browser, key, { "/api/manage-financial-transaction": financial }, undefined, watch(errors));
       try {
         page.setDefaultTimeout(60_000);
         const form = await openPayment(page, key);
@@ -60,7 +70,7 @@ for (const key of ["section", "sans-section", "toute-ecole"]) {
         await expect.poll(async () => (await rows()).size, { timeout: 60_000 }).toBe(2);
         await expect(form.getByRole("alert")).toHaveCount(0);
         expect((await rows()).docs.map((doc) => doc.data().amount).sort()).toEqual([10.25, 30]);
-      } finally { await context.close(); }
+      } catch (error) { await proof(page, key, errors); throw error; } finally { await context.close(); }
     } finally { await f.cleanup(); }
   });
 }
@@ -70,7 +80,8 @@ test("téléphone coupé de notre serveur mais relié à la base : les deux mess
   const f = fixture();
   try {
     await seedSchool(f);
-    const { page, context } = await f.session(browser, "toute-ecole", { "/api/manage-financial-transaction": financial });
+    const errors: string[] = [];
+    const { page, context } = await f.session(browser, "toute-ecole", { "/api/manage-financial-transaction": financial }, undefined, watch(errors));
     try {
       page.setDefaultTimeout(60_000);
       await page.route("**/api/manage-financial-transaction", (route) => route.request().method() === "POST" ? route.abort("connectionrefused") : route.fallback());
@@ -82,7 +93,7 @@ test("téléphone coupé de notre serveur mais relié à la base : les deux mess
       await page.setViewportSize({ width: 360, height: 1100 });
       await page.screenshot({ path: test.info().outputPath("coupe-du-serveur-360.png") });
       expect((await f.db.collection("payments").where("studentId", "==", `${f.tag}-eleve-toute-ecole`).get()).size).toBe(1);
-    } finally { await context.close(); }
+    } catch (error) { await proof(page, "coupe", errors); throw error; } finally { await context.close(); }
   } finally { await f.cleanup(); }
 });
 
@@ -92,12 +103,14 @@ for (const role of ["school_admin", "secretary"]) {
     const f = fixture();
     try {
       await seedSchool(f);
-      const { page, context } = await f.session(browser, role, { "/api/manage-financial-transaction": financial });
+      const errors: string[] = [];
+      const { page, context } = await f.session(browser, role, { "/api/manage-financial-transaction": financial }, undefined, watch(errors));
       try {
         page.setDefaultTimeout(60_000);
         await page.getByRole("button", { name: "Élèves", exact: true }).last().click();
         const row = page.getByText(/ELEVETOUTEECOLE/).filter({ visible: true }).first();
-        await expect(row).toBeVisible();
+        if (!(await row.isVisible({ timeout: 5_000 }).catch(() => false))) await page.getByText(/1ère Secondaire/).filter({ visible: true }).first().click({ timeout: 20_000 }).catch(() => undefined);
+        await expect(row).toBeVisible({ timeout: 30_000 });
         await row.click();
         await expect(page.getByText(/170,00/).filter({ visible: true }).first()).toBeVisible();
         await expect(page.getByText(NETWORK)).toHaveCount(0);
@@ -108,7 +121,7 @@ for (const role of ["school_admin", "secretary"]) {
           await expect(page.getByText(NETWORK)).toHaveCount(0);
           await page.screenshot({ path: test.info().outputPath("admin-controle.png") });
         }
-      } finally { await context.close(); }
+      } catch (error) { await proof(page, role, errors); throw error; } finally { await context.close(); }
     } finally { await f.cleanup(); }
   });
 }
