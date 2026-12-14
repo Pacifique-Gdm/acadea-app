@@ -47,7 +47,7 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
       {result?.rows.map((row) => <article key={row.id} className="grid gap-1 rounded border p-2" data-justification>
         <p className="font-semibold">{row.nature}{row.receiptNumber ? ` · reçu ${row.receiptNumber}` : ""} · {day(row.entryDate)}{row.amount !== null && row.currency ? ` · ${formatCurrencyMoney(row.amount, row.currency)}` : ""}</p>
         <p>{row.decision === "accepted" ? (row.kind === "declaration" ? "Justifiée par un motif écrit" : "Justifiée par une preuve Acadéa") : "Justification refusée"} — {row.actorName}, le {day(row.decidedAt)}.</p>
-        {row.reason && <p>Motif : « {row.reason} »</p>}
+        {row.reason && <p>Motif : «&nbsp;{row.reason}&nbsp;»</p>}
         {row.refusal && <Notice tone="wait">Raison du refus : {row.refusal}</Notice>}
         {row.photoUrl ? <a className="secondary-button justify-self-start" href={row.photoUrl} target="_blank" rel="noopener noreferrer" data-justification-photo>Voir la photo</a>
           : row.hasPhoto ? <p>Photo jointe, momentanément indisponible : actualisez.</p> : null}

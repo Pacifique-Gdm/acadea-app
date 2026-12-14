@@ -434,7 +434,7 @@ export function StudentRecordDrawer({
           {classPreview.message}
           {classPreview.overpaidMinor > 0 && (
             <label className="mt-2 grid gap-1 font-semibold">
-              Mode de remboursement : Espèces. Tapez « {REFUND_CONFIRMATION} » pour confirmer
+              Mode de remboursement : Espèces. Tapez «&nbsp;{REFUND_CONFIRMATION}&nbsp;» pour confirmer
               <input className="input" value={refundConfirmation} onChange={(event) => setRefundConfirmation(event.target.value)} data-refund-confirmation autoComplete="off" />
             </label>
           )}

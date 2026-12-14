@@ -3,6 +3,7 @@
 // ronde de l'en-tête (même signal que « Enfants »). Aucun bouton « Actualiser » dans le drawer.
 import { getCurrentFirebaseIdToken } from "../../services/auth";
 import { resolveApiUrl } from "../../config/apiUrl";
+import { readPrefectPayload } from "./prefectDashboard";
 
 export interface PrefectSanction {
   id: string;
@@ -42,7 +43,7 @@ export async function loadPrefectDiscipline(uid: string, schoolId: string, schoo
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "prefect-discipline", schoolId, schoolYearId }),
   });
-  const payload = await response.json().catch(() => ({})) as { sanctions?: PrefectSanction[]; error?: string };
+  const payload = await readPrefectPayload<{ sanctions?: PrefectSanction[] }>(response);
   if (!response.ok || !Array.isArray(payload.sanctions)) throw new Error(payload.error || "Discipline indisponible.");
   cache.set(cacheKey(uid, schoolId, schoolYearId), { sanctions: payload.sanctions, refreshSeen: options.headerRefresh ?? 0 });
   return payload.sanctions;

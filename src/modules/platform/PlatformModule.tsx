@@ -1351,7 +1351,7 @@ export function PlatformModule({
                   </button>
                 </span>
                 {customOptionPending && <span className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
-                  <span>Pour enregistrer « {canonicalSchoolOption(customSchoolOption)} » dans le catalogue global, saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</span>
+                  <span>Pour enregistrer «&nbsp;{canonicalSchoolOption(customSchoolOption)}&nbsp;» dans le catalogue global, saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</span>
                   <input aria-label="Confirmation d'ajout au catalogue global" value={customOptionConfirmation} onChange={(event) => setCustomOptionConfirmation(event.target.value)} className="input" autoComplete="off" disabled={customOptionSaving} />
                   <span className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setCustomOptionPending(false); setCustomOptionConfirmation(""); }} disabled={customOptionSaving}>Annuler</button>
@@ -2141,7 +2141,7 @@ export function PlatformModule({
       )}
 
       {adminRemovalTarget && (
-        <AdminDrawer title="Supprimer cet administrateur ?" onClose={closeAdminRemovalDialog} closeLabel="Annuler le retrait de l'administrateur">
+        <AdminDrawer title="Supprimer cet administrateur&nbsp;?" onClose={closeAdminRemovalDialog} closeLabel="Annuler le retrait de l'administrateur">
           <div className="grid gap-4">
             <Notice tone="error">
               Cette action retirera l'accès de cet administrateur à l'école tout en conservant les données historiques associées.
@@ -2158,7 +2158,7 @@ export function PlatformModule({
                 value={adminRemovalConfirmation}
                 onChange={(event) => setAdminRemovalConfirmation(event.target.value)}
                 className="input"
-                placeholder="Saisissez « SUPPRIMER ADMINISTRATEUR »"
+                placeholder="SUPPRIMER ADMINISTRATEUR"
                 disabled={adminRemovalLoading}
               />
             </label>

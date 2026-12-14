@@ -220,7 +220,8 @@ export function CoordinationDashboard({
 
   const cards: SphereItem[] = [
     { label: "Nombre total d'élèves", value: stats.totalStudents, tone: "bleu" },
-    { label: "Nombre de classes", value: stats.totalClasses, tone: "vert" },
+    // La Coordination ne lit pas les classes des écoles : ce chiffre vient des élèves, l'explication le dit (14/12/2026).
+    { label: "Nombre de classes", value: stats.totalClasses, tone: "vert", detail: "classes avec élèves" },
     { label: "Nombre total de parents", value: stats.totalParents, tone: "violet" },
     { label: "Administrateurs", value: stats.administrators, tone: "orange" },
     { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
@@ -322,8 +323,8 @@ function YearExclusionNotice({ exclusions, referenceYear, allExcluded }: { exclu
       : `Les chiffres ci-dessous ne comptent pas ${exclusions.length === 1 ? "l'école suivante" : `les ${exclusions.length} écoles suivantes`}.`}</p>
     {misaligned.length > 0 && <>
       <p>Année de référence de la Coordination : <b>{referenceYear ?? "non définie"}</b>. Ces écoles sont sur une autre année active :</p>
-      <ul className="ml-5 list-disc">{misaligned.map((item) => <li key={item.schoolId}><b>{item.schoolName}</b> : année active « {item.activeYearName} »</li>)}</ul>
-      <p><b>Pour corriger :</b> ouvrez Menu › Année scolaire et vérifiez la colonne « Alignement ». L'Administrateur de chaque école concernée doit activer l'année « {referenceYear ?? "de référence"} » ; ou, si toutes les écoles ont changé d'année, la Coordination ouvre la nouvelle année scolaire dans ce même menu.</p>
+      <ul className="ml-5 list-disc">{misaligned.map((item) => <li key={item.schoolId}><b>{item.schoolName}</b> : année active «&nbsp;{item.activeYearName}&nbsp;»</li>)}</ul>
+      <p><b>Pour corriger :</b> ouvrez Menu › Année scolaire et vérifiez la colonne « Alignement ». L'Administrateur de chaque école concernée doit activer l'année «&nbsp;{referenceYear ?? "de référence"}&nbsp;»&nbsp;; ou, si toutes les écoles ont changé d'année, la Coordination ouvre la nouvelle année scolaire dans ce même menu.</p>
     </>}
     {unreadable.length > 0 && <>
       <p>L'année active de ces écoles n'a pas pu être lue :</p>

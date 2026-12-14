@@ -3,8 +3,26 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.11] — 2026-12-14 — Correction
-- Messages de chargement clairs
+## [1.75.1] — 2026-12-14 — Correction
+- Petits défauts d'affichage
+- Nombre de classes : même définition partout (classes ouvertes, « dont X sans élèves ») sur l'Accueil de l'école, son PDF et l'Accueil du Préfet ; une classe divisée n'est plus comptée en double
+- Accueil du Préfet : titre « Pilotage de l'école » quand il couvre toute l'école ; message clair quand le serveur a une panne
+- Phrase des dépenses de l'Accueil plus simple quand il n'y a aucune dépense (montants inchangés)
+- Préfet : quand le serveur ne répond pas, message clair « Impossible de joindre Acadéa… » au lieu de « Personnel de mes sections indisponible »
+- « ? », « » » et « : » ne commencent plus une ligne sur petit téléphone ; bouton « PDF » de la Répartition entier
+- Détail d'une demande d'indisponibilité : date en français
+- Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
+- Homogénéité d'âge : les 3 filtres lisibles à 320 px (un par ligne)
+- Conseiller d'orientation, Résultats : nom complet de la classe (option, lettre de sous-classe) à côté du rang
+- Hors connexion : l'avertissement « section inconnue » n'apparaît plus deux fois
+
+## [1.75.0] — 2026-12-14 — Fonctionnalité
+- Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
+- Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes
+- Passage d'année à deux : les choix de l'autre personne ne sont jamais écrasés (refus clair) ; finaliste déjà sorti jamais remis en attente ; élève en attente toujours visible l'année suivante
+- « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
+- Passage d'année et « Élèves à placer » : cartes, étapes et boutons en parts égales sur toute la largeur, sans trou (2 par ligne sur téléphone)
+- Passage d'année : cartes du haut, liste des élèves et Résumé comptent chaque élève au même endroit ; une classe sans classe suivante reste « à confirmer » tant que la suite n'est pas choisie
 
 ## [1.74.10] — 2026-12-14 — Correction
 - Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair

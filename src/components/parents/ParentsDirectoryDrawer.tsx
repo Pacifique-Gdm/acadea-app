@@ -165,7 +165,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
                   setPrintError("");
                 }}
                 className="input pl-9"
-                placeholder="Nom, téléphone, e-mail, enfant, matricule, classe..."
+                placeholder="Nom, téléphone ou enfant…"
               />
             </span>
           </label>

@@ -1,3 +1,4 @@
+import { realtimeManagedCollections, type RealtimeManagedCollection } from "../utils/realtimeManagedCollections";
 import { isAdvisorRole } from "../utils/advisorRoles";
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { deleteField, doc as fieldDoc, updateDoc, type Firestore } from "@firebase/firestore";
@@ -49,15 +50,8 @@ export type PlatformSettings = {
 
 export type FirestoreBootstrapData = Pick<AppData, "users" | "schools" | "schoolYears">;
 
-export type RealtimeManagedCollection = "students" | "parents" | "feeTypes" | "payments" | "expenses" | "cashInflows" | "valves" | "disciplineSanctions";
-
-export function realtimeManagedCollections(role: AppUser["role"]): RealtimeManagedCollection[] {
-  if (role === "school_admin" || role === "cashier") return ["students", "parents", "feeTypes", "payments", "expenses", "cashInflows", "valves"];
-  if (role === "discipline_director") return ["students", "parents", "disciplineSanctions", "valves"];
-  if (role === "secretary") return ["students", "parents", "valves"];
-  if (role === "parent") return ["valves"];
-  return [];
-}
+export { realtimeManagedCollections };
+export type { RealtimeManagedCollection };
 
 const collectionMap: Partial<Record<CollectionKey, string>> = {
   users: "users",

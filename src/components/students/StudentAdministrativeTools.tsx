@@ -52,7 +52,7 @@ export function AgeHomogeneityDrawer({ open, onClose, user, data, school, year, 
     <AdminDrawer title="Tableau d’homogénéité d’âge" onClose={onClose} closeLabel="Fermer le tableau d’homogénéité d’âge">
       <div className="grid min-w-0 gap-4">
         {!canView && <Notice tone="error">Votre compte ne permet pas de consulter ce tableau.</Notice>}
-        <div className="grid min-w-0 grid-cols-3 gap-2">
+        <div className="grid min-w-0 gap-2 sm:grid-cols-3">
           <select value={archiveStatus} onChange={(event) => setArchiveStatus(event.target.value as typeof archiveStatus)} className="input" aria-label="Statut des élèves">
             <option value="all">Tous les statuts</option><option value="active">Actifs</option><option value="archived">Archivés</option>
           </select>

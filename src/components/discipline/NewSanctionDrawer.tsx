@@ -197,7 +197,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             value={studentSearch}
             onChange={(event) => setStudentSearch(event.target.value)}
             className="input"
-            placeholder="Nom, postnom, prénom, matricule ou classe"
+            placeholder="Nom, matricule ou classe"
           />
         </label>
         {normalizedSearch && (

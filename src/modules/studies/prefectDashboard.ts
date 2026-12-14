@@ -4,11 +4,27 @@
 import { getCurrentFirebaseIdToken } from "../../services/auth";
 import { resolveApiUrl } from "../../config/apiUrl";
 import type { AppUser } from "../../types";
+import { ServerReachError } from "../../services/serverRequest";
+
+/**
+ * Réponse du serveur pour les blocs du Préfet. Réponse illisible (serveur non joint, page d'erreur de l'hébergeur) :
+ * message commun « Impossible de joindre Acadéa… » au lieu d'un vague « … indisponible ». Lecture seule.
+ */
+export async function readPrefectPayload<T>(response: Response): Promise<T & { error?: string }> {
+  try {
+    return await response.json() as T & { error?: string };
+  } catch (cause) {
+    throw new ServerReachError("unreachable", cause);
+  }
+}
 
 export interface PrefectDashboard {
   sections: string[];
+  /** Vrai : le Préfet couvre toute l'école (toutes ses sections). */
+  wholeSchool?: boolean;
   today: string;
-  enrollment: { students: number; classes: number };
+  /** `classes` : classes ouvertes ; `emptyClasses` : parmi elles, celles sans élève (absent = aucune). */
+  enrollment: { students: number; classes: number; emptyClasses?: number };
   presence: { recorded: number; present: number; absent: number; rate: number | null };
   difficulty: { slot: string | null; slotLabel: string | null; threshold: number; evaluated: number; count: number };
   approvedAbsences: { count: number; items: Array<{ teacherName: string; requestType: "FULL_DAY" | "TIME_RANGE"; startTime?: string; endTime?: string }> };
@@ -53,7 +69,7 @@ export async function loadPrefectDashboard(uid: string, schoolId: string, school
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "prefect-dashboard", schoolId, schoolYearId, today }),
   });
-  const payload = await response.json().catch(() => ({})) as Partial<PrefectDashboard> & { error?: string };
+  const payload = await readPrefectPayload<Partial<PrefectDashboard>>(response);
   if (!response.ok || !payload.enrollment || !payload.presence || !payload.difficulty || !payload.approvedAbsences) {
     throw new Error(payload.error || "Tableau de pilotage indisponible.");
   }

@@ -24,6 +24,7 @@ import { formatCount } from "../../utils/numberFormat";
 import { activeDashboardPersonnelCounts, uniqueActiveParentCount } from "../../utils/dashboardPopulationStats";
 import { canonicalOperationalClasses, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
+import { emptyClassesLabel, openClassCount } from "../../utils/operationalClasses.js";
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppUser, CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -359,13 +360,13 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const totalActiveStudents = filteredStudents.length;
   const totalUniqueParents = usePersistentMemo(() => uniqueActiveParentCount(filteredParents), [filteredParents], "dashboard.totalUniqueParents");
   const personnelCounts = usePersistentMemo(() => activeDashboardPersonnelCounts(data.users, school.id), [data.users, school.id], "dashboard.personnelCounts");
-  const operationalClassCount = usePersistentMemo(() => canonicalOperationalClasses(
+  const openClasses = usePersistentMemo(() => openClassCount(canonicalOperationalClasses(
     schoolClasses,
     activeStudents,
     school.id,
     year.id,
     sectionFilter === "all" ? undefined : [sectionFilter],
-  ).length, [activeStudents, school.id, schoolClasses, sectionFilter, year.id], "dashboard.operationalClassCount");
+  ), activeStudents), [activeStudents, school.id, schoolClasses, sectionFilter, year.id], "dashboard.openClasses");
   const classDisplayRows = usePersistentMemo(
     () => buildDashboardClassRows(filteredStudents),
     [filteredStudents],
@@ -459,7 +460,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
   const cards: SphereItem[] = [
     { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
-    { label: "Nombre de classes", value: operationalClassCount, tone: "vert", icon: SchoolIcon },
+    { label: "Nombre de classes", value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined, tone: "vert", icon: SchoolIcon },
     { label: "Nombre total de parents", value: totalUniqueParents, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
@@ -503,7 +504,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       totalBoys,
       totalStudents,
       activeStudents: totalActiveStudents,
-      totalClasses: operationalClassCount,
+      totalClasses: openClasses.total,
+      emptyClasses: openClasses.empty,
       totalParents: totalUniqueParents,
       administrators: personnelCounts.school_admin,
       cashiers: personnelCounts.cashier,

@@ -44,24 +44,24 @@ export function ActivationSteps() {
   return <>
     <p className="mt-2 font-semibold">Avant l’activation</p>
     <ol className="ml-5 mt-1 grid list-decimal gap-1">
-      <li>Créer la répartition : « + Ajouter », choisir le frais et les classes, puis les rubriques (en pourcentage ou en montant fixe ; le reste va dans « Non affecté »). Une rubrique créée par « + Nouvelle rubrique… » n’est enregistrée qu’avec la répartition.</li>
-      <li>Préparer et publier : un seul bouton prépare puis publie toutes les classes enregistrées.</li>
+      <li>Créer la répartition&nbsp;: «&nbsp;+&nbsp;Ajouter&nbsp;», choisir le frais et les classes, puis les rubriques (en pourcentage ou en montant fixe&nbsp;; le reste va dans «&nbsp;Non affecté&nbsp;»). Une rubrique créée par «&nbsp;+&nbsp;Nouvelle rubrique…&nbsp;» n’est enregistrée qu’avec la répartition.</li>
+      <li>Préparer et publier&nbsp;: un seul bouton prépare puis publie toutes les classes enregistrées.</li>
     </ol>
     <p className="mt-2 font-semibold">Ensuite, 3 étapes</p>
     <ol className="ml-5 mt-1 grid list-decimal gap-1">
-      <li>Vérifier et justifier : Acadéa examine les encaissements et dépenses déjà enregistrés. Les écritures signalées s’affichent sur le même écran : justifiez-les par une preuve Acadéa ou par un motif écrit (avec une photo si vous en avez une).</li>
-      <li>Valider le solde de départ : comptez la caisse, partagez les fonds entre les rubriques ; le reste va dans « Non affecté » avec une justification. Un écart de caisse ou des dépenses supérieures aux encaissements se déclarent avec un motif. Confirmez avec « VALIDER LE SOLDE DE DÉPART ». Tant que l’école n’est pas active, « Annuler ce solde » permet de le refaire.</li>
-      <li>Activer : le même administrateur tape la phrase demandée.</li>
+      <li>Vérifier et justifier&nbsp;: Acadéa examine les encaissements et dépenses déjà enregistrés. Les écritures signalées s’affichent sur le même écran&nbsp;: justifiez-les par une preuve Acadéa ou par un motif écrit (avec une photo si vous en avez une).</li>
+      <li>Valider le solde de départ&nbsp;: comptez la caisse, partagez les fonds entre les rubriques&nbsp;; le reste va dans «&nbsp;Non affecté&nbsp;» avec une justification. Un écart de caisse ou des dépenses supérieures aux encaissements se déclarent avec un motif. Confirmez avec «&nbsp;VALIDER LE SOLDE DE DÉPART&nbsp;». Tant que l’école n’est pas active, «&nbsp;Annuler ce solde&nbsp;» permet de le refaire.</li>
+      <li>Activer&nbsp;: le même administrateur tape la phrase demandée.</li>
     </ol>
-    <p className="mt-2">Une école sans aucun paiement ni dépense cette année passe directement à « Activer ». Un encaissement reçu pendant ces étapes ne fait rien recommencer : il est réparti à l’activation.</p>
+    <p className="mt-2">Une école sans aucun paiement ni dépense cette année passe directement à «&nbsp;Activer&nbsp;». Un encaissement reçu pendant ces étapes ne fait rien recommencer&nbsp;: il est réparti à l’activation.</p>
     <p className="mt-2 font-semibold">Après l’activation</p>
     <ul className="ml-5 mt-1 grid list-disc gap-1">
-      <li>Chaque paiement est réparti automatiquement. Un paiement qui ne peut pas l’être tout de suite est quand même encaissé et attend : il n’est jamais bloqué.</li>
-      <li>Les arriérés vont dans leurs propres lignes « … (arriéré AAAA-AAAA) ».</li>
-      <li>Cas sociaux (tableau 2) : une partie 2 peut être publiée à part pour chaque frais. Elle s’applique dès le premier paiement réparti d’un cas social après sa publication. Une nouvelle partie 2 s’applique aux paiements suivants de cet élève.</li>
+      <li>Chaque paiement est réparti automatiquement. Un paiement qui ne peut pas l’être tout de suite est quand même encaissé et attend&nbsp;: il n’est jamais bloqué.</li>
+      <li>Les arriérés vont dans leurs propres lignes «&nbsp;… (arriéré AAAA-AAAA)&nbsp;».</li>
+      <li>Cas sociaux (tableau 2)&nbsp;: une partie 2 peut être publiée à part pour chaque frais. Elle s’applique dès le premier paiement réparti d’un cas social après sa publication. Une nouvelle partie 2 s’applique aux paiements suivants de cet élève.</li>
       <li>Chaque dépense est imputée à une rubrique, dans la limite de son disponible.</li>
-      <li>Un nouveau frais peut être ajouté et publié ; il ne concerne que les nouveaux encaissements.</li>
-      <li>« Partager » : donner au personnel choisi une vue en lecture seule de la ligne d’ensemble des rubriques partagées. L’onglet « Partage répartition » permet de la retirer.</li>
+      <li>Un nouveau frais peut être ajouté et publié&nbsp;; il ne concerne que les nouveaux encaissements.</li>
+      <li>«&nbsp;Partager&nbsp;»&nbsp;: donner au personnel choisi une vue en lecture seule de la ligne d’ensemble des rubriques partagées. L’onglet «&nbsp;Partage répartition&nbsp;» permet de la retirer.</li>
     </ul>
   </>;
 }

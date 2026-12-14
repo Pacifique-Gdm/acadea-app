@@ -11,7 +11,8 @@ import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
-import { Banknote, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
+import { ArchivedStudentsImportDrawer } from "../../components/students/ArchivedStudentsImportDrawer";
+import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -147,6 +148,8 @@ export function MenuModule({
   const [schoolLogoDraft, setSchoolLogoDraft] = useState<string | null>(null);
   const currentSchoolLogo = useSchoolLogo(school);
   const [cashierArchiveOpen, setCashierArchiveOpen] = useState(false);
+  // Passage d'année (1.74.0, étape 4) : l'Administrateur le fait avec le Secrétaire.
+  const [yearPassageOpen, setYearPassageOpen] = useState(false);
   const [schoolSaveStatus, setSchoolSaveStatus] = useState<"success" | "error" | "">("");
   const [schoolSaveMessage, setSchoolSaveMessage] = useState("");
   const [schoolSaving, setSchoolSaving] = useState(false);
@@ -981,7 +984,7 @@ export function MenuModule({
             {schoolSectionPending && (
               <div role="group" aria-labelledby="school-section-confirmation-title" className="grid min-w-0 max-w-full gap-3 rounded border border-amber-200 bg-amber-50 p-3">
                 <p id="school-section-confirmation-title" className="break-words text-sm font-semibold text-amber-950">
-                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section « {schoolSectionPending.level} », saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
+                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section «&nbsp;{schoolSectionPending.level}&nbsp;», saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
                 </p>
                 <input aria-label="Phrase de confirmation de la section" value={schoolSectionConfirmation} onChange={(event) => setSchoolSectionConfirmation(event.target.value)} className="input min-w-0 w-full max-w-full" autoComplete="off" disabled={schoolSectionSaving} />
                 <ErrorNotice error={schoolSectionError} onRetry={() => void confirmSchoolSectionChange()} />
@@ -1032,7 +1035,7 @@ export function MenuModule({
                   <Plus className="h-4 w-4" /> Ajouter
                 </button>
                 {schoolOptionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 sm:col-span-2">
-                  <p className="text-sm font-semibold text-amber-900">Pour ajouter « {canonicalSchoolOption(schoolOptionDraft)} », saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
+                  <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{canonicalSchoolOption(schoolOptionDraft)}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                   <input aria-label="Phrase de confirmation de l'ajout de l'option" value={schoolOptionAddConfirmation} onChange={(event) => setSchoolOptionAddConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" disabled={schoolOptionAdding} />
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setSchoolOptionAddPending(false); setSchoolOptionAddConfirmation(""); }} disabled={schoolOptionAdding}>Annuler</button>
@@ -1579,11 +1582,15 @@ export function MenuModule({
       const section = visibleMenuSections.find((item) => item.id === id);
       return section ? [{ key: section.id, title: section.title, description: section.description, icon: section.icon, onOpen: () => openMenuSection(section.id) }] : [];
     };
+    const yearPassageYear = years.find((item) => item.id === school.activeSchoolYearId && item.status === "active");
     const adminMenuFamilies: MenuFamily[] = [
       { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'établissement, année et horaire.", icon: Building2, colorClass: "bg-ink", tools: [
         ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
         ...sectionTool("biometrics"),
         { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
+        ...(yearPassageYear ? [{ key: "yearPassage", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, avec le Secrétaire.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage",
+          render: (trigger: MenuToolTrigger) => <>{trigger(() => setYearPassageOpen(true))}
+            <ArchivedStudentsImportDrawer open={yearPassageOpen} onClose={() => setYearPassageOpen(false)} user={user} data={data} school={school} year={yearPassageYear} updateData={updateData} /></> }] : []),
         ...sectionTool("school"),
       ] },
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [

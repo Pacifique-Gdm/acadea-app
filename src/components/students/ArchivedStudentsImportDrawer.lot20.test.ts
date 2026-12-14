@@ -27,17 +27,19 @@ describe("lot 20 : écran de la Secrétaire", () => {
     const review = summarize(status, { "Maternelle 2::": "open", "8ème CTEB::": "open" }, new Set(["f2"]));
     expect(review).toMatchObject({ promoted: 3, missing: [], openedClasses: ["Maternelle 3", "1ère Humanité"] });
     const html = renderToStaticMarkup(createElement(AnnualSummary, { review }));
-    expect(html).toContain("Élève f1 (4ème Humanité) : Finaliste : fin du cycle secondaire");
+    // 1.74.0 : la 4ème Humanité est en attente de l'Examen d'État, jamais parmi les partants.
+    expect(html).toContain("4ème Humanité : en attente des résultats de l&#x27;Examen d&#x27;État (2)");
+    expect(html).not.toContain("Élève f1 (");
     expect(html).toContain("Élève p1 (6ème Primaire) : Fin de parcours dans l&#x27;école : cycle CTEB non organisé");
     expect(html).not.toContain("Élève f2 (");
     expect(html).toContain("Élèves entrant en 1ère Humanité sans option (1)");
   });
 
-  it("propose les deux choix par groupe et le retrait d'un partant", () => {
-    const html = renderToStaticMarkup(createElement(AnnualDecisions, { status, decisions: {}, retained: new Set<string>(), locked: false, onDecide: () => {}, onToggleRetained: () => {} }));
+  it("propose les deux choix par groupe, sans case Garder", () => {
+    const html = renderToStaticMarkup(createElement(AnnualDecisions, { status, decisions: {}, locked: false, onDecide: () => {} }));
     expect(html.match(/Ouvrir la classe suivante/g)).toHaveLength(3);
     expect(html.match(/Les élèves quittent l&#x27;école/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(html).toContain("Finalistes de 4ème Humanité (2)");
-    expect(html.match(/Garder \(retirer des partants\)/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(html).toContain("4ème Humanité : en attente des résultats de l&#x27;Examen d&#x27;État (2)");
+    expect(html.match(/Garder/g)).toBeNull();
   });
 });

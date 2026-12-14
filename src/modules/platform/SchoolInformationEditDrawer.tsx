@@ -73,7 +73,7 @@ export function SchoolInformationEditDrawer({
           </select>
         </label>
         <label className="col-span-full grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
-          Saisissez exactement « {SCHOOL_INFORMATION_CONFIRMATION} »
+          Saisissez exactement «&nbsp;{SCHOOL_INFORMATION_CONFIRMATION}&nbsp;»
           <input
             className="input min-w-0 w-full bg-white"
             value={confirmation}

@@ -51,7 +51,7 @@ describe("Phrases de confirmation : avec ou sans accents", () => {
     const platform = read("../modules/platform/PlatformModule.tsx");
     expect(platform).toContain('placeholder="SUPPRIMER ÉCOLE"');
     expect(platform).not.toContain("SUPPRIMER ECOLE");
-    expect(read("../components/students/ArchivedStudentsImportDrawer.tsx")).toContain('placeholder="IMPORTER LES ÉLÈVES"');
+    expect(read("../components/students/ArchivedStudentsImportDrawer.tsx")).toContain(`placeholder="CONFIRMER LE PASSAGE D'ANNÉE"`);
   });
 });
 

@@ -158,7 +158,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
       {pending && (
         <div role="group" aria-label="Confirmer le changement d'image" className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3">
           <p className="text-sm font-semibold text-amber-900">
-            {pending === "save" ? "Remplacer l'image de l'écran de connexion pour tous les utilisateurs ?" : "Revenir à l'image d'origine pour tous les utilisateurs ?"}
+            {pending === "save" ? "Remplacer l'image de l'écran de connexion pour tous les utilisateurs ?" : "Revenir à l'image d'origine pour tous les utilisateurs\u00a0?"}
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => setPending(null)}>Annuler</button>
