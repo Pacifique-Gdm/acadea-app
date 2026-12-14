@@ -65,7 +65,7 @@ export function FinancialWaiting({ readiness, label = "Chargement des paiements�
 }
 
 /** Montre l'écran seulement quand toutes les données de montants sont reçues. */
-export function FinancialGate({ readiness, children, label }: { readiness: FinancialReadiness; children: ReactNode; label?: string }) {
+export function FinancialGate({ readiness, children, label }: { readiness: FinancialReadiness; children?: ReactNode; label?: string }) {
   if (readiness.pending || readiness.error) return <FinancialWaiting readiness={readiness} label={label} />;
   return <>{children}</>;
 }
