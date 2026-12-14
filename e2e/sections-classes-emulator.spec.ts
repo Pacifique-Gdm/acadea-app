@@ -137,7 +137,7 @@ async function visitRoles(browser: import("@playwright/test").Browser, f: Return
     const { page, context } = await f.session(browser, key, handlers, undefined, prepare);
     try {
       page.setDefaultTimeout(60_000);
-      await expect(page.getByRole("heading", { name: "Direction des études" })).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByRole("navigation", { name: "Navigation Direction des études" })).toBeVisible({ timeout: 90_000 });
       await check(page, tokens, `${prefix}-${key}-accueil`, ambiguous && !wholeSchool);
       await bottomTab(page, "Enseignants");
       await expect(page.getByText("Chargement", { exact: false }).first()).toBeHidden({ timeout: 60_000 }).catch(() => undefined);
