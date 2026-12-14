@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.74.0] — 2026-12-13 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, Administrateur et Secrétaire, consultation
 
+## [1.73.3] — 2026-12-13 — Correction
+- Répartition des frais : étiquette verte « Répartition active » ou grise « Répartition inactive » au lieu de l'année
+
 ## [1.73.2] — 2026-12-13 — Correction
 - Refus de supprimer une sous-classe ou une option qui a des élèves
 
