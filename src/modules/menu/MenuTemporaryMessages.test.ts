@@ -20,7 +20,7 @@ describe("messages temporaires du Menu Administrateur", () => {
     expect(source).toContain("function clearMenuMessages()");
     expect(source).toContain("function closeActiveMenuSection()");
     expect(source).toContain("onClose={closeActiveMenuSection}");
-    expect(source).toContain("clearMenuMessages(); if (section.id ===");
+    expect(source).toContain("clearMenuMessages(); if (sectionId ===");
   });
 
   it("préserve les annonces accessibles", () => {

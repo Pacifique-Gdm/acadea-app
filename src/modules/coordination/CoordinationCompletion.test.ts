@@ -163,7 +163,9 @@ describe("finalisation du module Coordination", () => {
   });
 
   it("place le Menu verticalement et réutilise le bouton Déconnexion partagé", () => {
-    expect(menu).toContain("LogoutButton");
+    // 14/12/2026 : Menu en familles commun (une carte sous l'autre), qui contient le bouton Déconnexion partagé.
+    expect(menu).toContain("<RoleMenuFamilies role={user.role} onLogout={onLogout}");
+    expect(read("src", "modules", "menu", "RoleMenuFamilies.tsx")).toContain("<LogoutButton onClick={onLogout} />");
     expect(menu).not.toContain("sm:grid-cols-2 lg:grid-cols-3");
   });
 
