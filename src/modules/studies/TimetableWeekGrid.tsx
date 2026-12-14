@@ -13,8 +13,8 @@ function Cell({ cell }: { cell: TimetableGridCell }) {
 }
 
 /** Couleurs de l'horaire ; affichée dès qu'un horaire montre ses heures bloquées ou libres. */
-export function TimetableLegend() {
-  return <div className="grid grid-cols-3 gap-2 text-left text-xs" aria-label="Couleurs de l’horaire"><span className="rounded border border-slate-200 bg-white p-2">Cours</span><span className="horaire-bloquee rounded border p-2 font-semibold">Heure bloquée</span><span className="horaire-libre rounded border p-2 font-semibold">Heure libre</span></div>;
+export function TimetableLegend({ free = true }: { free?: boolean }) {
+  return <div className={`grid ${free ? "grid-cols-3" : "grid-cols-2"} gap-2 text-left text-xs`} aria-label="Couleurs de l’horaire"><span className="rounded border border-slate-200 bg-white p-2">Cours</span><span className="horaire-bloquee rounded border p-2 font-semibold">Heure bloquée</span>{free && <span className="horaire-libre rounded border p-2 font-semibold">Heure libre</span>}</div>;
 }
 
 /** Semaine d'une classe : grille entière quand la place suffit, sinon un jour à la fois. */
@@ -24,7 +24,7 @@ export function TimetableWeekGrid({ cells, days, label }: { cells: TimetableGrid
   const slots = [...new Map(cells.map((cell) => [`${cell.startTime}|${cell.endTime}`, { startTime: cell.startTime, endTime: cell.endTime }])).values()]
     .sort((left, right) => left.startTime.localeCompare(right.startTime) || left.endTime.localeCompare(right.endTime));
   const at = (dayOfWeek: string, slot: { startTime: string; endTime: string }) => cells.filter((cell) => cell.dayOfWeek === dayOfWeek && cell.startTime === slot.startTime && cell.endTime === slot.endTime);
-  return <div className="horaire-grille min-w-0 rounded border bg-white p-3" role="region" aria-label={label}>
+  return <div className="horaire-grille min-w-0 rounded border border-slate-200 bg-white p-3" role="region" aria-label={label}>
     <div className="horaire-jour grid gap-2">
       <div className="grid grid-cols-3 gap-2">{days.map((item) => <button key={item} type="button" aria-pressed={item === day} className={`secondary-button min-w-0 justify-center px-1 ${item === day ? "horaire-choisi" : ""}`} onClick={() => setChosenDay(item)}>{studyDayLabel(item).slice(0, 3)}</button>)}</div>
       <h3 className="font-bold text-ink">{studyDayLabel(day)}</h3>

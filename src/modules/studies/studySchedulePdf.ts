@@ -14,17 +14,19 @@ export async function exportFilteredStudySchedulePdf(input: { school: School; ye
   const when = (row: typeof rows[number]) => ({ dayOfWeek: row.hour?.dayOfWeek ?? row.entry!.dayOfWeek, startTime: row.hour?.startTime ?? startOf.get(row.entry!.periodId) });
   if (input.hourRows?.length) rows.sort((left, right) => compareScheduleHours(when(left), when(right)));
   const course = (render: (item: TimetableEntry) => string, special: (hour: ScheduleHourRow) => string) => (row: typeof rows[number]) => row.hour ? special(row.hour) : render(row.entry!);
+  // Largeurs fixées seulement avec des heures bloquées ou libres : leurs noms longs couperaient « Enseignant ».
+  const width = (weight: number) => input.hourRows?.length ? { weight } : {};
   const table = pdfTable<typeof rows[number]>([
-    { header: "Jour", render: course((item) => studyDayLabel(item.dayOfWeek), (hour) => studyDayLabel(hour.dayOfWeek)) },
-    { header: "Classe", render: course((item) => {
+    { header: "Jour", ...width(11), render: course((item) => studyDayLabel(item.dayOfWeek), (hour) => studyDayLabel(hour.dayOfWeek)) },
+    { header: "Classe", ...width(18), render: course((item) => {
       const assignment = input.assignments.find((candidate) => candidate.id === item.assignmentId);
       const { name, scope } = scheduleClassPresentation(item, assignment, input.classes, input.school.schoolOptions);
       return scope ? `${name} — ${scope}` : name;
     }, (hour) => hour.classLabel) },
-    { header: "Enseignant", render: course((item) => label(input.teachers, item.teacherId, "fullName"), () => "—") },
-    { header: "Cours", render: course((item) => label(input.subjects, item.subjectId, "name"), (hour) => hour.kind === "blocked" ? `${hour.label} (heure bloquée)` : hour.label) },
-    { header: "Période", render: course((item) => schedulePeriodLabel(item.periodId, input.periods), (hour) => hour.periodLabel) },
-    { header: "Salle", render: course((item) => item.roomId ? label(input.rooms, item.roomId, "name") : "—", () => "—") },
+    { header: "Enseignant", ...width(17), render: course((item) => label(input.teachers, item.teacherId, "fullName"), () => "—") },
+    { header: "Cours", ...width(23), render: course((item) => label(input.subjects, item.subjectId, "name"), (hour) => hour.kind === "blocked" ? `${hour.label} (heure bloquée)` : hour.label) },
+    { header: "Période", ...width(22), render: course((item) => schedulePeriodLabel(item.periodId, input.periods), (hour) => hour.periodLabel) },
+    { header: "Salle", ...width(9), render: course((item) => item.roomId ? label(input.rooms, item.roomId, "name") : "—", () => "—") },
   ], rows, "Aucun créneau pour ce filtre.", { rowClass: (row) => row.hour ? pdfHourClass(row.hour.kind) : "" });
   await renderAcadPdfPreview({ filename: `horaire-${input.year.name}.pdf`, title: "Horaire", school: input.school, year: input.year, subtitle: input.filterLabel, sections: [pdfSection("Horaire filtré", `<p><strong>Filtre :</strong> ${escapePdfHtml(input.filterLabel)}</p>${table}`)] });
 }
