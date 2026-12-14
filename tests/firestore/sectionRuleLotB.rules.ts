@@ -37,9 +37,11 @@ describe("Lot B — règles de la règle unique des sections", () => {
         await assertFails(getDoc(doc(context("partiel", role), "students/sans-section")));
         await assertSucceeds(getDoc(doc(context("partiel", role), "students/secondaire")));
       });
-      it(`${role} sans section : lit tout (inchangé)`, async () => {
+      // 13/12/2026 (accord 3 de Pacifique) : sans section = refusé (avant : lit tout).
+      it(`${role} sans section : ne lit aucun élève`, async () => {
         await account("libre", role);
-        await assertSucceeds(getDoc(doc(context("libre", role), "students/sans-section")));
+        await assertFails(getDoc(doc(context("libre", role), "students/sans-section")));
+        await assertFails(getDoc(doc(context("libre", role), "students/secondaire")));
       });
     }
     it("sections d'une autre école : jamais élargi", async () => {
@@ -49,9 +51,10 @@ describe("Lot B — règles de la règle unique des sections", () => {
   });
 
   describe("B2 — lecture directe des demandes d'indisponibilité", () => {
-    it("compte sans section : lecture directe gardée", async () => {
+    // 13/12/2026 (accord 3 de Pacifique) : sans section = refusé (avant : lecture directe gardée).
+    it("compte sans section : plus de lecture directe", async () => {
       await account("libre", "study_director");
-      await assertSucceeds(getDoc(doc(context("libre", "study_director"), "teacherAvailabilityRequests/r")));
+      await assertFails(getDoc(doc(context("libre", "study_director"), "teacherAvailabilityRequests/r")));
     });
     it("compte avec sections (même couvrant toute l'école) : passe par le serveur", async () => {
       await account("partiel", "study_director", ["Secondaire"]);

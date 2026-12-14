@@ -29,6 +29,8 @@ import { subscribeToStudentMedicalRecords } from "../../services/studentMedicalR
 import { refreshErrorMessage } from "../../utils/refreshErrors";
 import { buildFeeTargetChoices, feeTargetClassName } from "../../utils/feeTargets";
 import { feeTypeBusinessKey } from "../../utils/feeTypeIdentity";
+import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
+import { SECTIONS_REQUIRED_MESSAGE, isSectionRole, sectionsMissing } from "../../utils/sectionRoles";
 import { getSchoolEducationLevels, getSchoolSections, schoolSectionLabels, toggleSchoolEducationLevel } from "../../utils/schoolConfig";
 import { normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
@@ -154,8 +156,9 @@ export function MenuModule({
   const schoolSectionSavingRef = useRef(false);
   const [schoolUserRole, setSchoolUserRole] = useState<SchoolUserProvisionRole>("cashier");
   const [schoolUserSections, setSchoolUserSections] = useState<SchoolSection[]>([]);
-  // Lots 10 et 11 : la section est obligatoire pour un conseiller (décision de l'utilisateur).
-  const advisorNeedsSection = (schoolUserRole === "pedagogical_advisor" || schoolUserRole === "orientation_advisor") && schoolUserSections.length === 0;
+  // 13/12/2026 (décision de Pacifique) : au moins une section pour tout rôle à sections (conseillers compris).
+  // (nom historique « advisorNeedsSection » : couvre maintenant tous les rôles à sections)
+  const advisorNeedsSection = sectionsMissing(isSectionRole(schoolUserRole), schoolUserSections);
   const [schoolUserStudyFunction, setSchoolUserStudyFunction] = useState<StudyFunction | "">("");
   // 01/12/2026 (maquette validée par Pacifique) : fonction obligatoire à la création seulement ; aucun droit ne change.
   const studyFunctionMissing = schoolUserRole === "study_director" && !schoolUserStudyFunction;
@@ -573,7 +576,7 @@ export function MenuModule({
   }
 
   async function saveSchoolUser() {
-    if (advisorNeedsSection) { setCashierError("La section est obligatoire pour un conseiller."); return; }
+    if (advisorNeedsSection) { setCashierError(SECTIONS_REQUIRED_MESSAGE); return; }
     if (studyFunctionMissing) { setCashierError("La fonction est obligatoire pour la Direction des études."); return; }
     if (schoolUserSubmitting) return;
     setCashierError("");
@@ -1194,6 +1197,7 @@ export function MenuModule({
             </select>
           </label>}
           <MultiSelectDropdown label="Sections" options={schoolSectionChoices.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={schoolUserSections} onChange={(values) => setSchoolUserSections(values as SchoolSection[])} placeholder={schoolSectionChoices.length ? "Non renseignée" : "Aucune section disponible"} />
+          <SectionsShortcut sections={schoolSectionChoices} values={schoolUserSections} onChange={setSchoolUserSections} required={isSectionRole(schoolUserRole)} />
           <PersonNameFields value={schoolUserNameDraft} onChange={setSchoolUserNameDraft} />
           <Field label="Téléphone" value={cashierPhone} onChange={(value) => {
             setCashierPhone(value);
@@ -1207,7 +1211,6 @@ export function MenuModule({
             visible={showCashierPassword}
             onToggle={() => setShowCashierPassword(!showCashierPassword)}
           />
-          {advisorNeedsSection && <p className="text-sm text-amber-800">La section est obligatoire pour un conseiller.</p>}
           {studyFunctionMissing && <p className="text-sm text-amber-800" data-testid="study-function-missing">À compléter : Fonction</p>}
           <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || Boolean(personNameDraftProblem(schoolUserNameDraft)) || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
             <UserRound className="h-4 w-4" /> {schoolUserSubmitting ? "Création..." : "Créer le personnel"}

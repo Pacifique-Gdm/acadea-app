@@ -18,6 +18,7 @@ import { prepareManagerCleanup, setSectionSettingsManager } from "./_lib/section
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
 import { readPersonName } from "./_lib/personName.js";
+import { SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
@@ -765,7 +766,7 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
     const email = normalizeEmail(body.email);
     const profile = normalizePersonnelProfile(body.profile);
     if (!name || !phone || !email) throw Object.assign(new Error("Nom, téléphone et e-mail sont requis."), { statusCode: 400, code: "invalid-argument" });
-    if (ADVISOR_ACCOUNT_ROLES.includes(target.role) && !sectionIds.length) throw Object.assign(new Error("La section est obligatoire pour un conseiller."), { statusCode: 400, code: "invalid-argument" });
+    if (isSectionRole(target.role) && !sectionIds.length) throw Object.assign(new Error(SECTIONS_REQUIRED_MESSAGE), { statusCode: 400, code: "invalid-argument" });
     const schoolSnapshot = await db.doc(`schools/${schoolId}`).get();
     assertSectionsBelongToSchool(sectionIds, schoolSnapshot.data());
     if (caller.role === "study_director") assertStudyDirectorSections(callerProfile, sectionIds, Array.isArray(target.sectionIds) && target.sectionIds.length ? target.sectionIds : (target.section ? [target.section] : []));
@@ -1065,9 +1066,10 @@ export default async function handler(req, res) {
       sendJson(res, 400, { error: "Role a provisionner invalide.", code: "invalid-argument" });
       return;
     }
-    // Lots 10 et 11 : un conseiller a toujours au moins une section (jamais « toute l'école » par défaut).
-    if (ADVISOR_ACCOUNT_ROLES.includes(role) && !sectionIds.length) {
-      sendJson(res, 400, { error: "La section est obligatoire pour un conseiller.", code: "invalid-argument" });
+    // Lots 10 et 11, puis 13/12/2026 (décision de Pacifique) : tout rôle à sections a au moins une section
+    // (jamais « toute l'école » par défaut). Toute l'école = toutes les sections cochées.
+    if (isSectionRole(role) && !sectionIds.length) {
+      sendJson(res, 400, { error: SECTIONS_REQUIRED_MESSAGE, code: "invalid-argument" });
       return;
     }
 

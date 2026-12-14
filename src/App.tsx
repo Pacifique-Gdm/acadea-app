@@ -15,6 +15,7 @@ import { afterSessionCleanup, classifyAuthTransition, cleanAfterAccountSwitch, c
 import { prepareOfflineContext } from "./services/offlineContext";
 import { prepareOfflineShell } from "./services/offlineShell";
 import { AccessDenied } from "./components/auth/AccessDenied";
+import { NO_SECTION_ASSIGNED_MESSAGE, noSectionAssigned } from "./utils/sectionRoles";
 import { SuspendedSchool } from "./components/auth/SuspendedSchool";
 import { ActivityHistoryContent } from "./components/history/ActivityHistoryContent";
 import { LoginScreen } from "./components/auth/LoginScreen";
@@ -1202,6 +1203,11 @@ export default function App() {
 
   if ((!validateSchoolStaff(user) && !validateParent(user) && !validateDisciplineDirector(user) && !validateStudyDirector(user) && !validateSecretary(user) && !validateTeacher(user) && !validateAdvisor(user)) || !school) {
     return <AccessDenied onLogout={logout} />;
+  }
+
+  // 13/12/2026 (décision de Pacifique) : un ancien compte d'un rôle à sections sans aucune section ne voit rien.
+  if (noSectionAssigned(user)) {
+    return <AccessDenied onLogout={logout} title="Aucune section" message={NO_SECTION_ASSIGNED_MESSAGE} />;
   }
 
   if (!selectedYear) {

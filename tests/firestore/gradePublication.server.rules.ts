@@ -32,7 +32,7 @@ beforeEach(async () => {
   for (const [path, value] of Object.entries({
     "schools/school": { status: "active", activeSchoolYearId: "year", currency: "CDF" },
     "schoolYears/year": { schoolId: "school", name: "2027-2028", status: "active", currency: "CDF" },
-    "users/director": { role: "study_director", schoolId: "school", active: true },
+    "users/director": { role: "study_director", schoolId: "school", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
     "users/parent-user": { role: "parent", schoolId: "school", parentId: "parent", active: true },
     "users/other-parent": { role: "parent", schoolId: "school", parentId: "other", active: true },
     "classes/class": { schoolId: "school", schoolYearId: "year", name: "Classe fictive", active: true },

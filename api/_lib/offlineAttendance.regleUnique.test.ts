@@ -34,10 +34,11 @@ function fixture() {
 }
 
 describe("Lot B — présence hors ligne et règle unique des sections", () => {
-  it("Directeur sans section : toute l'école", async () => {
+  // 13/12/2026 (décision de Pacifique) : sans section = rien (jamais toute l'école).
+  it("Directeur sans section : refusé", async () => {
     const { db, rows } = fixture();
     delete rows.get("users/director-a")!.sectionIds;
-    await expect(syncOfflineAttendance({ db, caller, body })).resolves.toMatchObject({ ok: true });
+    await expect(syncOfflineAttendance({ db, caller, body })).rejects.toMatchObject({ status: 403, code: "permission-denied" });
   });
   it("Directeur couvrant toutes les sections de l'école : élève d'une section hors école accepté", async () => {
     const { db, rows } = fixture();
