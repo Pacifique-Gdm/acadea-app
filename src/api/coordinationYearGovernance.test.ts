@@ -132,6 +132,17 @@ describe("gouvernance Coordination — régression clôture/réactivation", () =
     expect((await call("reactivate", { operationId: governance()?.operationId })).statusCode).toBe(409);
     vi.useRealTimers();
   });
+  it("carte « Passage d'année » : écrit le nom de la Coordination sur chaque année ouverte ; sans nom, l'ouverture marche quand même", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-08-15T10:00:00.000Z"));
+    for (const name of ["  Les Baobabs ", undefined]) {
+      state.records.delete("schoolYears/school-a__2027-2028"); state.records.delete("schoolYears/school-b__2027-2028");
+      for (const id of ["a", "b"]) { state.records.get(`schools/school-${id}`)!.activeSchoolYearId = ""; state.records.get(`schoolYears/year-${id}`)!.status = "archived"; }
+      state.records.set("coordinations/coord-a", { ...state.records.get("coordinations/coord-a"), name });
+      expect((await call("open", { name: "2027-2028", requestId: `request-open-${name ? "nom" : "sans"}` })).statusCode).toBe(200);
+      for (const id of ["a", "b"]) expect(state.records.get(`schoolYears/school-${id}__2027-2028`)?.openedByCoordinationName).toBe(name?.trim());
+    }
+    vi.useRealTimers();
+  });
   // Lot 15 — règle d'ouverture : seulement le nom, année en avance refusée, identifiant différent si l'ancien existe.
   it("en novembre 2026, « 2027-2028 » est refusée avec un message clair ; aucune année créée", async () => {
     vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-18T10:00:00.000Z"));

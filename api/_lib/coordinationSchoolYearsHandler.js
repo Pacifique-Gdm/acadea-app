@@ -109,7 +109,9 @@ async function mutateYears(db, caller, input, action) {
       });
       const candidates = await transaction.getAll(...results.map((item) => db.doc(`schoolYears/${item.schoolYearId}`)));
       if (candidates.some((snapshot) => snapshot.exists)) throw coordinationHttpError(409, "year-already-exists", "Cette année existe déjà dans une école. Aucune année n’a été créée.");
-      newYear = { name, startsAt, endsAt, status: "active", createdAt: now, createdBy: caller.uid };
+      // Carte « Passage d'année » : le Secrétaire ne peut pas lire la fiche de la Coordination, son nom est donc écrit sur l'année.
+      const openedByCoordinationName = text(coordination.name);
+      newYear = { name, startsAt, endsAt, status: "active", createdAt: now, createdBy: caller.uid, ...(openedByCoordinationName ? { openedByCoordinationName } : {}) };
       if (previous?.status === "closed") governance = { ...previous, status: "superseded", supersededAt: now, supersededBy: caller.uid };
     }
     let storageGrantRevocations = [];
