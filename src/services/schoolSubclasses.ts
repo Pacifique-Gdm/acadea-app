@@ -1,7 +1,7 @@
 import { collection, onSnapshot, query, where } from "@firebase/firestore";
 import type { Firestore } from "@firebase/firestore";
 import { db } from "../firebase";
-import type { SchoolClassRecord, SchoolSection, Student } from "../types";
+import type { SchoolClassRecord, Student } from "../types";
 import { formatStudentClassName } from "../utils/studentClasses";
 import { normalizedClassName, schoolClassOptionKey, schoolClassRecordId, studentBelongsToOperationalClass } from "../utils/operationalClasses.js";
 import { studentPlacementError } from "../utils/studentPlacement.js";
