@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { isCanonicalSubclassLetter, nextSubclassLetters } from "../../src/utils/subclassLetters.js";
-import { getClassSection } from "../../src/utils/studentYearTransition.js";
+import { storedClassSection } from "../../src/utils/classSection.js";
+import { requireKnownStudentSection } from "../../src/utils/studentSectionRequired.js";
 
 const confirmationText = "AJOUTER CETTE SOUS-CLASSE";
 
@@ -82,7 +83,8 @@ export async function createSchoolSubclasses({ db, caller, body }) {
     if (labels.some((label, index) => label !== expectedLabels[index])) reject("La prochaine lettre de sous-classe a changé. Rouvrez le formulaire.", 409, "invalid-subclass-sequence");
     const now = new Date().toISOString();
     // Section transmise à tous les étages (11/12/2026) : la sous-classe a la même section que sa classe parent.
-    const section = (typeof parent?.section === "string" && parent.section.trim()) || getClassSection(parentName);
+    // 14/12/2026 : section inconnue = refus clair (avant : « Primaire » d'office).
+    const section = storedClassSection(parent?.section) ?? requireKnownStudentSection({ className: parentName });
     if (!parent) transaction.create(parentRef, { id: parentId, schoolId, schoolYearId, name: parentName, section, active: true, createdBy: caller.uid, createdAt: now, updatedAt: now });
     const ids = labels.map((label) => {
       const existingInactive = siblings.find((snapshot) => snapshot.data().active === false && normalized(snapshot.data().subClassLabel) === normalized(label));
