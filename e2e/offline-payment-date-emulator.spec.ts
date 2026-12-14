@@ -80,6 +80,7 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     await capture(realNow - 3 * DAY, "20");           // avant l'ouverture de l'année : refus
     await capture(realNow - 31 * DAY, "30");          // plus de 30 jours : jamais envoyé, refusé sur l'appareil
     await page.clock.setSystemTime(realNow);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus"))); // retour sur l'application : la liste est relue
     expect((await f.db.collection("payments").where("studentId", "==", studentId).get()).empty).toBe(true);
     await expect(panel.getByText("4 paiements en attente d'envoi")).toBeVisible();
     await expect(panel.getByText("3 paiements ne sont pas encore envoyés depuis hier : connectez-vous à Internet.")).toBeVisible();
