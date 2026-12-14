@@ -169,6 +169,28 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     await noHorizontalOverflow(page);
     await shot(page, "320-paiements-refuses-gardes");
     await page.setViewportSize({ width: 1366, height: 900 });
+    await panel.getByRole("button", { name: "Fermer" }).click();
+
+    // Reçu : « Saisi hors ligne le … à … » (copie du contenu du PDF au moment de sa fabrication).
+    await page.evaluate(() => {
+      const store = window as Window & { acadeaReceiptHtml?: string };
+      new MutationObserver(() => {
+        const element = document.querySelector<HTMLElement>(".acadea-pdf");
+        if (element?.textContent?.includes("Reçu")) store.acadeaReceiptHtml = element.outerHTML;
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.getByRole("button", { name: "Contrôle", exact: true }).last().click();
+    await page.getByTitle("Voir le reçu PDF").first().click();
+    const receiptHtml = await expect.poll(() => page.evaluate(() => (window as Window & { acadeaReceiptHtml?: string }).acadeaReceiptHtml ?? ""), { timeout: 30_000 })
+      .toContain("Saisi hors ligne le").then(() => page.evaluate(() => (window as Window & { acadeaReceiptHtml?: string }).acadeaReceiptHtml ?? ""));
+    expect(receiptHtml).toContain(payment.receiptNumber);
+    const receiptPage = await context.newPage();
+    for (const width of [1366, 320]) {
+      await receiptPage.setViewportSize({ width, height: 1000 });
+      await receiptPage.setContent(`<!doctype html><meta charset="utf-8"><body style="margin:0">${receiptHtml.replace('style="position: absolute; left: 0px; top: 0px; z-index: -1; pointer-events: none;"', "")}</body>`);
+      if (captures) await receiptPage.screenshot({ path: `${captures}/${width}-recu-saisi-hors-ligne.png`, fullPage: true });
+    }
+    await receiptPage.close();
     console.info(`[essai-centime] paidAt=${payment.paidAt} proposedAt=${payment.proposedAt} createdAt=${payment.createdAt} amount=${payment.amount} reste=${(100_000 - paidMinor) / 100} recu=${payment.receiptNumber} caisse+=${(cashAfter.availableCents - cashBefore.availableCents) / 100}`);
   } finally { await context.close(); }
 });
