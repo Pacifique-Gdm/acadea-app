@@ -10,7 +10,7 @@ import { cachedPrefectDashboard, loadPrefectDashboard, prefectDashboardNeedsLoad
 // Lot H : 2 cartes de plus (fiches de visite et notes de suivi de ses sections, mêmes lectures que les rubriques du Menu),
 // pour 6 sphères en 2 lignes de 3, sur ordinateur et sur téléphone (7/12/2026), sans cadre autour.
 export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeSchool = false, onOpenClassVisits, onOpenOrientationNotes }: { uid: string; schoolId: string; schoolYearId: string; wholeSchool?: boolean; onOpenClassVisits: () => void; onOpenOrientationNotes: () => void }) {
-  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
+  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh, readStaffChildrenRefresh);
   const [dashboard, setDashboard] = useState<PrefectDashboard | undefined>(() => cachedPrefectDashboard(uid, schoolId, schoolYearId));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
