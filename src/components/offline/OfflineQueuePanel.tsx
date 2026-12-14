@@ -1,7 +1,7 @@
 import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CircleAlert, CloudOff } from "lucide-react";
+import { CircleAlert, CloudOff, X } from "lucide-react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../../firebase";
 import { abandonFailedOfflineOperation, inspectOfflineOperations, type OfflineOperation, type OfflineOperationKind, type OfflineScope } from "../../services/offlineQueue";
@@ -160,6 +160,9 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     return () => { active = false; };
   }, [missingNames, stableScope]);
   const staleMessage = loading ? "" : stalePaymentsMessage(operations);
+  // Message fermé par le Caissier : il ne doit jamais bloquer un bouton (Déconnexion…). Le compteur du haut reste, en rouge ;
+  // le message revient au prochain lancement ou si le nombre de paiements en retard change.
+  const [closedStaleMessage, setClosedStaleMessage] = useState("");
   const needsIntervention = offlineInterventionNeeded({ loading, operations, unreadableCount, authRequired, readError: error, syncError: action.error });
   useEffect(() => {
     if (!notice || needsIntervention || !online) return;
@@ -171,13 +174,15 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     if (!loading && outstanding === 0 && OPERATION_NOTICES.includes(notice)) setNotice("");
   }, [loading, outstanding, notice]);
   const content = <div>
-    {staleMessage && !open && <div role="alert" className="fixed bottom-32 left-3 right-3 z-[80] rounded border-2 border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800 shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
+    {staleMessage && staleMessage !== closedStaleMessage && !open && <div role="alert" className="fixed bottom-32 left-3 right-3 z-[80] rounded border-2 border-red-300 bg-red-50 p-3 pr-12 text-sm font-semibold text-red-800 shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
       <span className="break-words">{staleMessage}</span>
       <button type="button" className="ml-2 underline" onClick={() => { refresh(); setOpen(true); }}>Voir les paiements</button>
+      <button type="button" aria-label="Fermer ce message" title="Fermer" className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded" onClick={() => setClosedStaleMessage(staleMessage)}><X className="h-4 w-4" aria-hidden="true" /></button>
     </div>}
     {(notice || needsIntervention) && !open && <div role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-20 z-[80] rounded border border-amber-200 bg-white p-3 text-sm text-ink shadow-lg sm:left-auto sm:right-4 sm:max-w-sm">
       <span>{needsIntervention ? error || action.error || `Des opérations nécessitent votre intervention (${outstanding}).` : notice}</span>
       {(needsIntervention || !online || hasRetryable || authRequired) && <button type="button" className="ml-2 font-semibold underline" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button>}
+      {!needsIntervention && waitingPaymentCount > 0 && <button type="button" className="ml-2 font-semibold underline" onClick={() => setNotice("")}>Masquer</button>}
     </div>}
     {open && <section className={initialOpen ? "w-full rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl" : "fixed bottom-32 left-3 right-3 z-[80] max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[min(90vw,26rem)]"}
       aria-label="État des opérations hors connexion">
@@ -225,7 +230,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <CircleAlert className="h-4 w-4" aria-hidden="true" /><span>{refusedPaymentCount}</span><span className="hidden sm:inline">{refusedPaymentCount > 1 ? "refusés" : "refusé"}</span>
     </button>}
     {waitingPaymentCount > 0 && <button type="button" onClick={() => { refresh(); setOpen(true); }} title={waitingPaymentsLabel(waitingPaymentCount)} aria-label={waitingPaymentsLabel(waitingPaymentCount)}
-      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 text-xs font-bold text-amber-900">
+      className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-bold ${staleMessage ? "border-red-300 bg-red-50 text-red-800" : "border-amber-300 bg-amber-50 text-amber-900"}`}>
       <CloudOff className="h-4 w-4" aria-hidden="true" /><span>{waitingPaymentCount}</span><span className="hidden sm:inline">en attente d'envoi</span>
     </button>}
     {createPortal(content, document.body)}

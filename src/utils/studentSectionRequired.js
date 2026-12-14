@@ -52,6 +52,24 @@ export function requireKnownStudentSection(input = {}) {
 }
 
 /**
+ * Section certaine d'une classe à ENREGISTRER (création), sinon undefined. La section portée par la classe elle-même
+ * n'est pas lue : à l'écran elle peut être l'ancien « Primaire » d'office. Comptent : le nom habituel, la section
+ * enregistrée des classes parentes, celle des élèves de la classe, puis un nom sans ambiguïté.
+ */
+export function knownNewClassSection(item, { classes = [], students = [] } = {}) {
+  const canonical = canonicalAnnualClassName(item?.name);
+  if (canonical) return getClassSection(canonical);
+  return createClassSectionResolver({ classes, students })({ ...item, section: undefined });
+}
+
+/** Même calcul, mais une section inconnue est refusée (message clair, rien n'est enregistré). */
+export function requireNewClassSection(item, context = {}) {
+  const section = knownNewClassSection(item, context);
+  if (!section) throw new UnknownClassSectionError(item?.name);
+  return section;
+}
+
+/**
  * Sections organisées d'après les classes actives de l'école : une classe active dont la section est inconnue
  * est refusée (avant, elle comptait comme « Primaire »). Une classe archivée inconnue ne compte pas (sans refus).
  */

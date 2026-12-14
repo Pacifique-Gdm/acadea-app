@@ -3,11 +3,15 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.11] — 2026-12-14 — Correction
+## [1.74.12] — 2026-12-14 — Correction
 - Paiement en ligne coupé : même numéro interne vérifié tout seul, jamais deux paiements ; compteur rouge des paiements refusés, élève et montant dans la liste
 
+## [1.74.11] — 2026-12-14 — Correction
+- Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
+- Changer mon mot de passe : l'historique est toujours écrit
+
 ## [1.74.10] — 2026-12-14 — Correction
-- Paiements hors ligne : date de la saisie, jamais perdus
+- Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair
 
 ## [1.74.9] — 2026-12-14 — Correction
 - Section obligatoire partout : plus jamais « Primaire » d'office ; refus clair à la création, la modification, la réinscription, le passage d'année et l'import ; « Toute l'école » sur la fiche de l'Administrateur ; section demandée hors connexion
