@@ -436,7 +436,7 @@ export async function executeTeacherGrading({ db, caller, body, signPhoto }) {
     const ref = db.doc(`courseGradingConfigs/${configId}`);
     const previous = await ref.get();
     const legacy = requestedSlot && !previous.exists ? await db.doc(`courseGradingConfigs/${legacyConfigId}`).get() : null;
-    const confirmation = previous.exists || legacy?.exists ? "MODIFIER LA CÔTE MAXIMALE" : "ENREGISTRER LA CÔTE MAXIMALE";
+    const confirmation = previous.exists || legacy?.exists ? "MODIFIER LA COTE MAXIMALE" : "ENREGISTRER LA COTE MAXIMALE";
     if (!confirmationMatches(body.confirmation, confirmation)) throw new GradingApiError(400, "invalid-argument", "La confirmation de la cote maximale est incorrecte.");
     if (previous.exists && Number(previous.data().maxScore) === maxScore) return { ok: true, id: configId };
     const courseLabel = await courseActivityLabel(db, schoolId, schoolYearId, classId, subjectId);

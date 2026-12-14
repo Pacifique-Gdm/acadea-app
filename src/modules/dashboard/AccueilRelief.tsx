@@ -1,6 +1,5 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { SMALL_PHONE_QUERY } from "../../hooks/useSmallPhone";
 
 /** « Accueil plat » (demande de Pacifique, 8/12/2026) : petites pièces communes à l'Accueil de
  * l'école et à celui de la Coordination. Le style est dans styles.css (classes « relief- »).
@@ -8,36 +7,34 @@ import { SMALL_PHONE_QUERY } from "../../hooks/useSmallPhone";
 
 const MONEY = /^(.*\d)(\s)(FC|\$)$/;
 
-/** Petit lot 3 (11/12/2026) : tailles essayées sur téléphone, de la plus lisible à la plus petite. */
-const PHONE_AMOUNT_SIZES = [14, 13, 12, 11, 10, 9, 8];
+/** Tailles essayées sur téléphone, de la plus lisible à la plus petite. Jamais sous 12 px (petit lot « Cotes », 14/12/2026 :
+ * les montants en FC des vraies écoles, comme 12 500 000,00 FC, restaient illisibles à 8 px). */
+const PHONE_AMOUNT_SIZES = [14, 13, 12];
+/** Cartes par ligne essayées sur téléphone quand un montant ne tient pas à 12 px : 3, puis 2, puis 1. */
+const PHONE_COLUMNS = [3, 2, 1];
 
-/** Petit lot 3 (accord de Pacifique, 11/12/2026) : coupure possible entre deux groupes de milliers (après l'espace fine),
- * jamais au milieu d'un groupe. Elle n'agit que sur petit téléphone (styles.css) ; ailleurs le chiffre reste sur une ligne. */
-function thousandGroups(number: string) {
-  const groups = number.split("\u202f");
-  return groups.map((group, index) => index < groups.length - 1 ? <Fragment key={index}>{group}{"\u202f"}<wbr /></Fragment> : <Fragment key={index}>{group}</Fragment>);
-}
-
-/** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque chiffre tient sur sa ligne,
- * la même pour les 6 cartes. La monnaie passe à la ligne en dessous si besoin ; rien ne déborde. */
+/** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque montant tient sur sa ligne,
+ * la même pour les 6 cartes. Le montant entier (chiffre et monnaie) ne se coupe jamais. S'il ne tient pas à 12 px,
+ * les cartes passent à 2 par ligne, puis à 1 par ligne ; jamais de montant coupé ni écrit sous 12 px. */
 function fitPhoneAmounts(box: HTMLElement) {
   const values = [...box.querySelectorAll<HTMLElement>(".relief-case > p:last-child")];
   for (const value of values) value.style.fontSize = "";
+  delete box.dataset.colonnes;
   if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 639px)").matches) return;
-  // Petit téléphone (moins de 400 px) : le chiffre peut passer sur 2 lignes entre les milliers ; il suffit que rien ne déborde.
-  const smallPhone = window.matchMedia(SMALL_PHONE_QUERY).matches;
-  const fits = () => values.every((value) => smallPhone
-    ? value.scrollWidth <= value.clientWidth + 0.5
-    : (value.querySelector<HTMLElement>(".relief-chiffre") ?? value).getBoundingClientRect().width <= value.clientWidth + 0.5);
-  for (const size of PHONE_AMOUNT_SIZES) {
-    for (const value of values) value.style.fontSize = `${size}px`;
-    if (fits()) return;
+  // On mesure toute la ligne (chiffre et monnaie), qui ne se coupe jamais.
+  const fits = () => values.every((value) => value.scrollWidth <= value.clientWidth + 0.5);
+  for (const columns of PHONE_COLUMNS) {
+    if (columns === 3) delete box.dataset.colonnes; else box.dataset.colonnes = String(columns);
+    for (const size of PHONE_AMOUNT_SIZES) {
+      for (const value of values) value.style.fontSize = `${size}px`;
+      if (fits()) return;
+    }
   }
 }
 
 /** Les 6 montants : 3 par ligne sur ordinateur, où la taille suit le plus long montant ; un par ligne sur téléphone.
  * Avec des icônes (Accueil de l'école, 10/12/2026) : petit carré gris clair devant le nom, et 3 par ligne sur téléphone
- * aussi ; le chiffre n'est jamais coupé, la monnaie peut passer à la ligne en dessous. Jamais de montant coupé.
+ * aussi ; le chiffre n'est jamais coupé, la monnaie reste collée au chiffre (14/12/2026). Jamais de montant coupé.
  * phoneThree (Accueil de l'école, décision de Pacifique du 10/12/2026) : sans icône, mais toujours 3 par ligne sur téléphone. */
 export function ReliefAmounts({ items, phoneThree = false }: { items: [label: string, value: string, icon?: LucideIcon][]; phoneThree?: boolean }) {
   const parts = items.map(([label, value, icon]) => ({ label, value, icon, match: MONEY.exec(value) }));
@@ -64,7 +61,7 @@ export function ReliefAmounts({ items, phoneThree = false }: { items: [label: st
         {parts.map(({ label, value, icon: Icon, match }) => (
           <div key={label} className="relief-case">
             <p className="text-slate-500">{Icon && <span className="relief-icone" aria-hidden="true"><Icon /></span>}<span>{label}</span></p>
-            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{thousandGroups(match[1])}</span>{match[2]}<wbr /><small>{match[3]}</small></> : value}</p>
+            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{match[1]}</span>{match[2]}<small>{match[3]}</small></> : value}</p>
           </div>
         ))}
       </div>
