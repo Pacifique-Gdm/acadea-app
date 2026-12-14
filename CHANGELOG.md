@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.74.9] — 2026-12-14 — Correction
 - Section obligatoire partout : plus jamais Primaire d'office
 
+## [1.74.7] — 2026-12-14 — Correction
+- Accueil du Préfet : règle unique des sections (toute l'école, ses sections seulement, ou rien) ; consignes des deux comptes
+
 ## [1.74.6] — 2026-12-14 — Correction
 - Compte de Direction sans section : aucun enseignant créé, modifié, archivé ou réactivé
 - Réactiver un compte sans section : la section est demandée
