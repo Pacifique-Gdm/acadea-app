@@ -43,7 +43,7 @@ async function addAccount(f: ReturnType<typeof fixture>, key: string, role: stri
   await f.auth.createUser(f.accounts[key]);
   await f.auth.setCustomUserClaims(uid, { role, schoolId: f.school });
   await f.put(`users/${uid}`, { id: uid, role, schoolId: f.school, name: `Compte fictif ${key}`, email: f.accounts[key].email, phone: "0990000001", status: "active", active: true,
-    activeSchoolYearId: f.year, sectionIds: [...sections], section: sections[0], ...extra });
+    activeSchoolYearId: f.year, sectionIds: [...sections], ...(sections.length ? { section: sections[0] } : {}), ...extra });
 }
 
 test("Personnels enseignants : liste, archiver et réactiver limités aux sections des Directeurs et du Préfet", async ({ browser }) => {
@@ -54,6 +54,8 @@ test("Personnels enseignants : liste, archiver et réactiver limités aux sectio
     await f.db.doc(`schools/${f.school}`).update({ educationLevels: ALL, schoolType: "Mixte" });
     for (const director of DIRECTORS) await addAccount(f, director.key, "study_director", director.sections, { studyFunction: director.studyFunction });
     for (const [key, sections] of Object.entries(TEACHERS)) await addAccount(f, key, "teacher", sections);
+    // 14/12/2026 (oui de Pacifique, « Oui, ferme-le ») : un compte de Direction sans section n'agit sur aucun enseignant.
+    await addAccount(f, "dirsans", "study_director", [], { studyFunction: "director_of_studies" });
     const status = async (key: string) => (await f.db.doc(`users/${f.accounts[key].uid}`).get()).data()?.status;
     const act = async (who: string, action: "archive-personnel" | "reactivate-personnel", target: string) =>
       invoke(provision as never, await f.token(who), { action, schoolId: f.school, personnelId: f.accounts[target].uid });
@@ -75,6 +77,13 @@ test("Personnels enseignants : liste, archiver et réactiver limités aux sectio
     expect(await status("prof-secondaire")).toBe("inactive");
     expect((await act("prefet", "reactivate-personnel", "prof-secondaire")).status).toBe(200);
     expect(await status("prof-secondaire")).toBe("active");
+
+    for (const action of ["archive-personnel", "reactivate-personnel"] as const) {
+      const noSection = await act("dirsans", action, "prof-primaire");
+      expect(noSection.status, `sans section : ${action}`).toBe(403);
+      expect(String((noSection.payload as { error?: string }).error)).toContain("Aucune section ne vous est attribuée");
+    }
+    expect(await status("prof-primaire")).toBe("active");
 
     // Écran : chaque compte ne voit que les enseignants de ses sections.
     for (const director of DIRECTORS) {

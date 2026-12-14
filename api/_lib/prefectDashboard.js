@@ -2,7 +2,9 @@ import { GradingApiError, studentMatchesAssignment } from "./teacherGrading.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { calculateConsolidatedReport, GRADE_SLOTS } from "./consolidatedGrading.js";
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
-import { teacherSections } from "./studySectionScope.js";
+import { authoritySections, comparableSection, teacherSections } from "./studySectionScope.js";
+import { getSchoolSections } from "./sectionAuthority.js";
+import { NO_SECTION } from "../../src/utils/sectionRoles.js";
 
 // Lot P1 (Préfet d'études) : tableau de pilotage de SES sections.
 // Le serveur lit les présences, les cotes et les indisponibilités, puis renvoie SEULEMENT des nombres
@@ -21,9 +23,34 @@ const text = (value, label) => {
 };
 const chunks = (values) => Array.from({ length: Math.ceil(values.length / 30) }, (_, index) => values.slice(index * 30, index * 30 + 30));
 
-export function prefectSections(user) {
-  const values = Array.isArray(user?.sectionIds) && user.sectionIds.length ? user.sectionIds : user?.section ? [user.section] : [];
-  return [...new Set(values.filter((value) => typeof value === "string" && value))];
+/**
+ * Règle unique des sections (oui de Pacifique, 14/12/2026), commune à tout l'Accueil du Préfet :
+ *  - sections couvrant toutes celles de l'école = toute l'école, y compris les élèves, classes et enseignants SANS section ;
+ *  - sinon ses sections seulement (un élève sans section n'est pas compté) ;
+ *  - Préfet sans section = rien.
+ * Réutilise `authoritySections` (même calcul que les autres rôles à sections).
+ */
+export function prefectScope(profile, school) {
+  const sections = authoritySections(profile, school ?? {});
+  if (sections.includes(NO_SECTION)) return { wholeSchool: false, sections: [] };
+  if (!sections.length) return { wholeSchool: true, sections: getSchoolSections(school ?? {}) };
+  return { wholeSchool: false, sections };
+}
+
+/** Vrai si une section (élève, classe, enseignant) est dans le périmètre du Préfet. */
+export function sectionInScope({ sections, wholeSchool = false }, section) {
+  if (wholeSchool) return true;
+  return typeof section === "string" && section !== "" && sections.includes(comparableSection(section));
+}
+
+/** Rien à lire : Préfet limité sans aucune section. */
+export const emptyPrefectScope = ({ sections, wholeSchool }) => !wholeSchool && !sections.length;
+
+/** Élèves de l'année dans le périmètre : toute l'école sans filtre, sinon par sections (paquets de 30). */
+export async function prefectScopedStudents(scoped, scope) {
+  const list = scope.wholeSchool ? [await scoped("students").get()]
+    : await Promise.all(chunks(scope.sections).map((part) => scoped("students").where("section", "in", part).get()));
+  return list.flatMap(serialize).filter((student) => sectionInScope(scope, student.section));
 }
 
 /** Compte autorisé : Direction des études, fonction « Préfet d'études », actif, de cette école. */
@@ -38,16 +65,16 @@ export async function requirePrefect(db, caller, schoolId, schoolYearId) {
   if (!school.exists || ["suspended", "inactive", "deleting"].includes(school.data()?.status) || !year.exists || year.data()?.schoolId !== schoolId) {
     fail(403, "École ou année scolaire invalide.");
   }
-  return { profile, sections: prefectSections(profile) };
+  return { profile, ...prefectScope(profile, school.data()) };
 }
 
 // 11/12/2026 : section CERTAINE d'une classe (champ, parente, nom sans ambiguïté) ; inconnue = jamais dans des sections limitées.
 const sectionOfClassIn = (classes) => createClassSectionResolver({ classes });
 
 /** Calcul pur (testable) : effectifs, présence du jour, élèves en difficulté, absences approuvées. */
-export function computePrefectDashboard({ sections, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers = [] }) {
-  const allowed = new Set(sections);
-  const scopedStudents = students.filter((student) => allowed.has(student.section) && (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt);
+export function computePrefectDashboard({ sections, wholeSchool = false, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers = [] }) {
+  const allowed = new Set(sections), scope = { sections, wholeSchool };
+  const scopedStudents = students.filter((student) => sectionInScope(scope, student.section) && (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt);
   const studentIds = new Set(scopedStudents.map((student) => student.id));
   const classNames = new Set(scopedStudents.map((student) => String(student.className ?? "").trim()).filter(Boolean));
 
@@ -58,7 +85,7 @@ export function computePrefectDashboard({ sections, today, students, attendance,
   const presence = { recorded, present, absent: recorded - present, rate: recorded ? Math.round(present / recorded * 100) : null };
 
   const sectionOfClass = sectionOfClassIn(classes);
-  const scopedClasses = classes.filter((item) => allowed.has(sectionOfClass(item)));
+  const scopedClasses = classes.filter((item) => sectionInScope(scope, sectionOfClass(item)));
   const reports = [];
   for (const schoolClass of scopedClasses) {
     if (!students.some((student) => studentIds.has(student.id) && studentMatchesAssignment(student, { classId: schoolClass.id, schoolId: schoolClass.schoolId, schoolYearId: schoolClass.schoolYearId }, schoolClass, classes.find((item) => item.id === operationalBaseClassId(schoolClass))))) continue;
@@ -83,7 +110,7 @@ export function computePrefectDashboard({ sections, today, students, attendance,
   // Section d'un enseignant : celle de son COMPTE `users` (là où l'application l'enregistre), sinon sa fiche.
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
   const sectionTeacherIds = new Set(teachers.filter((teacher) => {
-    if (teacherSections(teacher, userById.get(teacher.userId)).some((section) => allowed.has(section))) return true;
+    if (wholeSchool || teacherSections(teacher, userById.get(teacher.userId)).some((section) => sectionInScope(scope, section))) return true;
     return assignments.some((assignment) => assignment.teacherId === teacher.id && scopedClasses.some((item) => item.id === assignment.classId));
   }).map((teacher) => teacher.id));
   const teacherName = new Map(teachers.map((teacher) => [teacher.id, String(teacher.fullName ?? `${teacher.lastName ?? ""} ${teacher.firstName ?? ""}`).trim()]));
@@ -93,7 +120,7 @@ export function computePrefectDashboard({ sections, today, students, attendance,
     .sort((a, b) => a.teacherName.localeCompare(b.teacherName, "fr"));
 
   return {
-    sections: [...allowed], today,
+    sections: [...allowed], wholeSchool, today,
     enrollment: { students: scopedStudents.length, classes: classNames.size },
     presence,
     difficulty: { slot, slotLabel: slot ? SLOT_LABELS[slot] : null, threshold: DIFFICULTY_THRESHOLD, evaluated: evaluated.size, count: struggling.size },
@@ -105,11 +132,12 @@ export async function loadPrefectDashboard({ db, caller, body }) {
   const schoolId = text(body.schoolId, "École"), schoolYearId = text(body.schoolYearId, "Année scolaire");
   const today = text(body.today, "Date");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) fail(400, "Date invalide.");
-  const { sections } = await requirePrefect(db, caller, schoolId, schoolYearId);
-  if (!sections.length) return computePrefectDashboard({ sections, today, students: [], attendance: [], classes: [], subjects: [], assignments: [], configs: [], entries: [], teachers: [], requests: [] });
+  const scope = await requirePrefect(db, caller, schoolId, schoolYearId);
+  const { sections, wholeSchool } = scope;
+  if (emptyPrefectScope(scope)) return computePrefectDashboard({ sections, today, students: [], attendance: [], classes: [], subjects: [], assignments: [], configs: [], entries: [], teachers: [], requests: [] });
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
   const [students, attendance, classes, subjects, assignments, teachers, requests, teacherUsers] = await Promise.all([
-    Promise.all(chunks(sections).map((part) => scoped("students").where("section", "in", part).get())).then((list) => list.flatMap(serialize)),
+    prefectScopedStudents(scoped, scope),
     scoped("attendance").where("attendanceDate", "==", today).get().then(serialize),
     scoped("classes").get().then(serialize),
     scoped("subjects").get().then(serialize),
@@ -119,9 +147,9 @@ export async function loadPrefectDashboard({ db, caller, body }) {
     db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get().then(serialize),
   ]);
   const sectionOfClass = sectionOfClassIn(classes);
-  const classIds = [...new Set(classes.filter((item) => sections.includes(sectionOfClass(item))).map((item) => item.id)
-    .concat(assignments.filter((item) => classes.some((schoolClass) => schoolClass.id === item.classId && sections.includes(sectionOfClass(schoolClass)))).map((item) => item.classId)))];
+  const classIds = [...new Set(classes.filter((item) => sectionInScope(scope, sectionOfClass(item))).map((item) => item.id)
+    .concat(assignments.filter((item) => classes.some((schoolClass) => schoolClass.id === item.classId && sectionInScope(scope, sectionOfClass(schoolClass)))).map((item) => item.classId)))];
   const byClass = async (name) => (await Promise.all(chunks(classIds).map((part) => scoped(name).where("classId", "in", part).get()))).flatMap(serialize);
   const [configs, entries] = classIds.length ? await Promise.all([byClass("courseGradingConfigs"), byClass("gradeEntries")]) : [[], []];
-  return computePrefectDashboard({ sections, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers });
+  return computePrefectDashboard({ sections, wholeSchool, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers });
 }
