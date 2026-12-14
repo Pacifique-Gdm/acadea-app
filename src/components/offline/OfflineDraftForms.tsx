@@ -9,6 +9,7 @@ import { offlineEnrollmentClasses, offlineFeeChoices, sortedOfflineStudents } fr
 import { userFacingError } from "../../utils/userFacingError";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { requestPersistentOfflineStorage } from "../../services/offlineStoragePersist";
 
 const slots = ["period_1", "period_2", "semester_1_exam", "period_3", "period_4", "semester_2_exam"];
 const slotLabel: Record<string, string> = { period_1: "1re période", period_2: "2e période", semester_1_exam: "Examen du 1er semestre",
@@ -47,6 +48,14 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [message, setMessage] = useState("");
+  // 14/12/2026 : après chaque paiement gardé hors ligne, demander au téléphone de ne pas l'effacer ; refus = un seul avertissement.
+  useEffect(() => {
+    if (role !== "cashier") return;
+    let alive = true;
+    const onQueued = () => { void requestPersistentOfflineStorage(scope.userId).then((warning) => { if (alive && warning) setMessage(`Brouillon local enregistré. ${warning}`); }); };
+    window.addEventListener("acadea:offline-operation-queued", onQueued);
+    return () => { alive = false; window.removeEventListener("acadea:offline-operation-queued", onQueued); };
+  }, [role, scope.userId]);
   useEffect(() => {
     let active = true;
     setContext(null);

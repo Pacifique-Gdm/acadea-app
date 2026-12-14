@@ -262,6 +262,8 @@ export async function abandonFailedOfflineOperation(scope: OfflineScope, id: str
     if (!row || row.partition !== scopeKey || !["CONFLICT", "REJECTED"].includes(row.status)) {
       throw new Error("Seul un brouillon définitivement refusé de ce compte peut être abandonné.");
     }
+    // 14/12/2026 : un paiement refusé représente de l'argent déjà reçu en main : jamais effacé de l'appareil.
+    if (row.kind === "payment_proposal") throw new Error("Un paiement refusé reste sur cet appareil : montrez-le à l'Administrateur.");
     store.delete(id);
     await finished(write);
   } finally { database.close(); }

@@ -96,7 +96,9 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
     if (["SERVER_CONFIRMED", "CONFLICT", "REJECTED"].includes(operation.status)) continue;
     if (operation.status === "SYNCING") await transitionOfflineOperation(scope, operation.id, "RETRYABLE_ERROR", "Vérification après interruption.");
     if (Date.parse(operation.expiresAt) <= Date.now()) {
-      await transitionOfflineOperation(scope, operation.id, "REJECTED", "Brouillon expiré : vérification humaine nécessaire.");
+      await transitionOfflineOperation(scope, operation.id, "REJECTED", operation.kind === "payment_proposal"
+        ? "Ce paiement n'a pas été enregistré : il n'a pas été envoyé dans les 30 jours. Montrez-le à l'Administrateur."
+        : "Brouillon expiré : vérification humaine nécessaire.");
       onChange?.();
       continue;
     }

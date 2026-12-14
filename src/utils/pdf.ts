@@ -661,6 +661,12 @@ export function receiptCashierFunction(gender?: ReceiptCashierGender | null) {
 }
 
 /** Contenu commun aux deux exemplaires (école et parent) du reçu de paiement. */
+/** Lot « date de saisie hors ligne » : « Saisi hors ligne le 14/12/2026 à 16 h 05 » (vide pour un paiement en ligne). */
+export function offlineCaptureLabel(payment: Pick<Payment, "offlineProposal" | "proposedAt">): string {
+  if (payment.offlineProposal !== true || !payment.proposedAt || !Number.isFinite(Date.parse(payment.proposedAt))) return "";
+  return `Saisi hors ligne le ${formatDateAtHour(payment.proposedAt)}`;
+}
+
 export function buildReceiptSections(payment: Payment, student: Student, feeType: { name: string }, cashierName = payment.cashierName, cashierGender?: ReceiptCashierGender | null) {
   const description = (payment.note ?? "").replace(/\s+/g, " ").trim();
   const cashier = (cashierName ?? "").trim();
@@ -668,6 +674,7 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
     pdfInfoGrid([
       { label: "Reçu", value: payment.receiptNumber || "—" },
       { label: "Date", value: formatPdfDate(payment.paidAt) },
+      ...(offlineCaptureLabel(payment) ? [{ label: "Saisie", value: offlineCaptureLabel(payment) }] : []),
       { label: "Élève", value: `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { label: "Matricule", value: student.matricule },
       { label: "Classe", value: formatStudentClassName(student) },
