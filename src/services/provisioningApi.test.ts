@@ -869,9 +869,10 @@ describe("API de provisionnement Acadéa", () => {
       path,
       get: vi.fn().mockResolvedValue({
         exists: true,
+        // 14/12/2026 (oui de Pacifique) : sans section = aucun enseignant ; le Directeur et l'enseignant ont donc une section.
         data: () => path === "users/director-1"
-          ? { role: "study_director", schoolId: "school-1", status: "active", active: true }
-          : { role: "teacher", schoolId: "school-1", status: "active", active: true, name: "Enseignant" },
+          ? { role: "study_director", schoolId: "school-1", status: "active", active: true, sectionIds: ["Secondaire"] }
+          : { role: "teacher", schoolId: "school-1", status: "active", active: true, name: "Enseignant", sectionIds: ["Secondaire"] },
       }),
     }));
     const res = response();
