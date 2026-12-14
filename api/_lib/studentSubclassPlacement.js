@@ -8,6 +8,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { requiredStudentSection } from "./studentSection.js";
+import { classSectionOf } from "../../src/utils/classSection.js";
 import { buildStudentChangeLog } from "./studentChangeLog.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { feeAppliesToHistoricalStudent } from "./financialTransactions.js";
@@ -105,6 +106,8 @@ export async function placeStudents({ db, caller, body }) {
       reject("Classe parent invalide.", 409, "failed-precondition");
     }
     const subclassOption = subclass ? optionIdentity(subclass.option || optionOfKey(subclass.classOptionKey)) : "";
+    // 14/12/2026 (oui de Pacifique) : section de la classe par la règle unique des classes (jamais « Primaire » par défaut).
+    const placementSection = subclass ? classSectionOf({ ...subclass, id: subclassId }, parent) : classSectionOf(parent);
     const students = studentSnapshots.map((snapshot, index) => {
       const student = snapshot.exists ? { ...snapshot.data(), id: ids[index] } : undefined;
       if (!student || student.schoolId !== schoolId || student.schoolYearId !== schoolYearId) reject("Élève introuvable dans cette année.", 404, "not-found");
@@ -139,7 +142,7 @@ export async function placeStudents({ db, caller, body }) {
         changes.classOptionKey = optionKey;
         if (!text(student.classId)) changes.classId = parent.id;
       }
-      if (!text(student.section)) changes.section = requiredStudentSection(student);
+      if (!text(student.section)) changes.section = requiredStudentSection(student, placementSection);
       const after = { ...student, ...changes };
       return {
         student, changes,
