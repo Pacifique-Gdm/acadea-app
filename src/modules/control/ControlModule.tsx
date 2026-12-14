@@ -48,7 +48,7 @@ import type { AppData, AppUser, AuditLog, CashInflow, Expense, FeeType, ParentPr
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
 import { cashierStudentRecordCapabilities } from "../../utils/cashierStudentRecords";
 import { getSchoolClassChoices } from "../../utils/schoolConfig";
-import { userFacingError } from "../../utils/userFacingError";
+import { classifyError, userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
@@ -853,6 +853,8 @@ export function ControlModule({
       closeEditExpense();
     } catch (error) {
       setExpenseEditError(userFacingError(error, "Modification de la dépense impossible."));
+      // Réponse perdue : l'historique affiché est relu, pour vérifier avant de recommencer.
+      if (classifyError(error) === "unconfirmed") void expenseHistory.loadFirstPage();
       void refreshExpenseCashBalance().catch(() => {});
     } finally {
       financialMutationRef.current = "";
@@ -873,6 +875,7 @@ export function ControlModule({
       setExpenseDeleteTarget(null);
     } catch (error) {
       alert(userFacingError(error, "Suppression de la dépense impossible."));
+      if (classifyError(error) === "unconfirmed") void expenseHistory.loadFirstPage();
     } finally {
       financialMutationRef.current = "";
       setFinancialMutationId("");
@@ -1037,6 +1040,7 @@ export function ControlModule({
       setPaymentEditTarget(null);
     } catch (error) {
       setPaymentEditError(userFacingError(error, "Correction du paiement impossible."));
+      if (classifyError(error) === "unconfirmed") void paymentHistory.loadFirstPage();
     } finally {
       financialMutationRef.current = "";
       setFinancialMutationId("");
@@ -1054,6 +1058,7 @@ export function ControlModule({
       paymentHistory.removeItem(payment.id);
     } catch (error) {
       alert(userFacingError(error, "Suppression du paiement impossible."));
+      if (classifyError(error) === "unconfirmed") void paymentHistory.loadFirstPage();
     } finally {
       financialMutationRef.current = "";
       setFinancialMutationId("");

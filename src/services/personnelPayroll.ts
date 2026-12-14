@@ -1,6 +1,5 @@
-import { resolveApiUrl } from "../config/apiUrl";
-import { getCurrentFirebaseIdToken } from "./auth";
 import { apiErrorMessage } from "../utils/rateLimitErrors";
+import { postFinancial } from "./serverRequest";
 import type { PersonnelPayment } from "../types";
 
 export type PayrollBeneficiary = { id: string; name: string; jobTitle: string; hasAccount: boolean; studyFunction?: string };
@@ -14,13 +13,9 @@ export class PayrollCashError extends Error {
   }
 }
 
-async function request(body: Record<string, unknown>) {
-  const token = await getCurrentFirebaseIdToken();
-  const response = await fetch(resolveApiUrl("/api/manage-financial-transaction"), {
-    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => ({})) as { error?: string; code?: string; personnel?: PayrollBeneficiary[]; advances?: PersonnelPayment[]; payments?: PersonnelPayment[]; payment?: PersonnelPayment; nextCursor?: PayrollHistoryCursor | null;
-    schoolId?: string; schoolYearId?: string; currency?: "CDF" | "USD"; availableCents?: number; receivedCents?: number; spentCents?: number; requestedCents?: number; shortfallCents?: number };
+async function request(body: Record<string, unknown> & { action: string }) {
+  const { response, payload } = await postFinancial<{ error?: string; code?: string; personnel?: PayrollBeneficiary[]; advances?: PersonnelPayment[]; payments?: PersonnelPayment[]; payment?: PersonnelPayment; nextCursor?: PayrollHistoryCursor | null;
+    schoolId?: string; schoolYearId?: string; currency?: "CDF" | "USD"; availableCents?: number; receivedCents?: number; spentCents?: number; requestedCents?: number; shortfallCents?: number }>(body, !body.action.startsWith("list-"));
   if (!response.ok) {
     const balance = typeof payload.availableCents === "number" && payload.schoolId && payload.schoolYearId && payload.currency
       ? { schoolId: payload.schoolId, schoolYearId: payload.schoolYearId, currency: payload.currency, availableCents: payload.availableCents,

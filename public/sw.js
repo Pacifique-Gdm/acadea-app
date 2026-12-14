@@ -2,8 +2,10 @@ const CACHE_VERSION = "acadea-pwa-v6";
 const SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const BRAND_CACHE = `${CACHE_VERSION}-brand`;
+// Dernière page d'accueil dont TOUS les fichiers sont gardés : seule sûre quand le site ne répond pas.
+const COMPLETE_SHELL = "/__acadea-page-complete";
+const COMPLETE_FILES = "/__acadea-fichiers-complets";
 const APP_SHELL = [
-  "/",
   "/manifest.webmanifest",
   "/favicon.png",
   "/acadea-icon.png",
@@ -14,9 +16,12 @@ const APP_SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) =>
-      cache.addAll(APP_SHELL).catch(() => undefined),
-    ),
+    caches.open(SHELL_CACHE).then(async (cache) => {
+      // Sans page d'accueil reçue, l'installation échoue : l'ancien service worker et sa copie restent en place.
+      // Une page déjà gardée n'est pas remplacée ici : ses fichiers ne sont pas encore reçus.
+      if (!(await cache.match("/"))) await cache.add("/");
+      await cache.addAll(APP_SHELL).catch(() => undefined);
+    }),
   );
 });
 
@@ -34,6 +39,20 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") {
     self.skipWaiting();
+  }
+  // Juste avant de passer à la nouvelle version, déjà entièrement reçue : les fichiers des anciennes versions partent.
+  if (event.data?.type === "DROP_OLD_ASSETS") {
+    event.waitUntil((async () => {
+      const files = await (await caches.open(SHELL_CACHE)).match(COMPLETE_FILES);
+      if (!files) return;
+      const kept = new Set(await files.json());
+      const assetCache = await caches.open(ASSET_CACHE);
+      const stored = await assetCache.keys();
+      await Promise.all(stored.filter((request) => {
+        const path = new URL(request.url).pathname;
+        return path.startsWith("/assets/") && !kept.has(path);
+      }).map((request) => assetCache.delete(request)));
+    })());
   }
   if (event.data?.type === "PREPARE_OFFLINE_SHELL") {
     const version = event.data.version;
@@ -60,8 +79,11 @@ self.addEventListener("message", (event) => {
         }));
         const shellCache = await caches.open(SHELL_CACHE);
         const assetCache = await caches.open(ASSET_CACHE);
-        await shellCache.put("/", shell);
+        // Les fichiers d'abord, la page ensuite : la copie gardée reste utilisable à chaque instant.
         await Promise.all(assets.map(([path, response]) => assetCache.put(path, response)));
+        await shellCache.put(COMPLETE_SHELL, shell.clone());
+        await shellCache.put("/", shell);
+        await shellCache.put(COMPLETE_FILES, new Response(JSON.stringify(manifest.assets), { headers: { "Content-Type": "application/json" } }));
         reply?.postMessage({ ok: true, version });
       } catch (error) {
         reply?.postMessage({ ok: false, error: error instanceof Error ? error.message : "Préparation impossible." });
@@ -173,7 +195,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match("/") || caches.match("/index.html")),
+        .catch(async () => (await caches.match(COMPLETE_SHELL)) || (await caches.match("/")) || Response.error()),
     );
     return;
   }
