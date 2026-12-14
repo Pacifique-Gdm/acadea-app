@@ -235,8 +235,10 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
     })
     .map<ActivityHistoryItem>((message) => {
       const sender = usersById.get(message.senderId);
-      const senderParent = sender?.parentId ? parentsById.get(sender.parentId) : message.threadParentId ? parentsById.get(message.threadParentId) : undefined;
-      const senderName = sender?.role === "parent" ? senderParent?.fullName ?? sender.name : sender?.name ?? (senderParent?.fullName ?? "École");
+      // Compte expéditeur pas chargé : le parent du fil n'est l'expéditeur que si le message va vers l'école.
+      const sentByThreadParent = message.recipientParentId === "school" && (!message.senderRole || message.senderRole === "parent");
+      const senderParent = sender?.parentId ? parentsById.get(sender.parentId) : sentByThreadParent && message.threadParentId ? parentsById.get(message.threadParentId) : undefined;
+      const senderName = sender?.role === "parent" ? senderParent?.fullName ?? sender.name : sender?.name ?? senderParent?.fullName ?? (message.senderName?.trim() || "École");
       const recipientName =
         message.recipientParentId === "school"
           ? formatSchoolRecipientLabel(message.schoolRecipient)

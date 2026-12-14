@@ -62,7 +62,7 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
   return <AdminDrawer title="Bibliothèque" closeLabel="Fermer la bibliothèque" onClose={onClose} adaptiveTheme>
     <p className="break-words text-sm text-slate-600 dark:text-slate-300">Ressources éducatives externes sélectionnées par Acadéa. Ces contenus sont consultés sur leurs sites respectifs ; Acadéa ne les héberge pas.</p>
     <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink dark:text-slate-100">Rechercher une ressource
-      <input className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, plateforme, catégorie, langue ou formation" />
+      <input className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, catégorie, langue…" />
     </label>
     <details className="min-w-0 rounded border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
       <summary className="cursor-pointer font-semibold text-ink dark:text-slate-100">Filtres{hasFilters ? " actifs" : ""}</summary>

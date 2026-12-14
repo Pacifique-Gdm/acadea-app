@@ -487,7 +487,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="input pl-10"
-              placeholder="Rechercher nom, matricule ou classe"
+              placeholder="Nom, matricule ou classe"
             />
           </label>
           <select

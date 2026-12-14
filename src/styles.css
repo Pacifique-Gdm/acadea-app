@@ -1140,6 +1140,11 @@ html.dark {
 .relief-tableau :is(th, td) { padding-left: 4px; padding-right: 4px; }
 .relief-tableau th { font-size: 10.5px; }
 .relief-barre-place { height: 12px; margin-top: 8px; }
+/* Horaire publié : barre du bas du tiroir épaisse et toujours visible, au téléphone aussi. */
+[aria-label="Faire défiler le tableau horizontalement"] { scrollbar-width: auto; }
+[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar { height: 12px; }
+[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar-track { border-radius: 99px; background: #e2e8f0; }
+[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar-thumb { border: 2px solid #e2e8f0; border-radius: 99px; background: #64748b; }
 .relief-barre-place[hidden] { display: none; }
 .barre-tableau > .relief-barre-place { margin: 6px 0; }
 .relief-barre { position: relative; height: 12px; border-radius: 99px; background: var(--relief-creux); cursor: pointer; touch-action: none; }
