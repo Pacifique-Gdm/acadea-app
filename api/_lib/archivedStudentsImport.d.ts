@@ -4,6 +4,7 @@ export const ARCHIVED_IMPORT_CHUNK_SIZE: number;
 export const TERMINAL_REENROLLMENT_CONFIRMATION: string;
 export const TERMINAL_COMPLETION_CONFIRMATION: string;
 export function mappedAssignmentScope(item: Record<string, unknown>, classIds: Map<string, string>, alreadyMapped?: boolean): Record<string, unknown>;
+export function configuredSections(school: Record<string, unknown>, classes: Array<Record<string, unknown>>): Set<string>;
 export function importedStudentDocument(source: Student, schoolId: string, yearId: string, classes: SchoolClassRecord[], school?: Record<string, unknown>): Student | undefined;
 export function importArchivedStudents(input: {
   db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;

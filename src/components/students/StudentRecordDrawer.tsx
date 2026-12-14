@@ -8,6 +8,7 @@ import { applyParentLinkResult, applyParentUnlinkResult, PARENT_LINK_CONFIRMATIO
 import { canonicalSchoolOption, normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { persistSchoolOption } from "../../services/schoolOptionsRepository";
 import { getClassSection } from "../../utils/studentClasses";
+import { knownStudentSection, unknownClassSectionMessage } from "../../utils/studentSectionRequired.js";
 import { emptyStudent, isArchivedStudent, studentForPersistence, validateStudentForSave } from "../../utils/studentUtils";
 import type { AppData, ParentProfile, School, SchoolClass, SchoolClassRecord, SchoolYear, Student } from "../../types";
 import { CLASSES } from "../../types";
@@ -164,6 +165,11 @@ export function StudentRecordDrawer({
       if (academicError) { setSaveError(academicError); return; }
       const selectedClass = resolveStudentParentClass(structuredClasses, form);
       const selectedOptionKey = studentSchoolClassOptionKey(structuredClasses, form);
+      // 14/12/2026 (lot 1.74.9) : plus jamais « Primaire » d'office. Section certaine (classe enregistrée, ses parentes
+      // ou nom sans ambiguïté ; à la modification, la section déjà enregistrée), sinon refus avec un message clair.
+      const studentSection = knownStudentSection({ className: form.className, classRecord: form.subClassId || selectedOptionKey || selectedClass,
+        classes: structuredClasses, previousSection: exists ? previousStudent?.section : undefined });
+      if (!studentSection) { setSaveError(unknownClassSectionMessage(form.className)); return; }
       const selectedParentId = form.parentId?.trim() ?? "";
       const pendingParentForStudent = pendingQuickParent?.parentId === selectedParentId ? pendingQuickParent : undefined;
       const matchingParents = data.parents.filter((parent) => parent.id === selectedParentId && parent.schoolId === school.id);
@@ -188,7 +194,7 @@ export function StudentRecordDrawer({
         })(),
         option: form.option ? canonicalSchoolOption(form.option) : undefined,
         matricule: exists ? form.matricule : "",
-        section: getClassSection(form.className),
+        section: studentSection,
         status: form.status ?? "ACTIVE",
         schoolId: school.id,
         schoolYearId: targetYearId,
