@@ -15,7 +15,8 @@ import {
   studentImportKey,
 } from "../../src/utils/studentYearTransition.js";
 import { confirmationMatches } from "./confirmationPhrase.js";
-import { sectionsOfActiveClasses } from "../../src/utils/studentSectionRequired.js";
+import { storedClassSection } from "../../src/utils/classSection.js";
+import { knownNewClassSection, sectionsOfActiveClasses, UnknownClassSectionError } from "../../src/utils/studentSectionRequired.js";
 
 export const ARCHIVED_IMPORT_CHUNK_SIZE = 80;
 export const ARCHIVED_IMPORT_CONFIRMATION = "IMPORTER LES ÉLÈVES";
@@ -81,7 +82,7 @@ function classKey(item, byId) {
   return [normalizeAnnualClassName(parent?.name ?? item.name), normalized(item.option), normalized(item.subClassLabel), normalized(item.section)].join("|");
 }
 
-function classMaps(sourceClasses, targetClasses, schoolId, yearId) {
+export function classMaps(sourceClasses, targetClasses, schoolId, yearId) {
   const sourceById = new Map(sourceClasses.map((item) => [item.id, item]));
   const targetById = new Map(targetClasses.map((item) => [item.id, item]));
   const targetByKey = new Map(targetClasses.map((item) => [classKey(item, targetById), item]));
@@ -93,8 +94,11 @@ function classMaps(sourceClasses, targetClasses, schoolId, yearId) {
     const parentClassId = source.parentClassId ? ids.get(source.parentClassId) : undefined;
     let classOptionKey = source.classOptionKey;
     if (classOptionKey && source.parentClassId && parentClassId) classOptionKey = classOptionKey.replace(source.parentClassId, parentClassId);
+    // 14/12/2026 : section gardée, sinon déduite avec certitude ; une classe active de section inconnue est refusée.
+    const section = storedClassSection(source.section) ?? knownNewClassSection(source, { classes: sourceClasses });
+    if (!section && source.active !== false) throw new UnknownClassSectionError(source.name);
     const payload = studentForPersistence({
-      ...withoutId(source), id, schoolId, schoolYearId: yearId,
+      ...withoutId(source), ...(section ? { section } : {}), id, schoolId, schoolYearId: yearId,
       parentClassId, classOptionKey,
       annualImportSourceId: source.id, annualImportSourceSchoolYearId: source.schoolYearId,
     });

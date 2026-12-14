@@ -22,3 +22,4 @@ export const EXAM_PENDING_DECISIONS: readonly ["passed", "resume"];
 export function resolveExamPending(input: {
   db: unknown; caller: { uid: string; role?: string; schoolId?: string }; body: Record<string, unknown>;
 }): Promise<{ status: "passed" | "resumed"; pendingId: string; sourceStudentId: string; targetStudentId?: string; schoolYearId: string }>;
+export declare function classMaps(sourceClasses: Record<string, unknown>[], targetClasses: Record<string, unknown>[], schoolId: string, yearId: string): { ids: Map<string, string>; payloads: { collection: string; id: string; payload: Record<string, unknown>; source: Record<string, unknown> }[]; planned: Record<string, unknown>[] };

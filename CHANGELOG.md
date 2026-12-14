@@ -9,6 +9,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Passage d'année à deux : les choix de l'autre personne ne sont jamais écrasés (refus clair) ; finaliste déjà sorti jamais remis en attente ; élève en attente toujours visible l'année suivante
 - « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
 
+## [1.74.10] — 2026-12-14 — Correction
+- Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair
+
 ## [1.74.9] — 2026-12-14 — Correction
 - Section obligatoire partout : plus jamais « Primaire » d'office ; refus clair à la création, la modification, la réinscription, le passage d'année et l'import ; « Toute l'école » sur la fiche de l'Administrateur ; section demandée hors connexion
 

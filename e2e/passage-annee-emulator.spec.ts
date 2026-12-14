@@ -230,7 +230,10 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     const passageJobs = (await f.db.collection("archivedStudentImports").where("schoolId", "==", f.school).get()).docs.map((document) => document.data());
     expect(passageJobs.map((job) => [job.status, [...job.repeaterStudentIds].sort()])).toEqual([["draft", [ids.REDOUB, ids.PASSE].sort()]]);
     await secretarySaves([ids.REDOUB]);
+    // La phrase tapée est encore là : la croix demande d'abord « Abandonner la saisie ? ».
     await page.getByRole("button", { name: "Fermer le passage d'année" }).click();
+    await page.getByRole("alertdialog", { name: "Abandonner la saisie ?" }).getByRole("button", { name: "Abandonner" }).click();
+    await expect(drawer).toHaveCount(0);
     await openMenuTool(page, "Passage", "yearPassage");
     await drawer.getByLabel("Année qui se termine").selectOption({ label: "2026-2027" });
     await drawer.getByRole("button", { name: "Reprendre ce passage" }).click({ timeout: 60_000 });
