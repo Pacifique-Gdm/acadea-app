@@ -10,6 +10,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Détail d'une demande d'indisponibilité : date en français
 - Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
 - Homogénéité d'âge : les 3 filtres lisibles à 320 px (un par ligne)
+- Conseiller d'orientation, Résultats : nom complet de la classe (option, lettre de sous-classe) à côté du rang
 
 ## [1.74.8] — 2026-12-14 — Correction
 - Écrans solides : un paiement sans date ne fait plus disparaître l'Accueil (montants identiques au centime) ; Conseiller d'orientation, Résultats : chaque élève une seule fois
