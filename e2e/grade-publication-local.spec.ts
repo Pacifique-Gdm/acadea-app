@@ -178,7 +178,7 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
       await dialog.getByRole("combobox", { name: /^Période/ }).selectOption("period_3");
       await dialog.getByLabel("Cote maximale", { exact: true }).fill("25");
       await dialog.getByRole("button", { name: "Enregistrer maximum", exact: true }).click();
-      await dialog.getByLabel("Phrase de confirmation").fill("ENREGISTRER LA CÔTE MAXIMALE");
+      await dialog.getByLabel("Phrase de confirmation").fill("ENREGISTRER LA COTE MAXIMALE");
       await dialog.getByRole("button", { name: "Confirmer", exact: true }).click();
       await expect(dialog.getByLabel("Cote maximale", { exact: true })).toHaveAttribute("readonly", "");
       await dialog.getByLabel("Cote de Fictif1", { exact: true }).fill("20");
@@ -274,7 +274,7 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
       await parent.page.getByRole("button", { name: "Ouvrir les cotes de mon enfant", exact: true }).click();
       await expect(parent.page.getByRole("region", { name: "Cotes publiées de l'enfant" })).toContainText("32 / 40");
       await parent.page.getByRole("button", { name: "Fermer les cotes de mes enfants", exact: true }).click();
-      await parent.page.getByRole("button", { name: /Côtes de mes enfants/ }).click();
+      await parent.page.getByRole("button", { name: /Cotes de mes enfants/ }).click();
       await parent.page.getByRole("button", { name: /Consulter les cotes/ }).click();
       await expect(parent.page.getByRole("region", { name: "Cotes publiées de l'enfant" })).toContainText("32 / 40");
       await fit(parent.page);

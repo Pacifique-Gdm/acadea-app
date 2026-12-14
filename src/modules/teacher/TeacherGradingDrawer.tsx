@@ -183,7 +183,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
   }) : undefined, [consolidatedData, school.id, year.id]);
 
   async function saveMax() {
-    if (!assignment || !data || savingRef.current || loading || confirmation !== "maximum" || !confirmationMatches(confirmationText, maxScoreConfirmation(Boolean(config)))) return;
+    if (!assignment || !data || savingRef.current || loading || confirmation !== "maximum" || confirmationText !== maxScoreConfirmation(Boolean(config))) return;
     const value = Number(maxScore);
     const message = validateMaxScore(value, data.entries.filter((item) => item.classId === assignment.classId && item.subjectId === assignment.subjectId && item.gradingSlot === slot));
     if (message) return setError(message);
