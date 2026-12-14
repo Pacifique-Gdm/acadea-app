@@ -7,21 +7,28 @@ import type { LucideIcon } from "lucide-react";
 
 const MONEY = /^(.*\d)(\s)(FC|\$)$/;
 
-/** Petit lot 3 (11/12/2026) : tailles essayées sur téléphone, de la plus lisible à la plus petite. */
-const PHONE_AMOUNT_SIZES = [14, 13, 12, 11, 10, 9, 8];
+/** Tailles essayées sur téléphone, de la plus lisible à la plus petite. Jamais sous 12 px (petit lot « Cotes », 14/12/2026 :
+ * les montants en FC des vraies écoles, comme 12 500 000,00 FC, restaient illisibles à 8 px). */
+const PHONE_AMOUNT_SIZES = [14, 13, 12];
+/** Cartes par ligne essayées sur téléphone quand un montant ne tient pas à 12 px : 3, puis 2, puis 1. */
+const PHONE_COLUMNS = [3, 2, 1];
 
 /** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque montant tient sur sa ligne,
- * la même pour les 6 cartes. La monnaie reste collée au dernier groupe de chiffres (petit lot « Cotes », 14/12/2026 :
- * le « $ » ne part plus seul à la ligne) ; rien ne déborde. */
+ * la même pour les 6 cartes. Le montant entier (chiffre et monnaie) ne se coupe jamais. S'il ne tient pas à 12 px,
+ * les cartes passent à 2 par ligne, puis à 1 par ligne ; jamais de montant coupé ni écrit sous 12 px. */
 function fitPhoneAmounts(box: HTMLElement) {
   const values = [...box.querySelectorAll<HTMLElement>(".relief-case > p:last-child")];
   for (const value of values) value.style.fontSize = "";
+  delete box.dataset.colonnes;
   if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 639px)").matches) return;
-  // Le montant entier (chiffre et monnaie) reste sur une ligne : on mesure toute la ligne, sans jamais la couper.
+  // On mesure toute la ligne (chiffre et monnaie), qui ne se coupe jamais.
   const fits = () => values.every((value) => value.scrollWidth <= value.clientWidth + 0.5);
-  for (const size of PHONE_AMOUNT_SIZES) {
-    for (const value of values) value.style.fontSize = `${size}px`;
-    if (fits()) return;
+  for (const columns of PHONE_COLUMNS) {
+    if (columns === 3) delete box.dataset.colonnes; else box.dataset.colonnes = String(columns);
+    for (const size of PHONE_AMOUNT_SIZES) {
+      for (const value of values) value.style.fontSize = `${size}px`;
+      if (fits()) return;
+    }
   }
 }
 
