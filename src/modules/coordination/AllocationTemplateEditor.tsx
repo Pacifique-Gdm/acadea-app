@@ -218,7 +218,7 @@ export function AllocationTemplateEditor() {
 
     <section className="grid min-w-0 gap-3" aria-label="Rubriques du modèle">
       <h3 className="font-semibold">Rubriques, sous-rubriques et sous-sous-rubriques</h3>
-      <p className="text-justify text-xs text-slate-600">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans « ↳ Reste ». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p>
+      <p className="text-justify text-xs text-slate-600">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p>
       {form.rubrics.map((rubric, index) => {
         const mergeCount = selection?.rubricId === rubric.id ? groupOf(rubric, selection.parentId).filter((line) => selection.ids.includes(line.id) && line.mode !== "fixed").length : 0;
         const addTarget = selection?.rubricId === rubric.id && selection.parentId === null && selection.ids.length === 1 ? rubric.subRubrics.find((sub) => sub.id === selection.ids[0]) : undefined;

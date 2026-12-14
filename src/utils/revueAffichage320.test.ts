@@ -86,6 +86,13 @@ describe("revue à 320 px : composants", () => {
     expect(source).toContain("Aucune demande ");
   });
 
+  it("Coordination : nom de l'élève entier, date d'archivage lisible, case à cocher à côté du nom", () => {
+    const fiche = lire("../modules/coordination/CoordinationStudentRecord.tsx");
+    expect(fiche).toContain("max-[419px]:order-last max-[419px]:w-full");
+    expect(fiche).toContain("value ? formatDateAtHour(value)");
+    expect(lire("../modules/coordination/CoordinationMessage.tsx")).toContain('className="mt-1 shrink-0"');
+  });
+
   it("« Supp. sous-classe » attend la fin du chargement des classes", () => {
     expect(lire("../components/students/StudentForm.tsx")).toContain("!onDeleteSubclass || !structuredClassesLoaded");
     expect(lire("../components/students/StudentRecordDrawer.tsx")).toContain("structuredClassesLoaded={structuredClassesLoaded}");
