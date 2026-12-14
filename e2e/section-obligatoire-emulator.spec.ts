@@ -139,7 +139,7 @@ test("Directeur des études AVEC ses sections : voit les demandes d'indisponibil
       await page.getByRole("button", { name: "Menu", exact: true }).last().click();
       await page.getByRole("button", { name: /Demandes d’indisponibilité/ }).first().click();
       const drawer = page.getByRole("dialog", { name: "Demandes d’indisponibilité" });
-      await expect(drawer.getByRole("button", { name: /Compte fictif prof 2099-08-11/ })).toBeVisible({ timeout: 45_000 });
+      await expect(drawer.getByRole("button", { name: /Compte fictif prof 11\/08\/2099/ })).toBeVisible({ timeout: 45_000 });
       await shots(page, null, "4-directeur-avec-sections-demandes");
     } finally { await context.close(); }
   } finally { await f.cleanup(); }
