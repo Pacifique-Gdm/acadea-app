@@ -27,7 +27,6 @@ export function GradePublicationDrawer({ school, year, classes, onClose }: { sch
   const [screen, setScreen] = useState<Screen>("classes");
   const [classId, setClassId] = useState("");
   const [options, setOptions] = useState<Options>();
-  const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [report, setReport] = useState<ConsolidatedClassReport>();
   const [loading, setLoading] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -51,7 +50,7 @@ export function GradePublicationDrawer({ school, year, classes, onClose }: { sch
     loadGradePublicationOptions(school.id, year.id, classId).then((value) => { if (active) setOptions(value); })
       .catch((cause: unknown) => { if (active) setErrorLoad(loadErrorMessage(cause)); });
     return () => { active = false; };
-  }, [school.id, year.id, classId, screen, optionsAttempt, errorLoadRetry.token]);
+  }, [school.id, year.id, classId, screen, errorLoadRetry.token]);
 
   function changeCriteria() { setPublished(undefined); setRequestId(crypto.randomUUID()); setError(""); }
   async function showReport(nextClassId: string) {
@@ -104,9 +103,7 @@ export function GradePublicationDrawer({ school, year, classes, onClose }: { sch
   }
 
   return <AdminDrawer width={screen === "report" ? "wide" : "default"} title={screen === "classes" ? "Publication des cotes" : screen === "report" ? "Fiche consolidée" : "Option de publication"} closeLabel={screen === "classes" ? "Revenir au Menu" : "Revenir aux classes"} onClose={() => { if (screen === "classes") onClose(); else { setScreen("classes"); setError(""); } }}>
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
-    {error && screen === "options" && !options && <button type="button" className="secondary-button mb-3 w-full justify-center" onClick={() => { setError(""); setOptionsAttempt((attempt) => attempt + 1); }}>Réessayer le chargement</button>}
-    {error && screen === "report" && !loading && !report && <button type="button" className="secondary-button mb-3 w-full justify-center" onClick={() => void showReport(classId)}>Réessayer la fiche</button>}
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les choix de publication n'ont pas pu être chargés" /><ErrorNotice error={error} load={screen === "report" && !loading && !report ? "La fiche n'a pas pu être chargée" : undefined} />
     {screen === "classes" && <div className="grid gap-3">
       {classes.filter((item) => item.active !== false).map((item) => <article key={item.id} className="grid gap-3 rounded border bg-white p-4">
         <div><h3 className="font-bold">{item.name}</h3>{item.option && <p className="text-sm text-slate-600">Option : {schoolOptionDisplayName(school, item.option)}</p>}<p className="text-xs text-slate-500">Fiche consolidée · {year.name}</p></div>

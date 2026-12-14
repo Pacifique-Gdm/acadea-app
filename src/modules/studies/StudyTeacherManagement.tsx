@@ -118,7 +118,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
   }
 
   return <div className="grid min-w-0 gap-4">
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les enseignants n'ont pas pu être chargés" /><ErrorNotice error={error} />
     {success && <Notice tone="info" role="status" aria-live="polite">{success}</Notice>}
     <Field label="Type d’utilisateur" value="Enseignant" onChange={() => undefined} disabled />
     <MultiSelectDropdown label="Sections" options={schoolSections.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={sectionIds} onChange={(values) => setSectionIds(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} />

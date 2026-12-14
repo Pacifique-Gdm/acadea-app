@@ -366,7 +366,7 @@ export function StudentsModule({
         {structuredClassesLoaded && filterOptionChoices.length === 0 && <Notice tone="info" role="status" className="mb-3">{classFilter ? "Aucune option disponible pour la classe sélectionnée." : sectionFilter !== "all" ? "Aucune option disponible pour cette section." : "Aucune option disponible pour les classes accessibles."}</Notice>}
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
         {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
-        {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} />}
+        {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" />}
         {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
         <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className="min-w-[980px] w-full text-left text-sm">

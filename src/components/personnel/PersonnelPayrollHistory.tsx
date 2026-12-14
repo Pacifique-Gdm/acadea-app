@@ -110,7 +110,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
 
   return <div className="grid min-w-0 gap-3">
     {loading && <LoadingSkeleton label="Chargement de l’historique Salaire / Prime…" shape="rows" />}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les salaires et primes n'ont pas pu être chargés" /><ErrorNotice error={error} />
     {!loading && !error && payments.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun salaire ou prime versé dans ce périmètre.</p>}
     {feedback && <Notice tone="info" role="status">{feedback}</Notice>}
     {payments.map((payment) => <article key={payment.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded border border-slate-200 p-3 text-sm">

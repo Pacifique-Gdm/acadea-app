@@ -7,6 +7,11 @@ export const LOAD_MESSAGES = Object.freeze({
   slow: "Connexion Internet trop lente. Réessayez ou rapprochez-vous d'un meilleur réseau.",
   acadea: "Problème de chargement chez Acadéa. Réessayez dans un instant ; si cela continue, prévenez l'Administrateur.",
 });
+/** À l'Administrateur lui-même, on ne dit pas « prévenez l'Administrateur ». */
+const ADMIN_ACADEA_MESSAGE = LOAD_MESSAGES.acadea.replace("prévenez l'Administrateur", "prévenez le support Acadéa");
+let readerIsSchoolAdmin = false;
+/** Rôle de la personne connectée, donné par l'application. */
+export function setLoadMessageReader(role: string | undefined) { readerIsSchoolAdmin = role === "school_admin"; }
 const SESSION_MESSAGE = "Votre session a expiré. Veuillez vous reconnecter.";
 
 export function firebaseErrorCode(error: unknown) {
@@ -38,8 +43,9 @@ export function loadFailureKind(error: unknown): "offline" | "slow" | "acadea" |
 
 export function refreshErrorMessage(error: unknown) {
   const kind = loadFailureKind(error);
-  if (kind === "business") return userFacingError(error, LOAD_MESSAGES.acadea);
-  return kind === "session" ? SESSION_MESSAGE : LOAD_MESSAGES[kind];
+  const acadea = readerIsSchoolAdmin ? ADMIN_ACADEA_MESSAGE : LOAD_MESSAGES.acadea;
+  if (kind === "business") return userFacingError(error, acadea);
+  return kind === "session" ? SESSION_MESSAGE : kind === "acadea" ? acadea : LOAD_MESSAGES[kind];
 }
 
 /** Chargement d'un écran : message à afficher, et panne d'Acadéa notée. */

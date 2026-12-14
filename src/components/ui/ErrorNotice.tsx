@@ -1,14 +1,20 @@
 import { useCallback, useState } from "react";
 import { requestReconnect } from "./reconnect";
 import { classifyError, ERROR_MESSAGES, isRetryableBusinessText, userFacingError } from "../../utils/userFacingError";
+import { espacesInsecables } from "../../utils/espacesInsecables";
+import { failedLoadText } from "../../utils/failedLoadText";
 import { Notice } from "./Notice";
 import { useDeclareNotice } from "./noticeRegistry";
+import { useLoadFailure, useMessageKeptWhileReloading } from "./loadFailures";
 
 type ErrorNoticeProps = {
   /** Erreur brute (Error, objet Firebase) ou texte déjà préparé. */
   error: unknown;
-  /** Relance réelle de l'opération. Absent : pas de bouton « Réessayer ». */
-  onRetry?: () => void;
+  /** CHARGEMENT en échec : ce qui manque (« Les paiements n'ont pas pu être chargés »). La carte n'a alors pas de
+   * bouton : la flèche ↻ de l'en-tête appelle `onRetry`. Absent : c'est une ACTION (paiement, enregistrement…). */
+  load?: string;
+  /** Relance réelle de l'opération. Pour une action, absent : pas de bouton « Réessayer ». */
+  onRetry?: () => unknown;
   /** Relance proposée seulement si elle peut servir : jamais à côté d'un refus métier
    * (« Cette option contient encore des élèves… »), où recommencer ne change rien. */
   retryOnlyIfUseful?: boolean;
@@ -17,17 +23,43 @@ type ErrorNoticeProps = {
   className?: string;
 };
 
-/** Composant d'erreur commun : message clair en français et bouton d'action.
+/** Composant d'erreur commun : message clair en français.
  * Un texte technique n'est jamais affiché tel quel. */
-export function ErrorNotice({ error, onRetry, fallback = "", className = "", retryOnlyIfUseful = false }: ErrorNoticeProps) {
+export function ErrorNotice({ load, ...props }: ErrorNoticeProps) {
+  return load ? <LoadNotice {...props} load={load} /> : <ActionNotice {...props} />;
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  const absent = error === undefined || error === null || error === "" || error === false;
+  return absent ? "" : userFacingError(error, fallback || ERROR_MESSAGES.other);
+}
+
+const reconnectButton = <button type="button" className="secondary-button shrink-0" onClick={requestReconnect}>Se reconnecter</button>;
+
+/** Des données n'ont pas pu être lues : ce qui manque, la cause, et la consigne « ↻ » (une seule fois par page). */
+function LoadNotice({ error, load, onRetry, fallback = "", className = "" }: Omit<ErrorNoticeProps, "load"> & { load: string }) {
+  const current = errorMessage(error, fallback);
+  const message = useMessageKeptWhileReloading(current);
+  useDeclareNotice(message);
+  const kind = classifyError(message);
+  // Session expirée, accès refusé, application trop ancienne : recommencer ne sert à rien.
+  const retryable = Boolean(onRetry) && kind !== "session" && kind !== "permission" && kind !== "update";
+  const { attach, role, place } = useLoadFailure(message, retryable ? onRetry : undefined);
+  if (!message) return null;
+  return <Notice tone="error" ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} data-load-failure className={className} action={kind === "session" ? reconnectButton : undefined}>
+    <p>{espacesInsecables(failedLoadText({ load, cause: message, role, place, retryable }))}</p>
+  </Notice>;
+}
+
+/** Une action a échoué : le bouton renvoie cette action, sur un clic seulement. */
+function ActionNotice({ error, onRetry, fallback = "", className = "", retryOnlyIfUseful = false }: Omit<ErrorNoticeProps, "load">) {
   // Sans relance fournie, une erreur affichée dans un formulaire relance ce
   // formulaire (même chemin qu'un clic sur son bouton d'envoi, sur demande seulement).
   const [form, setForm] = useState<HTMLFormElement | null>(null);
   const attach = useCallback((node: HTMLDivElement | null) => { if (node) setForm(node.closest("form")); }, []);
-  const absent = error === undefined || error === null || error === "" || error === false;
-  const message = absent ? "" : userFacingError(error, fallback || ERROR_MESSAGES.other);
+  const message = errorMessage(error, fallback);
   useDeclareNotice(message);
-  if (absent) return null;
+  if (!message) return null;
   const kind = classifyError(message);
   const retry = onRetry ?? (form ? () => form.requestSubmit() : undefined);
   // Relance fournie par l'écran : toujours proposée (sauf session expirée ou refus d'autorisation).
@@ -37,9 +69,9 @@ export function ErrorNotice({ error, onRetry, fallback = "", className = "", ret
     || (Boolean(retry) && (kind !== "business" || isRetryableBusinessText(message))));
   const action = <>
     {showRetry && <button type="button" className="secondary-button shrink-0" onClick={retry}>Réessayer</button>}
-    {kind === "session" && <button type="button" className="secondary-button shrink-0" onClick={requestReconnect}>Se reconnecter</button>}
+    {kind === "session" && reconnectButton}
   </>;
   return <Notice tone="error" ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} className={className} action={showRetry || kind === "session" ? action : undefined}>
-    <p>{message}</p>
+    <p>{espacesInsecables(message)}</p>
   </Notice>;
 }

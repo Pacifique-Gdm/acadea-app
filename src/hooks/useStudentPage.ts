@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../components/ui/loadFailures";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../firebase";
 import type { Student } from "../types";
@@ -25,6 +26,7 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
   const [loading, setLoading] = useState(Boolean(db));
   const [error, setError] = useState("");
   const [manualRetry, setManualRetry] = useState(0);
+  useTrackLoading(loading);
   const fallback = useMemo(() => filterStudentFallback(fallbackStudents, filters), [fallbackStudents, filters]);
   // Une écoute ou un comptage refusé (quota, réseau) est relancé après un délai
   // et au retour du réseau, au lieu de rester bloqué jusqu'au changement d'onglet.

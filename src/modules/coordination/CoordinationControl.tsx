@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReturnCount } from "./coordinationTabReturn";
 import { Download, RotateCcw } from "lucide-react";
@@ -68,6 +69,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
   }, [loading, selectedStudentId]);
   const [history, setHistory] = useState<{ students: Student[]; payments: Payment[]; expenses: Expense[]; cashInflows: CashInflow[] }>({ students: [], payments: [], expenses: [], cashInflows: [] });
   const [historyLoading, setHistoryLoading] = useState(false);
+  useTrackLoading(loading || historyLoading);
   const historyScope = schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => school.id).sort().join("|");
   const historyOpen = Boolean(historyKind);
   useEffect(() => {
@@ -231,7 +233,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     </div>
     <div ref={resultsRef} aria-busy={loading} style={loading && resultsHeight ? { minHeight: resultsHeight } : undefined}>
     {loading && <LoadingSkeleton label={amountComparator && amountThreshold ? "Recherche..." : "Chargement du contrôle…"} shape="rows" />}
-    <ErrorNotice error={loadError} onRetry={page.retry} />
+    <ErrorNotice error={loadError} onRetry={page.retry} load="Les données du contrôle n'ont pas pu être chargées" />
     {!historyKind && documentError && <ErrorNotice error={documentError} />}
     {!loading && <div className="grid min-w-0 gap-3">{rows.map(({ student, balance, progress, feeSummaries }) => <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4"><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:justify-between"><div className="min-w-0"><button type="button" className="break-words text-left font-bold text-ink hover:text-blue-700 hover:underline" onClick={() => setSelectedStudentId(student.id)}>{student.nom} {student.prenom}</button><p className="break-words text-sm text-slate-500">{student.matricule} | {formatStudentClassName(student)} | {schoolName(student.schoolId)}</p></div><span className={`w-fit shrink-0 rounded px-2 py-1 text-xs font-semibold ${balance.expected > 0 && balance.remaining === 0 ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>{balance.expected > 0 && balance.remaining === 0 ? "En ordre" : "Non en ordre"}</span></div><div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"><Metric label="Prévu" value={rowMoney(student, balance.expected)}/><Metric label="Payé" value={rowMoney(student, balance.paid)}/><Metric label="Solde" value={rowMoney(student, balance.remaining)}/></div><div className="mt-4 h-3 overflow-hidden rounded bg-slate-100"><div className="h-full rounded bg-blue-700" style={{ width: `${progress}%` }}/></div>{feeSummaries.length === 0 && <p className="mt-2 text-xs text-slate-500">Aucun frais défini pour cette classe.</p>}</article>)}{rows.length === 0 && <p className="rounded bg-white p-5 text-sm text-slate-500">Aucune donnée de contrôle dans le périmètre sélectionné.</p>}</div>}
     </div>
@@ -247,7 +249,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
         <button type="button" className="pdf-export-button w-full min-w-0 justify-center lg:w-auto lg:shrink-0" disabled={pdfExporting || historyKind !== "payroll" && (historyLoading || Boolean(documentError))} onClick={() => void runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)}><Download className="h-4 w-4"/>{pdfExporting ? "En cours..." : "Exporter PDF"}</button>
       </div>
       {historyLoading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
-      <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} /><ErrorNotice error={documentError} />
+      <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} load="L'historique n'a pas pu être chargé" /><ErrorNotice error={documentError} />
       {historyKind === "payroll" ? <PersonnelPayrollHistory schoolId={historySchoolId} schools={schools} startDate={historyStart} endDate={historyEnd} refreshToken={refreshToken} /> : historyKind === "payments" ? <ReadOnlyTable headers={["Élève", "École", "Montant", "Date", "PDF"]} rows={historyPayments.map((payment) => { const student = findHistoryPaymentStudent(payment, studentsById); return [controlHistoryStudentLabel(payment, student), schoolName(payment.schoolId), historyMoney(payment), historyDay(payment.paidAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le reçu PDF" aria-label={`Voir le reçu PDF du paiement ${payment.receiptNumber ?? `du ${historyDay(payment.paidAt)}`}`} onClick={() => void downloadPaymentReceipt(payment)}><Download className="h-4 w-4"/></button>]; })}/> : historyKind === "cashInflows" ? <ReadOnlyTable headers={["École", "Date", "Nature", "Provenance", "Description", "Montant", "Auteur", "Référence"]} rows={historyCashInflows.map((inflow) => [schoolName(inflow.schoolId), historyDay(inflow.entryDate), cashInflowNatureLabel(inflow), inflow.source, inflow.description, historyMoney(inflow), inflow.cashierName, inflow.reference ?? "—"])} /> : <ReadOnlyTable headers={["École", "Catégorie", "Description", "Montant", "Date", "PDF"]} rows={historyExpenses.map((expense) => [schoolName(expense.schoolId), expenseCategoryLabel(expense.category), expense.description, historyMoney(expense), historyDay(expense.spentAt), <button type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Voir le justificatif PDF" aria-label={`Voir le justificatif PDF de la dépense ${expense.reference ?? `du ${historyDay(expense.spentAt)}`}`} onClick={() => void downloadExpenseProof(expense)}><Download className="h-4 w-4"/></button>])}/>}</AdminDrawer>}
   </section>;
 }

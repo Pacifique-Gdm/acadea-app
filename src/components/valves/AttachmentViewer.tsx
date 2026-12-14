@@ -99,7 +99,7 @@ export function AttachmentViewer({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
-      <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded bg-white shadow-xl">
+      <div role="dialog" aria-modal="true" aria-label={attachment.name} className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded bg-white shadow-xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
           <div className="min-w-0">
             <p className="break-words text-base font-bold text-ink">{attachment.name}</p>
@@ -113,7 +113,7 @@ export function AttachmentViewer({
 
         <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-4">
           {loading && <LoadingSkeleton label="Chargement du document..." shape="rows" count={3} />}
-          <ErrorNotice error={error} onRetry={errorRetry.retry} />
+          <ErrorNotice error={error} onRetry={errorRetry.retry} load="Le document n'a pas pu être chargé" />
 
           {referenceKind === "blocked" && <Notice tone="error" role="alert">Ce lien de pièce jointe est invalide ou non sécurisé.</Notice>}
 

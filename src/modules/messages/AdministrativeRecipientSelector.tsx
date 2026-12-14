@@ -105,7 +105,7 @@ export function AdministrativeRecipientSelector({
       {!isLoading && <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenCount, label)}</p>}
       {isLoading && <LoadingSkeleton label={`Chargement des ${label}s…`} shape="rows" count={3} />}
       {!isLoading && !scopedRecipients.length && !error && <p className="text-sm text-slate-500">Aucun {label} actif disponible.</p>}
-      <ErrorNotice error={error} onRetry={onRetry} />
+      <ErrorNotice error={error} onRetry={onRetry} load="Les destinataires n'ont pas pu être chargés" />
     </>
   );
 }

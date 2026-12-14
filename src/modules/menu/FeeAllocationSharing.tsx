@@ -24,7 +24,7 @@ export function blockNonTyped(event: FormEvent<HTMLInputElement>) {
 
 /** Phrase à taper à la main (renommage) : coller et remplissage automatique refusés. */
 export function HandTypedPhraseField({ phrase, value, onChange }: { phrase: string; value: string; onChange: (value: string) => void }) {
-  return <label className="mt-2 grid gap-1 text-justify text-sm">Pour confirmer, tapez à la main «&nbsp;{phrase}&nbsp;»
+  return <label className="mt-2 grid gap-1 text-left text-sm">Pour confirmer, tapez à la main «&nbsp;{phrase}&nbsp;»
     <input className="input" value={value} name={`phrase-${phrase.length}`} autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck={false} data-lpignore="true" data-1p-ignore="true"
       aria-label={`Tapez à la main « ${phrase} »`} onBeforeInput={blockNonTyped} onPaste={(event) => event.preventDefault()} onDrop={(event) => event.preventDefault()}
       onChange={(event) => onChange(event.target.value)} /></label>;
@@ -102,7 +102,7 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
   return <span className="relative block min-w-0">
     <button type="button" className="secondary-button w-full justify-center" aria-expanded={open} onClick={() => open ? setOpen(false) : begin()}>Partager</button>
     {open && <AdminDrawer title={`Partager « ${rubric.name} »`} closeLabel="Fermer le partage" onClose={() => { if (!busy) setOpen(false); }}>
-      <div className="grid gap-1 text-justify text-sm">
+      <div className="grid gap-1 text-left text-sm">
       {several && <><p className="mb-2 text-left font-semibold">1. Que partager&nbsp;? <span className="font-normal text-slate-600">(cochez une ou plusieurs lignes)</span></p>
         <fieldset className="mb-3 grid gap-1" aria-label="Que partager&nbsp;?">
           {groups.flatMap((group) => [pick(group.rubric.id, 0, group.tree.length ? <><b>{group.rubric.name}</b> (toute la rubrique, avec toutes ses sous-lignes)</> : <b>{group.rubric.name}</b>),

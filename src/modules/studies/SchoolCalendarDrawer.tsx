@@ -129,7 +129,7 @@ export function SchoolCalendarDrawer({ user, school, years, selectedYear, onClos
       <label className="grid gap-1 text-sm font-semibold">Année scolaire<select className="input" value={year.id} onChange={(event) => { setYearId(event.target.value); setError(""); }}>{scopedYears.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <p className="rounded bg-slate-50 p-3 text-sm">Dates de l’année scolaire : {historyDay(year.startsAt) || "non définie"} — {historyDay(year.endsAt) || "non définie"}. Ces bornes proviennent de l’année scolaire existante et ne sont pas modifiées ici.</p>
       {loading && <LoadingSkeleton label="Chargement du calendrier…" shape="rows" />}
-      <ErrorNotice error={loadError} onRetry={retryCalendar} />
+      <ErrorNotice error={loadError} onRetry={retryCalendar} load="Le calendrier n'a pas pu être chargé" />
       {!loading && !loadError && <>
         <p className="text-sm font-semibold">{calendar ? calendar.status === "validated" ? "Calendrier validé" : "Calendrier en brouillon" : "Calendrier scolaire non configuré"}</p>
         {calendar && !authority.wholeSchool && authority.sections.length === 0 && authority.managedByOthers?.length ? <p className="text-sm">Vos sections sont réglées par leur responsable désigné : le calendrier est en lecture seule.</p> : null}

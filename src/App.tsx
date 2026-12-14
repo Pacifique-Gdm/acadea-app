@@ -57,7 +57,7 @@ import { useRealtimeSchoolSettings } from "./hooks/useRealtimeSchoolSettings";
 import { useRealtimeSchoolUsers } from "./hooks/useRealtimeSchoolUsers";
 import { markNotificationsReadTargeted } from "./services/notificationsPagination";
 import { restorePaymentPushNotifications, stopPaymentPushForegroundListener } from "./services/pushNotifications";
-import { canUseFirestoreData, loadDisciplineYearData, loadFirestoreBootstrapData, loadFirestoreData, loadFirestoreYearData, loadParentPortalData, loadPlatformSettings, persistFirestorePatch, realtimeManagedCollections, SchoolSuspendedError, startSchoolRefresh, type SecondarySchoolSection } from "./services/firestoreData";
+import { canUseFirestoreData, loadDisciplineYearData, loadFirestoreBootstrapData, loadFirestoreData, loadFirestoreYearData, loadParentPortalData, loadPlatformSettings, persistFirestorePatch, realtimeManagedCollections, SchoolSuspendedError, startSchoolRefresh, type SchoolRefreshSection, type SecondarySchoolSection } from "./services/firestoreData";
 import { loadSuperAdminInitialData } from "./services/superAdminData";
 import { loadPlatformStats, type PlatformStats } from "./services/platformStats";
 import { isSessionAuditAction } from "./utils/audit";
@@ -71,7 +71,8 @@ import { schoolEducationLevelChoices } from "./utils/schoolConfig";
 import { loadingPhrase, publishLoadingPhrase } from "./utils/loadingPhrase";
 import { markAuthStep, measureAuthStep } from "./utils/authPerformance";
 import { getPlatformSchoolStats } from "./utils/platformSchoolStats";
-import { loadErrorMessage, firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError } from "./utils/refreshErrors";
+import { ErrorNotice } from "./components/ui/ErrorNotice";
+import { loadErrorMessage, firebaseErrorCode, logRefreshError, refreshErrorMessage, retryableRefreshError, setLoadMessageReader } from "./utils/refreshErrors";
 import { userFacingError } from "./utils/userFacingError";
 import { RECONNECT_EVENT } from "./components/ui/reconnect";
 import { runRefreshTask } from "./utils/refreshTask";
@@ -216,6 +217,8 @@ export default function App() {
   const unconfirmedCreations = useRef(new Set<string>());
   const unconfirmedBases = useRef(new Map<string, PersistableRecord>());
   const [user, setUser] = useState<AppUser | null>(null);
+  const readerRole = user?.role;
+  useEffect(() => { setLoadMessageReader(readerRole); }, [readerRole]);
   const [selectedYearId, setSelectedYearId] = useState("");
   const yearRequestVersion = useRef(0);
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
@@ -274,14 +277,14 @@ export default function App() {
   const markFinancialReceived = useCallback((schoolId: string | undefined, yearId: string | undefined, keys: readonly FinancialKey[]) => {
     setFinancialReceipt((previous) => markFinancialReceipt(previous, financialScope(schoolId, yearId), keys));
   }, []);
-  const startScopedSchoolRefresh = useCallback((refreshUser: AppUser, yearId: string) => {
+  const startScopedSchoolRefresh = useCallback((refreshUser: AppUser, yearId: string, only?: readonly SchoolRefreshSection[]) => {
     schoolRefreshRef.current?.stop();
     const requestVersion = yearRequestVersion.current;
     const version = ++secondaryRefreshVersion.current;
     const revisionsAtStart = { ...realtimeReadRevisions.current };
     refreshInFlightRef.current = true;
     setIsRefreshing(true);
-    setFinancialRefreshing(true);
+    if (!only || only.includes("financial")) setFinancialRefreshing(true);
     const task = startSchoolRefresh(refreshUser, yearId, ({ section, data: next, error, durationMs }) => {
       if (requestVersion !== yearRequestVersion.current || version !== secondaryRefreshVersion.current) return;
       if (error) logRefreshError({ module: section, error });
@@ -302,7 +305,7 @@ export default function App() {
         }
         return merged;
       });
-    });
+    }, only);
     schoolRefreshRef.current = task;
     void task.done.then(() => {
       if (version !== secondaryRefreshVersion.current) return;
@@ -1033,15 +1036,22 @@ export default function App() {
 
   const hasSchoolRefreshIssue = Boolean(refreshError || Object.keys(secondaryRefreshIssues).length);
   // Tant que paiements, frais et élèves de cette école et de cette année ne sont pas tous reçus :
-  // attente à la place des montants (jamais 0,00 ni un solde) ; échec = message avec « Réessayer ».
+  // attente à la place des montants (jamais 0,00 ni un solde) ; échec = message, repris par la flèche ↻ de l'en-tête.
   const currentFinancialScope = financialScope(user?.schoolId, selectedYearId);
   const financialPending = waitsForFinancialData(user?.role) && Boolean(currentFinancialScope) && !financialDataReady(financialReceipt, currentFinancialScope);
-  const retryFinancialData = useCallback(() => { void refreshCurrentYearData(); }, [refreshCurrentYearData]);
+  // Flèche ↻ après un échec : seuls les groupes en échec sont relus (Administrateur, Caissier).
+  const retryFailedData = useCallback(async () => {
+    if (!user || !selectedYearId || (user.role !== "school_admin" && user.role !== "cashier")) return refreshCurrentYearData();
+    if (refreshInFlightRef.current || !canUseFirestoreData()) return false;
+    const failed: SchoolRefreshSection[] = [...(refreshError ? ["financial" as const] : []), ...(Object.keys(secondaryRefreshIssues) as SecondarySchoolSection[])];
+    await startScopedSchoolRefresh(user, selectedYearId, failed.length ? failed : undefined);
+    return true;
+  }, [user, selectedYearId, refreshError, secondaryRefreshIssues, refreshCurrentYearData, startScopedSchoolRefresh]);
   const financialReadiness = useMemo<FinancialReadiness>(() => ({
     pending: financialPending,
     error: financialPending ? refreshError : "",
-    retry: retryFinancialData,
-  }), [financialPending, refreshError, retryFinancialData]);
+    retry: retryFailedData,
+  }), [financialPending, refreshError, retryFailedData]);
   useEffect(() => {
     if (!hasSchoolRefreshIssue || (user?.role !== "school_admin" && user?.role !== "cashier")) return;
     // Revalidate on a genuine reconnect, without a polling loop or a write.
@@ -1332,7 +1342,7 @@ export default function App() {
       formatArchiveDate={formatArchiveDate}
       onLogout={logout}
       renderEnvironmentBanner={() => <EnvironmentBanner />}
-      renderHeader={({ isRefreshing: studyRefreshing, refreshError: studyRefreshError, onOpenAvailabilityRequests }) => <Header user={user} data={data} yearData={yearData} school={currentSchool} year={currentYear} unreadNotifications={yearData.notifications.filter((item) => !item.read && item.recipientUserId === user.id).length} notificationsOpen={notificationsOpen} isRefreshing={studyRefreshing} refreshError={studyRefreshError} onRefresh={refreshCurrentYearData} onToggleNotifications={openNotifications} onCloseNotifications={closeNotifications} onOpenAvailabilityRequests={onOpenAvailabilityRequests} onRealtimeNotifications={(items) => setData((current) => ({ ...current, notifications: items }))} onRealtimeMessages={(items) => setData((current) => ({ ...current, messages: items }))} roleLabels={roleLabels} messagingEnabled />}
+      renderHeader={({ isRefreshing: studyRefreshing, refreshError: studyRefreshError, retryFailed, onOpenAvailabilityRequests }) => <Header user={user} data={data} yearData={yearData} school={currentSchool} year={currentYear} unreadNotifications={yearData.notifications.filter((item) => !item.read && item.recipientUserId === user.id).length} notificationsOpen={notificationsOpen} isRefreshing={studyRefreshing} refreshError={studyRefreshError} onRefresh={refreshCurrentYearData} onRetryFailed={retryFailed} onToggleNotifications={openNotifications} onCloseNotifications={closeNotifications} onOpenAvailabilityRequests={onOpenAvailabilityRequests} onRealtimeNotifications={(items) => setData((current) => ({ ...current, notifications: items }))} onRealtimeMessages={(items) => setData((current) => ({ ...current, messages: items }))} roleLabels={roleLabels} messagingEnabled />}
     />;
   }
 
@@ -1471,6 +1481,7 @@ export default function App() {
               isRefreshing={isRefreshing}
               refreshError={refreshError}
               onRefresh={refreshCurrentYearData}
+              onRetryFailed={retryFailedData}
               onToggleNotifications={openNotifications}
               onCloseNotifications={closeNotifications}
               onRealtimeNotifications={(notifications) => {
@@ -1559,6 +1570,7 @@ export default function App() {
         isRefreshing={isRefreshing}
         refreshError={activeTab === "messages" || activeTab === "menu" && route !== "/admin/rapport-financier" ? "" : refreshError}
         onRefresh={refreshCurrentYearData}
+        onRetryFailed={retryFailedData}
         onToggleNotifications={openNotifications}
         onCloseNotifications={() => {
           closeNotifications();
@@ -1651,7 +1663,7 @@ export default function App() {
         )}
         {!standaloneAdminRoute && activeTab === "messages" && (
           <>
-            {secondaryRefreshIssues.messages && <Notice tone="wait" role="status" className="mb-3">Messages non actualisés. {secondaryRefreshIssues.messages}</Notice>}
+            <ErrorNotice className="mb-3" error={secondaryRefreshIssues.messages} onRetry={retryFailedData} load="Les messages n'ont pas pu être chargés" />
             <MessagesModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} createId={uid} />
           </>
         )}
@@ -1659,8 +1671,8 @@ export default function App() {
         {!standaloneAdminRoute && activeTab === "menu" && (
           <div className="grid gap-6">
             <PushNotificationSettings user={user} />
-            {secondaryRefreshIssues.valves && <Notice tone="wait" role="status">Valves non actualisées. {secondaryRefreshIssues.valves}</Notice>}
-            {secondaryRefreshIssues.attendance && <Notice tone="wait" role="status">Présences non actualisées. {secondaryRefreshIssues.attendance}</Notice>}
+            <ErrorNotice error={secondaryRefreshIssues.valves} onRetry={retryFailedData} load="Les valves n'ont pas pu être chargées" />
+            <ErrorNotice error={secondaryRefreshIssues.attendance} onRetry={retryFailedData} load="Les présences n'ont pas pu être chargées" />
             {/* Administrateur et Caissier : « Horaire publié » est dans la famille « École et organisation » du Menu. */}{canReadPublishedTimetable(user) && user.role !== "school_admin" && user.role !== "cashier" && <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />}<MenuModule
             user={user}
             data={data}
@@ -1681,7 +1693,7 @@ export default function App() {
             feeTargetHasOption={feeTargetHasOption}
             formatFeeTargetLabel={formatFeeTargetLabel}
             renderFinancialReport={() => <ReportsModule yearData={yearData} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} />}
-            renderActivityHistory={(role) => <ActivityHistoryContent user={user} data={data} yearData={yearData} role={role} schoolYearId={selectedYear.id} loading={isRefreshing} error={secondaryRefreshIssues.auditLogs ?? refreshError} />}
+            renderActivityHistory={(role) => <ActivityHistoryContent user={user} data={data} yearData={yearData} role={role} schoolYearId={selectedYear.id} loading={isRefreshing} error={secondaryRefreshIssues.auditLogs ?? refreshError} onRetry={retryFailedData} />}
             maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES}
             onOpenBiometrics={(mode) => navigate(mode === "fingerprints" ? "/admin/empreintes" : "/admin/cartes")}
             initialBiometricsOpen={biometricParentRoute}

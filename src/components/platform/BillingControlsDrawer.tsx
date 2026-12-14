@@ -59,7 +59,7 @@ export function BillingControlsDrawer({
         {controls.updatedAt && <p className="mt-1 text-xs text-slate-500">Dernière mise à jour : {formatDateAtHour(controls.updatedAt)}</p>}
       </div>
 
-      <ErrorNotice error={error} onRetry={onRetry} />
+      <ErrorNotice error={error} onRetry={onRetry} load="Les réglages de facturation n'ont pas pu être chargés" />
       {feedback && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{feedback}</p>}
 
       <div className="grid gap-2">

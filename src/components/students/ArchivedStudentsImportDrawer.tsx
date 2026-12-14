@@ -233,7 +233,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               </>}
             </>}
           </>}
-      <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+      <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le passage d'année n'a pas pu être chargé" /><ErrorNotice error={error} />
       </>}
     </div>
   </AdminDrawer>;

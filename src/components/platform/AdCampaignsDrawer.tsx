@@ -338,7 +338,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       </div>
 
       {feedback && <Notice tone="info" role="status">{feedback}</Notice>}
-      <ErrorNotice error={error} onRetry={errorRetry.retry} />
+      <ErrorNotice error={error} onRetry={errorRetry.retry} load="Les publicités n'ont pas pu être chargées" />
 
       {view === "list" && (
         <div className="grid gap-3">

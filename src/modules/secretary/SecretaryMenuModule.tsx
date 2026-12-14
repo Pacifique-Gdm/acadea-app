@@ -1,3 +1,4 @@
+import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useState } from "react";
@@ -88,6 +89,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const [biometricView, setBiometricView] = useState<SecretaryBiometricView | null>(initialBiometricView ?? null);
   const [medicalRecords, setMedicalRecords] = useState<StudentMedicalRecord[]>([]);
   const [medicalError, setMedicalError] = useState("");
+  const { token: medicalToken, retry: retryMedical } = useLoadRetry(Boolean(medicalError), () => setMedicalError(""));
   const feeAllocationVisible = useFeeAllocationVisible(user);
   // Rappel « Élèves à placer » : le Menu s'ouvre avec la famille demandée (« Personnes ») dépliée.
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
@@ -95,7 +97,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   useEffect(() => {
     if (!statisticsDrawerOpen && !medicalDrawerOpen) return undefined;
     return subscribeToStudentMedicalRecords({ user, schoolId: school.id, schoolYearId: year.id, onData: (records) => { setMedicalRecords(records); setMedicalError(""); }, onError: (error) => setMedicalError(refreshErrorMessage(error)) });
-  }, [medicalDrawerOpen, school.id, statisticsDrawerOpen, user, year.id]);
+  }, [medicalDrawerOpen, school.id, statisticsDrawerOpen, user, year.id, medicalToken]);
 
   useEffect(() => setBiometricView(initialBiometricView ?? null), [initialBiometricView]);
 
@@ -175,7 +177,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
         <LogoutButton onClick={onLogout} />
       </div>
     } />
-    {medicalError && <Notice tone="wait">{userFacingError(medicalError, medicalError)}</Notice>}
+    <ErrorNotice error={medicalError} onRetry={retryMedical} load="Les fiches médicales n'ont pas pu être chargées" />
     <ArchivedStudentsImportDrawer open={importDrawerOpen} onClose={() => setImportDrawerOpen(false)} user={user} data={data} school={school} year={year} updateData={updateData} />
     <AgeHomogeneityDrawer open={ageDrawerOpen} onClose={() => setAgeDrawerOpen(false)} user={user} data={data} school={school} year={year} />
     <SecretaryStatisticsDrawer open={statisticsDrawerOpen} onClose={() => setStatisticsDrawerOpen(false)} students={yearData.students} records={medicalRecords} school={school} year={year} />

@@ -102,7 +102,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
   return <AdminDrawer title="Année scolaire" closeLabel={selectedYearId ? "Revenir à la liste des années" : "Fermer les années scolaires"} onClose={selectedYearId ? () => { setSelectedYearId(""); setSummary(undefined); setError(""); } : onClose}>
     <Notice tone="info" data-year-drawer-sentence className="mb-4">{selectedYearId ? yearDrawerArchiveSentence(selectedRow?.name ?? summary?.year.name ?? "") : YEAR_DRAWER_LIST_SENTENCE}</Notice>
     {yearSelector && !selectedYearId && <div className="mb-4 min-w-0" data-year-selector>{yearSelector}</div>}
-    <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} />
+    <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} load="L'année archivée n'a pas pu être chargée" />
     {!selectedYearId && <div className="grid min-w-0 gap-2" data-year-list>
       {rows.map((row) => <SchoolYearDrawerRowCard key={row.id} row={row} shown={row.id === shownYearId}
         onShow={() => { if (switcher) switcher.onShowYear(row.id); else if (row.archived) void openYear(row.id); }} />)}

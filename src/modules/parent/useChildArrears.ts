@@ -1,6 +1,7 @@
 // « Historique des paiements » d'un enfant : arriérés gardés en mémoire pendant la session. Rouvrir la page les affiche
 // tout de suite, sans lecture Firebase. Relecture seulement après un nouveau paiement (notification déjà reçue en direct)
 // ou sur la flèche ↻ de l'en-tête.
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadStudentArrears, type HistoricalDebt } from "../../services/financialTransactions";
@@ -61,5 +62,6 @@ export function useChildArrears({ userId, schoolYearId, studentId, notifications
   }, [key, payment, refresh, schoolYearId, studentId, token]);
 
   const debts = key ? keptChildArrears(key) : undefined;
+  useTrackLoading(Boolean(key) && !debts && !error);
   return { debts: debts ?? [], loading: Boolean(key) && !debts && !error, error, retry };
 }

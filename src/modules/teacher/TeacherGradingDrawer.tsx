@@ -99,7 +99,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     }
   }, [portalData.classes, portalData.subjects, school.id, year.id]);
 
-  // Chargement en échec : relance par le bouton « Réessayer » ou au retour du réseau.
+  // Chargement en échec : relance à la réouverture ou au retour du réseau.
   const reloadRetry = useLoadRetry(loadFailed);
   useEffect(() => { void reload(); }, [reload, reloadRetry.token]);
 
@@ -265,8 +265,8 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></div>
     </section>}
     {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
-    <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} />
-    <ErrorNotice error={rosterError} onRetry={retryRoster} />
+    <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} load={loadFailed ? "Les cotations n'ont pas pu être chargées" : undefined} />
+    <ErrorNotice error={rosterError} onRetry={retryRoster} load="Les élèves du cours n'ont pas pu être chargés" />
     {success && <Notice tone="info" role="status">{success}</Notice>}
     {data && !loadFailed && <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-2"><button type="button" className={titularView ? "secondary-button w-full justify-center" : "primary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "false" })}>Mes cotations</button><button type="button" className={titularView ? "primary-button w-full justify-center" : "secondary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "true" })}>Ma classe titulaire</button></div>
@@ -287,7 +287,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
   </AdminDrawer>}
     {showConsolidated && <AdminDrawer width="wide" title="Fiche consolidée" closeLabel="Revenir à Ma classe titulaire" onClose={() => setShowConsolidated(false)}>
       {consolidatedLoading ? <LoadingSkeleton label="Chargement de la fiche consolidée…" shape="rows" />
-        : consolidatedError ? <ErrorNotice error={consolidatedError} />
+        : consolidatedError ? <ErrorNotice error={consolidatedError} load="La fiche de la classe n'a pas pu être chargée" />
           : consolidatedReport ? <ConsolidatedGradesView report={consolidatedReport} school={school} year={year} className={data?.classes.find((item) => item.id === titular?.classId)?.name ?? "Classe titulaire"} /> : <p>Aucune fiche disponible.</p>}
     </AdminDrawer>}
   </>;

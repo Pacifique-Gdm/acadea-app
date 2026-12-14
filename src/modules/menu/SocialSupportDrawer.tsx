@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { countLabel } from "../../utils/plural";
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
@@ -126,6 +127,7 @@ export function SocialSupportDrawer({
   const batchRequests = useRef(new Map<string, string>());
   const savingRef = useRef(false);
   const [createFormKey, setCreateFormKey] = useState(0);
+  const [loadError, setLoadError] = useState("");
   // 01/12/2026 : la liste du personnel sert aussi à écrire le responsable calculé (« enfant de [nom], [fonction] »).
   // null tant qu'elle n'est pas connue (ou jamais pour la Coordination) : on écrit alors seulement « Personnel de l'école ».
   const [accountsReady, setAccountsReady] = useState(false),
@@ -133,7 +135,7 @@ export function SocialSupportDrawer({
   useEffect(() => {
     if (readOnly) return;
     void reconcileSupport().catch((e) =>
-      setError(loadErrorMessage(e)),
+      setLoadError(loadErrorMessage(e)),
     );
   }, [school.id, readOnly]);
   useEffect(() => {
@@ -143,7 +145,7 @@ export function SocialSupportDrawer({
       snapshots.set(id, rows);
       setDecisions([...snapshots.values()].flat());
       if (snapshots.size === scopeKey.split("|").filter(Boolean).length) setLoading(false);
-    }, (cause) => { setError(loadErrorMessage(cause)); setLoading(false); }));
+    }, (cause) => { setLoadError(loadErrorMessage(cause)); setLoading(false); }));
     return () => stops.forEach((stop) => stop());
   }, [scopeKey]);
   useEffect(() => {
@@ -152,7 +154,7 @@ export function SocialSupportDrawer({
       void loadSupportPersonnel().then((list) => { setAccounts(list); setAccountsReady(true); setStaffReady(true); }).catch(() => undefined);
       return;
     }
-    const onError = (e: Error) => setError(loadErrorMessage(e));
+    const onError = (e: Error) => setLoadError(loadErrorMessage(e));
     const a = subscribeToSchoolPersonnel({
       user,
       schoolId: school.id,
@@ -184,7 +186,7 @@ export function SocialSupportDrawer({
       },
       (e) => {
         setContextReady(false);
-        setError(loadErrorMessage(e));
+        setLoadError(loadErrorMessage(e));
       },
     );
   }, [school.id, readOnly]);
@@ -494,6 +496,7 @@ export function SocialSupportDrawer({
           ),
         )}
       </div>}
+      <ErrorNotice error={loadError} load="Les données des cas sociaux n'ont pas pu être chargées" />
       {error && (
         <Notice tone="error" role="alert">
           {error}

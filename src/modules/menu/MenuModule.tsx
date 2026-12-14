@@ -1497,7 +1497,7 @@ export function MenuModule({
           {renderMenuSectionForm("accounts")}
         </AdminDrawer>
       )}
-      {medicalRecordsError && medicalRecordsOpen && <ErrorNotice error={medicalRecordsError} />}
+      {medicalRecordsError && medicalRecordsOpen && <ErrorNotice error={medicalRecordsError} load="Les fiches médicales n'ont pas pu être chargées" />}
       <SecretaryMedicalRecordsDrawer open={medicalRecordsOpen} onClose={() => { setMedicalRecordsOpen(false); setMedicalRecordsError(""); }} user={user} students={yearData.students} records={medicalRecords} school={school} year={selectedYear} />
       {parentDeleteOpen && (
         <AdminDrawer title="Supprimer un parent" onClose={closeParentDeleteDrawer} closeLabel="Annuler la suppression du parent" dirty={Boolean(parentDeleteId || parentDeleteConfirmation)} locked={parentDeleteSaving}>

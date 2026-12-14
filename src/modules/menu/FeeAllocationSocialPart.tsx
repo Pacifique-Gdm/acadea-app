@@ -154,9 +154,9 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
   }
   const locked = !canPublish || busy || uncertain;
   const ready = (!!modified.length || !!modifiedSubs.length) && !invalid.length && !invalidSubs.length && confirmation === SOCIAL_PUBLISH_PHRASE;
-  return <AdminDrawer title="Partie 2 — cas sociaux" closeLabel="Fermer la partie 2" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-justify" data-justified>
+  return <AdminDrawer title="Partie 2 — cas sociaux" closeLabel="Fermer la partie 2" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-left" data-justified>
     {loading && <div aria-hidden className="h-40 animate-pulse rounded bg-slate-100" />}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="La répartition des cas sociaux n'a pas pu être chargée" />
     {!loading && !errorLoad && !items.length && <Notice tone="info" role="status">Publiez d'abord la partie 1 d'au moins un frais.</Notice>}
     {item && <>
       <label className="mb-2 grid gap-1 text-sm font-semibold">Frais

@@ -181,7 +181,7 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
         {cashInsufficient && <Notice tone="error" role="alert">Paiement impossible : solde de caisse insuffisant. Montant manquant : {format(shortfallCents / 100)}. Veuillez approvisionner la caisse ou corriger le paiement.</Notice>}
       </> : <Notice tone="error" role="alert">Solde de caisse indisponible : paiement bloqué.</Notice>}
     </section>
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le personnel et ses avances n'ont pas pu être chargés" /><ErrorNotice error={error} />
     {lastPayment && <div role="status" className="grid gap-2 rounded bg-green-50 p-3 text-green-800"><span>Paiement enregistré : {lastPayment.reference}</span><button className="secondary-button justify-center" type="button" onClick={() => void printPersonnelPaymentPdf(lastPayment, school)}>{lastPayment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin de paie"}</button></div>}
     <button type="submit" disabled={busy || loading || cashLoading || !cashBalance || cashInsufficient || !beneficiaryId || !validNet || !!rubricBlockMessage || subRubricBlocks(subRubricCheck)} className="primary-button justify-center">{busy ? "Enregistrement…" : "Enregistrer le paiement personnel"}</button>
   </form>;

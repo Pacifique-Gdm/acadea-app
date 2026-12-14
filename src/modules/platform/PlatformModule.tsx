@@ -1,3 +1,5 @@
+import { trackLoad } from "../../components/ui/loadFailures";
+import { RefreshArrow } from "../../components/layout/RefreshArrow";
 import { countLabel, plural } from "../../utils/plural";
 import { HeaderRotation } from "../../components/layout/HeaderRotation";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
@@ -12,7 +14,7 @@ import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
 import { schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import type { LucideIcon } from "lucide-react";
-import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, CircleCheck, Filter, GraduationCap, Network, Users, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, RefreshCw, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, CircleCheck, Filter, GraduationCap, Network, Users, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
@@ -254,7 +256,7 @@ export function PlatformModule({
     });
     return () => { active = false; };
   }, [catalogRetry.token]);
-  // Erreur d'ouverture d'une école : le bouton « Réessayer » rouvre la même école.
+  // Erreur d'ouverture d'une école : la flèche ↻ de l'en-tête rouvre la même école.
   const [schoolActionRetry, setSchoolActionRetry] = useState<{ message: string; run: () => void }>();
   useEffect(() => {
     if (!schoolActionSuccess) return;
@@ -382,14 +384,14 @@ export function PlatformModule({
     || (platformView === "students" && serverSearch.schools === null && !serverSearch.loading);
   const allSchoolsRequested = useRef(false);
   const [allSchoolsError, setAllSchoolsError] = useState("");
-  // Chiffres et écoles de la plateforme : relance au retour du réseau, comme le bouton « Réessayer ».
+  // Chiffres et écoles de la plateforme : relance au retour du réseau, ou par la flèche ↻ de l'en-tête.
   const platformRetry = useLoadRetry(Boolean(platformLoadError));
   useEffect(() => { if (platformRetry.token) onRefresh?.(); }, [platformRetry.token]); // eslint-disable-line react-hooks/exhaustive-deps
   const allSchoolsRetry = useLoadRetry(Boolean(allSchoolsError), () => setAllSchoolsError(""));
   useEffect(() => {
     if (!needsAllSchools || allSchoolsRequested.current) return;
     allSchoolsRequested.current = true;
-    void loadAllPlatformSchools().then(({ schools, schoolYears }) => { setAllSchoolsError(""); mergeKnownSchools(schools, schoolYears); })
+    void trackLoad(loadAllPlatformSchools()).then(({ schools, schoolYears }) => { setAllSchoolsError(""); mergeKnownSchools(schools, schoolYears); })
       .catch((cause: unknown) => { allSchoolsRequested.current = false; setAllSchoolsError(loadErrorMessage(cause)); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needsAllSchools, allSchoolsRetry.token]);
@@ -1186,7 +1188,7 @@ export function PlatformModule({
     // Lot SA-2b : l'école et ses années ne sont pas chargées à l'ouverture : on les lit au clic, puis on ouvre.
     if (!visibleSchools.some((item) => item.id === schoolId) || !data.schoolYears.some((year) => year.schoolId === schoolId)) {
       setSchoolDrawerLoadingId(schoolId);
-      void loadPlatformSchoolWithYears(schoolId).then(({ school, schoolYears }) => {
+      void trackLoad(loadPlatformSchoolWithYears(schoolId)).then(({ school, schoolYears }) => {
         if (school) mergeKnownSchools([school], schoolYears);
         const yearId = schoolYears.find((year) => year.id === school?.activeSchoolYearId)?.id ?? schoolYears[0]?.id ?? "";
         setDrawerYearId(yearId);
@@ -1362,7 +1364,7 @@ export function PlatformModule({
             )}
           </fieldset>
         )}
-        <ErrorNotice error={catalogError} onRetry={catalogRetry.retry} />
+        <ErrorNotice error={catalogError} onRetry={catalogRetry.retry} load="Les options scolaires n'ont pas pu être chargées" />
         <ErrorNotice error={provisioningError} />
         <button
           onClick={createSchool}
@@ -1395,7 +1397,7 @@ export function PlatformModule({
               { primary: "Plateforme Acadéa", secondary: "accueil de la plateforme, sans données des écoles" },
             ]} />
             {/* Lot 25 : actualisation et cloche, comme chez l'Administrateur. */}
-            <button type="button" onClickCapture={() => setHeaderRefreshToken((value) => value + 1)} onClick={() => onRefresh?.()} className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Actualiser" aria-label="Actualiser"><RefreshCw className="h-4 w-4" /></button>
+            <RefreshArrow onRefresh={() => { setHeaderRefreshToken((value) => value + 1); onRefresh?.(); }} className="h-8 w-8 shrink-0" iconClassName="h-4 w-4" />
             <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
               <Bell className="h-4 w-4" />
               {platformUnread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">{platformUnread}</span>}
@@ -1407,9 +1409,9 @@ export function PlatformModule({
         {messagingOpen && <MessagingDrawerShell onClose={() => setMessagingOpen(false)}><PlatformMessages user={user} section="inbox" inbox={platformInbox} /></MessagingDrawerShell>}
 
         <main className="grid w-full min-w-0 gap-5 overflow-x-hidden px-3 py-5 sm:px-6 lg:px-8">
-          <ErrorNotice error={platformLoadError} onRetry={platformRetry.retry} />
-          <ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} />
-          <ErrorNotice error={schoolActionError} onRetry={schoolActionRetry?.message === schoolActionError ? schoolActionRetry.run : undefined} />
+          <ErrorNotice error={platformLoadError} onRetry={platformRetry.retry} load="Les chiffres de la plateforme n'ont pas pu être chargés" />
+          <ErrorNotice error={allSchoolsError} onRetry={allSchoolsRetry.retry} load="La liste des écoles n'a pas pu être chargée" />
+          <ErrorNotice error={schoolActionError} onRetry={schoolActionRetry?.message === schoolActionError ? schoolActionRetry.run : undefined} load={schoolActionRetry?.message === schoolActionError ? "Les données de l'école n'ont pas pu être chargées" : undefined} />
           {schoolActionSuccess && <p className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{schoolActionSuccess}</p>}
 
           {platformView === "dashboard" && (
@@ -1428,7 +1430,7 @@ export function PlatformModule({
 
           {platformView === "dashboard" && (
             <section className="grid min-w-0 gap-4">
-              <ErrorNotice error={coordinationLoadError} onRetry={retryCoordinations} />
+              <ErrorNotice error={coordinationLoadError} onRetry={retryCoordinations} load="Les Coordinations n'ont pas pu être chargées" />
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                 <PlatformStatusDistributionCard title="Répartition des écoles par statut" description="État global des établissements de la plateforme." total={platformStats?.schools.total ?? "—"} totalLabel={plural(platformStats?.schools.total ?? 0, "école")} items={schoolStatusChart} />
                 <PlatformStatusDistributionCard title="Répartition des Coordinations par statut" description="État global des Coordinations de la plateforme." total={coordinationsLoaded ? coordinations.length : "—"} totalLabel={plural(coordinationsLoaded ? coordinations.length : 0, "Coordination")} items={coordinationsLoaded ? coordinationStatusChart : null} />
@@ -1471,7 +1473,7 @@ export function PlatformModule({
               <div className="grid min-w-0 gap-3">
                 {schoolDrawerLoadingId && <Notice tone="info" role="status">Ouverture de l'école…</Notice>}
                 {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-slate-400 align-middle" aria-label="Recherche en cours" data-school-search-slow />}</p>}
-                <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} />
+                <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} load="Les écoles recherchées n'ont pas pu être chargées" />
                 {listedSchools.length === 0 && !serverSearch.loading && (
                   <div className="rounded border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
                     Aucune école ne correspond aux filtres.
@@ -1610,11 +1612,7 @@ export function PlatformModule({
             {schoolDetailLoading && (
               <LoadingSkeleton label="Chargement des données de cette école..." shape="cards" count={6} />
             )}
-            {schoolDetailError && (
-              <Notice tone="error">
-                {schoolDetailError}
-              </Notice>
-            )}
+            <ErrorNotice error={schoolDetailError} load="Les données de l'école n'ont pas pu être chargées" />
 
             {detailTab === "overview" && (
               <div className="grid gap-4">
@@ -1675,7 +1673,7 @@ export function PlatformModule({
                     <IconHintButton label="Remettre à zéro" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><BackToZeroIcon /></IconHintButton>
                   </div>
                   {aiQuotaLoading && <Notice tone="info" role="status">Actualisation du quota…</Notice>}
-                  {aiQuotaWarning && <Notice tone="wait" role="alert">{aiQuotaWarning} <button type="button" className="underline" disabled={aiQuotaLoading} onClick={() => void refreshSchoolQuota(drawerSchool.id, schoolDetailRequestRef.current)}>Réessayer</button></Notice>}
+                  {aiQuotaWarning && <Notice tone="wait" role="alert">{aiQuotaWarning} Fermez puis rouvrez cette fenêtre pour réessayer.</Notice>}
                   {aiAssistantSaving && <p className="text-sm text-slate-500">Enregistrement en cours…</p>}
                   {aiAssistantMessage && <Notice tone="info" role="status">{aiAssistantMessage}</Notice>}
                   <ErrorNotice error={aiAssistantError} />
@@ -1799,7 +1797,7 @@ export function PlatformModule({
             {detailTab === "history" && (
               <div className="grid gap-3">
                 <AuditTimeline logs={drawerLogs} />
-                <ErrorNotice error={historyError} onRetry={loadMoreSchoolHistory} />
+                <ErrorNotice error={historyError} onRetry={loadMoreSchoolHistory} load="L'historique de l'école n'a pas pu être chargé" />
                 {drawerData?.history.hasMore && (
                   <button type="button" className="secondary-button justify-center" disabled={historyLoading} onClick={loadMoreSchoolHistory} data-school-history-more>
                     {historyLoading ? "Chargement…" : "Voir plus"}

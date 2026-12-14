@@ -40,9 +40,9 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
   if (!result || !result.rows.some((row) => row.hasPhoto)) return null;
   return <details className="text-sm" data-justifications onToggle={(event) => { if ((event.target as HTMLDetailsElement).open && !busy) void refresh(); }}>
     <summary className="cursor-pointer">Voir les justifications</summary>
-    <div className="mt-2 grid gap-2 text-justify">
+    <div className="mt-2 grid gap-2 text-left">
       {busy && <LoadingSkeleton label="Chargement..." shape="rows" count={3} />}
-      <ErrorNotice error={error} onRetry={() => void refresh()} />
+      <ErrorNotice error={error} onRetry={refresh} load="Les justifications n'ont pas pu être chargées" />
       {result && !result.rows.length && <p>Aucune justification enregistrée pour cette année.</p>}
       {result?.rows.map((row) => <article key={row.id} className="grid gap-1 rounded border p-2" data-justification>
         <p className="font-semibold">{row.nature}{row.receiptNumber ? ` · reçu ${row.receiptNumber}` : ""} · {day(row.entryDate)}{row.amount !== null && row.currency ? ` · ${formatCurrencyMoney(row.amount, row.currency)}` : ""}</p>

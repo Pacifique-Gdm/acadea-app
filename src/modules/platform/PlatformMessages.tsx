@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { countLabel, plural } from "../../utils/plural";
 import { useSmallPhone } from "../../hooks/useSmallPhone";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -105,7 +106,7 @@ function useRecipientSearch(role: PlatformRecipientRole, text: string, enabled: 
     unit: last?.unit ?? "recipients",
     loaded: pages.length > 0,
     hasMore: Boolean(last) && (last.page + 1) * last.pageSize < last.total,
-    loading, error,
+    loading, error, retry: () => setRound((value) => value + 1),
     loadMore: () => setWanted({ key, page: pages.length }),
   };
 }
@@ -185,7 +186,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         </label>)}
         {found.emptySchools.map((school) => <p key={school.id} className="text-xs text-slate-400">{school.name} : aucun administrateur actif</p>)}
         {found.loaded && found.recipients.length === 0 && found.emptySchools.length === 0 && <p className="text-sm text-slate-500">Aucun destinataire trouvé.</p>}
-        {found.error && <Notice tone="error" role="alert">{found.error}</Notice>}
+        <ErrorNotice error={found.error} onRetry={found.retry} load="Les destinataires n'ont pas pu être chargés" />
         {found.hasMore && <button type="button" className="secondary-button justify-center" disabled={found.loading} onClick={found.loadMore}>{found.loading ? "Chargement…" : "Voir plus"}</button>}
       </fieldset>
       <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenPlaces, recipientWords[role][0], recipientWords[role][1])}</p>

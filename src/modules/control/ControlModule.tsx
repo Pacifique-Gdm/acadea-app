@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
@@ -182,6 +183,7 @@ export function ControlModule({
   const [filterArrearsLoading, setFilterArrearsLoading] = useState(false);
   const [filterArrearsError, setFilterArrearsError] = useState("");
   const filterArrearsErrorRetry = useLoadRetry(Boolean(filterArrearsError), () => setFilterArrearsError(""));
+  useTrackLoading(filterArrearsLoading);
   const amountSearching = deferredAmountComparator !== amountComparator || deferredAmountThreshold !== amountThreshold || filterArrearsLoading;
   const needsArrears = arrearsFilterActive(arrearsFilter);
   useEffect(() => {
@@ -559,7 +561,7 @@ export function ControlModule({
         <p>Disponible après opération : <strong>{rubricMoney(rubric.availableMinor - debit)}</strong></p>
         {rubric.over && <Notice tone="error" role="alert">Montant supérieur au disponible de la rubrique : {rubricMoney(rubric.availableMinor)}</Notice>}
         {balance && debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <Notice tone="error" role="alert">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}.</Notice>}
-      </> : expenseCashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : expenseCashError ? <ErrorNotice error={expenseCashError} /> : balance ? <>
+      </> : expenseCashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : expenseCashError ? <ErrorNotice error={expenseCashError} load="Le solde de caisse n'a pas pu être chargé" /> : balance ? <>
         <p>Solde disponible : <strong>{format(balance.availableCents)}</strong></p>
         <p>{label} : <strong>{format(Math.max(0, debitCents))}</strong></p>
         <p>Solde après opération : <strong>{format(balance.availableCents - Math.max(0, debitCents))}</strong></p>
@@ -1279,7 +1281,7 @@ export function ControlModule({
           Recherche appliquée aux paiements déjà chargés. Utilisez Charger plus pour afficher les pages suivantes.
         </p>
         {paymentHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
-        <ErrorNotice error={paymentHistory.loadError} onRetry={() => void paymentHistory.loadFirstPage()} />
+        <ErrorNotice error={paymentHistory.loadError} onRetry={paymentHistory.loadFirstPage} load="Les paiements n'ont pas pu être chargés" />
         {paymentHistory.hasMore && (
           <button
             onClick={() => void paymentHistory.loadMore()}
@@ -1301,7 +1303,7 @@ export function ControlModule({
           Historique chargé par pages de 50 éléments, du plus récent au plus ancien.
         </p>
         {expenseHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
-        <ErrorNotice error={expenseHistory.loadError} onRetry={() => void expenseHistory.loadFirstPage()} />
+        <ErrorNotice error={expenseHistory.loadError} onRetry={expenseHistory.loadFirstPage} load="Les dépenses n'ont pas pu être chargées" />
         {sortedExpenses.length === 0 && !expenseHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{normalizedExpenseQuery ? "Aucune dépense trouvée." : "Aucune dépense enregistrée."}</p>}
         {sortedExpenses.map((expense) => {
           const beneficiary = getExpenseField(expense, ["beneficiary", "beneficiaire", "supplier", "fournisseur", "providerName", "payee"]);
@@ -1395,7 +1397,7 @@ export function ControlModule({
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
           <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
           {historyArrearsLoading && <p role="status" className="mt-2 text-sm text-slate-600">Chargement des dettes des années antérieures…</p>}
-          {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} />}
+          {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} load="Les dettes des années antérieures n'ont pas pu être chargées" />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
           <div className="mt-2 grid gap-2">
             {historyArrears.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded border border-amber-200 bg-white p-3 text-sm">
@@ -1502,7 +1504,7 @@ export function ControlModule({
         <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." />
         <div className="mb-3 w-full min-w-0 max-w-full">
           {amountSearching && <p role="status">Recherche...</p>}
-          <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} />
+          <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
@@ -1618,7 +1620,7 @@ export function ControlModule({
               </optgroup>}
             </select>
             {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
-            <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} /><ErrorNotice error={arrearsError} />
+            <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
             {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
             {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
             <MoneyInput value={amount} onChange={setAmount} max={selectedPaymentFeeRemaining} disabled={isPaymentEntryDisabled} className="input disabled:opacity-60" />
@@ -1724,7 +1726,7 @@ export function ControlModule({
                 </optgroup>}
               </select>
               {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
-              <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} /><ErrorNotice error={arrearsError} />
+              <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
               {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
               {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
               <MoneyInput value={amount} onChange={setAmount} max={selectedPaymentFeeRemaining} disabled={isPaymentEntryDisabled} className="input disabled:opacity-60" />
@@ -1909,7 +1911,7 @@ export function ControlModule({
           {historyKind === "expenses" && renderExpenseHistoryContent()}
           {historyKind === "cashInflows" && <div className="grid gap-2">
             {cashInflowHistory.isInitialLoading && <LoadingSkeleton label="Chargement des entrées de caisse…" shape="rows" />}
-            <ErrorNotice error={cashInflowHistory.loadError} onRetry={() => void cashInflowHistory.loadFirstPage()} />
+            <ErrorNotice error={cashInflowHistory.loadError} onRetry={cashInflowHistory.loadFirstPage} load="Les autres entrées d'argent n'ont pas pu être chargées" />
             {cashInflowHistory.items.map((inflow) => <article key={inflow.id} className="rounded border border-slate-200 p-3 text-sm">
               <p className="font-semibold text-ink">Autres entrées de caisse · {cashInflowNatureLabel(inflow)}</p>
               <p>{formatCurrencyMoney(inflow.amount, inflow.currency)} · {historyDay(inflow.entryDate)} · {inflow.source}</p>

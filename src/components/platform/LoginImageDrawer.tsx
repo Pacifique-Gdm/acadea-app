@@ -134,7 +134,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
 
   return (
     <div className="grid min-w-0 gap-4">
-      <ErrorNotice error={loadError} />
+      <ErrorNotice error={loadError} load="L'image de connexion n'a pas pu être chargée" />
       <section aria-label="Aperçu de l'écran de connexion" className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3">
         <p className="text-sm font-semibold text-slate-700">{loading ? "Chargement de l'image actuelle…" : previewLabel}</p>
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">

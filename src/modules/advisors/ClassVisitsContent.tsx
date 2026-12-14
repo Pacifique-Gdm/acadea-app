@@ -68,7 +68,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     <p className="text-sm text-slate-600">{canWrite ? "Vos fiches de visite. Elles sont visibles par la direction des études et l'administrateur." : "Fiches de visite des conseillers pédagogiques, en lecture seule."}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setEditing({ input: emptyVisitInput(localDateKey()) }); }}>Nouvelle fiche de visite</button>}
-    <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} />
+    <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} load="Les fiches de visite n'ont pas pu être chargées" />
     {!value && loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}
     {value && value.visits.length === 0 && <p className={card}>Aucune fiche de visite.</p>}
     {value?.visits.map((visit) => <article key={visit.id} className={card}>

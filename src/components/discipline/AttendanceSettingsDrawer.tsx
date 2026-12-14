@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../ui/ErrorNotice";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import type { AppUser, AttendanceDaySchedule, AttendanceSchoolDay, AttendanceSettings, School, SchoolClass, SchoolSection, SchoolYear, Student } from "../../types";
@@ -284,7 +285,7 @@ export function AttendanceSettingsDrawer({
       )}
       {usesServer && !scope && !scopeError && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-600">Vérification de vos droits sur les réglages…</p>}
       {usesServer && !scope && scopeError && (
-        <Notice tone="error">{scopeError}</Notice>
+        <ErrorNotice error={scopeError} load="Vos droits sur ces réglages n'ont pas pu être chargés" />
       )}
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>

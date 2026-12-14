@@ -20,7 +20,7 @@ export function PersonnelPaymentHistory({ beneficiaryId, school, onClose }: { be
   }, [beneficiaryId, errorRetry.token]);
   return <AdminDrawer title="Paiements du personnel" closeLabel="Fermer l'historique de paie" onClose={onClose}>
     {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
-    <ErrorNotice error={error} onRetry={errorRetry.retry} />
+    <ErrorNotice error={error} onRetry={errorRetry.retry} load="Les paiements du personnel n'ont pas pu être chargés" />
     {!loading && !error && payments.length === 0 && <p>Aucun paiement personnel enregistré.</p>}
     <div className="grid gap-2">{payments.map((payment) => <article key={payment.id} className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
       <strong>{payment.kind === "advance" ? "Avance sur salaire" : payment.kind === "salary" ? "Salaire" : "Prime"} {payment.kind === "advance" ? "" : `${String(payment.periodMonth).padStart(2, "0")}/${payment.periodYear}`}</strong>

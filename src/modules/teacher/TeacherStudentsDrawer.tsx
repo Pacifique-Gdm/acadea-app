@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { countLabel } from "../../utils/plural";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
@@ -19,13 +20,14 @@ export function TeacherStudentsDrawer({ user, school, year, data, onClose }: { u
   const learning = useTeacherLearning(user, school.id, year.id, data.teacher?.id);
   const [grading, setGrading] = useState<TeacherGradingData>();
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [success, setSuccess] = useState("");
   const [selectedAssignment, setSelectedAssignment] = useState(data.assignments[0]?.id ?? "");
   const [selectedStudent, setSelectedStudent] = useState<Student>();
   const [observation, setObservation] = useState("");
   const [busy, setBusy] = useState(false);
   const detailRef = useRef<HTMLElement>(null);
-  useEffect(() => { void loadTeacherGrading(school.id, year.id).then(setGrading).catch((cause) => setError(loadErrorMessage(cause))); }, [school.id, year.id]);
+  useEffect(() => { void loadTeacherGrading(school.id, year.id).then(setGrading).catch((cause) => setLoadError(loadErrorMessage(cause))); }, [school.id, year.id]);
   const views = useMemo(() => teacherAssignmentViews(data.assignments, data.subjects, data.classes), [data.assignments, data.subjects, data.classes]);
   const current = data.assignments.find((item) => item.id === selectedAssignment) ?? data.assignments[0];
   const { roster, error: rosterError } = useTeacherGradingRoster(current, school.id, year.id);
@@ -63,7 +65,7 @@ export function TeacherStudentsDrawer({ user, school, year, data, onClose }: { u
 
   return <AdminDrawer title="Mes élèves" closeLabel="Fermer" onClose={() => !busy && onClose()}>
     <p className="text-sm text-slate-600">Suivi de mes classes</p>
-    {(error || rosterError) && <Notice tone="error" role="alert">{error || rosterError}</Notice>}
+    <ErrorNotice error={loadError || rosterError} load="Vos élèves n'ont pas pu être chargés" />{error && <Notice tone="error" role="alert">{error}</Notice>}
     {success && <Notice tone="info" role="status">{success}</Notice>}
     {!views.length ? <p className="rounded bg-slate-50 p-4">Aucun élève n’est disponible pour cette affectation.</p> : <>
       <select className="input" value={current?.id ?? ""} onChange={(event) => { setSelectedAssignment(event.target.value); setSelectedStudent(undefined); }}>{views.map((item) => <option key={item.assignment.id} value={item.assignment.id}>{item.subject?.name ?? "Matière"} — {item.schoolClass?.name ?? "Classe"}</option>)}</select>

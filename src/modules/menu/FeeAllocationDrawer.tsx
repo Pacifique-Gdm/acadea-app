@@ -153,7 +153,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     busy.current = true;
     if (shown) setChecking(true); else setLoading(true);
     // 11/12/2026 : jamais bloqué sur « en cours de vérification » (réseau coupé, réponse qui n'arrive pas) :
-    // au bout de 20 secondes, la vérification s'arrête et le message d'erreur habituel, avec « Réessayer », s'affiche.
+    // au bout de 20 secondes, la vérification s'arrête et le message d'erreur habituel s'affiche.
     let timer: number | undefined;
     const tooLong = new Promise<never>((_, reject) => { timer = window.setTimeout(() => reject(new Error("La vérification des montants prend trop de temps. Vérifiez la connexion puis réessayez.")), ALLOCATION_CHECK_TIMEOUT_MS); });
     try {
@@ -280,10 +280,10 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   // Lot 8 : la confirmation du modèle s'affiche dans le même panneau.
   if (configurable && model && useModel) return <AllocationModelScreen model={model} onClose={() => setUseModel(false)}
     onSaved={(text) => { setUseModel(false); setNotice(text); void reloadModel(); void refresh("reload"); }} />;
-  // Version 1.15.2 : tous les textes du drawer et de ses formulaires sont justifiés.
+  // 14/12/2026 (Pacifique) : tous les textes du drawer et de ses formulaires sont alignés à gauche.
   // 1.73.1 (Pacifique) : le contenu prend toute la hauteur visible du drawer ; la barre de défilement des tableaux
   // (dernier élément, « mt-auto ») est donc TOUJOURS collée en bas de la partie visible, tableau court ou long.
-  return <div className="flex min-h-full min-w-0 flex-col gap-4 text-justify" aria-label="Configuration préparatoire des répartitions" data-justified data-allocation-content>
+  return <div className="flex min-h-full min-w-0 flex-col gap-4 text-left" aria-label="Configuration préparatoire des répartitions" data-allocation-content>
     {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}
     {configurable && <div role="tablist" aria-label="Onglets de la répartition" className="sticky top-0 z-20 -mt-1 grid grid-cols-2 border-b border-slate-200 bg-white pt-1">
       {([["annual", "Répartition annuelle"], ["sharing", "Partage répartition"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
@@ -314,7 +314,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     {ready && hasConfiguration && <details className="text-sm"><summary className="cursor-pointer">Comprendre les montants</summary><p>Le prévu total de l’année additionne les frais nets des élèves actifs concernés, réductions et exonérations comprises, même sans paiement. Chaque paiement d'un ancien élève y est ajouté du même montant qu'à l'encaissé. Les filtres Frais et Classe réduisent ce périmètre ; les dates filtrent uniquement les encaissements. Une prise en charge non réglée n’est pas un encaissement.</p><p>La situation globale reste commune à la rubrique, jamais propre à une classe ou à un frais. Solde disponible = ouverture + encaissements cumulés − dépenses nettes cumulées. Les dépenses nettes incluent les corrections et annulations compensatoires.</p></details>}
     {loading && <LoadingSkeleton label="Chargement..." shape="rows" />}
     {slowCheck && checking && !loading && <p role="status" className="text-xs text-slate-600">Mise à jour… Les montants affichés sont en cours de vérification ; l'export attend la confirmation.</p>}
-    {(error || projection.error) && <div role="alert" className="rounded border border-red-200 p-3 text-sm"><p>{error || projection.error}</p>{workspaces.length > 0 && <p>Les données conservées ne sont pas revérifiées. L'export et les modifications sont bloqués.</p>}<Action busy={loading} className="secondary-button mt-2" onClick={() => void refresh("reload")}>Réessayer la consultation</Action></div>}
+    {(error || projection.error) && <><ErrorNotice error={error || projection.error} onRetry={() => refresh("reload")} load="La répartition des frais n'a pas pu être chargée" />{workspaces.length > 0 && <Notice tone="wait">Les données conservées ne sont pas revérifiées. L'export et les modifications sont bloqués.</Notice>}</>}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {/* Lot 27a : un paiement n'est jamais bloqué ; s'il n'a pas pu être réparti tout de suite, il attend ici. */}
     {ready && !staffView && workspaces.some(w => (w.pendingAllocations ?? 0) > 0) && <Notice tone="wait" role="status">{countLabel(workspaces.reduce((n, w) => n + Math.max(0, w.pendingAllocations ?? 0), 0), "encaissement enregistré", "encaissements enregistrés")} en attente de répartition. Ils ont bien été encaissés ; la répartition sera reprise automatiquement ou rapprochée par l'Administrateur.</Notice>}
@@ -343,7 +343,7 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
     {ready && !configured && <p role="status" data-no-allocation>{noAllocationConfigured(configurable)}</p>}
     {ready && hasConfiguration && !projection.rows.length && <Notice tone="info" role="status">Aucun résultat pour ce filtre. Les autres répartitions sont conservées.</Notice>}
     </>}
-    {detail && <AdminDrawer title={detail.rubricName} closeLabel="Fermer le détail de rubrique" onClose={() => setDetail(null)}><div className="text-justify" data-justified>
+    {detail && <AdminDrawer title={detail.rubricName} closeLabel="Fermer le détail de rubrique" onClose={() => setDetail(null)}><div className="text-left">
       <ErrorNotice error={error} />
       <dl className="grid gap-2 text-sm">{[["Établissement", detail.schoolName], ["Périmètre du prévu", filterLabel], ["Année", detail.yearName], ["Prévu total de l’année", formatCurrencyMoney(detail.amountMinor / 100, detail.currency)], ["Statut", detail.financial ? "Registre rapproché" : "Préparatoire — non actif"]].map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
       {/* F2 : toute rubrique peut avoir des sous-rubriques ; bouton seul, pleine largeur (Administrateur, répartition activée). */}
@@ -454,7 +454,7 @@ function AllocationEditor({ workspace, config, onClose, onSaved }: { workspace: 
     catch (cause) { const pending = !(cause instanceof AllocationApiError && cause.confirmedRejection); setUncertain(pending); if (!pending) request.current = null; setError(message(cause)); }
     finally { locked.current = false; setBusy(false); setCreating(false); }
   }, [preview, social, workspace, feeId, selected, onSaved]);
-  return <AdminDrawer title={config ? "Reprendre le brouillon" : "Ajouter une répartition"} closeLabel="Fermer la configuration" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-justify" data-justified>
+  return <AdminDrawer title={config ? "Reprendre le brouillon" : "Ajouter une répartition"} closeLabel="Fermer la configuration" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-left">
     {/* Version 1.20.1 : plus de ligne « école · année · devise » sous le titre. */}
     <p className="mb-3 text-sm">Enregistrement préparatoire uniquement.</p>
     <fieldset disabled={busy || uncertain} className="grid gap-3">
@@ -481,7 +481,7 @@ function AllocationEditor({ workspace, config, onClose, onSaved }: { workspace: 
     </section>}
     <h3 className="mt-4 font-bold">Aperçu par classe</h3>{preview.error && <Notice tone="wait" role="status">{preview.error}</Notice>}
     {preview.rows.map((row) => <section key={row.fee.id} className="my-2 rounded border p-3 text-sm"><h4 className="font-semibold">{joinLabel(' · ', allocationClassLabel(row.fee.classOptionKey || row.fee.className), formatCurrencyMoney(row.fee.amount, workspace.currency))}</h4><ul>{row.shares.map((share) => <li key={share.rubricId}>{row.rubrics.find((rubric) => rubric.id === share.rubricId)?.name ?? "Non affecté"} : {formatCurrencyMoney(share.amountMinor / 100, workspace.currency)} · {(share.amountMinor / toMoneyMinor(row.fee.amount) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %</li>)}</ul></section>)}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />{uncertain && <p className="my-2 text-sm">L'enregistrement a peut-être abouti. La vérification renvoie exactement la même demande, sans nouvelle répartition.</p>}
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les rubriques n'ont pas pu être chargées" /><ErrorNotice error={error} />{uncertain && <p className="my-2 text-sm">L'enregistrement a peut-être abouti. La vérification renvoie exactement la même demande, sans nouvelle répartition.</p>}
     {/* Version 1.15.2 : les deux boutons se partagent toute la largeur, moitié-moitié. */}
     <div className="mt-4 grid w-full grid-cols-2 gap-2" data-editor-actions><button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onClose}>Annuler</button><Action className="primary-button w-full justify-items-center" busy={busy} disabled={!uncertain && (!!preview.error || !!social?.error)} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : "Enregistrer"}</Action></div>
   </div></AdminDrawer>;

@@ -48,7 +48,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   }, [initialStudentId, initialSlot, loading, open]);
 
   return <AdminDrawer title="Cotes de mes enfants" closeLabel="Fermer les cotes de mes enfants" onClose={() => { if (selected && !direct.current) setSelected(undefined); else onClose(); }}>
-    <ErrorNotice className="mb-3" error={error} onRetry={() => void refresh()} />
+    <ErrorNotice className="mb-3" error={error} onRetry={refresh} load="Les cotes publiées n'ont pas pu être chargées" />
     {(loading || reading) && <LoadingSkeleton label="Chargement…" shape="rows" />}
     {!loading && !selected && !reading && children.length === 0 && !error && <p className="rounded bg-slate-50 p-4 text-sm text-slate-700">Aucune fiche de cotes disponible.<br /><br />Les fiches consolidées de vos enfants apparaîtront ici dès leur publication par la direction des études.</p>}
     {!selected && <div className="grid gap-3">{children.map((child) => <article key={child.studentId} className="grid gap-2 rounded border bg-white p-4">

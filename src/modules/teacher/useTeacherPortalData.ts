@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useMemo, useState } from "react";
 import type { AppUser } from "../../types";
 import { scopeTeacherPortalData, type TeacherPortalData } from "./teacherPortalData";
@@ -14,6 +15,7 @@ export function applyTeacherSnapshot(current: TeacherPortalData, teacher: Teache
 export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0) {
   const [data, setData] = useState<TeacherPortalData>(emptyData);
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(data.error));
+  useTrackLoading(data.loading);
   useEffect(() => {
     setData(emptyData);
     if (!schoolYearId) { setData({ ...emptyData, loading: false }); return; }

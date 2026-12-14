@@ -85,7 +85,7 @@ export function AllocationTemplateEditor() {
   }, [load]);
 
   if (state === "loading") return <LoadingSkeleton label="Chargement du modèle…" shape="rows" />;
-  if (state === "error") return <ErrorNotice error={error} onRetry={() => void load()} fallback="Lecture du modèle impossible." />;
+  if (state === "error") return <ErrorNotice error={error} onRetry={load} load="Le modèle de répartition n'a pas pu être chargé" fallback="Lecture du modèle impossible." />;
 
   const rubricIds = form.rubrics.map((r) => r.id);
   const problems = templateFormProblems(form, currencies);
@@ -219,7 +219,7 @@ export function AllocationTemplateEditor() {
 
     <section className="grid min-w-0 gap-3" aria-label="Rubriques du modèle">
       <h3 className="font-semibold">Rubriques, sous-rubriques et sous-sous-rubriques</h3>
-      <p className="text-justify text-xs text-slate-600">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p>
+      <p className="text-left text-xs text-slate-600">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p>
       {form.rubrics.map((rubric, index) => {
         const mergeCount = selection?.rubricId === rubric.id ? groupOf(rubric, selection.parentId).filter((line) => selection.ids.includes(line.id) && line.mode !== "fixed").length : 0;
         const addTarget = selection?.rubricId === rubric.id && selection.parentId === null && selection.ids.length === 1 ? rubric.subRubrics.find((sub) => sub.id === selection.ids[0]) : undefined;
@@ -255,7 +255,7 @@ export function AllocationTemplateEditor() {
 
     <section className="grid min-w-0 gap-3" aria-label="Répartition par type de frais">
       <h3 className="font-semibold">Répartition par type de frais</h3>
-      <p className="text-justify text-slate-600">Le type de frais est reconnu par le début du nom du frais de l'école (« Frais scolaires 3e Comm. » → Frais scolaires). L'administrateur de l'école voit la correspondance proposée et peut la corriger avant de valider.</p>
+      <p className="text-left text-slate-600">Le type de frais est reconnu par le début du nom du frais de l'école (« Frais scolaires 3e Comm. » → Frais scolaires). L'administrateur de l'école voit la correspondance proposée et peut la corriger avant de valider.</p>
       {form.feeTypes.map((feeType, index) => <div key={feeType.id} className="grid min-w-0 gap-2 rounded border p-3">
         <label className="grid min-w-0 gap-1 font-medium">Type de frais
           <input className="input min-w-0 w-full" value={feeType.label} maxLength={60} onChange={(event) => update((d) => { d.feeTypes[index].label = event.target.value; return d; })} placeholder="Frais scolaires" />

@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useRef, useState } from "react";
 import type { School } from "../../types";
 import { schoolFromSearchRow, searchPlatformSchools, SchoolSearchUnavailableError, type SchoolSearchSort } from "../../services/schoolSearch";
@@ -29,6 +30,7 @@ export function useServerSchoolSearch(filters: { query: string; status: string; 
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(error));
+  useTrackLoading(loading);
   const fresh = useRef(false);
   // Version 1.16.5 : dernière recherche terminée ; au retour sur l'onglet, la même recherche n'est pas refaite.
   const done = useRef("");

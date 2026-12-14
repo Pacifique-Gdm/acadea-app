@@ -604,7 +604,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       </section>
 
       <section className="grid min-w-0 gap-4">
-        {classesError && <Notice tone="error" role="alert">{classesError} Les inscriptions déjà chargées restent consultables.</Notice>}
+        <ErrorNotice error={classesError} load="La liste des classes n'a pas pu être chargée" />
         {groupedStudents.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">Aucun élève ne correspond à cette sélection.</p>
         )}

@@ -127,6 +127,6 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       <span>Paiement enregistré : reçu {recorded.payment.receiptNumber}</span>
       <button type="button" className="secondary-button" onClick={() => receipt(recorded)}><Download className="h-4 w-4" /> Reçu PDF</button>
     </div>}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} onRetry={() => void submit()} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les anciens élèves n'ont pas pu être chargés" /><ErrorNotice error={error} onRetry={() => void submit()} />
   </div>;
 }

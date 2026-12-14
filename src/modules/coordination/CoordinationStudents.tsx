@@ -1,3 +1,6 @@
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { useEffect, useMemo, useState } from "react";
@@ -46,6 +49,9 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
   const [pageKey, setPageKey] = useState("");
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const { token: yearsToken, retry: retryYears } = useLoadRetry(Boolean(yearsError));
+  const { token: classesToken, retry: retryClasses } = useLoadRetry(Boolean(classMetadataError));
+  const { token: pageToken, retry: retryPage } = useLoadRetry(Boolean(loadError));
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const schoolIdsKey = schools.map((school) => school.id).sort().join("|");
@@ -62,7 +68,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       .catch(() => { if (!cancelled) setYearsError("Impossible de charger les années scolaires."); })
       .finally(() => { if (!cancelled) setYearsLoading(false); });
     return () => { cancelled = true; };
-  }, [schoolIdsKey, activeYearKey, manualRefreshToken, user.role]);
+  }, [schoolIdsKey, activeYearKey, manualRefreshToken, user.role, yearsToken]);
   useEffect(() => {
     let cancelled = false;
     setClassRecords([]); setClassMetadataKey(""); setClassMetadataError("");
@@ -71,7 +77,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       .then((nextClasses) => { if (!cancelled) { setClassRecords(nextClasses); setClassMetadataKey(classContextKey); } })
       .catch(() => { if (!cancelled) setClassMetadataError("Impossible de charger les choix de classes."); });
     return () => { cancelled = true; };
-  }, [classContextKey, schoolIdsKey]);
+  }, [classContextKey, schoolIdsKey, classesToken]);
 
   useSilentClassRefresh(returnCount, schoolIdsKey, setClassRecords);
 
@@ -95,6 +101,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
   const statusCounts = useStudentStatusCounts(countKey, () => countKey ? countCoordinationStudentStatuses(filters) : Promise.reject(new Error("Filtres en préparation.")));
   const currentPageKey = `${filterKey}|${pageIndex}`;
   const students = pageKey === currentPageKey ? page.students : [];
+  useTrackLoading(yearsLoading || loading || (!classMetadataError && !classChoicesReady));
 
   useEffect(() => { setPageIndex(0); setCursors([undefined]); setPage(emptyPage); setPageKey(""); setSelectedStudent(null); }, [filterKey]);
   useEffect(() => {
@@ -106,7 +113,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       .catch((cause) => { if (!cancelled) setLoadError(loadErrorMessage(cause)); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [classFilterReady, cursors, currentPageKey, filters, pageIndex, yearsError, yearsLoading]);
+  }, [classFilterReady, cursors, currentPageKey, filters, pageIndex, yearsError, yearsLoading, pageToken]);
 
   useEffect(() => { if (classChoicesReady && classKey && !classes.some((choice) => choice.value === classKey)) setClassKey(""); }, [classChoicesReady, classKey, classes]);
   useEffect(() => { if (classChoicesReady && optionKey && !options.some((choice) => choice.value === optionKey)) setOptionKey(""); }, [classChoicesReady, optionKey, options]);
@@ -160,7 +167,10 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
     {!classChoicesReady && !classMetadataError && <p role="status" className="text-sm text-slate-600">Chargement des choix de classes…</p>}
     {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
     {(yearsLoading || loading || (!classMetadataError && !classFilterReady)) && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
-    {(yearsError || classMetadataError || loadError || exportError) && <Notice tone="error" role="alert">{yearsError || classMetadataError || loadError || exportError}</Notice>}
+    <ErrorNotice error={yearsError} onRetry={retryYears} load="Les années scolaires n'ont pas pu être chargées" />
+    <ErrorNotice error={classMetadataError} onRetry={retryClasses} load="Les choix de classes n'ont pas pu être chargés" />
+    <ErrorNotice error={loadError} onRetry={retryPage} load="Les élèves n'ont pas pu être chargés" />
+    {exportError && <Notice tone="error" role="alert">{exportError}</Notice>}
     {!yearsLoading && !loading && classFilterReady && !yearsError && !loadError && <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white"><table className="w-full min-w-[780px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Matricule</th><th className="p-3">Nom complet</th><th className="p-3">École</th><th className="p-3">Statut</th><th className="p-3">Sexe</th><th className="p-3">Classe</th></tr></thead><tbody>{students.map((student) => <tr key={student.id} className="border-t"><td className="p-3 font-semibold">{student.matricule}</td><td className="p-3"><button type="button" className="text-left font-semibold text-blue-700 hover:underline" onClick={() => { setSelectedStudent(student); setSelectedStudentScope(recordScope); }}>{student.nom} {student.postnom} {student.prenom}</button></td><td className="p-3">{schools.find((school) => school.id === student.schoolId)?.name ?? student.schoolId}</td><td className="p-3">{isArchivedStudent(student) ? "Archivé" : "Actif"}</td><td className="p-3">{sexLabel(student.sexe)}</td><td className="p-3">{formatStudentClassName(student)}</td></tr>)}</tbody></table>{students.length === 0 && <p className="p-5 text-sm text-slate-500">Aucun élève dans le périmètre sélectionné.</p>}</div></ReliefTable>}
     <nav aria-label="Pagination des élèves" className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Page {pageIndex + 1} · {COORDINATION_STUDENT_PAGE_SIZE} élèves maximum par page</span><div className="flex gap-2"><button type="button" className="rounded border px-3 py-2 disabled:opacity-50" disabled={pageIndex === 0 || loading} onClick={() => setPageIndex((value) => value - 1)}>Précédente</button><button type="button" className="rounded border px-3 py-2 disabled:opacity-50" disabled={!page.nextCursor || pageKey !== currentPageKey || loading} onClick={() => { if (!page.nextCursor) return; setCursors((value) => [...value.slice(0, pageIndex + 1), page.nextCursor]); setPageIndex((value) => value + 1); }}>Suivante</button></div></nav>
   </section>;

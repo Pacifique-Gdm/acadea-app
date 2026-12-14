@@ -74,7 +74,7 @@ export function CoordinationDashboard({
   model: CoordinationDashboardReadModel;
   loading: boolean;
   loadError: string;
-  /** Relance la lecture de la supervision (bouton « Réessayer »). */
+  /** Relance la lecture de la supervision (flèche ↻ de l'en-tête). */
   onRetry?: () => void;
   /** Lot A, choix A : résumés lus (interrupteur de bascule posé) ; absent = calcul actuel, inchangé. */
   summary?: CoordinationSummaryState | null;
@@ -278,7 +278,7 @@ export function CoordinationDashboard({
         <ErrorNotice error={pdfExportError} onRetry={() => void exportPdf()} />
       </div>
     </div>
-    <ErrorNotice error={loadError} onRetry={onRetry} />
+    <ErrorNotice error={loadError} onRetry={onRetry} load="Les chiffres des écoles n'ont pas pu être chargés" />
     {displayVerified && hasUnknownFinancialCurrency && <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
     {expenseResolution.status === "error" && <Notice tone="error" role="alert">Vérification des devises indisponible : {expenseResolution.message}</Notice>}
     {hasCrossCurrencyHistory && <Notice tone="wait">Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</Notice>}

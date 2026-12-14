@@ -70,7 +70,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
     <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">
       <label className={fieldClass}>Élève<input className="input" placeholder="Nom, matricule ou classe" value={studentSearch} onChange={(event) => { setStudentSearch(event.target.value); set({ studentId: "" }); }} /></label>
-      <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} />
+      <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} load="Les élèves n'ont pas pu être chargés" />
       {editing.input.studentId ? <p className="text-sm text-slate-700">Choisi : <strong>{editing.studentLabel}</strong></p> : matches.map((student) => <button key={student.id} type="button" className="secondary-button justify-start text-left" onClick={() => { set({ studentId: student.id }); setEditing((current) => current && { ...current, studentLabel: `${student.name} · ${student.className}` }); }}>{student.name} · {student.className}</button>)}
     </div>}
     <label className={fieldClass}>Date<input className="input" type="date" required value={editing.input.noteDate} onChange={(event) => set({ noteDate: event.target.value })} /></label>
@@ -83,7 +83,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
     <p className="text-sm text-slate-600">{canWrite ? "Vos notes de suivi confidentielles. Visibles par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents." : "Notes de suivi confidentielles des conseillers d'orientation, en lecture seule."}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</button>}
-    <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} />
+    <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} load="Les notes de suivi n'ont pas pu être chargées" />
     {!value && loading && <LoadingSkeleton label="Chargement des notes…" shape="rows" />}
     {value && value.notes.length === 0 && <p className={card}>Aucune note de suivi.</p>}
     {value?.notes.map((note) => <article key={note.id} className={card}>

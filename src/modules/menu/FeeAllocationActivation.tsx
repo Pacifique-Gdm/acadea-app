@@ -92,15 +92,14 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   const [cancelOpen, setCancelOpen] = useState(false), [cancelPhrase, setCancelPhrase] = useState('');
   const autoStarted = useRef(''), autoScanned = useRef(''), autoBlocked = useRef('');
   const schoolId = workspace.school.id;
-  // Version 1.15.2 : le premier chargement finit toujours, par l'état ou par une erreur claire avec « Réessayer ».
-  const [initialRound, setInitialRound] = useState(0);
+  // Version 1.15.2 : le premier chargement finit toujours, par l'état ou par une erreur claire.
   useEffect(() => {
     let disposed = false; stopScan.current = false;
     setActionBusy('initial'); setErrorLoad('');
     void loadAllocationActivation(schoolId).then(v => { if (!disposed) setView(v); })
       .catch(e => { if (!disposed) setErrorLoad(loadErrorMessage(e)); }).finally(() => { if (!disposed) setActionBusy(''); });
     return () => { disposed = true; stopScan.current = true; };
-  }, [schoolId, initialRound, errorLoadRetry.token]);
+  }, [schoolId, errorLoadRetry.token]);
   async function refresh(page = 0, onlyBlocked = false, key = 'refresh') {
     if (locked.current || uncertain) return;
     locked.current = true; setBusy(true); setActionBusy(key); setError('');
@@ -208,7 +207,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   const planSocial = plan.items.some(item => item.hasSocialPart);
   const planCount = plan.items.length;
   const feeName = (feeTypeId: string) => { const fee = workspace.fees.find(f => f.id === feeTypeId); return fee ? joinLabel(' · ', fee.name, allocationClassLabel(fee.classOptionKey || fee.className)) : 'Frais'; };
-  const planBlock = planCount > 0 && <div className="grid gap-2 rounded border p-3 text-justify text-sm" data-publish-plan>
+  const planBlock = planCount > 0 && <div className="grid gap-2 rounded border p-3 text-left text-sm" data-publish-plan>
     <p>{planCount > 1 ? `${planCount} classes à publier` : '1 classe à publier'} : {plan.items.map(item => feeName(item.feeTypeId)).join(', ')}.</p>
     {planSocial && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3" data-social-with-part-one>
       <p>Au moins une classe a une partie des cas sociaux différente de celle des élèves normaux. Les deux parties seront publiées en même temps.</p>
@@ -277,8 +276,8 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
     <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
     {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement..." shape="rows" />}
-    {!view && actionBusy !== 'initial' && <Notice tone="error" role="alert" action={<button type="button" className="secondary-button" onClick={() => setInitialRound(n => n + 1)}>Réessayer</button>}><p>L'état de la répartition n'a pas pu être chargé.{error ? ` ${error}` : ''}</p></Notice>}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+    {!view && actionBusy !== 'initial' && <ErrorNotice error={error} load="L'état de la répartition n'a pas pu être chargé" />}
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="L'état de la répartition n'a pas pu être chargé" />{view && <ErrorNotice error={error} />}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {uncertain && <Notice tone="wait" role="status" action={<Action busy={busy && actionBusy === 'retry'} disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action>}><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p></Notice>}
     {view && <>
@@ -294,13 +293,13 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
         {step && <p className="text-sm font-semibold" data-activation-step>{step}</p>}
         {scanning && <button className="secondary-button justify-self-start" type="button" onClick={() => { stopScan.current = true; }}>Suspendre la vérification après cette étape</button>}
         {setupCount > 0 && <Notice tone="info" role="status" data-setup-payments>{setupCount > 1 ? `${setupCount} encaissements reçus` : '1 encaissement reçu'} depuis la vérification ({money(view.setupPayments?.receivedMinor ?? 0)}). Ils sont comptés dans la caisse attendue et seront répartis à l’activation : rien n’est à refaire.</Notice>}
-        {run && !run.stale && run.status === 'BLOCKED' && <p className="text-justify text-sm" data-blocked-help>Chaque écriture ci-dessous doit être justifiée : par une preuve Acadéa (reçu ou paie liée) si elle existe, sinon par un motif écrit, avec une photo si vous en avez une. Quand tout est justifié, cliquez sur « Vérifier à nouveau ».</p>}
+        {run && !run.stale && run.status === 'BLOCKED' && <p className="text-left text-sm" data-blocked-help>Chaque écriture ci-dessous doit être justifiée : par une preuve Acadéa (reçu ou paie liée) si elle existe, sinon par un motif écrit, avec une photo si vous en avez une. Quand tout est justifié, cliquez sur « Vérifier à nouveau ».</p>}
         {evidenceOpen && <div className="grid gap-2 rounded border p-3 text-sm" aria-label="Pièces examinées"><p>{blockedOnly ? 'Écritures à justifier.' : 'Vérifier une ancienne écriture ne l’affecte pas à une rubrique et ne valide pas le solde.'}</p>
           {rows.map(row => <article key={row.collection + '/' + row.id} className="rounded border p-2"><p className="font-semibold">{label(row)}</p><p>{row.reason ?? 'Pièce vérifiée'}</p>{row.reason && <button className="secondary-button mt-2" type="button" disabled={fieldsLocked} onClick={() => void findProofs(row)}>Justifier</button>}</article>)}
           {!rows.length && <p>Aucune pièce {blockedOnly ? 'à justifier ' : ''}dans cette page.</p>}
           <div className="flex flex-wrap gap-2">{!blockedOnly && (view.evidencePage?.page ?? 0) > 0 && <Action busy={busy && actionBusy === 'previous'} disabled={fieldsLocked} onClick={() => void refresh(view.evidencePage!.page - 1, false, 'previous')}>Pièces précédentes</Action>}{view.evidencePage?.hasNext && <Action busy={busy && actionBusy === 'next'} disabled={fieldsLocked} onClick={() => void refresh(view.evidencePage!.page + 1, blockedOnly, 'next')}>Pièces suivantes</Action>}</div>
         </div>}
-        {proofSource && <fieldset className="grid gap-2 rounded border p-3 text-justify text-sm" disabled={fieldsLocked} aria-label="Justifier une écriture"><legend>Justifier : {proofSource.nature}</legend><p>{label(proofSource)}</p><p>{proofSource.reason}</p>
+        {proofSource && <fieldset className="grid gap-2 rounded border p-3 text-left text-sm" disabled={fieldsLocked} aria-label="Justifier une écriture"><legend>Justifier : {proofSource.nature}</legend><p>{label(proofSource)}</p><p>{proofSource.reason}</p>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de justification">
             <label className="inline-flex items-center gap-2"><input type="radio" name="proof-mode" checked={proofMode === 'proof'} onChange={() => setProofMode('proof')}/>Preuve Acadéa</label>
             <label className="inline-flex items-center gap-2"><input type="radio" name="proof-mode" checked={proofMode === 'declaration'} onChange={() => setProofMode('declaration')}/>Motif écrit</label>
@@ -323,12 +322,12 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           </>}
           <button className="secondary-button" type="button" onClick={() => setProofSource(null)}>Fermer la justification</button>
         </fieldset>}
-        {view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-2 rounded border p-3 text-justify text-sm" data-empty-history><legend>Activer</legend>
+        {view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-2 rounded border p-3 text-left text-sm" data-empty-history><legend>Activer</legend>
           <p>Aucun paiement, aucune dépense et aucune autre entrée ne sont enregistrés cette année : il n’y a rien à vérifier ni à partager. Toutes les rubriques partent de zéro.</p>
           <PhraseField phrase={activationPhrase} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
           {primary('activate-without-history', 'Activer la répartition', () => void mutate('activate-without-history', { confirmation }), !confirmationMatches(confirmation, activationPhrase))}
         </fieldset>}
-        {view.inventory && plan2 && !view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-3 rounded border p-3 text-justify text-sm" data-opening-form><legend>Valider le solde de départ</legend>
+        {view.inventory && plan2 && !view.emptyHistory && (!opening || opening.stale) && <fieldset disabled={fieldsLocked} className="grid gap-3 rounded border p-3 text-left text-sm" data-opening-form><legend>Valider le solde de départ</legend>
           <p>Fonds scolaires justifiés (frais encaissés moins dépenses) : <strong>{money(view.inventory.schoolAvailableMinor)}</strong>.</p>
           {plan2.deficit && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-2" data-deficit><p>Les dépenses dépassent les frais encaissés de {money(-view.inventory.schoolAvailableMinor)}. Cette différence ira en négatif dans « Non affecté » ; les prochains encaissements la combleront. Les rubriques partent de zéro.</p>
             <label>Motif (obligatoire, 10 caractères au moins)<textarea className="input" maxLength={500} value={deficitReason} onChange={e => setDeficitReason(e.target.value)}/></label></div>}
@@ -346,7 +345,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           <PhraseField phrase={VALIDATE_OPENING_PHRASE} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
           {primary('validate-opening', 'Valider le solde de départ', () => void submitOpening(), !openingReady)}
         </fieldset>}
-        {view.inventory && opening && !opening.stale && <fieldset disabled={fieldsLocked} className="grid gap-2 rounded border p-3 text-justify text-sm" data-opening-summary><legend>Solde de départ {opening.status === 'approved' ? 'validé' : 'proposé'} — école pas encore active</legend>
+        {view.inventory && opening && !opening.stale && <fieldset disabled={fieldsLocked} className="grid gap-2 rounded border p-3 text-left text-sm" data-opening-summary><legend>Solde de départ {opening.status === 'approved' ? 'validé' : 'proposé'} — école pas encore active</legend>
           {opening.lines.map(l => <p key={l.rubricId}>{view.rubrics.find(r => r.id === l.rubricId)?.name ?? 'Non affecté'} : {money(l.amountMinor)}</p>)}
           {!!opening.cashGapMinor && <p>Écart de caisse déclaré : {money(opening.cashGapMinor)} (ajouté à « Non affecté »).</p>}
           {opening.status === 'proposed' ? <>
@@ -369,9 +368,9 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
       </> : <>
         {actionRow(planCount ? primary('publish-all', planCount > 1 ? `Publier les nouveaux frais (${planCount} classes)` : 'Publier le nouveau frais', () => void publishAll(), socialMissing) : null)}
         {planBlock}
-        {plan.locked > 0 && !planCount && <p className="text-justify text-sm" data-draft-locked>{DRAFT_LOCKED_TEXT}</p>}
+        {plan.locked > 0 && !planCount && <p className="text-left text-sm" data-draft-locked>{DRAFT_LOCKED_TEXT}</p>}
         <AllocationJustifications load={loadJustifications} />
-        {planCount > 0 && <p className="text-justify text-sm">La publication explicite concernera uniquement les nouveaux encaissements confirmés ensuite. Les anciens paiements et le solde de départ restent inchangés.</p>}
+        {planCount > 0 && <p className="text-left text-sm">La publication explicite concernera uniquement les nouveaux encaissements confirmés ensuite. Les anciens paiements et le solde de départ restent inchangés.</p>}
         {view.status === 'PAUSED' && <><button className="secondary-button justify-self-start" type="button" disabled={fieldsLocked} onClick={() => setPauseForm(v => !v)}>Reprendre la répartition</button>{pauseForm && <fieldset className="grid gap-2" disabled={fieldsLocked}><label>Motif audité<textarea className="input" value={reason} maxLength={500} onChange={e => setReason(e.target.value)}/></label><Action busy={busy && actionBusy === 'resume'} disabled={reason.trim().length < 5} onClick={() => void mutate('resume', { reason })}>Confirmer la reprise</Action></fieldset>}</>}
       </>}
     </>}

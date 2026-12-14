@@ -38,7 +38,7 @@ export function waitsForFinancialData(role: AppUser["role"] | undefined) {
   return role === "school_admin" || role === "cashier" || role === "secretary";
 }
 
-export type FinancialReadiness = { pending: boolean; error: string; retry?: () => void };
+export type FinancialReadiness = { pending: boolean; error: string; retry?: () => unknown };
 
 const ReadyByDefault: FinancialReadiness = { pending: false, error: "" };
 const FinancialReadinessContext = createContext<FinancialReadiness>(ReadyByDefault);
@@ -51,11 +51,11 @@ export function useFinancialReadiness() {
   return useContext(FinancialReadinessContext);
 }
 
-export function LoadErrorCard({ readiness }: { readiness: FinancialReadiness }) {
-  return <ErrorNotice error={readiness.error} onRetry={readiness.retry} />;
+export function LoadErrorCard({ readiness, load = "Les paiements n'ont pas pu être chargés" }: { readiness: FinancialReadiness; load?: string }) {
+  return <ErrorNotice error={readiness.error} onRetry={readiness.retry} load={load} />;
 }
 
-/** Attente (ou échec avec « Réessayer ») à la place des montants. Jamais 0,00 ni un solde. */
+/** Attente (ou échec, sans aucun montant) à la place des montants. Jamais 0,00 ni un solde. */
 export function FinancialWaiting({ readiness, label = "Chargement des paiements…" }: { readiness: FinancialReadiness; label?: string }) {
   if (readiness.error) {
     return <LoadErrorCard readiness={readiness} />;

@@ -58,7 +58,7 @@ export function GradeValidationContent({ school, year, classes, sections }: { sc
   const state = status?.validations?.[slot];
   return <div className="grid gap-4">
     <p className="text-sm text-slate-500">Valider une classe et une période avant la publication aux parents par la Direction des études.</p>
-    <ErrorNotice error={error} />
+    <ErrorNotice error={error} load={!status ? "L'état de la validation n'a pas pu être chargé" : showReport && !report ? "La fiche n'a pas pu être chargée" : undefined} />
     {/* Ordinateur : Classe et Période sur une seule ligne (data-drawer-line, styles.css). */}
     <div className="grid gap-4" data-drawer-line>
     <label className="grid gap-1 text-sm font-semibold" data-line="list">Classe<select className="input" value={classId} onChange={(event) => { setClassId(event.target.value); setReport(undefined); setShowReport(false); }}>

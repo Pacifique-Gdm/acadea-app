@@ -1,10 +1,12 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
+import { RefreshArrow } from "../../components/layout/RefreshArrow";
 import { HeaderRotation } from "../../components/layout/HeaderRotation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { syncAppBadge } from "../../utils/appBadge";
 import { PushNotificationPrompt } from "../../components/notifications/PushNotificationPrompt";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { collection, doc, documentId, onSnapshot, query, where, type Firestore } from "@firebase/firestore";
-import { Banknote, Bell, Building2, GraduationCap, LayoutDashboard, Menu, MessageSquare, RefreshCw } from "lucide-react";
+import { Banknote, Bell, Building2, GraduationCap, LayoutDashboard, Menu, MessageSquare } from "lucide-react";
 import { db } from "../../firebase";
 import type { AppUser, Coordination, CoordinationSchool, School, SubCoordination, SubCoordinationSchool } from "../../types";
 import { AccessDenied } from "../../components/auth/AccessDenied";
@@ -89,6 +91,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlightRef = useRef(false);
   const [refreshError, setRefreshError] = useState("");
+  const [markReadError, setMarkReadError] = useState("");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [error, setError] = useState("");
   const errorRetry = useLoadRetry(Boolean(error), () => setError(""));
@@ -169,7 +172,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   const inbox = useCoordinationInbox(user, activeSchools, refreshToken);
   useEffect(() => { syncAppBadge(inbox.unreadCount); }, [inbox.unreadCount]);
 
-  // Supervision en échec : relance par « Réessayer », au retour du réseau ou après quelques secondes.
+  useTrackLoading(!error && !schoolsReady || supervisionLoading);
+  // Supervision en échec : relance par la flèche ↻, au retour du réseau ou après quelques secondes.
   const supervisionRetry = useLoadRetry(Boolean(supervisionError));
   const loadSupervision = useCallback(async () => {
     if (!supervisionScope) { setSupervisionModel(emptySupervisionModel); setLoadedSupervisionScope(""); return; }
@@ -335,8 +339,8 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
   }
 
   function openNotifications() {
-    setNotificationsOpen(true);
-    void inbox.markAllRead().catch(() => setRefreshError("Impossible de marquer les notifications comme lues."));
+    setNotificationsOpen(true); setMarkReadError("");
+    void inbox.markAllRead().catch(() => setMarkReadError("Impossible de marquer les notifications comme lues."));
   }
 
   if (!["coordination_admin", "sub_coordination_admin"].includes(user.role) || !user.coordinationId || (user.role === "sub_coordination_admin" && !user.subCoordinationId)) return <AccessDenied onLogout={onLogout} />;
@@ -369,7 +373,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
           ]} /* 11/12/2026 : chaque information sur une seule ligne, « … » si trop longue (comme les écoles). */ />
         </div>
         <div data-testid="coordination-institution-actions" className="flex shrink-0 items-center gap-2">
-          <button type="button" onClick={() => void refreshCoordination()} disabled={refreshing} className="inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Actualiser" title="Actualiser"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/></button>
+          <RefreshArrow onRefresh={refreshCoordination} refreshing={refreshing} className="h-9 w-9 rounded hover:bg-slate-100" iconClassName="h-4 w-4" />
           <button type="button" onClick={openNotifications} disabled={activeSchools.length === 0} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Boîte à Messagerie" title="Boîte à Messagerie"><Bell className="h-4 w-4"/>{inbox.unreadCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">{inbox.unreadCount}</span>}</button>
         </div>
       </div>
@@ -377,9 +381,11 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
     </header>
     <PushNotificationPrompt user={user} />
     <section data-testid="coordination-content" className="grid gap-4 px-4 py-5">
-      {(refreshError || inbox.error) && <Notice tone="error" role="alert" action={refreshError ? <button type="button" className="secondary-button shrink-0" disabled={refreshing} onClick={() => void refreshCoordination()}>Réessayer</button> : undefined}>{refreshError || inbox.error}</Notice>}
+      {!supervisionError && <ErrorNotice error={refreshError} onRetry={refreshCoordination} load="Les dernières données n'ont pas pu être chargées" />}
+      {markReadError && <Notice tone="error" role="alert">{markReadError}</Notice>}
+      <ErrorNotice error={inbox.error} onRetry={inbox.retry} load="Les messages et notifications n'ont pas pu être chargés" />
       {tab !== "dashboard" && tab !== "control" && tab !== "students" && <div className="rounded border border-blue-100 bg-blue-50 p-4 text-sm"><b>École</b><select className="input mt-2 w-full" aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => setSelectedSchoolId(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({activeSchools.length})</option>{activeSchools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, activeSchools)}</option>)}</select></div>}
-      <ErrorNotice error={error} onRetry={errorRetry.retry} />
+      <ErrorNotice error={error} onRetry={errorRetry.retry} load="Les écoles de la Coordination n'ont pas pu être chargées" />
       {coordination && <KeptTab id="dashboard" active={tab} visited={visitedTabs}><CoordinationDashboard coordination={coordination} schools={dashboardSchools} selectedSchoolId={dashboardSchoolId} onSchoolChange={setSelectedSchoolId} user={user} model={supervisionModel} loading={!schoolsReady || supervisionLoading || loadedSupervisionScope !== supervisionScope} loadError={supervisionError} onRetry={supervisionRetry.retry} summary={summaryMode === "summary" ? summaryState : null} summaryFallback={summaryFallback} onSummaryWindowChange={onSummaryWindowChange} onSummaryRefused={onSummaryRefused} /></KeptTab>}
       {coordination && <KeptTab id="students" active={tab} visited={visitedTabs}>
         <CoordinationStudents user={user} coordination={coordination} schools={studentsSchools} selectedSchoolId={studentsSchoolId} onSchoolChange={setSelectedSchoolId} manualRefreshToken={studentsManualToken} refreshToken={studentsToken} active={tab === "students"}/>

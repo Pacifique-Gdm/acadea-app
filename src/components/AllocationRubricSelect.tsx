@@ -64,7 +64,7 @@ export function AllocationRubricSelect({ schoolId, schoolYearId, value, onChange
 }) {
   const own = useAllocationSpendOptions(schoolId, schoolYearId, !spend);
   const { options, error, reload } = spend ?? own;
-  if (error) return <ErrorNotice error={error} onRetry={reload} />;
+  if (error) return <ErrorNotice error={error} onRetry={reload} load="Les rubriques n'ont pas pu être chargées" />;
   if (!options) return <p role="status">Vérification de la répartition…</p>;
   if (!options.required) return null;
   return <label className="grid gap-1 text-sm font-semibold">Rubrique d'imputation obligatoire

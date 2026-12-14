@@ -56,7 +56,7 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
     </button>}
     {open && <AdminDrawer title="Salaire / Prime" closeLabel="Fermer mes salaires et primes" onClose={() => setOpen(false)}>
       {loading && <LoadingSkeleton label="Chargement des paiements…" shape="rows" />}
-      <ErrorNotice error={error} onRetry={errorRetry.retry} />
+      <ErrorNotice error={error} onRetry={errorRetry.retry} load="Vos salaires et primes n'ont pas pu être chargés" />
       {!loading && !error && payments.length === 0 && <p>Aucun salaire ou prime enregistré.</p>}
       <div className="grid gap-3">{payments.map((payment) => <article key={payment.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3 text-sm">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {String(payment.periodMonth).padStart(2, "0")}/{payment.periodYear}</strong>
