@@ -40,7 +40,7 @@ Ces règles s'appliquent à **tout agent** qui travaille sur Acadéa. Claude Cod
 - Si `ship-lot.sh` s'arrête après la fusion (coupure réseau, par exemple), la mise en ligne n'est pas faite. On la reprend à l'étape 4 du script : construction, 9 vérifications, mise en ligne, 9 vérifications.
 
 ## Sous-sessions (règle permanente de Pacifique, 1/12/2026)
-- **Deux sous-sessions actives à la fois au plus ; une seule quand le PC a moins de 1 Go libre (2/12/2026).**
+- **Mémoire (14/12/2026) : trois sous-sessions permises. La 3e est mise en pause seulement quand la mémoire libre descend sous 1 Go, et reprend dès qu'elle remonte au-dessus de 1 Go. Sous 0,5 Go : pause courte de toutes les sous-sessions sauf une.**
 - Quand une sous-session a fini son travail et que la session mère l'a mis en ligne (ou mis en attente de la décision de Pacifique), la session mère la remplace automatiquement par la sous-session suivante, dans l'ordre des chantiers de Pacifique, sans lui redemander.
 - Toutes les autres règles restent : une seule mise en ligne à la fois, par la session mère (`ship-lot.sh`) ; un seul essai à la fois sur le site d'essai ; arrêt propre à 90 % de la limite d'utilisation.
 
@@ -49,23 +49,28 @@ Objectif : aller beaucoup plus vite, sans perdre la sécurité.
 1. Lot d'affichage (aucun montant, aucune règle de la base) : sur le PC, lancer seulement les tests liés au changement ; la suite complète est faite par les contrôles GitHub. Jamais deux fois la suite complète pour un même lot.
 2. Regrouper 2 ou 3 petits lots dans une seule mise en ligne.
 3. Essais sur le site d'essai courts : seulement l'écran changé. EXCEPTION : les lots qui touchent l'argent gardent l'essai complet, montants au centime.
-4. Une seule sous-session quand le PC est chargé (moins de 1 Go libre) ; deux au maximum sinon.
+4. Sous-sessions et mémoire : voir « Sous-sessions » ci-dessus (règle du 14/12/2026).
 5. Moins de surveillance : la session mère n'attend que les fins de tâches.
 6. Un test qui dépasse le temps parce que le PC est lent ne bloque pas un lot si GitHub le passe au vert.
 7. Rapports courts : seulement ce qui change, la version vérifiée et la commande de retour arrière.
 
-Ce qui NE change PAS : `ship-lot.sh` refuse toute mise en ligne si un contrôle GitHub est rouge ; aucun ancien test modifié sans l'accord de Pacifique donné avant ; son oui en 3 lignes pour les règles de la base et les vraies données ; une seule mise en ligne à la fois.
+Ce qui NE change PAS : `ship-lot.sh` refuse toute mise en ligne si un contrôle GitHub est rouge ; anciens tests selon la règle « Anciens tests » ci-dessous ; son oui en 3 lignes pour les règles de la base et les vraies données ; une seule mise en ligne à la fois.
 
 ## Méthode du petit lot d'affichage (validée par Pacifique le 2/12/2026, lot 1.53.3 ; à appliquer d'office)
 Pour tout petit lot d'affichage (aucun montant, aucune règle de la base) :
 1. Pacifique liste les points ; pas de maquette.
 2. Une sous-session fait le lot : nouvelle branche depuis `origin/main` à jour, version « correction », tests liés seulement.
-3. Ancien test à changer : la sous-session demande ; la session mère transmet à Pacifique et renvoie son accord mot pour mot, AVANT toute modification.
+3. Ancien test à changer : la sous-session demande à la session mère AVANT toute modification ; la mère applique la règle « Anciens tests » ci-dessous (décide seule si le test n'est pas dangereux, sinon transmet à Pacifique et renvoie son accord mot pour mot).
 4. Essai COURT sur l'écran changé, captures à 320 et 1440 px des points demandés, données de l'essai effacées, adresse du site d'essai remise.
 5. La session mère vérifie les contrôles GitHub verts et regarde elle-même les captures, point par point.
 6. Si c'est bon : `ship-lot.sh` tout de suite, sans nouvel essai ni nouvelle question.
 7. Tout AUTRE petit défaut vu : noté dans la PASSATION (« Petit lot groupé — défauts en attente ») pour le lot suivant, pas corrigé ; mise en ligne quand même. Seules exceptions qui bloquent : un montant faux, ou une donnée visible par quelqu'un qui ne devrait pas la voir.
 8. Rapport court : ce qui change, version vérifiée, commande de retour arrière ; PASSATION mise à jour aux deux endroits.
+
+## Anciens tests (règle permanente de Pacifique, 14/12/2026, pour tous les comptes et toutes les sessions)
+- **Pas dangereux** = affichage, mise en page, couleurs, textes, libellés, noms, dates, ordre des éléments, icônes, animations, captures. L'accord de Pacifique n'est plus nécessaire : la **session mère** décide seule (jamais une sous-session) et note dans la PASSATION : fichier, ligne, ancien → nouveau, raison en une ligne.
+- **Dangereux** (oui de Pacifique AVANT, comme avant) = un test qui protège l'ARGENT (montants, calculs, caisse, paiements, frais, arriérés, résumés), les DROITS (qui voit quoi, sections, rôles, Super admin sans finances, une école ne voit jamais une autre), les RÈGLES DE LA BASE, les VRAIES DONNÉES, la SÉCURITÉ ou la vie privée.
+- Dans tous les cas : un test n'est changé que parce que Pacifique a demandé le changement qu'il décrit ; JAMAIS pour cacher une erreur ou faire passer au vert. En cas de doute : c'est dangereux, demander à Pacifique.
 
 ## Sécurité et données
 - Ne jamais ouvrir `.env*` ni `service-account.json`.
