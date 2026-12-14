@@ -603,7 +603,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       </section>
 
       <section className="grid min-w-0 gap-4">
-        {classesError && <p role="alert" className="text-sm text-red-700">Classes structurées indisponibles : {classesError}. Les inscriptions déjà chargées restent consultables.</p>}
+        {classesError && <p role="alert" className="text-sm text-red-700">{classesError} Les inscriptions déjà chargées restent consultables.</p>}
         {groupedStudents.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">Aucun élève ne correspond à cette sélection.</p>
         )}

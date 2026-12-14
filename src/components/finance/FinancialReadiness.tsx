@@ -61,7 +61,7 @@ export function useLoadErrorCardShown() {
   return useSyncExternalStore(subscribeCards, () => shownCards > 0, () => false);
 }
 
-function LoadErrorCard({ readiness }: { readiness: FinancialReadiness }) {
+export function LoadErrorCard({ readiness }: { readiness: FinancialReadiness }) {
   useEffect(() => { changeShownCards(1); return () => changeShownCards(-1); }, []);
   return <ErrorNotice error={readiness.error} onRetry={readiness.retry} />;
 }

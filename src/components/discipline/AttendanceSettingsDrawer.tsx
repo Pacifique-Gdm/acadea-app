@@ -283,7 +283,7 @@ export function AttendanceSettingsDrawer({
       )}
       {usesServer && !scope && !scopeError && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-600">Vérification de vos droits sur les réglages…</p>}
       {usesServer && !scope && scopeError && (
-        <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Impossible de vérifier vos droits sur les réglages : {scopeError} Rechargez avec la flèche ronde de l'en-tête.</p>
+        <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{scopeError}</p>
       )}
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>
