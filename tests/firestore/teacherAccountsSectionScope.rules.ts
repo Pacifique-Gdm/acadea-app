@@ -38,11 +38,11 @@ async function readable(uid: string, role = "study_director") {
 
 describe("comptes enseignants (users) — sections des Directeurs et du Préfet", () => {
   it("Directeur à 1 section : seulement les enseignants de sa section", async () => {
-    expect(await readable("dir-1")).toEqual(["t-primaire", "t-deux"]);
+    expect(await readable("dir-1")).toEqual(["t-primaire", "t-deux", "t-sans-section"]);
   });
 
   it("Directrice à 2 sections : ses 2 sections, ancien champ « section » compris", async () => {
-    expect(await readable("dir-2")).toEqual(["t-primaire", "t-maternelle-ancien", "t-deux"]);
+    expect(await readable("dir-2")).toEqual(["t-primaire", "t-maternelle-ancien", "t-deux", "t-sans-section"]);
   });
 
   it("Préfet de toutes les sections : toute l'école, même un enseignant sans section", async () => {
@@ -86,13 +86,13 @@ describe("comptes enseignants (users) — sections des Directeurs et du Préfet"
 
   it("enseignant de 2 sections vu par le Directeur de la seconde section (que la liste « sectionIds » connaît seule)", async () => {
     await seed("users/dir-sec", { schoolId: "school-a", role: "study_director", status: "active", sectionIds: ["Secondaire"] });
-    expect(await readable("dir-sec")).toEqual(["t-secondaire", "t-deux"]);
+    expect(await readable("dir-sec")).toEqual(["t-secondaire", "t-deux", "t-sans-section"]);
     expect(ids(await assertSucceeds(byList("dir-sec", ["Secondaire"])))).toEqual(["t-deux", "t-secondaire"]);
   });
 
   it("Directeur ancien (seulement le champ « section ») : mêmes droits", async () => {
     await seed("users/dir-ancien", { schoolId: "school-a", role: "study_director", status: "active", section: "Primaire" });
-    expect(await readable("dir-ancien")).toEqual(["t-primaire", "t-deux"]);
+    expect(await readable("dir-ancien")).toEqual(["t-primaire", "t-deux", "t-sans-section"]);
     await assertSucceeds(bySection("dir-ancien", ["Primaire"]));
     await assertSucceeds(byList("dir-ancien", ["Primaire"]));
   });

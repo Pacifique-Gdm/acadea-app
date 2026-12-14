@@ -250,6 +250,16 @@ service cloud.firestore {
         || (mine.size() > 0 && (data.get("sectionIds", []).hasAny(mine) || data.get("section", "") in mine));
     }
 
+    // Anciens comptes enseignants SANS section : un Directeur qui a au moins une section peut encore ouvrir ces comptes
+    // un par un (jamais en liste), pour que l'écran retrouve l'enseignant par les classes de ses cours. Aucune perte d'accès.
+    function studyDirectorUnsectionedTeacher(data) {
+      let me = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let ids = me.get("sectionIds", []);
+      let theirs = data.get("sectionIds", []);
+      return ((ids is list && ids.size() > 0) || me.get("section", null) is string)
+        && !(theirs is list && theirs.size() > 0) && !(data.get("section", null) is string && data.section != "");
+    }
+
     // 13/12/2026 (décision de Pacifique) : un compte sans section ne lit plus toute l'école.
     function studyDirectorHasNoSectionScope() {
       return false;
@@ -791,6 +801,10 @@ service cloud.firestore {
           && resource.data.schoolId == tenantSchoolId()
           && resource.data.role == "teacher"
           && studyDirectorTeacherInScope(resource.data));
+      allow get: if studyDirector()
+        && resource.data.schoolId == tenantSchoolId()
+        && resource.data.role == "teacher"
+        && studyDirectorUnsectionedTeacher(resource.data);
       allow create: if (superAdmin()
           && request.resource.data.id == userId
           && request.resource.data.role == "school_admin"
