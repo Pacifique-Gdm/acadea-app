@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.74.0] — 2026-12-13 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
 
+## [1.73.5] — 2026-12-14 — Correction
+- Consignes : règle des anciens tests (dangereux ou non) et règle de mémoire des sous-sessions (14/12)
+
 ## [1.73.4] — 2026-12-13 — Correction
 - Au moins une section obligatoire pour les rôles à sections
 - Création et modification d’un compte : « Choisissez au moins une section. » à l’écran et au serveur (Enseignant, Directeurs, Conseillers, Caissier, Secrétaire) ; raccourci « Toutes les sections » ; « aucune section » ne veut plus dire « toute l’école » pour Enseignant, Directeurs et Conseillers (écran « Aucune section ne vous est attribuée… ») ; Caissier et Secrétaire : accès inchangé ; changer son propre mot de passe n’est jamais bloqué par la section
