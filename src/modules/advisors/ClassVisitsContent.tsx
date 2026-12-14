@@ -14,7 +14,7 @@ import { deleteClassVisit, emptyVisitInput, saveClassVisit, useAdvisorData, type
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
 import type { School, SchoolYear } from "../../types";
-import { downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
+import { day, downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
 import { DeleteQuestion, PageTitle, Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "./VisitUi";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
@@ -131,7 +131,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
         <label className={fieldClass}>Date de la prochaine visite<input className="input" type="date" value={editing.input.nextVisitDate} onChange={(event) => set({ nextVisitDate: event.target.value })} /></label>
       </div>
       {alreadySent
-        ? <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">Fiche déjà envoyée à l'enseignant le {formatDay(editing.sentAt)} : il verra vos changements. L'enseignant ne peut plus être changé.</p>
+        ? <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">Fiche déjà envoyée à l'enseignant le {day(editing.sentAt)} : il verra vos changements. L'enseignant ne peut plus être changé.</p>
         : <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">« Enregistrer » : la direction des études et l'administrateur voient la fiche. « Envoyer » : l'enseignant la voit aussi et peut répondre.</p>}
       {!alreadySent && !editing.input.teacherId && <p className="text-left text-xs text-slate-500">Choisissez l'enseignant pour pouvoir envoyer la fiche.</p>}
       <TwoButtons>

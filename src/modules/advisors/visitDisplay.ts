@@ -5,7 +5,15 @@ import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "..
 import { formatDateAtHour } from "../../utils/roleLabels";
 import type { ClassVisit, OrientationNote } from "./advisorService";
 
-const day = (value?: string) => value && /^\d{4}-\d{2}-\d{2}/.test(value) ? `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : "";
+/** « 10/12/2026 ». Un instant (« …T23:44:00Z ») est lu à l'heure du téléphone, comme « à 00 h 44 » à côté. */
+export function day(value?: string) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}/.test(value)) return "";
+  if (value.length > 10) {
+    const date = new Date(value);
+    if (Number.isFinite(date.getTime())) return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+  }
+  return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
+}
 
 export type VisitTone = "vert" | "bleu" | "gris" | "ambre";
 export const VISIT_TONE_CLASS: Record<VisitTone, string> = {

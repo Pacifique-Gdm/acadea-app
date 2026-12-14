@@ -95,3 +95,13 @@ describe("écrans par rôle (droits visibles)", () => {
     expect(drawer).not.toContain("orientation");
   });
 });
+
+describe("dates : même jour que l'heure affichée à côté", () => {
+  it("une réponse envoyée à 00 h 44 (heure locale) est du même jour dans la puce", async () => {
+    const { day } = await import("./visitDisplay");
+    const local = new Date(2026, 11, 15, 0, 44).toISOString();
+    expect(day(local)).toBe("15/12/2026");
+    expect(visitStatus({ sentAt: "x", replySentAt: local }).label).toBe("Réponse reçue le 15/12/2026");
+    expect(day("2026-12-10")).toBe("10/12/2026");
+  });
+});
