@@ -15,6 +15,7 @@ import {
   studentImportKey,
 } from "../../src/utils/studentYearTransition.js";
 import { confirmationMatches } from "./confirmationPhrase.js";
+import { sectionsOfActiveClasses } from "../../src/utils/studentSectionRequired.js";
 
 export const ARCHIVED_IMPORT_CHUNK_SIZE = 80;
 export const ARCHIVED_IMPORT_CONFIRMATION = "IMPORTER LES ÉLÈVES";
@@ -64,9 +65,10 @@ function assertChronology(sourceYear, targetYear) {
   }
 }
 
-function configuredSections(school, classes) {
+export function configuredSections(school, classes) {
   const values = [...(school.educationLevels ?? []), school.schoolType ?? ""].map(normalized);
-  const sections = new Set(classes.map((item) => getClassSection(canonicalAnnualClassName(item.name) ?? item.name)));
+  // 14/12/2026 (lot 1.74.9) : une classe active de section inconnue est refusée (avant : comptée « Primaire »).
+  const sections = sectionsOfActiveClasses(classes);
   if (values.some((item) => item.includes("maternelle") || item === "mixte")) sections.add("Maternelle");
   if (values.some((item) => item.includes("primaire") || ["cteb", "cetb", "secondaire", "mixte"].includes(item))) sections.add("Primaire");
   if (values.some((item) => item.includes("cteb") || item.includes("cetb") || ["secondaire", "mixte"].includes(item))) sections.add("CTEB");

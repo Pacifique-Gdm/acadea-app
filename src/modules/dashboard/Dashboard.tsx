@@ -7,7 +7,7 @@ import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, fo
 import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "../../utils/financialPies";
 import { buildSchoolYearDataIndexes } from "../../utils/dataIndexes";
 import { buildDashboardClassRows } from "../../utils/dashboardClassStats";
-import { formatChartDate, getTransactionPeriodDates } from "../../utils/dashboardDates";
+import { formatChartDate, getTransactionPeriodDates, matchesDateFilter } from "../../utils/dashboardDates";
 import { buildDashboardCollectedArrears } from "../../utils/dashboardCollectedArrears";
 import { sumCashReceived } from "../../utils/cashReceived";
 import { collectedArrearsBandHeight } from "../../utils/collectedArrearsBand";
@@ -292,8 +292,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const filteredPayments = usePersistentMemo(
     () =>
       data.payments.filter((payment) => {
-        const normalized = payment.paidAt.slice(0, 10);
-        return filteredStudentIds.has(payment.studentId) && (!dateFilterActive || ((!startDate || normalized >= startDate) && (!endDate || normalized <= endDate)));
+        return filteredStudentIds.has(payment.studentId) && (!dateFilterActive || matchesDateFilter(payment.paidAt, startDate, endDate));
       }),
     [data.payments, dateFilterActive, endDate, filteredStudentIds, startDate],
   "dashboard.filteredPayments");
@@ -314,8 +313,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
     return formerStudentPaymentsOfYear(data.payments, year.id, counted).filter((payment) => !payment.currency || payment.currency === yearCurrency);
   }, [activeStudents, data.payments, year.id, yearCurrency], "dashboard.formerPayments");
   const filteredFormerPayments = usePersistentMemo(() => sectionFilter !== "all" ? [] : formerPayments.filter((payment) => {
-    const normalized = payment.paidAt.slice(0, 10);
-    return !dateFilterActive || ((!startDate || normalized >= startDate) && (!endDate || normalized <= endDate));
+    return !dateFilterActive || matchesDateFilter(payment.paidAt, startDate, endDate);
   }), [formerPayments, sectionFilter, dateFilterActive, startDate, endDate], "dashboard.filteredFormerPayments");
   const dashboardFinancialAggregates = usePersistentMemo(
     () => buildDashboardFinancialAggregates(filteredStudents, data.feeTypes, filteredPayments, filteredPaymentIndexes, filteredFormerPayments),
@@ -381,8 +379,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const transactionPayments = usePersistentMemo(
     () =>
       data.payments.filter((payment) => {
-        const normalized = payment.paidAt.slice(0, 10);
-        return filteredStudentIds.has(payment.studentId) && (!transactionStartDate || normalized >= transactionStartDate) && (!transactionEndDate || normalized <= transactionEndDate);
+        return filteredStudentIds.has(payment.studentId) && matchesDateFilter(payment.paidAt, transactionStartDate, transactionEndDate);
       }),
     [data.payments, filteredStudentIds, transactionEndDate, transactionStartDate],
   "dashboard.transactionPayments");
@@ -397,7 +394,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const transactions = usePersistentMemo(
     () =>
       [
-        ...transactionPayments.map((payment) => ({ id: payment.id, type: "Paiement", label: payment.cashierName, amount: payment.amount, currency: payment.currency, date: payment.paidAt, occurredAt: payment.createdAt ?? payment.paidAt })),
+        ...transactionPayments.map((payment) => ({ id: payment.id, type: "Paiement", label: payment.cashierName, amount: payment.amount, currency: payment.currency, date: payment.paidAt || "Sans date", occurredAt: payment.createdAt ?? payment.paidAt ?? "" })),
         ...transactionExpenses.map((expense) => ({ id: expense.id, type: "D\u00e9pense", label: expenseCategoryLabel(expense.category, expense.categoryDetail), amount: -expense.amount, currency: expense.currency, date: expense.spentAt, occurredAt: expense.createdAt ?? expense.spentAt })),
       ].sort((a, b) => (b.occurredAt ?? b.date).localeCompare(a.occurredAt ?? a.date)),
     [transactionExpenses, transactionPayments],

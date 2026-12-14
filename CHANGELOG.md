@@ -8,6 +8,12 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes
 - « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
 
+## [1.74.9] — 2026-12-14 — Correction
+- Section obligatoire partout : plus jamais « Primaire » d'office ; refus clair à la création, la modification, la réinscription, le passage d'année et l'import ; « Toute l'école » sur la fiche de l'Administrateur ; section demandée hors connexion
+
+## [1.74.8] — 2026-12-14 — Correction
+- Écrans solides : un paiement sans date ne fait plus disparaître l'Accueil (montants identiques au centime) ; Conseiller d'orientation, Résultats : chaque élève une seule fois
+
 ## [1.74.7] — 2026-12-14 — Correction
 - Accueil du Préfet : règle unique des sections (toute l'école, ses sections seulement, ou rien) ; consignes des deux comptes
 

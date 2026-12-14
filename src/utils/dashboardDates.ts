@@ -2,9 +2,16 @@ export type DashboardTransactionPeriod = "today" | "last5" | "week";
 
 /** Compare the recorded business day, like the existing current-payment filter.
  * Do not reparse a date-only value in the browser's timezone. */
-export function isInDashboardDateRange(value: string, startDate: string, endDate: string) {
-  const day = value.slice(0, 10);
+export function isInDashboardDateRange(value: string | undefined | null, startDate: string, endDate: string) {
+  const day = (value ?? "").slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && (!startDate || day >= startDate) && (!endDate || day <= endDate);
+}
+
+/** Filtre de dates des paiements. Un paiement sans date n'entre dans aucun filtre, mais reste compté quand il n'y en a pas. */
+export function matchesDateFilter(value: string | undefined | null, startDate: string, endDate: string) {
+  const day = (value ?? "").slice(0, 10);
+  if (!day) return !startDate && !endDate;
+  return (!startDate || day >= startDate) && (!endDate || day <= endDate);
 }
 
 function toDateKey(date: Date) {
