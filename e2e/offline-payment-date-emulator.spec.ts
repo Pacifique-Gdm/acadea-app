@@ -116,7 +116,7 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     await expect.poll(() => calls.filter((call) => call.body.action === "create-payment" && call.status === 409).length, { timeout: 60_000 }).toBe(2);
     const payment = (await f.db.collection("payments").where("studentId", "==", studentId).get()).docs[0].data();
     const sent = calls.find((call) => call.body.action === "create-payment" && call.status === 200)!;
-    expect(payment).toMatchObject({ amount: 125.35, currency: "CDF", paidAt: isoDay(dayJ), offlineProposal: true, proposedAt: new Date(dayJ).toISOString() });
+    expect(payment).toMatchObject({ amount: 125.35, currency: "CDF", paidAt: isoDay(dayJ), offlineProposal: true, proposedAt: sent.body.proposedAt });
     expect(payment.createdAt.slice(0, 10)).toBe(isoDay(Date.now()));
     expect(calls.filter((call) => call.body.action === "create-payment").map((call) => call.body.amount).sort()).toEqual([10, 125.35, 20]);
     // Reste à payer au centime : 1 000,00 − 125,35 = 874,65.
@@ -129,7 +129,10 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     // Caisse : +125,35 FC exactement.
     const cashAfter = await readCashBalance({ db: f.db, schoolId: f.school, schoolYearId: f.year, currency: "CDF", yearCurrency: "CDF" });
     expect(cashAfter.availableCents - cashBefore.availableCents).toBe(12_535);
-    expect(sent.body.proposedAt).toBe(new Date(dayJ).toISOString());
+    // L'horloge simulée avance pendant la saisie : même heure à moins d'une minute, jamais l'heure d'envoi.
+    const capturedLag = Date.parse(String(sent.body.proposedAt)) - dayJ;
+    expect(capturedLag).toBeGreaterThanOrEqual(0);
+    expect(capturedLag).toBeLessThan(60_000);
     expect((await f.db.collection("payments").where("studentId", "==", studentId).get()).size).toBe(1);
 
     // Les trois paiements refusés restent sur l'appareil, avec le message simple, sans bouton d'abandon.
