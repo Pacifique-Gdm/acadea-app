@@ -1,4 +1,4 @@
-import { countLabel, isPluralCount } from "../../utils/plural";
+import { countLabel, isPluralCount, plural } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { AdminDrawer, Metric } from "../ui";
@@ -172,18 +172,8 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             </label>
             {checking && <p role="status">Vérification des élèves et du passage d'année…</p>}
             {status && <Metric label="Élèves disponibles" value={String(status.sourceCount)} />}
-            {status && <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-              <p className="rounded bg-green-50 p-2"><strong>{status.promotedCount ?? 0}</strong><br/>promus</p>
-              <p className="rounded bg-slate-100 p-2"><strong>{status.complete ? status.examPendingCount ?? status.terminalExitCount ?? 0 : pendingFinalistIds(status, repeaters).length}</strong><br/>en attente de l'Examen d'État</p>
-              <p className="rounded bg-amber-50 p-2"><strong>{status.schoolCycleExitCount ?? 0}</strong><br/>fins de cycle école</p>
-              <p className="rounded bg-slate-100 p-2"><strong>{status.skippedCount ?? 0}</strong><br/>non réimportés</p>
-            </div>}
-            {status && <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4" aria-label="Données annuelles reconduites">
-              <p className="rounded border border-slate-200 p-2"><strong>{status.importedCollections?.studentMedicalRecords ?? 0}</strong><br/>fiches médicales</p>
-              <p className="rounded border border-slate-200 p-2"><strong>{status.importedCollections?.feeTypes ?? 0}</strong><br/>types de frais</p>
-              <p className="rounded border border-slate-200 p-2"><strong>{status.importedCollections?.pedagogicalAssignments ?? 0}</strong><br/>affectations</p>
-              <p className="rounded border border-slate-200 p-2"><strong>{status.importedCollections?.timetableEntries ?? 0}</strong><br/>créneaux d’horaire</p>
-            </div>}
+            {status && <PassageCards cards={passageCards(status, decisions, retained, repeaters)} />}
+            {status && <CollectionCards status={status} />}
             {status?.status === "empty" && <p>Aucun élève dans l'année source archivée.</p>}
             {waitingResume && status && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm" role="status">
               <p>Passage d'année en cours par {traceLabel(status.startedBy)}.</p>
@@ -199,22 +189,27 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} />}
             {working && step === 2 && status && <AnnualClassSummary rows={status.classSummary ?? []} />}
             {working && step >= 2 && <AnnualSummary review={review} />}
-            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l’établissement, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
+            {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l'école, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
-              {step < STEPS.length - 1 && <div className="grid grid-cols-[1fr_3fr] gap-2">
-                <button className="secondary-button justify-center disabled:opacity-50" type="button" disabled={step === 0 || busy || checking} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>
-                <button className="primary-button justify-center disabled:opacity-50" type="button" disabled={busy || checking || (step === 1 && review.missing.length > 0)} onClick={() => { if (step === 0) void continueAfterRepeaters(); else void goToStep(step + 1); }}>Continuer</button>
+              {step < STEPS.length - 1 && <div className="grid grid-cols-2 gap-2">
+                <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={step === 0 || busy || checking} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>
+                <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking || (step === 1 && review.missing.length > 0)} onClick={() => { if (step === 0) void continueAfterRepeaters(); else void goToStep(step + 1); }}>Continuer</button>
               </div>}
               {step === STEPS.length - 1 && <>
-              <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation
-                <input className="input" placeholder="CONFIRMER LE PASSAGE D'ANNÉE" value={confirmation} disabled={busy || checking} onChange={(event) => setConfirmation(event.target.value)} />
+              <label className="grid min-w-0 gap-1 text-sm font-semibold">Phrase de confirmation
+                <span className="break-words text-xs font-normal text-slate-600">Saisissez : {YEAR_PASSAGE_PHRASE}</span>
+                {/* Deux lignes possibles : la phrase entière reste lisible même à 320 px. */}
+                <textarea className="input min-h-0 resize-none whitespace-pre-wrap break-words leading-snug" rows={2} spellCheck={false} aria-label="Phrase de confirmation" placeholder={YEAR_PASSAGE_PHRASE} value={confirmation} disabled={busy || checking}
+                  onChange={(event) => setConfirmation(event.target.value.replace(/[\r\n]+/g, " "))}
+                  onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
               </label>
-              <div className="grid grid-cols-[1fr_3fr] gap-2">
-              <button className="secondary-button justify-center disabled:opacity-50" type="button" disabled={busy || checking} onClick={() => void goToStep(step - 1)}>Annuler</button>
-              <button className="primary-button justify-center disabled:opacity-50" type="button" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
-                <Upload className="h-4 w-4" />{busy ? `Passage d'année en cours… ${status?.phase ?? "préparation"}` : "Confirmer le passage d'année"}
+              <div className="grid grid-cols-2 gap-2">
+              <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking} onClick={() => void goToStep(step - 1)}>Annuler</button>
+              <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" aria-label="Confirmer le passage d'année" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
+                <Upload className="h-4 w-4 shrink-0" />{busy ? "En cours…" : "Confirmer"}
               </button>
               </div>
+              {busy && <p role="status" className="text-xs">Passage d'année en cours… {status?.phase ?? "préparation"}</p>}
               </>}
             </>}
           </>}
@@ -222,6 +217,57 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       </>}
     </div>
   </AdminDrawer>;
+}
+
+export type PassageCardCounts = { promoted: number; repeated: number; pending: number; departures: number; undecided: number; skipped: number };
+
+/** Cartes du haut (1.75.0) : chaque élève disponible est dans UNE seule carte, donc leur somme = « Élèves disponibles ».
+ * Calcul à partir de la liste complète (roster) et des choix en cours : redoublants cochés, décisions par classe. */
+export function passageCards(status: ArchivedStudentsImportStatus, decisions: Record<string, AnnualDecision>, retained: Set<string>, repeaters: Set<string>): PassageCardCounts {
+  // Fiches en double ou inactives : jamais reprises.
+  const skipped = (status.skippedCount ?? 0) + Math.max(0, status.sourceCount - (status.uniqueCount ?? status.sourceCount));
+  if (!status.roster) {
+    const pending = status.examPendingCount ?? 0, departures = status.schoolCycleExitCount ?? 0;
+    const others = Math.max(0, status.sourceCount - skipped - (status.promotedCount ?? 0) - (status.repeatedCount ?? 0) - pending - departures);
+    return { promoted: (status.promotedCount ?? 0) + others, repeated: status.repeatedCount ?? 0, pending, departures, undecided: 0, skipped };
+  }
+  const roster = status.roster;
+  const repeated = roster.filter((student) => repeaters.has(student.id)).length;
+  const pending = roster.filter((student) => student.terminal && !repeaters.has(student.id)).length;
+  let departures = 0, undecided = 0;
+  for (const group of status.groups ?? []) {
+    const members = group.students.filter((student) => !repeaters.has(student.id) && roster.some((item) => item.id === student.id));
+    const decision = effectiveDecision(group, decisions);
+    if (decision === "leave") departures += members.filter((student) => !retained.has(student.id)).length;
+    else if (decision !== "open") undecided += members.length;
+  }
+  const promoted = roster.length - repeated - pending - departures - undecided;
+  return { promoted: Math.max(0, promoted), repeated, pending, departures, undecided, skipped };
+}
+
+function PassageCards({ cards }: { cards: PassageCardCounts }) {
+  return <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3" aria-label="Répartition des élèves disponibles">
+    <p className="rounded bg-green-50 p-2"><strong>{cards.promoted}</strong><br />{plural(cards.promoted, "promu", "promus")}</p>
+    <p className="rounded bg-blue-50 p-2"><strong>{cards.repeated}</strong><br />{plural(cards.repeated, "redoublant", "redoublants")}</p>
+    <p className="rounded bg-slate-100 p-2"><strong>{cards.pending}</strong><br />en attente de l'Examen d'État</p>
+    <p className="rounded bg-amber-50 p-2"><strong>{cards.departures}</strong><br />{plural(cards.departures, "fin de cycle dans l'école", "fins de cycle dans l'école")}</p>
+    {cards.undecided > 0 && <p className="rounded bg-red-50 p-2"><strong>{cards.undecided}</strong><br />décision à prendre</p>}
+    <p className="rounded bg-slate-100 p-2"><strong>{cards.skipped}</strong><br />{plural(cards.skipped, "non réimporté", "non réimportés")}</p>
+  </div>;
+}
+
+/** Avant la confirmation : ce qui SERA repris (déjà repris + à reprendre). Après : ce qui a été repris.
+ * Avant 1.75.0, l'écran montrait « 0 types de frais » (rien encore copié) puis « 3 » (copiés à la confirmation). */
+function CollectionCards({ status }: { status: ArchivedStudentsImportStatus }) {
+  const counts = status.complete ? status.importedCollections : status.plannedCollections ?? status.importedCollections;
+  const suffix = status.complete ? "" : " à reprendre";
+  const card = (count: number, singular: string, pluralForm: string) => <p className="rounded border border-slate-200 p-2"><strong>{count}</strong><br />{plural(count, singular, pluralForm)}{suffix}</p>;
+  return <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4" aria-label="Données annuelles reconduites">
+    {card(counts?.studentMedicalRecords ?? 0, "fiche médicale", "fiches médicales")}
+    {card(counts?.feeTypes ?? 0, "type de frais", "types de frais")}
+    {card(counts?.pedagogicalAssignments ?? 0, "affectation", "affectations")}
+    {card(counts?.timetableEntries ?? 0, "créneau d’horaire", "créneaux d’horaire")}
+  </div>;
 }
 
 type Review = {
@@ -245,7 +291,8 @@ export function summarize(status: ArchivedStudentsImportStatus | undefined, deci
   const serverOpened = groups.filter((group) => group.decision === "open").reduce((total, group) => total + group.students.length, 0);
   const opened = groups.filter((group) => effectiveDecision(group, decisions) === "open");
   // Le résumé n'est montré qu'après une vérification du serveur faite AVEC les redoublants : ses nombres les excluent déjà.
-  const promoted = Math.max(0, (status?.promotedCount ?? 0) - serverOpened) + opened.reduce((total, group) => total + group.students.length, 0);
+  const promoted = status?.roster ? passageCards(status, decisions, retained, repeaters).promoted
+    : Math.max(0, (status?.promotedCount ?? 0) - serverOpened) + opened.reduce((total, group) => total + group.students.length, 0);
   const pending = (status?.roster ? status.roster.filter((student) => student.terminal) : status?.finalists ?? []).filter((student) => !repeaters.has(student.id));
   const departures = groups.filter((group) => effectiveDecision(group, decisions) === "leave").flatMap((group) => group.students
     .filter((student) => !retained.has(student.id))
@@ -253,7 +300,7 @@ export function summarize(status: ArchivedStudentsImportStatus | undefined, deci
   const openedClasses = [...new Set(opened.map((group) => `${group.targetClassName}${group.kind !== "missing-cycle" && group.option ? ` (option ${group.option})` : ""}`))];
   const withoutOption = [...(status?.withoutOption ?? []).filter((student) => !repeaters.has(student.id)), ...opened.filter((group) => group.sourceClassName === "8ème CTEB" && group.decision !== "open").flatMap((group) => group.students)];
   const missing = groups.filter((group) => !effectiveDecision(group, decisions) && group.students.some((student) => !retained.has(student.id)));
-  return { promoted, repeated: repeaters.size, pending, departures, openedClasses, withoutOption, missing };
+  return { promoted, repeated: status?.roster ? status.roster.filter((student) => repeaters.has(student.id)).length : repeaters.size, pending, departures, openedClasses, withoutOption, missing };
 }
 
 const KIND_LABELS: Record<AnnualDecisionGroup["kind"], string> = {
@@ -278,7 +325,7 @@ export function AnnualRepeaters({ status, repeaters, locked, onToggle }: {
   for (const student of shown) byClass.set(student.className, [...(byClass.get(student.className) ?? []), student]);
   return <div className="grid min-w-0 gap-3 text-sm" aria-label="Redoublants">
     <p className="font-semibold">Tous les élèves passent en classe supérieure, sauf :</p>
-    <p className="text-xs text-slate-600">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{repeaters.size > 1 ? "s" : ""}.</p>
+    <p className="text-xs text-slate-600">Cochez les redoublants. Un redoublant garde sa classe, son option et sa sous-classe. {countLabel(repeaters.size, "redoublant")} coché{isPluralCount(repeaters.size) ? "s" : ""}.</p>
     {status.decisionsLocked && <p role="status">Le passage d'année a déjà commencé : la liste des redoublants ne peut plus être modifiée.</p>}
     <input className="input" type="search" placeholder="Rechercher un élève (nom, matricule, classe)" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
     {roster.length === 0 && <p>Aucun élève à afficher.</p>}
@@ -337,7 +384,7 @@ export function classSummarySentence(row: AnnualClassSummaryRow) {
   }
   if (row.repeated || row.promoted) parts.push(`${row.repeated} ${isPluralCount(row.repeated) ? "redoublent" : "redouble"}`);
   if (row.left) parts.push(`${row.left} ${isPluralCount(row.left) ? "quittent" : "quitte"} l'école`);
-  if (row.kept) parts.push(`${row.kept} ${isPluralCount(row.kept) ? "restent" : "reste"} inchangé${row.kept > 1 ? "s" : ""}`);
+  if (row.kept) parts.push(`${row.kept} ${isPluralCount(row.kept) ? "restent" : "reste"} inchangé${isPluralCount(row.kept) ? "s" : ""}`);
   return `${row.label} : ${parts.join(", ")}`;
 }
 
@@ -348,9 +395,9 @@ export function AnnualClassSummary({ rows }: { rows: AnnualClassSummaryRow[] }) 
     <p className="font-semibold">Résumé par classe</p>
     <ul className="grid gap-1">{rows.map((row) => <li key={row.label} className="min-w-0 break-words rounded border border-slate-200 p-2">{classSummarySentence(row)}</li>)}</ul>
     <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-      <p className="rounded bg-green-50 p-2"><strong>{total("promoted")}</strong><br />passent</p>
-      <p className="rounded bg-blue-50 p-2"><strong>{total("repeated")}</strong><br />redoublent</p>
-      <p className="rounded bg-amber-50 p-2"><strong>{total("left")}</strong><br />quittent l'école</p>
+      <p className="rounded bg-green-50 p-2"><strong>{total("promoted")}</strong><br />{plural(total("promoted"), "passe", "passent")}</p>
+      <p className="rounded bg-blue-50 p-2"><strong>{total("repeated")}</strong><br />{plural(total("repeated"), "redouble", "redoublent")}</p>
+      <p className="rounded bg-amber-50 p-2"><strong>{total("left")}</strong><br />{plural(total("left"), "quitte", "quittent")} l'école</p>
       <p className="rounded bg-slate-100 p-2"><strong>{total("pending")}</strong><br />en attente</p>
     </div>
   </div>;
@@ -360,7 +407,7 @@ export function AnnualSummary({ review }: { review: Review }) {
   return <div className="grid min-w-0 gap-2 rounded border border-blue-100 bg-blue-50 p-3 text-sm" aria-label="Résumé avant confirmation">
     <p className="font-semibold">Résumé avant confirmation</p>
     <p><strong>{review.promoted}</strong> {isPluralCount(review.promoted) ? "élèves montent" : "élève monte"} dans la classe suivante.</p>
-    <p><strong>{review.repeated}</strong> {isPluralCount(review.repeated) ? "redoublants restent" : "redoublant reste"} dans leur classe, leur option et leur sous-classe.</p>
+    <p><strong>{review.repeated}</strong> {isPluralCount(review.repeated) ? "redoublants restent dans leur classe, leur option et leur sous-classe" : "redoublant reste dans sa classe, son option et sa sous-classe"}.</p>
     {review.pending.length > 0 && <>
       <p>{PENDING_LABEL} ({review.pending.length}) : vers « Élèves à placer », sans frais.</p>
       <ul className="grid gap-1 text-xs">{review.pending.map((student) => <li key={student.id}>{student.name}</li>)}</ul>

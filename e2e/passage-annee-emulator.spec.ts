@@ -59,6 +59,9 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await settled(page);
     if (focus) await focus.scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`${name}-320.png`) });
+    // 1.75.0 : rien ne déborde à 320 (ni la page, ni le tiroir).
+    expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll("[data-drawer-panel], [role=dialog]")]
+      .every((element) => element.scrollWidth <= element.clientWidth + 1)), `${name} : débordement à 320`).toBe(true);
     await page.setViewportSize(WIDE);
   };
   try {
@@ -182,6 +185,13 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await drawer.getByRole("checkbox", { name: /REDOUB/ }).check();
     await expect(drawer.getByRole("checkbox", { name: /FINALA/ })).toBeVisible();
     await expect(drawer).toContainText("En attente de l'Examen d'État");
+    // 1.75.0 : carte « Redoublants » ; somme des cartes = élèves disponibles.
+    const cards = drawer.getByLabel("Répartition des élèves disponibles");
+    await expect(cards).toContainText("1redoublant");
+    const cardSum = async () => (await cards.locator("strong").allInnerTexts()).reduce((total, value) => total + Number(value), 0);
+    const available = Number((await drawer.getByText("Élèves disponibles", { exact: true }).locator("xpath=following-sibling::p").innerText()).trim());
+    expect(await cardSum()).toBe(available);
+    await expect(drawer.getByLabel("Données annuelles reconduites")).toContainText("types de frais à reprendre");
     await shot(page, "1-passage-redoublants");
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await expect(drawer).toContainText("4ème Humanité : en attente des résultats de l'Examen d'État (2)");
@@ -193,6 +203,8 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await expect(summary).toContainText("4ème Humanité Sciences - A : 2 en attente de l'Examen d'État");
     await expect(summary).toContainText("8ème CTEB : 1 passe en 1ère Humanité, à placer dans une option");
     await expect(drawer.getByLabel("Résumé avant confirmation")).toContainText("0 élève archivé (quitte l'école)");
+    await expect(drawer.getByLabel("Résumé avant confirmation")).toContainText("1 redoublant reste dans sa classe, son option et sa sous-classe");
+    expect(await cardSum()).toBe(available);
     await shot(page, "3-passage-resume-par-classe", summary);
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
@@ -200,6 +212,8 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
     await expect(drawer).toContainText("Passage d'année terminé", { timeout: 90_000 });
     await expect(drawer).toContainText("2 élèves en attente de l'Examen d'État");
+    expect(await cardSum()).toBe(available);
+    await expect(drawer).toContainText("0 fin de cycle dans l'école");
     await shot(page, "4-passage-termine", drawer.getByText("Passage d'année terminé").first());
 
     // 2. Consultation en lecture seule (Administrateur) : résumé, filtre « En attente », recherche, PDF.

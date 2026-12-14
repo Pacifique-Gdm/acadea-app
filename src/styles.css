@@ -340,10 +340,15 @@ html.dark .acadea-shimmer::after {
   }
   /* « Installer Acadéa » tout en bas de la colonne, écrit en entier. */
   .mobile-bottom-navigation [data-install-pwa] { margin-top: auto; }
+  /* 1.75.0 : la colonne (13rem) est trop étroite pour « Installer Acadéa » sur une ligne : « Acadéa » passe à la ligne
+     au lieu d'être coupée (« Installer Acad »). Même règle pour tous les rôles. */
   .mobile-bottom-navigation [data-install-pwa] [data-install-label] {
     justify-content: flex-start;
     height: auto;
-    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    width: auto;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   /* Drawer ouvert : il couvre toute la largeur à droite de la colonne (du bord de la colonne au bord de l'écran) ;
      la colonne reste visible, non grisée et cliquable. Sur téléphone, rien ne change. */

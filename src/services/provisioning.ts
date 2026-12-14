@@ -338,6 +338,8 @@ export type ArchivedStudentsImportStatus = {
   retainedCount?: number;
   openedClassCount?: number;
   importedCollections?: Record<string, number>;
+  /** Déjà repris + encore à reprendre (avant la confirmation). */
+  plannedCollections?: Record<string, number>;
   /** Lot 20 : groupes à décider, partants, finalistes et résumé. */
   groups?: AnnualDecisionGroup[];
   finalists?: AnnualStudentSummary[];

@@ -609,6 +609,8 @@ function importResult({ job, sourceCount, uniqueCount, plan, selected, sourceYea
     importedCollections: Object.fromEntries(plan.plans.map((item) => [item.name,
       (previousCollections[item.name] ?? 0) + selected.filter((write) => write.collection === item.name).length,
     ])),
+    // Total prévu (déjà repris + encore à reprendre) : l'écran l'affiche avant la confirmation.
+    plannedCollections: Object.fromEntries(plan.plans.map((item) => [item.name, (previousCollections[item.name] ?? 0) + item.writes.length])),
   };
 }
 
