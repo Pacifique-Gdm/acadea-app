@@ -530,6 +530,14 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
     const cards = drawer.getByLabel("Répartition des élèves disponibles");
     await expect(cards).toContainText("1fin de cycle dans l'école");
     await expect(cards).toContainText("1en attente de l'Examen d'État");
+    // Ajout : sans choix pour la 1ère Humanité, la carte ET la liste disent « à confirmer », jamais « Passe en ».
+    await expect(cards.locator("[data-card-undecided]")).toContainText("2à confirmer : choisir la suite de la classe");
+    await expect(cards).toContainText("0promu");
+    for (const nom of ["HUMA1", "HUMA2"]) {
+      const line = drawer.locator("label").filter({ hasText: nom });
+      await expect(line).toContainText("À confirmer : 2ème Humanité n'est pas organisée, choisir la suite de la classe à l'étape 2");
+      await expect(line).not.toContainText("Passe en");
+    }
     await drawer.locator(":scope > div.overflow-y-auto").evaluate((element) => { element.scrollTop = 0; });
     await shot(page, "F-haut-du-tiroir-cartes-etapes");
     await shot(page, "B-finaliste-deja-sorti", finalC);
@@ -539,6 +547,9 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
     const group = drawer.getByRole("group").filter({ hasText: "1ère Humanité" });
     await expect(group).toContainText("classe suivante non organisée");
     await group.getByRole("radio", { name: /Ouvrir la classe suivante/ }).check();
+    // Ajout : après « Ouvrir », les cartes comptent les 2 élèves en promus, plus rien « à confirmer ».
+    await expect(cards).toContainText("2promus");
+    await expect(cards.locator("[data-card-undecided]")).toHaveCount(0);
     await shot(page, "C-ouvrir-classe-suivante", group);
     await drawer.getByRole("button", { name: "Continuer" }).click();
     const summary = drawer.getByLabel("Résumé par classe", { exact: true });

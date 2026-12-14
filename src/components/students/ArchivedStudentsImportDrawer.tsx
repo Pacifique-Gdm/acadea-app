@@ -202,7 +202,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {working && <ol className="equal-row text-xs" aria-label="Étapes du passage d'année">
               {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={`rounded px-2 py-1 text-center ${index === step ? "bg-blue-600 font-semibold text-white" : index < step ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{index + 1}. {label}</li>)}
             </ol>}
-            {working && step === 0 && status && <AnnualRepeaters status={status} repeaters={repeaters} locked={locked} onToggle={toggleRepeater} />}
+            {working && step === 0 && status && <AnnualRepeaters status={status} repeaters={repeaters} locked={locked} onToggle={toggleRepeater} decisions={decisions} retained={retained} />}
             {working && step === 1 && status && <AnnualDecisions status={status} decisions={decisions} locked={locked}
               onDecide={(key, value) => setDecisions((current) => ({ ...current, [key]: value }))} />}
             {working && step === 2 && status && <AnnualClassSummary rows={status.classSummary ?? []} />}
@@ -249,20 +249,37 @@ export function passageCards(status: ArchivedStudentsImportStatus, decisions: Re
     const others = Math.max(0, status.sourceCount - skipped - (status.promotedCount ?? 0) - (status.repeatedCount ?? 0) - pending - departures);
     return { promoted: (status.promotedCount ?? 0) + others, repeated: status.repeatedCount ?? 0, pending, departures, undecided: 0, skipped };
   }
-  const roster = status.roster;
-  const repeated = roster.filter((student) => !student.terminalDecision && repeaters.has(student.id)).length;
-  const pending = roster.filter((student) => student.terminal && !student.terminalDecision && !repeaters.has(student.id)).length;
-  // Fin de scolarité déjà confirmée : fin de cycle. Déjà réinscrit : compté par le serveur dans « non réimportés ».
-  const reenrolled = roster.filter((student) => student.terminalDecision === "reenrolled").length;
-  let departures = roster.filter((student) => student.terminalDecision === "completed").length, undecided = 0;
-  for (const group of status.groups ?? []) {
-    const members = group.students.filter((student) => !repeaters.has(student.id) && roster.some((item) => item.id === student.id));
-    const decision = effectiveDecision(group, decisions);
-    if (decision === "leave") departures += members.filter((student) => !retained.has(student.id)).length;
-    else if (decision !== "open") undecided += members.length;
+  // 1.75.0 : une seule source pour les cartes ET la liste des élèves (même sort, même carte).
+  const counts = { promoted: 0, repeated: 0, pending: 0, departures: 0, undecided: 0 };
+  for (const outcome of rosterOutcomes(status, decisions, retained, repeaters).values()) {
+    if (outcome === "repeated") counts.repeated += 1;
+    else if (outcome === "pending") counts.pending += 1;
+    else if (outcome === "completed" || outcome === "leave") counts.departures += 1;
+    else if (outcome === "undecided") counts.undecided += 1;
+    else if (outcome === "promoted" || outcome === "opened") counts.promoted += 1;
   }
-  const promoted = roster.length - repeated - pending - departures - undecided - reenrolled;
-  return { promoted: Math.max(0, promoted), repeated, pending, departures, undecided, skipped };
+  return { ...counts, skipped };
+}
+
+/** Sort de chaque élève de la liste, tel que le serveur l'appliquera avec les choix actuels.
+ * Classe suivante absente SANS choix : le serveur ne fait passer personne et refuse la confirmation
+ * (décision obligatoire) ; seul le « cycle non organisé » a un choix par défaut (quittent l'école). */
+export type RosterOutcome = "completed" | "reenrolled" | "repeated" | "pending" | "leave" | "undecided" | "opened" | "promoted";
+export function rosterOutcomes(status: ArchivedStudentsImportStatus, decisions: Record<string, AnnualDecision>, retained: Set<string>, repeaters: Set<string>) {
+  const groupOf = new Map<string, AnnualDecisionGroup>();
+  for (const group of status.groups ?? []) for (const member of group.students) groupOf.set(member.id, group);
+  const outcomes = new Map<string, RosterOutcome>();
+  for (const student of status.roster ?? []) {
+    const group = groupOf.get(student.id), decision = group ? effectiveDecision(group, decisions) : undefined;
+    outcomes.set(student.id, student.terminalDecision ? (student.terminalDecision === "completed" ? "completed" : "reenrolled")
+      : repeaters.has(student.id) ? "repeated"
+        : student.terminal ? "pending"
+          : !group ? "promoted"
+            : decision === "open" ? "opened"
+              : decision === "leave" ? (retained.has(student.id) ? "promoted" : "leave")
+                : "undecided");
+  }
+  return outcomes;
 }
 
 function PassageCards({ available, cards }: { available: number; cards: PassageCardCounts }) {
@@ -273,7 +290,7 @@ function PassageCards({ available, cards }: { available: number; cards: PassageC
     <p className="rounded bg-blue-50 p-2"><strong>{cards.repeated}</strong><br />{plural(cards.repeated, "redoublant", "redoublants")}</p>
     <p className="rounded bg-slate-100 p-2"><strong>{cards.pending}</strong><br />en attente de l'Examen d'État</p>
     <p className="rounded bg-amber-50 p-2"><strong>{cards.departures}</strong><br />{plural(cards.departures, "fin de cycle dans l'école", "fins de cycle dans l'école")}</p>
-    {cards.undecided > 0 && <p className="rounded bg-red-50 p-2"><strong>{cards.undecided}</strong><br />décision à prendre</p>}
+    {cards.undecided > 0 && <p className="rounded bg-red-50 p-2" data-card-undecided><strong>{cards.undecided}</strong><br />à confirmer : choisir la suite de la classe</p>}
     <p className="rounded bg-slate-100 p-2"><strong>{cards.skipped}</strong><br />{plural(cards.skipped, "non réimporté", "non réimportés")}</p>
   </div>
   </div>;
@@ -336,12 +353,28 @@ const KIND_LABELS: Record<AnnualDecisionGroup["kind"], string> = {
 const PENDING_LABEL = "4ème Humanité : en attente des résultats de l'Examen d'État";
 const normalizedSearch = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
+/** Phrase de la liste : la même décision que les cartes du haut. */
+export function outcomeLabel(outcome: RosterOutcome, student: AnnualRosterStudent) {
+  switch (outcome) {
+    case "completed": return "Fin de scolarité déjà confirmée";
+    case "reenrolled": return "Déjà réinscrit dans la nouvelle année";
+    case "repeated": return `Redouble : reste en ${student.className}`;
+    case "pending": return "En attente de l'Examen d'État";
+    case "leave": return "Quitte l'école : suite non organisée dans l'école";
+    case "undecided": return `À confirmer : ${student.nextClassName ?? "la classe suivante"} n'est pas organisée, choisir la suite de la classe à l'étape 2`;
+    case "opened": return `Passe en ${student.nextClassName} (classe suivante ouverte)`;
+    default: return `Passe en ${student.nextClassName}`;
+  }
+}
+
 /** Étape « Redoublants » : tous passent en classe supérieure, sauf les élèves cochés.
  * Un redoublant garde sa classe, son option et sa sous-classe. Rien n'est coché au départ. */
-export function AnnualRepeaters({ status, repeaters, locked, onToggle }: {
+export function AnnualRepeaters({ status, repeaters, locked, onToggle, decisions = {}, retained = new Set() }: {
   status: ArchivedStudentsImportStatus; repeaters: Set<string>; locked: boolean; onToggle: (id: string) => void;
+  decisions?: Record<string, AnnualDecision>; retained?: Set<string>;
 }) {
   const [search, setSearch] = useState("");
+  const outcomes = rosterOutcomes(status, decisions, retained, repeaters);
   const roster = status.roster ?? [];
   const query = normalizedSearch(search);
   const shown = roster.filter((student) => !query || normalizedSearch(`${student.name} ${student.matricule} ${student.className}`).includes(query));
@@ -359,7 +392,7 @@ export function AnnualRepeaters({ status, repeaters, locked, onToggle }: {
       {students.map((student) => <label key={student.id} className="flex min-w-0 items-start gap-2 py-1">
         <input type="checkbox" className="mt-1" checked={!student.terminalDecision && repeaters.has(student.id)} disabled={locked || Boolean(student.terminalDecision)} onChange={() => onToggle(student.id)} />
         <span className="min-w-0 break-words">{student.name} <span className="text-xs text-slate-500">{student.matricule}{student.option ? ` · ${student.option}` : ""}{student.subClassLabel ? ` · ${student.subClassLabel}` : ""}</span>
-          <br /><span className="text-xs text-slate-600">{student.terminalDecision ? (student.terminalDecision === "completed" ? "Fin de scolarité déjà confirmée" : "Déjà réinscrit dans la nouvelle année") : repeaters.has(student.id) ? `Redouble : reste en ${student.className}` : student.terminal ? "En attente de l'Examen d'État" : `Passe en ${student.nextClassName}`}</span></span>
+          <br /><span className="text-xs text-slate-600">{outcomeLabel(outcomes.get(student.id) ?? "promoted", student)}</span></span>
       </label>)}
     </fieldset>)}
   </div>;
