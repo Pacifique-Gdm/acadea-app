@@ -1,22 +1,23 @@
 import type { AppUser, SchoolSection } from "../../types";
 import { isSectionAllowed, userSectionIds } from "../../utils/userSections";
+import { isSectionAccessRole } from "../../utils/sectionRoles";
 
 // Lot R2 (Réglages par section) : même règle que le serveur (api/_lib/studySectionScope.js).
 // Un compte AVEC sections ne voit que les demandes des enseignants de ses sections :
 // enseignant sans section, enseignant d'une de ses sections, ou affecté à une classe de ses sections.
-// Un compte SANS section voit toutes les demandes, exactement comme avant.
+// 13/12/2026 (décision de Pacifique) : un compte SANS section ne voit aucune demande ; un autre rôle, toutes.
 type ScopeTeacher = { id: string; section?: SchoolSection; sectionIds?: SchoolSection[] };
 type ScopeAssignment = { teacherId: string; classId: string; active?: boolean };
 
 export function scopeAvailabilityRequests<T extends { teacherId: string }>(input: {
-  user: Pick<AppUser, "section" | "sectionIds">;
+  user: Pick<AppUser, "section" | "sectionIds"> & { role?: string };
   items: readonly T[];
   teachers: readonly ScopeTeacher[];
   assignments?: readonly ScopeAssignment[];
   /** Classes déjà limitées aux sections du compte. */
   classes?: readonly { id: string }[];
 }): T[] {
-  if (!userSectionIds(input.user).length) return [...input.items];
+  if (!userSectionIds(input.user).length) return isSectionAccessRole(input.user.role) ? [] : [...input.items];
   const allowed = new Set(input.teachers.filter((teacher) => {
     const own = teacher.sectionIds?.length ? teacher.sectionIds : teacher.section ? [teacher.section] : [];
     return !own.length || own.some((section) => isSectionAllowed(input.user, section));

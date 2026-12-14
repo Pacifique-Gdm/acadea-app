@@ -60,9 +60,10 @@ describe("R2 — Historique pédagogique par section", () => {
     const result = await call({ section: "Secondaire" });
     expect(result.items.map((item: { id: string }) => item.id)).toEqual(["2", "3", "4"]);
   });
-  it("compte sans section : toute l'école, comme avant", async () => {
+  // 13/12/2026 (décision de Pacifique) : sans section = rien (jamais toute l'école).
+  it("compte sans section : aucune activité", async () => {
     const result = await call({});
-    expect(result.items.map((item: { id: string }) => item.id)).toEqual(["1", "2", "3", "4"]);
+    expect(result.items.map((item: { id: string }) => item.id)).toEqual([]);
   });
   it("pagine par 50 éléments visibles en sautant ceux des autres sections", async () => {
     const logs = Array.from({ length: 130 }, (_, index) => ({ id: `l${String(index).padStart(3, "0")}`, ...scope,

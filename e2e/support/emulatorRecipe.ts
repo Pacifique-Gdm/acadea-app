@@ -30,6 +30,7 @@ export async function invoke(handler: Handler, authorization: string, body: unkn
   });
   return { status, payload };
 }
+const SECTION_ACCESS_ROLES = ["teacher", "study_director", "discipline_director", "pedagogical_advisor", "orientation_advisor"];
 export function fixture() {
   guard();
   const tag = "e2e-recipe-" + randomUUID().slice(0, 8);
@@ -60,7 +61,10 @@ export function fixture() {
       await auth.createUser(accounts[role]);
       await auth.setCustomUserClaims(uid, { role, ...(role === "super_admin" ? {} : { schoolId: school }) });
       await put("users/" + uid, { id: uid, role, schoolId: role === "super_admin" ? "" : school, name: "Compte fictif " + role,
-        email: accounts[role].email, status: "active", active: true, activeSchoolYearId: year });
+        email: accounts[role].email, status: "active", active: true, activeSchoolYearId: year,
+        // 13/12/2026 (accord de Pacifique) : un rôle à sections a au moins une section ; l'école d'essai est
+        // « Secondaire uniquement », donc cette section = toute l'école (accès identique à avant).
+        ...(SECTION_ACCESS_ROLES.includes(role) ? { sectionIds: ["Secondaire"], section: "Secondaire" } : {}) });
     }
   }
   async function token(role: string) {

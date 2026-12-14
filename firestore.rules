@@ -173,29 +173,23 @@ service cloud.firestore {
       return request.auth != null && role() == "study_director" && tenantSchoolId() is string && signedIn();
     }
 
+    // 13/12/2026 (décision de Pacifique) : sans section = aucune section (jamais toute l'école).
     function studyDirectorSectionAllowed(section) {
       return studyDirector()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
-        && (((!("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-                || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds.size() == 0)
-              && (!("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-                || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section == null))
-          || (("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+        && ((("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
               && section in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds)
           || (("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
               && section == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section));
     }
 
+    // 13/12/2026 (décision de Pacifique) : sans section = aucune section (jamais toute l'école).
     function disciplineDirectorSectionAllowed(section) {
       return disciplineDirector()
         && exists(/databases/$(database)/documents/users/$(request.auth.uid))
         && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
-        && (((!("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-                || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds.size() == 0)
-              && (!("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-                || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section == null))
-          || (("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+        && ((("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
               && section in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds)
           || (("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
               && section == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section));
@@ -243,14 +237,9 @@ service cloud.firestore {
         && mine.size() > 0 && schoolSections.size() > 0 && mine.hasAll(schoolSections);
     }
 
+    // 13/12/2026 (décision de Pacifique) : un compte sans section ne lit plus toute l'école.
     function studyDirectorHasNoSectionScope() {
-      return studyDirector()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolId == tenantSchoolId()
-        && (!("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds.size() == 0)
-        && (!("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-          || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section == null);
+      return false;
     }
 
     function activeTeacher() {
@@ -1122,11 +1111,7 @@ service cloud.firestore {
         // Lot B : un compte dont les sections couvrent toute l'école lit aussi les élèves sans section.
         || (studyTenantResource() && (studyDirectorHasNoSectionScope() || accountSectionsCoverSchool() || (("section" in resource.data) && studyDirectorSectionAllowed(resource.data.section))))
         || (disciplineTenantResource() && accountSectionsCoverSchool())
-        || (disciplineTenantResource() && ((!("sectionIds" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.sectionIds.size() == 0)
-            && (!("section" in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-              || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.section == null)
-            || (("section" in resource.data) && disciplineDirectorSectionAllowed(resource.data.section))))
+        || (disciplineTenantResource() && ("section" in resource.data) && disciplineDirectorSectionAllowed(resource.data.section))
         || (parentUser() && resource.data.schoolId == tenantSchoolId() && resource.data.parentId == tenantParentId());
       allow create: if false; // Annual import and manual creation use Admin SDK server workflows.
       allow update: if schoolAdmin() && activeTenantYearUpdate() && validStudentClassReferences() && studentClassUnchanged()

@@ -8,6 +8,8 @@ import { subscribeToSchoolTeacherAccounts } from "../../services/teacherAccounts
 import type { AppData, AppUser, School, SchoolSection, SchoolYear } from "../../types";
 import { isValidProvisioningPhone, normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
+import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
+import { SECTIONS_REQUIRED_MESSAGE, sectionsMissing } from "../../utils/sectionRoles";
 import { sectionsAvailableToUser } from "../../utils/userSections";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
 import { userFacingError } from "../../utils/userFacingError";
@@ -64,6 +66,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     setSuccess("");
     const nameProblem = personNameDraftProblem(nameDraft);
     if (nameProblem) { setError(nameProblem); return; }
+    if (sectionsMissing(true, sectionIds)) { setError(SECTIONS_REQUIRED_MESSAGE); return; }
     if (!email.trim() || !normalizedPhone) {
       setError("Téléphone et e-mail sont requis.");
       return;
@@ -117,6 +120,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     {success && <p role="status" aria-live="polite" className="rounded border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{success}</p>}
     <Field label="Type d’utilisateur" value="Enseignant" onChange={() => undefined} disabled />
     <MultiSelectDropdown label="Sections" options={schoolSections.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={sectionIds} onChange={(values) => setSectionIds(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} />
+    <SectionsShortcut sections={schoolSections} values={sectionIds} onChange={setSectionIds} required />
     <PersonNameFields value={nameDraft} onChange={setNameDraft} />
     <Field label="Téléphone" value={phone} onChange={(value) => {
       setPhone(value);
@@ -124,7 +128,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     }} />
     <Field label="E-mail" value={email} onChange={(value) => { setEmail(value); setEmailEdited(true); }} />
     <PasswordField label="Mot de passe temporaire" value={password} onChange={(value) => { setPassword(value); setPasswordEdited(true); }} visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} />
-    <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={busy || !accountsLoaded || Boolean(personNameDraftProblem(nameDraft)) || !email.trim() || !phone.trim() || !password} onClick={() => void submit()}>
+    <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={busy || !accountsLoaded || sectionIds.length === 0 || Boolean(personNameDraftProblem(nameDraft)) || !email.trim() || !phone.trim() || !password} onClick={() => void submit()}>
       <UserRound className="h-4 w-4" /> {busy ? "Création…" : "Créer l’enseignant"}
     </button>
   </div>;

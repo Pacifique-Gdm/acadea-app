@@ -27,7 +27,7 @@ beforeEach(async () => {
     "schools/school": { status: "active", educationLevels: ["Primaire", "Secondaire"] }, "schoolYears/year": { schoolId: "school", status: "active" },
     "users/primary": { ...primary, active: true, sectionIds: ["Primaire"] },
     "users/secondary": { ...secondary, active: true, sectionIds: ["Secondaire"] },
-    "users/whole": { ...whole, active: true },
+    "users/whole": { ...whole, active: true, sectionIds: ["Primaire", "Secondaire"] },
     "teachers/teacher": { ...scope, status: "active", fullName: "Enseignant partagé" },
     "teachers/other": { ...scope, status: "active", fullName: "Autre enseignant" },
     "classes/p1": { ...scope, name: "1ère Primaire", section: "Primaire", active: true },
