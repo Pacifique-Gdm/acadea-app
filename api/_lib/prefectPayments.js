@@ -1,5 +1,5 @@
 import { GradingApiError } from "./teacherGrading.js";
-import { requirePrefect } from "./prefectDashboard.js";
+import { emptyPrefectScope, prefectScopedStudents, requirePrefect, sectionInScope } from "./prefectDashboard.js";
 import { listScopedStudentArrearsBatch } from "./financialTransactions.js";
 
 // Lot P4 (Préfet d'études) : situation des paiements de SES sections, SANS AUCUN MONTANT.
@@ -18,11 +18,11 @@ const chunks = (values, size) => Array.from({ length: Math.ceil(values.length / 
 const percent = (part, total) => total ? Math.round(part / total * 100) : null;
 
 /** Calcul pur. `totals` : identifiant d'élève → { USD, CDF } (reste à payer), absent = non calculé. */
-export function computePrefectPayments({ sections, students, totals }) {
-  const allowed = new Set(sections);
+export function computePrefectPayments({ sections, wholeSchool = false, students, totals }) {
+  const allowed = new Set(sections), scope = { sections, wholeSchool };
   const byClass = new Map();
   for (const student of students) {
-    if (!allowed.has(student.section) || (student.status ?? "ACTIVE") !== "ACTIVE" || student.deletedAt) continue;
+    if (!sectionInScope(scope, student.section) || (student.status ?? "ACTIVE") !== "ACTIVE" || student.deletedAt) continue;
     const className = String(student.className ?? "").trim() || "Sans classe";
     const row = byClass.get(className) ?? { className, students: 0, settled: 0, remaining: 0, unknown: 0 };
     row.students += 1;
@@ -43,10 +43,11 @@ export function computePrefectPayments({ sections, students, totals }) {
 
 export async function loadPrefectPayments({ db, caller, body, arrearsLoader = listScopedStudentArrearsBatch }) {
   const schoolId = text(body.schoolId, "École"), schoolYearId = text(body.schoolYearId, "Année scolaire");
-  const { sections } = await requirePrefect(db, caller, schoolId, schoolYearId);
-  if (!sections.length) return computePrefectPayments({ sections, students: [], totals: {} });
+  const scope = await requirePrefect(db, caller, schoolId, schoolYearId);
+  const { sections, wholeSchool } = scope;
+  if (emptyPrefectScope(scope)) return computePrefectPayments({ sections, students: [], totals: {} });
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
-  const students = (await Promise.all(chunks(sections, 30).map((part) => scoped("students").where("section", "in", part).get()))).flatMap(serialize)
+  const students = (await prefectScopedStudents(scoped, scope))
     .filter((student) => (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt);
   const totals = {};
   // Un paquet à la fois : même calcul que la caisse, en lecture seule.
@@ -57,5 +58,5 @@ export async function loadPrefectPayments({ db, caller, body, arrearsLoader = li
       // Paquet non calculé : ses élèves restent « non calculés », jamais « soldés ».
     }
   }
-  return computePrefectPayments({ sections, students, totals });
+  return computePrefectPayments({ sections, wholeSchool, students, totals });
 }
