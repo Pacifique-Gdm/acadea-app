@@ -245,6 +245,8 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     expect(await cardSum()).toBe(available);
     await expect(drawer).toContainText("0 fin de cycle dans l'école");
     await shot(page, "4-passage-termine", drawer.getByText("Passage d'année terminé").first());
+    // Ajout : jamais le mot « parti » à l'écran (« Répartition » n'est pas visé).
+    await expect(drawer).not.toContainText(/\bpartis?\b/i);
 
     // 2. Consultation en lecture seule (Administrateur) : résumé, filtre « En attente », recherche, PDF.
     await drawer.getByRole("tab", { name: "Consulter" }).click();
@@ -269,6 +271,13 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("3ème Humanité Sciences");
     await shot(page, "6-consultation-recherche", drawer.getByLabel("Élèves du passage"));
     await drawer.getByLabel("Rechercher un élève du passage").fill("");
+    // Ajout : dans la consultation, les 2 élèves en attente ne sont jamais « partis » ni « quittent l'école ».
+    await expect(drawer).not.toContainText(/\bpartis?\b/i);
+    for (const nom of ["FINALA", "FINALB"]) {
+      const row = drawer.getByLabel("Élèves du passage").getByRole("listitem").filter({ hasText: nom });
+      await expect(row).toContainText("En attente de l'Examen d'État");
+      await expect(row).not.toContainText(/quitt/i);
+    }
     await page.evaluate(() => {
       const original = URL.createObjectURL;
       URL.createObjectURL = function (blob) {
@@ -339,6 +348,8 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await expect(examGroup).toContainText("En attente de l'Examen d'État — 2 élèves");
     await expect(page.getByRole("region", { name: "À placer : 1ère Humanité", exact: true })).toContainText("1 élève sans option");
     await shot(page, "9-eleves-a-placer-attente");
+    // Ajout : groupe en attente jamais « parti » ni « quitte l'école ».
+    await expect(examGroup).not.toContainText(/\bpartis?\b|quitt/i);
     await examGroup.getByRole("listitem").filter({ hasText: "FINALA" }).getByRole("button", { name: "Reprend l'année" }).click();
     const decision = page.getByRole("alertdialog", { name: "Confirmer la décision de l'Examen d'État" });
     await expect(decision).toContainText("FINALA Fictif Un reprend l'année en 4ème Humanité Sciences ?");
@@ -363,6 +374,15 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     expect(finalAMoney).toMatchObject({ feesMinor: 8025, paidMinor: 0, arrearsMinor: 3015, subClassId: null });
     // Plus payable comme ancien élève (sinon l'arriéré serait compté deux fois).
     expect((await formerDebts(ids.FINALA)).status).toBe(409);
+    // Ajout : « Reprend l'année » une 2e fois (Administrateur puis Secrétaire) = refus 409 ; aucune 2e fiche, aucun frais ni arriéré en plus.
+    for (const token of [adminToken, secretaryToken]) {
+      const again = await invoke(provision, token, { action: "resolve-exam-pending", schoolId: f.school, pendingId: pendingA, decision: "resume" });
+      expect(again.status).toBe(409);
+    }
+    const afterDouble = await newYearStudents();
+    expect(afterDouble).toHaveLength(after.length);
+    expect(afterDouble.filter((item) => item.nom === "FINALA")).toHaveLength(1);
+    expect(await money(finalA.id)).toEqual(finalAMoney);
     // Total des arriérés de l'école (lot) : FINALA une seule fois, 30,15.
     const batch = await invoke(manageFinancial, adminToken, { action: "list-arrears-batch", schoolYearId: newYear, studentIds: after.map((item) => item.id) });
     expect(batch.status).toBe(200);
