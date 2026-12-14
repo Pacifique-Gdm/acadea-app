@@ -5,7 +5,7 @@ import { teacherMenuProfileState } from "./teacherMenuState";
 describe("lot 26b : Menu Enseignant toujours visible", () => {
   it("le Menu ne dépend plus du chargement ni du profil pédagogique", () => {
     const source = readFileSync(new URL("./TeacherPortal.tsx", import.meta.url), "utf8");
-    expect(source).toContain('{activeTab === "menu" && <section');
+    expect(source).toContain('{activeTab === "menu" && <RoleMenuFamilies');
     expect(source).not.toContain('!data.loading && data.teacher && activeTab === "menu"');
   });
   it("les boutons liés au profil attendent, avec un message clair", () => {

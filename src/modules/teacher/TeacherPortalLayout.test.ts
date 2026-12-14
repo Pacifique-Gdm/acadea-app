@@ -15,9 +15,13 @@ describe("responsive portal layouts", () => {
   });
 
   it("keeps teacher and study-director menu entries vertical with horizontal icon/title alignment", () => {
-    expect(teacherPortal).toContain('<div className="grid gap-3">');
-    expect(teacherPortal).toContain('className="flex items-center gap-3"');
-    expect(studyPortal).toContain('const menuButton = "flex items-center gap-3');
+    // 14/12/2026 : les deux Menus passent par le Menu en familles commun (cartes une sous l'autre, icône et titre alignés).
+    const families = readFileSync(new URL("../../components/ui/MenuFamilies.tsx", import.meta.url), "utf8");
+    expect(teacherPortal).toContain('<RoleMenuFamilies role="teacher"');
+    expect(studyPortal).toContain('<RoleMenuFamilies role="study_director"');
+    expect(families).toContain('className="grid min-w-0 gap-2.5" data-menu-family-list');
+    expect(families).toContain("w-full min-w-0 items-start gap-3");
+    expect(families).toContain("lg:items-center");
     expect(studyPortal).not.toContain('className="mt-2 block"');
   });
 });

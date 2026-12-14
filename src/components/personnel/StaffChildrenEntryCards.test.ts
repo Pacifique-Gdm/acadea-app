@@ -10,12 +10,6 @@ import { StaffChildrenEntry } from "./StaffChildrenContent";
 const school = { id: "ecole-1", name: "École" } as School;
 const card = (menu?: "admin" | "secretary") => renderToStaticMarkup(createElement(StaffChildrenEntry, { school, menu }));
 const source = (path: string) => readFileSync(path, "utf8");
-const constant = (path: string, name: string) => {
-  const match = source(path).match(new RegExp(`const ${name} = "([^"]+)";`));
-  if (!match) throw new Error(`${name} introuvable dans ${path}`);
-  return match[1];
-};
-const buttonClass = (html: string) => html.match(/^<button[^>]*class="([^"]+)"/)![1];
 // Le « carré » : l'élément qui entoure directement l'icône (svg).
 const squareClass = (html: string) => html.match(/<span class="([^"]+)"><svg/)?.[1] ?? null;
 
@@ -24,7 +18,7 @@ describe("carte « Enfants » : même carré que les autres cartes de chaque Men
     const square = "flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink";
     expect(squareClass(card("admin"))).toBe(square);
     // Les cartes voisines du même Menu utilisent ce même carré.
-    expect(source("src/modules/menu/MenuModule.tsx")).toContain(`<div className="${square}">`);
+    // 14/12/2026 : dans le Menu en familles, les cartes viennent du Menu ; hors Menu, la carte « Enfants » garde ce carré.
     expect(source("src/modules/menu/FeeAllocationDrawer.tsx")).toContain(`<span className="${square}">`);
     expect(source("src/components/personnel/OwnPayrollEntry.tsx")).toContain(`<span className="${square}">`);
     expect(card("admin")).toContain("Enfants à votre charge dans cet établissement");
@@ -38,14 +32,12 @@ describe("carte « Enfants » : même carré que les autres cartes de chaque Men
     expect(card("secretary")).toContain("Enfants");
   });
 
-  it("Direction des études et conseillers : même carte que leurs voisines (icône sans carré)", () => {
-    const html = card();
-    expect(squareClass(html)).toBeNull();
-    expect(html).toMatch(/^<button[^>]*><svg/);
+  it("Direction des études et conseillers : même carte que leurs voisines (Menu en familles, 14/12/2026)", () => {
+    // La carte « Enfants » vient du Menu en familles, comme tous les outils voisins de « Mon espace ».
     for (const path of ["src/modules/studies/StudyDirectorPortal.tsx", "src/modules/advisors/OrientationAdvisorPortal.tsx", "src/modules/advisors/PedagogicalAdvisorPortal.tsx"]) {
-      expect(buttonClass(html)).toBe(constant(path, "menuButton"));
-      expect(source(path)).toContain("<StaffChildrenEntry school={school} />");
+      expect(source(path), path).toContain("myOwnSpaceFamily({ user, school, staffChildren: true })");
     }
+    expect(source("src/modules/menu/RoleMenuFamilies.tsx")).toMatch(/\{ key: "staffChildren", title: "Enfants", description: "Enfants à votre charge dans cet établissement\.", icon: Baby,[^}]*\}, render: \(trigger: MenuToolTrigger\) => <StaffChildrenEntry school=\{school\} trigger=\{trigger\} \/> \}/);
   });
 
   it("chaque Menu reçoit le bon modèle (administrateur d'école et secrétariat)", () => {

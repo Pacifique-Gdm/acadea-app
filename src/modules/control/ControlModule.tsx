@@ -1852,7 +1852,7 @@ export function ControlModule({
               <option value="payments">Historique des paiements</option>
               <option value="expenses">Historique des dépenses</option>
               <option value="cashInflows">Historique des autres entrées de caisse</option>
-              <option value="payroll">Historique Salaire/prime</option>
+              <option value="payroll">Historique Salaire / Prime</option>
             </select>
           </label>
           {historyKind === "payments" && <>

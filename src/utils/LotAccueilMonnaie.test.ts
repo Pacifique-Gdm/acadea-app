@@ -104,20 +104,24 @@ describe("drawer « Apparence » : interrupteurs, et ligne avant-dernière du Me
 
   it("« Apparence » juste avant « Déconnexion » dans le Menu de chaque rôle, plus ailleurs", () => {
     const menus: Array<[string, RegExp]> = [
-      ["../modules/menu/MenuModule.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4">\s*<LogoutButton/],
       ["../modules/platform/PlatformModule.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4" aria-label="Session Super Administrateur">/],
-      ["../modules/coordination/CoordinationMenu.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4"><LogoutButton/],
-      ["../modules/discipline/DisciplinePortal.tsx", /<AppearanceSettings \/>\s*<div className="mt-2 border-t border-slate-200 pt-4">\s*<button onClick={onLogout}/],
-      ["../modules/parent/ParentPortal.tsx", /<AppearanceSettings \/>\s*<button onClick={onLogout}/],
-      ["../modules/advisors/OrientationAdvisorPortal.tsx", /<AppearanceSettings \/>\s*<button type="button" onClick={onLogout}/],
-      ["../modules/advisors/PedagogicalAdvisorPortal.tsx", /<AppearanceSettings \/>\s*<button type="button" onClick={onLogout}/],
-      ["../modules/studies/StudyDirectorPortal.tsx", /<AppearanceSettings \/><button type="button" onClick={onLogout}/],
-      ["../modules/teacher/TeacherPortal.tsx", /<AppearanceSettings \/><LogoutButton onClick={onLogout} \/>/],
     ];
     for (const [path, pattern] of menus) {
       const source = read(path);
       expect(source, path).toMatch(pattern);
       expect(source.match(/<AppearanceSettings \/>/g), path).toHaveLength(1);
+    }
+    // 14/12/2026 : Menu en familles pour tous les rôles. « Apparence » est le dernier outil de « Mon espace »
+    // (modèle commun RoleMenuFamilies), puis Déconnexion juste après la dernière famille.
+    const roleMenu = read("../modules/menu/RoleMenuFamilies.tsx");
+    expect(roleMenu).toMatch(/<AppearanceSettings trigger=\{trigger\} \/> \},\s*\]\);/);
+    expect(roleMenu.indexOf("<LogoutButton onClick={onLogout} />")).toBeGreaterThan(roleMenu.indexOf("<MenuFamilies "));
+    for (const path of ["../modules/menu/MenuModule.tsx", "../modules/coordination/CoordinationMenu.tsx", "../modules/discipline/DisciplinePortal.tsx", "../modules/parent/ParentPortal.tsx",
+      "../modules/advisors/OrientationAdvisorPortal.tsx", "../modules/advisors/PedagogicalAdvisorPortal.tsx", "../modules/studies/StudyDirectorPortal.tsx", "../modules/teacher/TeacherPortal.tsx"]) {
+      const source = read(path);
+      expect(source, path).toContain("<RoleMenuFamilies ");
+      expect(source, path).toContain("myOwnSpaceFamily(");
+      expect(source, path).not.toContain("<AppearanceSettings />");
     }
     // Secrétaire (Menu en familles, 12/12/2026) : « Apparence » est le dernier outil de la dernière famille, puis Déconnexion.
     const secretary = read("../modules/secretary/SecretaryMenuModule.tsx");

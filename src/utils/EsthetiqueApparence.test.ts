@@ -59,7 +59,9 @@ describe("Esthétique 5 — apparence", () => {
     const prompt = read("../components/notifications/PushNotificationPrompt.tsx");
     expect(prompt).toContain("if (!pushSettingsVisible(status)) return null;");
     expect(prompt).toContain("return <><section aria-label=\"Notifications\"");
-    expect(read("../modules/discipline/DisciplinePortal.tsx")).toContain("<AppearanceSettings />");
+    // 14/12/2026 : Menu en familles ; « Apparence » vient de « Mon espace » (modèle commun) pour le Préfet aussi.
+    expect(read("../modules/discipline/DisciplinePortal.tsx")).toContain("myOwnSpaceFamily(");
+    expect(read("../modules/menu/RoleMenuFamilies.tsx")).toContain("<AppearanceSettings trigger={trigger} />");
   });
 
   it("appliquée avant le premier affichage, et les classes dark: suivent le choix", () => {

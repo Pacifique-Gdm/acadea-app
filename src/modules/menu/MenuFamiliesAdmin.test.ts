@@ -59,9 +59,9 @@ describe("Menu de l'Administrateur rangé par familles (9/12/2026)", () => {
   it("garde Déconnexion en bas", () => {
     expect(markup.lastIndexOf("Apparence")).toBeLessThan(markup.lastIndexOf("Déconnexion"));
   });
-  it("ne change pas le Menu du Caissier", () => {
+  it("le Caissier a aussi son Menu en familles (14/12/2026)", () => {
     const cashier = renderMenu("cashier");
-    expect(cashier).not.toContain("data-menu-families");
+    expect(cashier).toContain("data-menu-families");
     expect(cashier).toContain("Changer mon mot de passe");
   });
   it("le badge de recherche dit « 2 sur 4 », pas « 2 / 4 »", () => {

@@ -32,13 +32,16 @@ describe("lot P6 : validation des bulletins (écran)", () => {
     expect(validationLabel(undefined)).toBe("À valider");
   });
 
-  it("Menu du Préfet : Enfants 3e, puis Validation des bulletins, puis Discipline", () => {
-    const children = portal.indexOf("<StaffChildrenEntry school={school} />");
-    const validation = portal.indexOf('{isPrefectOfStudies(user) && <button type="button" className={menuButton} onClick={() => setDrawer("grade-validation")}>');
-    const discipline = portal.indexOf('setDrawer("prefect-discipline")');
-    expect(children).toBeGreaterThan(0);
-    expect(validation).toBe(children + "<StaffChildrenEntry school={school} />".length);
-    expect(discipline).toBeGreaterThan(validation);
+  // 14/12/2026 : Menu en familles. « Validation des bulletins » dans Pédagogie, « Discipline » dans Personnes ; Préfet seulement.
+  it("Menu du Préfet : Validation des bulletins (Pédagogie) et Discipline (Personnes), Préfet seulement", () => {
+    const personnes = portal.indexOf('roleFamily("personnes"');
+    const pedagogie = portal.indexOf('roleFamily("pedagogie"');
+    const validation = portal.indexOf('...(isPrefectOfStudies(user) ? [{ key: "gradeValidation", title: "Validation des bulletins"');
+    const discipline = portal.indexOf('...(isPrefectOfStudies(user) ? [{ key: "prefectDiscipline", title: "Discipline"');
+    expect(personnes).toBeGreaterThan(0);
+    expect(discipline).toBeGreaterThan(personnes);
+    expect(discipline).toBeLessThan(pedagogie);
+    expect(validation).toBeGreaterThan(pedagogie);
     expect(portal.match(/setDrawer\("grade-validation"\)/g)).toHaveLength(1);
   });
 
