@@ -355,6 +355,8 @@ export async function savePedagogicalAssignments(input: { user: AppUser; schoolI
   if (legacyClasses.some((item) => item.schoolId !== input.schoolId || item.schoolYearId !== input.schoolYearId)) throw new Error("Une classe historique est hors périmètre.");
   const legacyClassIds = new Set(legacyClasses.map((item) => item.id));
   if (legacyClassIds.size !== legacyClasses.length || legacyClasses.some((item) => !item.name.trim())) throw new Error("Une classe historique est invalide.");
+  // Section obligatoire (14/12/2026) : section certaine de chaque ancienne classe, sinon refus avant toute écriture.
+  const legacySections = new Map(legacyClasses.map((item) => [item.id, requireNewClassSection(item, { classes: (input.knownClasses ?? []).filter((known) => !legacyClassIds.has(known.id)) })]));
   const now = new Date().toISOString();
   const targets = combinations.map(({ subjectId, classId, courseScope, targetOptionIds, studentGroupKey }) => ({
     subjectId,
@@ -411,6 +413,7 @@ export async function savePedagogicalAssignments(input: { user: AppUser; schoolI
       schoolId: input.schoolId,
       schoolYearId: input.schoolYearId,
       name: schoolClass.name.trim(),
+      section: legacySections.get(schoolClass.id),
       active: true,
       ...(schoolClass.parentClassId ? { parentClassId: schoolClass.parentClassId } : {}),
       ...(schoolClass.classOptionKey ? { classOptionKey: schoolClass.classOptionKey } : {}),

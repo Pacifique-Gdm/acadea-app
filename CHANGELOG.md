@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.11] — 2026-12-14 — Correction
+- Section obligatoire à la création d'une classe : la base refuse une nouvelle classe sans section (les classes déjà enregistrées ne changent pas)
+
 ## [1.74.10] — 2026-12-14 — Correction
 - Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair
 
