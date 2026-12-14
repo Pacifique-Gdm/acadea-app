@@ -8,7 +8,7 @@ vi.mock("../firebase", () => ({ auth: { currentUser: { uid: "caisse" } } }));
 vi.mock("./auth", () => ({ getCurrentFirebaseIdToken: mocks.token }));
 vi.mock("./offlineQueue", () => ({ inspectOfflineOperations: mocks.inspect, transitionOfflineOperation: mocks.transition }));
 vi.mock("../config/apiUrl", () => ({ resolveApiUrl: (path: string) => path }));
-import { paymentFailureStatus, SHOW_ADMIN, syncOfflineOperations } from "./offlineSync";
+import { PAYMENT_DOUBT, paymentFailureStatus, SHOW_ADMIN, syncOfflineOperations } from "./offlineSync";
 
 const scope = { userId: "caisse", schoolId: "ecole", schoolYearId: "annee" };
 const operationId = "1f2e3d4c-5b6a-4789-8abc-def012345678";
@@ -74,7 +74,17 @@ describe("paiement hors ligne et flèche ↻", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 502 }));
     await syncOfflineOperations(scope);
     expect(status).toBe("CONFLICT");
-    expect(lastMessage()).toContain(SHOW_ADMIN);
+    expect(lastMessage()).toBe(`${PAYMENT_DOUBT} ${SHOW_ADMIN}`);
+    await syncOfflineOperations(scope);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("accusé incomplet : dans le doute, arrêté et jamais renvoyé, aucun reçu", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ payment: { id: "paiement-1" } }), { status: 200 }));
+    await syncOfflineOperations(scope);
+    expect(status).toBe("CONFLICT");
+    expect(steps()).not.toContain("SERVER_CONFIRMED");
+    expect(lastMessage()).toBe(`${PAYMENT_DOUBT} ${SHOW_ADMIN}`);
     await syncOfflineOperations(scope);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
