@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { LogoutDraftsDialog } from "./LogoutDraftsDialog";
 import { DRAFT_MONEY_WARNING, draftLines, type UnsentDraft } from "./logoutDraftsSummary";
 
-const plain = (text: string) => text.replace(/[  ]/g, " ");
+const plain = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
 const pay = (amount: unknown, currency: unknown = "CDF", status: UnsentDraft["status"] = "LOCAL_PENDING"): UnsentDraft => ({ kind: "payment_proposal", status, payload: { amount, currency } });
 const enrol: UnsentDraft = { kind: "student_enrollment", status: "LOCAL_PENDING", payload: {} };
 const html = (drafts: UnsentDraft[], onShowDrafts?: () => void) => plain(renderToStaticMarkup(createElement(LogoutDraftsDialog, { count: drafts.length, drafts, onStay() {}, onLogout() {}, onShowDrafts })));

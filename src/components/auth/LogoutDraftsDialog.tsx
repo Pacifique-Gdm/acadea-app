@@ -64,7 +64,7 @@ export async function confirmLogoutWithDrafts(count: number, userId: string): Pr
     document.body.appendChild(host);
     const root = createRoot(host);
     const close = (answer: boolean) => { root.unmount(); host.remove(); resolve(answer); };
-    root.render(<LogoutDraftsDialog count={count} onStay={() => close(false)} onLogout={() => close(true)}
+    root.render(<LogoutDraftsDialog count={count} drafts={drafts} onStay={() => close(false)} onLogout={() => close(true)}
       onShowDrafts={canOpenOfflineQueue() ? () => { close(false); openOfflineQueue(); } : undefined} />);
   });
 }
