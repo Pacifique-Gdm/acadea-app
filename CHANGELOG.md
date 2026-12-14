@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.4] — 2026-12-14 — Correction
+- Caisse : si le serveur d'Acadéa ne répond pas à l'appareil, le message le dit et conseille un autre réseau, au lieu de « Connexion Internet instable »
+- Paiement : « Rien n'est enregistré » seulement quand c'est certain ; si la réponse s'est perdue, vérifier l'historique avant de recommencer
+- Version : message quand l'appareil ne peut pas vérifier sa version ; mise à jour entièrement reçue avant tout rechargement, sans perdre la saisie
+
 ## [1.74.3] — 2026-12-14 — Correction
 - Enseignants limités aux sections des Directeurs et du Préfet
 

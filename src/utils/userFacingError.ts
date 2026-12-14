@@ -2,8 +2,9 @@
  *
  * Règle : un message clair déjà écrit en français par Acadéa (règle métier)
  * reste affiché tel quel. Tout texte technique (Firebase, fetch, codes,
- * anglais…) est remplacé par l'un des cinq messages ci-dessous. */
-export type ErrorKind = "network" | "timeout" | "session" | "permission" | "other" | "business";
+ * anglais…) est remplacé par l'un des cinq messages ci-dessous, ou par un
+ * message « serveur d'Acadéa » quand c'est notre site qui ne répond pas. */
+export type ErrorKind = "network" | "timeout" | "session" | "permission" | "other" | "server" | "unconfirmed" | "business";
 
 export const ERROR_MESSAGES = Object.freeze({
   network: "Connexion Internet instable ou indisponible. Vérifiez votre connexion, puis réessayez.",
@@ -11,7 +12,21 @@ export const ERROR_MESSAGES = Object.freeze({
   session: "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
   permission: "Vous n'avez pas l'autorisation d'effectuer cette opération. Contactez votre administrateur si nécessaire.",
   other: "Une erreur est survenue. Veuillez réessayer. Si le problème persiste, contactez l'assistance Acadéa.",
-} satisfies Record<Exclude<ErrorKind, "business">, string>);
+} satisfies Record<Exclude<ErrorKind, "business" | "server" | "unconfirmed">, string>);
+
+/** L'appareil est relié à Internet, mais le serveur d'Acadéa ne lui répond pas. */
+export const SERVER_MESSAGES = Object.freeze({
+  /** Lecture, ou opération dont on ne sait rien de plus : ne dit rien de l'enregistrement. */
+  unreachable: "Le serveur d'Acadéa ne répond pas depuis cet appareil. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
+  /** Seulement quand il est CERTAIN que rien n'a été envoyé. */
+  notSaved: "Le serveur d'Acadéa ne répond pas depuis cet appareil. Rien n'est enregistré. Essayez un autre réseau (Wi-Fi ou autre opérateur), puis réessayez.",
+  /** Envoi parti, réponse perdue : l'opération a pu être enregistrée. */
+  unconfirmed: "La réponse du serveur d'Acadéa s'est perdue. L'opération est peut-être déjà enregistrée : vérifiez l'historique avant de recommencer.",
+});
+
+/** Échec brut de `fetch` ou d'un fichier de l'application : seul notre site est appelé ainsi
+ * (la base et les photos, chez Google, ont leurs propres codes). */
+const RAW_FETCH_FAILURE = /^(?:failed to fetch|load failed|networkerror when attempting to fetch|importing a module script failed|error loading dynamically imported module)(?!.*(?:googleapis|firebase|google))/i;
 
 const NETWORK = /network-request-failed|failed to fetch|networkerror|network error|network request failed|load failed|fetch failed|err_network|err_internet_disconnected|err_connection|client is offline|\boffline\b|\bunavailable\b|connexion indisponible|r[ée]ponse r[ée]seau perdue/;
 const TIMEOUT = /deadline-exceeded|timeout|timed out|time out|trop long|aborterror/;
@@ -37,7 +52,12 @@ function errorText(error: unknown) {
   return "";
 }
 
-const CANONICAL = new Map(Object.entries(ERROR_MESSAGES).map(([kind, text]) => [text, kind as ErrorKind]));
+const CANONICAL = new Map<string, ErrorKind>([
+  ...Object.entries(ERROR_MESSAGES).map(([kind, text]) => [text, kind as ErrorKind] as const),
+  [SERVER_MESSAGES.unreachable, "server"],
+  [SERVER_MESSAGES.notSaved, "server"],
+  [SERVER_MESSAGES.unconfirmed, "unconfirmed"],
+]);
 
 /** Vrai quand le texte contient un détail technique ou de l'anglais. */
 export function isTechnicalText(text: string) {
@@ -57,6 +77,7 @@ export function classifyError(error: unknown): ErrorKind {
   const status = typeof error === "object" && error !== null && "status" in error ? Number((error as { status: unknown }).status) || "" : "";
   const name = error instanceof Error ? error.name : "";
   const detail = `${code} ${name} ${text} ${status}`.toLowerCase();
+  if (!code && RAW_FETCH_FAILURE.test(text) && typeof navigator !== "undefined" && navigator.onLine === true) return "server";
   if (NETWORK.test(detail)) return "network";
   if (TIMEOUT.test(detail)) return "timeout";
   if (SESSION.test(detail)) return "session";
@@ -65,13 +86,14 @@ export function classifyError(error: unknown): ErrorKind {
   return "other";
 }
 
-/** Texte à afficher : message métier gardé, sinon l'un des cinq messages
+/** Texte à afficher : message métier gardé, sinon l'un des messages
  * communs. `fallback` sert seulement quand l'erreur n'a ni texte ni code. */
 export function userFacingError(error: unknown, fallback: string): string {
   const text = errorText(error).trim();
   if (!text && !errorCode(error)) return fallback;
   const kind = classifyError(error);
-  return kind === "business" ? text : ERROR_MESSAGES[kind];
+  if (kind === "business" || CANONICAL.has(text)) return text;
+  return kind === "server" ? SERVER_MESSAGES.unreachable : kind === "unconfirmed" ? SERVER_MESSAGES.unconfirmed : ERROR_MESSAGES[kind];
 }
 
 /** Message métier qui invite à recommencer : le bouton « Réessayer » a un sens. */

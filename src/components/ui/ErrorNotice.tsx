@@ -28,7 +28,8 @@ export function ErrorNotice({ error, onRetry, fallback = "", className = "", ret
   const retry = onRetry ?? (form ? () => form.requestSubmit() : undefined);
   // Relance fournie par l'écran : toujours proposée (sauf session expirée ou refus d'autorisation).
   // Relance « formulaire » implicite : seulement pour un échec qui vaut la peine d'être renvoyé.
-  const showRetry = kind !== "session" && kind !== "permission" && ((Boolean(onRetry) && !retryOnlyIfUseful)
+  // Opération peut-être déjà enregistrée : on vérifie l'historique d'abord, pas de « Réessayer » à côté du message.
+  const showRetry = kind !== "session" && kind !== "permission" && kind !== "unconfirmed" && ((Boolean(onRetry) && !retryOnlyIfUseful)
     || (Boolean(retry) && (kind !== "business" || isRetryableBusinessText(message))));
   return <div ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} className={`flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700 ${className}`.trim()}>
     <p className="min-w-0 flex-[1_1_11rem] break-words text-left font-semibold">{message}</p>
