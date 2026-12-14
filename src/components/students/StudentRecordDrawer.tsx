@@ -452,6 +452,7 @@ export function StudentRecordDrawer({
         canCreateParent={capabilities.canCreateParent}
         canAddOption={capabilities.canManageOptions}
         structuredClasses={structuredClasses}
+        structuredClassesLoaded={structuredClassesLoaded}
         onAddSubclasses={(parent, labels, classOptionKey, confirmation) => createSchoolSubclasses({ schoolId: school.id, schoolYearId: year.id, parentId: parent.id, parentName: parent.name, labels, classOptionKey, confirmation }).then(() => undefined)}
         onDeleteSubclass={(subclass, confirmation) => studentRecords.some((item) => (item.subClassId === subclass.id || item.classId === subclass.id) && !isArchivedStudent(item))
           ? Promise.reject(new Error("Cette sous-classe contient encore des élèves. Placez d'abord ses élèves dans une autre classe."))

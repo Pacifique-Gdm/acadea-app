@@ -72,9 +72,18 @@ export function ReliefAmounts({ items, phoneThree = false }: { items: [label: st
   );
 }
 
+/** Bas visible de la zone qui défile de haut en bas autour du tableau (contenu d'un drawer), sinon rien. */
+function scrollerBottom(el: HTMLElement) {
+  for (let parent = el.parentElement; parent && parent !== document.body && parent.id !== "root"; parent = parent.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight + 1) return parent.getBoundingClientRect().bottom;
+  }
+  return Infinity;
+}
+
 /** Tableau plat. S'il est plus large que l'écran, sa barre de défilement est dessinée par l'application : elle reste
- * en bas de l'écran tant que le tableau y est, puis se range sous le tableau. */
-export function ReliefTable({ children }: { children: ReactNode }) {
+ * en bas de l'écran (ou du drawer) tant que le tableau y est, puis se range sous le tableau.
+ * « simple » : la barre seulement, sans changer le style du tableau (revue à 320 px, 14/12/2026). */
+export function ReliefTable({ children, simple = false }: { children: ReactNode; simple?: boolean }) {
   const root = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null), thumb = useRef<HTMLDivElement>(null);
   const box = () => root.current?.querySelector<HTMLElement>(":scope > .overflow-x-auto") ?? null;
 
@@ -90,13 +99,19 @@ export function ReliefTable({ children }: { children: ReactNode }) {
       bar.setAttribute("aria-valuenow", String(Math.round((100 * el.scrollLeft) / (el.scrollWidth - el.clientWidth))));
       // Sur téléphone, la barre reste au-dessus des onglets du bas.
       const tabs = document.querySelector(".mobile-bottom-navigation")?.getBoundingClientRect();
-      const bottom = tabs && tabs.top > window.innerHeight / 2 ? tabs.top : window.innerHeight;
+      const screenBottom = tabs && tabs.top > window.innerHeight / 2 ? tabs.top : window.innerHeight;
+      const bottom = simple ? Math.min(screenBottom, scrollerBottom(el)) : screenBottom;
       const table = el.getBoundingClientRect();
       const floating = table.top < bottom - 90 && slot.getBoundingClientRect().bottom > bottom - 6;
       bar.classList.toggle("relief-barre--fixe", floating);
       bar.style.left = floating ? `${table.left}px` : "";
       bar.style.width = floating ? `${table.width}px` : "";
       bar.style.bottom = floating ? `${window.innerHeight - bottom + 6}px` : "";
+      if (!simple || !floating) return;
+      // Dans un drawer animé, « fixed » compte depuis le drawer et non depuis l'écran : on rattrape l'écart mesuré.
+      const placed = bar.getBoundingClientRect();
+      bar.style.left = `${2 * table.left - placed.left}px`;
+      bar.style.bottom = `${window.innerHeight - bottom + 6 + (placed.bottom - (bottom - 6))}px`;
     };
     place();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(place);
@@ -122,7 +137,7 @@ export function ReliefTable({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div ref={root} className="relief-tableau min-w-0">
+    <div ref={root} className={simple ? "barre-tableau min-w-0" : "relief-tableau min-w-0"}>
       {children}
       <div className="relief-barre-place" hidden>
         <div

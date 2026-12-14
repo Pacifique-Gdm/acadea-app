@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import { createOwnPayrollCache } from "../../components/personnel/ownPayrollCache";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import type { School, SchoolYear } from "../../types";
@@ -57,7 +58,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
     </article>)}</div>}
     {selected && <section className="grid gap-3">
       <div><h3 className="text-lg font-bold">{selected.studentName}</h3><p className="text-sm text-slate-600">{selected.className} · {selected.yearName} · {gradingSlotLabels[selected.slot]}</p></div>
-      <div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Cotes publiées de l'enfant" tabIndex={0}><table className="min-w-full text-sm"><thead><tr><th className="p-2 text-left">Cours</th><th className="p-2 text-left">Cote publiée</th></tr></thead><tbody>{selected.result.courses.map((course) => <tr key={`${course.classId}:${course.subjectId}`} className="border-t"><th className="p-2 text-left">{course.name}</th><td className="p-2">{course.status === "absent" ? "Absent" : course.score === null ? "—" : `${course.score} / ${course.maximum ?? "—"}`}</td></tr>)}</tbody></table></div>
+      <ReliefTable simple><div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Cotes publiées de l'enfant" tabIndex={0}><table className="min-w-full text-sm"><thead><tr><th className="p-2 text-left">Cours</th><th className="p-2 text-left">Cote publiée</th></tr></thead><tbody>{selected.result.courses.map((course) => <tr key={`${course.classId}:${course.subjectId}`} className="border-t"><th className="p-2 text-left">{course.name}</th><td className="p-2">{course.status === "absent" ? "Absent" : course.score === null ? "—" : `${course.score} / ${course.maximum ?? "—"}`}</td></tr>)}</tbody></table></div></ReliefTable>
       <p className="rounded bg-blue-50 p-3 font-semibold">{percent.format(selected.result.percentage)} % / {selected.result.rank}{selected.result.rank === 1 ? "er" : "ème"}</p>
     </section>}
   </AdminDrawer>;

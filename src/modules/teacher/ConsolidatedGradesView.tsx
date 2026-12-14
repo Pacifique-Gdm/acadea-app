@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ReliefTable } from "../dashboard/AccueilRelief";
 import type { School, SchoolYear } from "../../types";
 import type { ConsolidatedClassReport } from "./consolidatedGrades";
 import { consolidatedPeriodLabels, consolidatedSelection, rankingPlaces, type ConsolidatedFilter, type ConsolidatedFilterMode, type ConsolidatedTab } from "./consolidatedGradesDisplay";
@@ -56,18 +57,18 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
     </div>
     <ErrorNotice error={error} onRetry={() => void exportPdf()} />
     {tab === "grades" ? <section role="tabpanel" className="min-w-0" aria-label="Tableau de cotes">
-      <div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Tableau de cotes" tabIndex={0}>
+      <ReliefTable simple><div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Tableau de cotes" tabIndex={0}>
         <table className="min-w-max text-sm"><thead><tr><th className="sticky left-0 bg-white p-2 text-left">Élève</th>{courses.flatMap((course) => slots.map((slot) => <th key={`${course.key}-${slot}`} className="whitespace-nowrap p-2 text-left">{course.name} · {consolidatedPeriodLabels[slot]}</th>))}</tr></thead>
           <tbody>{students.map((row) => <tr key={row.student.id} className="border-t"><th className="sticky left-0 bg-white p-2 text-left">{consolidatedStudentName(row)}</th>{courses.flatMap((course) => slots.map((slot) => <td key={`${course.key}-${slot}`} className="whitespace-nowrap p-2">{consolidatedScoreLabel(row, course.key, slot)}</td>))}</tr>)}</tbody>
         </table>
-      </div>
+      </div></ReliefTable>
       {students.length === 0 && <p role="status" className="mt-2 text-sm text-slate-600">Aucune cote pour ce filtre.</p>}
     </section> : <section role="tabpanel" className="min-w-0" aria-label="Palmarès">
-      <div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Palmarès" tabIndex={0}>
+      <ReliefTable simple><div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Palmarès" tabIndex={0}>
         <table className="min-w-max text-sm"><thead><tr><th className="sticky left-0 bg-white p-2 text-left">Élève</th>{slots.map((slot) => <th key={slot} className="whitespace-nowrap p-2 text-left">{consolidatedPeriodLabels[slot]}</th>)}</tr></thead>
           <tbody>{students.map((row) => <tr key={row.student.id} className="border-t"><th className="sticky left-0 bg-white p-2 text-left">{consolidatedStudentName(row)}</th>{slots.map((slot) => <td key={slot} className="whitespace-nowrap p-2">{percentageRankLabel(row.evaluations[slot].percentage, row.evaluations[slot].rank)}</td>)}</tr>)}</tbody>
         </table>
-      </div>
+      </div></ReliefTable>
       {students.length === 0 && <p role="status" className="mt-2 text-sm text-slate-600">Aucun résultat pour ce filtre.</p>}
     </section>}
   </div>;
