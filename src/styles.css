@@ -130,6 +130,25 @@ textarea {
   .secondary-button {
     @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50;
   }
+
+  /* 1.75.0 : rangée à parts égales, toujours pleine largeur, jamais de trou.
+     Téléphone : 2 par ligne, un élément seul en fin de liste prend toute la largeur.
+     Ordinateur (640 px et plus) : tous sur une ligne, parts égales. */
+  .equal-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .equal-row > * {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  @media (min-width: 640px) {
+    .equal-row { flex-wrap: nowrap; }
+    .equal-row > * { flex-basis: 0; }
+  }
 }
 @media (max-width: 639px) {
   .acadea-mobile-tables :has(> table) {

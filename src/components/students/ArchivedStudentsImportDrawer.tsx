@@ -199,8 +199,8 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               <button className="primary-button justify-center" type="button" onClick={resumeDraft}>Reprendre ce passage</button>
             </div>}
             {status?.complete && status.completedBy && <p role="status" className="rounded border border-slate-200 p-3 text-sm">Passage d'année déjà fait par {traceLabel(status.completedBy)}. Il ne peut pas être refait.</p>}
-            {working && <ol className="flex flex-wrap gap-1 text-xs" aria-label="Étapes du passage d'année">
-              {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={`rounded px-2 py-1 ${index === step ? "bg-blue-600 font-semibold text-white" : index < step ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{index + 1}. {label}</li>)}
+            {working && <ol className="equal-row text-xs" aria-label="Étapes du passage d'année">
+              {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={`rounded px-2 py-1 text-center ${index === step ? "bg-blue-600 font-semibold text-white" : index < step ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{index + 1}. {label}</li>)}
             </ol>}
             {working && step === 0 && status && <AnnualRepeaters status={status} repeaters={repeaters} locked={locked} onToggle={toggleRepeater} />}
             {working && step === 1 && status && <AnnualDecisions status={status} decisions={decisions} locked={locked}
@@ -268,7 +268,7 @@ export function passageCards(status: ArchivedStudentsImportStatus, decisions: Re
 function PassageCards({ available, cards }: { available: number; cards: PassageCardCounts }) {
   return <div className="grid min-w-0 gap-2">
   <p className="text-sm font-semibold">Élèves disponibles : <strong data-available-count>{available}</strong></p>
-  <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3" aria-label="Répartition des élèves disponibles">
+  <div className="equal-row text-xs" aria-label="Répartition des élèves disponibles">
     <p className="rounded bg-green-50 p-2"><strong>{cards.promoted}</strong><br />{plural(cards.promoted, "promu", "promus")}</p>
     <p className="rounded bg-blue-50 p-2"><strong>{cards.repeated}</strong><br />{plural(cards.repeated, "redoublant", "redoublants")}</p>
     <p className="rounded bg-slate-100 p-2"><strong>{cards.pending}</strong><br />en attente de l'Examen d'État</p>
@@ -285,7 +285,7 @@ function CollectionCards({ status }: { status: ArchivedStudentsImportStatus }) {
   const counts = status.complete ? status.importedCollections : status.plannedCollections ?? status.importedCollections;
   const suffix = status.complete ? "" : " à reprendre";
   const card = (count: number, singular: string, pluralForm: string) => <p className="rounded border border-slate-200 p-2"><strong>{count}</strong><br />{plural(count, singular, pluralForm)}{suffix}</p>;
-  return <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4" aria-label="Données annuelles reconduites">
+  return <div className="equal-row text-xs" aria-label="Données annuelles reconduites">
     {card(counts?.studentMedicalRecords ?? 0, "fiche médicale", "fiches médicales")}
     {card(counts?.feeTypes ?? 0, "type de frais", "types de frais")}
     {card(counts?.pedagogicalAssignments ?? 0, "affectation", "affectations")}
@@ -418,7 +418,7 @@ export function AnnualClassSummary({ rows }: { rows: AnnualClassSummaryRow[] }) 
   return <div className="grid min-w-0 gap-2 text-sm" aria-label="Résumé par classe">
     <p className="font-semibold">Résumé par classe</p>
     <ul className="grid gap-1">{rows.map((row) => <li key={row.label} className="min-w-0 break-words rounded border border-slate-200 p-2">{classSummarySentence(row)}</li>)}</ul>
-    <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+    <div className="equal-row text-xs" aria-label="Totaux du résumé par classe">
       <p className="rounded bg-green-50 p-2"><strong>{total("promoted")}</strong><br />{plural(total("promoted"), "passe", "passent")}</p>
       <p className="rounded bg-blue-50 p-2"><strong>{total("repeated")}</strong><br />{plural(total("repeated"), "redouble", "redoublent")}</p>
       <p className="rounded bg-amber-50 p-2"><strong>{total("left")}</strong><br />{plural(total("left"), "quitte", "quittent")} l'école</p>
