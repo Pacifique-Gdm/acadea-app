@@ -12,12 +12,16 @@ type RealtimeSchoolRecords = {
   disciplineSanctions?: DisciplineSanction[];
 };
 
+/** Portée et origine d'une liste d'élèves reçue (copie locale ou réponse du serveur). */
+export type RealtimeSchoolRecordsReceipt = { schoolId: string; schoolYearId: string; serverConfirmed: boolean };
+
 export function useRealtimeSchoolRecords({
   user,
   schoolId,
   schoolYearId,
   includeStudents = true,
   onData,
+  onStudentsReceipt,
   onError,
 }: {
   user: AppUser | null;
@@ -25,6 +29,8 @@ export function useRealtimeSchoolRecords({
   schoolYearId: string;
   includeStudents?: boolean;
   onData: (data: RealtimeSchoolRecords) => void;
+  /** Appelé à chaque liste d'élèves reçue : dit si elle vient du serveur (pas d'une copie locale). */
+  onStudentsReceipt?: (receipt: RealtimeSchoolRecordsReceipt) => void;
   onError?: (source: keyof RealtimeSchoolRecords, error: Error) => void;
 }) {
   useEffect(() => {
@@ -55,6 +61,7 @@ export function useRealtimeSchoolRecords({
           if ((user.role === "school_admin" || user.role === "cashier") && (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)) return;
           latestStudents = disciplineStudentScope(user, snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Student));
           onData(user.role === "discipline_director" ? { students: latestStudents, parents: disciplineParentScope(user, latestParents, latestStudents), disciplineSanctions: disciplineSanctionScope(user, latestSanctions, latestStudents) } : { students: latestStudents });
+          onStudentsReceipt?.({ schoolId, schoolYearId, serverConfirmed: !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites });
         },
         (error) => { if (active) onError?.("students", error); },
       ));
@@ -85,5 +92,5 @@ export function useRealtimeSchoolRecords({
     }
 
     return () => { active = false; unsubscribes.forEach((unsubscribe) => unsubscribe()); };
-  }, [includeStudents, onData, onError, schoolId, schoolYearId, user]);
+  }, [includeStudents, onData, onError, onStudentsReceipt, schoolId, schoolYearId, user]);
 }

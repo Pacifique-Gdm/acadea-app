@@ -50,6 +50,7 @@ export function StudentDetailPage({
   showParent = true,
   financialLoading = false,
   financialError = "",
+  onFinancialRetry,
   parentLoading = false,
   parentError = "",
 }: {
@@ -74,6 +75,8 @@ export function StudentDetailPage({
   showParent?: boolean;
   financialLoading?: boolean;
   financialError?: string;
+  /** Bouton « Réessayer » du message d'échec de lecture des paiements. */
+  onFinancialRetry?: () => void;
   parentLoading?: boolean;
   parentError?: string;
 }) {
@@ -301,7 +304,7 @@ export function StudentDetailPage({
           )}
         </FormPanel>
 
-        {showPayments && showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} /> : <FormPanel title="Paiements">
+        {showPayments && showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} onRetry={onFinancialRetry} /> : <FormPanel title="Paiements">
           <Metric label="Total frais" value={formatCurrencyMoney(balance.expected, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Total payé" value={formatCurrencyMoney(balance.paid, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Solde" value={formatCurrencyMoney(balance.remaining, resolveSchoolYearCurrency(year, school))} />
