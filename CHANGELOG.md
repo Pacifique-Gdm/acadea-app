@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.4] — 2026-12-14 — Correction
+## [1.74.5] — 2026-12-14 — Correction
 - Petit lot : « Cotes » partout et défauts d'affichage
+
+## [1.74.4] — 2026-12-14 — Correction
+- Situation des paiements du Préfet : année en cours et arriérés
 
 ## [1.74.3] — 2026-12-14 — Correction
 - Enseignants limités aux sections des Directeurs et du Préfet
