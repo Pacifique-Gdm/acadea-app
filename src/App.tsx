@@ -51,7 +51,8 @@ import { useBillingControls } from "./hooks/useBillingControls";
 import { reconcileRealtimeValves, useRealtimeValves } from "./hooks/useRealtimeValves";
 import { reconcileRealtimeFeeTypes, useRealtimeFeeTypes } from "./hooks/useRealtimeFeeTypes";
 import { reconcileFinancialSnapshot, useRealtimeFinancialTransactions } from "./hooks/useRealtimeFinancialTransactions";
-import { useRealtimeSchoolRecords } from "./hooks/useRealtimeSchoolRecords";
+import { useRealtimeSchoolRecords, type RealtimeSchoolRecordsReceipt } from "./hooks/useRealtimeSchoolRecords";
+import { EMPTY_FINANCIAL_RECEIPT, FINANCIAL_KEYS, FinancialGate, FinancialReadinessProvider, financialDataReady, financialScope, markFinancialReceipt, waitsForFinancialData, type FinancialKey, type FinancialReadiness, type FinancialReceipt } from "./components/finance/FinancialReadiness";
 import { useRealtimeSchoolSettings } from "./hooks/useRealtimeSchoolSettings";
 import { useRealtimeSchoolUsers } from "./hooks/useRealtimeSchoolUsers";
 import { markNotificationsReadTargeted } from "./services/notificationsPagination";
@@ -267,6 +268,11 @@ export default function App() {
   const schoolRefreshRef = useRef<ReturnType<typeof startSchoolRefresh> | null>(null);
   const realtimeReadRevisions = useRef<Partial<Record<keyof AppData, number>>>({});
   const [financialRefreshing, setFinancialRefreshing] = useState(true);
+  // Signal unique : paiements, frais et élèves de cette école et de cette année reçus du serveur.
+  const [financialReceipt, setFinancialReceipt] = useState<FinancialReceipt>(EMPTY_FINANCIAL_RECEIPT);
+  const markFinancialReceived = useCallback((schoolId: string | undefined, yearId: string | undefined, keys: readonly FinancialKey[]) => {
+    setFinancialReceipt((previous) => markFinancialReceipt(previous, financialScope(schoolId, yearId), keys));
+  }, []);
   const startScopedSchoolRefresh = useCallback((refreshUser: AppUser, yearId: string) => {
     schoolRefreshRef.current?.stop();
     const requestVersion = yearRequestVersion.current;
@@ -283,6 +289,7 @@ export default function App() {
         setFinancialRefreshing(false);
         setRefreshError(error ? `Données scolaires et financières non confirmées. ${refreshErrorMessage(error)}` : "");
         if (next) setDataRefreshToken(value => value + 1);
+        if (next) markFinancialReceived(refreshUser.schoolId, yearId, FINANCIAL_KEYS);
       } else applySecondaryRefreshResult(section, error ? refreshErrorMessage(error) : "");
       // Only a complete, server-confirmed group may replace the previous data.
       if (next) setData(previous => {
@@ -302,7 +309,7 @@ export default function App() {
       setIsRefreshing(false);
     });
     return task.done;
-  }, [applySecondaryRefreshResult]);
+  }, [applySecondaryRefreshResult, markFinancialReceived]);
   useEffect(() => () => schoolRefreshRef.current?.stop(), []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [pendingPushMessageId, setPendingPushMessageId] = useState(() => {
@@ -358,7 +365,8 @@ export default function App() {
       ...current,
       feeTypes: reconcileRealtimeFeeTypes(current.feeTypes, fees, user.schoolId ?? "", selectedYearId),
     }));
-  }, [selectedYearId, user?.schoolId]);
+    markFinancialReceived(user.schoolId, selectedYearId, ["feeTypes"]);
+  }, [markFinancialReceived, selectedYearId, user?.schoolId]);
   useRealtimeFeeTypes({
     user,
     schoolId: user?.schoolId ?? "",
@@ -374,7 +382,8 @@ export default function App() {
       ...current,
       payments: reconcileFinancialSnapshot(current.payments, payments, { schoolId, schoolYearId: selectedYearId }),
     }));
-  }, [selectedYearId, user?.schoolId]);
+    markFinancialReceived(schoolId, selectedYearId, ["payments"]);
+  }, [markFinancialReceived, selectedYearId, user?.schoolId]);
   const applyRealtimeExpenses = useCallback((expenses: AppData["expenses"]) => {
     realtimeReadRevisions.current.expenses = (realtimeReadRevisions.current.expenses ?? 0) + 1;
     if (!user?.schoolId || !selectedYearId) return;
@@ -406,6 +415,10 @@ export default function App() {
     for (const key of Object.keys(next) as Array<keyof typeof next>) realtimeReadRevisions.current[key] = (realtimeReadRevisions.current[key] ?? 0) + 1;
     setData((current) => ({ ...current, ...next }));
   }, []);
+  // Élèves comptés « reçus » seulement sur une réponse confirmée par le serveur (pas une copie locale).
+  const applyRealtimeStudentsReceipt = useCallback((receipt: RealtimeSchoolRecordsReceipt) => {
+    if (receipt.serverConfirmed) markFinancialReceived(receipt.schoolId, receipt.schoolYearId, ["students"]);
+  }, [markFinancialReceived]);
   const handleSchoolRecordsRealtimeError = useCallback((source: "students" | "parents" | "disciplineSanctions", error: Error) => {
     logRefreshError({ module: source, error });
     if (source !== "disciplineSanctions" && (user?.role === "school_admin" || user?.role === "cashier")) setRefreshError(refreshErrorMessage(error));
@@ -418,6 +431,7 @@ export default function App() {
     // rouvrir retéléchargeait toutes les fiches à chaque sortie de l'onglet.
     includeStudents: true,
     onData: applyRealtimeSchoolRecords,
+    onStudentsReceipt: applyRealtimeStudentsReceipt,
     onError: handleSchoolRecordsRealtimeError,
   });
   const applyRealtimeSchoolSettings = useCallback((incomingSchool: AppData["schools"][number]) => {
@@ -804,6 +818,8 @@ export default function App() {
           }
           return merged;
         });
+        // Les collections suivies en direct (élèves de la Secrétaire) sont comptées à leur arrivée.
+        markFinancialReceived(bootstrapUser.schoolId, nextYearId, FINANCIAL_KEYS.filter((key) => !realtimeKeys.includes(key)));
         if (secondaryVersion === secondaryRefreshVersion.current) setRefreshError("");
       } catch (error) {
         if (cancelled || logoutInProgressRef.current) return;
@@ -842,7 +858,7 @@ export default function App() {
       cancelled = true;
       setDataLoading(false);
     };
-  }, [bootstrapRetry, firestoreBootstrapIdentity, applySecondaryRefreshResult, startScopedSchoolRefresh, reloadPlatformStats]);
+  }, [bootstrapRetry, firestoreBootstrapIdentity, applySecondaryRefreshResult, startScopedSchoolRefresh, reloadPlatformStats, markFinancialReceived]);
 
   useEffect(() => {
     if (!user) {
@@ -893,6 +909,7 @@ export default function App() {
             ...firestoreData,
             users: firestoreData.users.map((item) => (item.id === user.id ? { ...item, activeSchoolYearId: yearId } : item)),
           });
+          markFinancialReceived(user.schoolId, yearId, FINANCIAL_KEYS);
           setRefreshError("");
         })
         .catch((error) => {
@@ -1006,14 +1023,24 @@ export default function App() {
       });
       if (!next) throw new Error("Actualisation des données indisponible.");
       return next;
-    }, apply: (next) => { if (requestVersion !== yearRequestVersion.current) return; setData((previous) => ({ ...previous, ...next })); setDataRefreshToken((value) => value + 1); setRefreshError(""); }, onError: (error) => {
+    }, apply: (next) => { if (requestVersion !== yearRequestVersion.current) return; setData((previous) => ({ ...previous, ...next })); markFinancialReceived(user.schoolId, selectedYearId, FINANCIAL_KEYS.filter((key) => next[key] !== undefined)); setDataRefreshToken((value) => value + 1); setRefreshError(""); }, onError: (error) => {
       if (requestVersion !== yearRequestVersion.current) return;
       logRefreshError({ module: "school-portal", error });
       setRefreshError(refreshErrorMessage(error));
     } });
-  }, [user, selectedYearId, applySecondaryRefreshResult, startScopedSchoolRefresh]);
+  }, [user, selectedYearId, applySecondaryRefreshResult, startScopedSchoolRefresh, markFinancialReceived]);
 
   const hasSchoolRefreshIssue = Boolean(refreshError || Object.keys(secondaryRefreshIssues).length);
+  // Tant que paiements, frais et élèves de cette école et de cette année ne sont pas tous reçus :
+  // attente à la place des montants (jamais 0,00 ni un solde) ; échec = message avec « Réessayer ».
+  const currentFinancialScope = financialScope(user?.schoolId, selectedYearId);
+  const financialPending = waitsForFinancialData(user?.role) && Boolean(currentFinancialScope) && !financialDataReady(financialReceipt, currentFinancialScope);
+  const retryFinancialData = useCallback(() => { void refreshCurrentYearData(); }, [refreshCurrentYearData]);
+  const financialReadiness = useMemo<FinancialReadiness>(() => ({
+    pending: financialPending,
+    error: financialPending ? refreshError : "",
+    retry: retryFinancialData,
+  }), [financialPending, refreshError, retryFinancialData]);
   useEffect(() => {
     if (!hasSchoolRefreshIssue || (user?.role !== "school_admin" && user?.role !== "cashier")) return;
     // Revalidate on a genuine reconnect, without a polling loop or a write.
@@ -1426,7 +1453,7 @@ export default function App() {
 
   if (validateSecretary(user)) {
     return (
-      <SecretaryPortal
+      <FinancialReadinessProvider value={financialReadiness}><SecretaryPortal
         initialTab={secretaryBiometricView ? "menu" : "students"}
         onActiveTabChange={setSecretaryActiveTab}
         renderHeader={() => (
@@ -1486,6 +1513,9 @@ export default function App() {
             createId={uid}
             formatArchiveDate={formatArchiveDate}
             canLinkParent
+            financialLoading={financialReadiness.pending && !financialReadiness.error}
+            financialError={financialReadiness.error}
+            onFinancialRetry={financialReadiness.retry}
           />
         ) : (<>
           {/* Le Secrétaire n'a pas d'Accueil : le rappel est en tête de son premier écran, « Élèves ». */}
@@ -1510,12 +1540,12 @@ export default function App() {
             }}
           />
         </>)}
-      />
+      /></FinancialReadinessProvider>
     );
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
+    <FinancialReadinessProvider value={financialReadiness}><div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
       <EnvironmentBanner />
       <Header
         user={user}
@@ -1562,9 +1592,12 @@ export default function App() {
             }}
             createId={uid}
             formatArchiveDate={formatArchiveDate}
+            financialLoading={financialReadiness.pending && !financialReadiness.error}
+            financialError={financialReadiness.error}
+            onFinancialRetry={financialReadiness.retry}
           />
         ) : route === "/admin/rapport-financier" ? (
-          <FinancialReportPage
+          <FinancialGate readiness={financialReadiness}><FinancialReportPage
             yearData={yearData}
             school={currentSchool}
             year={selectedYear}
@@ -1574,8 +1607,8 @@ export default function App() {
               setActiveTab("menu");
               navigate("/dashboard");
             }}
-          />
-        ) : activeTab === "dashboard" && <>{studentsToPlace.enabled && user.role === "school_admin" && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}<Dashboard data={{ ...yearData, users: realtimeDashboardUsers.length > 0 ? realtimeDashboardUsers : yearData.users }} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} /></>}
+          /></FinancialGate>
+        ) : activeTab === "dashboard" && <>{studentsToPlace.enabled && user.role === "school_admin" && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}<FinancialGate readiness={financialReadiness}><Dashboard data={{ ...yearData, users: realtimeDashboardUsers.length > 0 ? realtimeDashboardUsers : yearData.users }} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} /></FinancialGate></>}
         {!standaloneAdminRoute && activeTab === "students" && (
           <StudentsModule
             user={user}
@@ -1600,7 +1633,7 @@ export default function App() {
           />
         )}
         {!standaloneAdminRoute && activeTab === "control" && (
-          <ControlModule
+          <FinancialGate readiness={financialReadiness}><ControlModule
             user={user}
             data={data}
             yearData={yearData}
@@ -1610,10 +1643,10 @@ export default function App() {
             refreshError={refreshError}
             updateData={updateData}
             createId={uid}
-          />
+          /></FinancialGate>
         )}
         {!standaloneAdminRoute && activeTab === "reports" && (
-          <ReportsModule yearData={yearData} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} />
+          <FinancialGate readiness={financialReadiness}><ReportsModule yearData={yearData} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} /></FinancialGate>
         )}
         {!standaloneAdminRoute && activeTab === "messages" && (
           <>
@@ -1699,7 +1732,7 @@ export default function App() {
           navigate("/dashboard");
         }}
       />
-    </div>
+    </div></FinancialReadinessProvider>
   );
 }
 
