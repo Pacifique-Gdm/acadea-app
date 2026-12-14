@@ -3,8 +3,24 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.76.1] — 2026-12-14 — Correction
+- Écrans du Directeur et du Préfet : enseignants lus section par section ; un enseignant sans section reste visible
+
+## [1.76.0] — 2026-12-14 — Fonctionnalité
+- Carte « Passage d'année » sur l'Accueil de l'Administrateur et l'écran « Élèves » du Secrétaire, à partir de l'année 2027-2028 ; filtre « Toutes les sections » de l'Accueil lisible en entier sur ordinateur
+
 ## [1.75.1] — 2026-12-14 — Correction
-- Écrans du Directeur : enseignants par section
+- Petits défauts d'affichage
+- Nombre de classes : même définition partout (classes ouvertes, « dont X sans élèves ») sur l'Accueil de l'école, son PDF et l'Accueil du Préfet ; une classe divisée n'est plus comptée en double
+- Accueil du Préfet : titre « Pilotage de l'école » quand il couvre toute l'école ; message clair quand le serveur a une panne
+- Phrase des dépenses de l'Accueil plus simple quand il n'y a aucune dépense (montants inchangés)
+- Préfet : quand le serveur ne répond pas, message clair « Impossible de joindre Acadéa… » au lieu de « Personnel de mes sections indisponible »
+- « ? », « » » et « : » ne commencent plus une ligne sur petit téléphone ; bouton « PDF » de la Répartition entier
+- Détail d'une demande d'indisponibilité : date en français
+- Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
+- Homogénéité d'âge : les 3 filtres lisibles à 320 px (un par ligne)
+- Conseiller d'orientation, Résultats : nom complet de la classe (option, lettre de sous-classe) à côté du rang
+- Hors connexion : l'avertissement « section inconnue » n'apparaît plus deux fois
 
 ## [1.75.0] — 2026-12-14 — Fonctionnalité
 - Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation

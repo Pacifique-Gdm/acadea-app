@@ -91,7 +91,7 @@ export async function exportCoordinationDashboardPdf({
       ...(excludedHtml ? [dashboardPdfBlock("", excludedHtml)] : []),
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Nombre total d'élèves", value: formatCount(stats.totalStudents) },
-        { label: "Nombre de classes", value: formatCount(stats.totalClasses) },
+        { label: "Nombre de classes (classes avec élèves)", value: formatCount(stats.totalClasses) },
         { label: "Nombre total de parents", value: formatCount(stats.totalParents) },
         { label: "Administrateurs", value: formatCount(stats.administrators) },
         { label: "Caissiers", value: formatCount(stats.cashiers) },

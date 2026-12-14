@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { requestReconnect } from "./reconnect";
 import { classifyError, ERROR_MESSAGES, isRetryableBusinessText, userFacingError } from "../../utils/userFacingError";
+import { espacesInsecables } from "../../utils/espacesInsecables";
 
 type ErrorNoticeProps = {
   /** Erreur brute (Error, objet Firebase) ou texte déjà préparé. */
@@ -32,7 +33,7 @@ export function ErrorNotice({ error, onRetry, fallback = "", className = "", ret
   const showRetry = kind !== "session" && kind !== "permission" && kind !== "unconfirmed" && kind !== "update" && ((Boolean(onRetry) && !retryOnlyIfUseful)
     || (Boolean(retry) && (kind !== "business" || isRetryableBusinessText(message))));
   return <div ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} className={`flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700 ${className}`.trim()}>
-    <p className="min-w-0 flex-[1_1_11rem] break-words text-left font-semibold">{message}</p>
+    <p className="min-w-0 flex-[1_1_11rem] break-words text-left font-semibold">{espacesInsecables(message)}</p>
     {showRetry && <button type="button" className="secondary-button shrink-0 justify-center" onClick={retry}>Réessayer</button>}
     {kind === "session" && <button type="button" className="secondary-button shrink-0 justify-center" onClick={requestReconnect}>Se reconnecter</button>}
   </div>;

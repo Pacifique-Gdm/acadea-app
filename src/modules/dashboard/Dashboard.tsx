@@ -24,6 +24,7 @@ import { formatCount } from "../../utils/numberFormat";
 import { activeDashboardPersonnelCounts, uniqueActiveParentCount } from "../../utils/dashboardPopulationStats";
 import { canonicalOperationalClasses, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
+import { emptyClassesLabel, openClassCount } from "../../utils/operationalClasses.js";
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppUser, CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -358,13 +359,13 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const totalActiveStudents = filteredStudents.length;
   const totalUniqueParents = usePersistentMemo(() => uniqueActiveParentCount(filteredParents), [filteredParents], "dashboard.totalUniqueParents");
   const personnelCounts = usePersistentMemo(() => activeDashboardPersonnelCounts(data.users, school.id), [data.users, school.id], "dashboard.personnelCounts");
-  const operationalClassCount = usePersistentMemo(() => canonicalOperationalClasses(
+  const openClasses = usePersistentMemo(() => openClassCount(canonicalOperationalClasses(
     schoolClasses,
     activeStudents,
     school.id,
     year.id,
     sectionFilter === "all" ? undefined : [sectionFilter],
-  ).length, [activeStudents, school.id, schoolClasses, sectionFilter, year.id], "dashboard.operationalClassCount");
+  ), activeStudents), [activeStudents, school.id, schoolClasses, sectionFilter, year.id], "dashboard.openClasses");
   const classDisplayRows = usePersistentMemo(
     () => buildDashboardClassRows(filteredStudents),
     [filteredStudents],
@@ -458,7 +459,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
   const cards: SphereItem[] = [
     { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
-    { label: "Nombre de classes", value: operationalClassCount, tone: "vert", icon: SchoolIcon },
+    { label: "Nombre de classes", value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined, tone: "vert", icon: SchoolIcon },
     { label: "Nombre total de parents", value: totalUniqueParents, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
@@ -502,7 +503,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       totalBoys,
       totalStudents,
       activeStudents: totalActiveStudents,
-      totalClasses: operationalClassCount,
+      totalClasses: openClasses.total,
+      emptyClasses: openClasses.empty,
       totalParents: totalUniqueParents,
       administrators: personnelCounts.school_admin,
       cashiers: personnelCounts.cashier,
@@ -546,7 +548,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
-        <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:grid-cols-[160px_140px_140px_auto_auto] min-[1440px]:grid-cols-[180px_150px_150px_auto_auto]">
+        <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
           <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input">
             <option value="all">Toutes les sections</option>
             {dashboardSectionChoices.map((section) => (

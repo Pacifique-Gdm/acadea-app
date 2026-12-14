@@ -132,7 +132,7 @@ export function SubCoordinationManagement({ coordination, schools, currentUser }
   async function changeStatus() {
     if (!selected || busy) return;
     const archive = selected.active;
-    if (!window.confirm(archive ? "Archiver ce Sous-coordinateur ? Ses relations resteront conservées." : "Réactiver ce Sous-coordinateur avec son périmètre actuel ?")) return;
+    if (!window.confirm(archive ? "Archiver ce Sous-coordinateur ? Ses relations resteront conservées." : "Réactiver ce Sous-coordinateur avec son périmètre actuel\u00a0?")) return;
     setBusy(true); setError(""); setSuccess("");
     try { if (archive) await archiveSubCoordination(selected.id); else await reactivateSubCoordination(selected.id); setSuccess(archive ? "Sous-coordinateur archivé." : "Sous-coordinateur réactivé."); }
     catch (cause) { setError(userFacingError(cause, "Changement de statut impossible.")); }
