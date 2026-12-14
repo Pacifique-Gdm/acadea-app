@@ -82,7 +82,8 @@ export function classifyError(error: unknown): ErrorKind {
   const detail = `${code} ${name} ${text} ${status}`.toLowerCase();
   if (NETWORK.test(detail) || RAW_FETCH_FAILURE.test(text)) {
     const onLine = typeof navigator === "undefined" ? undefined : navigator.onLine;
-    if (onLine === false) return "network";
+    // Appareil hors ligne, ou connexion Google elle-même en échec : c'est bien Internet qui manque.
+    if (onLine === false || /network-request-failed/.test(detail)) return "network";
     // Google ou notre site vient de répondre : Internet marche, ce n'est pas lui la cause.
     if (internetSeenRecently()) return "server";
     // Sans témoin, seul l'échec d'un appel à notre site désigne Acadéa ; un appel Google en échec désigne Internet.

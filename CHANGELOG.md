@@ -3,10 +3,14 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.4] — 2026-12-14 — Correction
-- Caisse : si le serveur d'Acadéa ne répond pas à l'appareil, le message le dit et conseille un autre réseau, au lieu de « Connexion Internet instable »
+## [1.74.5] — 2026-12-14 — Correction
+- Trois messages distincts, chacun avec quoi faire : « Pas d'Internet », « Impossible de joindre Acadéa », « Accès refusé »
 - Paiement : « Rien n'est enregistré » seulement quand c'est certain ; si la réponse s'est perdue, vérifier l'historique avant de recommencer
-- Version : message quand l'appareil ne peut pas vérifier sa version ; mise à jour entièrement reçue avant tout rechargement, sans perdre la saisie
+- Nouvelle version : bandeau « Mettre à jour », reçue en entier avant tout rechargement, sans perdre la saisie
+- Version minimum pour enregistrer de l'argent : prête, livrée éteinte (rien ne change)
+
+## [1.74.4] — 2026-12-14 — Correction
+- Situation des paiements du Préfet : année en cours et arriérés
 
 ## [1.74.3] — 2026-12-14 — Correction
 - Enseignants limités aux sections des Directeurs et du Préfet

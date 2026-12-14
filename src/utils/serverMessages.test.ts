@@ -30,8 +30,10 @@ describe("le serveur d'Acadéa ne répond pas, mais Internet marche", () => {
 
   it("témoin : Google ou notre site vient de répondre, donc ce n'est jamais « Pas d'Internet »", () => {
     vi.stubGlobal("navigator", { onLine: true });
-    const failures = [new TypeError("Failed to fetch"), { code: "firestore/unavailable" }, new Error("Firebase: Error (auth/network-request-failed).")];
+    const failures = [new TypeError("Failed to fetch"), { code: "firestore/unavailable" }];
     noteInternetWorks();
+    // Google ne répond plus : Internet vient de tomber, même si le témoin est encore récent.
+    expect(userFacingError(new Error("Firebase: Error (auth/network-request-failed)."), "Repli")).toBe(ERROR_MESSAGES.network);
     for (const error of failures) expect(userFacingError(error, "Repli")).toBe(SERVER_MESSAGES.unreachable);
     // Témoin trop vieux : il ne prouve plus rien.
     noteInternetWorks(Date.now() - 3 * 60_000);
