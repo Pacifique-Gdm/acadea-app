@@ -7,7 +7,6 @@ import type { ActivityHistoryItem, ActivityHistoryYearData } from "../../utils/a
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { localDateInputValue } from "../../utils/coordinationDates";
-import { espacesInsecables } from "../../utils/espacesInsecables";
 import { LoadingSkeleton } from "../ui";
 
 export function ActivityHistoryContent({
@@ -171,7 +170,7 @@ export function ActivityHistoryContent({
                 <p className="mt-1 break-words text-xs text-slate-500">
                   {item.actorName} · {formatActivityDateTime(item.createdAt)}
                 </p>
-                {item.details && <p className="mt-2 break-words leading-6 text-slate-700">{espacesInsecables(item.details)}</p>}
+                {item.details && <p className="mt-2 break-words leading-6 text-slate-700">{item.details}</p>}
               </div>
             </div>
           </article>
