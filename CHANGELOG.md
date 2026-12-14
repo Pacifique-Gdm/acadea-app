@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.8] — 2026-12-14 — Correction
+- Écrans solides : un paiement sans date ne fait plus disparaître l'Accueil (montants identiques au centime) ; Conseiller d'orientation, Résultats : chaque élève une seule fois
+
 ## [1.74.7] — 2026-12-14 — Correction
 - Accueil du Préfet : règle unique des sections (toute l'école, ses sections seulement, ou rien) ; consignes des deux comptes
 
