@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.73.8] — 2026-12-14 — Correction
+- Affichage sur petit téléphone, revue de tous les rôles à 320 px : barre de défilement toujours visible sous les tableaux, noms entiers, dates en clair, filtres et textes d'aide lisibles, message clair quand une liste est vide
+
 ## [1.73.7] — 2026-12-14 — Correction
 - Fiche d'un élève ouverte par un Directeur ou le Préfet : plus de faux montants « 0,00 », de faux « Aucun paiement » ni de faux « Parent : Non renseigné »
 
