@@ -46,6 +46,8 @@ export function StudentDetailPage({
   header,
   beforeDetails,
   showPaymentSummary = true,
+  showPayments = true,
+  showParent = true,
   financialLoading = false,
   financialError = "",
   parentLoading = false,
@@ -66,6 +68,10 @@ export function StudentDetailPage({
   header?: ReactNode;
   beforeDetails?: ReactNode;
   showPaymentSummary?: boolean;
+  /** false : compte qui ne charge ni frais ni paiements (Directeurs, Préfet) ; jamais de faux « 0,00 ». */
+  showPayments?: boolean;
+  /** false : compte qui ne charge pas les parents ; jamais de faux « Non renseigné ». */
+  showParent?: boolean;
   financialLoading?: boolean;
   financialError?: string;
   parentLoading?: boolean;
@@ -264,7 +270,7 @@ export function StudentDetailPage({
           <Metric label="Sexe" value={sexLabel(student.sexe)} />
           <Metric label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
           <Metric label="Adresse" value={student.address?.trim() || "Non renseignée"} />
-          {parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
+          {!showParent ? null : parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (
             <div className="min-w-0 rounded border border-slate-100 p-3">
               <p className="text-xs uppercase tracking-wide text-slate-400">Parent</p>
               <div className="mt-1 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -295,7 +301,7 @@ export function StudentDetailPage({
           )}
         </FormPanel>
 
-        {showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} /> : <FormPanel title="Paiements">
+        {showPayments && showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <ErrorNotice error={financialError} /> : <FormPanel title="Paiements">
           <Metric label="Total frais" value={formatCurrencyMoney(balance.expected, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Total payé" value={formatCurrencyMoney(balance.paid, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Solde" value={formatCurrencyMoney(balance.remaining, resolveSchoolYearCurrency(year, school))} />
@@ -305,7 +311,7 @@ export function StudentDetailPage({
           </div>
         </FormPanel>)}
 
-        {!financialLoading && !financialError && <FormPanel title="Historique des paiements">
+        {showPayments && !financialLoading && !financialError && <FormPanel title="Historique des paiements">
           <ErrorNotice error={paymentDocumentError} />
           <div className="max-h-80 space-y-2 overflow-y-auto pr-1 scrollbar-thin">
             {payments.length === 0 && <p className="text-sm text-slate-500">Aucun paiement enregistré.</p>}
