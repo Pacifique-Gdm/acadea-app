@@ -5,7 +5,7 @@ export const REOPEN_HINT = "Fermez puis rouvrez cette fenêtre pour réessayer";
 
 /** La phrase de la cause invite déjà à recommencer : la consigne « ↻ » prend sa place. */
 const RETRY_INVITATION = /(, puis )?(?:veuillez réessayer|réessayez)(?: dans (?:un instant|quelques (?:minutes|secondes)))?( ou )?/i;
-const WITHOUT_MONEY = /paiement|montant|frais|caisse|arriéré|salaire|dépense|comptes|données/i;
+const ABOUT_MONEY = /paiement|montant|frais|caisse|arriéré|salaire|dépense|comptes|données/i;
 
 function withHint(cause: string, hint: string) {
   if (!RETRY_INVITATION.test(cause)) return `${cause} ${hint}.`;
@@ -23,7 +23,7 @@ export function failedLoadText({ load, cause, role, place = "page", retryable }:
   const what = `${load}.`;
   if (role === "short") return what;
   // La cause générale parle de montants ; pour une liste d'élèves ou un horaire, ce sont des données.
-  let detail = (WITHOUT_MONEY.test(load) ? cause : cause.replace("Les montants s'afficheront", "Les données s'afficheront")).trim();
+  let detail = (ABOUT_MONEY.test(load) ? cause : cause.replace("Les montants s'afficheront", "Les données s'afficheront")).trim();
   if (!/[.!?]$/.test(detail)) detail += ".";
   detail = detail.split(/(?<=\.)\s+/).filter((sentence) => !REPEATS_WHAT.test(sentence)).join(" ");
   const hint = place === "drawer" ? REOPEN_HINT : RELOAD_HINT;

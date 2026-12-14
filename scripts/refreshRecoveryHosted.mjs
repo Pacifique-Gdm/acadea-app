@@ -68,11 +68,11 @@ try {
   await page.getByPlaceholder('Votre mot de passe').fill(password);
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   const tab = name => page.getByRole('button', { name, exact: true }).last();
-  const refresh = () => page.getByRole('button', { name: 'Actualiser', exact: true }).click();
+  const refresh = () => page.getByRole('button', { name: /^Actualiser/ }).click();
   const pdf = page.getByRole('button', { name: 'Exporter PDF', exact: true });
   await expect(pdf).toBeEnabled();
   await refresh(); await expect(pdf).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Actualiser', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Actualiser/ })).toBeEnabled();
   pass('Authentification hébergée, chargement initial et actualisation normale ; PDF financier autorisé');
 
   if (process.env.ACADEA_REFRESH_RECIPE !== 'offline') {
@@ -92,12 +92,12 @@ try {
   await expect.poll(() => errors.some(error => error.text.includes('client-timeout') && error.text.includes('messages'))).toBe(true);
   await expect(pdf).toBeEnabled();
   await tab('Message').click();
-  await expect(page.getByText(/^Messages non actualisés\./)).toBeVisible();
+  await expect(page.getByText(/Les messages n'ont pas pu être chargés/)).toBeVisible();
   await tab('Dashboard').click();
-  await expect(page.getByText(/^Messages non actualisés\./)).toHaveCount(0);
+  await expect(page.getByText(/Les messages n'ont pas pu être chargés/)).toHaveCount(0);
   await expect(pdf).toBeEnabled();
   await tab('Message').click();
-  await expect(page.getByText(/^Messages non actualisés\./)).toHaveCount(0, { timeout: 60000 });
+  await expect(page.getByText(/Les messages n'ont pas pu être chargés/)).toHaveCount(0, { timeout: 60000 });
   await page.unroute('**/google.firestore.v1.Firestore/Listen/channel**', delaySecondary);
   pass('Lecture secondaire retardée au-delà de 15 s : finances confirmées, avertissement localisé et récupération automatique sans rechargement');
   }

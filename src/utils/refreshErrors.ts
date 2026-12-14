@@ -1,5 +1,5 @@
 import { reportClientFailure } from "../services/clientFailureTelemetry";
-import { classifyError, userFacingError } from "./userFacingError";
+import { classifyError, SERVER_MESSAGES, userFacingError } from "./userFacingError";
 
 /** Les trois messages affichés quand des données ne se chargent pas. */
 export const LOAD_MESSAGES = Object.freeze({
@@ -29,6 +29,8 @@ export function loadFailureKind(error: unknown): "offline" | "slow" | "acadea" |
   const code = firebaseErrorCode(error).split("/").at(-1) ?? "unknown";
   if (code === "unauthenticated") return "session";
   if (code === "network-request-failed" || (typeof navigator !== "undefined" && navigator.onLine === false)) return "offline";
+  // Notre site ne répond pas à cet appareil : « Impossible de joindre Acadéa », et non « trop lente ».
+  if (error instanceof Error && error.message === SERVER_MESSAGES.unreachable) return "business";
   if (["client-timeout", "deadline-exceeded", "unavailable"].includes(code)) return "slow";
   if (code === "permission-denied") return "acadea";
   const kind = classifyError(error);
