@@ -207,6 +207,11 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     const consultTable = drawer.getByLabel("Résumé par classe de la consultation");
     await expect(consultTable.getByRole("row").filter({ hasText: "4ème Humanité Sciences - A" })).toContainText("2");
     await shot(page, "5-consultation-admin");
+    // À 320, la barre de défilement du tableau reste visible et mène à la colonne « En attente ».
+    await page.setViewportSize(NARROW);
+    await settled(page);
+    await expect(drawer.locator("[data-year-passage-table]").getByRole("scrollbar")).toBeVisible();
+    await page.setViewportSize(WIDE);
     await drawer.getByLabel("Filtrer par sort").selectOption({ label: "En attente" });
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("Élèves (2)");
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("En attente de l'Examen d'État");

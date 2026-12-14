@@ -8,7 +8,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { traceLabel } from "./yearPassageTrace";
-import { StickyScrollTable } from "../../modules/menu/StickyScrollTable";
+import { StickyScrollGroup, StickyScrollTable } from "../../modules/menu/StickyScrollTable";
 
 export const OUTCOME_LABELS: Record<YearPassageOutcome["outcome"], string> = {
   promoted: "Passe", repeated: "Redouble", left: "Quitte l'école", pending: "En attente de l'Examen d'État", kept: "Inchangé",
@@ -109,15 +109,15 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
       </section>
       <section className="grid min-w-0 gap-1" aria-label="Résumé par classe de la consultation">
         <p className="font-semibold">Résumé par classe</p>
-        <div className="max-w-full rounded border border-slate-200" data-year-passage-table>
-          <StickyScrollTable>
+        <div className="min-w-0 max-w-full rounded border border-slate-200" data-year-passage-table>
+          <StickyScrollGroup><StickyScrollTable>
           <table className="w-full min-w-[520px] text-left text-xs">
             <thead className="bg-slate-50"><tr><th className="p-2">Classe</th><th className="p-2">Passent</th><th className="p-2">Redoublent</th><th className="p-2">Quittent</th><th className="p-2">En attente</th></tr></thead>
             <tbody>{passage.classSummary.map((row) => <tr key={row.label} className="border-t border-slate-100">
               <td className="p-2">{row.label}</td><td className="p-2">{row.promoted || "—"}</td><td className="p-2">{row.repeated || "—"}</td><td className="p-2">{row.left || "—"}</td><td className="p-2">{row.pending || "—"}</td>
             </tr>)}</tbody>
           </table>
-          </StickyScrollTable>
+          </StickyScrollTable></StickyScrollGroup>
         </div>
       </section>
       <section className="grid min-w-0 gap-2" aria-label="Élèves du passage">
