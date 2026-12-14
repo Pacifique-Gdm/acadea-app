@@ -4,10 +4,10 @@ import { classifyError, ERROR_MESSAGES, isTechnicalText, userFacingError } from 
 describe("classement des erreurs (userFacingError)", () => {
   it("donne exactement les cinq textes demandés", () => {
     expect(ERROR_MESSAGES).toEqual({
-      network: "Connexion Internet instable ou indisponible. Vérifiez votre connexion, puis réessayez.",
+      network: "Pas d'Internet. Vérifiez le Wi-Fi ou les données mobiles, puis réessayez.",
       timeout: "Le service met plus de temps que prévu à répondre. Veuillez réessayer dans un instant.",
       session: "Votre session a expiré. Veuillez vous reconnecter pour continuer.",
-      permission: "Vous n'avez pas l'autorisation d'effectuer cette opération. Contactez votre administrateur si nécessaire.",
+      permission: "Accès refusé. Votre compte n'a pas le droit de faire cette opération. Contactez l'administrateur de votre école.",
       other: "Une erreur est survenue. Veuillez réessayer. Si le problème persiste, contactez l'assistance Acadéa.",
     });
   });
