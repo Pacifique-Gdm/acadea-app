@@ -46,9 +46,9 @@ export function hourIsBlockedForAssignment(problem: ScheduleProblem, assignment:
 }
 
 /** Groupe d'élèves qui suit un horaire : une classe, ou une option d'une classe à options. */
-interface StudentGroup { classId: string; schoolClass: StudyClass; assignments: PedagogicalAssignment[]; asAssignment: PedagogicalAssignment }
+export interface StudentGroup { classId: string; schoolClass: StudyClass; assignments: PedagogicalAssignment[]; asAssignment: PedagogicalAssignment }
 
-function studentGroups(problem: ScheduleProblem): StudentGroup[] {
+export function studentGroups(problem: ScheduleProblem): StudentGroup[] {
   const classes = problem.classes ?? [];
   const active = problem.assignments.filter((item) => item.active);
   const bases = [...new Set(active.map((item) => normalizedAssignmentScope(item, classes).baseClassId))].sort();
@@ -71,7 +71,7 @@ function studentGroups(problem: ScheduleProblem): StudentGroup[] {
   });
 }
 
-function groupHours(problem: ScheduleProblem, group: StudentGroup) {
+export function groupHours(problem: ScheduleProblem, group: StudentGroup) {
   const periods = getActiveCoursePeriods(problem.periods);
   return (problem.days ?? STUDY_DAYS).flatMap((day) => periods
     .filter((period) => periodAppliesToClass(period, group.schoolClass, day))

@@ -90,6 +90,54 @@ describe("heures bloquées : qui voit et qui change", () => {
   });
 });
 
+describe("place des heures libres : qui voit et qui change", () => {
+  const place = (db, uid, body) => call(db, uid, "placement-save", body);
+  it("sans réglage : « Laisser Acadéa choisir » pour toute l'école", async () => {
+    const { db } = memory();
+    expect((await call(db, "ecole", "list")).placement).toEqual({ school: "auto", sections: {}, canManageSchool: true, manageableSections: ["Primaire", "Secondaire"] });
+    expect((await call(db, "prefet", "list")).placement).toMatchObject({ school: "auto", canManageSchool: false, manageableSections: ["Secondaire"] });
+  });
+  it("le compte de toute l'école règle l'école ; une section peut garder son propre choix ou reprendre celui de l'école", async () => {
+    const { db, data } = memory();
+    const school = (await place(db, "ecole", { placement: "end" })).placement;
+    expect(school).toMatchObject({ school: "end", sections: {} });
+    const section = (await place(db, "ecole", { section: "Primaire", placement: "start", expectedUpdatedAt: school.updatedAt })).placement;
+    expect(section).toMatchObject({ school: "end", sections: { Primaire: "start" } });
+    const back = (await place(db, "ecole", { section: "Primaire", placement: "school", expectedUpdatedAt: section.updatedAt })).placement;
+    expect(back.sections).toEqual({});
+    expect(data.get("timetableBlocks/s__y").blocks).toHaveLength(3);
+  });
+  it("le Préfet règle seulement sa section, et ne voit jamais le choix d'une autre section", async () => {
+    const { db, data } = memory();
+    const primary = (await place(db, "ecole", { section: "Primaire", placement: "middle" })).placement;
+    await expect(place(db, "prefet", { placement: "end", expectedUpdatedAt: primary.updatedAt })).rejects.toMatchObject({ status: 403 });
+    await expect(place(db, "prefet", { section: "Primaire", placement: "end", expectedUpdatedAt: primary.updatedAt })).rejects.toMatchObject({ status: 403 });
+    const listed = await call(db, "prefet", "list");
+    expect(listed.placement.sections).toEqual({});
+    expect(JSON.stringify(listed)).not.toContain("middle");
+    const own = (await place(db, "prefet", { section: "Secondaire", placement: "end", expectedUpdatedAt: primary.updatedAt })).placement;
+    expect(own.sections).toEqual({ Secondaire: "end" });
+    expect(data.get("timetableBlocks/s__y").freeHourPlacement.sections).toEqual({ Primaire: "middle", Secondaire: "end" });
+  });
+  it("changer une heure bloquée garde le choix ; une valeur inconnue, un choix changé entre-temps ou une année fermée sont refusés", async () => {
+    const { db, data } = memory();
+    const saved = (await place(db, "ecole", { placement: "start" })).placement;
+    await call(db, "ecole", "save", { block });
+    expect(data.get("timetableBlocks/s__y").freeHourPlacement).toMatchObject({ school: "start", updatedBy: "ecole" });
+    await expect(place(db, "ecole", { placement: "end" })).rejects.toMatchObject({ status: 409 });
+    for (const wrong of [{ placement: "nuit" }, { placement: "school" }, { section: "Lycée", placement: "end" }]) {
+      await expect(place(db, "ecole", { ...wrong, expectedUpdatedAt: saved.updatedAt })).rejects.toMatchObject({ status: 400 });
+    }
+    data.set("schoolYears/y", { schoolId: "s", status: "archived" });
+    await expect(place(db, "ecole", { placement: "end", expectedUpdatedAt: saved.updatedAt })).rejects.toMatchObject({ status: 403 });
+  });
+  it("un responsable désigné pour une section est le seul à la régler", async () => {
+    const { db } = memory({ "sectionSettingsManagers/s": { schoolId: "s", managers: { Secondaire: { userId: "autre" } } } });
+    expect((await call(db, "prefet", "list")).placement.manageableSections).toEqual([]);
+    await expect(place(db, "prefet", { section: "Secondaire", placement: "end" })).rejects.toMatchObject({ status: 403 });
+  });
+});
+
 describe("heures bloquées : horaire publié", () => {
   const period = (startTime, endTime) => ({ ...scope, label: "Heure", startTime, endTime });
   const entry = (scheduleId, classId, periodId, teacherId) => ({ ...scope, scheduleId, classId, periodId, teacherId, dayOfWeek: "monday", subjectId: "m", assignmentId: "a" });
