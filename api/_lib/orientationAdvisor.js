@@ -27,22 +27,28 @@ const studentName = (student) => studentDisplayName(student);
 
 /** Calcul pur : résultat de chaque élève à la dernière période complète de sa classe (pourcentage, rang, effectif évalué). */
 export function computeAdvisorResults(input) {
-  const rows = [];
+  // Une classe divisée contient aussi les élèves de ses sous-classes : chaque élève n'est affiché qu'une fois, dans sa
+  // sous-classe si elle est là (même pourcentage ; rang parmi sa sous-classe), sinon dans la classe la plus précise.
+  const rowByStudent = new Map();
+  const precision = (schoolClass, student) => schoolClass.id === student.subClassId ? 2 : schoolClass.parentClassId ? 1 : 0;
   const sectionOfClass = createClassSectionResolver({ classes: input.classes, students: input.students });
   for (const { schoolClass, report } of advisorReports(input)) {
     const slot = [...GRADE_SLOTS].reverse().find((candidate) => report.students.some((row) => row.evaluations[candidate]?.complete));
     for (const row of report.students) {
+      const level = precision(schoolClass, row.student);
+      if ((rowByStudent.get(row.student.id)?.level ?? -1) >= level) continue;
       const evaluation = slot ? row.evaluations[slot] : undefined;
-      rows.push({
+      rowByStudent.set(row.student.id, { level, result: {
         studentId: row.student.id, studentName: studentName(row.student), className: textField(schoolClass.name) || "Classe",
         section: sectionOfClass(schoolClass) ?? "",
         slot: slot ?? null, slotLabel: slot ? SLOT_LABELS[slot] : null,
         percentage: evaluation?.complete ? Math.round(evaluation.percentage * 10) / 10 : null,
         rank: evaluation?.complete ? evaluation.rank : null,
         evaluated: slot ? report.students.filter((item) => item.evaluations[slot]?.complete).length : 0,
-      });
+      } });
     }
   }
+  const rows = [...rowByStudent.values()].map((item) => item.result);
   return { sections: [...input.sections], results: rows.sort((a, b) => a.className.localeCompare(b.className, "fr") || a.studentName.localeCompare(b.studentName, "fr")) };
 }
 
