@@ -7,6 +7,7 @@ import { auth } from "../../firebase";
 import { LoadingSkeleton } from "../ui";
 import { isHiddenSchoolYear } from "../../utils/schoolYears";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 /** Archives gardées pendant la session : rouvrir le tiroir les affiche tout de suite. La liste
  * est relue seulement si l'année active de l'école change (une année vient d'être archivée).
@@ -99,7 +100,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
   const selectedRow = rows.find((row) => row.id === selectedYearId);
   // Vue 2 (contenu archivé) : la croix habituelle revient à la liste des années.
   return <AdminDrawer title="Année scolaire" closeLabel={selectedYearId ? "Revenir à la liste des années" : "Fermer les années scolaires"} onClose={selectedYearId ? () => { setSelectedYearId(""); setSummary(undefined); setError(""); } : onClose}>
-    <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" data-year-drawer-sentence>{selectedYearId ? yearDrawerArchiveSentence(selectedRow?.name ?? summary?.year.name ?? "") : YEAR_DRAWER_LIST_SENTENCE}</p>
+    <Notice tone="info" data-year-drawer-sentence className="mb-4">{selectedYearId ? yearDrawerArchiveSentence(selectedRow?.name ?? summary?.year.name ?? "") : YEAR_DRAWER_LIST_SENTENCE}</Notice>
     {yearSelector && !selectedYearId && <div className="mb-4 min-w-0" data-year-selector>{yearSelector}</div>}
     <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} />
     {!selectedYearId && <div className="grid min-w-0 gap-2" data-year-list>
@@ -112,7 +113,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     {selectedYearId && loading && <LoadingSkeleton label="Chargement des archives…" shape="rows" />}
     {selectedYearId && !loading && summary && <section className="grid gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-words font-bold">{summary.title} · {summary.year.name}</h3>{selectedRow && <YearTags row={selectedRow} shown={false} />}</div>
-      {summary.truncated && <p className="text-sm text-amber-800">Les 100 premières opérations de chaque catégorie sont affichées.</p>}
+      {summary.truncated && <Notice tone="wait">Les 100 premières opérations de chaque catégorie sont affichées.</Notice>}
       {summary.items.length ? summary.items.map((item, index) => <article key={`${item.label}-${index}`} className="rounded border border-slate-200 bg-white p-3"><p className="font-semibold">{item.label}</p><p className="text-sm text-slate-600">{item.detail}</p></article>) : <p className="rounded bg-slate-50 p-4 text-sm text-slate-600">Aucune donnée historique autorisée pour cette année.</p>}
     </section>}
   </AdminDrawer>;

@@ -6,6 +6,7 @@ import { allocationViewers, shareRuleLabel, shareTreeLines, type Viewer } from "
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { Notice } from "../../components/ui/Notice";
 
 /** Lot « Deux onglets et partage des rubriques » (maquette validée le 19/11). */
 const message = (cause: unknown) => userFacingError(cause, "Partage indisponible.");
@@ -144,7 +145,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
     } catch (cause) { setFailure(message(cause)); } finally { setBusy(false); }
   }
   return <div className="grid gap-2 text-sm">
-    {!viewers.length && <p role="status" className="text-slate-600">Aucune rubrique n'est partagée. Utilisez « Partager » dans « Rubriques de l'année ».</p>}
+    {!viewers.length && <Notice tone="info" role="status">Aucune rubrique n'est partagée. Utilisez « Partager » dans « Rubriques de l'année ».</Notice>}
     {viewers.map((viewer) => <div key={viewer.id} className="relative grid gap-2 rounded border p-3">
       <span><b>{viewer.label}</b>{viewer.detail && ` · ${viewer.detail}`}<br /><span className="text-slate-600">{[...viewer.rubricIds, ...viewer.lineKeys].map((id) => names.get(id) ?? (id.includes(":") ? "Ligne" : "Rubrique")).join(viewer.lineKeys.length ? " ; " : ", ")}</span></span>
       <span className="relative block"><button type="button" className="secondary-button w-full justify-center" aria-expanded={revoking === viewer.id} onClick={() => { setRevoking(revoking === viewer.id ? null : viewer.id); setWhole(true); setPicked([]); setFailure(""); setTyped(""); }}>Retirer…</button>

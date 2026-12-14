@@ -11,6 +11,7 @@ import { useTeacherLearning } from "./useTeacherLearning";
 import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 const studentName = (student: Student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ");
 
@@ -62,8 +63,8 @@ export function TeacherStudentsDrawer({ user, school, year, data, onClose }: { u
 
   return <AdminDrawer title="Mes élèves" closeLabel="Fermer" onClose={() => !busy && onClose()}>
     <p className="text-sm text-slate-600">Suivi de mes classes</p>
-    {(error || rosterError) && <p role="alert" className="text-sm text-red-700">{error || rosterError}</p>}
-    {success && <p role="status" className="rounded bg-green-50 p-3 text-sm font-semibold text-green-800">{success}</p>}
+    {(error || rosterError) && <Notice tone="error" role="alert">{error || rosterError}</Notice>}
+    {success && <Notice tone="info" role="status">{success}</Notice>}
     {!views.length ? <p className="rounded bg-slate-50 p-4">Aucun élève n’est disponible pour cette affectation.</p> : <>
       <select className="input" value={current?.id ?? ""} onChange={(event) => { setSelectedAssignment(event.target.value); setSelectedStudent(undefined); }}>{views.map((item) => <option key={item.assignment.id} value={item.assignment.id}>{item.subject?.name ?? "Matière"} — {item.schoolClass?.name ?? "Classe"}</option>)}</select>
       <p className="text-sm font-semibold">{countLabel(students.length, "élève")}</p>

@@ -41,6 +41,7 @@ import { SUPPORT_ACTIVE_YEAR, supportActiveYearOf, supportDecisionMatchesYear } 
 import { userFacingError } from "../../utils/userFacingError";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -494,14 +495,14 @@ export function SocialSupportDrawer({
         )}
       </div>}
       {error && (
-        <p role="alert" className="text-red-700">
+        <Notice tone="error" role="alert">
           {error}
-        </p>
+        </Notice>
       )}
       {success && (
-        <p role="status" className="text-green-700">
+        <Notice tone="info" role="status">
           {success}
-        </p>
+        </Notice>
       )}
       {!readOnly && !editingDecision && (
         <div hidden={tab !== "Nouveau"} className="min-w-0">
@@ -596,9 +597,9 @@ export function SocialSupportDrawer({
                   )}
                 </Field>
                 {p.error && (
-                  <p role="alert" className="text-red-700">
+                  <Notice tone="error" role="alert">
                     {p.error}
-                  </p>
+                  </Notice>
                 )}
               </div>
             ))}
@@ -659,10 +660,10 @@ export function SocialSupportDrawer({
             <p>Année scolaire : {year?.name ?? "Aucune année active"}</p>
             <p>Valable jusqu’au : Clôture de l'année active</p>
             {!yearValid && (
-              <p role="alert">
+              <Notice tone="error" role="alert">
                 La clôture officielle est absente ou l’année est clôturée.
                 Confirmation impossible.
-              </p>
+              </Notice>
             )}
             {preview.map((p) => (
               <article key={p.fee.id} className="rounded border p-3">

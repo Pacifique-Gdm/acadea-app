@@ -97,6 +97,7 @@ import type {
   School,
   SchoolYear,
 } from "./types";
+import { Notice } from "./components/ui/Notice";
 
 // Lot 12 : écrans chargés à la demande (portails par rôle et écrans secondaires).
 const PlatformModule = lazy(loadScreen(() => import("./modules/platform/PlatformModule").then((module) => ({ default: module.PlatformModule }))));
@@ -1218,7 +1219,7 @@ export default function App() {
         <div className="w-full max-w-lg rounded border border-orange-200 bg-white p-6 shadow-sm">
           <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
           <h1 className="text-lg font-bold text-ink">Votre session reste active</h1>
-          <p role="alert" className="mt-2 text-sm text-slate-600">Les données de votre établissement n’ont pas pu être chargées. Réessayez sans vous reconnecter.</p>
+          <Notice tone="error" role="alert" className="mt-2">Les données de votre établissement n’ont pas pu être chargées. Réessayez sans vous reconnecter.</Notice>
           <div className="mt-5 grid gap-2 sm:grid-cols-2">
             <button type="button" className="secondary-button justify-center" onClick={logout}>Déconnexion</button>
             <button type="button" className="primary-button justify-center" onClick={() => setBootstrapRetry((value) => value + 1)}>Réessayer</button>
@@ -1650,7 +1651,7 @@ export default function App() {
         )}
         {!standaloneAdminRoute && activeTab === "messages" && (
           <>
-            {secondaryRefreshIssues.messages && <p className="mb-3 text-sm text-amber-800" role="status">Messages non actualisés. {secondaryRefreshIssues.messages}</p>}
+            {secondaryRefreshIssues.messages && <Notice tone="wait" role="status" className="mb-3">Messages non actualisés. {secondaryRefreshIssues.messages}</Notice>}
             <MessagesModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} updateData={updateData} createId={uid} />
           </>
         )}
@@ -1658,8 +1659,8 @@ export default function App() {
         {!standaloneAdminRoute && activeTab === "menu" && (
           <div className="grid gap-6">
             <PushNotificationSettings user={user} />
-            {secondaryRefreshIssues.valves && <p className="text-sm text-amber-800" role="status">Valves non actualisées. {secondaryRefreshIssues.valves}</p>}
-            {secondaryRefreshIssues.attendance && <p className="text-sm text-amber-800" role="status">Présences non actualisées. {secondaryRefreshIssues.attendance}</p>}
+            {secondaryRefreshIssues.valves && <Notice tone="wait" role="status">Valves non actualisées. {secondaryRefreshIssues.valves}</Notice>}
+            {secondaryRefreshIssues.attendance && <Notice tone="wait" role="status">Présences non actualisées. {secondaryRefreshIssues.attendance}</Notice>}
             {/* Administrateur et Caissier : « Horaire publié » est dans la famille « École et organisation » du Menu. */}{canReadPublishedTimetable(user) && user.role !== "school_admin" && user.role !== "cashier" && <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />}<MenuModule
             user={user}
             data={data}

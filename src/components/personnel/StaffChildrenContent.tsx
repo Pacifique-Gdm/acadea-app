@@ -20,6 +20,7 @@ import { formatFrenchDay } from "../../utils/frenchDay";
 import { formatPercentFr } from "../../utils/percentFr";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 export const STAFF_NO_CHILDREN_MESSAGE = "Aucun enfant à votre charge n'est enregistré dans cet établissement.";
 
@@ -65,7 +66,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
     {loading && !data && <BlockSkeleton className="h-32" label="Chargement de vos enfants" />}
     {loading && !data && <PaymentListSkeleton />}
     <ErrorNotice error={error} onRetry={requestStaffChildrenRefresh} />
-    {!error && data && data.children.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{STAFF_NO_CHILDREN_MESSAGE}</p>}
+    {!error && data && data.children.length === 0 && <Notice tone="info" role="status">{STAFF_NO_CHILDREN_MESSAGE}</Notice>}
     {data && data.children.map(({ student, decision, payments }) => {
       const currency = data.currency;
       const money = (value: number) => formatCurrencyMoney(value, currency);

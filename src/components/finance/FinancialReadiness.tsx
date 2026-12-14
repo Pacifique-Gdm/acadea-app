@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { AppUser } from "../../types";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoadingSkeleton } from "../ui/Skeleton";
@@ -51,18 +51,7 @@ export function useFinancialReadiness() {
   return useContext(FinancialReadinessContext);
 }
 
-// Nombre de cartes d'échec affichées : l'en-tête n'écrit alors pas le même message une seconde fois.
-let shownCards = 0;
-const cardListeners = new Set<() => void>();
-function changeShownCards(step: number) { shownCards += step; cardListeners.forEach((listener) => listener()); }
-function subscribeCards(listener: () => void) { cardListeners.add(listener); return () => { cardListeners.delete(listener); }; }
-
-export function useLoadErrorCardShown() {
-  return useSyncExternalStore(subscribeCards, () => shownCards > 0, () => false);
-}
-
 export function LoadErrorCard({ readiness }: { readiness: FinancialReadiness }) {
-  useEffect(() => { changeShownCards(1); return () => changeShownCards(-1); }, []);
   return <ErrorNotice error={readiness.error} onRetry={readiness.retry} />;
 }
 

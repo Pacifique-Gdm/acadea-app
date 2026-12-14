@@ -11,6 +11,7 @@ import { ModifiedBy } from "../ui/ModifiedBy";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAttendanceSettingsScope, saveAttendanceSettingsOnServer, type AttendanceSettingsScope } from "../../services/attendanceSettingsScope";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -277,13 +278,13 @@ export function AttendanceSettingsDrawer({
   return (
     <div className="grid min-w-0 gap-5">
       {feedback && (
-        <p className={`rounded border p-3 text-sm font-semibold ${feedback.includes("Impossible") ? "border-red-200 bg-red-50 text-red-700" : "border-mint/30 bg-mint/10 text-mint"}`}>
+        <Notice tone={feedback.includes("Impossible") ? "error" : "info"}>
           {feedback}
-        </p>
+        </Notice>
       )}
       {usesServer && !scope && !scopeError && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-600">Vérification de vos droits sur les réglages…</p>}
       {usesServer && !scope && scopeError && (
-        <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{scopeError}</p>
+        <Notice tone="error">{scopeError}</Notice>
       )}
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>

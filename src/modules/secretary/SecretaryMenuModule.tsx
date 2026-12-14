@@ -29,6 +29,7 @@ import { SecretaryMedicalRecordsDrawer, SecretaryStatisticsDrawer } from "./Secr
 import type { StudentMedicalRecord } from "./secretaryTypes";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 
 type SecretaryBiometricView = "menu" | "fingerprints" | "cards";
 
@@ -167,14 +168,14 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
       <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
     </div>
-    {year.status === "archived" && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Vous consultez une année scolaire archivée en lecture seule.</p>}
+    {year.status === "archived" && <Notice tone="wait" role="status">Vous consultez une année scolaire archivée en lecture seule.</Notice>}
     {/* Bouton Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
     <MenuFamilies families={families.filter((family) => family.tools.length > 0)} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
       <div className="mt-2 border-t border-slate-200 pt-4">
         <LogoutButton onClick={onLogout} />
       </div>
     } />
-    {medicalError && <p className="rounded border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">{userFacingError(medicalError, medicalError)}</p>}
+    {medicalError && <Notice tone="wait">{userFacingError(medicalError, medicalError)}</Notice>}
     <ArchivedStudentsImportDrawer open={importDrawerOpen} onClose={() => setImportDrawerOpen(false)} user={user} data={data} school={school} year={year} updateData={updateData} />
     <AgeHomogeneityDrawer open={ageDrawerOpen} onClose={() => setAgeDrawerOpen(false)} user={user} data={data} school={school} year={year} />
     <SecretaryStatisticsDrawer open={statisticsDrawerOpen} onClose={() => setStatisticsDrawerOpen(false)} students={yearData.students} records={medicalRecords} school={school} year={year} />

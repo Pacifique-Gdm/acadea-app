@@ -12,6 +12,7 @@ import { formatCurrencyMoney } from "../../utils/currency";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ModelClassesTable, ModelExample } from "./FeeAllocationModelClasses";
+import { Notice } from "../../components/ui/Notice";
 
 const message = (cause: unknown) => userFacingError(cause, "Modèle de la coordination indisponible.");
 const newId = () => crypto.randomUUID().replaceAll("-", "");
@@ -130,7 +131,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   const groupTable = (group: ModelGroup) => {
     const over = group.totalBasisPoints > 10000;
     if (group.choose) return null;
-    if (group.skipped) return <p key={group.key} role="status" className="text-[13px] font-semibold text-red-700" data-model-skipped>{group.skippedText}</p>;
+    if (group.skipped) return <Notice tone="error" key={group.key} role="status" data-model-skipped>{group.skippedText}</Notice>;
     const withAmount = group.rows.some((row) => row.modelFixedMinor !== null);
     return <div key={group.key} className="min-w-0" data-model-group>
       {(plan.groups.length > 1 || withAmount) && <h4 className="mb-1 break-words text-[13px] font-bold">{group.typeLabel} — {group.fees.map(feeLabel).join(", ")}{withAmount ? ` · frais de ${money(group.amountMinor)} par élève` : ""}</h4>}
@@ -174,7 +175,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {model.lockedCount > 0 && <p className="text-[13px] font-semibold text-slate-700" data-model-locked>{lockedFeesText(model.lockedCount)}</p>}
     {otherSubs.length > 0 && <div className="min-w-0"><table className="acadea-model-table w-full border-collapse text-xs sm:text-[13px]">{head}<tbody>{otherSubs.flatMap((sub) => [<tr key={sub.key}><td className={cell} colSpan={4}>{sub.name}</td></tr>, ...subRows(sub)])}</tbody></table></div>}
     {hasBox && <p className="text-[11px] text-slate-600">Une rubrique « gardée » (absente du modèle) a une case : vous pouvez changer son % ici.</p>}
-    {modelMissingAmounts(model.template, model.currency).map((text) => <p key={text} className="text-[13px] font-semibold text-amber-800" data-model-missing>{text}</p>)}
+    {modelMissingAmounts(model.template, model.currency).map((text) => <Notice tone="wait" key={text} data-model-missing>{text}</Notice>)}
     {!ecp && plan.errors.map((text) => <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}
     {plan.rubricDiffs.map((diff) => diffBox(diff.key, diff.label, diff.values.join(" ou "), diff.modelValues.join(" ou "), diff.take))}
     {subDiffs.map((diff) => diffBox(diff.key, diff.label, schoolSub(diff.mine), schoolSub(diff.model), diff.take))}

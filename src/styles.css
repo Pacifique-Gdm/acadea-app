@@ -1202,3 +1202,23 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
   .relief-montants--icones[data-colonnes="2"] > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .relief-montants--icones[data-colonnes="1"] > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Modèle unique des messages (14/12/2026) : voir components/ui/Notice.tsx. */
+@layer components {
+  .acadea-notice { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; row-gap: 0.625rem; align-items: center; width: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid; border-radius: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; text-align: left; }
+  .acadea-notice__icon { width: 1.25rem; height: 1.25rem; }
+  .acadea-notice__text { min-width: 0; text-align: justify; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: break-word; }
+  .acadea-notice__action { grid-column: 1 / -1; display: grid; gap: 0.5rem; }
+  .acadea-notice__action > * { width: 100%; justify-content: center; }
+  @media (min-width: 640px) {
+    .acadea-notice { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .acadea-notice__action { grid-column: auto; }
+    .acadea-notice__action > * { width: auto; }
+  }
+  .acadea-notice[data-tone="error"] { color: #b91c1c; background-color: #fef2f2; border-color: #fecaca; }
+  .acadea-notice[data-tone="wait"] { color: #9a3412; background-color: #fff7ed; border-color: #fed7aa; }
+  .acadea-notice[data-tone="info"] { color: #1e40af; background-color: #eff6ff; border-color: #bfdbfe; }
+  html.dark .acadea-notice[data-tone="error"] { color: #fecaca; background-color: #3b1d26; border-color: #7f1d1d; }
+  html.dark .acadea-notice[data-tone="wait"] { color: #fed7aa; background-color: #3a2618; border-color: #7c2d12; }
+  html.dark .acadea-notice[data-tone="info"] { color: #bfdbfe; background-color: #172a4d; border-color: #1e40af; }
+}

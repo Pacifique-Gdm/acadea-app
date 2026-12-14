@@ -5,6 +5,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../ui";
 import { usePhoneBack } from "../ui/phoneBack";
+import { Notice } from "../ui/Notice";
 
 export type ValveAttachmentViewerItem = {
   name: string;
@@ -114,9 +115,9 @@ export function AttachmentViewer({
           {loading && <LoadingSkeleton label="Chargement du document..." shape="rows" count={3} />}
           <ErrorNotice error={error} onRetry={errorRetry.retry} />
 
-          {referenceKind === "blocked" && <p role="alert" className="rounded border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">Ce lien de pièce jointe est invalide ou non sécurisé.</p>}
+          {referenceKind === "blocked" && <Notice tone="error" role="alert">Ce lien de pièce jointe est invalide ou non sécurisé.</Notice>}
 
-          {referenceKind === "external_legacy" && <div className="rounded border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><p className="font-semibold">Lien externe historique</p><p className="mt-1">Ce document ancien est hébergé hors du stockage Acadéa. Vérifiez sa destination avant de l’ouvrir.</p><a href={attachment.url} target="_blank" rel="noopener noreferrer" className="secondary-button mt-3 inline-flex justify-center">Ouvrir le lien externe</a></div>}
+          {referenceKind === "external_legacy" && <Notice tone="wait"><p className="font-semibold">Lien externe historique</p><p className="mt-1">Ce document ancien est hébergé hors du stockage Acadéa. Vérifiez sa destination avant de l’ouvrir.</p><a href={attachment.url} target="_blank" rel="noopener noreferrer" className="secondary-button mt-3 inline-flex justify-center">Ouvrir le lien externe</a></Notice>}
 
           {shouldUseNativeMobileDocumentViewer && (
             <div className="flex min-h-[45vh] flex-col items-center justify-center gap-3 rounded border border-dashed border-slate-300 bg-white p-6 text-center">

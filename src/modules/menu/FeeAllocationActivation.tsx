@@ -16,6 +16,7 @@ import { AllocationJustifications, parseJustifications } from "../../components/
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 const errorText = (e: unknown) => userFacingError(e, "Confirmation serveur indisponible.");
 /** Lot « 3 étapes » : phrases tapées par l'Administrateur. */
@@ -276,10 +277,10 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
     <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
     {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement..." shape="rows" />}
-    {!view && actionBusy !== 'initial' && <div role="alert" className="grid gap-2 rounded border border-red-200 p-3 text-justify text-sm"><p>L'état de la répartition n'a pas pu être chargé.{error ? ` ${error}` : ''}</p><button type="button" className="secondary-button justify-self-start" onClick={() => setInitialRound(n => n + 1)}>Réessayer</button></div>}
+    {!view && actionBusy !== 'initial' && <Notice tone="error" role="alert" action={<button type="button" className="secondary-button" onClick={() => setInitialRound(n => n + 1)}>Réessayer</button>}><p>L'état de la répartition n'a pas pu être chargé.{error ? ` ${error}` : ''}</p></Notice>}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
-    {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
-    {uncertain && <div role="status"><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p><Action busy={busy && actionBusy === 'retry'} disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action></div>}
+    {notice && <Notice tone="info" role="status">{notice}</Notice>}
+    {uncertain && <Notice tone="wait" role="status" action={<Action busy={busy && actionBusy === 'retry'} disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action>}><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p></Notice>}
     {view && <>
       {run && <p role="status" className="text-sm">{run.scanned} écritures examinées · {run.blockedCount ? payrollOnly ? '1 paiement de personnel à vérifier' : countLabel(run.blockedCount, 'écriture') + ' à vérifier' : 'aucune écriture signalée'}. {run.stale ? 'Les écritures ont changé : vérification à actualiser.' : run.status === 'COMPLETE' ? 'Vérification terminée.' : run.status === 'RUNNING' ? 'Vérification en cours.' : run.reason}</p>}
       {view.status === 'EN_PREPARATION' ? <>
@@ -292,7 +293,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
         {planBlock}
         {step && <p className="text-sm font-semibold" data-activation-step>{step}</p>}
         {scanning && <button className="secondary-button justify-self-start" type="button" onClick={() => { stopScan.current = true; }}>Suspendre la vérification après cette étape</button>}
-        {setupCount > 0 && <p role="status" className="text-justify text-sm" data-setup-payments>{setupCount > 1 ? `${setupCount} encaissements reçus` : '1 encaissement reçu'} depuis la vérification ({money(view.setupPayments?.receivedMinor ?? 0)}). Ils sont comptés dans la caisse attendue et seront répartis à l’activation : rien n’est à refaire.</p>}
+        {setupCount > 0 && <Notice tone="info" role="status" data-setup-payments>{setupCount > 1 ? `${setupCount} encaissements reçus` : '1 encaissement reçu'} depuis la vérification ({money(view.setupPayments?.receivedMinor ?? 0)}). Ils sont comptés dans la caisse attendue et seront répartis à l’activation : rien n’est à refaire.</Notice>}
         {run && !run.stale && run.status === 'BLOCKED' && <p className="text-justify text-sm" data-blocked-help>Chaque écriture ci-dessous doit être justifiée : par une preuve Acadéa (reçu ou paie liée) si elle existe, sinon par un motif écrit, avec une photo si vous en avez une. Quand tout est justifié, cliquez sur « Vérifier à nouveau ».</p>}
         {evidenceOpen && <div className="grid gap-2 rounded border p-3 text-sm" aria-label="Pièces examinées"><p>{blockedOnly ? 'Écritures à justifier.' : 'Vérifier une ancienne écriture ne l’affecte pas à une rubrique et ne valide pas le solde.'}</p>
           {rows.map(row => <article key={row.collection + '/' + row.id} className="rounded border p-2"><p className="font-semibold">{label(row)}</p><p>{row.reason ?? 'Pièce vérifiée'}</p>{row.reason && <button className="secondary-button mt-2" type="button" disabled={fieldsLocked} onClick={() => void findProofs(row)}>Justifier</button>}</article>)}
@@ -317,7 +318,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
             <label>Motif écrit (10 caractères au moins)<textarea className="input" maxLength={500} value={proofReason} onChange={e => setProofReason(e.target.value)} data-declaration-reason/></label>
             {!proofSource.currency && <label>Devise de l’écriture<select className="input" value={declarationCurrency} onChange={e => setDeclarationCurrency(e.target.value)}><option value="">Choisir la devise</option><option value="USD">Dollar (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>}
             <label>Photo de la pièce (facultative)<input className="input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} data-declaration-photo/></label>
-            {photo && proofPhotoProblem(photo) && <p role="alert" className="text-red-700">{proofPhotoProblem(photo)}</p>}
+            {photo && proofPhotoProblem(photo) && <Notice tone="error" role="alert">{proofPhotoProblem(photo)}</Notice>}
             <Action busy={busy && actionBusy === 'justify-history'} disabled={!reasonReady(proofReason) || (!proofSource.currency && !declarationCurrency) || (!!photo && !!proofPhotoProblem(photo))} onClick={() => void submitDeclaration()}>Enregistrer la justification</Action>
           </>}
           <button className="secondary-button" type="button" onClick={() => setProofSource(null)}>Fermer la justification</button>
@@ -338,7 +339,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           {!plan2.deficit && <div className="grid gap-2"><p>Partagez les fonds scolaires justifiés entre les rubriques.</p>{view.rubrics.map(r => <label key={r.id}>Ouverture : {r.name} ({view.currency})<input className="input" inputMode="decimal" value={amounts[r.id] ?? ''} onChange={e => setAmounts(a => ({ ...a, [r.id]: e.target.value }))}/></label>)}</div>}
           <p data-unallocated>Non affecté (le reste, calculé automatiquement) : <strong>{money(plan2.unallocatedMinor)}</strong></p>
           {plan2.needsUnallocatedReason && <label>Justification de « Non affecté » (obligatoire, 10 caractères au moins)<textarea className="input" maxLength={500} value={unallocatedReason} onChange={e => setUnallocatedReason(e.target.value)} data-unallocated-reason/></label>}
-          {plan2.error && <p role="alert" className="text-red-700">{plan2.error}</p>}
+          {plan2.error && <Notice tone="error" role="alert">{plan2.error}</Notice>}
           <div className="grid gap-1 rounded border p-2" data-opening-recap><p className="font-semibold">Récapitulatif</p>
             {view.rubrics.map(r => <p key={r.id}>{r.name} : {money(plan2.lines.find(l => l.rubricId === r.id)?.amountMinor ?? 0)}</p>)}
             <p>Non affecté : {money(plan2.unallocatedMinor + (plan2.cashGapMinor ?? 0))}{plan2.cashGapMinor ? ` (dont écart de caisse ${money(plan2.cashGapMinor)})` : ''}</p></div>
@@ -352,7 +353,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
             <PhraseField phrase="APPROUVER LE RAPPROCHEMENT" value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
             {primary('approve-opening', 'Approuver le solde de départ', () => void mutate('approve-opening', { openingId: opening.id, confirmation }), confirmation !== 'APPROUVER LE RAPPROCHEMENT')}
           </> : <>
-            {!opening.approvedByCurrentUser && <p role="alert">Seul l’administrateur qui a validé le solde peut activer.</p>}
+            {!opening.approvedByCurrentUser && <Notice tone="error" role="alert">Seul l’administrateur qui a validé le solde peut activer.</Notice>}
             <PhraseField phrase={activationPhrase} value={confirmation} onChange={setConfirmation} disabled={fieldsLocked}/>
             {primary('activate', 'Activer la répartition', () => void mutate('activate', { openingId: opening.id, confirmation }), !confirmationMatches(confirmation, activationPhrase) || !opening.approvedByCurrentUser)}
           </>}

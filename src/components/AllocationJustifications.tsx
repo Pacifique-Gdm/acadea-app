@@ -4,6 +4,7 @@ import { formatCurrencyMoney } from "../utils/currency";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { LoadingSkeleton } from "./ui";
 import { loadErrorMessage } from "../utils/refreshErrors";
+import { Notice } from "./ui/Notice";
 
 /** Lot « 3 étapes » : justifications des écritures (motif écrit, photo, preuve Acadéa), consultables plus tard.
  * Montrées à l'Administrateur de l'école et au Super administrateur ; le serveur vérifie le rôle et signe les photos (10 minutes). */
@@ -47,7 +48,7 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
         <p className="font-semibold">{row.nature}{row.receiptNumber ? ` · reçu ${row.receiptNumber}` : ""} · {day(row.entryDate)}{row.amount !== null && row.currency ? ` · ${formatCurrencyMoney(row.amount, row.currency)}` : ""}</p>
         <p>{row.decision === "accepted" ? (row.kind === "declaration" ? "Justifiée par un motif écrit" : "Justifiée par une preuve Acadéa") : "Justification refusée"} — {row.actorName}, le {day(row.decidedAt)}.</p>
         {row.reason && <p>Motif : « {row.reason} »</p>}
-        {row.refusal && <p className="text-amber-800">Raison du refus : {row.refusal}</p>}
+        {row.refusal && <Notice tone="wait">Raison du refus : {row.refusal}</Notice>}
         {row.photoUrl ? <a className="secondary-button justify-self-start" href={row.photoUrl} target="_blank" rel="noopener noreferrer" data-justification-photo>Voir la photo</a>
           : row.hasPhoto ? <p>Photo jointe, momentanément indisponible : actualisez.</p> : null}
       </article>)}

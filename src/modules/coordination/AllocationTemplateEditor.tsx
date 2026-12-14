@@ -13,6 +13,7 @@ import { LineButtons, TemplateLine, type LineSelection } from "./AllocationTempl
 import { groupRestText, groupTotalText, visibleCategories, visibleSections } from "./allocationTemplateView";
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { Notice } from "../../components/ui/Notice";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -146,7 +147,7 @@ export function AllocationTemplateEditor() {
                   const amounts = current.category![rubric.id] ?? {};
                   return { ...current, category: { ...current.category, [rubric.id]: { ...amounts, [category.id]: { ...(amounts[category.id] ?? { usd: "", cdf: "" }), [field]: value } } } };
                 })} />
-              </div>) : <p className="text-amber-800">Ajoutez d'abord une catégorie (section « Catégories »).</p>}
+              </div>) : <Notice tone="wait">Ajoutez d'abord une catégorie (section « Catégories »).</Notice>}
               {visibleSections(schools).includes("Primaire") && <p className="text-xs text-slate-600">Primaire (gratuité) : non concernée, aucun montant.</p>}
             </div>
             : <label className="grid min-w-0 gap-1">Pourcentage (%)
@@ -205,7 +206,7 @@ export function AllocationTemplateEditor() {
   return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor
     /* Brouillon enregistré tout seul, même à la fermeture : rien à perdre, sauf si l'envoi a échoué. */
     data-saisie-gardee={draftError ? undefined : ""}>
-    <p className="rounded bg-blue-50 p-3 text-justify">Cet écran ne montre aucune donnée d'élève ni d'argent des écoles. Les écoles de votre coordination utiliseront ce modèle et pourront le modifier ; il ne change jamais une répartition déjà validée.</p>
+    <Notice tone="info">Cet écran ne montre aucune donnée d'élève ni d'argent des écoles. Les écoles de votre coordination utiliseront ce modèle et pourront le modifier ; il ne change jamais une répartition déjà validée.</Notice>
     {published ? <p className="text-slate-600">Version publiée : <b>{published.version}</b>, le {formatActivityDateTime(published.publishedAt)}{published.publishedByName ? ` par ${published.publishedByName}` : ""}.</p> : <p className="text-slate-600">Aucun modèle publié pour l'instant.</p>}
     {/* Place réservée : la ligne apparaît après 2 secondes sans faire descendre le formulaire. */}
     <p role="status" className="min-h-4 text-xs font-semibold text-amber-800">{draftAt && <span data-template-draft>Brouillon enregistré le {formatActivityDateTime(draftAt)}.</span>}</p>
@@ -269,10 +270,10 @@ export function AllocationTemplateEditor() {
       </div>
     </section>
 
-    {notes.map((note) => <p key={note} className="rounded bg-amber-50 p-3 text-amber-900" data-template-currency-note>{note}</p>)}
+    {notes.map((note) => <Notice tone="wait" key={note} data-template-currency-note>{note}</Notice>)}
     {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
     {error ? <ErrorNotice error={error} fallback="Publication impossible." /> : null}
-    {message && <p role="status" className="rounded bg-green-50 p-3 font-semibold text-green-800">{message}</p>}
+    {message && <Notice tone="info" role="status">{message}</Notice>}
     <label className="grid min-w-0 gap-1 font-semibold">Pour publier, tapez exactement «&nbsp;{PUBLISH_CONFIRMATION}&nbsp;»
       <input className="input min-w-0 w-full" value={phrase} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => setPhrase(event.target.value)} />
     </label>

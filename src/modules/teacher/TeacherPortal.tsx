@@ -24,6 +24,7 @@ import { teacherMenuProfileState } from "./teacherMenuState";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { StaffChildrenContent } from "../../components/personnel/StaffChildrenContent";
+import { Notice } from "../../components/ui/Notice";
 
 export function TeacherPortal({ user, school, year, appData, refreshToken = 0, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; renderHeader: (state: { isRefreshing: boolean; refreshError: string; onOpenAvailabilityRequests: (requestId?: string) => void }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<TeacherTab>("dashboard");
@@ -91,7 +92,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {activeTab === "children" && <StaffChildrenContent school={school} />}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils ; ceux liés au profil pédagogique restent grisés tant qu'il n'est pas prêt. */}
     {activeTab === "menu" && <RoleMenuFamilies role="teacher" onLogout={onLogout} top={<PushNotificationSettings user={user} />}
-      notices={!menuProfile.ready && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{menuProfile.message}</p>}
+      notices={!menuProfile.ready && <Notice tone="wait" role="status">{menuProfile.message}</Notice>}
       families={[
         roleFamily("ecole", "Années scolaires de l’établissement.", [
           { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },

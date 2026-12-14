@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
 import { requestReconnect } from "./reconnect";
 import { classifyError, ERROR_MESSAGES, isRetryableBusinessText, userFacingError } from "../../utils/userFacingError";
+import { Notice } from "./Notice";
+import { useDeclareNotice } from "./noticeRegistry";
 
 type ErrorNoticeProps = {
   /** Erreur brute (Error, objet Firebase) ou texte déjà préparé. */
@@ -22,8 +24,10 @@ export function ErrorNotice({ error, onRetry, fallback = "", className = "", ret
   // formulaire (même chemin qu'un clic sur son bouton d'envoi, sur demande seulement).
   const [form, setForm] = useState<HTMLFormElement | null>(null);
   const attach = useCallback((node: HTMLDivElement | null) => { if (node) setForm(node.closest("form")); }, []);
-  if (error === undefined || error === null || error === "" || error === false) return null;
-  const message = userFacingError(error, fallback || ERROR_MESSAGES.other);
+  const absent = error === undefined || error === null || error === "" || error === false;
+  const message = absent ? "" : userFacingError(error, fallback || ERROR_MESSAGES.other);
+  useDeclareNotice(message);
+  if (absent) return null;
   const kind = classifyError(message);
   const retry = onRetry ?? (form ? () => form.requestSubmit() : undefined);
   // Relance fournie par l'écran : toujours proposée (sauf session expirée ou refus d'autorisation).
@@ -31,9 +35,11 @@ export function ErrorNotice({ error, onRetry, fallback = "", className = "", ret
   // Opération peut-être déjà enregistrée : on vérifie l'historique d'abord. Copie trop ancienne : recommencer ne sert à rien.
   const showRetry = kind !== "session" && kind !== "permission" && kind !== "unconfirmed" && kind !== "update" && ((Boolean(onRetry) && !retryOnlyIfUseful)
     || (Boolean(retry) && (kind !== "business" || isRetryableBusinessText(message))));
-  return <div ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} className={`flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700 ${className}`.trim()}>
-    <p className="min-w-0 flex-[1_1_11rem] break-words text-left font-semibold">{message}</p>
-    {showRetry && <button type="button" className="secondary-button shrink-0 justify-center" onClick={retry}>Réessayer</button>}
-    {kind === "session" && <button type="button" className="secondary-button shrink-0 justify-center" onClick={requestReconnect}>Se reconnecter</button>}
-  </div>;
+  const action = <>
+    {showRetry && <button type="button" className="secondary-button shrink-0" onClick={retry}>Réessayer</button>}
+    {kind === "session" && <button type="button" className="secondary-button shrink-0" onClick={requestReconnect}>Se reconnecter</button>}
+  </>;
+  return <Notice tone="error" ref={attach} role="alert" aria-live="assertive" data-error-kind={kind} className={className} action={showRetry || kind === "session" ? action : undefined}>
+    <p>{message}</p>
+  </Notice>;
 }

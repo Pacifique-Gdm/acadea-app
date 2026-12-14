@@ -7,6 +7,7 @@ import { unbreakableMoney, type AllocationRow, type AllocationSubLine } from "..
 import { BUTTON_ROW } from "./FeeAllocationSharing";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 /** « Répartir le Reste » (décision de l'utilisateur du 28/11/2026) : phrase à taper exactement (même texte que le serveur). */
 export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";
@@ -58,7 +59,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
       : <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>}
     <ErrorNotice error={error} />
     <dl className="grid gap-2 text-sm">{fields.map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
-    {rest && redistributedAt && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</p>}
+    {rest && redistributedAt && <Notice tone="info" role="status" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</Notice>}
     {rest && !redistributedAt && canRedistribute && restAvailableMinor > 0 && !preview
       && <button type="button" className="primary-button min-h-11 w-full justify-center" disabled={busy} onClick={() => void open()} data-redistribute-rest>Répartir le Reste</button>}
     {rest && preview && <section className="grid gap-2 rounded border border-indigo-200 p-3 text-sm" aria-label="Confirmer la répartition du Reste" data-redistribute-confirm>

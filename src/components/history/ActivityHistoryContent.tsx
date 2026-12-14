@@ -10,6 +10,7 @@ import { localDateInputValue } from "../../utils/coordinationDates";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 import { LoadingSkeleton } from "../ui";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 export function ActivityHistoryContent({
   user,
@@ -106,7 +107,7 @@ export function ActivityHistoryContent({
   return (
     <div className="grid w-full min-w-0 max-w-full gap-4">
       {loading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
-      {!loading && error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Impossible de charger l’historique. Veuillez réessayer.</p>}
+      {!loading && error && <Notice tone="error" role="alert">Impossible de charger l’historique. Veuillez réessayer.</Notice>}
       {!loading && !error && <>
       <ErrorNotice error={pedagogicalErrorLoad} onRetry={pedagogicalErrorLoadRetry.retry} /><ErrorNotice error={pedagogicalError} />
       {pedagogicalLoading && <LoadingSkeleton label="Chargement des activités pédagogiques…" shape="rows" count={2} />}

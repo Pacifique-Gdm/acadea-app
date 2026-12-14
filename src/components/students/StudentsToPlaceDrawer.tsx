@@ -7,6 +7,7 @@ import { studentsToPlace, type StudentsToPlaceGroup } from "../../utils/studentP
 import { normalizeSchoolOptions, schoolOptionDisplayName } from "../../utils/schoolOptions";
 import { userFacingError } from "../../utils/userFacingError";
 import type { StudentsToPlaceState } from "../../hooks/useStudentsToPlace";
+import { Notice } from "../ui/Notice";
 
 // Liste « Élèves à placer » (maquette validée par Pacifique le 12/12/2026).
 // - Chaque classe montre ses 3 premiers élèves, puis « Voir les N autres » déplie toute la liste.
@@ -104,10 +105,10 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
   return (
     <AdminDrawer title="Élèves à placer" onClose={onClose} closeLabel="Fermer la liste des élèves à placer" locked={busy} width="wide">
       <div className="grid min-w-0 gap-3" data-students-to-place>
-        <p className="rounded border border-blue-300 border-l-[6px] border-l-blue-700 bg-blue-50 p-3 font-bold text-blue-900">
+        <Notice tone="info">
           Placez vos élèves AVANT de créer les frais : les frais suivent l'option de chaque élève.
-        </p>
-        {message && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{message}</p>}
+        </Notice>
+        {message && <Notice tone="info" role="status">{message}</Notice>}
         <ErrorNotice error={error} />
         {!placement.loaded && <p className="text-sm text-slate-500" data-students-to-place-loading>Chargement des classes…</p>}
         {placement.loaded && total === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun élève à placer : tous les élèves sont dans leur sous-classe et leur option.</p>}
@@ -198,7 +199,7 @@ function ConfirmPlacement({ pending, busy, onCancel, onConfirm }: { pending: Pen
               </ul>
               <p className="mt-2">Paiements déjà faits et arriérés des années passées : inchangés.</p>
             </div>}
-            {refused.map((row) => <p key={row.id} className="text-red-800">{row.name} n'est pas placé : il a déjà payé cette année, seul le caissier peut changer son option.</p>)}
+            {refused.map((row) => <Notice tone="error" key={row.id}>{row.name} n'est pas placé : il a déjà payé cette année, seul le caissier peut changer son option.</Notice>)}
           </>}
         </div>
         <div className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">

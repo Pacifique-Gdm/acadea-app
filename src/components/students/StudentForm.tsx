@@ -12,6 +12,7 @@ import { useStudentPhotoSource } from "./StudentPhoto";
 import { isSchoolOptionAddConfirmation, SCHOOL_OPTION_ADD_CONFIRMATION } from "../../utils/schoolOptions";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { Notice } from "../ui/Notice";
 
 export function StudentForm({
   form,
@@ -330,7 +331,7 @@ export function StudentForm({
       {selectedClass && isSecondaryClass && !selectedOptionKey && <p className="text-xs text-slate-500">Sélectionnez d’abord une option pour ajouter ou choisir ses sous-classes.</p>}
       {selectedClass && subclasses.length > 0 && <label className="grid gap-1 text-sm font-medium text-slate-700">Sous-classe<select className="input" required disabled={subclassAddSaving || subclassDeletePending} value={form.subClassId ?? ""} onChange={(event) => setForm({ ...form, subClassId: event.target.value || undefined })}><option value="">Choisir une sous-classe</option>{subclasses.map((item) => <option key={item.id} value={item.id}>{item.subClassLabel ?? item.name}</option>)}</select></label>}
       <div ref={subclassControlsRef} className="grid min-w-0 gap-2">
-        {showEmptySubclassMessage && <p role="alert" className="text-sm font-medium text-red-700">Cette classe n'a pas de sous-classe</p>}
+        {showEmptySubclassMessage && <Notice tone="error" role="alert">Cette classe n'a pas de sous-classe</Notice>}
         <div className="grid min-w-0 grid-cols-2 gap-2">
           <button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center leading-tight" disabled={!canAddSubclass || subclassAddSaving || subclassDeletePending} title={!selectedClass ? "Sélectionnez d’abord une classe principale." : isSecondaryClass && !selectedOptionKey ? "Sélectionnez d’abord une option." : undefined} onClick={toggleAddSubclass}>Ajouter sous-classe</button>
           <button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center leading-tight" disabled={!selectedClass || !onDeleteSubclass || !structuredClassesLoaded || subclassAddSaving || subclassDeletePending} title={selectedClass && !structuredClassesLoaded ? "Chargement des sous-classes…" : undefined} onClick={toggleDeleteSubclass}>Supp. sous-classe</button>
@@ -361,7 +362,7 @@ export function StudentForm({
           }} className="input" placeholder="Téléphone" />
           <input value={quickParent.email} onChange={(event) => setQuickParent({ ...quickParent, email: event.target.value, emailEdited: true })} className="input" placeholder="E-mail" />
           <PasswordField label="Mot de passe temporaire" value={quickParent.password} onChange={(value) => setQuickParent({ ...quickParent, password: value })} visible={showQuickParentPassword} onToggle={() => setShowQuickParentPassword(!showQuickParentPassword)} placeholder="Mot de passe temporaire" />
-          {quickParentFeedback && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm font-semibold text-emerald-700">{quickParentFeedback}</p>}
+          {quickParentFeedback && <Notice tone="info" role="status">{quickParentFeedback}</Notice>}
           <button onClick={onCreateParent} className="primary-button" type="button"><Plus className="h-4 w-4" /> Créer et sélectionner</button>
         </div>
       </div>}
@@ -372,7 +373,7 @@ export function StudentForm({
             <div className="flex items-center gap-2 font-semibold text-ink"><Fingerprint className="h-4 w-4" /> Empreinte</div>
             <p className="text-sm text-slate-600">Statut : <span className="font-semibold text-ink">{fingerprintStatusLabels[biometric.fingerprintStatus]}</span></p>
             <div className={`grid transition-all duration-300 ${showFingerprintMessage ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!showFingerprintMessage}>
-              <p className="overflow-hidden rounded border border-red-200 bg-red-50 px-3 text-sm font-medium text-red-800"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></p>
+              <Notice tone="error"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></Notice>
             </div>
             <button type="button" className="secondary-button justify-center" onClick={() => { setShowFingerprintMessage(true); setFingerprintMessageTrigger((trigger) => trigger + 1); }}>
               <Fingerprint className="h-4 w-4" /> Enregistrer l’empreinte
@@ -383,7 +384,7 @@ export function StudentForm({
             <p className="text-sm text-slate-600">Statut : <span className="font-semibold text-ink">{cardStatusLabels[biometric.cardStatus]}</span></p>
             <label className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-700"><span className="shrink-0 font-semibold">UID</span><input className="input min-w-0 flex-1" value={biometric.cardUid ?? "Non attribué"} disabled readOnly /></label>
             <div className={`grid transition-all duration-300 ${showCardMessage ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!showCardMessage}>
-              <p className="overflow-hidden rounded border border-red-200 bg-red-50 px-3 text-sm font-medium text-red-800"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></p>
+              <Notice tone="error"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></Notice>
             </div>
             <button type="button" className="secondary-button justify-center" onClick={() => { setShowCardMessage(true); setCardMessageTrigger((trigger) => trigger + 1); }}>
               <Radio className="h-4 w-4" /> Associer une carte

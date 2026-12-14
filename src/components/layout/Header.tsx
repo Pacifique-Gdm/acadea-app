@@ -13,7 +13,8 @@ import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { HeaderAdBanner } from "../ads/HeaderAd";
 import { useHeaderAd } from "../../hooks/useHeaderAd";
 import { classifyError, userFacingError } from "../../utils/userFacingError";
-import { useLoadErrorCardShown } from "../finance/FinancialReadiness";
+import { Notice } from "../ui/Notice";
+import { useNoticeShown } from "../ui/noticeRegistry";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
@@ -21,6 +22,7 @@ import { LoadingSkeleton } from "../ui";
 import { HeaderRotation } from "./HeaderRotation";
 import { usePhoneBack } from "../ui/phoneBack";
 import { userInitials } from "../../utils/userInitials";
+import { Notice } from "../ui/Notice";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
@@ -94,9 +96,9 @@ export function Header({
   const headerAd = useHeaderAd({ role: user.role, schoolId: school.id, coordinationId: school.activeCoordinationId ?? "", enabled: school.status === "active" });
   // L'icône qui tourne suffit pendant l'actualisation : aucun texte temporaire qui
   // élargit l'en-tête. Seule une vraie erreur est écrite.
-  // Une carte d'échec déjà à l'écran dit la même chose, avec son bouton : une seule fois.
-  const errorCardShown = useLoadErrorCardShown();
-  const refreshStatus = errorCardShown ? "" : refreshError;
+  const refreshMessage = refreshError ? userFacingError(refreshError, refreshError) : "";
+  // Une carte déjà à l'écran dit la même chose, avec son bouton : une seule fois.
+  const alreadyShown = useNoticeShown(refreshMessage);
   const notificationHistory = usePaginatedNotifications({
     user,
     schoolId: school.id,
@@ -161,7 +163,7 @@ export function Header({
       </p>
       {notificationHistory.isInitialLoading && <LoadingSkeleton label="Chargement des notifications..." shape="rows" />}
       <ErrorNotice error={notificationHistory.loadError} onRetry={() => void notificationHistory.loadFirstPage()} />
-      {realtimeMessages.error && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-700">{userFacingError(realtimeMessages.error, realtimeMessages.error)}</p>}
+      {realtimeMessages.error && <Notice tone="wait">{userFacingError(realtimeMessages.error, realtimeMessages.error)}</Notice>}
       {notificationHistory.hasMore && (
         <button
           onClick={() => void notificationHistory.loadMore()}
@@ -276,12 +278,6 @@ export function Header({
         {compactRow}
       </div>
       )}
-      {refreshStatus && (
-        <div className="flex flex-wrap items-center justify-end gap-2 px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
-          <p role="alert" className="min-w-0 break-words">{userFacingError(refreshStatus, refreshStatus)}</p>
-          {classifyError(refreshStatus) !== "session" && <button type="button" className="secondary-button shrink-0" disabled={isRefreshing} onClick={() => void refreshHeaderData()}>Réessayer</button>}
-        </div>
-      )}
       {schoolCard}
       {messagingEnabled && notificationsOpen && (
         <MessagingDrawerShell onClose={onCloseNotifications ?? onToggleNotifications}>
@@ -308,6 +304,11 @@ export function Header({
         </MessagingDrawerShell>
       )}
     </header>
+    {refreshMessage && !alreadyShown && (
+      <div className="px-3 pt-5 sm:px-6 lg:px-8" data-testid="refresh-notice">
+        <Notice tone="error" role="alert" action={classifyError(refreshMessage) !== "session" ? <button type="button" className="secondary-button shrink-0" disabled={isRefreshing} onClick={() => void refreshHeaderData()}>Réessayer</button> : undefined}>{refreshMessage}</Notice>
+      </div>
+    )}
     <PushNotificationPrompt user={user} />
     </>
   );

@@ -50,7 +50,7 @@ describe("messages de chargement", () => {
   });
 
   it("n'écrit pas le message deux fois : l'en-tête se tait quand la carte est à l'écran", () => {
-    expect(readFileSync("src/components/layout/Header.tsx", "utf8")).toContain('const refreshStatus = errorCardShown ? "" : refreshError;');
+    expect(readFileSync("src/components/layout/Header.tsx", "utf8")).toContain("{refreshMessage && !alreadyShown && (");
     expect(readFileSync("src/components/finance/FinancialReadiness.tsx", "utf8")).not.toContain("Paiements non chargés");
   });
 });

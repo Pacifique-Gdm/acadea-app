@@ -7,6 +7,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import type { FeeType } from "../../types";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
 
@@ -110,12 +111,12 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
               <li>Les arriérés déjà créés ne changent pas.</li>
               <li>Ce changement est gardé dans l'historique.</li>
             </ul>
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer, tapez à la main : {phrase}</p>
+            <Notice tone="wait">Pour confirmer, tapez à la main : {phrase}</Notice>
             <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation (coller interdit)
               <input value={typed} onChange={(event) => { setTyped(event.target.value); setTriedEarly(false); }} onPaste={(event) => event.preventDefault()} onDrop={(event) => event.preventDefault()}
                 autoComplete="off" spellCheck={false} className="input" placeholder={phrase} disabled={saving} data-testid="fee-arrears-phrase" />
             </label>
-            {triedEarly && !matches && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incomplète. Tapez exactement : {phrase}</p>}
+            {triedEarly && !matches && <Notice tone="error" role="alert">Phrase incomplète. Tapez exactement : {phrase}</Notice>}
             <ErrorNotice error={error} />
             <div className="grid grid-cols-2 gap-2">
               <button onClick={closeDialog} disabled={saving} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>

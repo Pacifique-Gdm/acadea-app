@@ -13,6 +13,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../../components/ui";
 import { recipientCountLabel, SEND_TO_LABEL } from "../messages/administrativeRecipientSelection";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 const roleLabels: Record<PlatformRecipientRole, string> = { coordination_admin: "Coordinations", sub_coordination_admin: "Sous-coordinations", school_admin: "Administrateurs d'école" };
 const searchPlaceholders: Record<PlatformRecipientRole, string> = {
@@ -184,7 +185,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         </label>)}
         {found.emptySchools.map((school) => <p key={school.id} className="text-xs text-slate-400">{school.name} : aucun administrateur actif</p>)}
         {found.loaded && found.recipients.length === 0 && found.emptySchools.length === 0 && <p className="text-sm text-slate-500">Aucun destinataire trouvé.</p>}
-        {found.error && <p role="alert" className="text-sm font-semibold text-red-700">{found.error}</p>}
+        {found.error && <Notice tone="error" role="alert">{found.error}</Notice>}
         {found.hasMore && <button type="button" className="secondary-button justify-center" disabled={found.loading} onClick={found.loadMore}>{found.loading ? "Chargement…" : "Voir plus"}</button>}
       </fieldset>
       <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenPlaces, recipientWords[role][0], recipientWords[role][1])}</p>
@@ -192,7 +193,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
       <input className="input" placeholder="Objet" value={subject} onChange={(event) => setSubject(event.target.value)} />
       <textarea className="input min-h-32" placeholder="Message" value={body} onChange={(event) => setBody(event.target.value)} />
       <button type="button" className="primary-button justify-center" disabled={sending || !selectedIds.length || !subject.trim() || !body.trim()} onClick={() => void submit()}>{sending ? "Envoi en cours…" : "Envoyer"}</button>
-      {status && <p role="status" className="text-sm font-semibold text-slate-600">{status}</p>}
+      {status && <Notice tone="info" role="status">{status}</Notice>}
     </div>}
     {section === "inbox" && <div className="grid gap-2 rounded border bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
@@ -211,7 +212,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
           {received && <ReplyToSender onSend={(text) => submit([message.senderId], text, `Re : ${message.subject}`)} />}
         </article>;
       })}
-      {status && <p role="status" className="text-sm font-semibold text-slate-600">{status}</p>}
+      {status && <Notice tone="info" role="status">{status}</Notice>}
     </div>}
   </section>;
 }

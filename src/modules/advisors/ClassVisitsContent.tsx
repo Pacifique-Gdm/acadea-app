@@ -10,6 +10,7 @@ import { formatDay } from "./AdvisorContents";
 import { emptyVisitInput, saveClassVisit, useAdvisorData, type AdvisorOverview, type ClassVisit, type ClassVisitInput } from "./advisorService";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
+import { Notice } from "../../components/ui/Notice";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -65,7 +66,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
 
   return <div className="grid gap-3">
     <p className="text-sm text-slate-600">{canWrite ? "Vos fiches de visite. Elles sont visibles par la direction des études et l'administrateur." : "Fiches de visite des conseillers pédagogiques, en lecture seule."}</p>
-    {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{notice}</p>}
+    {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setEditing({ input: emptyVisitInput(localDateKey()) }); }}>Nouvelle fiche de visite</button>}
     <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} />
     {!value && loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}

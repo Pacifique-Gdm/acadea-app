@@ -47,6 +47,7 @@ import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -418,7 +419,7 @@ export function ParentPortal({
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
-            {emptyChildrenMessage && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{emptyChildrenMessage}</p>}
+            {emptyChildrenMessage && <Notice tone="info" role="status">{emptyChildrenMessage}</Notice>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(
@@ -582,13 +583,9 @@ export function ParentPortal({
                   />
                 </label>
                 {messageFeedback && (
-                  <p
-                    className={`rounded px-3 py-2 text-sm font-semibold ${
-                      messageFeedback === "Message envoyé avec succès." ? "bg-mint/10 text-mint" : "border border-red-200 bg-red-50 text-red-700"
-                    }`}
-                  >
+                  <Notice tone={messageFeedback === "Message envoyé avec succès." ? "info" : "error"}>
                     {messageFeedback}
-                  </p>
+                  </Notice>
                 )}
                 <div className="grid gap-1 rounded bg-slate-50 p-3 text-sm text-slate-600">
                   <p className="font-semibold">
@@ -596,7 +593,7 @@ export function ParentPortal({
                     {isParentMessageQuotaLoading ? " · Chargement..." : ""}
                   </p>
                   {parentMessageQuotaReached && (
-                    <p className="text-red-600">Vous avez atteint la limite de 3 messages pour 12 heures. L'envoi sera de nouveau possible à la fin de cette période.</p>
+                    <Notice tone="error">Vous avez atteint la limite de 3 messages pour 12 heures. L'envoi sera de nouveau possible à la fin de cette période.</Notice>
                   )}
                 </div>
                 <button

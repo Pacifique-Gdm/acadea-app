@@ -12,6 +12,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 const ADD_CONFIRMATION = "AJOUTER CETTE ÉCOLE";
 const REMOVE_CONFIRMATION = "RETIRER CETTE ÉCOLE";
@@ -101,8 +102,8 @@ export function CoordinationManagement({ schools, coordinations, coordinationErr
   }
 
   return <section className="grid min-w-0 gap-4">
-    {(error || coordinationError) && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error || coordinationError}</p>}
-    {message && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
+    {(error || coordinationError) && <Notice tone="error" role="alert">{error || coordinationError}</Notice>}
+    {message && <Notice tone="info" role="status">{message}</Notice>}
     <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-blue-100 bg-blue-50 p-4"><div><h2 className="text-lg font-bold">Coordinations</h2><p className="text-sm text-slate-600">Périmètres multi-écoles administrés exclusivement par le Super Administrateur.</p></div></div>
     <div className="grid min-w-0 gap-4"><div className="grid content-start gap-2 rounded border bg-white p-3 shadow-sm">
       {coordinations.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune Coordination.</p>}
@@ -110,7 +111,7 @@ export function CoordinationManagement({ schools, coordinations, coordinationErr
     </div></div>
     {selected && <CoordinationAdminActions key={selected.id} coordination={selected} coordinators={coordinators} onClose={() => { setSelectedId(""); cancelRelation(); }}><div className="grid min-w-0 gap-4">
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
-      {message && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
+      {message && <Notice tone="info" role="status">{message}</Notice>}
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{selected.logoUrl && <img src={selected.logoUrl} alt={`Logo ${selected.name}`} className="h-12 w-12 rounded object-contain" />}<div><h3 className="text-xl font-bold">{selected.name}</h3><p className="text-sm text-slate-500">{selected.code || "Sans sigle"} · {coordinationStatusLabel(selected.status)}</p></div></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{coordinator?.name || selected.principalCoordinatorUserId || "Coordinateur non chargé"}</span></div>
       <div className="grid gap-2 text-sm sm:grid-cols-2"><p><b>E-mail :</b> {selected.email || "—"}</p><p><b>Téléphone :</b> {selected.phone || "—"}</p><p><b>Adresse :</b> {selected.address || "—"}</p><p><b>Créée le :</b> {dateLabel(selected.createdAt)}</p></div>
       <div><h4 className="mb-2 font-semibold">Écoles rattachées ({activeRelations.length})</h4><div className="grid gap-2">{selectedRelations.map((relation) => { const school = schools.find((item) => item.id === relation.schoolId); const status = !relation.active ? `Retirée le ${dateLabel(relation.removedAt)}` : school?.status === "suspended" ? "Suspendue" : school?.status === "active" ? "Active" : "État indisponible"; return <div key={relation.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-2 text-sm"><div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><span className="inline-flex min-w-0 flex-wrap items-center gap-2"><Building2 className="h-4 w-4 shrink-0 text-blue-600" /><span className="break-words">{schoolName(relation.schoolId)}</span><span className={`rounded px-2 py-0.5 text-xs ${status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{status}</span></span>{relation.active && <button type="button" title="Retirer cette école de la coordination" aria-label={`Retirer ${schoolName(relation.schoolId)} de la coordination`} disabled={busy} onClick={() => requestRelation("remove", school ?? { id: relation.schoolId, name: schoolName(relation.schoolId) })} className="inline-flex shrink-0 items-center gap-1 rounded border border-red-200 px-2 py-1 text-xs font-semibold text-red-700"><X className="h-3 w-3" />Retirer</button>}</div>{pendingRelation?.action === "remove" && pendingRelation.school.id === relation.schoolId && relationConfirmation()}</div>; })}</div></div>

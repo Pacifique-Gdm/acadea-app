@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { cachedPrefectPayments, loadPrefectPayments, prefectPaymentsNeedsLoad, type PrefectPayments } from "./prefectPayments";
+import { Notice } from "../../components/ui/Notice";
 
 // Lot P4 : « Situation des paiements », sur le Dashboard du Préfet d'études seulement.
 // Seulement des pourcentages par classe : aucun montant, aucun nom d'élève.
@@ -40,7 +41,7 @@ export function PrefectPaymentsSection({ uid, schoolId, schoolYearId }: { uid: s
       </span>
       <span className="whitespace-nowrap text-slate-700">{row.settledRate === null ? "—" : `${row.settledRate} % soldé`}</span>
     </li>)}</ul>}
-    {payments && payments.overall.unknown > 0 && <p className="text-xs text-amber-700">{payments.overall.unknown} élève{payments.overall.unknown > 1 ? "s" : ""} non calculé{payments.overall.unknown > 1 ? "s" : ""} (ni soldé, ni reste à payer).</p>}
+    {payments && payments.overall.unknown > 0 && <Notice tone="wait">{payments.overall.unknown} élève{payments.overall.unknown > 1 ? "s" : ""} non calculé{payments.overall.unknown > 1 ? "s" : ""} (ni soldé, ni reste à payer).</Notice>}
     <p className="text-xs text-slate-500">Vert : soldé · Rouge : reste à payer. Aucun montant affiché.</p>
   </section>;
 }

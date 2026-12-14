@@ -63,6 +63,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { historyDay } from "../../utils/auditLabels";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { Notice } from "../../components/ui/Notice";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -1043,7 +1044,7 @@ export function MenuModule({
             <p className="text-xs font-medium text-slate-500">Les options configurées ici alimentent les élèves, filtres et listes de l'école.</p>
           </fieldset>
           <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">Année scolaire : {selectedYear.name}</p>
-          {schoolSaveStatus === "error" && <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{schoolSaveMessage}</p>}
+          {schoolSaveStatus === "error" && <Notice tone="error">{schoolSaveMessage}</Notice>}
           {canAdmin && (
             <button onClick={saveSchool} disabled={schoolSaving || schoolSectionSaving || Boolean(schoolSectionPending)} className="primary-button disabled:cursor-not-allowed disabled:opacity-60" type="button">
               <RefreshCw className={`h-4 w-4 ${schoolSaving ? "animate-spin" : "hidden"}`} />
@@ -1059,14 +1060,14 @@ export function MenuModule({
       return (
         <div className="grid min-w-0 gap-4">
           {yearManagementLocked && (
-            <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-800">
+            <Notice tone="info">
               La gestion des années scolaires est assurée par votre Coordination. La consultation reste disponible.
-            </p>
+            </Notice>
           )}
           {isArchivedContext && (
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+            <Notice tone="wait">
               Vous consultez une année scolaire archivée en lecture seule. Revenez à l'année active pour créer ou modifier des données.
-            </p>
+            </Notice>
           )}
           {canManageYears && (
             <div className="flex justify-end">
@@ -1176,7 +1177,7 @@ export function MenuModule({
           {personnelCreationKind === "service" ? <ServicePersonnelForm schoolId={school.id} /> : <>
           <ErrorNotice error={cashierError} onRetry={() => void saveSchoolUser()} />
           {schoolUserRole === "teacher" && teacherAccountsError && <ErrorNotice error={teacherAccountsError} />}
-          {cashierSuccess && <p role="status" aria-live="polite" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{cashierSuccess}</p>}
+          {cashierSuccess && <Notice tone="info" role="status" aria-live="polite">{cashierSuccess}</Notice>}
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Type d'utilisateur
             <select value={schoolUserRole} onChange={(event) => { setSchoolUserRole(event.target.value as SchoolUserProvisionRole); setSchoolUserEmailManuallyEdited(false); }} className="input">
@@ -1211,7 +1212,7 @@ export function MenuModule({
             visible={showCashierPassword}
             onToggle={() => setShowCashierPassword(!showCashierPassword)}
           />
-          {studyFunctionMissing && <p className="text-sm text-amber-800" data-testid="study-function-missing">À compléter : Fonction</p>}
+          {studyFunctionMissing && <Notice tone="wait" data-testid="study-function-missing">À compléter : Fonction</Notice>}
           <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || Boolean(personNameDraftProblem(schoolUserNameDraft)) || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
             <UserRound className="h-4 w-4" /> {schoolUserSubmitting ? "Création..." : "Créer le personnel"}
           </button>
@@ -1235,7 +1236,7 @@ export function MenuModule({
       return (
         <fieldset disabled={!canAdmin} className="grid min-w-0 gap-4">
           <ErrorNotice error={feeSaveError} />
-          {feePendingConfirmation && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Confirmation en attente. Le bouton ci-dessous vérifie la même demande, sans créer un nouveau frais.</p>}
+          {feePendingConfirmation && <Notice tone="wait" role="status">Confirmation en attente. Le bouton ci-dessous vérifie la même demande, sans créer un nouveau frais.</Notice>}
           <div ref={feeEditorRef} className="grid min-w-0 scroll-mt-4 gap-2" data-testid="fee-editor">
             <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">Frais
             <select
@@ -1331,9 +1332,9 @@ export function MenuModule({
                   <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</p>
+                  <Notice tone="wait">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeEditConfirmation} onChange={(event) => setFeeEditConfirmation(event.target.value)} className="input" placeholder="MODIFIER CE FRAIS" /></label>
-                  {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</p>}
+                  {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</Notice>}
                   <div className="grid grid-cols-2 gap-2">
                     <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
@@ -1357,9 +1358,9 @@ export function MenuModule({
                   </button>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+                  <Notice tone="wait">
                     Pour confirmer la suppression, saisissez exactement : SUPPRIMER LE FRAIS
-                  </p>
+                  </Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">
                     Phrase de confirmation
                     <input
@@ -1370,9 +1371,9 @@ export function MenuModule({
                     />
                   </label>
                   {feeDeleteConfirmation && feeDeleteConfirmation !== "SUPPRIMER LE FRAIS" && (
-                    <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+                    <Notice tone="error">
                       Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LE FRAIS
-                    </p>
+                    </Notice>
                   )}
                   <div className="grid gap-2 sm:grid-cols-2">
                      <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
@@ -1399,9 +1400,9 @@ export function MenuModule({
                   <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</p>
+                  <Notice tone="wait">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeAddConfirmation} onChange={(event) => setFeeAddConfirmation(event.target.value)} className="input" placeholder="AJOUTER CE FRAIS" /></label>
-                  {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</p>}
+                  {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</Notice>}
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
@@ -1474,9 +1475,9 @@ export function MenuModule({
   }
 
   const schoolSaveNotice = schoolSaveStatus && (
-        <p role={schoolSaveStatus === "success" ? "status" : "alert"} aria-live={schoolSaveStatus === "success" ? "polite" : "assertive"} className={`rounded border p-3 text-sm font-semibold ${schoolSaveStatus === "success" ? "border-mint/30 bg-mint/10 text-mint" : "border-red-200 bg-red-50 text-red-700"}`}>
+        <Notice tone={schoolSaveStatus === "success" ? "info" : "error"} role={schoolSaveStatus === "success" ? "status" : "alert"} aria-live={schoolSaveStatus === "success" ? "polite" : "assertive"}>
           {schoolSaveMessage}
-        </p>
+        </Notice>
   );
 
   const menuDrawers = (
@@ -1498,9 +1499,9 @@ export function MenuModule({
       {parentDeleteOpen && (
         <AdminDrawer title="Supprimer un parent" onClose={closeParentDeleteDrawer} closeLabel="Annuler la suppression du parent" dirty={Boolean(parentDeleteId || parentDeleteConfirmation)} locked={parentDeleteSaving}>
           <div className="grid min-w-0 gap-4">
-            <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+            <Notice tone="error">
               Cette action supprime le compte parent et détache ses élèves sans supprimer les élèves ni leurs données scolaires.
-            </p>
+            </Notice>
             <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
               Parent à supprimer
               <select

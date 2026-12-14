@@ -68,6 +68,7 @@ import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 /** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
 const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
@@ -1468,7 +1469,7 @@ export function PlatformModule({
               </div>
 
               <div className="grid min-w-0 gap-3">
-                {schoolDrawerLoadingId && <p className="text-sm text-slate-600" role="status">Ouverture de l'école…</p>}
+                {schoolDrawerLoadingId && <Notice tone="info" role="status">Ouverture de l'école…</Notice>}
                 {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-slate-400 align-middle" aria-label="Recherche en cours" data-school-search-slow />}</p>}
                 <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} />
                 {listedSchools.length === 0 && !serverSearch.loading && (
@@ -1610,9 +1611,9 @@ export function PlatformModule({
               <LoadingSkeleton label="Chargement des données de cette école..." shape="cards" count={6} />
             )}
             {schoolDetailError && (
-              <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+              <Notice tone="error">
                 {schoolDetailError}
-              </p>
+              </Notice>
             )}
 
             {detailTab === "overview" && (
@@ -1673,10 +1674,10 @@ export function PlatformModule({
                     <span><strong>Utilisation ce mois</strong><br />{drawerAiUsage.monthlyUsage} / {drawerAiUsage.monthlyLimit}</span>
                     <IconHintButton label="Remettre à zéro" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><BackToZeroIcon /></IconHintButton>
                   </div>
-                  {aiQuotaLoading && <p role="status" className="text-sm text-slate-500">Actualisation du quota…</p>}
-                  {aiQuotaWarning && <p role="alert" className="text-sm text-amber-800">{aiQuotaWarning} <button type="button" className="underline" disabled={aiQuotaLoading} onClick={() => void refreshSchoolQuota(drawerSchool.id, schoolDetailRequestRef.current)}>Réessayer</button></p>}
+                  {aiQuotaLoading && <Notice tone="info" role="status">Actualisation du quota…</Notice>}
+                  {aiQuotaWarning && <Notice tone="wait" role="alert">{aiQuotaWarning} <button type="button" className="underline" disabled={aiQuotaLoading} onClick={() => void refreshSchoolQuota(drawerSchool.id, schoolDetailRequestRef.current)}>Réessayer</button></Notice>}
                   {aiAssistantSaving && <p className="text-sm text-slate-500">Enregistrement en cours…</p>}
-                  {aiAssistantMessage && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">{aiAssistantMessage}</p>}
+                  {aiAssistantMessage && <Notice tone="info" role="status">{aiAssistantMessage}</Notice>}
                   <ErrorNotice error={aiAssistantError} />
                 </section>
                 <div className="rounded bg-slate-50 p-4">
@@ -1945,12 +1946,12 @@ export function PlatformModule({
           closeLabel="Annuler la modification de l'Assistant IA"
         >
           <div className="grid gap-4">
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <Notice tone="wait">
               Vous êtes sur le point de {aiAssistantChangeTarget.enabled ? "d'activer" : "désactiver"} l'Assistant IA pour cette école.<br />
               {aiAssistantChangeTarget.enabled
                 ? "Cette opération autorisera les utilisateurs du module Secrétaire à utiliser les fonctionnalités d'intelligence artificielle."
                 : "Les utilisateurs du module Secrétaire ne pourront plus utiliser les fonctionnalités d'intelligence artificielle."}
-            </p>
+            </Notice>
             <p className="text-sm text-slate-700">
               Pour confirmer cette action, saisissez exactement :<br />
               <strong className="text-ink">{aiAssistantConfirmationPhrase(aiAssistantChangeTarget.enabled)}</strong>
@@ -1970,9 +1971,9 @@ export function PlatformModule({
               />
             </label>
             {aiAssistantConfirmation && !canConfirmAiAssistantChange(aiAssistantConfirmation, aiAssistantChangeTarget.enabled) && (
-              <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+              <Notice tone="error" role="alert">
                 Confirmation incorrecte. Saisissez exactement : {aiAssistantConfirmationPhrase(aiAssistantChangeTarget.enabled)}
-              </p>
+              </Notice>
             )}
             <ErrorNotice error={aiAssistantError} />
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1998,9 +1999,9 @@ export function PlatformModule({
       {aiQuotaResetTarget && (
         <AdminDrawer title="Réinitialiser le quota mensuel" onClose={() => !aiAssistantSaving && setAiQuotaResetTarget(null)} closeLabel="Annuler la réinitialisation du quota mensuel">
           <div className="grid gap-4">
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <Notice tone="wait">
               Cette action remettra l’utilisation mensuelle de l’Assistant IA à 0 pour l’école <strong>{aiQuotaResetTarget.name}</strong>.
-            </p>
+            </Notice>
             <dl className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
               <div className="flex justify-between gap-3"><dt>Consommation actuelle</dt><dd className="font-bold">{schoolAiUsageThisMonth(aiQuotaResetTarget.aiAssistant).monthlyUsage}</dd></div>
               <div className="flex justify-between gap-3"><dt>Quota mensuel</dt><dd className="font-bold">{schoolAiUsageThisMonth(aiQuotaResetTarget.aiAssistant).monthlyLimit}</dd></div>
@@ -2017,9 +2018,9 @@ export function PlatformModule({
       {schoolStatusTarget && (
         <AdminDrawer title={schoolStatusTarget.status === "active" ? "Suspendre l'école" : "Réactiver l'école"} onClose={closeSchoolStatusChange} closeLabel="Annuler le changement de statut">
           <div className="grid gap-3">
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <Notice tone="wait">
               École concernée : <strong>{schoolStatusTarget.name}</strong>. Pour confirmer, saisissez exactement : <strong>{schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"}</strong>
-            </p>
+            </Notice>
             <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation
               <input aria-label="Phrase de confirmation du statut de l'école" value={schoolStatusConfirmation} onChange={(event) => setSchoolStatusConfirmation(event.target.value)} className="input" autoComplete="off" disabled={schoolStatusSaving} />
             </label>
@@ -2034,9 +2035,9 @@ export function PlatformModule({
 
       {schoolDeleteTarget && (
         <AdminDrawer title="Supprimer l'école" onClose={closeDeleteSchoolDialog} closeLabel="Annuler la suppression de l'école">
-          <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+          <Notice tone="error">
             Cette action supprimera définitivement l'école {schoolDeleteTarget.name} et ses données rattachées. Pour confirmer, saisissez exactement : SUPPRIMER ÉCOLE
-          </p>
+          </Notice>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
             <input
@@ -2051,9 +2052,9 @@ export function PlatformModule({
             />
           </label>
           {schoolDeleteConfirmation && !confirmationMatches(schoolDeleteConfirmation.trim(), "SUPPRIMER ÉCOLE") && (
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-700">
+            <Notice tone="wait">
               Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
-            </p>
+            </Notice>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button onClick={closeDeleteSchoolDialog} disabled={schoolDeleteLoading} className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
@@ -2107,9 +2108,9 @@ export function PlatformModule({
 
       {currencyChangeTarget && (
         <AdminDrawer title="Changer la devise monétaire" onClose={closeCurrencyChangeDialog} closeLabel="Annuler le changement de devise">
-          <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+          <Notice tone="wait">
             La devise de l'année {currencyChangeTarget.year.name} passera de {resolveSchoolYearCurrency(currencyChangeTarget.year, currencyChangeTarget.school)} à {currencyChangeTarget.currency}. Les montants historiques ne seront ni convertis ni réécrits. Pour confirmer, saisissez exactement : CHANGER LA DEVISE
-          </p>
+          </Notice>
           <label className="grid gap-1 text-sm font-medium text-slate-700">
             Phrase de confirmation
             <input
@@ -2121,9 +2122,9 @@ export function PlatformModule({
             />
           </label>
           {currencyChangeConfirmation && currencyChangeConfirmation !== "CHANGER LA DEVISE" && (
-            <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+            <Notice tone="error">
               Confirmation incorrecte. Saisissez exactement : CHANGER LA DEVISE
-            </p>
+            </Notice>
           )}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button type="button" className="secondary-button justify-center" onClick={closeCurrencyChangeDialog} disabled={currencyChangeLoading}>Annuler</button>
@@ -2142,9 +2143,9 @@ export function PlatformModule({
       {adminRemovalTarget && (
         <AdminDrawer title="Supprimer cet administrateur ?" onClose={closeAdminRemovalDialog} closeLabel="Annuler le retrait de l'administrateur">
           <div className="grid gap-4">
-            <p className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            <Notice tone="error">
               Cette action retirera l'accès de cet administrateur à l'école tout en conservant les données historiques associées.
-            </p>
+            </Notice>
             <div className="grid gap-1 rounded bg-slate-50 p-3 text-sm">
               <p><span className="font-semibold">Nom :</span> {adminRemovalTarget.name}</p>
               <p><span className="font-semibold">Adresse e-mail :</span> {adminRemovalTarget.email}</p>

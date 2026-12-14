@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { SUPPORT_DETAIL_UNREADABLE, supportHistoryDetailView, type SupportDetailCtx } from "./supportHistoryDetailView";
+import { Notice } from "../../components/ui/Notice";
 
 // 01/12/2026 (correction 1.52.1) : détail d'une ligne de l'Historique des Cas sociaux (lecture dans supportHistoryDetailView.ts).
 // 01/12/2026 (maquette validée par Pacifique) : le détail s'ouvre dans un drawer superposé ; la croix du drawer
@@ -46,7 +47,7 @@ export function SupportHistoryDetail({ snapshot, ctx }: { snapshot: unknown; ctx
           {view.fees.map((line, index) => <p key={index}>{line}</p>)}
         </>
       ) : (
-        <p role="alert">{view.message}</p>
+        <Notice tone="error" role="alert">{view.message}</Notice>
       )}
     </section>
   );

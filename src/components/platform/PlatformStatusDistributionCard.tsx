@@ -1,4 +1,5 @@
 import type { PlatformStatusChartItem } from "../../utils/platformStatusDistribution";
+import { Notice } from "../ui/Notice";
 
 export function PlatformStatusDistributionCard({ title, description, total, totalLabel, items }: {
   title: string;
@@ -12,7 +13,7 @@ export function PlatformStatusDistributionCard({ title, description, total, tota
     return <div className="min-w-0 max-w-full rounded border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="break-words font-bold text-ink">{title}</h2>
       <p className="break-words text-sm text-slate-500">{description}</p>
-      <p role="status" className="mt-5 text-sm font-semibold text-slate-500">Chiffres en cours de chargement…</p>
+      <Notice tone="wait" role="status" className="mt-5">Chiffres en cours de chargement…</Notice>
     </div>;
   }
   const maximum = Math.max(1, ...items.map((item) => item.value));

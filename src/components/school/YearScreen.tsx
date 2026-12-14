@@ -6,6 +6,7 @@ import type { AppUser, SchoolYear } from "../../types";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { historyDay } from "../../utils/auditLabels";
+import { Notice } from "../ui/Notice";
 
 export function YearScreen({
   user,
@@ -56,10 +57,10 @@ export function YearScreen({
             </button>
           ))}
         </div>
-        {user.role === "teacher" && !years.some((year) => year.status === "active") && <p role="status" className="mt-5 rounded border border-amber-200 bg-amber-50 p-4 text-amber-900">Aucune année scolaire active n'est définie pour cet établissement.</p>}
+        {user.role === "teacher" && !years.some((year) => year.status === "active") && <Notice tone="wait" role="status" className="mt-5">Aucune année scolaire active n'est définie pour cet établissement.</Notice>}
         {governance?.loading && <p role="status" className="mt-5 rounded border border-slate-200 bg-white p-4">Vérification de la gouvernance des années scolaires…</p>}
         {governance?.error && <ErrorNotice error={governance.error} />}
-        {governance?.closed && <p role="status" className="mt-5 rounded border border-blue-200 bg-blue-50 p-4 text-blue-800">Les années scolaires ont été clôturées par la Coordination. Veuillez demander au Coordinateur de créer une nouvelle année scolaire.</p>}
+        {governance?.closed && <Notice tone="info" role="status" className="mt-5">Les années scolaires ont été clôturées par la Coordination. Veuillez demander au Coordinateur de créer une nouvelle année scolaire.</Notice>}
         {canEdit && (
           <div className="mt-5 flex flex-col gap-2 rounded border border-slate-200 bg-white p-4 sm:flex-row">
             <input value={name} onChange={(event) => setName(event.target.value)} className="min-w-0 flex-1 rounded border border-slate-200 px-3 py-2" />

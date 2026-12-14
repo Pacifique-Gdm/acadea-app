@@ -10,6 +10,7 @@ import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 type ManualAttendanceInput = {
   studentId: string;
@@ -603,7 +604,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       </section>
 
       <section className="grid min-w-0 gap-4">
-        {classesError && <p role="alert" className="text-sm text-red-700">{classesError} Les inscriptions déjà chargées restent consultables.</p>}
+        {classesError && <Notice tone="error" role="alert">{classesError} Les inscriptions déjà chargées restent consultables.</Notice>}
         {groupedStudents.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">Aucun élève ne correspond à cette sélection.</p>
         )}

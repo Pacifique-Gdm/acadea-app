@@ -13,6 +13,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 const today = () => {
   const date = new Date();
@@ -177,8 +178,8 @@ export function PersonnelPaymentForm({ school, year, onRecorded }: { school: Sch
         <p>Solde disponible : <strong>{format(cashBalance.availableCents / 100)}</strong></p>
         <p>Montant net à décaisser : <strong>{format(net)}</strong></p>
         <p>Solde après paiement : <strong>{format((cashBalance.availableCents - netCents) / 100)}</strong></p>
-        {cashInsufficient && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">Paiement impossible : solde de caisse insuffisant. Montant manquant : {format(shortfallCents / 100)}. Veuillez approvisionner la caisse ou corriger le paiement.</p>}
-      </> : <p role="alert" className="text-red-700">Solde de caisse indisponible : paiement bloqué.</p>}
+        {cashInsufficient && <Notice tone="error" role="alert">Paiement impossible : solde de caisse insuffisant. Montant manquant : {format(shortfallCents / 100)}. Veuillez approvisionner la caisse ou corriger le paiement.</Notice>}
+      </> : <Notice tone="error" role="alert">Solde de caisse indisponible : paiement bloqué.</Notice>}
     </section>
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
     {lastPayment && <div role="status" className="grid gap-2 rounded bg-green-50 p-3 text-green-800"><span>Paiement enregistré : {lastPayment.reference}</span><button className="secondary-button justify-center" type="button" onClick={() => void printPersonnelPaymentPdf(lastPayment, school)}>{lastPayment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin de paie"}</button></div>}
