@@ -61,7 +61,7 @@ describe("outils administratifs Élèves partagés", () => {
   it("fournit deux Drawers fermables et scrollables sans nouvelle logique métier", () => {
     expect(importDrawer).toContain("export function ArchivedStudentsImportDrawer");
     expect(tools).toContain("export function AgeHomogeneityDrawer");
-    expect(importDrawer).toContain('title="Importer les élèves d’une année archivée"');
+    expect(importDrawer).toContain(`title="Passage d'année"`);
     expect(tools).toContain('title="Tableau d’homogénéité d’âge"');
     expect(importDrawer).toContain("onClose={close}");
     expect(tools).toContain("onClose={onClose}");

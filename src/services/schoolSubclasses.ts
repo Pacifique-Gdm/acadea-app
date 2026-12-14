@@ -1,7 +1,7 @@
 import { collection, onSnapshot, query, where } from "@firebase/firestore";
 import type { Firestore } from "@firebase/firestore";
 import { db } from "../firebase";
-import type { SchoolClassRecord, Student } from "../types";
+import type { ExamPendingStudent, SchoolClassRecord, Student } from "../types";
 import { formatStudentClassName } from "../utils/studentClasses";
 import { normalizedClassName, schoolClassOptionKey, schoolClassRecordId, studentBelongsToOperationalClass } from "../utils/operationalClasses.js";
 import { studentPlacementError } from "../utils/studentPlacement.js";
@@ -182,6 +182,15 @@ export function validateStudentAcademicSelection(
 
 export function subclassCreationScopeIsValid(parent: Pick<SchoolClassRecord, "schoolId" | "schoolYearId">, schoolId: string, schoolYearId: string) {
   return Boolean(parent.schoolYearId && parent.schoolId === schoolId && parent.schoolYearId === schoolYearId);
+}
+
+/** 1.74.0 : élèves en attente de l'Examen d'État (Administrateur et Secrétaire de l'école).
+ * 1.75.0 : toutes les années de l'école, pour qu'un élève jamais décidé ne disparaisse pas quand l'année change. */
+export function subscribeToExamPendingStudents(schoolId: string, onData: (items: ExamPendingStudent[]) => void, onError: (error: Error) => void) {
+  if (!db) return () => undefined;
+  return onSnapshot(query(collection(db as Firestore, "examPendingStudents"), where("schoolId", "==", schoolId)), (snapshot) => {
+    onData(snapshot.docs.map((item) => ({ ...item.data(), id: item.id }) as ExamPendingStudent).filter((item) => item.status === "pending"));
+  }, onError);
 }
 
 export function subscribeToSchoolClasses(schoolId: string, schoolYearId: string, onData: (items: SchoolClassRecord[]) => void, onError: (error: Error) => void) {
