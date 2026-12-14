@@ -76,7 +76,7 @@ test("paiement hors ligne : date de la saisie, refus clairs, jamais perdu (au ce
     };
     const dayJ = realNow - 26 * 3_600_000;
     await capture(dayJ, "125,35");                    // jour J (hier) : doit être accepté avec paidAt = J
-    await capture(realNow + 2 * DAY, "10");           // futur : refus
+    await capture(realNow + 6 * 3_600_000, "10");     // futur (horloge avancée de 6 h, dans les 8 h du droit hors ligne) : refus
     await capture(realNow - 3 * DAY, "20");           // avant l'ouverture de l'année : refus
     await capture(realNow - 31 * DAY, "30");          // plus de 30 jours : jamais envoyé, refusé sur l'appareil
     await page.clock.setSystemTime(realNow);
