@@ -185,7 +185,7 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await shot(page, "1-passage-redoublants");
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await expect(drawer).toContainText("4ème Humanité : en attente des résultats de l'Examen d'État (2)");
-    await shot(page, "2-passage-classes-suivantes");
+    await shot(page, "2-passage-classes-suivantes", drawer.getByRole("button", { name: "Continuer" }));
     await drawer.getByRole("button", { name: "Continuer" }).click();
     const summary = drawer.getByLabel("Résumé par classe", { exact: true });
     await expect(summary).toContainText("3ème Humanité Sciences - A : 1 passe → 4ème Humanité Sciences");
@@ -196,10 +196,11 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await shot(page, "3-passage-resume-par-classe", summary);
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
+    await shot(page, "3b-passage-confirmation", drawer.getByRole("button", { name: "Confirmer le passage d'année" }));
     await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
     await expect(drawer).toContainText("Passage d'année terminé", { timeout: 90_000 });
     await expect(drawer).toContainText("2 élèves en attente de l'Examen d'État");
-    await shot(page, "4-passage-termine");
+    await shot(page, "4-passage-termine", drawer.getByText("Passage d'année terminé").first());
 
     // 2. Consultation en lecture seule (Administrateur) : résumé, filtre « En attente », recherche, PDF.
     await drawer.getByRole("tab", { name: "Consulter" }).click();
@@ -221,7 +222,7 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await drawer.getByLabel("Rechercher un élève du passage").fill("redoub");
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("Élèves (1)");
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("Redouble");
-    await shot(page, "6-consultation-recherche");
+    await shot(page, "6-consultation-recherche", drawer.getByLabel("Élèves du passage"));
     await drawer.getByLabel("Rechercher un élève du passage").fill("");
     await page.evaluate(() => {
       const original = URL.createObjectURL;
