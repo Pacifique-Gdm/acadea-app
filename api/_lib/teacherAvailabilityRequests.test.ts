@@ -17,7 +17,7 @@ function fakeDb(seed: Record<string, Value>) {
 }
 const base = {
   "teacherAvailabilityRequests/r": { id: "r", schoolId: "s", schoolYearId: "y", teacherId: "t", userId: "u", requestedDate: "2026-08-11", requestType: "FULL_DAY", reason: "x", status: "PENDING" },
-  "schoolYears/y": { schoolId: "s", status: "active" }, "teachers/t": { schoolId: "s", schoolYearId: "y", userId: "u", status: "active" }, "users/u": { schoolId: "s", role: "teacher", status: "active", active: true }, "users/d": { schoolId: "s", role: "study_director", status: "active", active: true },
+  "schoolYears/y": { schoolId: "s", status: "active" }, "teachers/t": { schoolId: "s", schoolYearId: "y", userId: "u", status: "active" }, "users/u": { schoolId: "s", role: "teacher", status: "active", active: true }, "users/d": { schoolId: "s", role: "study_director", status: "active", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
 };
 
 describe("createAvailabilityRequest", () => {

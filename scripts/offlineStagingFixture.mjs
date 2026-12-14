@@ -92,7 +92,9 @@ async function prepare(db, auth) {
     await auth.setCustomUserClaims(user.uid, { role: user.role, schoolId: school });
     await put("users", user.uid, { role: user.role, name: `Compte fictif ${user.role}`, email: user.email,
       activeSchoolYearId: year, status: "active", active: true,
-      ...(user.role === "discipline_director" ? { sectionIds: ["Primaire"] } : {}) });
+      ...(user.role === "discipline_director" ? { sectionIds: ["Primaire"] } : {}),
+      // 13/12/2026 (accord de Pacifique) : un Enseignant a au moins une section ; école sans niveaux = les 4 sections.
+      ...(user.role === "teacher" ? { sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] } : {}) });
   }
   await put("teachers", teacher, { schoolYearId: year, userId: fixture.users.teacher.uid, fullName: "Professeur E2E", status: "active", active: true });
   await put("pedagogicalAssignments", assignment, { schoolYearId: year, teacherId: teacher, classId, subjectId: subject, active: true });

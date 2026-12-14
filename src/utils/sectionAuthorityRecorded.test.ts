@@ -13,8 +13,8 @@ describe("calendrier : sections invalides = compte limité", () => {
   it("un compte aux sections invalides reste limité, jamais « toute l'école »", () => {
     for (const profile of [{ sectionIds: ["Lycée"] }, { section: "Lycée" }, { sectionIds: [], section: "Lycée" }]) {
       const user = mergeRealtimeUserProfile(connected, profile);
-      // Fonctionnement des autres écrans : inchangé.
-      expect(resolveSectionAuthority(user, complete).wholeSchool).toBe(true);
+      // 13/12/2026 (décision de Pacifique) : aucune section valide = jamais « toute l'école », sur tous les écrans.
+      expect(resolveSectionAuthority(user, complete).wholeSchool).toBe(false);
       const authority = resolveSectionAuthority(user, complete, options);
       expect(authority).toMatchObject({ wholeSchool: false, sections: [] });
       expect(canManageSections(authority, [])).toBe(false);

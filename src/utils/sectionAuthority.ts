@@ -1,6 +1,7 @@
 import type { AppUser, School, SchoolSection } from "../types";
 import { getSchoolSections } from "./schoolConfig";
 import { userSectionIds } from "./userSections";
+import { NO_SECTION, isSectionAccessRole } from "./sectionRoles";
 
 /**
  * Périmètre de réglage par section (règle unique des sections).
@@ -40,13 +41,14 @@ export interface SectionAuthorityOptions {
 }
 
 export function resolveSectionAuthority(
-  user: Pick<AppUser, "section" | "sectionIds"> & { id?: string; recordedSectionIds?: readonly string[] },
+  user: Pick<AppUser, "section" | "sectionIds"> & { id?: string; role?: string; recordedSectionIds?: readonly string[] },
   school: Pick<School, "educationLevels" | "schoolType">,
   options: SectionAuthorityOptions = {},
 ): SectionAuthority {
   const schoolSections = getSchoolSections(school);
   const assigned: readonly string[] = options.recordedSections && user.recordedSectionIds ? user.recordedSectionIds : userSectionIds(user);
-  const wholeSchool = assigned.length === 0
+  // 13/12/2026 (décision de Pacifique) : un rôle à sections SANS section n'agit sur rien (jamais « toute l'école »).
+  const wholeSchool = (assigned.length === 0 && !isSectionAccessRole(user.role))
     || (schoolSections.length > 0 && schoolSections.every((section) => assigned.includes(section)));
   const sections = wholeSchool ? [...schoolSections] : schoolSections.filter((section) => assigned.includes(section));
   // R6 : une section confiée à un autre compte désigné n'est plus réglable par celui-ci.
@@ -74,10 +76,11 @@ export function canManageSections(authority: SectionAuthority, sections?: readon
  * Sinon ses sections : une classe de section inconnue ne lui est jamais montrée.
  */
 export function visibilitySections(
-  user: Pick<AppUser, "section" | "sectionIds">,
+  user: Pick<AppUser, "section" | "sectionIds"> & { role?: string },
   school: Pick<School, "educationLevels" | "schoolType">,
 ): SchoolSection[] {
   const authority = resolveSectionAuthority(user, school);
   if (authority.wholeSchool) return [];
+  if (!userSectionIds(user).length && isSectionAccessRole(user.role)) return [NO_SECTION as SchoolSection];
   return authority.sections.length ? authority.sections : userSectionIds(user);
 }

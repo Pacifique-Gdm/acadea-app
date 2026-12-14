@@ -29,8 +29,8 @@ beforeEach(async () => {
   for (const [key, value] of Object.entries({
     [`schools/${schoolId}`]: { status: "active", activeSchoolYearId: schoolYearId },
     [`schoolYears/${schoolYearId}`]: { schoolId, status: "active" },
-    "users/director-a": { id: "director-a", role: "study_director", schoolId, status: "active", active: true },
-    [`users/${ownerId}`]: { id: ownerId, role: "teacher", schoolId, status: "active", active: true },
+    "users/director-a": { id: "director-a", role: "study_director", schoolId, status: "active", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
+    [`users/${ownerId}`]: { id: ownerId, role: "teacher", schoolId, status: "active", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
     [`teachers/${teacherId}`]: { id: teacherId, userId: ownerId, schoolId, schoolYearId, status: "active", active: true },
     [`subjects/${subjectId}`]: { id: subjectId, schoolId, schoolYearId, active: true },
     [`classes/${classId}`]: { id: classId, schoolId, schoolYearId, name: "Classe A", active: true },

@@ -37,7 +37,7 @@ const school = "school-a", year = "year-a", teacher = "teacher-a", uid = "user-a
 const actor = { uid: "director-a", role: "study_director", schoolId: school };
 const input = { schoolId: school, schoolYearId: year, teacherId: teacher, subjectIds: [subject], classSelections: [{ classId: schoolClass }], weeklyPeriods: 2, active: true };
 const fixtures = () => ({
-  "users/director-a": { id: "director-a", schoolId: school, role: "study_director", status: "active", active: true },
+  "users/director-a": { id: "director-a", schoolId: school, role: "study_director", status: "active", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
   [`schools/${school}`]: { status: "active", activeSchoolYearId: year },
   [`schoolYears/${year}`]: { schoolId: school, status: "active" },
   [`teachers/${teacher}`]: { schoolId: school, schoolYearId: year, status: "active", userId: uid },

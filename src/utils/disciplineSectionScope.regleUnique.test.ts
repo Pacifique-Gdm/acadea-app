@@ -8,8 +8,9 @@ const director = (fields: Partial<Pick<AppUser, "section" | "sectionIds">>) => (
 
 describe("Directeur de discipline : règle unique des sections", () => {
   const students = [student("a", "Primaire"), student("b", "Secondaire")];
-  it("sans section : toute l'école", () => {
-    expect(disciplineStudentScope(director({}), students).map((item) => item.id)).toEqual(["a", "b"]);
+  // 13/12/2026 (décision de Pacifique) : sans section = aucun élève (jamais toute l'école).
+  it("sans section : aucun élève", () => {
+    expect(disciplineStudentScope(director({}), students).map((item) => item.id)).toEqual([]);
   });
   it("sections invalides : aucun élève (jamais élargi)", () => {
     expect(disciplineStudentScope(director({ sectionIds: ["Lycée" as never] }), students)).toEqual([]);

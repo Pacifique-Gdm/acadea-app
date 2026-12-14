@@ -74,14 +74,11 @@ describe("calendrier par section : enregistrement", () => {
   const before = [event("ecole"), event("primaire", { sectionIds: ["Primaire"] }), event("secondaire", { sectionIds: ["Secondaire"] })];
   const base = { schoolId: "school-a", year, expectedUpdatedAt: "v1", previousEventIds: before.map((item) => item.id), previousEvents: before };
 
-  it("un compte sans section enregistre tout, comme avant (sans statut par section)", async () => {
-    await saveSchoolCalendar({ ...base, user: user(), events: before, status: "validated", authority: resolveSectionAuthority(user(), school) });
-    expect(writes.filter((item) => item.path.includes("/events/")).map((item) => item.path)).toEqual(["schoolCalendars/year-a/events/ecole", "schoolCalendars/year-a/events/primaire", "schoolCalendars/year-a/events/secondaire"]);
-    expect(writes[0].data).toMatchObject({ status: "validated" });
-    expect(writes[0].data).not.toHaveProperty("sectionStatus");
-    expect(writes[0].data).not.toHaveProperty("updatedScope");
-    expect(writes.find((item) => item.path.endsWith("/primaire"))?.data).toMatchObject({ sectionIds: ["Primaire"] });
-    expect(writes.find((item) => item.path.endsWith("/ecole"))?.data).not.toHaveProperty("sectionIds");
+  // 13/12/2026 (décision de Pacifique) : sans section = rien (jamais toute l'école) : refusé, rien n'est écrit.
+  it("un compte sans section est refusé et n'écrit rien", async () => {
+    await expect(saveSchoolCalendar({ ...base, user: user(), events: before, status: "validated", authority: resolveSectionAuthority(user(), school) }))
+      .rejects.toThrow("aucune de vos sections");
+    expect(writes).toHaveLength(0);
   });
   it("un compte couvrant toutes les sections enregistre tout et le déclare « toute l'école »", async () => {
     const everything = user({ sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });

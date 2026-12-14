@@ -69,20 +69,20 @@ describe("Conseillers : section obligatoire côté serveur", () => {
   it.each(["pedagogical_advisor", "orientation_advisor"])("refuse la création d'un %s sans section, sans créer de compte", async (role) => {
     const result = await create(role, []);
     expect(result.status).toBe(400);
-    expect(result.body.error).toBe("La section est obligatoire pour un conseiller.");
+    expect(result.body.error).toBe("Choisissez au moins une section.");
     expect(harness.createUser).not.toHaveBeenCalled();
     expect(harness.writes).toHaveLength(0);
   });
 
   it("ne bloque pas ce contrôle pour un conseiller avec section", async () => {
     const result = await create("pedagogical_advisor", ["Primaire"]);
-    expect(result.body.error).not.toBe("La section est obligatoire pour un conseiller.");
+    expect(result.body.error).not.toBe("Choisissez au moins une section.");
   });
 
   it.each(["pedagogical_advisor", "orientation_advisor"])("refuse de retirer toutes les sections d'un %s existant, sans rien écrire", async (role) => {
     const { db, auth, writes } = personnelDb({ role, schoolId: "s1", status: "active", sectionIds: ["Primaire"], section: "Primaire", name: "Conseiller", email: "conseiller@ecole.cd" });
     await expect(managePersonnel({ auth, db, caller: admin, body: updateBody([]), action: "update-personnel" }))
-      .rejects.toMatchObject({ statusCode: 400, message: "La section est obligatoire pour un conseiller." });
+      .rejects.toMatchObject({ statusCode: 400, message: "Choisissez au moins une section." });
     expect(writes).toHaveLength(0);
   });
 

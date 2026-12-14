@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.73.4] — 2026-12-13 — Correction
+- Au moins une section obligatoire pour les rôles à sections
+- Création et modification d’un compte : « Choisissez au moins une section. » à l’écran et au serveur (Enseignant, Directeurs, Conseillers, Caissier, Secrétaire) ; raccourci « Toutes les sections » ; « aucune section » ne veut plus dire « toute l’école » pour Enseignant, Directeurs et Conseillers (écran « Aucune section ne vous est attribuée… ») ; Caissier et Secrétaire : accès inchangé ; changer son propre mot de passe n’est jamais bloqué par la section
+- Règle de la base : un Directeur sans section ne lit plus les élèves ni les demandes d’indisponibilité
+
 ## [1.73.3] — 2026-12-13 — Correction
 - Répartition des frais : étiquette verte « Répartition active » ou grise « Répartition inactive » au lieu de l'année
 

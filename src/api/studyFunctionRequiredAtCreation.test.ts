@@ -69,7 +69,7 @@ describe("fonction obligatoire à la création (Direction des études)", () => {
 
   it("les autres rôles n'ont pas de fonction à choisir", async () => {
     const res = response();
-    await provisionSchoolAccount(request(account({ role: "cashier", email: "caisse@example.invalid", sectionIds: [] })), res);
+    await provisionSchoolAccount(request(account({ role: "cashier", email: "caisse@example.invalid", sectionIds: ["Maternelle"] })), res);
     expect(res.statusCode).toBe(200);
   });
 

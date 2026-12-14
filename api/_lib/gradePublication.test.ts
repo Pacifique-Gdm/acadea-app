@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { executeGradePublication } from "./gradePublication.js";
+import { loadConsolidatedSchoolClass } from "./teacherGrading.js";
+import { calculateConsolidatedReport } from "./consolidatedGrading.js";
+import { reportFingerprint, validationId } from "./gradeValidation.js";
 
 type Row = { id: string; [key: string]: unknown };
 
@@ -8,7 +11,7 @@ function fixture() {
     schools: [{ id: "s", status: "active", activeSchoolYearId: "y", currency: "CDF" }],
     schoolYears: [{ id: "y", schoolId: "s", name: "2027-2028", status: "active", currency: "CDF" }],
     users: [
-      { id: "director", role: "study_director", schoolId: "s", active: true },
+      { id: "director", role: "study_director", schoolId: "s", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
       { id: "parent-user", role: "parent", schoolId: "s", parentId: "parent", active: true },
       { id: "other-parent", role: "parent", schoolId: "s", parentId: "other", active: true },
     ],
@@ -136,10 +139,14 @@ describe("publication serveur des cotes", () => {
 describe("lot R1 : le premier qui publie gagne", () => {
   it("le second reçoit « Déjà modifié par [nom, fonction] » et rien n'est écrit", async () => {
     const { db, records } = fixture();
-    records.users.push({ id: "prefect", role: "study_director", studyFunction: "prefect_of_studies", name: "Jean Kasa", schoolId: "s", active: true });
+    records.users.push({ id: "prefect", role: "study_director", studyFunction: "prefect_of_studies", name: "Jean Kasa", schoolId: "s", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
     records.users[0].name = "Marie Lunda";
     const options = await executeGradePublication({ db, caller: director, body: { ...base, action: "grades-options", classId: "class" } });
     expect(options.publications).toEqual({});
+    // 13/12/2026 (accord de Pacifique) : un Préfet avec ses sections compte pour la validation ; on enregistre sa validation
+    // de la classe et de la période dans les données de l'essai avant sa publication (aucune vérification ne change).
+    const report = calculateConsolidatedReport(await loadConsolidatedSchoolClass(db, "s", "y", "class"));
+    records.gradeValidations = [{ id: validationId("s", "y", "class", "period_1"), schoolId: "s", schoolYearId: "y", classId: "class", slot: "period_1", status: "validated", fingerprint: reportFingerprint(report, "period_1"), validatedBy: "prefect" }];
     const first = await executeGradePublication({ db, caller: { uid: "prefect", role: "study_director", schoolId: "s" }, body: { ...publish, requestId: "request_prefect_123456", expectedPublicationId: null } });
     const before = records.gradePublicationRuns.length;
     await expect(executeGradePublication({ db, caller: director, body: { ...publish, expectedPublicationId: null } }))
@@ -152,7 +159,7 @@ describe("lot R1 : le premier qui publie gagne", () => {
 
   it("sans expectedPublicationId (ancien écran), la publication se fait comme avant", async () => {
     const { db, records } = fixture();
-    records.users.push({ id: "prefect", role: "study_director", schoolId: "s", active: true });
+    records.users.push({ id: "prefect", role: "study_director", schoolId: "s", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
     await executeGradePublication({ db, caller: { uid: "prefect", role: "study_director", schoolId: "s" }, body: { ...publish, requestId: "request_prefect_123456" } });
     await expect(executeGradePublication({ db, caller: director, body: publish })).resolves.toMatchObject({ ok: true });
   });
