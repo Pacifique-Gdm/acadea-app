@@ -4,6 +4,19 @@
 import { getCurrentFirebaseIdToken } from "../../services/auth";
 import { resolveApiUrl } from "../../config/apiUrl";
 import type { AppUser } from "../../types";
+import { ServerReachError } from "../../services/serverRequest";
+
+/**
+ * Réponse du serveur pour les blocs du Préfet. Réponse illisible (serveur non joint, page d'erreur de l'hébergeur) :
+ * message commun « Impossible de joindre Acadéa… » au lieu d'un vague « … indisponible ». Lecture seule.
+ */
+export async function readPrefectPayload<T>(response: Response): Promise<T & { error?: string }> {
+  try {
+    return await response.json() as T & { error?: string };
+  } catch (cause) {
+    throw new ServerReachError("unreachable", cause);
+  }
+}
 
 export interface PrefectDashboard {
   sections: string[];
@@ -53,7 +66,7 @@ export async function loadPrefectDashboard(uid: string, schoolId: string, school
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "prefect-dashboard", schoolId, schoolYearId, today }),
   });
-  const payload = await response.json().catch(() => ({})) as Partial<PrefectDashboard> & { error?: string };
+  const payload = await readPrefectPayload<Partial<PrefectDashboard>>(response);
   if (!response.ok || !payload.enrollment || !payload.presence || !payload.difficulty || !payload.approvedAbsences) {
     throw new Error(payload.error || "Tableau de pilotage indisponible.");
   }
