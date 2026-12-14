@@ -10,7 +10,7 @@
 // L'ancienne année reste intacte. Captures 1366 et 320 après la fin des chargements ; montants joints en JSON.
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import manageSchool from "../api/manage-school.js";
 import manageFinancial from "../api/manage-financial-transaction.js";
@@ -19,6 +19,7 @@ import { feeAppliesToHistoricalStudent } from "../api/_lib/financialTransactions
 import { examPendingId } from "../api/_lib/archivedStudentsImport.js";
 import { toMoneyMinor } from "../api/_lib/money.js";
 import { studentForPersistence } from "../src/utils/studentYearTransition.js";
+import { renderPdfPages } from "../scripts/pdfPagesToPng.mjs";
 import { fixture, invoke, students as openStudents } from "./support/emulatorRecipe";
 
 const WIDE = { width: 1366, height: 900 };
@@ -42,13 +43,15 @@ async function openMenuTool(page: Page, search: string, key: string) {
 test("passage d'année : redoublant, attente de l'Examen d'État, arriéré compté une fois, au centime", async ({ browser }) => {
   test.setTimeout(480_000);
   const f = fixture(), sessions: BrowserContext[] = [];
-  const shot = async (page: Page, name: string) => {
+  const shot = async (page: Page, name: string, focus?: Locator) => {
     await settled(page);
     await page.setViewportSize(WIDE);
     await settled(page);
+    if (focus) await focus.scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`${name}-1366.png`) });
     await page.setViewportSize(NARROW);
     await settled(page);
+    if (focus) await focus.scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath(`${name}-320.png`) });
     await page.setViewportSize(WIDE);
   };
@@ -148,7 +151,7 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await expect(summary).toContainText("4ème Humanité Sciences - A : 2 en attente de l'Examen d'État");
     await expect(summary).toContainText("8ème CTEB : 1 passe en 1ère Humanité, à placer dans une option");
     await expect(drawer.getByLabel("Résumé avant confirmation")).toContainText("0 élève archivé (quitte l'école)");
-    await shot(page, "3-passage-resume-par-classe");
+    await shot(page, "3-passage-resume-par-classe", summary);
     await drawer.getByRole("button", { name: "Continuer" }).click();
     await drawer.getByPlaceholder("CONFIRMER LE PASSAGE D'ANNÉE").fill("CONFIRMER LE PASSAGE D'ANNÉE");
     await drawer.getByRole("button", { name: "Confirmer le passage d'année" }).click();
@@ -173,8 +176,23 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
     await expect(drawer.getByLabel("Élèves du passage")).toContainText("Redouble");
     await shot(page, "6-consultation-recherche");
     await drawer.getByLabel("Rechercher un élève du passage").fill("");
+    await page.evaluate(() => {
+      const original = URL.createObjectURL;
+      URL.createObjectURL = function (blob) {
+        if (blob instanceof Blob && blob.type === "application/pdf") void blob.arrayBuffer().then((buffer) => {
+          let binary = "";
+          for (const byte of new Uint8Array(buffer)) binary += String.fromCharCode(byte);
+          (window as unknown as { __pdfBytes: string }).__pdfBytes = btoa(binary);
+        });
+        return original(blob);
+      };
+    });
     await drawer.getByRole("button", { name: "Exporter PDF" }).click();
     await expect(page.locator("iframe[data-pdf-frame]")).toBeVisible({ timeout: 30_000 });
+    await page.waitForFunction(() => !!(window as unknown as { __pdfBytes?: string }).__pdfBytes, null, { timeout: 60_000 });
+    const pdfBytes = Buffer.from(await page.evaluate(() => (window as unknown as { __pdfBytes: string }).__pdfBytes), "base64");
+    expect(pdfBytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(await renderPdfPages(browser, pdfBytes, test.info().outputPath("7-consultation-pdf-pages.png"))).toBeGreaterThan(0);
     await shot(page, "7-consultation-pdf");
     await page.locator("button[data-pdf-close]").click();
     await page.getByRole("button", { name: "Fermer le passage d'année" }).click();
