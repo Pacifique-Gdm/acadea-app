@@ -183,7 +183,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
   }) : undefined, [consolidatedData, school.id, year.id]);
 
   async function saveMax() {
-    if (!assignment || !data || savingRef.current || loading || confirmation !== "maximum" || confirmationText !== maxScoreConfirmation(Boolean(config))) return;
+    if (!assignment || !data || savingRef.current || loading || confirmation !== "maximum" || !confirmationMatches(confirmationText, maxScoreConfirmation(Boolean(config)))) return;
     const value = Number(maxScore);
     const message = validateMaxScore(value, data.entries.filter((item) => item.classId === assignment.classId && item.subjectId === assignment.subjectId && item.gradingSlot === slot));
     if (message) return setError(message);
@@ -209,7 +209,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     if (!payload.length) return setSuccess("Aucune modification à enregistrer.");
     const invalid = payload.map((item) => validateScore(item.score, item.status, config.maxScore)).find(Boolean);
     if (invalid) return setError(invalid);
-    if (modifiesPersisted && (!confirmed || confirmation !== "grade" || !confirmationMatches(confirmationText, "MODIFIER LA CÔTE"))) {
+    if (modifiesPersisted && (!confirmed || confirmation !== "grade" || !confirmationMatches(confirmationText, "MODIFIER LA COTE"))) {
       setConfirmation("grade"); setConfirmationText(""); return;
     }
     savingRef.current = true; setSaving(true); setError(""); setSuccess("");
@@ -238,9 +238,9 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
 
   const confirmationPanel = (kind: "maximum" | "grade") => confirmation === kind && <section className="mt-2 grid gap-3 rounded border border-amber-300 bg-amber-50 p-3" aria-label="Confirmation de cotation">
     <h3 className="font-bold">{kind === "maximum" ? "Confirmer la cote maximale" : "Confirmer la modification des cotes"}</h3>
-    <p className="text-sm">Saisissez exactement <strong>{kind === "maximum" ? maxScoreConfirmation(Boolean(config)) : "MODIFIER LA CÔTE"}</strong> pour confirmer.</p>
+    <p className="text-sm">Saisissez exactement <strong>{kind === "maximum" ? maxScoreConfirmation(Boolean(config)) : "MODIFIER LA COTE"}</strong> pour confirmer.</p>
     <input className="input" aria-label="Phrase de confirmation" value={confirmationText} onChange={(event) => setConfirmationText(event.target.value)} autoComplete="off" autoFocus />
-    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setConfirmation(null); setConfirmationText(""); if (kind === "maximum") { setEditingMaxScore(false); setMaxScore(config ? String(config.maxScore) : ""); } }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={saving || confirmationText !== (kind === "maximum" ? maxScoreConfirmation(Boolean(config)) : "MODIFIER LA CÔTE")} onClick={() => void (kind === "maximum" ? saveMax() : saveEntries(true))}>Confirmer</button></div>
+    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setConfirmation(null); setConfirmationText(""); if (kind === "maximum") { setEditingMaxScore(false); setMaxScore(config ? String(config.maxScore) : ""); } }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={saving || confirmationText !== (kind === "maximum" ? maxScoreConfirmation(Boolean(config)) : "MODIFIER LA COTE")} onClick={() => void (kind === "maximum" ? saveMax() : saveEntries(true))}>Confirmer</button></div>
   </section>;
 
   const renderTitularView = () => {

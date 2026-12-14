@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { SMALL_PHONE_QUERY } from "../../hooks/useSmallPhone";
 
 /** « Accueil plat » (demande de Pacifique, 8/12/2026) : petites pièces communes à l'Accueil de
  * l'école et à celui de la Coordination. Le style est dans styles.css (classes « relief- »).
@@ -18,17 +17,16 @@ function thousandGroups(number: string) {
   return groups.map((group, index) => index < groups.length - 1 ? <Fragment key={index}>{group}{"\u202f"}<wbr /></Fragment> : <Fragment key={index}>{group}</Fragment>);
 }
 
-/** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque chiffre tient sur sa ligne,
- * la même pour les 6 cartes. La monnaie passe à la ligne en dessous si besoin ; rien ne déborde. */
+/** Sur téléphone (cartes avec icônes, 3 par ligne) : la plus grande taille où chaque montant tient sur sa ligne,
+ * la même pour les 6 cartes. La monnaie reste collée au dernier groupe de chiffres (petit lot « Cotes », 14/12/2026 :
+ * le « $ » ne part plus seul à la ligne) ; rien ne déborde. */
 function fitPhoneAmounts(box: HTMLElement) {
   const values = [...box.querySelectorAll<HTMLElement>(".relief-case > p:last-child")];
   for (const value of values) value.style.fontSize = "";
   if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 639px)").matches) return;
   // Petit téléphone (moins de 400 px) : le chiffre peut passer sur 2 lignes entre les milliers ; il suffit que rien ne déborde.
-  const smallPhone = window.matchMedia(SMALL_PHONE_QUERY).matches;
-  const fits = () => values.every((value) => smallPhone
-    ? value.scrollWidth <= value.clientWidth + 0.5
-    : (value.querySelector<HTMLElement>(".relief-chiffre") ?? value).getBoundingClientRect().width <= value.clientWidth + 0.5);
+  // La monnaie étant collée au chiffre, on mesure toute la ligne (chiffre et monnaie) sur tous les téléphones.
+  const fits = () => values.every((value) => value.scrollWidth <= value.clientWidth + 0.5);
   for (const size of PHONE_AMOUNT_SIZES) {
     for (const value of values) value.style.fontSize = `${size}px`;
     if (fits()) return;
@@ -37,7 +35,7 @@ function fitPhoneAmounts(box: HTMLElement) {
 
 /** Les 6 montants : 3 par ligne sur ordinateur, où la taille suit le plus long montant ; un par ligne sur téléphone.
  * Avec des icônes (Accueil de l'école, 10/12/2026) : petit carré gris clair devant le nom, et 3 par ligne sur téléphone
- * aussi ; le chiffre n'est jamais coupé, la monnaie peut passer à la ligne en dessous. Jamais de montant coupé.
+ * aussi ; le chiffre n'est jamais coupé, la monnaie reste collée au chiffre (14/12/2026). Jamais de montant coupé.
  * phoneThree (Accueil de l'école, décision de Pacifique du 10/12/2026) : sans icône, mais toujours 3 par ligne sur téléphone. */
 export function ReliefAmounts({ items, phoneThree = false }: { items: [label: string, value: string, icon?: LucideIcon][]; phoneThree?: boolean }) {
   const parts = items.map(([label, value, icon]) => ({ label, value, icon, match: MONEY.exec(value) }));
@@ -64,7 +62,7 @@ export function ReliefAmounts({ items, phoneThree = false }: { items: [label: st
         {parts.map(({ label, value, icon: Icon, match }) => (
           <div key={label} className="relief-case">
             <p className="text-slate-500">{Icon && <span className="relief-icone" aria-hidden="true"><Icon /></span>}<span>{label}</span></p>
-            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{thousandGroups(match[1])}</span>{match[2]}<wbr /><small>{match[3]}</small></> : value}</p>
+            <p className="font-bold text-ink">{match ? <><span className="relief-chiffre">{thousandGroups(match[1])}</span>{match[2]}<small>{match[3]}</small></> : value}</p>
           </div>
         ))}
       </div>

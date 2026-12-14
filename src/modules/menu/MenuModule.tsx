@@ -1014,7 +1014,7 @@ export function MenuModule({
                         <p className="mt-1 break-words text-sm text-red-800">Cette action supprimera cette option de l’école. Pour confirmer, saisissez exactement : {SCHOOL_OPTION_DELETE_CONFIRMATION}</p>
                       </div>
                       <input aria-label="Confirmation de suppression de l’option" value={schoolOptionDeleteConfirmation} onChange={(event) => setSchoolOptionDeleteConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" />
-                      <ErrorNotice error={schoolOptionDeleteError} onRetry={() => void confirmSchoolOptionRemoval()} />
+                      <ErrorNotice error={schoolOptionDeleteError} onRetry={() => void confirmSchoolOptionRemoval()} retryOnlyIfUseful />
                       <div className="grid w-full grid-cols-2 gap-2">
                         <button type="button" className="secondary-button min-w-0 w-full justify-center" onClick={closeSchoolOptionRemoval} disabled={schoolOptionDeleting}>Annuler</button>
                         <button type="button" className="primary-button min-w-0 w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void confirmSchoolOptionRemoval()} disabled={!isSchoolOptionDeleteConfirmation(schoolOptionDeleteConfirmation) || schoolOptionDeleting}>Supprimer</button>
