@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.74.6] — 2026-12-14 — Correction
+- Compte de Direction sans section : aucun enseignant créé, modifié, archivé ou réactivé
+- Réactiver un compte sans section : la section est demandée
+- Section de l'élève : plus de « Primaire » par défaut quand la classe est inconnue
+- Petit lot : « Cotes » partout et défauts d'affichage
+
 ## [1.74.5] — 2026-12-14 — Correction
 - Trois messages distincts, chacun avec quoi faire : « Pas d'Internet », « Impossible de joindre Acadéa », « Accès refusé »
 - Paiement : « Rien n'est enregistré » seulement quand c'est certain ; si la réponse s'est perdue, vérifier l'historique avant de recommencer
