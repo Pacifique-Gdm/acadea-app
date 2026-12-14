@@ -108,7 +108,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
         ]),
         myOwnSpaceFamily({ user, school }),
       ]} />}
-    {archiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} onClose={() => setArchiveOpen(false)} />}
+    {archiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setArchiveOpen(false)} />}
     {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}
     {studentsOpen&&data.teacher&&<TeacherStudentsDrawer user={user} school={school} year={year} data={data} onClose={()=>setStudentsOpen(false)}/>}

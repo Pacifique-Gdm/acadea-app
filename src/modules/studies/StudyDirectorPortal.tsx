@@ -90,7 +90,7 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
       myOwnSpaceFamily({ user, school, staffChildren: true }),
     ]} />}
   </main>
-  {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} onClose={() => setDrawer(null)} />}
+  {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setDrawer(null)} />}
   {drawer === "prefect-discipline" && isPrefectOfStudies(user) && <AdminDrawer title="Discipline" closeLabel="Fermer la discipline" onClose={() => setDrawer(null)}><PrefectDisciplineContent uid={user.id} schoolId={school.id} schoolYearId={year.id} /></AdminDrawer>}
   {drawer === "grade-validation" && isPrefectOfStudies(user) && <AdminDrawer title="Validation des bulletins" closeLabel="Fermer la validation des bulletins" onClose={() => setDrawer(null)}><GradeValidationContent school={school} year={year} classes={data.classes} sections={userSectionIds(user)} /></AdminDrawer>}
   {/* Lot 10 : fiches de visite des conseillers pédagogiques (sections du compte), en lecture seule. */}
