@@ -1,6 +1,5 @@
 import { countLabel, isPluralCount, plural } from "../../utils/plural";
 import { useEffect, useRef, useState } from "react";
-import { Upload } from "lucide-react";
 import { AdminDrawer } from "../ui";
 import { requestArchivedStudentsImport, type AnnualDecision, type AnnualDecisionGroup, type AnnualClassSummaryRow, type AnnualRosterStudent, type ArchivedStudentsImportStatus } from "../../services/provisioning";
 import { annualExitReason } from "../../utils/studentYearTransition.js";
@@ -205,7 +204,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               <div className="grid grid-cols-2 gap-2">
               <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking} onClick={() => void goToStep(step - 1)}>Annuler</button>
               <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" aria-label="Confirmer le passage d'année" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
-                <Upload className="h-4 w-4 shrink-0" />{busy ? "En cours…" : "Confirmer"}
+                {busy ? "En cours…" : "Confirmer"}
               </button>
               </div>
               {busy && <p role="status" className="text-xs">Passage d'année en cours… {status?.phase ?? "préparation"}</p>}
