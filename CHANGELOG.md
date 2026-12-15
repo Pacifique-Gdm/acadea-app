@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.0] — 2026-12-15 — Fonctionnalité
+- Cotes par section : le titulaire de la classe valide les cotes, puis le Préfet ou le Directeur des études publie ; « Déjà publié par… » si une autre personne a déjà publié
+
 ## [1.78.4] — 2026-12-15 — Correction
 - Le bouton s'appelle « PDF » sur tous les écrans, toujours à droite et à la même hauteur que ses voisins ; filtres des Élèves, « Administrateurs » et « Proposition provisoire » lisibles en entier
 

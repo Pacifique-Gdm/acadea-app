@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { executeGradePublication } from "./gradePublication.js";
-import { prefectCoversClass, validationRequired } from "./gradeValidation.js";
+import { resolveClassTitular } from "./classTitular.js";
 
 type Row = { id: string; [key: string]: unknown };
 
@@ -73,78 +73,105 @@ const validate = async (db: unknown, caller = prefect) => {
   return executeGradePublication({ db, caller, body: { ...base, action: "grades-validation-validate", classId: "class", slot: "period_1", expectedFingerprint: current.validations.period_1.fingerprint } });
 };
 
-describe("lot P6 : validation exigée seulement si un Préfet existe pour la section", () => {
-  it("calcul : Préfet de la section, Préfet d'une autre section, Préfet sans section, Préfet inactif", () => {
-    const school = { educationLevels: ["Primaire", "Secondaire"] };
-    const prefectP = { role: "study_director", studyFunction: "prefect_of_studies", schoolId: "s", sectionIds: ["Primaire"] };
-    expect(validationRequired([prefectP], school, "s", "Primaire")).toBe(true);
-    expect(validationRequired([prefectP], school, "s", "Secondaire")).toBe(false);
-    expect(validationRequired([{ ...prefectP, sectionIds: [] }], school, "s", "Primaire")).toBe(false);
-    expect(validationRequired([{ ...prefectP, active: false }], school, "s", "Primaire")).toBe(false);
-    expect(validationRequired([{ ...prefectP, studyFunction: undefined }], school, "s", "Primaire")).toBe(false);
-    expect(validationRequired([{ ...prefectP, schoolId: "autre" }], school, "s", "Primaire")).toBe(false);
+// Oui de Pacifique (15/12/2026, « Oui pour le lot 1 ») : le TITULAIRE valide, à la place du Préfet.
+const titular = { uid: "titular-user", role: "teacher", schoolId: "s" };
+/** Même base, avec l'enseignant de la classe (Primaire : seul enseignant, donc titulaire d'office). */
+function titularFixture() {
+  const { db, records, writes } = fixture();
+  records.teachers = [{ id: "teacher", schoolId: "s", schoolYearId: "y", userId: "titular-user", status: "active" }];
+  records.users.push({ id: "titular-user", role: "teacher", schoolId: "s", active: true, name: "Paul Kabongo" });
+  type Ref = { set: (row: Row, options?: { merge?: boolean }) => Promise<void> };
+  const batch = () => {
+    const queued: Array<() => Promise<void>> = [];
+    return { set: (ref: Ref, row: Row, options?: { merge?: boolean }) => { queued.push(() => ref.set(row, options)); }, commit: async () => { for (const run of queued) await run(); } };
+  };
+  // Le nombre de fiches trouvées (`size`), lu par le contrôle de l'enseignant connecté.
+  type Query = { where: (field: string, op: string, value: unknown) => Query; limit: () => Query; get: () => Promise<{ docs: unknown[] }> };
+  const sized = (query: Query): Query => ({
+    where: (field, op, value) => sized(query.where(field, op, value)), limit: () => sized(query.limit()),
+    get: async () => { const found = await query.get(); return { ...found, size: found.docs.length }; },
+  });
+  return { db: { ...db, batch, collection: (name: string) => sized(db.collection(name) as Query) }, records, writes };
+}
+
+describe("validation exigée pour toute classe, par son titulaire", () => {
+  it("calcul : titulaire désigné, enseignant unique au Primaire, enseignant inactif, autre classe", () => {
+    const schoolClass = { id: "class", schoolId: "s" };
+    const course = (teacherId: string, classId = "class") => ({ classId, teacherId, active: true });
+    const find = (section: string, options: object) => resolveClassTitular({ schoolClass, section, titulars: [], assignments: [], activeTeacherIds: new Set(["t1", "t2"]), ...options });
+    const named = [{ classId: "class", teacherId: "t1", active: true }];
+    expect(find("Secondaire", { titulars: named })).toEqual({ teacherId: "t1", designated: true });
+    expect(find("Secondaire", { assignments: [course("t1")] })).toBeUndefined();
+    expect(find("Primaire", { assignments: [course("t1")] })).toEqual({ teacherId: "t1", designated: false });
+    expect(find("Primaire", { assignments: [course("t1"), course("t2")] })).toBeUndefined();
+    expect(find("Secondaire", { titulars: named, activeTeacherIds: new Set(["t2"]) })).toBeUndefined();
+    expect(find("Primaire", { assignments: [course("t1", "autre")] })).toBeUndefined();
   });
 
-  it("classe sans section : seulement un Préfet dont les sections couvrent toute l'école", () => {
-    const school = { educationLevels: ["Primaire", "Secondaire"] };
-    expect(prefectCoversClass({ sectionIds: ["Primaire"] }, school, undefined)).toBe(false);
-    expect(prefectCoversClass({ sectionIds: ["Primaire", "Secondaire"] }, school, undefined)).toBe(true);
+  it("classe sans section connue : seul un titulaire désigné compte", () => {
+    const input = { schoolClass: { id: "class" }, section: undefined, assignments: [{ classId: "class", teacherId: "t1", active: true }], activeTeacherIds: new Set(["t1"]) };
+    expect(resolveClassTitular({ ...input, titulars: [] })).toBeUndefined();
+    expect(resolveClassTitular({ ...input, titulars: [{ classId: "class", teacherId: "t1", active: true }] })).toEqual({ teacherId: "t1", designated: true });
   });
 
-  it("sans Préfet pour la section : la Direction des études publie comme aujourd'hui", async () => {
-    const { db, records } = fixture();
+  it("sans Préfet pour la section : la validation du titulaire est exigée aussi", async () => {
+    const { db, records } = titularFixture();
     records.users = records.users.filter((user) => user.id !== "prefect");
-    expect(await status(db)).toEqual({ required: false });
-    const options = await executeGradePublication({ db, caller: director, body: { ...base, action: "grades-options", classId: "class" } });
-    expect(options).not.toHaveProperty("validations");
+    expect((await status(db)).validations.period_1).toMatchObject({ validated: false });
+    await expect(executeGradePublication({ db, caller: director, body: publish })).rejects.toMatchObject({ status: 409, code: "validation-required" });
+    expect(records.publishedGradeResults).toHaveLength(0);
+    await validate(db, titular);
     await expect(executeGradePublication({ db, caller: director, body: publish })).resolves.toMatchObject({ ok: true, publishedCount: 1 });
   });
 
-  it("avec un Préfet : publication refusée sans validation, puis acceptée après validation", async () => {
-    const { db, records } = fixture();
+  it("avec un titulaire : publication refusée sans validation, puis acceptée après validation", async () => {
+    const { db, records } = titularFixture();
     await expect(executeGradePublication({ db, caller: director, body: publish })).rejects.toMatchObject({ status: 409, code: "validation-required" });
     expect(records.publishedGradeResults).toHaveLength(0);
-    await validate(db);
+    await validate(db, titular);
     const options = await executeGradePublication({ db, caller: director, body: { ...base, action: "grades-options", classId: "class" } });
-    expect(options.validations.period_1).toMatchObject({ validated: true, stale: false, validatedByName: "Jean Kasa", validatedByFunction: "Préfet d'études" });
+    expect(options.validations.period_1).toMatchObject({ validated: true, stale: false, validatedByName: "Paul Kabongo" });
     expect(options.validations.period_2).toMatchObject({ validated: false });
     await expect(executeGradePublication({ db, caller: director, body: publish })).resolves.toMatchObject({ ok: true, publishedCount: 1 });
   });
 
   it("une cote modifiée après la validation demande une nouvelle validation", async () => {
-    const { db, records } = fixture();
-    await validate(db);
+    const { db, records } = titularFixture();
+    await validate(db, titular);
     records.gradeEntries[0].score = 15;
     await expect(executeGradePublication({ db, caller: director, body: publish })).rejects.toMatchObject({ status: 409, message: expect.stringContaining("nouvelle validation") });
     expect((await status(db)).validations.period_1).toMatchObject({ validated: false, stale: true });
   });
 
-  it("le Préfet valide ce qu'il a vu : empreinte différente → rechargez", async () => {
-    const { db } = fixture();
-    await expect(executeGradePublication({ db, caller: prefect, body: { ...base, action: "grades-validation-validate", classId: "class", slot: "period_1", expectedFingerprint: "ancienne" } })).rejects.toMatchObject({ status: 409 });
+  it("le titulaire valide ce qu'il a vu : empreinte différente → rechargez", async () => {
+    const { db } = titularFixture();
+    await expect(executeGradePublication({ db, caller: titular, body: { ...base, action: "grades-validation-validate", classId: "class", slot: "period_1", expectedFingerprint: "ancienne" } })).rejects.toMatchObject({ status: 409 });
   });
 
   it("annulation de la validation : la publication redevient refusée", async () => {
-    const { db } = fixture();
-    await validate(db);
-    await executeGradePublication({ db, caller: prefect, body: { ...base, action: "grades-validation-cancel", classId: "class", slot: "period_1" } });
+    const { db } = titularFixture();
+    await validate(db, titular);
+    await executeGradePublication({ db, caller: titular, body: { ...base, action: "grades-validation-cancel", classId: "class", slot: "period_1" } });
     await expect(executeGradePublication({ db, caller: director, body: publish })).rejects.toMatchObject({ status: 409 });
   });
 
-  it("seul le Préfet de la section valide : refus du Directeur des études et du Préfet d'une autre section", async () => {
-    const { db, records } = fixture();
-    await expect(validate(db, director)).rejects.toMatchObject({ status: 403 });
-    records.users.find((user) => user.id === "prefect-sec")!.sectionIds = ["Secondaire"];
-    await expect(validate(db, { uid: "prefect-sec", role: "study_director", schoolId: "s" })).rejects.toMatchObject({ status: 403 });
+  it("seul le titulaire de la classe valide : refus du Directeur, des Préfets et d'un autre enseignant", async () => {
+    const { db, records } = titularFixture();
+    records.teachers.push({ id: "other", schoolId: "s", schoolYearId: "y", userId: "other-teacher", status: "active" });
+    records.users.push({ id: "other-teacher", role: "teacher", schoolId: "s", active: true, name: "Autre Enseignant" });
+    const attempt = (caller: typeof director) => executeGradePublication({ db, caller, body: { ...base, action: "grades-validation-validate", classId: "class", slot: "period_1" } });
+    for (const caller of [director, prefect, { ...prefect, uid: "prefect-sec" }, { ...titular, uid: "other-teacher" }]) {
+      await expect(attempt(caller)).rejects.toMatchObject({ status: 403 });
+    }
     expect(records.gradeValidations).toHaveLength(0);
   });
 
   it("refus en année archivée et pour une période sans résultat complet", async () => {
-    const { db, records } = fixture();
-    const current = await status(db, prefect);
-    await expect(executeGradePublication({ db, caller: prefect, body: { ...base, action: "grades-validation-validate", classId: "class", slot: "period_2", expectedFingerprint: current.validations.period_2.fingerprint } })).rejects.toMatchObject({ status: 409 });
+    const { db, records } = titularFixture();
+    const current = await status(db, titular);
+    await expect(executeGradePublication({ db, caller: titular, body: { ...base, action: "grades-validation-validate", classId: "class", slot: "period_2", expectedFingerprint: current.validations.period_2.fingerprint } })).rejects.toMatchObject({ status: 409 });
     records.schoolYears[0].status = "archived";
-    await expect(validate(db)).rejects.toMatchObject({ status: 403 });
+    await expect(validate(db, titular)).rejects.toMatchObject({ status: 403 });
   });
 
   it("aucun nouveau fichier api/ et aucune règle de sécurité modifiée pour gradeValidations", () => {

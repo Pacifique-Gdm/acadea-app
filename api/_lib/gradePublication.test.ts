@@ -1,10 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { executeGradePublication } from "./gradePublication.js";
 import { loadConsolidatedSchoolClass } from "./teacherGrading.js";
 import { calculateConsolidatedReport } from "./consolidatedGrading.js";
 import { reportFingerprint, validationId } from "./gradeValidation.js";
 
 type Row = { id: string; [key: string]: unknown };
+
+// 15/12/2026 (« Oui pour le lot 1 ») : la classe a un titulaire, qui a validé la période 1.
+let validatedFingerprint = "";
+beforeAll(async () => {
+  validatedFingerprint = reportFingerprint(calculateConsolidatedReport(await loadConsolidatedSchoolClass(fixture().db, "s", "y", "class")), "period_1");
+});
 
 function fixture() {
   const records: Record<string, Row[]> = {
@@ -24,7 +30,10 @@ function fixture() {
     parents: [{ id: "parent", schoolId: "s", schoolYearId: "y", studentIds: ["student"], status: "active" }, { id: "other", schoolId: "s", schoolYearId: "y", studentIds: [], status: "active" }],
     feeTypes: [{ id: "minerval", schoolId: "s", schoolYearId: "y", name: "Minerval" }],
     payments: [{ id: "payment", schoolId: "s", schoolYearId: "y", studentId: "student", feeTypeId: "minerval", amount: 150000, currency: "CDF" }],
-    gradePublicationRuns: [], publishedGradeResults: [], notifications: [],
+    gradePublicationRuns: [], publishedGradeResults: [], notifications: [], pedagogicalActivityLogs: [],
+    teachers: [{ id: "teacher", schoolId: "s", schoolYearId: "y", status: "active", fullName: "Paul Kabongo" }],
+    classTitulars: [{ id: "s__y__class", schoolId: "s", schoolYearId: "y", classId: "class", teacherId: "teacher", active: true }],
+    gradeValidations: [{ id: validationId("s", "y", "class", "period_1"), schoolId: "s", schoolYearId: "y", classId: "class", slot: "period_1", status: "validated", validatedAs: "titular", fingerprint: validatedFingerprint, validatedBy: "teacher-user" }],
   };
   const writes: string[] = [];
   const getRow = (path: string) => { const [collection, id] = path.split("/"); return records[collection]?.find((item) => item.id === id); };
@@ -137,30 +146,27 @@ describe("publication serveur des cotes", () => {
 });
 
 describe("lot R1 : le premier qui publie gagne", () => {
-  it("le second reçoit « Déjà modifié par [nom, fonction] » et rien n'est écrit", async () => {
+  it("le second reçoit « Déjà publié par [nom, fonction], le … à … » ; « Continuer » republie ; avant, rien n'est écrit", async () => {
     const { db, records } = fixture();
     records.users.push({ id: "prefect", role: "study_director", studyFunction: "prefect_of_studies", name: "Jean Kasa", schoolId: "s", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
     records.users[0].name = "Marie Lunda";
     const options = await executeGradePublication({ db, caller: director, body: { ...base, action: "grades-options", classId: "class" } });
     expect(options.publications).toEqual({});
-    // 13/12/2026 (accord de Pacifique) : un Préfet avec ses sections compte pour la validation ; on enregistre sa validation
-    // de la classe et de la période dans les données de l'essai avant sa publication (aucune vérification ne change).
-    const report = calculateConsolidatedReport(await loadConsolidatedSchoolClass(db, "s", "y", "class"));
-    records.gradeValidations = [{ id: validationId("s", "y", "class", "period_1"), schoolId: "s", schoolYearId: "y", classId: "class", slot: "period_1", status: "validated", fingerprint: reportFingerprint(report, "period_1"), validatedBy: "prefect" }];
     const first = await executeGradePublication({ db, caller: { uid: "prefect", role: "study_director", schoolId: "s" }, body: { ...publish, requestId: "request_prefect_123456", expectedPublicationId: null } });
     const before = records.gradePublicationRuns.length;
     await expect(executeGradePublication({ db, caller: director, body: { ...publish, expectedPublicationId: null } }))
-      .rejects.toMatchObject({ status: 409, code: "already-modified", message: expect.stringContaining("Déjà modifié par Jean Kasa, Préfet d'études le ") });
+      .rejects.toMatchObject({ status: 409, code: "already-published", message: expect.stringMatching(/^Déjà publié par Jean Kasa, Préfet d'études, le\s\d{2}\/\d{2}\/\d{4} à\s\d{2}\sh\s\d{2}\.$/) });
     expect(records.gradePublicationRuns).toHaveLength(before);
     const reloaded = await executeGradePublication({ db, caller: director, body: { ...base, action: "grades-options", classId: "class" } });
     expect(reloaded.publications.period_1).toMatchObject({ publicationId: first.publicationId, publishedByName: "Jean Kasa", publishedByFunction: "Préfet d'études" });
-    await expect(executeGradePublication({ db, caller: director, body: { ...publish, expectedPublicationId: first.publicationId } })).resolves.toMatchObject({ ok: true, repeated: false });
+    await expect(executeGradePublication({ db, caller: director, body: { ...publish, expectedPublicationId: first.publicationId, republish: true } })).resolves.toMatchObject({ ok: true, repeated: false });
   });
 
-  it("sans expectedPublicationId (ancien écran), la publication se fait comme avant", async () => {
+  it("sans expectedPublicationId (ancien écran), la publication d'une autre personne n'est pas écrasée", async () => {
     const { db, records } = fixture();
     records.users.push({ id: "prefect", role: "study_director", schoolId: "s", active: true, sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] });
     await executeGradePublication({ db, caller: { uid: "prefect", role: "study_director", schoolId: "s" }, body: { ...publish, requestId: "request_prefect_123456" } });
-    await expect(executeGradePublication({ db, caller: director, body: publish })).resolves.toMatchObject({ ok: true });
+    await expect(executeGradePublication({ db, caller: director, body: publish })).rejects.toMatchObject({ status: 409, code: "already-published", message: expect.stringContaining("Déjà publié par ") });
+    expect(records.gradePublicationRuns).toHaveLength(1);
   });
 });

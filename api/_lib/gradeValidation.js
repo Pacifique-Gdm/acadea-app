@@ -1,46 +1,21 @@
 import { createHash } from "node:crypto";
 import { GradingApiError } from "./teacherGrading.js";
-import { PREFECT_FUNCTION } from "./prefectDashboard.js";
-import { getSchoolSections, normalizeSchoolSection, userSectionIds } from "./sectionAuthority.js";
+import { knownClassSection, loadClassTitular } from "./classTitular.js";
 
-// Lot P6 (Préfet d'études) : validation des bulletins avant publication.
-// - La validation n'est EXIGÉE que si un Préfet d'études actif existe pour la section de la classe.
-//   Sinon, la Direction des études publie comme aujourd'hui, sans aucun changement.
-// - Un Préfet existe pour une section si l'une de ses sections est celle de la classe ; pour une classe
-//   sans section, si ses sections couvrent toutes celles de l'école (règle unique des sections).
-//   Un Préfet sans aucune section ne compte pas (comme pour P1 et P2 : il ne voit rien).
+// Validation des cotes avant publication (décision de Pacifique, accord écrit du 15/12/2026).
+// - C'est le TITULAIRE de la classe qui valide, dans toutes les écoles (avant : le Préfet, s'il y en avait un).
+// - Classe SANS titulaire (décision de Pacifique, choix B) : le Directeur de la section ou le Préfet valide à sa place.
+//   La validation porte sa propre marque (`validatedAs: "direction"`). Dès qu'un titulaire est nommé, elle ne compte
+//   plus pour une nouvelle publication : lui seul valide.
 // - La validation est rangée dans `gradeValidations`, écrite et lue par le serveur seulement
 //   (la règle générale « tout refusé » de firestore.rules la couvre déjà : aucune règle ne change).
 // - Elle porte l'empreinte des résultats de la classe pour la période : si une cote change après
 //   la validation, une nouvelle validation est demandée.
+// - Une ancienne validation faite par un Préfet (sans `validatedAs`) ne suffit plus.
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
-const serialize = (snapshot) => snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
 
 export const validationId = (schoolId, schoolYearId, classId, slot) => `grade_validation_${digest(JSON.stringify([schoolId, schoolYearId, classId, slot]))}`;
-
-const activePrefect = (user, schoolId) => user?.role === "study_director" && user.schoolId === schoolId && user.studyFunction === PREFECT_FUNCTION
-  && user.active !== false && user.status !== "inactive";
-
-/** Vrai si ce Préfet (compte `users`) est responsable de la section de la classe. */
-export function prefectCoversClass(user, school, classSection) {
-  const sections = userSectionIds(user);
-  if (!sections.length) return false;
-  const section = normalizeSchoolSection(classSection);
-  if (section) return sections.includes(section);
-  const schoolSections = getSchoolSections(school);
-  return schoolSections.length > 0 && schoolSections.every((item) => sections.includes(item));
-}
-
-/** Calcul pur : la validation est-elle exigée pour cette classe ? */
-export function validationRequired(users, school, schoolId, classSection) {
-  return users.some((user) => activePrefect(user, schoolId) && prefectCoversClass(user, school, classSection));
-}
-
-export async function loadValidationRequired(db, school, schoolId, classSection) {
-  const users = serialize(await db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "study_director").get());
-  return validationRequired(users, school, schoolId, classSection);
-}
 
 /** Empreinte des résultats de la période (élèves, cotes, pourcentages, rangs). */
 export function reportFingerprint(report, slot) {
@@ -52,18 +27,42 @@ export function reportFingerprint(report, slot) {
   return digest(JSON.stringify(rows));
 }
 
-/** État de la validation pour la période : `validated` seulement si les résultats n'ont pas changé depuis. */
-export function validationState(record, fingerprint) {
-  if (!record || record.status !== "validated") return { validated: false, stale: false };
-  const stale = record.fingerprint !== fingerprint;
-  return { validated: !stale, stale, validatedAt: record.validatedAt, validatedBy: record.validatedBy };
+/**
+ * Cours de la classe pour la période. Un cours est encodé quand chaque élève concerné a une cote
+ * (avec sa cote maximale) ou est noté absent.
+ */
+export function courseProgress(report, slot) {
+  return report.courses.map((course) => {
+    const concerned = report.students.filter((row) => row.scores[course.key]);
+    return {
+      key: course.key, classId: course.classId, subjectId: course.subjectId, name: course.name,
+      encoded: concerned.length > 0 && concerned.every((row) => {
+        const status = row.statuses[course.key]?.[slot];
+        return status === "absent" || (status === "graded" && typeof row.scores[course.key][slot] === "number" && typeof row.maxima[course.key]?.[slot] === "number");
+      }),
+    };
+  });
 }
 
-/** Refus serveur de la publication : à appeler dans la transaction de publication. */
-export async function assertPublicationValidated({ db, school, schoolId, schoolYearId, classId, classSection, slot, report }) {
-  if (!(await loadValidationRequired(db, school, schoolId, classSection))) return;
-  const snapshot = await db.doc(`gradeValidations/${validationId(schoolId, schoolYearId, classId, slot)}`).get();
-  const state = validationState(snapshot.exists ? snapshot.data() : null, reportFingerprint(report, slot));
-  if (state.stale) throw new GradingApiError(409, "validation-required", "Les cotes ont changé depuis la validation du Préfet d'études : une nouvelle validation est nécessaire avant la publication.");
-  if (!state.validated) throw new GradingApiError(409, "validation-required", "Validation du Préfet d'études requise avant la publication de cette classe pour cette période.");
+export const TITULAR_MARK = "titular";
+export const DIRECTION_MARK = "direction";
+/** Marque attendue : celle du titulaire s'il y en a un, sinon celle de la Direction des études. */
+export const expectedMark = (titular) => titular ? TITULAR_MARK : DIRECTION_MARK;
+
+/** État de la validation pour la période : `validated` seulement si les résultats n'ont pas changé depuis. */
+export function validationState(record, fingerprint, mark = TITULAR_MARK) {
+  if (!record || record.status !== "validated" || record.validatedAs !== mark) return { validated: false, stale: false };
+  const stale = record.fingerprint !== fingerprint;
+  return { validated: !stale, stale, validatedAt: record.validatedAt, validatedBy: record.validatedBy, ...(mark === DIRECTION_MARK ? { withoutTitular: true } : {}) };
+}
+
+/** Refus serveur de la publication : à appeler dans la transaction de publication. `schoolClass` porte son `id`. */
+export async function assertPublicationValidated({ db, schoolId, schoolYearId, schoolClass, slot, report }) {
+  const section = await knownClassSection(db, schoolClass);
+  const titular = await loadClassTitular(db, schoolId, schoolYearId, schoolClass, section);
+  const snapshot = await db.doc(`gradeValidations/${validationId(schoolId, schoolYearId, schoolClass.id, slot)}`).get();
+  const state = validationState(snapshot.exists ? snapshot.data() : null, reportFingerprint(report, slot), expectedMark(titular));
+  if (state.stale) throw new GradingApiError(409, "validation-required", "Les cotes ont changé depuis la validation : une nouvelle validation est nécessaire avant la publication.");
+  if (!state.validated && !titular) throw new GradingApiError(409, "validation-required", "Cette classe n'a pas de titulaire : validez d'abord les cotes de cette période, ou désignez un titulaire.");
+  if (!state.validated) throw new GradingApiError(409, "validation-required", "Le titulaire doit d'abord valider les cotes de cette classe pour cette période.");
 }
