@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.2] — 2026-12-15 — Correction
+- Accueil sur téléphone : dates et boutons deux par deux ; Répartition des frais : « Consulter les versions » tient dans son bouton
+
 ## [1.79.1] — 2026-12-15 — Correction
 - Élèves et Contrôle sur téléphone : boutons et filtres deux par deux, même hauteur, une seule ligne, « PDF » en dernier
 
