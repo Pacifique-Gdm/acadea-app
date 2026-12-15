@@ -1,6 +1,7 @@
 import{initAdmin}from"./_lib/firebaseAdmin.js";import{verifyActorIdToken,requireActiveApiUser}from"./_lib/activeUser.js";import{executeTeacherGrading,GradingApiError}from"./_lib/teacherGrading.js";import{bucketPhotoSigner}from"./_lib/studentPhotoAccess.js";import{executeGradePublication}from"./_lib/gradePublication.js";import{executeSchoolYearArchive}from"./_lib/schoolYearArchive.js";
 const send=(res,status,body)=>{res.status(status).json(body)};
 import { executeTimetableWorkflow } from "./_lib/timetableWorkflow.js";
+import { HOUR_BLOCK_ACTIONS, executeTimetableBlocks } from "./_lib/timetableBlocks.js";
 import { executeStudyPeriodMutation } from "./_lib/studyPeriodMutations.js";
 import { listPedagogicalActivity, PedagogicalHistoryError } from "./_lib/pedagogicalActivity.js";
 import { OfflineAttendanceError, syncOfflineAttendance } from "./_lib/offlineAttendance.js";
@@ -11,8 +12,8 @@ import { listPrefectStaff } from "./_lib/prefectStaff.js";
 import { loadPrefectPayments } from "./_lib/prefectPayments.js";
 import { listStaffLabels } from "./_lib/staffLabels.js";
 import { executeAttendanceSettings } from "./_lib/attendanceSettingsScope.js";
-import { listAdvisorStudents, listClassVisits, loadAdvisorGrades, loadAdvisorOverview, saveClassVisit } from "./_lib/advisors.js";
-import { listOrientationNotes, loadAdvisorResults, saveOrientationNote } from "./_lib/orientationAdvisor.js";
+import { deleteClassVisit, listAdvisorStudents, listClassVisits, listTeacherVisits, loadAdvisorGrades, loadAdvisorOverview, markTeacherVisitRead, saveClassVisit, saveTeacherVisitReply } from "./_lib/advisors.js";
+import { deleteOrientationNote, listOrientationNotes, loadAdvisorResults, saveOrientationNote } from "./_lib/orientationAdvisor.js";
 import teacherAvailabilityHandler, { TEACHER_AVAILABILITY_ROUTE } from "./_lib/teacherAvailabilityHandler.js";
 // 14/12/2026 : une panne sur l'Accueil ou la discipline du Préfet n'a rien à voir avec les cotes : message clair.
 const internalErrorMessage = (action) => String(action ?? "").startsWith("prefect-")
@@ -77,15 +78,18 @@ export default async function handler(req, res) {
     }
     // Lots 10 et 11 : conseillers (lecture des enseignants, élèves sans argent, cotes ; fiches de visite).
     const advisorActions = { "advisor-overview": loadAdvisorOverview, "advisor-students": listAdvisorStudents, "advisor-grades": loadAdvisorGrades, "class-visits-list": listClassVisits, "class-visit-save": saveClassVisit,
-      "advisor-results": loadAdvisorResults, "orientation-notes-list": listOrientationNotes, "orientation-note-save": saveOrientationNote };
+      "advisor-results": loadAdvisorResults, "orientation-notes-list": listOrientationNotes, "orientation-note-save": saveOrientationNote,
+      // 15/12/2026 : suppression (auteur et administrateur), fiches reçues par l'enseignant, sa lecture et sa réponse.
+      "class-visit-delete": deleteClassVisit, "orientation-note-delete": deleteOrientationNote,
+      "teacher-visits-list": listTeacherVisits, "teacher-visit-read": markTeacherVisitRead, "teacher-visit-reply": saveTeacherVisitReply };
     if (Object.hasOwn(advisorActions, action)) {
       if (Buffer.byteLength(JSON.stringify(body), "utf8") > 32 * 1024) throw new GradingApiError(400, "invalid-argument", "Requête trop volumineuse.");
       await requireActiveApiUser(db, caller);
-      const saving = action === "class-visit-save" || action === "orientation-note-save";
+      const saving = ["class-visit-save", "orientation-note-save", "class-visit-delete", "orientation-note-delete", "teacher-visit-reply"].includes(action);
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: `advisors.${action}`, ...(saving ? API_RATE_LIMITS.FINANCE_MUTATE : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
       return send(res, 200, await advisorActions[action]({ db, caller, body }));
     }
-    const execute = action === "list-pedagogical-history" ? listPedagogicalActivity : action.startsWith("study-period-") || action === "study-class-vacations" ? executeStudyPeriodMutation : action.startsWith("timetable-") ? executeTimetableWorkflow
+    const execute = action === "list-pedagogical-history" ? listPedagogicalActivity : HOUR_BLOCK_ACTIONS.has(action) ? executeTimetableBlocks : action.startsWith("study-period-") || action === "study-class-vacations" ? executeStudyPeriodMutation : action.startsWith("timetable-") ? executeTimetableWorkflow
       : action.startsWith("archive-") ? executeSchoolYearArchive
         : action.startsWith("grades-") ? executeGradePublication : executeTeacherGrading;
     // Liste enseignant : adresses de photo temporaires, signées seulement à la demande.

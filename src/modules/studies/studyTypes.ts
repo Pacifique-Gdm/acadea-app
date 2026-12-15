@@ -102,6 +102,11 @@ export interface TeacherAvailability { id:string; schoolId:string; schoolYearId:
 export type SchedulePeriodType = "course" | "break" | "recess";
 export interface SchedulePeriod { id:string; schoolId:string; schoolYearId:string; label:string; startTime:string; endTime:string; order:number; type:SchedulePeriodType; active:boolean; createdBy:string; createdAt:string; updatedAt:string; vacation?:StudyVacation; dayScope?:"weekdays"|"saturday"; /** Explicit operational-class/day pairs; absent on legacy shared periods. */ targetPairs?:string[]; }
 
+/** Heures réservées sans cours ; sans `section`, pour toute l'école. Écrites par le serveur seulement. */
+export interface BlockedHours { id: string; label: string; section?: SchoolSection; vacation?: StudyVacation; days: StudyDay[]; ranges: Array<{ startTime: string; endTime: string }>; updatedAt?: string; updatedBy?: string; }
+/** Copie figée avec l'horaire. `free` : « classe|jour|période ». Absente des anciens horaires. */
+export interface TimetableHourPlan { blocks: BlockedHours[]; free: string[]; }
+
 export type TimetableStatus = "DRAFT" | "VALID" | "PUBLISHED";
 
 export interface Timetable {
@@ -124,6 +129,7 @@ export interface Timetable {
   publishedBy?: string;
   validationDigest?: string;
   workflowVersion?: number;
+  hourPlan?: TimetableHourPlan;
   generationMetadata: {
     algorithm: "deterministic-backtracking";
     exploredBranches: number;
@@ -156,6 +162,6 @@ export interface TimetableEntry {
 
 export interface StudyRoom { id:string; schoolId:string; schoolYearId:string; name:string; active:boolean; createdBy:string; createdAt:string; updatedAt:string; }
 
-export type ScheduleValidationCode = "EMPTY_TIMETABLE" | "NON_SCHOOL_DAY" | "INVALID_ROOM" | "INVALID_TIME" | "TEACHER_OVERLAP" | "CLASS_OVERLAP" | "ROOM_OVERLAP" | "TEACHER_UNAVAILABLE" | "REST_DAY" | "NON_TEACHING_PERIOD" | "CLASS_VACATION" | "WEEKLY_VOLUME_MISMATCH" | "DAILY_ASSIGNMENT_LIMIT" | "DOUBLE_PERIOD_BROKEN" | "SESSION_PATTERN_BROKEN" | "INVALID_ASSIGNMENT" | "INVALID_SCOPE";
+export type ScheduleValidationCode = "EMPTY_TIMETABLE" | "NON_SCHOOL_DAY" | "INVALID_ROOM" | "INVALID_TIME" | "TEACHER_OVERLAP" | "CLASS_OVERLAP" | "ROOM_OVERLAP" | "TEACHER_UNAVAILABLE" | "REST_DAY" | "NON_TEACHING_PERIOD" | "BLOCKED_HOUR" | "CLASS_VACATION" | "WEEKLY_VOLUME_MISMATCH" | "DAILY_ASSIGNMENT_LIMIT" | "DOUBLE_PERIOD_BROKEN" | "SESSION_PATTERN_BROKEN" | "INVALID_ASSIGNMENT" | "INVALID_SCOPE";
 export interface ScheduleValidationIssue { code: ScheduleValidationCode; message: string; entityId?: string; day?: StudyDay; periodId?: string; metadata?: Record<string, unknown>; }
 export interface ScheduleValidationReport { valid: boolean; errors: ScheduleValidationIssue[]; warnings: ScheduleValidationIssue[]; metrics: { entries: number; assignments: number; teachers: number; classes: number; rooms: number; }; }
