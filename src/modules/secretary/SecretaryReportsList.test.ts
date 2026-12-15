@@ -20,6 +20,6 @@ describe("liste des rapports du Secrétaire", () => {
     expect(source).toContain('<option value="all">Tous les types</option>');
     expect(source).toContain("filterSecretaryReports(reports, queryText, typeFilter || \"all\", labels)");
     expect(source).toContain("exportSecretaryReportListPdf({ rows: visible");
-    expect(source).toContain("Exporter PDF");
+    expect(source).toContain(': "PDF"}');
   });
 });

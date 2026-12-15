@@ -9,6 +9,7 @@ import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymen
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../../components/AllocationSubRubricSelect";
 import { OtherCashInflowForm } from "../../components/finance/OtherCashInflowForm";
+import { usePaymentVerified, verifiedPaymentMessage } from "../../hooks/usePaymentVerified";
 import { FormerStudentPaymentForm } from "../../components/finance/FormerStudentPaymentForm";
 import { isArchivedStudent } from "../../utils/formerStudents";
 import { historyDay } from "../../utils/auditLabels";
@@ -644,6 +645,21 @@ export function ControlModule({
     paymentStudentSearchRef.current?.focus();
   }
 
+  // Garde-fou du double paiement : un paiement resté sans réponse vient d'être vérifié tout seul.
+  usePaymentVerified(({ requestIds, receiptNumber, payment }) => {
+    const verified = payment as Payment | undefined;
+    if (verified?.schoolId !== school.id) return;
+    paymentHistory.prependItem(verified);
+    void refreshExpenseCashBalance().catch(() => {});
+    // Encore à l'écran : la saisie est vidée, pour ne pas être enregistrée une deuxième fois.
+    if (paymentSubmittingRef.current || !paymentAttemptRef.current || !requestIds.includes(paymentAttemptRef.current.requestId)) return;
+    resetStudentDependentPaymentState();
+    setStudentId("");
+    setPaymentStudentQuery("");
+    setCashierControlFeedback(verifiedPaymentMessage(receiptNumber));
+    setCashierControlFeedbackDrawer("payment");
+  });
+
   async function savePayment() {
     if (paymentSubmittingRef.current) return;
     setCashierControlFeedback("");
@@ -690,7 +706,11 @@ export function ControlModule({
     paymentSubmittingRef.current = true;
     setPaymentSubmitting(true);
     try {
-      const payment = await createPaymentTransaction({ schoolYearId: year.id, studentId, feeTypeId: selectedFeeTypeValue, ...(selectedPaymentDebt ? { debtSchoolYearId: selectedPaymentDebt.schoolYearId } : {}), amount: paymentAmount, note: trimmedNote || undefined, clientRequestId: requestId });
+      const payment = await createPaymentTransaction({ schoolYearId: year.id, studentId, feeTypeId: selectedFeeTypeValue, ...(selectedPaymentDebt ? { debtSchoolYearId: selectedPaymentDebt.schoolYearId } : {}), amount: paymentAmount, note: trimmedNote || undefined, clientRequestId: requestId },
+        // Garde-fou du double paiement : gardé sur l'appareil avant l'envoi, vérifié avec le même numéro.
+        { userId: user.id, schoolId: school.id, studentName: [selectedPaymentStudent.nom, selectedPaymentStudent.postnom, selectedPaymentStudent.prenom].filter(Boolean).join(" "),
+          feeName: selectedPaymentDebt?.feeName ?? selectedPaymentFee?.name, currency: selectedPaymentDebt?.currency ?? year.currency ?? school.currency });
+      const recovered = (payment as { recovered?: boolean }).recovered;
       paymentHistory.prependItem(payment);
       void refreshExpenseCashBalance().catch(() => {});
       if (selectedPaymentDebt) {
@@ -709,7 +729,7 @@ export function ControlModule({
       setStudentId("");
       setPaymentStudentQuery("");
       if (user.role === "cashier") {
-        setCashierControlFeedback("Paiement enregistré avec succès.");
+        setCashierControlFeedback(recovered ? `Paiement vérifié et enregistré une seule fois : reçu ${payment.receiptNumber}.` : "Paiement enregistré avec succès.");
         setCashierControlFeedbackDrawer("payment");
       }
     } catch (error) {
@@ -1516,9 +1536,6 @@ export function ControlModule({
               </select>
               <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions} className="lg:flex-1 lg:basis-0" />
               <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full lg:flex-1 lg:basis-0" placeholder="Filtre" ariaLabel="Filtre" />
-              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" type="button">
-                <Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "Exporter PDF"}
-              </button>
               <label className="flex h-10 min-w-0 w-full items-center gap-2 rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0">
                 <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                 <input
@@ -1539,6 +1556,9 @@ export function ControlModule({
               {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" type="button">
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
+              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" type="button">
+                <Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "PDF"}
+              </button>
           </div>
         </div>
         {recordedPersonnelPayment && <div role="status" className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">
@@ -1762,7 +1782,7 @@ export function ControlModule({
               )}
             </>
           )}
-          {cashierControlDrawer === "former" && <FormerStudentPaymentForm school={school} year={year} students={yearData.students} payments={yearData.payments} onRecorded={() => { void refreshExpenseCashBalance().catch(() => {}); }} />}
+          {cashierControlDrawer === "former" && <FormerStudentPaymentForm userId={user.id} school={school} year={year} students={yearData.students} payments={yearData.payments} onRecorded={() => { void refreshExpenseCashBalance().catch(() => {}); }} />}
           {cashierControlDrawer === "personnel" && <PersonnelPaymentForm school={school} year={year} onRecorded={(payment) => { setRecordedPersonnelPayment(payment); setCashierControlDrawer(null); void expenseHistory.loadFirstPage(); void refreshExpenseCashBalance().catch(() => {}); }} />}
           {cashierControlDrawer === "inflow" && <OtherCashInflowForm year={year} onRecorded={(inflow) => {
             cashInflowHistory.prependItem(inflow);

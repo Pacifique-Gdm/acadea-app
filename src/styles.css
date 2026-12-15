@@ -129,8 +129,9 @@ textarea {
     @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f2f55] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink;
   }
 
+  /* Bordure invisible : même hauteur que les listes, les champs et les boutons voisins (15/12/2026). */
   .pdf-export-button {
-    @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f2f55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink;
+    @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded border border-transparent bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f2f55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink;
   }
 
   .secondary-button {
@@ -441,6 +442,9 @@ html.dark .acadea-shimmer::after {
   [data-drawer-panel] [data-drawer-line] [data-line="button-wide"] { flex: 1 1 auto; white-space: nowrap; }
   /* Message ou explication : sous la ligne, sur toute la largeur. */
   [data-drawer-panel] [data-drawer-line] [data-line="full"] { order: 1; flex: 1 0 100%; }
+  /* Bouton « PDF » (15/12/2026) : toujours le dernier à droite de la ligne, même si un filtre s'ajoute après lui. */
+  [data-drawer-panel] [data-drawer-line] .pdf-export-button { order: 1; margin-left: auto; }
+  [data-drawer-panel] .pdf-export-button { min-height: 2.4375rem; }
   /* Fiche d'une école (Super administrateur) : les onglets, un trait, puis les boutons. */
   [data-drawer-panel] [data-drawer-line] [data-line="tabs"],
   [data-drawer-panel] [data-drawer-line] [data-line="actions"] { display: flex; flex: 1 1 auto; gap: 0.5rem; }
@@ -484,12 +488,24 @@ html.dark .acadea-shimmer::after {
    se partagent le reste. Si la place manque vraiment (petit écran, page agrandie), l'élément passe dessous au lieu
    d'être coupé. En dessous de 1024 px : rien ne change. */
 @media screen and (min-width: 1024px) {
-  div[data-page-line] { flex-wrap: wrap; }
+  div[data-page-line] { flex-wrap: wrap; align-items: stretch; }
   div[data-page-line] > * { flex: 1 1 6.5rem; }
   div[data-page-line] > button { flex: 0 0 auto; white-space: nowrap; }
   div[data-page-line] > label { flex: 1.5 1 10.5rem; }
   div[data-page-line] > div { flex: 1.2 1 8rem; }
   div[data-page-line] > input { flex: 0.8 1 5rem; }
+  /* Élèves (15/12/2026) : « Toutes les sections », « Toutes les classes » et « Toutes les options » lisibles en entier dès
+     1280 px, « Aucune option disponible » (liste grisée) dès 1366 px. */
+  div[data-page-line="eleves"] > label { flex-basis: 8rem; }
+  div[data-page-line="eleves"] > select { flex-basis: 9.75rem; }
+  div[data-page-line="eleves"] > label + select { flex-basis: 7rem; }
+  div[data-page-line="eleves"] > select:disabled { flex-basis: 12.5rem; }
+  /* Bouton « PDF » : toujours à droite, même s'il passe à la ligne. */
+  div[data-page-line] > .pdf-export-button { margin-left: auto; }
+}
+/* Bouton « PDF » sur tablette (15/12/2026) : filtres sur 2 colonnes, il reste dans celle de droite même seul sur sa ligne. */
+@media screen and (min-width: 640px) and (max-width: 1023.98px) {
+  .sm\:grid-cols-2 > .pdf-export-button { grid-column-start: 2; }
 }
 
 /* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
@@ -1258,6 +1274,8 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
   .sphere-block--icones .sphere-icone > svg, .relief-montants--icones .relief-icone > svg { width: 16px; height: 16px; }
   .sphere-block--icones .sphere-value { margin-top: auto; font-size: 18px; line-height: 22px; }
   .sphere-block--icones .sphere-value small { margin-left: 3px; font-size: 11px; }
+  /* Téléphone de 320 px : « Administrateurs » en entier, sans coupure (15/12/2026). */
+  @media (max-width: 359px) { .sphere-block--icones .sphere-content { padding-left: 4px; padding-right: 4px; } }
   .relief-montants--icones .relief-case > p:last-child { margin-top: auto; white-space: nowrap; font-size: clamp(12px, calc(((100cqi - 12px) / 3 - 14px) / (var(--relief-chiffres) * 0.6)), 14px); line-height: 1.3; }
   /* Montant trop long pour 3 cartes à 12 px (ex. 12 500 000,00 FC) : 2 cartes par ligne, puis 1 (AccueilRelief.tsx, 14/12/2026). */
   .relief-montants--icones[data-colonnes="2"] > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -1283,3 +1301,5 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
   html.dark .acadea-notice[data-tone="wait"] { color: #fed7aa; background-color: #3a2618; border-color: #7c2d12; }
   html.dark .acadea-notice[data-tone="info"] { color: #bfdbfe; background-color: #172a4d; border-color: #1e40af; }
 }
+/* Site d'essai : le bandeau descend l'en-tête et les tiroirs ; l'avis hors ligne descend d'autant, jamais sur la croix « Fermer ». */
+body:has([data-environment-banner]) [data-offline-notice] { top: 7rem; }

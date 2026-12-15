@@ -6,6 +6,12 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.79.0] — 2026-12-15 — Fonctionnalité
 - Cotes par section : le titulaire de la classe valide les cotes, puis le Préfet ou le Directeur des études publie ; « Déjà publié par… » si une autre personne a déjà publié
 
+## [1.78.4] — 2026-12-15 — Correction
+- Le bouton s'appelle « PDF » sur tous les écrans, toujours à droite et à la même hauteur que ses voisins ; filtres des Élèves, « Administrateurs » et « Proposition provisoire » lisibles en entier
+
+## [1.78.3] — 2026-12-15 — Correction
+- Double paiement : un paiement en ligne resté sans réponse est gardé sur l'appareil et vérifié tout seul avec le même numéro interne, jamais compté deux fois ; paiements refusés comptés en rouge ; élève et montant dans la liste
+
 ## [1.78.2] — 2026-12-15 — Correction
 - Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
 - Changer mon mot de passe : l'historique est toujours écrit

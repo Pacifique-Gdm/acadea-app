@@ -112,9 +112,9 @@ describe("filtres du Contrôle", () => {
     expect(source).toContain('row.feeSummaries.every((summary) => toMoneyMinor(summary.paid) >= thresholdMinor)');
     expect(source).toContain('row.feeSummaries.some((summary) => toMoneyMinor(summary.paid) < thresholdMinor)');
     expect(adminBar).toContain('className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0"');
-    expect(adminBar).toContain('<Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "Exporter PDF"}');
+    expect(adminBar).toContain('<Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "PDF"}');
     expect(adminBar.indexOf('<PaidAmountDropdown')).toBeLessThan(adminBar.indexOf('<MoneyInput value={amountThreshold}'));
-    expect(adminBar.indexOf('<MoneyInput value={amountThreshold}')).toBeLessThan(adminBar.indexOf('Exporter PDF'));
+    expect(adminBar.indexOf('<MoneyInput value={amountThreshold}')).toBeLessThan(adminBar.indexOf(': "PDF"}'));
     expect(adminBar).toContain('title="Réinitialiser" aria-label="Réinitialiser"');
     expect(adminBar).toContain('title="Avertissement" aria-label="Avertissement"');
     expect(adminBar).not.toContain(" /> Imprimer");

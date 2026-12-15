@@ -423,7 +423,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
     await login(teacher.page, accounts.teacher);
     await teacher.page.getByRole("button", { name: "Menu", exact: true }).click();
     await teacher.page.getByRole("button", { name: /Fiche de cotation/ }).click();
-    const exportButton = teacher.page.getByRole("button", { name: "Exporter PDF" });
+    const exportButton = teacher.page.getByRole("button", { name: "PDF", exact: true });
     await expect(exportButton).toBeEnabled();
     const baselineLoads = loadCalls;
     await exportButton.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });

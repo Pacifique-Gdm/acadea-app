@@ -18,8 +18,8 @@ describe("Historique du contrôle : liste déroulante et filtres", () => {
     // Ouverture de l'historique : Paiements choisi par défaut.
     expect(coordination).toContain('setHistoryKind("payments")');
   });
-  it("ordre : liste, École, Date début, Date fin, Exporter PDF ; une ligne à l'ordinateur, un par ligne au téléphone", () => {
-    const order = ["Type d'historique", "École de l’historique", "Date début historique", "Date fin historique", "Exporter PDF"].map((label) => filters.indexOf(label));
+  it("ordre : liste, École, Date début, Date fin, PDF ; une ligne à l'ordinateur, un par ligne au téléphone", () => {
+    const order = ["Type d'historique", "École de l’historique", "Date début historique", "Date fin historique", ': "PDF"}'].map((label) => filters.indexOf(label));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // « lg:flex » sans retour à la ligne : tout tient sur une ligne à l'ordinateur ; « lg:pr-2 » : 8 px entre le bouton et la barre verticale.

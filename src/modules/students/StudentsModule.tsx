@@ -318,7 +318,7 @@ export function StudentsModule({
         <SectionTitle title="Élèves" subtitle="Ajouter, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full">
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line>
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves">
           {studentCapabilities.canCreate && (
             <button onClick={openAddStudentForm} type="button" className="primary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
               <Plus className="h-4 w-4" /> Ajouter un élève
@@ -328,7 +328,7 @@ export function StudentsModule({
             <Search className="h-4 w-4 text-slate-400" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="min-w-0 flex-1 outline-none" />
           </label>
-          <select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
+          <select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             {/* Ordre voulu partout : Tous, Actifs, Archivés, Filles, Garçons. */}
             {studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}
           </select>
@@ -339,27 +339,27 @@ export function StudentsModule({
               setClassFilter("");
               setOptionFilter("");
             }}
-            className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0"
+            className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm"
           >
             <option value="all">Toutes les sections</option>
             {studentSectionChoices.map((section) => (
               <option key={section} value={section}>{schoolSectionLabels[section]}</option>
             ))}
           </select>
-          <select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setOptionFilter(""); }} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
+          <select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setOptionFilter(""); }} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             <option value="">Toutes les classes</option>
             {availableClasses.map((className) => (
               <option key={className} value={className}>{className}</option>
             ))}
           </select>
-          <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
+          <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             <option value="">{filterOptionChoices.length ? "Toutes les options" : "Aucune option disponible"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}
           </select>
           <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0">
-            <Download className="h-4 w-4" /> {isExporting ? "Chargement…" : "Exporter PDF"}
+            <Download className="h-4 w-4" /> {isExporting ? "Chargement…" : "PDF"}
           </button>
           </div>
         </div>

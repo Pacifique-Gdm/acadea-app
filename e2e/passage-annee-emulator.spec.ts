@@ -289,7 +289,7 @@ test("passage d'année : redoublant, attente de l'Examen d'État, arriéré comp
         return original(blob);
       };
     });
-    await drawer.getByRole("button", { name: "Exporter PDF" }).click();
+    await drawer.getByRole("button", { name: "PDF", exact: true }).click();
     await expect(page.locator("iframe[data-pdf-frame]")).toBeVisible({ timeout: 30_000 });
     await page.waitForFunction(() => !!(window as unknown as { __pdfBytes?: string }).__pdfBytes, null, { timeout: 60_000 });
     const pdfBytes = Buffer.from(await page.evaluate(() => (window as unknown as { __pdfBytes: string }).__pdfBytes), "base64");

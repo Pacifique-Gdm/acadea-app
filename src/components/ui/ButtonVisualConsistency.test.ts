@@ -19,7 +19,7 @@ describe("cohérence visuelle des boutons", () => {
     expect(control.match(/disabled=\{isExpenseEntryIncomplete \|\| expenseRubricBlocked \|\| expenseSubmitting \|\| expenseCashLoading \|\| !expenseCashBalance \|\| expenseCashInsufficient\}/g)).toHaveLength(2);
   });
 
-  it("utilise le style et l'icône partagés pour les sept boutons Exporter PDF", () => {
+  it("utilise le style et l'icône partagés pour les sept boutons PDF", () => {
     const files = [
       "../../modules/dashboard/Dashboard.tsx",
       "../../modules/students/StudentsModule.tsx",
@@ -34,7 +34,7 @@ describe("cohérence visuelle des boutons", () => {
       const contents = source(file);
       expect(contents).toContain("pdf-export-button");
       expect(contents).toContain('<Download className="h-4 w-4" />');
-      expect(contents).not.toMatch(/<button[^>]*className="[^"]*primary-button[^"]*"[^>]*>[\s\S]{0,160}Exporter PDF/);
+      expect(contents).not.toMatch(/<button[^>]*className="[^"]*primary-button[^"]*"[^>]*>\s*<Download[^>]*\/>[^<]{0,80}PDF/);
     }
   });
 

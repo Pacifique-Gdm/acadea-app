@@ -4,10 +4,12 @@ import { getCurrentFirebaseIdToken } from "./auth";
 import { noteUpdateRequired, VERSION_HEADERS } from "./serverRequest";
 import { inspectOfflineOperations, transitionOfflineOperation, type OfflineOperation, type OfflineOperationKind, type OfflineScope } from "./offlineQueue";
 import type { OfflineDraftPayloads } from "./offlineDrafts";
+import { announcePaymentVerified, paymentFailureOutcome, resentPaymentRequest, withPaymentLock } from "./onlinePaymentGuard";
 
 type PendingOperation = OfflineOperation<OfflineDraftPayloads[OfflineOperationKind]>;
 type ApiResult = { ok?: boolean; gradeId?: string; attendanceId?: string; student?: { id: string };
-  payment?: { id: string; studentId: string; schoolId: string; schoolYearId: string; currency: string; receiptNumber?: string };
+  payment?: { id: string; studentId: string; schoolId: string; schoolYearId: string; currency: string; receiptNumber?: string;
+    collectionSchoolYearId?: string; currentStudentId?: string; formerStudentId?: string };
   code?: string; error?: string };
 const running = new Map<string, Promise<OfflineSyncResult>>();
 export type OfflineSyncResult = "DONE" | "AUTH_REQUIRED";
@@ -17,7 +19,15 @@ export function offlineRetryDelay(attempts: number, random = Math.random()): num
   return Math.min(60_000, Math.round(2_000 * 2 ** exponent * (0.9 + Math.min(1, Math.max(0, random)) * 0.2)));
 }
 
-async function submit(scope: OfflineScope, operation: PendingOperation): Promise<void> {
+/** Contenu exact d'un paiement en ligne resté sans réponse ; absent pour une saisie faite hors connexion. */
+const onlineRequest = (operation: PendingOperation) => operation.kind === "payment_proposal"
+  ? (operation.payload as OfflineDraftPayloads["payment_proposal"]).request : undefined;
+
+/** Session à rétablir ; une coupure du réseau pendant le renouvellement du jeton n'en fait pas partie. */
+const isAuthenticationFailure = (error: { status?: number; code?: string }) => error.status === 401 || error.code === "unauthenticated"
+  || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
+
+async function submit(scope: OfflineScope, operation: PendingOperation): Promise<ApiResult> {
   const token = await getCurrentFirebaseIdToken().catch((cause: unknown) => {
     // Rien n'est parti : ce n'est jamais un doute sur un paiement.
     const error = (cause instanceof Error ? cause : new Error(String(cause))) as Error & { network?: boolean };
@@ -55,6 +65,11 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
     case "payment_proposal": {
       const proposal = payload as OfflineDraftPayloads["payment_proposal"];
       endpoint = "/api/manage-financial-transaction";
+      // Paiement en ligne sans réponse : même numéro et même contenu que le premier envoi.
+      if (proposal.request) {
+        body = { action: "create-payment", ...resentPaymentRequest(proposal.request, operation.createdAt) };
+        break;
+      }
       body = { action: "create-payment", schoolYearId: scope.schoolYearId,
         studentId: proposal.studentId, feeTypeId: proposal.feeTypeId, amount: proposal.amount,
         note: proposal.note ?? "", expectedCurrency: proposal.currency,
@@ -95,10 +110,44 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   if (operation.kind === "student_enrollment" && result.student?.id !== `student-${operation.id}`) throw new Error("Accusé d'inscription incomplet.");
   if (operation.kind === "payment_proposal") {
     const proposal = payload as OfflineDraftPayloads["payment_proposal"];
-    if (!result.payment?.id || !result.payment.receiptNumber || result.payment.schoolId !== scope.schoolId
+    const paid = result.payment;
+    if (proposal.request ? !paid?.id || !paid.receiptNumber || paid.schoolId !== scope.schoolId
+      || (paid.collectionSchoolYearId ?? paid.schoolYearId) !== scope.schoolYearId
+      || (paid.formerStudentId ?? paid.currentStudentId ?? paid.studentId) !== proposal.studentId
+      : !result.payment?.id || !result.payment.receiptNumber || result.payment.schoolId !== scope.schoolId
       || result.payment.schoolYearId !== scope.schoolYearId || result.payment.studentId !== proposal.studentId
       || result.payment.currency !== proposal.currency) throw new Error("Accusé de paiement incomplet ou incohérent.");
   }
+  return result;
+}
+
+/**
+ * Vérifie un paiement en ligne resté sans réponse (garde-fou du double paiement, 14/12/2026).
+ * Il est peut-être déjà enregistré : jamais déclaré expiré ni refusé sur un simple doute ; seul un refus métier du
+ * serveur, qui cherche d'abord ce même numéro, prouve qu'il n'existe pas.
+ */
+async function verifyOnlinePayment(scope: OfflineScope, operation: PendingOperation): Promise<OfflineSyncResult> {
+  // Un envoi du même paiement est en cours (cet écran ou un autre onglet) : il donnera lui-même le résultat.
+  const result = await withPaymentLock(operation.id, true, async (): Promise<OfflineSyncResult> => {
+    try {
+      if (operation.status === "SYNCING") await transitionOfflineOperation(scope, operation.id, "RETRYABLE_ERROR", "Vérification après interruption.");
+      await transitionOfflineOperation(scope, operation.id, "SYNCING");
+    } catch { return "DONE"; } // réglé entre-temps devant le Caissier
+    try {
+      const { payment } = await submit(scope, operation);
+      await transitionOfflineOperation(scope, operation.id, "SERVER_CONFIRMED", undefined, payment?.receiptNumber);
+      announcePaymentVerified(operation.id, payment?.receiptNumber ?? "", payment);
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("acadea:financial-projection-changed"));
+      return "DONE";
+    } catch (cause) {
+      const error = cause as Error & { status?: number; code?: string };
+      const authenticationFailure = isAuthenticationFailure(error);
+      const refused = paymentFailureOutcome(error) === "refused";
+      await transitionOfflineOperation(scope, operation.id, refused ? "CONFLICT" : "RETRYABLE_ERROR", error.message || "Réponse serveur indisponible.");
+      return authenticationFailure ? "AUTH_REQUIRED" : "DONE";
+    }
+  });
+  return result ?? "DONE";
 }
 
 /** Consigne d'un paiement hors ligne refusé pour son montant ou une règle : il n'est jamais renvoyé. */
@@ -127,6 +176,13 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
   for (const operation of operations.sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     if (auth?.currentUser?.uid !== scope.userId) return "AUTH_REQUIRED";
     if (["SERVER_CONFIRMED", "CONFLICT", "REJECTED"].includes(operation.status)) continue;
+    if (onlineRequest(operation)) {
+      onChange?.();
+      const verified = await verifyOnlinePayment(scope, operation);
+      onChange?.();
+      if (verified === "AUTH_REQUIRED") return verified;
+      continue;
+    }
     if (operation.status === "SYNCING") await transitionOfflineOperation(scope, operation.id, "RETRYABLE_ERROR", "Vérification après interruption.");
     if (Date.parse(operation.expiresAt) <= Date.now()) {
       await transitionOfflineOperation(scope, operation.id, "REJECTED", operation.kind === "payment_proposal"
@@ -145,8 +201,7 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
       }
     } catch (cause) {
       const error = cause as Error & { status?: number; code?: string };
-      const authenticationFailure = error.status === 401 || error.code === "unauthenticated"
-        || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
+      const authenticationFailure = isAuthenticationFailure(error);
       const temporaryFailure = [408, 425, 429].includes(error.status ?? 0);
       if (operation.kind === "payment_proposal" && !authenticationFailure && paymentFailureStatus(error) !== "RETRYABLE_ERROR") {
         await transitionOfflineOperation(scope, operation.id, paymentFailureStatus(error), withShowAdmin(error.message));

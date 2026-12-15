@@ -44,10 +44,10 @@ describe("Tiroirs : une seule ligne sur ordinateur", () => {
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "finance") return <div className="grid min-w-0 gap-2" data-drawer-line>', "\n", ["<SchoolPdfControls", "Date de début", "Date de fin"]],
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "personnel") return <div className="grid min-w-0 gap-2" data-drawer-line="tight">', "\n", ["<SchoolPdfControls", "Rechercher", "Filtrer par rôle", "Filtrer par statut"]],
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "history") return <div className="grid min-w-0 gap-2" data-drawer-line>', "\n", ["<SchoolPdfControls", "Rechercher"]],
-    ["modules/teacher/ConsolidatedGradesView.tsx", 'data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}', "<ErrorNotice", ["Type de filtre", "Choix correspondant", "Exporter PDF", "Période de référence"]],
+    ["modules/teacher/ConsolidatedGradesView.tsx", 'data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}', "<ErrorNotice", ["Type de filtre", "Choix correspondant", ': "PDF"}</button>', "Période de référence"]],
     ["modules/studies/GradeValidationContent.tsx", '<div className="grid gap-4" data-drawer-line>', "{!status && !loadError", ['<ChoiceList label="Classe"', '"list">Période']],
     ["modules/teacher/TeacherGradingDrawer.tsx", '<div className="grid gap-4" data-drawer-line>', "Cote maximale", ['"list">Cours', '"list">Période']],
-    ["modules/secretary/SecretaryMedicalTools.tsx", 'shadow-sm" data-drawer-line>', "filteredStudents.length === 0 ?", ["Type de filtre", "Réinitialiser le filtre", "Exporter PDF", '"list">Section', '"list">Classe précise']],
+    ["modules/secretary/SecretaryMedicalTools.tsx", 'shadow-sm" data-drawer-line>', "filteredStudents.length === 0 ?", ["Type de filtre", "Réinitialiser le filtre", "/> PDF</button>", '"list">Section', '"list">Classe précise']],
     ["modules/biometrics/BiometricStudentsPage.tsx", '<div className="grid gap-2" data-drawer-line>', "</AdminDrawer>", ["Ajouter une empreinte", "Remplacer l’empreinte", "Désactiver l’empreinte", "Historique des empreintes"]],
     ["modules/menu/FeeAllocationDrawer.tsx", 'data-drawer-line={filter.kind === "period" && filter.value === "custom" ? "" : undefined}', "Comprendre les montants", ["+ Ajouter", 'aria-label="Filtre"', "Valeur correspondante", ">PDF</Action>", '"date">Du', '"date">Au']],
     ["modules/platform/PlatformModule.tsx", 'shadow-sm" data-drawer-line>', "{schoolDetailLoading && (", ['data-line="tabs"', "schoolTabLabel(tab)", 'data-line="actions"', "Modifier", "Suspendre", "Terminal biométrique", "Supprimer"]],
@@ -55,9 +55,9 @@ describe("Tiroirs : une seule ligne sur ordinateur", () => {
     inOrder(line(path, start, end), labels);
   });
 
-  it("l'école et Exporter PDF de la Coordination rejoignent la ligne", () => {
+  it("l'école et le bouton PDF de la Coordination rejoignent la ligne", () => {
     const controls = line("modules/coordination/CoordinationMenu.tsx", "function SchoolPdfControls(", "\n");
     expect(controls).toContain("data-drawer-line-group");
-    inOrder(controls, ['data-line="list-school"', 'data-line="button"', "Exporter PDF"]);
+    inOrder(controls, ['data-line="list-school"', 'data-line="button"', "/> PDF</button>"]);
   });
 });

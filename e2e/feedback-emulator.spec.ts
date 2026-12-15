@@ -72,7 +72,7 @@ for (const role of ["school_admin", "secretary"]) test(`${role}: student PDF awa
     }));
     try {
       await students(page);
-      const button = page.getByRole("button", { name: "Exporter PDF", exact: true });
+      const button = page.getByRole("button", { name: "PDF", exact: true });
       await button.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
       await expect.poll(() => calls(page, "student-pdf")).toBe(1);
       await expect(page.getByRole("button", { name: "Chargement…", exact: true })).toBeDisabled();
