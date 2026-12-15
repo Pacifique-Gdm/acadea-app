@@ -12,9 +12,9 @@ function Cell({ cell }: { cell: TimetableGridCell }) {
   return <div className={`min-w-0 break-words rounded border p-2 text-left text-sm ${cellClass[cell.kind]}`}><p className="font-bold">{cell.title}</p><p className="text-xs opacity-90">{cell.kind === "blocked" ? BLOCKED_HOUR_LABEL : cell.kind === "free" ? "Pas de cours" : cell.subtitle}</p></div>;
 }
 
-/** Couleurs de l'horaire ; affichée dès qu'un horaire montre ses heures bloquées ou libres. */
+/** Couleurs de l'horaire ; affichée dès qu'un horaire montre ses heures réservées ou libres. */
 export function TimetableLegend({ free = true }: { free?: boolean }) {
-  return <div className={`grid ${free ? "grid-cols-3" : "grid-cols-2"} gap-2 text-left text-xs`} aria-label="Couleurs de l’horaire"><span className="rounded border border-slate-200 bg-white p-2">Cours</span><span className="horaire-bloquee rounded border p-2 font-semibold">Heure bloquée</span>{free && <span className="horaire-libre rounded border p-2 font-semibold">Heure libre</span>}</div>;
+  return <div className={`grid ${free ? "grid-cols-3" : "grid-cols-2"} gap-2 text-left text-xs`} aria-label="Couleurs de l’horaire"><span className="rounded border border-slate-200 bg-white p-2">Cours</span><span className="horaire-bloquee rounded border p-2 font-semibold">Heure réservée</span>{free && <span className="horaire-libre rounded border p-2 font-semibold">Heure libre</span>}</div>;
 }
 
 /** Semaine d'une classe : grille entière quand la place suffit, sinon un jour à la fois. */
@@ -26,7 +26,7 @@ export function TimetableWeekGrid({ cells, days, label }: { cells: TimetableGrid
   const at = (dayOfWeek: string, slot: { startTime: string; endTime: string }) => cells.filter((cell) => cell.dayOfWeek === dayOfWeek && cell.startTime === slot.startTime && cell.endTime === slot.endTime);
   return <div className="horaire-grille min-w-0 rounded border border-slate-200 bg-white p-3" role="region" aria-label={label}>
     <div className="horaire-jour grid gap-2">
-      <div className="grid grid-cols-3 gap-2">{days.map((item) => <button key={item} type="button" aria-pressed={item === day} className={`secondary-button min-w-0 justify-center px-1 ${item === day ? "horaire-choisi" : ""}`} onClick={() => setChosenDay(item)}>{studyDayLabel(item).slice(0, 3)}</button>)}</div>
+      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}>{days.map((item) => <button key={item} type="button" aria-pressed={item === day} aria-label={studyDayLabel(item)} className={`secondary-button min-w-0 justify-center px-0 ${item === day ? "horaire-choisi" : ""}`} onClick={() => setChosenDay(item)}>{studyDayLabel(item).slice(0, 3)}</button>)}</div>
       <h3 className="font-bold text-ink">{studyDayLabel(day)}</h3>
       {slots.filter((slot) => at(day, slot).length).map((slot) => <div key={`${slot.startTime}|${slot.endTime}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2"><span className="whitespace-nowrap text-xs text-slate-500">{range(slot)}</span><div className="grid min-w-0 gap-1">{at(day, slot).map((cell, index) => <Cell key={index} cell={cell} />)}</div></div>)}
       {!cells.some((cell) => cell.dayOfWeek === day) && <p className="text-sm text-slate-500">Aucun cours ce jour.</p>}

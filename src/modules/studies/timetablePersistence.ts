@@ -13,7 +13,7 @@ export interface PersistGeneratedTimetableInput {
   metadata: Timetable["generationMetadata"];
   /** Lot R5 : brouillon d'une section ; absent = brouillon de toute l'école (comme avant). */
   sectionId?: SchoolSection;
-  /** Heures bloquées et heures libres figées avec ce brouillon (recalculées par le serveur à la validation). */
+  /** Heures réservées et heures libres figées avec ce brouillon (recalculées par le serveur à la validation). */
   hourPlan?: TimetableHourPlan;
 }
 

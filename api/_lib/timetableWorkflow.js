@@ -94,7 +94,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
       const account = users.find((user) => user.id === teacher.userId);
       return { ...teacher, status: teacher.status !== "active" || teacher.userId && (!account || account.status === "inactive" || account.active === false) ? "inactive" : "active" };
     });
-    // Heures bloquées : lues ici, jamais reçues du navigateur. Sans blocage, le problème est le même qu'avant.
+    // Heures réservées : lues ici, jamais reçues du navigateur. Sans blocage, le problème est le même qu'avant.
     const problem = withBlocks({ schoolId, schoolYearId, teachers: effectiveTeachers, subjects, classes: classesWithSectionSchoolDays(classes, settings[0]), assignments, availabilities, periods, rooms,
       days: resolveAllAttendanceSchoolDays(settings[0]), maxSameAssignmentPeriodsPerDay: 2 }, storedBlocks(blocksSnapshot, schoolId, schoolYearId));
     // Section : ses classes seulement, en respectant l'horaire publié des autres sections.
@@ -121,7 +121,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     transaction.update(db.doc(`timetables/${scheduleId}`), {
       status: targetStatus, activeDraft: false, activePublished: publishing, updatedAt: now, workflowVersion: 1, validationDigest: sourceDigest,
       [publishing ? "publishedAt" : "validatedAt"]: now, [publishing ? "publishedBy" : "validatedBy"]: caller.uid,
-      // Heures bloquées et heures libres figées à la validation ; un ancien horaire déjà validé reste tel quel.
+      // Heures réservées et heures libres figées à la validation ; un ancien horaire déjà validé reste tel quel.
       ...(publishing ? {} : { hourPlan: timetableHourPlan(scopedProblem, entries) }),
       [operationField]: requestId, [`${operationField}Actor`]: caller.uid,
     });

@@ -83,7 +83,7 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     const sectionOfClassId = (classId) => sectionOfClass(classId);
     entries = composedEntries.filter((entry) => sectionInScope(sectionScope, sectionOfClassId(entry.classId)));
   }
-  // Heures bloquées et heures libres : seulement les horaires qui portent leur copie figée (14/12/2026).
+  // Heures réservées et heures libres : seulement les horaires qui portent leur copie figée (14/12/2026).
   const publishedRows = published.docs.map((snapshot) => ({ id: snapshot.id, sectionId: snapshot.data()?.sectionId, hourPlan: snapshot.data()?.hourPlan }));
   const hourPlans = publishedHourPlans(publishedRows);
   const planIds = new Set(hourPlans.map((item) => item.id));
