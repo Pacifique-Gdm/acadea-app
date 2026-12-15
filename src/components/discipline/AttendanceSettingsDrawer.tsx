@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../ui/ErrorNotice";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, RotateCcw } from "lucide-react";
 import type { AppUser, AttendanceDaySchedule, AttendanceSchoolDay, AttendanceSettings, School, SchoolClass, SchoolSection, SchoolYear, Student } from "../../types";
@@ -10,6 +11,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ModifiedBy } from "../ui/ModifiedBy";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAttendanceSettingsScope, saveAttendanceSettingsOnServer, type AttendanceSettingsScope } from "../../services/attendanceSettingsScope";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -95,7 +98,7 @@ export function AttendanceSettingsDrawer({
     setScopeError("");
     loadAttendanceSettingsScope(user.id, school.id, { headerRefresh })
       .then((value) => { if (active) setScope(value); })
-      .catch((error: unknown) => { if (active) setScopeError(userFacingError(error, "Droits sur les réglages indisponibles.")); });
+      .catch((error: unknown) => { if (active) setScopeError(loadErrorMessage(error)); });
     return () => { active = false; };
   }, [usesServer, user.id, school.id, headerRefresh]);
 
@@ -276,13 +279,13 @@ export function AttendanceSettingsDrawer({
   return (
     <div className="grid min-w-0 gap-5">
       {feedback && (
-        <p className={`rounded border p-3 text-sm font-semibold ${feedback.includes("Impossible") ? "border-red-200 bg-red-50 text-red-700" : "border-mint/30 bg-mint/10 text-mint"}`}>
+        <Notice tone={feedback.includes("Impossible") ? "error" : "info"}>
           {feedback}
-        </p>
+        </Notice>
       )}
       {usesServer && !scope && !scopeError && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-600">Vérification de vos droits sur les réglages…</p>}
       {usesServer && !scope && scopeError && (
-        <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Impossible de vérifier vos droits sur les réglages : {scopeError} Rechargez avec la flèche ronde de l'en-tête.</p>
+        <ErrorNotice error={scopeError} load="Vos droits sur ces réglages n'ont pas pu être chargés" />
       )}
       <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div>

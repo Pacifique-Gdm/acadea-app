@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { allocationRequest } from "../services/feeAllocation";
-import { userFacingError } from "../utils/userFacingError";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { formatSignedCurrencyMoney } from "../utils/currency";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 export type SpendRubric = { id: string; name: string; availableMinor?: number };
 export type SpendOptions = { required: boolean; paused?: boolean; rubrics: SpendRubric[]; currency?: string; setupInProgress?: boolean };
@@ -21,7 +21,7 @@ export function useAllocationSpendOptions(schoolId: string, schoolYearId: string
     setError("");
     void allocationRequest<SpendOptions>("spend-options", { schoolId, schoolYearId }, controller.signal)
       .then(result => { if (!controller.signal.aborted) setOptions(result); })
-      .catch(cause => { if (!controller.signal.aborted) { setOptions(undefined); setError(userFacingError(cause, "Rubriques indisponibles.")); } });
+      .catch(cause => { if (!controller.signal.aborted) { setOptions(undefined); setError(loadErrorMessage(cause)); } });
     return () => controller.abort();
   }, [schoolId, schoolYearId, round, enabled]);
   useEffect(() => { setOptions(undefined); }, [schoolId, schoolYearId]);
@@ -64,7 +64,7 @@ export function AllocationRubricSelect({ schoolId, schoolYearId, value, onChange
 }) {
   const own = useAllocationSpendOptions(schoolId, schoolYearId, !spend);
   const { options, error, reload } = spend ?? own;
-  if (error) return <ErrorNotice error={error} onRetry={reload} />;
+  if (error) return <ErrorNotice error={error} onRetry={reload} load="Les rubriques n'ont pas pu être chargées" />;
   if (!options) return <p role="status">Vérification de la répartition…</p>;
   if (!options.required) return null;
   return <label className="grid gap-1 text-sm font-semibold">Rubrique d'imputation obligatoire

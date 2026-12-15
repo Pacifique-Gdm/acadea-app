@@ -7,6 +7,7 @@ import { saveTeacherWeekAvailability } from "./studyService";
 import type { StudyDay, StudyTeacher, TeacherAvailability } from "./studyTypes";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 
 type Range = { startTime: string; endTime: string };
 type EditableStatus = "available" | "rest";
@@ -69,7 +70,7 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
 
   return <AdminDrawer title={`Configurer les disponibilités — ${teacher.fullName}`} closeLabel="Fermer" onClose={() => !busy && onClose()}>
     <p className="text-sm text-slate-600">Configurez toute la semaine, puis enregistrez une seule fois.</p>
-    {hasLegacyUnavailable && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Des indisponibilités historiques existent. Elles restent lisibles et seront remplacées par les choix Disponible ou Repos lors de cet enregistrement.</p>}
+    {hasLegacyUnavailable && <Notice tone="wait">Des indisponibilités historiques existent. Elles restent lisibles et seront remplacées par les choix Disponible ou Repos lors de cet enregistrement.</Notice>}
     <div className="grid gap-4" data-testid="weekly-availability-editor">
       {schoolDays.map((day) => {
         const draft = drafts[day];

@@ -32,7 +32,7 @@ describe("lot 25 : messages envoyés et Équipe ACADÉA", () => {
   it("Super administrateur : actualisation et cloche dans l'en-tête, boîte de messagerie depuis la cloche", () => {
     const platform = readFileSync(new URL("../modules/platform/PlatformModule.tsx", import.meta.url), "utf8");
     expect(platform).toContain('aria-label="Boîte à Messagerie"');
-    expect(platform).toContain('onClick={() => onRefresh?.()}');
+    expect(platform).toContain("<RefreshArrow onRefresh={() => { setHeaderRefreshToken((value) => value + 1); onRefresh?.(); }}");
     expect(platform).toContain("<MessagingDrawerShell onClose={() => setMessagingOpen(false)}><PlatformMessages");
   });
 });

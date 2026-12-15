@@ -6,6 +6,7 @@ import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle, LoadingSkeleton }
 import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssignedCard, hasEnrolledFingerprint, maskCardUid, resolveStudentBiometric } from "../../utils/biometrics";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { Student } from "../../types";
+import { Notice } from "../../components/ui/Notice";
 
 type BiometricMode = "fingerprints" | "cards";
 
@@ -29,7 +30,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
         subtitle={isFingerprintMode ? "Élèves disposant d’une empreinte enregistrée." : "Élèves disposant d’une carte RFID associée."}
       />
       {loading && <LoadingSkeleton label="Chargement des données biométriques…" shape="rows" />}
-      {error && <p className="rounded border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">Données temporairement indisponibles : {error}</p>}
+      {error && <Notice tone="error">{error}</Notice>}
       {!loading && !error && visibleStudents.length === 0 && (
         <FormPanel title={isFingerprintMode ? "Aucune empreinte enregistrée" : "Aucune carte associée"}>
           <p className="text-sm text-slate-500">Aucun élève ne correspond encore à cette catégorie.</p>

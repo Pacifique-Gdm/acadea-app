@@ -14,6 +14,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { typedTextSaved } from "../../components/ui/typedFields";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 /** Phrase tapée par l'Administrateur pour publier une partie 2 (identique au serveur). */
 export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
@@ -61,7 +63,7 @@ export function SocialLinesEditor({ lines, currency, disabled, onChange, onCopyP
     <div className="grid gap-2 rounded border bg-slate-50 p-2 sm:grid-cols-4" data-unallocated-line>
       <span className="self-center text-sm font-medium">Non affecté</span>
       <span className="self-center text-sm sm:col-span-3">Reçoit automatiquement le reste : ce qui n'est attribué à aucune rubrique.</span></div>
-    {entered.error ? <p role="status" className="text-sm text-amber-800">{entered.error}</p>
+    {entered.error ? <Notice tone="wait" role="status">{entered.error}</Notice>
       : <p className="text-sm" role="status">{socialPartTotalText(entered.percentBasisPoints, entered.hasFixed)}</p>}
     <div className={`grid min-w-0 gap-2 ${secondAction ? "grid-cols-2" : "grid-cols-1"}`} data-copy-actions>
       <button type="button" className="secondary-button w-full whitespace-normal px-2 text-center" onClick={onCopyPartOne}>{copyLabel}</button>{secondAction}</div>
@@ -100,7 +102,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
       setDrafts(Object.fromEntries(result.map((item) => [item.feeTypeId, socialPartLines(item.partOne.rubrics, item.social?.rubrics)])));
       setNets(Object.fromEntries(result.map((item) => [item.feeTypeId, String(item.partOne.feeAmountMinor / 200)])));
       setSelected((current) => result.some((item) => item.feeTypeId === current) ? current : result[0]?.feeTypeId ?? "");
-    }).catch((cause) => { if (alive) setErrorLoad(message(cause)); }).finally(() => { if (alive) setLoading(false); });
+    }).catch((cause) => { if (alive) setErrorLoad(loadErrorMessage(cause)); }).finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [schoolId, errorLoadRetry.token, reload]);
   const saved = useMemo(() => new Map(items.map((item) => [item.feeTypeId, socialPartLines(item.partOne.rubrics, item.social?.rubrics)])), [items]);
@@ -152,21 +154,21 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
   }
   const locked = !canPublish || busy || uncertain;
   const ready = (!!modified.length || !!modifiedSubs.length) && !invalid.length && !invalidSubs.length && confirmation === SOCIAL_PUBLISH_PHRASE;
-  return <AdminDrawer title="Partie 2 — cas sociaux" closeLabel="Fermer la partie 2" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-justify" data-justified>
+  return <AdminDrawer title="Partie 2 — cas sociaux" closeLabel="Fermer la partie 2" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-left" data-justified>
     {loading && <div aria-hidden className="h-40 animate-pulse rounded bg-slate-100" />}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} />
-    {!loading && !errorLoad && !items.length && <p role="status" className="text-sm">Publiez d'abord la partie 1 d'au moins un frais.</p>}
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="La répartition des cas sociaux n'a pas pu être chargée" />
+    {!loading && !errorLoad && !items.length && <Notice tone="info" role="status">Publiez d'abord la partie 1 d'au moins un frais.</Notice>}
     {item && <>
       <label className="mb-2 grid gap-1 text-sm font-semibold">Frais
         <select className="input" aria-label="Frais de la partie 2" value={selected} disabled={busy} onChange={(event) => setSelected(event.target.value)}>
           {items.map((entry) => <option key={entry.feeTypeId} value={entry.feeTypeId}>{feeLabel(entry)}{modified.some((m) => m.feeTypeId === entry.feeTypeId) ? " — modifié" : ""}</option>)}
         </select></label>
-      {modified.length > 0 && <p className="mb-2 text-sm" role="status" data-modified-fees>Frais modifiés, pas encore publiés : {modified.map(feeLabel).join(", ")}.</p>}
+      {modified.length > 0 && <Notice tone="info" role="status" data-modified-fees className="mb-2">Frais modifiés, pas encore publiés : {modified.map(feeLabel).join(", ")}.</Notice>}
       <p className="mb-3 text-sm text-slate-700">Répartition propre aux élèves qui ont une réduction ou une prise en charge sur ce frais. Les pourcentages s'appliquent à ce que l'élève paie vraiment (tarif moins sa réduction). Le total peut être inférieur à 100 % : le reste va automatiquement dans « Non affecté ». Sans partie 2, la partie 1 s'applique.</p>
       <section className="mb-3 rounded border p-3 text-sm"><h3 className="mb-1 font-semibold">Partie 1 — élèves normalement inscrits (publiée)</h3>
         <ul>{item.partOne.rubrics.map((rubric) => <li key={rubric.id}>{rubric.name} : {rubric.mode === "fixed" ? formatCurrencyMoney((rubric.fixedMinor ?? 0) / 100, currency) : `${(rubric.basisPoints ?? 0) / 100} %`}</li>)}</ul></section>
-      <p className="mb-2 text-sm" role="status">{item.social ? `Partie 2 en service : version ${item.social.version}, publiée le ${item.social.effectiveFrom.slice(0, 10)}${item.social.copyOfPartOne ? " (identique à la partie 1)" : ""}.` : "Aucune partie 2 publiée pour ce frais : les cas sociaux suivent la partie 1."}</p>
-      {item.social && item.paidWithCurrent > 0 && <p role="note" className="mb-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Attention : {item.paidWithCurrent} cas social{item.paidWithCurrent > 1 ? "aux ont" : " a"} déjà payé ce frais avec la partie 2 en service. Leurs paiements déjà répartis ne changent pas ; leurs prochains paiements suivront la nouvelle partie 2 pour le reste de ce qu'ils doivent.</p>}
+      <Notice tone="info" role="status" className="mb-2">{item.social ? `Partie 2 en service : version ${item.social.version}, publiée le ${item.social.effectiveFrom.slice(0, 10)}${item.social.copyOfPartOne ? " (identique à la partie 1)" : ""}.` : "Aucune partie 2 publiée pour ce frais : les cas sociaux suivent la partie 1."}</Notice>
+      {item.social && item.paidWithCurrent > 0 && <Notice tone="wait" role="note" className="mb-2">Attention : {item.paidWithCurrent} cas social{item.paidWithCurrent > 1 ? "aux ont" : " a"} déjà payé ce frais avec la partie 2 en service. Leurs paiements déjà répartis ne changent pas ; leurs prochains paiements suivront la nouvelle partie 2 pour le reste de ce qu'ils doivent.</Notice>}
       <h3 className="mb-1 text-sm font-semibold">Partie 2 — cas sociaux · {feeLabel(item)}</h3>
       <SocialLinesEditor lines={lines} currency={currency} disabled={locked} onChange={(next) => setLines(item.feeTypeId, next)}
         onCopyPartOne={() => setLines(item.feeTypeId, socialPartLines(item.partOne.rubrics))}
@@ -174,18 +176,18 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
         afterLine={(line) => { const rubric = catalog.find((entry) => entry.id === line.id); if (!rubric) return null; const payload = subPayloads.get(rubric.id);
           return <SocialSubRubricsBlock rubricName={rubric.name} lines={subDrafts[rubric.id] ?? []} currency={currency} error={payload && "error" in payload ? payload.error : ""}
             onChange={(next) => setSubLines(rubric.id, next)} onCopyPartOne={() => setSubLines(rubric.id, socialSubLines(rubric.subRubrics ?? []))} />; }} />
-      {missing.length > 0 && <div role="note" className="mt-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" data-missing-rubrics>
+      {missing.length > 0 && <Notice tone="wait" role="note" className="mt-2" data-missing-rubrics>
         <p className="font-semibold">Rubriques absentes de certains frais : leur part ira dans « Non affecté ».</p>
-        <ul className="mt-1 list-disc pl-5">{missing.map((row) => <li key={row.feeLabel}>« {row.feeLabel} » n'a pas {row.names.length > 1 ? "les rubriques" : "la rubrique"} {row.names.map((name) => `« ${name} »`).join(", ")}.</li>)}</ul></div>}
+        <ul className="mt-1 list-disc pl-5">{missing.map((row) => <li key={row.feeLabel}>« {row.feeLabel} » n'a pas {row.names.length > 1 ? "les rubriques" : "la rubrique"} {row.names.map((name) => `« ${name} »`).join(", ")}.</li>)}</ul></Notice>}
       <h3 className="mt-4 font-bold">Aperçu en {currency}</h3>
       <label className="my-2 grid max-w-xs gap-1 text-sm">Montant net d'un cas social ({currency}, tarif {formatCurrencyMoney(item.partOne.feeAmountMinor / 100, currency)})<input className="input" inputMode="decimal" aria-label="Montant net du cas social" value={net} onChange={(event) => setNets((all) => ({ ...all, [item.feeTypeId]: event.target.value }))}/></label>
-      {preview.error ? <p role="status" className="text-sm text-amber-800">{preview.error}</p>
+      {preview.error ? <Notice tone="wait" role="status">{preview.error}</Notice>
         : <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[420px] text-sm" aria-label="Aperçu partie 1 et partie 2"><thead><tr><th scope="col" className="border-b p-2 text-left">Rubrique</th><th scope="col" className="border-b p-2 text-left">Élève normal (paie {formatCurrencyMoney(item.partOne.feeAmountMinor / 100, currency)})</th><th scope="col" className="border-b p-2 text-left">Cas social (paie {formatCurrencyMoney(Number(net.replace(",", ".")), currency)})</th></tr></thead>
           <tbody>{preview.rows.map((row) => <tr key={row.rubricId}><td className="border-b p-2">{row.name}</td><td className="border-b p-2">{formatCurrencyMoney(row.normalMinor / 100, currency)}</td><td className="border-b p-2">{formatCurrencyMoney(row.socialMinor / 100, currency)}</td></tr>)}</tbody></table></div>}
       {!entered.error && sameAllocationRubrics(item.partOne.rubrics, entered.rubrics) && <p className="mt-2 text-xs text-slate-600">Identique à la partie 1 : les cas sociaux reçoivent exactement les mêmes montants qu'avec la partie 1.</p>}
     </>}
     <ErrorNotice error={error} />
-    {notice && <p role="status" className="my-3 text-sm text-emerald-700">{notice}</p>}
+    {notice && <Notice tone="info" role="status" className="my-3">{notice}</Notice>}
     {uncertain && <p className="my-2 text-sm">La publication a peut-être abouti. La vérification renvoie exactement la même demande.</p>}
     {canPublish && items.length > 0 && <div className="mt-4 grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm" data-social-publish>
       <p>La partie 2 s'appliquera aux paiements des cas sociaux arrivés après la publication, y compris à ceux qui ont déjà payé une partie de ce frais. Aucun paiement déjà réparti ne change. {modified.length ? `${modified.length} frais modifié${modified.length > 1 ? "s" : ""} ser${modified.length > 1 ? "ont" : "a"} publié${modified.length > 1 ? "s" : ""} en une seule fois.` : "Aucun frais modifié pour l'instant."}{modifiedSubs.length ? ` Sous-rubriques des cas sociaux modifiées : ${modifiedSubs.map((rubric) => `« ${rubric.name} »`).join(", ")} (valables pour tous les frais).` : ""}</p>

@@ -7,9 +7,9 @@ import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { formatCurrencyMoney } from "../../utils/currency";
 import type { AppUser, PersonnelPayment, School } from "../../types";
 import { createOwnPayrollCache } from "./ownPayrollCache";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const loadOwnPayroll = createOwnPayrollCache<PersonnelPayment[]>(listOwnPayroll);
 
@@ -33,7 +33,7 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
     if (!open) return;
     let current = true;
     setLoading(true); setError("");
-    void loadOwnPayroll(user.id).then((items) => { if (current) setPayments(items); }).catch((cause) => { if (current) setError(userFacingError(cause, "Chargement impossible.")); }).finally(() => { if (current) setLoading(false); });
+    void loadOwnPayroll(user.id).then((items) => { if (current) setPayments(items); }).catch((cause) => { if (current) setError(loadErrorMessage(cause)); }).finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [open, user.id, errorRetry.token]);
   if (!allowed) return null;
@@ -56,7 +56,7 @@ export function OwnPayrollEntry({ user, school, trigger }: { user: AppUser; scho
     </button>}
     {open && <AdminDrawer title="Salaire / Prime" closeLabel="Fermer mes salaires et primes" onClose={() => setOpen(false)}>
       {loading && <LoadingSkeleton label="Chargement des paiements…" shape="rows" />}
-      <ErrorNotice error={error} onRetry={errorRetry.retry} />
+      <ErrorNotice error={error} onRetry={errorRetry.retry} load="Vos salaires et primes n'ont pas pu être chargés" />
       {!loading && !error && payments.length === 0 && <p>Aucun salaire ou prime enregistré.</p>}
       <div className="grid gap-3">{payments.map((payment) => <article key={payment.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3 text-sm">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {String(payment.periodMonth).padStart(2, "0")}/{payment.periodYear}</strong>

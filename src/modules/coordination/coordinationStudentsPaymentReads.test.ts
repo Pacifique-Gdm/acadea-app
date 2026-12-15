@@ -13,7 +13,7 @@ describe("lot lectures 2 — Coordination, onglet Élèves : pas de relecture à
 
   it("années, classes, pages et comptages dépendent de la flèche, plus de chaque paiement", () => {
     expect(students).toContain("const classContextKey = `${schoolIdsKey}:${activeYearKey}:${manualRefreshToken}`;");
-    expect(students).toContain("}, [schoolIdsKey, activeYearKey, manualRefreshToken, user.role]);");
+    expect(students).toContain("}, [schoolIdsKey, activeYearKey, manualRefreshToken, user.role, yearsToken]);");
     expect(students).toContain("allowedSections, refreshToken: manualRefreshToken, pastYearReturn });");
     // Aucune clé de lecture ne dépend encore de `refreshToken` (qui augmente à chaque paiement).
     expect(students).not.toContain("${activeYearKey}:${refreshToken}");

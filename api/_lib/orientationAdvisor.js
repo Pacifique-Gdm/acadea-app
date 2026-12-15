@@ -5,6 +5,7 @@ import { requireActiveSchoolYear } from "./schoolYear.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { studentDisplayName } from "../../src/utils/personDisplay.js";
 import { ORIENTATION_ADVISOR, SLOT_LABELS, advisorReports, loadGradingSources, requireSchoolActor } from "./advisors.js";
+import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 // Lot 11 : Conseiller d'orientation.
 // - Résultats des élèves en LECTURE (pourcentage et rang de la dernière période complète).
@@ -24,6 +25,16 @@ const required = (value, label) => {
 const inSections = (sections, section) => !sections.length || sections.includes(comparableSection(section));
 // 11/12/2026 : les élèves ont nom, postnom, prenom (même ordre que partout).
 const studentName = (student) => studentDisplayName(student);
+// 14/12/2026 : le rang est calculé dans la sous-classe ou l'option : son nom complet est affiché
+// (« 1ère Sciences », « 1ère Primaire A »), sinon deux « 1er » semblent dans la même classe.
+export function advisorClassLabel(schoolClass) {
+  const name = textField(schoolClass.name) || "Classe";
+  const option = textField(schoolClass.option);
+  let label = option ? `${name.replace(/\s+Humanit[ée]s?$/i, "").trim() || name} ${option}` : name;
+  const letter = textField(schoolClass.subClassLabel);
+  if (letter && !label.split(/\s+/).includes(letter)) label = `${label} ${letter}`;
+  return label;
+}
 
 /** Calcul pur : résultat de chaque élève à la dernière période complète de sa classe (pourcentage, rang, effectif évalué). */
 export function computeAdvisorResults(input) {
@@ -39,7 +50,7 @@ export function computeAdvisorResults(input) {
       if ((rowByStudent.get(row.student.id)?.level ?? -1) >= level) continue;
       const evaluation = slot ? row.evaluations[slot] : undefined;
       rowByStudent.set(row.student.id, { level, result: {
-        studentId: row.student.id, studentName: studentName(row.student), className: textField(schoolClass.name) || "Classe",
+        studentId: row.student.id, studentName: studentName(row.student), className: advisorClassLabel(schoolClass),
         section: sectionOfClass(schoolClass) ?? "",
         slot: slot ?? null, slotLabel: slot ? SLOT_LABELS[slot] : null,
         percentage: evaluation?.complete ? Math.round(evaluation.percentage * 10) / 10 : null,
@@ -130,4 +141,35 @@ export async function saveOrientationNote({ db, caller, body, now = () => new Da
     return next;
   });
   return { note: noteView({ id: noteId, ...saved }) };
+}
+
+// 15/12/2026 (décision de Pacifique) : suppression par l'auteur ET par l'administrateur de l'école, notée dans
+// l'Historique (qui, quand, la classe et l'auteur) SANS le contenu.
+// Décision de Pacifique (15/12) : le NOM DE L'ÉLÈVE n'est jamais écrit dans l'Historique (ni texte, ni données). Année archivée : lecture et PDF seulement.
+export const NOTE_DELETER_ROLES = [ORIENTATION_ADVISOR, "school_admin", "admin"];
+
+/** Calcul pur : ce qui est écrit dans l'Historique quand une note est supprimée : la classe et l'auteur seulement. */
+export function noteDeletionAuditDetails(note) {
+  return ["Note de suivi supprimée", `Classe : ${textField(note.className) || "inconnue"}`, `Auteur : ${textField(note.authorName) || "Conseiller d'orientation"}`].join(" · ");
+}
+
+export async function deleteOrientationNote({ db, caller, body }) {
+  const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
+  const { profile } = await requireSchoolActor(db, caller, schoolId, schoolYearId, NOTE_DELETER_ROLES, "Seuls l'auteur de la note et l'administrateur peuvent la supprimer.");
+  await requireActiveSchoolYear(db, schoolId, schoolYearId).catch((error) => fail(error?.statusCode === 409 ? 409 : 400, error?.message || "Année scolaire invalide."));
+  const noteId = required(body.noteId, "Note de suivi");
+  const ref = db.doc(`orientationNotes/${noteId}`);
+  const auditRef = db.collection("auditLogs").doc();
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() : undefined;
+    if (!current || current.schoolId !== schoolId || current.schoolYearId !== schoolYearId) fail(404, "Note de suivi introuvable.");
+    if (caller.role === ORIENTATION_ADVISOR && current.authorId !== caller.uid) fail(403, "Vous ne pouvez supprimer que vos propres notes.");
+    transaction.delete(ref);
+    transaction.create(auditRef, { ...buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.ORIENTATION_NOTE_DELETED, actor: { ...caller, name: textField(profile?.name) || undefined },
+      schoolId, schoolYearId, resourceType: "orientationNote", resourceId: noteId,
+      metadata: { className: textField(current.className), authorName: textField(current.authorName) } }),
+    details: noteDeletionAuditDetails(current) });
+  });
+  return { deleted: noteId };
 }

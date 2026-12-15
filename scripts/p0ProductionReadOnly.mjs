@@ -112,12 +112,12 @@ async function inspectSchoolAdminViews() {
       currencyMismatch: await currencyMismatch.isVisible(),
       pdfUnavailable: await pdfButton.count() ? await pdfButton.isDisabled() : null,
     }));
-    const refreshButton = header.getByRole("button", { name: "Actualiser", exact: true });
+    const refreshButton = header.getByRole("button", { name: /^Actualiser/ });
     if (await refreshButton.count() && await refreshButton.isEnabled()) {
       await refreshButton.click({ timeout: 10_000 });
-      const refreshStarted = await page.waitForFunction(() => Boolean(document.querySelector('header button[aria-label="Actualiser"]:disabled')), null, { timeout: 5_000 }).then(() => true).catch(() => false);
+      const refreshStarted = await page.waitForFunction(() => Boolean(document.querySelector('header button[aria-label^="Actualiser"]:disabled')), null, { timeout: 5_000 }).then(() => true).catch(() => false);
       if (refreshStarted) {
-        await page.waitForFunction(() => Boolean(document.querySelector('header button[aria-label="Actualiser"]:not(:disabled)')), null, { timeout: 20_000 }).catch(() => undefined);
+        await page.waitForFunction(() => Boolean(document.querySelector('header button[aria-label^="Actualiser"]:not(:disabled)')), null, { timeout: 20_000 }).catch(() => undefined);
       }
       console.log(JSON.stringify({
         event: "dashboard-refresh-read-only-state",
@@ -133,7 +133,7 @@ async function inspectSchoolAdminViews() {
   if (await visitReadOnlyTab("Élèves")) {
     const studentLoading = page.getByText("Chargement des élèves…", { exact: true });
     await studentLoading.waitFor({ state: "hidden", timeout: 20_000 }).catch(() => undefined);
-    const studentError = page.getByRole("alert").filter({ hasText: "Impossible de charger les élèves" });
+    const studentError = page.getByRole("alert").filter({ hasText: /Impossible de charger les élèves|Les élèves n'ont pas pu être chargés/ });
     const studentErrorVisible = await studentError.isVisible();
     const studentErrorText = studentErrorVisible ? await studentError.textContent({ timeout: 2_000 }) : "";
     console.log(JSON.stringify({ event: "students-read-only-state", loading: await studentLoading.isVisible(), error: studentErrorVisible, quotaText: /quota exceeded/i.test(studentErrorText ?? "") }));

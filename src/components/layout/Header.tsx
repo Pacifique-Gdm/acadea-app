@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { syncAppBadge } from "../../utils/appBadge";
 import { PushNotificationPrompt } from "../notifications/PushNotificationPrompt";
-import { Bell, Mail, MapPin, Phone, RefreshCw, X } from "lucide-react";
+import { Bell, Mail, MapPin, Phone, X } from "lucide-react";
 import { MessageDrawerContent } from "../messages/MessageDrawerContent";
 import { MessagingDrawerShell } from "../messages/MessagingDrawerShell";
 import { usePaginatedNotifications } from "../../hooks/usePaginatedNotifications";
@@ -12,16 +12,26 @@ import { offlineAccessEligible } from "../../services/offlineAccess";
 import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { HeaderAdBanner } from "../ads/HeaderAd";
 import { useHeaderAd } from "../../hooks/useHeaderAd";
-import { userFacingError } from "../../utils/userFacingError";
+import { isReloadable, userFacingError } from "../../utils/userFacingError";
+import { Notice } from "../ui/Notice";
+import { useNoticeShown } from "../ui/noticeRegistry";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { useLoadFailure } from "../ui/loadFailures";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { requestStaffChildrenRefresh } from "../../services/staffChildren";
 import { LoadingSkeleton } from "../ui";
 import { HeaderRotation } from "./HeaderRotation";
+import { RefreshArrow } from "./RefreshArrow";
 import { usePhoneBack } from "../ui/phoneBack";
 import { userInitials } from "../../utils/userInitials";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
+
+/** Ce que relit l'actualisation générale, selon le rôle. */
+function refreshedData(role: AppUser["role"]) {
+  if (role === "school_admin" || role === "cashier") return "Les élèves et les paiements n'ont pas pu être chargés";
+  return role === "parent" ? "Les données de vos enfants n'ont pas pu être chargées" : "Les dernières données n'ont pas pu être chargées";
+}
 
 type HeaderProps = {
   user: AppUser;
@@ -34,6 +44,8 @@ type HeaderProps = {
   isRefreshing?: boolean;
   refreshError?: string;
   onRefresh: () => void | boolean | Promise<void | boolean>;
+  /** Relit seulement ce qui a échoué (absent : `onRefresh`). */
+  onRetryFailed?: () => unknown;
   onToggleNotifications: () => void;
   onCloseNotifications?: () => void;
   onRealtimeNotifications?: (notifications: AppNotification[]) => void;
@@ -56,6 +68,7 @@ export function Header({
   isRefreshing,
   refreshError,
   onRefresh,
+  onRetryFailed,
   onToggleNotifications,
   onCloseNotifications,
   onRealtimeNotifications,
@@ -67,7 +80,6 @@ export function Header({
   onOpenPublishedGrades,
 }: HeaderProps) {
   const [manualRefreshToken, setManualRefreshToken] = useState(0);
-  const [manualRefreshing, setManualRefreshing] = useState(false);
   // Esthétique, point 1 : fiche « École » ouverte en touchant le logo.
   const [schoolCardOpen, setSchoolCardOpen] = useState(false);
   const schoolCardRef = useRef<HTMLDivElement | null>(null);
@@ -93,7 +105,11 @@ export function Header({
   const headerAd = useHeaderAd({ role: user.role, schoolId: school.id, coordinationId: school.activeCoordinationId ?? "", enabled: school.status === "active" });
   // L'icône qui tourne suffit pendant l'actualisation : aucun texte temporaire qui
   // élargit l'en-tête. Seule une vraie erreur est écrite.
-  const refreshStatus = refreshError;
+  const refreshMessage = refreshError ? userFacingError(refreshError, refreshError) : "";
+  // Une carte déjà à l'écran dit la même chose : une seule fois.
+  const alreadyShown = useNoticeShown(refreshMessage);
+  // Carte non répétée, mais la flèche ↻ relit quand même ces données : un seul appui suffit pour tout.
+  useLoadFailure(alreadyShown && isReloadable(refreshMessage) ? refreshMessage : "", onRetryFailed ?? onRefresh);
   const notificationHistory = usePaginatedNotifications({
     user,
     schoolId: school.id,
@@ -110,14 +126,8 @@ export function Header({
     refreshToken: manualRefreshToken,
   });
   async function refreshHeaderData() {
-    if (manualRefreshing || isRefreshing) return;
-    setManualRefreshing(true);
-    try {
-      const refreshed = await Promise.resolve(onRefresh());
-      if (refreshed !== false) { setManualRefreshToken((value) => value + 1); requestStaffChildrenRefresh(); }
-    } finally {
-      setManualRefreshing(false);
-    }
+    const refreshed = await onRefresh();
+    if (refreshed !== false) { setManualRefreshToken((value) => value + 1); requestStaffChildrenRefresh(); }
   }
   const realtimeHandlersRef = useRef({ onRealtimeNotifications, onRealtimeMessages });
   useEffect(() => {
@@ -157,8 +167,8 @@ export function Header({
         Notifications chargées par pages de 30 éléments, du plus récent au plus ancien.
       </p>
       {notificationHistory.isInitialLoading && <LoadingSkeleton label="Chargement des notifications..." shape="rows" />}
-      <ErrorNotice error={notificationHistory.loadError} onRetry={() => void notificationHistory.loadFirstPage()} />
-      {realtimeMessages.error && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-700">{userFacingError(realtimeMessages.error, realtimeMessages.error)}</p>}
+      <ErrorNotice error={notificationHistory.loadError} onRetry={notificationHistory.loadFirstPage} load="Les notifications n'ont pas pu être chargées" />
+      {realtimeMessages.error && <Notice tone="wait">{userFacingError(realtimeMessages.error, realtimeMessages.error)}</Notice>}
       {notificationHistory.hasMore && (
         <button
           onClick={() => void notificationHistory.loadMore()}
@@ -182,16 +192,7 @@ export function Header({
     <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2">
       {offlineAccessEligible(user)
         && <OfflineQueuePanel scope={{ userId: user.id, schoolId: school.id, schoolYearId: year.id }} role={user.role} autoSync={year.status === "active" && school.status === "active"} />}
-      <button
-        onClick={() => void refreshHeaderData()}
-        disabled={isRefreshing || manualRefreshing}
-        className="inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-        title="Actualiser"
-        aria-label="Actualiser"
-      >
-        <RefreshCw className={`h-5 w-5 ${isRefreshing || manualRefreshing ? "animate-spin" : ""}`} />
-        {isRefreshing && <span className="sr-only">Actualisation en cours</span>}
-      </button>
+      <RefreshArrow onRefresh={refreshHeaderData} refreshing={isRefreshing} className="h-9 w-9 rounded" />
       {messagingEnabled && <button onClick={onToggleNotifications} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
         <Bell className="h-5 w-5" />
         {displayedUnreadNotifications > 0 && (
@@ -273,11 +274,6 @@ export function Header({
         {compactRow}
       </div>
       )}
-      {refreshStatus && (
-        <p className="px-3 pb-2 text-right text-xs font-semibold text-red-600 sm:px-6 lg:px-8">
-          {userFacingError(refreshStatus, refreshStatus)}
-        </p>
-      )}
       {schoolCard}
       {messagingEnabled && notificationsOpen && (
         <MessagingDrawerShell onClose={onCloseNotifications ?? onToggleNotifications}>
@@ -304,6 +300,12 @@ export function Header({
         </MessagingDrawerShell>
       )}
     </header>
+    {/* 14/12/2026 (Pacifique) : aucun message dans l'en-tête ; la carte est en haut du contenu. */}
+    {refreshMessage && !alreadyShown && (
+      <div className="px-3 pt-5 sm:px-6 lg:px-8" data-testid="refresh-notice">
+        <ErrorNotice declare={false} error={refreshMessage} onRetry={onRetryFailed ?? onRefresh} load={refreshedData(user.role)} />
+      </div>
+    )}
     <PushNotificationPrompt user={user} />
     </>
   );

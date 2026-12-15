@@ -9,7 +9,7 @@ export type CoordinationDashboardReload = ((hadRealChange: boolean) => Promise<v
 /** Invalidate the existing read model only after server-confirmed changes.
  * Queries retain the same school scope and rules access-call budget. */
 export function subscribeCoordinationDashboardUpdates(database: Firestore, schoolIds: string[], isDelegate: boolean,
-  reload: (hadRealChange: boolean) => Promise<void>, onError: () => void, activeYears?: Readonly<Record<string, string>>,
+  reload: (hadRealChange: boolean) => Promise<void>, onError: (cause?: unknown) => void, activeYears?: Readonly<Record<string, string>>,
   onReady?: () => void, targets: "rows" | "summaries" = "rows") {
   // Lot 19 : la première réponse confirmée de chaque écoute ne contient que les données déjà
   // présentes ; seules les réponses suivantes sont de vrais changements (hadRealChange).
@@ -29,7 +29,7 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
         const schools = hadRealChange && !everything && changedSchools.size ? [...changedSchools] : undefined;
         realChange = false; everything = false; changedSchools = new Set();
         const forSchools = (reload as CoordinationDashboardReload).forSchools;
-        try { await (schools && forSchools ? forSchools(schools) : reload(hadRealChange)); } catch { if (!stopped) onError(); }
+        try { await (schools && forSchools ? forSchools(schools) : reload(hadRealChange)); } catch (cause) { if (!stopped) onError(cause); }
       }
     } finally { running = false; }
   };
@@ -65,7 +65,7 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
       if (initial && --waitingFirstAnswers === 0) fireReady(true);
     };
   };
-  const failed = () => { if (stopped) return; fireReady(false); onError(); };
+  const failed = (cause?: unknown) => { if (stopped) return; fireReady(false); onError(cause); };
   const listen = (target: ReturnType<typeof query>, schoolId?: string) => stops.push(onSnapshot(target, { includeMetadataChanges: true }, watch(schoolId), failed));
   const stopAll = () => { stopped = true; dirty = false; if (timer !== undefined) clearTimeout(timer); if (readyTimer !== undefined) clearTimeout(readyTimer); stops.forEach(stop => stop()); };
   if (onReady) readyTimer = setTimeout(() => fireReady(false), 15_000);
@@ -100,6 +100,6 @@ export function subscribeCoordinationDashboardUpdates(database: Firestore, schoo
 
 /** Lot A, choix A : écoute du Dashboard en mode résumés (interrupteur de bascule posé pour toutes les écoles). */
 export function subscribeCoordinationSummaryUpdates(database: Firestore, schoolIds: string[], reload: (hadRealChange: boolean) => Promise<void>,
-  onError: () => void, activeYears: Readonly<Record<string, string>>, onReady?: () => void) {
+  onError: (cause?: unknown) => void, activeYears: Readonly<Record<string, string>>, onReady?: () => void) {
   return subscribeCoordinationDashboardUpdates(database, schoolIds, false, reload, onError, activeYears, onReady, "summaries");
 }

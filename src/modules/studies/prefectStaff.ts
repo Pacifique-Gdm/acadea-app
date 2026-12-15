@@ -4,7 +4,7 @@
 // ronde de l'en-tête (même signal que « Enfants »). Aucun bouton « Actualiser ».
 import { getCurrentFirebaseIdToken } from "../../services/auth";
 import { resolveApiUrl } from "../../config/apiUrl";
-import { localDateKey } from "./prefectDashboard";
+import { localDateKey, readPrefectPayload } from "./prefectDashboard";
 
 export interface PrefectStaffAbsence { date: string; requestType: "FULL_DAY" | "TIME_RANGE"; startTime?: string; endTime?: string }
 export interface PrefectStaffTeacher {
@@ -43,7 +43,7 @@ export async function loadPrefectStaff(uid: string, schoolId: string, schoolYear
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ action: "prefect-staff", schoolId, schoolYearId, today }),
   });
-  const payload = await response.json().catch(() => ({})) as Partial<PrefectStaff> & { error?: string };
+  const payload = await readPrefectPayload<Partial<PrefectStaff>>(response);
   if (!response.ok || !Array.isArray(payload.teachers)) throw new Error(payload.error || "Personnel de mes sections indisponible.");
   const staff = payload as PrefectStaff;
   cache.set(cacheKey(uid, schoolId, schoolYearId, today), { staff, refreshSeen: options.headerRefresh ?? 0 });

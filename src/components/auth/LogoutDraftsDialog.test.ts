@@ -32,10 +32,10 @@ describe("P4 lot 1 : avertissement des brouillons non envoyés", () => {
     const body = app.slice(app.indexOf("async function logout()"), app.indexOf("function updateData("));
     expect(body.indexOf("countUnsentOfflineOperations")).toBeGreaterThan(-1);
     expect(body.indexOf("confirmLogoutWithDrafts")).toBeLessThan(body.indexOf("setUser(null)"));
-    expect(body).toMatch(/if \(unsentDrafts > 0 && !\(await confirmLogoutWithDrafts\(unsentDrafts\)\)\) return;/);
+    expect(body).toMatch(/if \(unsentDrafts > 0 && !\(await confirmLogoutWithDrafts\(unsentDrafts, leavingUserId\)\)\) return;/);
     expect(body).not.toMatch(/abandonFailedOfflineOperation|deleteOfflineOperation|clearOffline(Queue|Operations)/);
     const dialog = readFileSync("src/components/auth/LogoutDraftsDialog.tsx", "utf8");
     expect(dialog).toContain("Rester connecté");
-    expect(dialog).toContain("Me déconnecter quand même");
+    expect(dialog).toMatch(/>Me déconnecter</);
   });
 });

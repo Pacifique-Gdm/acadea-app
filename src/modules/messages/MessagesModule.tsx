@@ -27,6 +27,7 @@ import { AdministrativeRecipientSelector } from "./AdministrativeRecipientSelect
 import { formatMessageAttachmentSize, MAX_MESSAGE_ATTACHMENTS_TOTAL_SIZE, MESSAGE_ATTACHMENT_ACCEPT, validateMessageAttachments } from "../../utils/messageAttachments";
 import { useSchoolMessageRecipients, useSchoolStaffChangeSignal } from "../../hooks/useSchoolMessageRecipients";
 import { userFacingError } from "../../utils/userFacingError";
+import { Notice } from "../../components/ui/Notice";
 
 type MessagesYearData = {
   parents: ParentProfile[];
@@ -681,17 +682,9 @@ export function MessagesModule({
             {messageFiles.map((file, index) => <div key={`${file.name}-${index}`} className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 px-3 py-2 text-sm"><span className="min-w-0 truncate">{file.name} · {formatMessageAttachmentSize(file.size)}</span><button type="button" className="shrink-0 rounded p-1 hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600" aria-label={`Retirer ${file.name}`} onClick={() => setMessageFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}><X className="h-4 w-4" /></button></div>)}
           </>}
           {messageFeedback && (
-            <p
-              className={`rounded px-3 py-2 text-sm font-semibold ${
-                messageFeedback === "Message envoyé avec succès." || / messages? envoyés?\.$/.test(messageFeedback)
-                  ? "bg-mint/10 text-mint"
-                  : messageFeedback.includes("échec")
-                    ? "border border-amber-200 bg-amber-50 text-amber-700"
-                    : "border border-red-200 bg-red-50 text-red-700"
-              }`}
-            >
+            <Notice tone={messageFeedback === "Message envoyé avec succès." || / messages? envoyés?\.$/.test(messageFeedback) ? "info" : messageFeedback.includes("échec") ? "wait" : "error"}>
               {messageFeedback}
-            </p>
+            </Notice>
           )}
           <button onClick={sendMessage} disabled={!subject || !body || ((isSecureDirectoryCategory || isSecretary || isCashier || ((isDisciplineDirector || isStudyDirector) && recipientCategory === "parents")) ? isSendingAdministrative || resolvedSecureRecipientIds.length === 0 : isDisciplineDirector && selectedDisciplineParentIds.length === 0)} className="primary-button disabled:opacity-50">
             <MessageSquare className="h-4 w-4" /> {isSendingAdministrative ? "Envoi en cours…" : "Envoyer"}

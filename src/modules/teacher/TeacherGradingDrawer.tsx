@@ -38,6 +38,8 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -91,13 +93,13 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       setError("");
     } catch (cause) {
       setLoadFailed(true);
-      setError(userFacingError(cause, "Chargement impossible."));
+      setError(loadErrorMessage(cause));
     } finally {
       setLoading(false);
     }
   }, [portalData.classes, portalData.subjects, school.id, year.id]);
 
-  // Chargement en échec : relance par le bouton « Réessayer » ou au retour du réseau.
+  // Chargement en échec : relance à la réouverture ou au retour du réseau.
   const reloadRetry = useLoadRetry(loadFailed);
   useEffect(() => { void reload(); }, [reload, reloadRetry.token]);
 
@@ -172,7 +174,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     loadTeacherConsolidatedGrades(school.id, year.id, titular.classId).then((loaded) => {
       if (!cancelled) setConsolidatedData(loaded);
     }).catch((cause: unknown) => {
-      if (!cancelled) setConsolidatedError(userFacingError(cause, "Fiche consolidée indisponible."));
+      if (!cancelled) setConsolidatedError(loadErrorMessage(cause));
     }).finally(() => { if (!cancelled) setConsolidatedLoading(false); });
     return () => { cancelled = true; };
   }, [showConsolidated, titular?.classId, school.id, year.id]);
@@ -247,7 +249,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     if (!data?.titulars.length) return <section className="rounded bg-slate-50 p-4"><h3 className="font-bold">Aucune classe titulaire</h3><p className="mt-2">Vous n'êtes actuellement titulaire d'aucune classe pour l'année scolaire en cours.</p><p className="mt-2">Pour toute information concernant l'attribution d'une classe titulaire, veuillez contacter l'administration de votre établissement.</p></section>;
     const className = data.classes.find((item) => item.id === titular?.classId)?.name ?? titular?.classId;
     return <section className="grid gap-3">
-      <p className="rounded bg-blue-50 p-3 text-sm">Fiche consolidée automatique en lecture seule. Les cotations restent modifiables uniquement par leur enseignant propriétaire.</p>
+      <Notice tone="info">Fiche consolidée automatique en lecture seule. Les cotations restent modifiables uniquement par leur enseignant propriétaire.</Notice>
       {data.titulars.length > 1 && <label className="grid gap-1 text-sm font-semibold">Classe titulaire<select className="input" value={titular?.classId} onChange={(event) => { setTitularClassId(event.target.value); setShowConsolidated(false); }}>{data.titulars.map((item) => <option key={item.id} value={item.classId}>{data.classes.find((candidate) => candidate.id === item.classId)?.name ?? item.classId}</option>)}</select></label>}
       <article className="rounded border bg-white p-3">
         <b>{className}</b>
@@ -263,9 +265,9 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></div>
     </section>}
     {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
-    <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} />
-    <ErrorNotice error={rosterError} onRetry={retryRoster} />
-    {success && <p role="status" className="rounded bg-green-50 p-3 text-green-800">{success}</p>}
+    <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} load={loadFailed ? "Les cotations n'ont pas pu être chargées" : undefined} />
+    <ErrorNotice error={rosterError} onRetry={retryRoster} load="Les élèves du cours n'ont pas pu être chargés" />
+    {success && <Notice tone="info" role="status">{success}</Notice>}
     {data && !loadFailed && <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-2"><button type="button" className={titularView ? "secondary-button w-full justify-center" : "primary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "false" })}>Mes cotations</button><button type="button" className={titularView ? "primary-button w-full justify-center" : "secondary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "true" })}>Ma classe titulaire</button></div>
       {titularView ? renderTitularView() : assignments.length === 0 ? <p className="rounded bg-slate-50 p-4">Aucun cours ne vous a encore été affecté par la Direction des études.</p> : <>
@@ -276,7 +278,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
         </div>
         <div className="rounded border bg-white p-3"><p className="font-bold">{subject?.name} — {schoolClass?.name} · {gradingSlotLabels[slot]}</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><input className="input" type="number" min="0.01" step="0.01" aria-label="Cote maximale" value={maxScore} readOnly={Boolean(config) && !editingMaxScore} onChange={(event) => setMaxScore(event.target.value)} /><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setEditingMaxScore(true); setConfirmation("maximum"); setConfirmationText(""); setSuccess(""); }}>{maxScoreActionLabel(Boolean(config))}</button></div>{confirmationPanel("maximum")}</div>
         <p className="text-sm font-semibold">{progress.graded} / {progress.total} élèves cotés · {progress.status}</p>
-        {!config ? <p className="rounded bg-amber-50 p-3 text-sm">Définissez la cote maximale de ce cours avant de commencer la cotation.</p> : students.length === 0 ? <p className="rounded bg-slate-50 p-3">Aucun élève actif n’est inscrit dans cette classe.</p> : <div className="grid gap-2">{students.map((student) => {
+        {!config ? <Notice tone="wait">Définissez la cote maximale de ce cours avant de commencer la cotation.</Notice> : students.length === 0 ? <p className="rounded bg-slate-50 p-3">Aucun élève actif n’est inscrit dans cette classe.</p> : <div className="grid gap-2">{students.map((student) => {
           const value = drafts[student.id] ?? { score: "", status: "not_graded" as const };
           return <article key={student.id} className="grid gap-2 rounded border bg-white p-3 sm:grid-cols-[minmax(0,1fr)_120px_130px] sm:items-center"><span className="font-semibold">{student.nom} {student.postnom} {student.prenom}</span><input aria-label={`Cote de ${student.nom}`} className="input" type="number" min="0" max={config.maxScore} step="0.01" value={value.score} disabled={saving || confirmation === "grade" || value.status === "absent"} onChange={(event) => setDrafts((current) => ({ ...current, [student.id]: { ...value, score: event.target.value, status: event.target.value === "" ? "not_graded" : "graded" } }))} /><select aria-label={`Statut de ${student.nom}`} className="input" value={value.status} disabled={saving || confirmation === "grade"} onChange={(event) => setDrafts((current) => ({ ...current, [student.id]: { score: event.target.value === "graded" ? value.score : "", status: event.target.value === "graded" && value.score === "" ? "not_graded" : event.target.value as GradeEntry["status"] } }))}>{value.status === "absent" && <option value="absent" disabled>Absent (historique)</option>}<option value="not_graded">Non coté</option><option value="graded" disabled={value.score === ""}>Coté</option></select></article>;
         })}<div><div className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void saveEntries()}>{saving ? "Enregistrement…" : "Enregistrer"}</button><button type="button" className="pdf-export-button justify-center" disabled={saving || exportingPdf} aria-busy={exportingPdf} onClick={() => void exportPdf()}>{exportingPdf ? "Chargement…" : "Exporter PDF"}</button></div>{confirmationPanel("grade")}</div></div>}
@@ -285,7 +287,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
   </AdminDrawer>}
     {showConsolidated && <AdminDrawer width="wide" title="Fiche consolidée" closeLabel="Revenir à Ma classe titulaire" onClose={() => setShowConsolidated(false)}>
       {consolidatedLoading ? <LoadingSkeleton label="Chargement de la fiche consolidée…" shape="rows" />
-        : consolidatedError ? <ErrorNotice error={consolidatedError} />
+        : consolidatedError ? <ErrorNotice error={consolidatedError} load="La fiche de la classe n'a pas pu être chargée" />
           : consolidatedReport ? <ConsolidatedGradesView report={consolidatedReport} school={school} year={year} className={data?.classes.find((item) => item.id === titular?.classId)?.name ?? "Classe titulaire"} /> : <p>Aucune fiche disponible.</p>}
     </AdminDrawer>}
   </>;

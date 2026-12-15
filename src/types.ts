@@ -121,6 +121,13 @@ export interface SchoolYear {
   studentsImportedFromArchivedYear?: boolean;
   studentsImportedFromYearId?: string;
   studentsImportedAt?: string;
+  /** Passage d'année : écrit par le serveur (« IN_PROGRESS » si un passage terminé a dû être repris). */
+  annualImportStatus?: "IN_PROGRESS" | "COMPLETED";
+  /** Carte « Passage d'année » : écrit par le serveur à la première étape enregistrée. */
+  yearPassageStartedAt?: string;
+  /** Année ouverte par la Coordination : son nom et son auteur, écrits par le serveur. */
+  openedByCoordinationName?: string;
+  createdBy?: string;
   customFeeKindChoices?: FeeKind[];
 }
 
@@ -143,6 +150,8 @@ export interface Student {
   /** Structured class references. Optional for backward compatibility. */
   classId?: string;
   subClassId?: string;
+  /** Passage d'année (1.74.0) : lettre de l'an dernier, seulement proposée dans « Élèves à placer ». */
+  previousSubClassLabel?: string;
   /** Stable option identity used to scope secondary subclasses. */
   classOptionKey?: string;
   section?: SchoolSection;
@@ -172,7 +181,7 @@ export interface Student {
    * permet la reprise sans doublon et garde les valeurs d'avant l'archivage. */
   annualExit?: {
     jobId: string;
-    kind: "finalist" | "missing-class" | "missing-option" | "missing-cycle";
+    kind: "finalist" | "missing-class" | "missing-option" | "missing-cycle" | "exam-pending";
     groupKey?: string;
     sourceSchoolYearId: string;
     targetSchoolYearId: string;
@@ -267,6 +276,27 @@ export interface Payment {
   /** Lot F : part remboursée au parent lors d'un changement de classe (reste sur l'ancien frais). */
   refundedAmount?: number;
   refundedByClassChangeId?: string;
+}
+
+/** 1.74.0, étape 3 : élève de 4ème Humanité en attente des résultats de l'Examen d'État.
+ * Document examPendingStudents/{id} de la NOUVELLE année, écrit par le serveur seulement.
+ * Ce n'est pas une fiche élève : aucun frais, aucun effectif, aucune liste de classe. */
+export interface ExamPendingStudent {
+  id: string;
+  schoolId: string;
+  schoolYearId: string;
+  sourceStudentId: string;
+  sourceSchoolYearId: string;
+  matricule?: string;
+  nom: string;
+  postnom?: string;
+  prenom: string;
+  className: string;
+  section?: string;
+  option?: string;
+  previousSubClassLabel?: string;
+  status: "pending" | "passed" | "resumed";
+  targetStudentId?: string;
 }
 
 export interface SchoolClassRecord {

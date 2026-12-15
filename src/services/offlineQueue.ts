@@ -222,6 +222,27 @@ export async function countUnsentOfflineOperations(userId: string): Promise<numb
   } finally { database.close(); }
 }
 
+/**
+ * Brouillons non envoyés de ce compte, avec leur contenu, pour dire leur nature avant la déconnexion (14/12/2026).
+ * Lecture seule ; un contenu illisible garde sa ligne, sans `payload`.
+ */
+export async function listUnsentOfflineOperations(userId: string): Promise<(Pick<OfflineOperation, "kind" | "status"> & { payload?: unknown })[]> {
+  if (!userId || !globalThis.indexedDB) return [];
+  const database = await openDatabase();
+  try {
+    const read = database.transaction("operations", "readonly");
+    const rows = await requestResult(read.objectStore("operations").getAll()) as StoredOperation[];
+    const unsent = rows.filter((row) => countUnsentRows([row], userId) === 1);
+    return await Promise.all(unsent.map(async (row) => {
+      try {
+        const key = await partitionKey(database, row.partition);
+        const decoded = await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(row.iv) }, key, row.ciphertext);
+        return { kind: row.kind, status: row.status, payload: JSON.parse(new TextDecoder().decode(decoded)) as unknown };
+      } catch { return { kind: row.kind, status: row.status }; }
+    }));
+  } finally { database.close(); }
+}
+
 /** Partie pure du comptage (testée sans IndexedDB). */
 export function countUnsentRows(rows: readonly Pick<OfflineOperation, "scope" | "status">[], userId: string): number {
   return rows.filter((row) => row.scope?.userId === userId && UNSENT_OFFLINE_STATUSES.includes(row.status)).length;

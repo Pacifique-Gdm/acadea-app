@@ -18,7 +18,7 @@ export function sectionsNote(sections: string[] | undefined) {
 export function AdvisorTeachersContent({ overview, loading, error, onRetry }: { overview?: AdvisorOverview; loading: boolean; error: unknown; onRetry: () => void }) {
   return <section className="grid gap-3">
     <div><h1 className="text-2xl font-bold text-ink">Enseignants</h1><p className="text-sm text-slate-600">Affectations en lecture seule · {sectionsNote(overview?.sections)}</p></div>
-    <ErrorNotice error={error} fallback="Enseignants indisponibles." onRetry={onRetry} />
+    <ErrorNotice error={error} fallback="Enseignants indisponibles." onRetry={onRetry} load="Les enseignants n'ont pas pu être chargés" />
     {!overview && loading && <LoadingSkeleton label="Chargement des enseignants…" shape="rows" />}
     {overview && overview.teachers.length === 0 && <p className={card}>Aucun enseignant dans votre périmètre.</p>}
     {overview?.teachers.map((teacher) => <article key={teacher.id} className={card}>
@@ -36,7 +36,7 @@ export function AdvisorStudentsContent({ scope }: { scope: Scope }) {
   return <div className="grid gap-3">
     <p className="text-sm text-slate-600">Lecture seule, sans aucune information d'argent · {sectionsNote(value?.sections)}</p>
     <input className="input" placeholder="Nom, matricule ou classe" aria-label="Rechercher un élève" value={search} onChange={(event) => setSearch(event.target.value)} />
-    <ErrorNotice error={error} fallback="Élèves indisponibles." onRetry={retry} />
+    <ErrorNotice error={error} fallback="Élèves indisponibles." onRetry={retry} load="Les élèves n'ont pas pu être chargés" />
     {!value && loading && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
     {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
     {shown.slice(0, 300).map((student) => <article key={student.id} className={card}>
@@ -51,7 +51,7 @@ export function AdvisorGradesContent({ scope }: { scope: Scope }) {
   const { value, loading, error, retry } = useAdvisorData<{ sections: string[]; classes: AdvisorGradeClass[] }>("advisor-grades", scope);
   return <div className="grid gap-3">
     <p className="text-sm text-slate-600">Cotes en lecture seule (moyenne de la classe par période) · {sectionsNote(value?.sections)}</p>
-    <ErrorNotice error={error} fallback="Cotes indisponibles." onRetry={retry} />
+    <ErrorNotice error={error} fallback="Cotes indisponibles." onRetry={retry} load="Les cotes n'ont pas pu être chargées" />
     {!value && loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
     {value && value.classes.length === 0 && <p className={card}>Aucune cote complète pour le moment.</p>}
     {value?.classes.map((item) => <article key={item.classId} className={card}>
@@ -67,7 +67,7 @@ export function AdvisorCalendarContent({ user, school, year }: { user: AppUser; 
   const events = calendar?.events ?? [];
   return <div className="grid gap-2">
     <p className="text-sm text-slate-600">Lecture seule.</p>
-    <ErrorNotice error={error} onRetry={retry} />
+    <ErrorNotice error={error} onRetry={retry} load="Le calendrier n'a pas pu être chargé" />
     {loading && <LoadingSkeleton label="Chargement du calendrier…" shape="rows" />}
     {!loading && !error && events.length === 0 && <p className={card}>Aucun événement enregistré.</p>}
     {events.map((event) => <article key={event.id} className={card}><p className="font-semibold">{event.title}</p><p className="text-sm text-slate-600">{formatDay(event.startsAt)} — {formatDay(event.endsAt)}{event.suspendsCourses === true ? " · cours suspendus" : ""}</p></article>)}

@@ -5,6 +5,7 @@ import { markNotificationsReadTargeted } from "../services/notificationsPaginati
 import type { AppNotification, AppUser, Message, School } from "../types";
 import { activityTimestamp } from "../utils/activityHistory";
 import { useLoadRetry } from "./useLoadRetry";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 function mergeById<T extends { id: string; createdAt: string }>(groups: Map<string, T[]>) {
   return Array.from(new Map(Array.from(groups.values()).flat().map((item) => [item.id, item])).values())
@@ -52,12 +53,12 @@ export function useCoordinationInbox(user: AppUser, schools: School[], refreshTo
           notificationsBySchool.set(schoolId, snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as AppNotification));
           setNotifications(mergeById(notificationsBySchool));
           setError("");
-        }, () => setError("Impossible d'actualiser les notifications en temps réel.")),
+        }, (cause) => setError(loadErrorMessage(cause))),
         onSnapshot(messageQuery, (snapshot) => {
           messagesBySchool.set(schoolId, snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Message));
           setMessages(mergeById(messagesBySchool));
           setError("");
-        }, () => setError("Impossible d'actualiser les messages en temps réel.")),
+        }, (cause) => setError(loadErrorMessage(cause))),
       ];
     });
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
@@ -70,9 +71,9 @@ export function useCoordinationInbox(user: AppUser, schools: School[], refreshTo
     const database = db as unknown as Firestore;
     const unsubscribes = [
       onSnapshot(query(collection(database, "notifications"), where("recipientUserId", "==", user.id), where("platformMessage", "==", true), limit(50)),
-        (snapshot) => setPlatformNotifications(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as AppNotification)), () => setError("Impossible d'actualiser les notifications en temps réel.")),
+        (snapshot) => setPlatformNotifications(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as AppNotification)), (cause) => setError(loadErrorMessage(cause))),
       onSnapshot(query(collection(database, "messages"), where("participantIds", "array-contains", user.id), where("platformMessage", "==", true), limit(50)),
-        (snapshot) => setPlatformMessages(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Message)), () => setError("Impossible d'actualiser les messages en temps réel.")),
+        (snapshot) => setPlatformMessages(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Message)), (cause) => setError(loadErrorMessage(cause))),
     ];
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [refreshToken, user.id, loadRetryToken]);

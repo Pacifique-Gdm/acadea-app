@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
@@ -60,6 +61,8 @@ import { DrawerVerticalScrollBar } from "../../components/ui/DrawerVerticalScrol
 import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 type ControlYearData = {
   students: Student[];
@@ -181,6 +184,7 @@ export function ControlModule({
   const [filterArrearsLoading, setFilterArrearsLoading] = useState(false);
   const [filterArrearsError, setFilterArrearsError] = useState("");
   const filterArrearsErrorRetry = useLoadRetry(Boolean(filterArrearsError), () => setFilterArrearsError(""));
+  useTrackLoading(filterArrearsLoading);
   const amountSearching = deferredAmountComparator !== amountComparator || deferredAmountThreshold !== amountThreshold || filterArrearsLoading;
   const needsArrears = arrearsFilterActive(arrearsFilter);
   useEffect(() => {
@@ -294,7 +298,7 @@ export function ControlModule({
       if (!active) return;
       if (balance.schoolId !== school.id || balance.schoolYearId !== year.id || balance.currency !== expenseCurrency) throw new Error("La caisse ne correspond pas à cet établissement ou à cette devise.");
       setExpenseCashBalance(balance);
-    }).catch((cause) => { if (active) setExpenseCashError(userFacingError(cause, "Solde de caisse indisponible.")); })
+    }).catch((cause) => { if (active) setExpenseCashError(loadErrorMessage(cause)); })
       .finally(() => { if (active) setExpenseCashLoading(false); });
     return () => { active = false; };
   }, [cashierControlDrawer, expenseCurrency, expenseEditTarget, headerRefresh, isArchivedContext, school.id, user.role, year.id]);
@@ -343,7 +347,7 @@ export function ControlModule({
     void cachedHistoricalArrears(key, paymentArrearsFingerprint, () => loadStudentArrears({ schoolYearId: year.id, studentId })).then((result) => {
       if (!cancelled && requestId === paymentStudentRequestRef.current) setPaymentArrears(result.debts);
     }).catch((error) => {
-      if (!cancelled && requestId === paymentStudentRequestRef.current) setArrearsErrorLoad(userFacingError(error, "Chargement des arriérés impossible."));
+      if (!cancelled && requestId === paymentStudentRequestRef.current) setArrearsErrorLoad(loadErrorMessage(error));
     }).finally(() => { if (!cancelled && requestId === paymentStudentRequestRef.current) setArrearsLoading(false); });
     return () => { cancelled = true; };
   }, [studentId, year.id, year.status, user.id, paymentArrearsFingerprint, arrearsErrorLoadRetry.token]);
@@ -552,18 +556,18 @@ export function ControlModule({
     const debit = Math.max(0, debitCents);
     return <section aria-label={rubric ? "Disponible de la rubrique" : "Solde de caisse"} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
       {rubric ? rubric.kind === "loading" ? <p role="status">Vérification de la répartition…</p>
-        : rubric.kind === "choose" ? <p role="status">Choisissez la rubrique d'imputation pour voir son disponible.</p> : <>
-        <p>Disponible de la rubrique « {rubric.rubric.name} » : <strong>{rubricMoney(rubric.availableMinor)}</strong></p>
+        : rubric.kind === "choose" ? <Notice tone="info" role="status">Choisissez la rubrique d'imputation pour voir son disponible.</Notice> : <>
+        <p>Disponible de la rubrique «&nbsp;{rubric.rubric.name}&nbsp;»&nbsp;: <strong>{rubricMoney(rubric.availableMinor)}</strong></p>
         <p>{label} : <strong>{rubricMoney(debit)}</strong></p>
         <p>Disponible après opération : <strong>{rubricMoney(rubric.availableMinor - debit)}</strong></p>
-        {rubric.over && <p role="alert" className="rounded bg-red-50 p-2 font-semibold text-red-700">Montant supérieur au disponible de la rubrique : {rubricMoney(rubric.availableMinor)}</p>}
-        {balance && debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}.</p>}
-      </> : expenseCashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : expenseCashError ? <ErrorNotice error={expenseCashError} /> : balance ? <>
+        {rubric.over && <Notice tone="error" role="alert">Montant supérieur au disponible de la rubrique : {rubricMoney(rubric.availableMinor)}</Notice>}
+        {balance && debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <Notice tone="error" role="alert">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}.</Notice>}
+      </> : expenseCashLoading ? <LoadingSkeleton label="Chargement du solde disponible…" shape="line" /> : expenseCashError ? <ErrorNotice error={expenseCashError} load="Le solde de caisse n'a pas pu être chargé" /> : balance ? <>
         <p>Solde disponible : <strong>{format(balance.availableCents)}</strong></p>
         <p>{label} : <strong>{format(Math.max(0, debitCents))}</strong></p>
         <p>Solde après opération : <strong>{format(balance.availableCents - Math.max(0, debitCents))}</strong></p>
-        {debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <p role="alert" className="rounded bg-red-50 p-2 text-red-700">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}. Montant demandé : {format(debitCents)}. Montant manquant : {format(Math.max(0, debitCents - balance.availableCents))}.</p>}
-      </> : <p role="alert" className="text-red-700">Solde de caisse indisponible : dépense bloquée.</p>}
+        {debitCents > 0 && (balance.availableCents < 0 || debitCents > balance.availableCents) && <Notice tone="error" role="alert">Opération impossible : solde de caisse insuffisant. Solde disponible : {format(balance.availableCents)}. Montant demandé : {format(debitCents)}. Montant manquant : {format(Math.max(0, debitCents - balance.availableCents))}.</Notice>}
+      </> : <Notice tone="error" role="alert">Solde de caisse indisponible : dépense bloquée.</Notice>}
     </section>;
   }
 
@@ -576,7 +580,7 @@ export function ControlModule({
       return balance;
     } catch (cause) {
       setExpenseCashBalance(undefined);
-      setExpenseCashError(userFacingError(cause, "Solde de caisse indisponible."));
+      setExpenseCashError(loadErrorMessage(cause));
       throw cause;
     } finally { setExpenseCashLoading(false); }
   }
@@ -1089,17 +1093,11 @@ export function ControlModule({
     return (
       <div className="grid min-w-0 gap-4">
         {warningFeedback && (
-          <p
-            className={`rounded border p-3 text-sm font-semibold ${
-              warningFeedback.type === "success"
-                ? "border-mint/30 bg-mint/10 text-mint"
-                : warningFeedback.type === "error"
-                  ? "border-red-200 bg-red-50 text-red-700"
-                  : "border-amber-200 bg-amber-50 text-amber-700"
-            }`}
+          <Notice
+            tone={warningFeedback.type === "success" ? "info" : warningFeedback.type === "error" ? "error" : "wait"}
           >
             {warningFeedback.message}
-          </p>
+          </Notice>
         )}
         <label className="grid gap-1 text-sm font-medium text-slate-700">
           Classe
@@ -1290,7 +1288,7 @@ export function ControlModule({
       ],
       });
     } catch (error) {
-      setHistoryPdfError(userFacingError(error, "Impossible de charger les arriérés pour le PDF."));
+      setHistoryPdfError(loadErrorMessage(error));
     } finally {
       setHistoryPdfLoading(false);
     }
@@ -1303,7 +1301,7 @@ export function ControlModule({
           Recherche appliquée aux paiements déjà chargés. Utilisez Charger plus pour afficher les pages suivantes.
         </p>
         {paymentHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
-        <ErrorNotice error={paymentHistory.loadError} onRetry={() => void paymentHistory.loadFirstPage()} />
+        <ErrorNotice error={paymentHistory.loadError} onRetry={paymentHistory.loadFirstPage} load="Les paiements n'ont pas pu être chargés" />
         {paymentHistory.hasMore && (
           <button
             onClick={() => void paymentHistory.loadMore()}
@@ -1325,7 +1323,7 @@ export function ControlModule({
           Historique chargé par pages de 50 éléments, du plus récent au plus ancien.
         </p>
         {expenseHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
-        <ErrorNotice error={expenseHistory.loadError} onRetry={() => void expenseHistory.loadFirstPage()} />
+        <ErrorNotice error={expenseHistory.loadError} onRetry={expenseHistory.loadFirstPage} load="Les dépenses n'ont pas pu être chargées" />
         {sortedExpenses.length === 0 && !expenseHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{normalizedExpenseQuery ? "Aucune dépense trouvée." : "Aucune dépense enregistrée."}</p>}
         {sortedExpenses.map((expense) => {
           const beneficiary = getExpenseField(expense, ["beneficiary", "beneficiaire", "supplier", "fournisseur", "providerName", "payee"]);
@@ -1414,12 +1412,12 @@ export function ControlModule({
             </div>
           ))}
         </div>
-        {selectedHistoryFeeTotals.overpaid > 0 && <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">Trop-perçu : {formatMoney(selectedHistoryFeeTotals.overpaid)} (payé au-delà des frais de sa classe actuelle)</p>}
+        {selectedHistoryFeeTotals.overpaid > 0 && <Notice tone="wait">Trop-perçu : {formatMoney(selectedHistoryFeeTotals.overpaid)} (payé au-delà des frais de sa classe actuelle)</Notice>}
 
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
           <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
           {historyArrearsLoading && <p role="status" className="mt-2 text-sm text-slate-600">Chargement des dettes des années antérieures…</p>}
-          {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} />}
+          {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} load="Les dettes des années antérieures n'ont pas pu être chargées" />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
           <div className="mt-2 grid gap-2">
             {historyArrears.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded border border-amber-200 bg-white p-3 text-sm">
@@ -1526,7 +1524,7 @@ export function ControlModule({
         <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." />
         <div className="mb-3 w-full min-w-0 max-w-full">
           {amountSearching && <p role="status">Recherche...</p>}
-          <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} />
+          <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
@@ -1642,9 +1640,9 @@ export function ControlModule({
               </optgroup>}
             </select>
             {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
-            <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} /><ErrorNotice error={arrearsError} />
-            {selectedPaymentDebt && <p className="rounded bg-amber-50 p-3 text-sm font-semibold text-amber-800">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</p>}
-            {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">Ce type de frais est déjà soldé.</p>}
+            <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
+            {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
+            {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
             <MoneyInput value={amount} onChange={setAmount} max={selectedPaymentFeeRemaining} disabled={isPaymentEntryDisabled} className="input disabled:opacity-60" />
             <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={1000} className="input min-h-20" placeholder="Description du paiement (facultatif)" />
             <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button justify-center disabled:opacity-50"><Plus className="h-4 w-4" /> {paymentSubmitting ? "Enregistrement…" : "Enregistrer"}</button>
@@ -1689,7 +1687,7 @@ export function ControlModule({
           )}
           {cashierControlDrawer === "payment" && (
             <>
-              {expenseSpend.options?.setupInProgress && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-justify text-sm" data-allocation-setup-banner>{ALLOCATION_SETUP_BANNER}</p>}
+              {expenseSpend.options?.setupInProgress && <Notice tone="wait" role="status" data-allocation-setup-banner>{ALLOCATION_SETUP_BANNER}</Notice>}
               <div className="grid min-w-0 gap-2">
                 <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2">
                   <Search className="h-4 w-4 shrink-0 text-slate-400" />
@@ -1748,9 +1746,9 @@ export function ControlModule({
                 </optgroup>}
               </select>
               {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
-              <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} /><ErrorNotice error={arrearsError} />
-              {selectedPaymentDebt && <p className="rounded bg-amber-50 p-3 text-sm font-semibold text-amber-800">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</p>}
-              {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">Ce type de frais est déjà soldé.</p>}
+              <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
+              {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
+              {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
               <MoneyInput value={amount} onChange={setAmount} max={selectedPaymentFeeRemaining} disabled={isPaymentEntryDisabled} className="input disabled:opacity-60" />
               <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
                 Description
@@ -1881,7 +1879,7 @@ export function ControlModule({
             </select>
           </label>
           {historyKind === "payments" && <>
-            {paymentEditFeedback && <p role="status" data-line="full" className="rounded bg-green-50 p-3 text-sm text-green-800">{paymentEditFeedback}</p>}
+            {paymentEditFeedback && <Notice tone="info" role="status" data-line="full">{paymentEditFeedback}</Notice>}
             <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2" data-line="search">
               <Search className="h-4 w-4 shrink-0 text-slate-400" />
               <input
@@ -1933,7 +1931,7 @@ export function ControlModule({
           {historyKind === "expenses" && renderExpenseHistoryContent()}
           {historyKind === "cashInflows" && <div className="grid gap-2">
             {cashInflowHistory.isInitialLoading && <LoadingSkeleton label="Chargement des entrées de caisse…" shape="rows" />}
-            <ErrorNotice error={cashInflowHistory.loadError} onRetry={() => void cashInflowHistory.loadFirstPage()} />
+            <ErrorNotice error={cashInflowHistory.loadError} onRetry={cashInflowHistory.loadFirstPage} load="Les autres entrées d'argent n'ont pas pu être chargées" />
             {cashInflowHistory.items.map((inflow) => <article key={inflow.id} className="rounded border border-slate-200 p-3 text-sm">
               <p className="font-semibold text-ink">Autres entrées de caisse · {cashInflowNatureLabel(inflow)}</p>
               <p>{formatCurrencyMoney(inflow.amount, inflow.currency)} · {historyDay(inflow.entryDate)} · {inflow.source}</p>
@@ -1991,9 +1989,9 @@ export function ControlModule({
       )}
       {expenseDeleteTarget && (
         <AdminDrawer title="Supprimer la dépense" onClose={() => setExpenseDeleteTarget(null)} closeLabel="Annuler la suppression de dépense">
-          <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+          <Notice tone="error">
             Confirmez-vous la suppression de cette dépense ? Cette action ne supprimera aucune autre donnée.
-          </p>
+          </Notice>
           <div className="rounded border border-slate-100 bg-slate-50 p-3 text-sm">
             <p className="font-semibold text-ink">{expenseDeleteTarget.description || expenseDeleteTarget.category}</p>
             <p className="text-slate-500">{formatExpenseDateTime(expenseDeleteTarget)} | {formatMoney(expenseDeleteTarget.amount)} | {expenseDeleteTarget.cashierName}</p>

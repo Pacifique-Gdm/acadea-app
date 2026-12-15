@@ -8,6 +8,7 @@ import { percentageRankLabel } from "./percentageRankLabel";
 import { editableGradingSlots, type EditableGradingSlot } from "./teacherGrading";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 
 const initialFilter = (): ConsolidatedFilter => ({ mode: "period", choice: "", placeSlot: "period_1" });
 const gradeModes: Array<[ConsolidatedFilterMode, string]> = [["period", "Par période"], ["course", "Par cours"], ["student", "Par élèves"]];
@@ -62,14 +63,14 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
           <tbody>{students.map((row) => <tr key={row.student.id} className="border-t"><th className="sticky left-0 bg-white p-2 text-left">{consolidatedStudentName(row)}</th>{courses.flatMap((course) => slots.map((slot) => <td key={`${course.key}-${slot}`} className="whitespace-nowrap p-2">{consolidatedScoreLabel(row, course.key, slot)}</td>))}</tr>)}</tbody>
         </table>
       </div></ReliefTable>
-      {students.length === 0 && <p role="status" className="mt-2 text-sm text-slate-600">Aucune cote pour ce filtre.</p>}
+      {students.length === 0 && <Notice tone="info" role="status" className="mt-2">Aucune cote pour ce filtre.</Notice>}
     </section> : <section role="tabpanel" className="min-w-0" aria-label="Palmarès">
       <ReliefTable simple><div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Palmarès" tabIndex={0}>
         <table className="min-w-max text-sm"><thead><tr><th className="sticky left-0 bg-white p-2 text-left">Élève</th>{slots.map((slot) => <th key={slot} className="whitespace-nowrap p-2 text-left">{consolidatedPeriodLabels[slot]}</th>)}</tr></thead>
           <tbody>{students.map((row) => <tr key={row.student.id} className="border-t"><th className="sticky left-0 bg-white p-2 text-left">{consolidatedStudentName(row)}</th>{slots.map((slot) => <td key={slot} className="whitespace-nowrap p-2">{percentageRankLabel(row.evaluations[slot].percentage, row.evaluations[slot].rank)}</td>)}</tr>)}</tbody>
         </table>
       </div></ReliefTable>
-      {students.length === 0 && <p role="status" className="mt-2 text-sm text-slate-600">Aucun résultat pour ce filtre.</p>}
+      {students.length === 0 && <Notice tone="info" role="status" className="mt-2">Aucun résultat pour ce filtre.</Notice>}
     </section>}
   </div>;
 }

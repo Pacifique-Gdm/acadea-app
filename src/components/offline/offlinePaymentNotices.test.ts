@@ -24,6 +24,8 @@ describe("paiements hors ligne : textes du Caissier (14/12/2026)", () => {
     const server = "Ce paiement n'a pas été enregistré : la date de saisie est dans le futur (vérifiez la date du téléphone). Montrez-le à l'Administrateur.";
     expect(refusedPaymentMessage(server)).toBe(server);
     expect(refusedPaymentMessage("Le montant du frais a changé depuis la proposition locale.")).toBe("Ce paiement n'a pas été enregistré : le montant du frais a changé depuis la proposition locale. Montrez-le à l'Administrateur.");
+    // La flèche ↻ (PR 330) écrit déjà la consigne dans le motif gardé : elle ne paraît qu'une fois.
+    expect(refusedPaymentMessage("Le montant dépasse le reste à payer. Montrez-le à l'Administrateur.")).toBe("Ce paiement n'a pas été enregistré : le montant dépasse le reste à payer. Montrez-le à l'Administrateur.");
     expect(refusedPaymentMessage(undefined)).toBe("Ce paiement n'a pas été enregistré : le serveur l'a refusé. Montrez-le à l'Administrateur.");
   });
 

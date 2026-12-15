@@ -3,7 +3,7 @@ import { resolveApiUrl } from "../config/apiUrl";
 import { getIdToken } from "firebase/auth";
 
 export type ClientFailureOperation = "students.count" | "students.page" | "dashboard.arrears" | "dashboard.currency"
-  | "valves.upload" | "ai.secretary" | "ai.studies";
+  | "valves.upload" | "ai.secretary" | "ai.studies" | "data.load";
 type Service = "api" | "firestore" | "storage" | "functions" | "browser-storage" | "network" | "unknown";
 
 const CODES = new Set([
