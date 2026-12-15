@@ -6,7 +6,7 @@ export interface TimetableGridCell { kind: "course" | "blocked" | "free"; dayOfW
 
 const cellClass = { course: "border-slate-200 bg-white text-ink", blocked: "horaire-bloquee", free: "horaire-libre" };
 const hour = (value: string) => value.replace(":", "\u00a0h\u00a0");
-const range = (cell: Pick<TimetableGridCell, "startTime" | "endTime">) => `${hour(cell.startTime)} – ${hour(cell.endTime)}`;
+const range = (cell: Pick<TimetableGridCell, "startTime" | "endTime">) => `${hour(cell.startTime)}\u00a0–\u00a0${hour(cell.endTime)}`;
 
 function Cell({ cell }: { cell: TimetableGridCell }) {
   return <div className={`min-w-0 break-words rounded border p-2 text-left text-sm ${cellClass[cell.kind]}`}><p className="font-bold">{cell.title}</p><p className="text-xs opacity-90">{cell.kind === "blocked" ? BLOCKED_HOUR_LABEL : cell.kind === "free" ? "Pas de cours" : cell.subtitle}</p></div>;
@@ -28,12 +28,12 @@ export function TimetableWeekGrid({ cells, days, label }: { cells: TimetableGrid
     <div className="horaire-jour grid gap-2">
       <div className="grid grid-cols-3 gap-2">{days.map((item) => <button key={item} type="button" aria-pressed={item === day} className={`secondary-button min-w-0 justify-center px-1 ${item === day ? "horaire-choisi" : ""}`} onClick={() => setChosenDay(item)}>{studyDayLabel(item).slice(0, 3)}</button>)}</div>
       <h3 className="font-bold text-ink">{studyDayLabel(day)}</h3>
-      {slots.filter((slot) => at(day, slot).length).map((slot) => <div key={`${slot.startTime}|${slot.endTime}`} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-2"><span className="text-xs text-slate-500">{range(slot)}</span><div className="grid min-w-0 gap-1">{at(day, slot).map((cell, index) => <Cell key={index} cell={cell} />)}</div></div>)}
+      {slots.filter((slot) => at(day, slot).length).map((slot) => <div key={`${slot.startTime}|${slot.endTime}`} className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-2"><span className="whitespace-nowrap text-xs text-slate-500">{range(slot)}</span><div className="grid min-w-0 gap-1">{at(day, slot).map((cell, index) => <Cell key={index} cell={cell} />)}</div></div>)}
       {!cells.some((cell) => cell.dayOfWeek === day) && <p className="text-sm text-slate-500">Aucun cours ce jour.</p>}
     </div>
-    <div className="horaire-semaine gap-2" style={{ gridTemplateColumns: `6rem repeat(${days.length}, minmax(0, 1fr))` }}>
+    <div className="horaire-semaine gap-2" style={{ gridTemplateColumns: `6.5rem repeat(${days.length}, minmax(0, 1fr))` }}>
       <span />{days.map((item) => <h3 key={item} className="font-bold text-ink">{studyDayLabel(item)}</h3>)}
-      {slots.map((slot) => [<span key={`${slot.startTime}|${slot.endTime}`} className="self-center text-xs text-slate-500">{range(slot)}</span>,
+      {slots.map((slot) => [<span key={`${slot.startTime}|${slot.endTime}`} className="self-center whitespace-nowrap text-xs text-slate-500">{range(slot)}</span>,
         ...days.map((item) => <div key={`${slot.startTime}|${slot.endTime}|${item}`} className="grid min-w-0 gap-1">{at(item, slot).map((cell, index) => <Cell key={index} cell={cell} />)}</div>)])}
     </div>
   </div>;
