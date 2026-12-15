@@ -184,8 +184,8 @@ describe("Suppression notée dans l'Historique, sans le contenu", () => {
     expect((await listTeacherVisits({ db, caller: teacher1, body: old })).visits).toHaveLength(1);
   });
 
-  it("notes de suivi : l'auteur et l'Administrateur suppriment ; la Direction et un autre Conseiller non ; jamais le contenu", async () => {
-    const note = { schoolId: "s1", schoolYearId: "y1", studentId: "e1", studentName: "BANZA Aline", className: "3ème Primaire", section: "Primaire", noteDate: "2026-12-09", kind: "interview", content: "Fatigue en classe.", authorId: "ori" };
+  it("notes de suivi : l'auteur et l'Administrateur suppriment ; la Direction et un autre Conseiller non ; jamais le contenu ni le nom de l'élève", async () => {
+    const note = { schoolId: "s1", schoolYearId: "y1", studentId: "e1", studentName: "BANZA Aline", className: "3ème Primaire", section: "Primaire", noteDate: "2026-12-09", kind: "interview", content: "Fatigue en classe.", authorId: "ori", authorName: "M. Tshala" };
     const db = fakeDb({ ...base(), "orientationNotes/n1": note, "orientationNotes/n2": note });
     for (const who of [caller("oriB", "orientation_advisor"), caller("dirP", "study_director"), teacher1]) {
       await expect(deleteOrientationNote({ db, caller: who, body: { ...scope, noteId: "n1" } })).rejects.toMatchObject({ status: 403 });
@@ -195,12 +195,13 @@ describe("Suppression notée dans l'Historique, sans le contenu", () => {
     expect(db.store.has("orientationNotes/n1") || db.store.has("orientationNotes/n2")).toBe(false);
     const audits = [...db.store.entries()].filter(([path]) => path.startsWith("auditLogs/")).map(([, value]) => value);
     expect(audits).toHaveLength(2);
-    expect(audits[0]).toMatchObject({ eventType: "pedagogy.orientation_note.deleted", details: "Note de suivi : Entretien du 09/12/2026 · Élève : BANZA Aline (3ème Primaire)" });
-    expect(JSON.stringify(audits)).not.toContain("Fatigue");
+    // Décision de Pacifique (15/12) : la classe et l'auteur seulement ; le nom de l'élève n'est écrit nulle part.
+    expect(audits[0]).toMatchObject({ eventType: "pedagogy.orientation_note.deleted", details: "Note de suivi supprimée · Classe : 3ème Primaire · Auteur : M. Tshala", metadata: { className: "3ème Primaire", authorName: "M. Tshala" } });
+    for (const secret of ["Fatigue", "BANZA", "Aline", "e1"]) expect(JSON.stringify(audits)).not.toContain(secret);
   });
 
   it("textes d'historique : calcul pur", () => {
     expect(visitDeletionAuditDetails({ className: "5ème", visitDate: "2026-12-03" })).toBe("Fiche de visite : 5ème · visite du 03/12/2026 · Enseignant : non précisé");
-    expect(noteDeletionAuditDetails({ kind: "orientation", noteDate: "2026-12-02", studentName: "MBUYI Jean" })).toBe("Note de suivi : Orientation du 02/12/2026 · Élève : MBUYI Jean");
+    expect(noteDeletionAuditDetails({ kind: "orientation", noteDate: "2026-12-02", studentName: "MBUYI Jean", className: "4ème Littéraire", authorName: "M. Tshala" })).toBe("Note de suivi supprimée · Classe : 4ème Littéraire · Auteur : M. Tshala");
   });
 });

@@ -4,7 +4,7 @@ import { comparableSection } from "./studySectionScope.js";
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { studentDisplayName } from "../../src/utils/personDisplay.js";
-import { ORIENTATION_ADVISOR, SLOT_LABELS, advisorReports, dayLabel, loadGradingSources, requireSchoolActor } from "./advisors.js";
+import { ORIENTATION_ADVISOR, SLOT_LABELS, advisorReports, loadGradingSources, requireSchoolActor } from "./advisors.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 // Lot 11 : Conseiller d'orientation.
@@ -144,14 +144,13 @@ export async function saveOrientationNote({ db, caller, body, now = () => new Da
 }
 
 // 15/12/2026 (décision de Pacifique) : suppression par l'auteur ET par l'administrateur de l'école, notée dans
-// l'Historique (qui, quand, quelle note, quel élève) SANS le contenu. Année archivée : lecture et PDF seulement.
+// l'Historique (qui, quand, la classe et l'auteur) SANS le contenu.
+// Décision de Pacifique (15/12) : le NOM DE L'ÉLÈVE n'est jamais écrit dans l'Historique (ni texte, ni données). Année archivée : lecture et PDF seulement.
 export const NOTE_DELETER_ROLES = [ORIENTATION_ADVISOR, "school_admin", "admin"];
-const NOTE_KIND_LABELS = { interview: "Entretien", observation: "Observation", orientation: "Orientation", other: "Autre" };
 
-/** Calcul pur : ce qui est écrit dans l'Historique quand une note est supprimée (jamais le contenu). */
+/** Calcul pur : ce qui est écrit dans l'Historique quand une note est supprimée : la classe et l'auteur seulement. */
 export function noteDeletionAuditDetails(note) {
-  return [`Note de suivi : ${NOTE_KIND_LABELS[note.kind] ?? "Note"}${note.noteDate ? ` du ${dayLabel(note.noteDate)}` : ""}`,
-    `Élève : ${textField(note.studentName) || "inconnu"}${textField(note.className) ? ` (${textField(note.className)})` : ""}`].join(" · ");
+  return ["Note de suivi supprimée", `Classe : ${textField(note.className) || "inconnue"}`, `Auteur : ${textField(note.authorName) || "Conseiller d'orientation"}`].join(" · ");
 }
 
 export async function deleteOrientationNote({ db, caller, body }) {
@@ -169,7 +168,7 @@ export async function deleteOrientationNote({ db, caller, body }) {
     transaction.delete(ref);
     transaction.create(auditRef, { ...buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.ORIENTATION_NOTE_DELETED, actor: { ...caller, name: textField(profile?.name) || undefined },
       schoolId, schoolYearId, resourceType: "orientationNote", resourceId: noteId,
-      metadata: { kind: textField(current.kind), noteDate: textField(current.noteDate), studentName: textField(current.studentName), className: textField(current.className), authorName: textField(current.authorName) } }),
+      metadata: { className: textField(current.className), authorName: textField(current.authorName) } }),
     details: noteDeletionAuditDetails(current) });
   });
   return { deleted: noteId };
