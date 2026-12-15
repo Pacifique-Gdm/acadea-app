@@ -15,6 +15,21 @@ function periodTargetsOverlap(left, right) {
   return targeted.some((pair) => legacy.dayScope === "saturday" ? pair.endsWith("|saturday") : !pair.endsWith("|saturday"));
 }
 
+const sorted = (pairs) => JSON.stringify([...(pairs ?? [])].sort());
+/** Seule l'heure change : même nom, même ordre, même type, mêmes classes et mêmes jours. */
+const onlyHoursChange = (previous, item) => String(previous.label ?? "").trim() === item.label.trim() && previous.order === item.order && previous.type === item.type
+  && (previous.vacation ?? "morning") === item.vacation && (previous.dayScope ?? "weekdays") === item.dayScope && (previous.active !== false) === item.active
+  && sorted(previous.targetPairs) === sorted(item.targetPairs);
+/** L'ancienne heure, gardée pour chaque horaire déjà publié qui ne l'a pas encore (heures libres comprises). */
+function keptPublishedHours(previous, item, schedules) {
+  if (!previous) return undefined;
+  const kept = { ...previous.publishedHours };
+  if (previous.startTime !== item.startTime || previous.endTime !== item.endTime) {
+    for (const schedule of schedules) if (schedule.status === "PUBLISHED") kept[schedule.id] ??= { startTime: previous.startTime, endTime: previous.endTime };
+  }
+  return Object.keys(kept).length ? kept : undefined;
+}
+
 export async function executeStudyPeriodMutation({ db, caller, body }) {
   const { action, schoolId, schoolYearId } = body;
   if (![schoolId, schoolYearId].every(validId) || !["study-period-save", "study-period-active", "study-class-vacations"].includes(action)) {
@@ -92,13 +107,18 @@ export async function executeStudyPeriodMutation({ db, caller, body }) {
       }
       if (previous && (previous.createdBy !== item.createdBy || previous.createdAt !== item.createdAt || previous.schoolId !== schoolId || previous.schoolYearId !== schoolYearId)) fail(403, "permission-denied", "Identité de période modifiée.");
       if (!previous && (item.createdBy !== caller.uid || !item.id.startsWith(`${schoolId}__${schoolYearId}__`))) fail(403, "permission-denied", "Création de période non autorisée.");
-      if (previous && entries.some((entry) => entry.active !== false && entry.periodId === item.id)) fail(409, "established-schedule", "Un horaire validé ou publié utilise cette période.");
+      // 15/12/2026 : une heure déjà utilisée peut changer, et elle seule. L'horaire publié garde l'ancienne heure.
+      if (previous && entries.some((entry) => entry.active !== false && entry.periodId === item.id)) {
+        if (!onlyHoursChange(previous, item)) fail(409, "established-schedule", "Un horaire validé ou publié utilise cette période : seule son heure peut changer.");
+        if (!item.targetPairs && allowedSections.length) fail(403, "permission-denied", "Cette heure est commune à toute l’école : seul un compte qui couvre toute l’école peut la changer.");
+      }
       if (periods.some((other) => other.id !== item.id && other.active !== false && (other.vacation ?? "morning") === item.vacation
         && periodTargetsOverlap(other, item)
         && (other.order === item.order || other.startTime < item.endTime && item.startTime < other.endTime))) {
         fail(409, "overlapping-period", "Une période existante chevauche ce groupe ou utilise le même ordre.");
       }
-      tx.set(ref(`schedulePeriods/${item.id}`), { ...item, updatedAt: now });
+      const publishedHours = keptPublishedHours(previous, item, schedules);
+      tx.set(ref(`schedulePeriods/${item.id}`), { ...item, ...(publishedHours ? { publishedHours } : {}), updatedAt: now });
       return { ok: true };
     }, { maxAttempts: 3 });
   } catch (error) {

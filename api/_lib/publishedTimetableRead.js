@@ -1,4 +1,4 @@
-import { FREE_HOUR_LABEL, composePublishedEntries, timetableSection } from "./timetableValidationBundle.js";
+import { FREE_HOUR_LABEL, composePublishedEntries, periodForSchedule, timetableSection } from "./timetableValidationBundle.js";
 import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
 import { entryClasses, publishedBlockedHours, publishedFreeHours, publishedHourPlans } from "./publishedHourPlan.js";
 import { authoritySectionsFor, profileSections } from "./studySectionScope.js";
@@ -120,10 +120,12 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     return teacherName(teacher);
   };
   const rows = await Promise.all(entries.map(async (entry) => {
-    const [period, schoolClass, subject, assignment] = await Promise.all([
+    const [periodSource, schoolClass, subject, assignment] = await Promise.all([
       reference("schedulePeriods", entry.periodId), reference("classes", entry.classId),
       reference("subjects", entry.subjectId), reference("pedagogicalAssignments", entry.assignmentId),
     ]);
+    // Heure gardée pour cet horaire publié, si la période a changé d'heure depuis.
+    const period = periodSource && periodForSchedule(periodSource, entry.scheduleId);
     const teacher = await reference("teachers", entry.teacherId || assignment?.teacherId);
     const startTime = time(period?.startTime);
     const endTime = time(period?.endTime);
@@ -156,7 +158,8 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     }
     // Une heure libre est celle d'une classe, pas d'un enseignant.
     if (!teacherId) rows.push(...(await Promise.all(free.map(async (hour) => {
-      const period = await reference("schedulePeriods", hour.periodId);
+      const source = await reference("schedulePeriods", hour.periodId);
+      const period = source && periodForSchedule(source, hour.planId);
       const startTime = time(period?.startTime), endTime = time(period?.endTime), label = className(hour.schoolClass);
       if (!startTime || !endTime || !label) return undefined;
       return { dayOfWeek: hour.dayOfWeek, periodLabel: [text(period?.label), `${startTime}–${endTime}`].filter(Boolean).join(" · "), startTime, classLabel: label,

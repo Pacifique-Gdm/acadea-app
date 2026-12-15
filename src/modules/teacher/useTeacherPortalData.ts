@@ -4,6 +4,7 @@ import type { AppUser } from "../../types";
 import { scopeTeacherPortalData, type TeacherPortalData } from "./teacherPortalData";
 import { subscribeToTeacherPortalData } from "./teacherPortalService";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { withPublishedHours } from "../studies/publishedHours";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const emptyData: TeacherPortalData = { assignments: [], subjects: [], classes: [], rooms: [], periods: [], entries: [], loading: true, error: "" };
@@ -34,5 +35,5 @@ export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYear
       });
     } catch (error) { setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })); return undefined; }
   }, [refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
-  return useMemo(() => ({ ...scopeTeacherPortalData(user, data), retry }), [data, retry, user]);
+  return useMemo(() => { const scoped = scopeTeacherPortalData(user, data); return { ...scoped, ...withPublishedHours(scoped.entries, scoped.periods), retry }; }, [data, retry, user]);
 }

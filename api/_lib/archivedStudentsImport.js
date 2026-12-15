@@ -573,7 +573,11 @@ function planAnnualImport({ school, schoolId, schoolYearId, source, target, pare
   addPlan("teachers", source.teachers, target.teachers, teacherIds, (item, id) => genericPayload("teachers", item, id, schoolId, schoolYearId, { storageAssignmentIds: [] }));
   addPlan("subjects", source.subjects, target.subjects, subjectIds, (item, id) => genericPayload("subjects", item, id, schoolId, schoolYearId, { classIds: item.classIds?.map((classId) => classPlan.ids.get(classId)).filter(Boolean) }));
   addPlan("rooms", source.rooms, target.rooms, roomIds, (item, id) => genericPayload("rooms", item, id, schoolId, schoolYearId));
-  addPlan("schedulePeriods", source.schedulePeriods, target.schedulePeriods, periodIds, (item, id) => genericPayload("schedulePeriods", item, id, schoolId, schoolYearId, { targetPairs: remapPeriodTargetPairs(item.targetPairs, classPlan.ids) }));
+  addPlan("schedulePeriods", source.schedulePeriods, target.schedulePeriods, periodIds, (item, id) => genericPayload("schedulePeriods", item, id, schoolId, schoolYearId, {
+    targetPairs: remapPeriodTargetPairs(item.targetPairs, classPlan.ids),
+    // Heures gardées pour les horaires publiés : elles suivent la copie de ces horaires.
+    publishedHours: item.publishedHours && Object.fromEntries(Object.entries(item.publishedHours).flatMap(([id, hours]) => timetableIds.has(id) ? [[timetableIds.get(id), hours]] : [])),
+  }));
 
   const availabilityIds = semanticTargetMap(source.teacherAvailabilities, target.teacherAvailabilities, (item) => [teacherIds.get(item.teacherId) ?? item.teacherId, item.dayOfWeek, item.status, item.startTime, item.endTime, item.active !== false].join("|"), "teacherAvailabilities", schoolId, schoolYearId);
   addPlan("teacherAvailabilities", source.teacherAvailabilities.filter((item) => teacherIds.has(item.teacherId)), target.teacherAvailabilities, availabilityIds,
