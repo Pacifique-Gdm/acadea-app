@@ -45,7 +45,7 @@ async function request<T>(body: Record<string, unknown>): Promise<T> {
 export const loadGradePublicationOptions = (schoolId: string, schoolYearId: string, classId: string) =>
   request<{ currency: "USD" | "CDF"; feeTypes: Array<{ id: string; name: string }>; publications?: Partial<Record<string, LatestGradePublication>>; history?: GradePublicationHistoryItem[]; titular?: { name: string } | null; validations?: Partial<Record<string, GradePublicationValidation>> }>({ action: "grades-options", schoolId, schoolYearId, classId });
 /** Validation du titulaire pour une période. */
-export type GradePublicationValidation = { validated: boolean; stale: boolean; validatedAt?: string; validatedByName?: string };
+export type GradePublicationValidation = { validated: boolean; stale: boolean; validatedAt?: string; withoutTitular?: boolean; validatedByName?: string };
 /** Dernière publication encore en place pour une période (auteur : nom, fonction, date). `own` : faite par ce compte. */
 export type LatestGradePublication = { publicationId: string; publishedAt: string; publishedByName?: string; publishedByFunction?: string; own?: boolean };
 export type GradePublicationHistoryItem = Omit<LatestGradePublication, "own"> & { slot: string; withdrawn: boolean };

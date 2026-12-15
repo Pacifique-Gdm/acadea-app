@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
 import { GradingApiError } from "./teacherGrading.js";
-import { NO_TITULAR_MESSAGE, knownClassSection, loadClassTitular } from "./classTitular.js";
+import { knownClassSection, loadClassTitular } from "./classTitular.js";
 
 // Validation des cotes avant publication (décision de Pacifique, accord écrit du 15/12/2026).
 // - C'est le TITULAIRE de la classe qui valide, dans toutes les écoles (avant : le Préfet, s'il y en avait un).
-// - Sans titulaire, la publication est refusée : « Désignez d'abord un titulaire pour cette classe. »
+// - Classe SANS titulaire (décision de Pacifique, choix B) : le Directeur de la section ou le Préfet valide à sa place.
+//   La validation porte sa propre marque (`validatedAs: "direction"`). Dès qu'un titulaire est nommé, elle ne compte
+//   plus pour une nouvelle publication : lui seul valide.
 // - La validation est rangée dans `gradeValidations`, écrite et lue par le serveur seulement
 //   (la règle générale « tout refusé » de firestore.rules la couvre déjà : aucune règle ne change).
 // - Elle porte l'empreinte des résultats de la classe pour la période : si une cote change après
@@ -42,19 +44,25 @@ export function courseProgress(report, slot) {
   });
 }
 
+export const TITULAR_MARK = "titular";
+export const DIRECTION_MARK = "direction";
+/** Marque attendue : celle du titulaire s'il y en a un, sinon celle de la Direction des études. */
+export const expectedMark = (titular) => titular ? TITULAR_MARK : DIRECTION_MARK;
+
 /** État de la validation pour la période : `validated` seulement si les résultats n'ont pas changé depuis. */
-export function validationState(record, fingerprint) {
-  if (!record || record.status !== "validated" || record.validatedAs !== "titular") return { validated: false, stale: false };
+export function validationState(record, fingerprint, mark = TITULAR_MARK) {
+  if (!record || record.status !== "validated" || record.validatedAs !== mark) return { validated: false, stale: false };
   const stale = record.fingerprint !== fingerprint;
-  return { validated: !stale, stale, validatedAt: record.validatedAt, validatedBy: record.validatedBy };
+  return { validated: !stale, stale, validatedAt: record.validatedAt, validatedBy: record.validatedBy, ...(mark === DIRECTION_MARK ? { withoutTitular: true } : {}) };
 }
 
 /** Refus serveur de la publication : à appeler dans la transaction de publication. `schoolClass` porte son `id`. */
 export async function assertPublicationValidated({ db, schoolId, schoolYearId, schoolClass, slot, report }) {
   const section = await knownClassSection(db, schoolClass);
-  if (!(await loadClassTitular(db, schoolId, schoolYearId, schoolClass, section))) throw new GradingApiError(409, "titular-required", NO_TITULAR_MESSAGE);
+  const titular = await loadClassTitular(db, schoolId, schoolYearId, schoolClass, section);
   const snapshot = await db.doc(`gradeValidations/${validationId(schoolId, schoolYearId, schoolClass.id, slot)}`).get();
-  const state = validationState(snapshot.exists ? snapshot.data() : null, reportFingerprint(report, slot));
-  if (state.stale) throw new GradingApiError(409, "validation-required", "Les cotes ont changé depuis la validation du titulaire : une nouvelle validation est nécessaire avant la publication.");
+  const state = validationState(snapshot.exists ? snapshot.data() : null, reportFingerprint(report, slot), expectedMark(titular));
+  if (state.stale) throw new GradingApiError(409, "validation-required", "Les cotes ont changé depuis la validation : une nouvelle validation est nécessaire avant la publication.");
+  if (!state.validated && !titular) throw new GradingApiError(409, "validation-required", "Cette classe n'a pas de titulaire : validez d'abord les cotes de cette période, ou désignez un titulaire.");
   if (!state.validated) throw new GradingApiError(409, "validation-required", "Le titulaire doit d'abord valider les cotes de cette classe pour cette période.");
 }

@@ -20,7 +20,8 @@ import { studyClassSection } from "./teacherAssignmentScope";
 export type PublicationPlace = { slot: EditableGradingSlot; section?: SchoolSection };
 
 function classState(status: ClassPublicationStatus, subjects: StudySubject[]) {
-  if (!status.titular) return { tone: "bg-red-100 text-red-800", chip: "Sans titulaire", detail: "Désignez d'abord un titulaire." };
+  if (status.validated && status.withoutTitular) return { tone: "bg-green-100 text-green-800", chip: "Validé sans titulaire", detail: `Validé sans titulaire, par ${status.validatedByName ?? "la Direction des études"}` };
+  if (!status.titular) return { tone: "bg-red-100 text-red-800", chip: "Sans titulaire", detail: "Vous pouvez valider les cotes à sa place, ou désigner un titulaire." };
   if (status.validated) return { tone: "bg-green-100 text-green-800", chip: "Validé par le titulaire", detail: `Titulaire : ${status.titular.name}` };
   if (status.emptySubjectIds.length) {
     const names = status.emptySubjectIds.map((id) => subjects.find((item) => item.id === id)?.name ?? "Cours non renseigné").sort((a, b) => a.localeCompare(b, "fr"));
@@ -30,9 +31,9 @@ function classState(status: ClassPublicationStatus, subjects: StudySubject[]) {
 }
 
 /** Publication des cotes : les classes d'une section, avec l'état de la période. */
-export function GradePublicationClasses({ school, year, classes, subjects, place, onPlace, onReport, onPublish, onTitular }: {
+export function GradePublicationClasses({ school, year, classes, subjects, place, onPlace, onReport, onPublish, onTitular, onValidate }: {
   school: School; year: SchoolYear; classes: StudyClass[]; subjects: StudySubject[]; place: PublicationPlace; onPlace: (place: PublicationPlace) => void;
-  onReport: (classId: string) => void; onPublish: (classId: string) => void; onTitular: (classId: string) => void;
+  onReport: (classId: string) => void; onPublish: (classId: string) => void; onTitular: (classId: string) => void; onValidate: (classId: string) => void;
 }) {
   const [statuses, setStatuses] = useState<Map<string, ClassPublicationStatus>>();
   const [error, setError] = useState("");
@@ -72,16 +73,19 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
           {state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement…" shape="rows" count={1} />}
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
-        {status && !status.titular
-          ? <button type="button" className="secondary-button w-full" disabled={archived} onClick={() => onTitular(item.id)}>Désigner le titulaire</button>
-          : <div className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button><button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button></div>}
+        <div className="grid gap-2">
+          <div className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
+            ? <button type="button" className="primary-button" disabled={archived} onClick={() => onValidate(item.id)}>Valider</button>
+            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}</div>
+          {status && !status.titular && <button type="button" className="secondary-button w-full justify-center" disabled={archived} onClick={() => onTitular(item.id)}>Désigner le titulaire</button>}
+        </div>
       </article>;
     })}</div>
   </div>;
 }
 
 /** Désigner le titulaire d'une classe qui n'en a pas. */
-export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: { school: School; year: SchoolYear; schoolClass: StudyClass; onCancel: () => void; onDone: () => void }) {
+export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: { school: School; year: SchoolYear; schoolClass: { id: string; name: string }; onCancel: () => void; onDone: () => void }) {
   const [candidates, setCandidates] = useState<Array<{ id: string; name: string }>>();
   const [teacherId, setTeacherId] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +106,7 @@ export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: {
   }
   return <div className="grid gap-4">
     <ErrorNotice error={loadError} onRetry={retry.retry} load="Les enseignants de la classe n'ont pas pu être chargés" /><ErrorNotice error={error} />
-    <GradeNotice tone="danger" title="Désignez d'abord un titulaire pour cette classe.">Sans titulaire, personne ne peut valider les cotes.</GradeNotice>
+    <GradeNotice tone="warning" title="Cette classe n'a pas de titulaire.">Dès qu'un titulaire est désigné, lui seul valide les cotes.</GradeNotice>
     <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
       <h3 className="break-words font-bold">{schoolClass.name}</h3>
       {!candidates ? !loadError && <LoadingSkeleton label="Chargement…" shape="rows" count={1} />

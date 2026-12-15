@@ -11,7 +11,7 @@ import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } fro
 import { loadDirectorConsolidatedReport, GradeRequestError, loadGradePublicationOptions, publishGrades, withdrawGradePublication, type PublicationComparison } from "../teacher/gradePublicationService";
 import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
 import { GradePublicationClasses, TitularChoice, type PublicationPlace } from "./GradePublicationClasses";
-import { GradeNotice } from "./GradeValidationContent";
+import { GradeNotice, GradeValidationContent } from "./GradeValidationContent";
 import type { StudyClass, StudySubject } from "./studyTypes";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
@@ -20,8 +20,8 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 
 type Options = Awaited<ReturnType<typeof loadGradePublicationOptions>>;
-type Screen = "classes" | "report" | "options" | "titular";
-const screenTitles: Record<Screen, string> = { classes: "Publication des cotes", report: "Fiche consolidée", options: "Option de publication", titular: "Titulaire de la classe" };
+type Screen = "classes" | "report" | "options" | "titular" | "validation";
+const screenTitles: Record<Screen, string> = { classes: "Publication des cotes", report: "Fiche consolidée", options: "Option de publication", titular: "Titulaire de la classe", validation: "Validation des cotes" };
 type Published = { publicationId: string; publishedCount: number; notificationCount: number };
 const choiceValue = (id: string, operator: PublicationComparison) => JSON.stringify([id, operator]);
 
@@ -118,7 +118,8 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
 
   return <AdminDrawer width={screen === "report" ? "wide" : "default"} title={screenTitles[screen]} closeLabel={screen === "classes" ? "Revenir au Menu" : "Revenir aux classes"} onClose={() => { if (screen === "classes") onClose(); else { setScreen("classes"); setError(""); } }}>
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les choix de publication n'ont pas pu être chargés" /><ErrorNotice error={error} load={screen === "report" && !loading && !report ? "La fiche n'a pas pu être chargée" : undefined} />
-    {screen === "classes" && <GradePublicationClasses school={school} year={year} classes={classes} subjects={subjects} place={place} onPlace={setPlace} onReport={(id) => void showReport(id)} onPublish={openOptions} onTitular={(id) => { setClassId(id); setError(""); setScreen("titular"); }} />}
+    {screen === "classes" && <GradePublicationClasses school={school} year={year} classes={classes} subjects={subjects} place={place} onPlace={setPlace} onReport={(id) => void showReport(id)} onPublish={openOptions} onTitular={(id) => { setClassId(id); setError(""); setScreen("titular"); }} onValidate={(id) => { setClassId(id); setError(""); setScreen("validation"); }} />}
+    {screen === "validation" && selectedClass && <GradeValidationContent school={school} year={year} direction={selectedClass} initialSlot={slot} />}
     {screen === "titular" && selectedClass && <TitularChoice school={school} year={year} schoolClass={selectedClass} onCancel={() => setScreen("classes")} onDone={() => setScreen("classes")} />}
     {screen === "report" && (loading ? <LoadingSkeleton label="Chargement…" shape="rows" /> : report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selectedClass?.name ?? "Classe"} /> : !error ? <p>Aucune fiche disponible.</p> : null)}
     {screen === "options" && <div className="grid gap-4">
@@ -130,8 +131,9 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
         <p>Si vous continuez, les cotes sont publiées à nouveau. Les deux publications restent dans l'historique.</p>
         <div className="button-pair"><button type="button" className="secondary-button" onClick={() => setScreen("classes")}>Arrêter</button><button type="button" className="primary-button" onClick={() => setAcceptedPublicationId(alreadyPublished.publicationId)}>Continuer</button></div>
       </section> : <>
-      {options?.titular === null ? <GradeNotice tone="danger" title="Désignez d'abord un titulaire pour cette classe.">Sans titulaire, personne ne peut valider les cotes.</GradeNotice>
-        : options && (validation?.validated ? <GradeNotice tone="success" title="Cotes validées.">{`Validé par ${validation.validatedByName ?? options.titular?.name ?? "le titulaire"}, titulaire, ${dateHourText(validation.validatedAt, school.timeZone)}.`}</GradeNotice>
+      {options && (validation?.validated && validation.withoutTitular ? <GradeNotice tone="success" title="Cotes validées.">{`Validé sans titulaire, par ${validation.validatedByName ?? "la Direction des études"}, ${dateHourText(validation.validatedAt, school.timeZone)}.`}</GradeNotice>
+        : options.titular === null ? <GradeNotice tone="warning" title={validation?.stale ? "Des cotes ont changé depuis la validation." : "Cette classe n'a pas de titulaire."}>Validez d'abord les cotes de cette période, ou désignez un titulaire.</GradeNotice>
+        : validation?.validated ? <GradeNotice tone="success" title="Cotes validées.">{`Validé par ${validation.validatedByName ?? options.titular?.name ?? "le titulaire"}, titulaire, ${dateHourText(validation.validatedAt, school.timeZone)}.`}</GradeNotice>
         : <GradeNotice tone="warning" title={validation?.stale ? "Des cotes ont changé depuis la validation du titulaire." : "Le titulaire n'a pas encore validé ces cotes."}>La publication est possible après sa validation.</GradeNotice>)}
       {slotHistory.length > 0 && <section className="rounded border border-slate-200 bg-white p-3 text-xs text-slate-600"><h3 className="font-bold">Publications de cette période</h3><ul className="mt-1 grid gap-1">{slotHistory.map((item) => <li key={item.publicationId}>{item.publishedByName ? `${item.publishedByName}${item.publishedByFunction ? `, ${item.publishedByFunction}` : ""}, ` : ""}{dateHourText(item.publishedAt, school.timeZone)}{item.withdrawn ? " (retirée)" : ""}</li>)}</ul></section>}
       <fieldset className="grid gap-1"><legend className="text-sm font-semibold">Pourcentage</legend><div className="grid grid-cols-2 gap-2"><select className="input min-w-0" aria-label="Comparaison du pourcentage" value={percentageOperator} onChange={(event) => { setPercentageOperator(event.target.value as "" | PublicationComparison); changeCriteria(); }}><option value="">Aucun critère</option><option value="gte">Pourcentage ≥</option><option value="lt">Pourcentage &lt;</option></select><input className="input min-w-0" type="number" min="0" max="100" step="any" aria-label="Valeur du pourcentage" value={percentageValue} disabled={!percentageOperator} onChange={(event) => { setPercentageValue(event.target.value); changeCriteria(); }} /></div></fieldset>

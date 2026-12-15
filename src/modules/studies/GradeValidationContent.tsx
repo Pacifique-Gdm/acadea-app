@@ -9,6 +9,7 @@ import { dateHourText } from "../../utils/schoolTime.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { userFacingError } from "../../utils/userFacingError";
 import { ConsolidatedGradesView } from "../teacher/ConsolidatedGradesView";
+import { loadDirectorConsolidatedReport } from "../teacher/gradePublicationService";
 import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
 import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { cancelGradeValidation, loadGradeValidationStatus, loadTitularClasses, loadTitularReport, missingCoursesText, validateGrades, type TitularClass, type TitularValidationStatus } from "./gradeValidation";
@@ -24,10 +25,11 @@ export function GradeNotice({ tone, title, children }: { tone: keyof typeof tone
 
 // Écran du titulaire : il choisit sa classe et la période, voit les cours encodés ou manquants, puis valide.
 // Le Préfet ou le Directeur des études ne publie qu'après cette validation (le serveur refuse sinon).
-export function GradeValidationContent({ school, year }: { school: School; year: SchoolYear }) {
-  const [classes, setClasses] = useState<TitularClass[]>();
-  const [classId, setClassId] = useState("");
-  const [slot, setSlot] = useState<EditableGradingSlot>("period_1");
+// `direction` : le Directeur de la section ou le Préfet valide une classe SANS titulaire (choix B, 15/12/2026).
+export function GradeValidationContent({ school, year, direction, initialSlot = "period_1" }: { school: School; year: SchoolYear; direction?: { id: string; name: string }; initialSlot?: EditableGradingSlot }) {
+  const [classes, setClasses] = useState<Array<Pick<TitularClass, "id" | "name">> | undefined>(() => direction && [direction]);
+  const [classId, setClassId] = useState(direction?.id ?? "");
+  const [slot, setSlot] = useState<EditableGradingSlot>(initialSlot);
   const [status, setStatus] = useState<TitularValidationStatus>();
   const [report, setReport] = useState<ConsolidatedClassReport>();
   const [showReport, setShowReport] = useState(false);
@@ -38,7 +40,9 @@ export function GradeValidationContent({ school, year }: { school: School; year:
   const retry = useLoadRetry(Boolean(loadError), () => setLoadError(""));
   const selected = classes?.find((item) => item.id === classId);
 
+  const forDirection = Boolean(direction);
   useEffect(() => {
+    if (forDirection) return undefined;
     let active = true;
     loadTitularClasses({ schoolId: school.id, schoolYearId: year.id }).then((value) => {
       if (!active) return;
@@ -46,7 +50,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
       setClassId((current) => value.classes.some((item) => item.id === current) ? current : value.classes[0]?.id ?? "");
     }).catch((cause: unknown) => { if (active) setLoadError(loadErrorMessage(cause)); });
     return () => { active = false; };
-  }, [school.id, year.id, retry.token]);
+  }, [school.id, year.id, forDirection, retry.token]);
 
   useEffect(() => {
     if (!classId) return undefined;
@@ -62,7 +66,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
     setShowReport(true);
     if (report) return;
     setError("");
-    try { setReport((await loadTitularReport({ schoolId: school.id, schoolYearId: year.id, classId })).report); }
+    try { setReport((await (direction ? loadDirectorConsolidatedReport(school.id, year.id, classId) : loadTitularReport({ schoolId: school.id, schoolYearId: year.id, classId }))).report); }
     catch (cause) { setError(loadErrorMessage(cause)); }
   }
   async function act(kind: "validate" | "cancel") {
@@ -79,7 +83,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
   }
 
   const state = status?.validations[slot];
-  const period = status?.periods[slot];
+  const period = status?.periods?.[slot];
   const courses = period?.courses ?? [];
   const missing = courses.filter((course) => !course.encoded);
   const archived = year.status !== "active";
@@ -88,9 +92,12 @@ export function GradeValidationContent({ school, year }: { school: School; year:
     {!classes && !loadError && <LoadingSkeleton label="Chargement…" shape="rows" />}
     {classes?.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Vous n'êtes titulaire d'aucune classe. Seul le titulaire valide les cotes de sa classe.</p>}
     {selected && <>
-      {status && <p className="text-sm text-slate-600">{status.titular.name}, titulaire de la classe {selected.name}</p>}
+      {status && <p className="text-sm text-slate-600">{status.titular ? `${status.titular.name}, titulaire de la classe ${selected.name}` : `${selected.name} · classe sans titulaire`}</p>}
+      {status && direction && status.titular && <GradeNotice tone="warning" title="Cette classe a maintenant un titulaire.">Lui seul valide les cotes.</GradeNotice>}
       {status && period && (state?.validated
-        ? <GradeNotice tone="success" title="Cotes validées.">{`Validé par ${state.validatedByName ?? status.titular.name}, titulaire, ${dateHourText(state.validatedAt, school.timeZone)}. Le Préfet des études ou le Directeur des études peut publier.`}</GradeNotice>
+        ? <GradeNotice tone="success" title="Cotes validées.">{state.withoutTitular
+          ? `Validé sans titulaire, par ${state.validatedByName ?? "la Direction des études"}, ${dateHourText(state.validatedAt, school.timeZone)}. La publication est possible.`
+          : `Validé par ${state.validatedByName ?? status.titular?.name ?? "le titulaire"}, titulaire, ${dateHourText(state.validatedAt, school.timeZone)}. Le Préfet des études ou le Directeur des études peut publier.`}</GradeNotice>
         : courses.length === 0 ? <GradeNotice tone="warning" title="Aucun cours n'est affecté à cette classe.">La Direction des études doit d'abord faire les affectations.</GradeNotice>
         : missing.length > 0 && !status.singleTeacher ? <GradeNotice tone="warning" title={missingCoursesText(missing.map((course) => course.name))}>La validation est possible quand tous les cours sont encodés.</GradeNotice>
         : !period.canValidate ? <GradeNotice tone="warning" title="Aucun élève n'a toutes ses cotes pour cette période.">La validation est possible dès qu'un élève a un résultat complet.</GradeNotice>
@@ -98,7 +105,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
         : <GradeNotice tone="warning" title="Cotes prêtes à valider.">Vérifiez la fiche, puis validez.</GradeNotice>)}
       {/* Téléphone : Classe et Période l'une sous l'autre, pleine largeur. Ordinateur : sur une ligne. */}
       <div className="grid gap-4" data-drawer-line>
-        <ChoiceList label="Classe" value={classId} options={classes!.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => { setClassId(value); setReport(undefined); setShowReport(false); setError(""); }} />
+        {!direction && <ChoiceList label="Classe" value={classId} options={classes!.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => { setClassId(value); setReport(undefined); setShowReport(false); setError(""); }} />}
         <label className="grid content-start self-start gap-1 text-sm font-semibold" data-line="list">Période<select className="input font-normal" value={slot} onChange={(event) => { setSlot(event.target.value as EditableGradingSlot); setError(""); }}>
           {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
         </select></label>
@@ -111,9 +118,9 @@ export function GradeValidationContent({ school, year }: { school: School; year:
           <span className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs font-bold ${course.encoded ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>{course.encoded ? "Encodé" : "Manquant"}</span>
         </li>)}</ul>
       </section>}
-      {status?.singleTeacher && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">En Maternelle et au Primaire, l'enseignant de la classe est son titulaire d'office.</p>}
+      {status?.singleTeacher && !direction && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">En Maternelle et au Primaire, l'enseignant de la classe est son titulaire d'office.</p>}
       {archived && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
-      {status && <div className="button-pair">
+      {status && period && <div className="button-pair">
         <button type="button" className="secondary-button" onClick={() => void openReport()}>Voir la fiche</button>
         {state?.validated
           ? <button type="button" className="secondary-button" disabled={busy || archived} onClick={() => void act("cancel")}>Annuler la validation</button>

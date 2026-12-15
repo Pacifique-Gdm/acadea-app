@@ -11,14 +11,18 @@ export type GradeValidationState = {
   fingerprint: string;
   validatedAt?: string;
   validatedByName?: string;
+  /** Classe sans titulaire : validée par le Directeur ou le Préfet. */
+  withoutTitular?: boolean;
 };
 export type GradePeriodCourses = { courses: Array<{ name: string; teacherName: string; encoded: boolean }>; canValidate: boolean };
 export type TitularValidationStatus = {
-  titular: { name: string };
+  /** Absent : le Directeur de la section ou le Préfet valide à sa place. */
+  titular: { name: string } | null;
   /** Maternelle et Primaire : l'enseignant de la classe est titulaire d'office. */
-  singleTeacher: boolean;
+  singleTeacher?: boolean;
   validations: Partial<Record<string, GradeValidationState>>;
-  periods: Partial<Record<string, GradePeriodCourses>>;
+  /** Absent pour la Direction des études quand la classe a un titulaire. */
+  periods?: Partial<Record<string, GradePeriodCourses>>;
 };
 export type TitularClass = { id: string; name: string; section: string | null; designated: boolean };
 export type ClassPublicationStatus = {
@@ -26,6 +30,8 @@ export type ClassPublicationStatus = {
   titular: { name: string } | null;
   validated: boolean;
   validatedAt?: string;
+  withoutTitular?: boolean;
+  validatedByName?: string;
   publication?: { publicationId: string; publishedAt: string; publishedByName?: string; publishedByFunction?: string };
   /** Matières où aucune cote n'est encodée pour la période. */
   emptySubjectIds: string[];

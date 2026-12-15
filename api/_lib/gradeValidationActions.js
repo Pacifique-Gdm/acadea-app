@@ -7,7 +7,7 @@ import { calculateConsolidatedReport } from "./consolidatedGrading.js";
 import { PUBLICATION_SLOTS } from "./gradePublicationCriteria.js";
 import { staffFunctionLabel, staffLabels } from "./staffLabels.js";
 import { activeTeachers, assignmentCoversClass, classAssignments, knownClassSection, loadClassTitular, resolveClassTitular, singleTeacherSection } from "./classTitular.js";
-import { courseProgress, reportFingerprint, validationId, validationState } from "./gradeValidation.js";
+import { DIRECTION_MARK, TITULAR_MARK, courseProgress, expectedMark, reportFingerprint, validationId, validationState } from "./gradeValidation.js";
 
 // Validation des cotes par le titulaire (point d'entrée existant api/manage-teacher-grading.js,
 // préfixe « grades- » : aucun nouveau fichier api/).
@@ -17,12 +17,14 @@ import { courseProgress, reportFingerprint, validationId, validationState } from
 //  - grades-validation-report   : la fiche de sa classe.
 //  - grades-validation-validate / grades-validation-cancel.
 //  Direction des études (Directeur ou Préfet, dans ses sections) :
-//  - grades-validation-status   : lecture de l'état.
+//  - grades-validation-status   : lecture de l'état (avec les cours si la classe n'a pas de titulaire).
+//  - grades-validation-validate / grades-validation-cancel : seulement pour une classe SANS titulaire (choix B).
 //  - grades-titular-candidates / grades-titular-set : désigner le titulaire d'une classe qui n'en a pas.
 //  - grades-classes-status      : état de plusieurs classes pour une période (écran de publication).
 
 const MAX_STATUS_CLASSES = 120;
 const NOT_TITULAR = "Réservé au titulaire de cette classe.";
+const HAS_TITULAR = "Cette classe a un titulaire : lui seul valide les cotes.";
 export const SLOT_LABELS = {
   period_1: "1ère Période", period_2: "2ème Période", semester_1_exam: "Examen 1er Semestre",
   period_3: "3ème Période", period_4: "4ème Période", semester_2_exam: "Examen 2ème Semestre",
@@ -80,11 +82,11 @@ export const gradeActivity = ({ schoolId, schoolYearId, uid, name, role, action,
   action, details, resourceType, resourceId, createdAt: now, source: "server",
 });
 
-async function recordedStates(db, schoolId, schoolYearId, classId, report) {
+async function recordedStates(db, schoolId, schoolYearId, classId, report, titular) {
   const records = await Promise.all(PUBLICATION_SLOTS.map((slot) => db.doc(`gradeValidations/${validationId(schoolId, schoolYearId, classId, slot)}`).get()));
   const states = Object.fromEntries(PUBLICATION_SLOTS.map((slot, index) => {
     const fingerprint = reportFingerprint(report, slot);
-    return [slot, { ...validationState(records[index].exists ? records[index].data() : null, fingerprint), fingerprint }];
+    return [slot, { ...validationState(records[index].exists ? records[index].data() : null, fingerprint, expectedMark(titular)), fingerprint }];
   }));
   const authors = await staffLabels(db, schoolId, Object.values(states).map((state) => state.validatedBy).filter(Boolean));
   return Object.fromEntries(Object.entries(states).map(([slot, { validatedBy, ...state }]) => [slot, {
@@ -95,7 +97,7 @@ async function recordedStates(db, schoolId, schoolYearId, classId, report) {
 /** Titulaire et état par période, pour l'écran de publication. `schoolClass` porte son `id`. */
 export async function publicationValidations({ db, schoolId, schoolYearId, schoolClass, report }) {
   const titular = await loadClassTitular(db, schoolId, schoolYearId, schoolClass, await knownClassSection(db, schoolClass));
-  return { titular: titular ? { name: titular.name } : null, validations: await recordedStates(db, schoolId, schoolYearId, schoolClass.id, report) };
+  return { titular: titular ? { name: titular.name } : null, validations: await recordedStates(db, schoolId, schoolYearId, schoolClass.id, report, titular) };
 }
 
 /** Ce qui empêche encore de valider la période (vide = possible). Maternelle et Primaire : un seul enseignant, pas de cours à attendre. */
@@ -202,21 +204,22 @@ async function classesStatus(db, schoolId, schoolYearId, sections, body) {
   const states = await Promise.all(classes.map(async (schoolClass) => {
     const section = sectionOf(schoolClass);
     const titular = resolveClassTitular({ schoolClass, section, titulars, assignments: coursesOf.get(schoolClass.id), activeTeacherIds });
-    const snapshot = titular ? await db.doc(`gradeValidations/${validationId(schoolId, schoolYearId, schoolClass.id, slot)}`).get() : undefined;
-    const record = snapshot?.exists ? snapshot.data() : undefined;
-    const validated = record?.status === "validated" && record.validatedAs === "titular";
+    const snapshot = await db.doc(`gradeValidations/${validationId(schoolId, schoolYearId, schoolClass.id, slot)}`).get();
+    const record = snapshot.exists ? snapshot.data() : undefined;
+    const validated = record?.status === "validated" && record.validatedAs === expectedMark(titular);
     const [run] = runs.filter((item) => item.classId === schoolClass.id && item.slot === slot && item.status === "published").sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt)));
     return { schoolClass, section, titular, record, validated, run };
   }));
   // Un cours commun à plusieurs classes n'est compté qu'une fois.
-  const toCount = new Map(states.filter((state) => state.titular && !state.validated && !singleTeacherSection(state.section))
+  const toCount = new Map(states.filter((state) => !state.validated && !singleTeacherSection(state.section))
     .flatMap((state) => coursesOf.get(state.schoolClass.id)).map((course) => [courseId(course), course]));
   const counts = new Map(await Promise.all([...toCount].map(async ([key, course]) => [key, (await scoped("gradeEntries").where("classId", "==", course.classId)
     .where("subjectId", "==", course.subjectId).where("gradingSlot", "==", slot).where("status", "in", ["graded", "absent"]).count().get()).data().count])));
-  const authors = await staffLabels(db, schoolId, states.map((state) => state.run?.publishedBy).filter(Boolean));
+  const authors = await staffLabels(db, schoolId, states.flatMap((state) => [state.run?.publishedBy, state.validated && !state.titular ? state.record.validatedBy : undefined]).filter(Boolean));
   return { classes: states.map(({ schoolClass, titular, record, validated, run }) => ({
     id: schoolClass.id, titular: titular ? { name: teachers.get(titular.teacherId).name } : null, validated,
     ...(validated ? { validatedAt: record.validatedAt } : {}),
+    ...(validated && !titular ? { withoutTitular: true, ...(authors[record.validatedBy] ? { validatedByName: authors[record.validatedBy].name } : {}) } : {}),
     ...(run ? { publication: { publicationId: run.id, publishedAt: run.publishedAt,
       ...(authors[run.publishedBy] ? { publishedByName: authors[run.publishedBy].name, publishedByFunction: authors[run.publishedBy].functionLabel } : {}) } } : {}),
     // Cours où AUCUNE cote n'est encodée : certain, même pour un cours partagé entre plusieurs classes.
@@ -239,25 +242,46 @@ export async function executeGradeValidation({ db, caller, body, action, schoolI
     return setTitular(db, caller, schoolId, schoolYearId, await directorClass(db, caller, schoolId, schoolYearId, school, classId), identifier(body.teacherId, "Enseignant"));
   }
   if (action === "grades-validation-status" && caller?.role === "study_director") {
-    const { schoolClass } = await directorClass(db, caller, schoolId, schoolYearId, school, classId);
-    const report = calculateConsolidatedReport(await loadConsolidatedSchoolClass(db, schoolId, schoolYearId, classId));
-    return publicationValidations({ db, schoolId, schoolYearId, schoolClass, report });
+    const { schoolClass, section } = await directorClass(db, caller, schoolId, schoolYearId, school, classId);
+    const source = await loadConsolidatedSchoolClass(db, schoolId, schoolYearId, classId);
+    const report = calculateConsolidatedReport(source);
+    const state = await publicationValidations({ db, schoolId, schoolYearId, schoolClass, report });
+    return state.titular ? state : { ...state, singleTeacher: singleTeacherSection(section), periods: await periodCourses(db, schoolId, schoolYearId, source, report, section) };
   }
   if (!["grades-validation-status", "grades-validation-report", "grades-validation-validate", "grades-validation-cancel"].includes(action)) {
     throw new GradingApiError(400, "invalid-argument", "Action inconnue.");
   }
 
-  // Tout le reste appartient au titulaire de la classe, et à lui seul.
-  const { schoolClass, section, titular } = await titularAccess(db, caller, schoolId, schoolYearId, classId);
+  // Le reste appartient au titulaire de la classe. Sans titulaire, le Directeur de la section ou le Préfet valide à sa place.
+  const direction = caller?.role === "study_director" && ["grades-validation-validate", "grades-validation-cancel"].includes(action)
+    ? await directorClass(db, caller, schoolId, schoolYearId, school, classId) : undefined;
+  const { schoolClass, section, titular } = direction
+    ? { ...direction, titular: await loadClassTitular(db, schoolId, schoolYearId, direction.schoolClass, direction.section) }
+    : await titularAccess(db, caller, schoolId, schoolYearId, classId);
+  if (direction && titular) throw denied(HAS_TITULAR);
+  const authorName = direction ? direction.user.name ?? staffFunctionLabel(direction.user) : titular.name;
   const now = new Date().toISOString();
   const recordId = (slot) => validationId(schoolId, schoolYearId, classId, slot);
   const save = async (slot, label, record, options) => {
-    const trace = gradeActivity({ schoolId, schoolYearId, uid: caller.uid, name: titular.name, role: "teacher", action: label,
-      details: `Classe : ${schoolClass.name ?? "Classe"} · Période : ${SLOT_LABELS[slot]}`, resourceType: "gradeValidation", resourceId: recordId(slot), now });
-    const batch = db.batch();
-    batch.set(db.doc(`gradeValidations/${recordId(slot)}`), { schoolId, schoolYearId, classId, slot, ...record }, options);
-    batch.set(db.doc(`pedagogicalActivityLogs/${trace.id}`), trace);
-    await batch.commit();
+    const trace = gradeActivity({ schoolId, schoolYearId, uid: caller.uid, name: authorName, role: direction ? "study_director" : "teacher", action: label,
+      details: `${direction && record.status === "validated" ? `Validé sans titulaire, par ${authorName} · ` : ""}Classe : ${schoolClass.name ?? "Classe"} · Période : ${SLOT_LABELS[slot]}`, resourceType: "gradeValidation", resourceId: recordId(slot), now });
+    const write = (target) => {
+      target.set(db.doc(`gradeValidations/${recordId(slot)}`), { schoolId, schoolYearId, classId, slot, ...record }, options);
+      target.set(db.doc(`pedagogicalActivityLogs/${trace.id}`), trace);
+    };
+    if (!direction) {
+      const batch = db.batch();
+      write(batch);
+      await batch.commit();
+      return;
+    }
+    // Contrôle au moment de l'enregistrement : la fiche du titulaire est lue dans la transaction. Si un titulaire est
+    // nommé entre-temps, la transaction recommence et refuse.
+    await db.runTransaction(async (transaction) => {
+      await transaction.get(db.doc(`classTitulars/${schoolId}__${schoolYearId}__${classId}`));
+      if (await loadClassTitular(db, schoolId, schoolYearId, schoolClass, section)) throw denied(HAS_TITULAR);
+      write(transaction);
+    });
   };
   if (action === "grades-validation-cancel") {
     await save(slotOf(body), "Validation des cotes annulée", { status: "cancelled", cancelledAt: now, cancelledBy: caller.uid }, { merge: true });
@@ -267,7 +291,7 @@ export async function executeGradeValidation({ db, caller, body, action, schoolI
   const report = calculateConsolidatedReport(source);
   if (action === "grades-validation-report") return { report };
   if (action === "grades-validation-status") {
-    const [validations, periods] = await Promise.all([recordedStates(db, schoolId, schoolYearId, classId, report), periodCourses(db, schoolId, schoolYearId, source, report, section)]);
+    const [validations, periods] = await Promise.all([recordedStates(db, schoolId, schoolYearId, classId, report, titular), periodCourses(db, schoolId, schoolYearId, source, report, section)]);
     return { titular: { name: titular.name }, singleTeacher: singleTeacherSection(section), validations, periods };
   }
   const slot = slotOf(body);
@@ -279,6 +303,6 @@ export async function executeGradeValidation({ db, caller, body, action, schoolI
   const missing = missingCourseNames(report, slot, section);
   if (missing.length) throw new GradingApiError(409, "courses-missing", missingMessage(missing));
   if (!hasCompleteStudent(report, slot)) throw new GradingApiError(409, "failed-precondition", "Aucun élève n'a de résultat complet pour cette période.");
-  await save(slot, "Cotes validées par le titulaire", { status: "validated", fingerprint, validatedAt: now, validatedBy: caller.uid, validatedAs: "titular" }, {});
+  await save(slot, direction ? "Cotes validées sans titulaire" : "Cotes validées par le titulaire", { status: "validated", fingerprint, validatedAt: now, validatedBy: caller.uid, validatedAs: direction ? DIRECTION_MARK : TITULAR_MARK }, {});
   return { ok: true, validated: true, validatedAt: now };
 }
