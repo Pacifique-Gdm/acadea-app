@@ -82,6 +82,7 @@ import { getStudentSection } from "./utils/studentClasses";
 import type { SchoolLevelChoice } from "./utils/schoolConfig";
 import { StaffChildrenContent, StaffChildrenEntry } from "./components/personnel/StaffChildrenContent";
 import { useStudentsToPlace } from "./hooks/useStudentsToPlace";
+import { YearPassageCardEntry } from "./components/students/YearPassageCard";
 import { StudentsToPlaceReminder } from "./components/students/StudentsToPlaceReminder";
 import { StudentsToPlaceEntry } from "./components/students/StudentsToPlaceEntry";
 import { MENU_OPEN_EVENT, requestMenuFamily } from "./utils/menuIntent";
@@ -1531,6 +1532,7 @@ export default function App() {
           />
         ) : (<>
           {/* Le Secrétaire n'a pas d'Accueil : le rappel est en tête de son premier écran, « Élèves ». */}
+          <YearPassageCardEntry user={user} data={data} school={currentSchool} year={selectedYear} updateData={updateData} />
           {studentsToPlace.enabled && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}
           <StudentsModule
             user={user}
@@ -1621,7 +1623,7 @@ export default function App() {
               navigate("/dashboard");
             }}
           /></FinancialGate>
-        ) : activeTab === "dashboard" && <>{studentsToPlace.enabled && user.role === "school_admin" && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}<FinancialGate readiness={financialReadiness}><Dashboard data={{ ...yearData, users: realtimeDashboardUsers.length > 0 ? realtimeDashboardUsers : yearData.users }} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} /></FinancialGate></>}
+        ) : activeTab === "dashboard" && <>{user.role === "school_admin" && <YearPassageCardEntry user={user} data={data} school={currentSchool} year={selectedYear} updateData={updateData} />}{studentsToPlace.enabled && user.role === "school_admin" && <StudentsToPlaceReminder count={studentsToPlace.count} onOpen={() => requestMenuFamily("personnes")} />}<FinancialGate readiness={financialReadiness}><Dashboard data={{ ...yearData, users: realtimeDashboardUsers.length > 0 ? realtimeDashboardUsers : yearData.users }} school={currentSchool} year={selectedYear} refreshing={financialRefreshing} refreshError={refreshError} /></FinancialGate></>}
         {!standaloneAdminRoute && activeTab === "students" && (
           <StudentsModule
             user={user}

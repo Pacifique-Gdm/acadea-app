@@ -3,8 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.75.2] — 2026-12-14 — Correction
-- Messages de chargement clairs : la flèche ↻ de l'en-tête, avec un point rouge, est le seul moyen de réessayer ; textes alignés à gauche
+## [1.76.1] — 2026-12-15 — Correction
+- Messages de chargement clairs : la flèche ↻ de l'en-tête, avec un point rouge, est le seul moyen de réessayer ; textes alignés à gauche ; paiements hors ligne : seuls les refus du réseau sont renvoyés (même numéro interne), refus de montant ou doute arrêtés avec « Montrez-le à l'Administrateur »
+
+## [1.76.0] — 2026-12-14 — Fonctionnalité
+- Carte « Passage d'année » sur l'Accueil de l'Administrateur et l'écran « Élèves » du Secrétaire, à partir de l'année 2027-2028 ; filtre « Toutes les sections » de l'Accueil lisible en entier sur ordinateur
 
 ## [1.75.1] — 2026-12-14 — Correction
 - Petits défauts d'affichage
