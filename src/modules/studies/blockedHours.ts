@@ -23,7 +23,8 @@ export function blocksForSection(blocks: readonly BlockedHours[] | undefined, se
 
 /** Ajoute les blocages au problème, seulement s'il y en a (empreinte et contrôles inchangés sinon). */
 export function withBlocks<T extends ScheduleProblem>(problem: T, blocks: readonly BlockedHours[] | undefined): T {
-  const { blocks: _previous, ...rest } = problem;
+  const rest: T = { ...problem };
+  delete rest.blocks;
   return (blocks?.length ? { ...rest, blocks: [...blocks].sort((left, right) => left.id.localeCompare(right.id)) } : rest) as T;
 }
 

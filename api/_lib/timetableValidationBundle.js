@@ -266,7 +266,8 @@ function blocksForSection(blocks, section) {
   return (blocks ?? []).filter((block) => !section || !block.section || block.section === section);
 }
 function withBlocks(problem, blocks) {
-  const { blocks: _previous, ...rest } = problem;
+  const rest = { ...problem };
+  delete rest.blocks;
   return blocks?.length ? { ...rest, blocks: [...blocks].sort((left, right) => left.id.localeCompare(right.id)) } : rest;
 }
 function blockConcernsClass(block, schoolClass, day) {
