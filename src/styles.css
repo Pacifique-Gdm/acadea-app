@@ -515,6 +515,20 @@ html.dark .acadea-shimmer::after {
   div[data-page-line]:not([data-page-line="eleves"]) > .pdf-export-button:nth-child(odd) { grid-column: 1 / -1; }
   div[data-page-line]:not([data-page-line="eleves"]) > label > svg { display: none; }
 }
+/* Accueil sur téléphone (15/12/2026) : chaque liste seule en pleine largeur, puis date de début | date de fin et
+   « Réinitialiser » | « PDF », moitié-moitié, même hauteur. Rien ne change à partir de 640 px. */
+@media screen and (max-width: 639.98px) {
+  div[data-accueil-filtres] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  div[data-accueil-filtres] > * { grid-column: 1 / -1; }
+  div[data-accueil-filtres] > :is(button, input, .dashboard-date-field) { grid-column: auto; height: 2.625rem; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
+}
+/* Répartition des frais, « Consulter les versions » (15/12/2026) : un texte trop long passe sur deux lignes, centré, dans
+   son bouton ; les boutons côte à côte gardent la même hauteur. */
+[data-rangee-versions] > div > button { width: 100%; min-width: 0; padding-left: 0.5rem; padding-right: 0.5rem; white-space: normal; text-align: center; justify-content: center; justify-items: center; align-content: center; }
+@media screen and (max-width: 639.98px) {
+  [data-rangee-versions] > div { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-rangee-versions] > div > button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 /* Bouton « PDF » sur tablette (15/12/2026) : filtres sur 2 colonnes, il reste dans celle de droite même seul sur sa ligne. */
 @media screen and (min-width: 640px) and (max-width: 1023.98px) {
   .sm\:grid-cols-2 > .pdf-export-button { grid-column-start: 2; }
