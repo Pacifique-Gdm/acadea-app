@@ -130,7 +130,7 @@ describe("validation des cotes par le titulaire", () => {
     const { records, validate, complete, publish } = fixture();
     complete(); await validate();
     records.users.find((user) => user.id === "u-kabongo")!.active = false;
-    await expect(publish("director")).rejects.toMatchObject({ code: "titular-required" });
+    await expect(publish("director")).rejects.toMatchObject({ code: "validation-required" });
   });
 
   it("année archivée : aucune validation", async () => {
@@ -144,7 +144,7 @@ describe("publication : titulaire exigé, validation exigée", () => {
   it("sans titulaire : refus, puis désignation parmi les enseignants de la classe", async () => {
     const { records, call, complete, validate, publish } = fixture();
     complete(); records.classTitulars = [];
-    await expect(publish("director")).rejects.toMatchObject({ status: 409, code: "titular-required", message: "Désignez d'abord un titulaire pour cette classe." });
+    await expect(publish("director")).rejects.toMatchObject({ status: 409, code: "validation-required", message: "Cette classe n'a pas de titulaire : validez d'abord les cotes de cette période, ou désignez un titulaire." });
     expect((await call("prefect", "grades-titular-candidates", { classId: "sec" })).candidates.map((item: Row) => item.id)).toEqual(["kabongo", "tshala"]);
     await expect(call("prefect", "grades-titular-set", { classId: "sec", teacherId: "ilunga" })).rejects.toMatchObject({ status: 409 });
     await expect(call("primary", "grades-titular-set", { classId: "sec", teacherId: "tshala" })).rejects.toMatchObject({ status: 403 });
