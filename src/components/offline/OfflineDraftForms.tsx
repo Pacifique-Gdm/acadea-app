@@ -114,7 +114,9 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       } else if (role === "cashier") {
         if (!studentId || !fee) throw new Error("Élève ou frais préchargé indisponible.");
         await captureOfflineDraft(scope.userId, "payment_proposal", { studentId, feeTypeId: fee.id,
-          amount: Number(amount.replace(",", ".")), currency: fee.currency, expectedFeeAmount: fee.amount, note });
+          amount: Number(amount.replace(",", ".")), currency: fee.currency, expectedFeeAmount: fee.amount, note,
+          // Seulement pour montrer l'élève et le frais dans la liste des paiements gardés.
+          feeName: fee.name, studentName: context.students?.find((item) => item.id === studentId)?.name });
         // The durable local queue has acknowledged the proposal, not a server
         // payment. Reset only the form; never remove or mark the queue synced.
         setStudentId(""); setFeeTypeId("");

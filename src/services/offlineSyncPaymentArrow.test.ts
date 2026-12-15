@@ -102,6 +102,20 @@ describe("paiement hors ligne et flèche ↻", () => {
     expect(steps().filter((step) => step === "SERVER_CONFIRMED")).toHaveLength(1);
   });
 
+  it("paiement en ligne resté sans réponse (PR 329) : ↻ renvoie le même contenu et le même numéro ; réseau coupé au renouvellement du jeton : il attend, la session n'est pas déclarée perdue", async () => {
+    const request = { schoolYearId: "annee", studentId: "eleve", feeTypeId: "frais", amount: 125.35, clientRequestId: operationId };
+    status = "RETRYABLE_ERROR";
+    mocks.inspect.mockImplementation(async () => ({ operations: [{ ...payment(), online: true, createdAt: new Date().toISOString(), payload: { ...payment().payload, request } }], unreadableCount: 0 }));
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => accepted());
+    mocks.token.mockRejectedValueOnce(Object.assign(new Error("Réseau coupé"), { code: "auth/network-request-failed" }));
+    expect(await syncOfflineOperations(scope)).toBe("DONE");
+    expect(status).toBe("RETRYABLE_ERROR");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await syncOfflineOperations(scope)).toBe("DONE");
+    expect(status).toBe("SERVER_CONFIRMED");
+    expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({ action: "create-payment", ...request });
+  });
+
   it("tri des refus d'un paiement", () => {
     expect(paymentFailureStatus({})).toBe("RETRYABLE_ERROR");
     expect(paymentFailureStatus({ status: 401 })).toBe("RETRYABLE_ERROR");
@@ -123,5 +137,8 @@ describe("paiement hors ligne et flèche ↻", () => {
     const panel = readFileSync("src/components/offline/OfflineQueuePanel.tsx", "utf8");
     expect(panel).toContain('className="fixed left-3 right-3 top-[4.5rem] z-[80]');
     expect(panel).not.toContain("right-3 top-4 z-[80]");
+    // Avec le bandeau du site d'essai, il descend d'autant : la croix du tiroir ouvert reste libre.
+    expect(panel).toContain("data-offline-notice");
+    expect(readFileSync("src/styles.css", "utf8")).toContain("body:has([data-environment-banner]) [data-offline-notice] { top: 7rem; }");
   });
 });

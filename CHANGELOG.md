@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.78.3] — 2026-12-15 — Correction
+- Double paiement : un paiement en ligne resté sans réponse est gardé sur l'appareil et vérifié tout seul avec le même numéro interne, jamais compté deux fois ; paiements refusés comptés en rouge ; élève et montant dans la liste
+
 ## [1.78.2] — 2026-12-15 — Correction
 - Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
 - Changer mon mot de passe : l'historique est toujours écrit
