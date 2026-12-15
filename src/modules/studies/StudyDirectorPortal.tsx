@@ -37,11 +37,10 @@ import { PrefectDisciplineContent } from "./PrefectDisciplineContent";
 import { PrefectStaffContent } from "./PrefectStaffContent";
 import { PrefectPaymentsSection } from "./PrefectPaymentsSection";
 import { ClipboardCheck, ShieldAlert } from "lucide-react";
-import { GradeValidationContent } from "./GradeValidationContent";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
 
-type MenuDrawer = "orientation-notes" | "class-visits" | "prefect-discipline" | "grade-validation" | "messages" | "grade-publication" | "school-years" | "requests" | "activity-history" | "periods" | "age" | "teacher-personnel" | "library" | "calendar" | null;
+type MenuDrawer = "orientation-notes" | "class-visits" | "prefect-discipline" | "messages" | "grade-publication" | "school-years" | "requests" | "activity-history" | "periods" | "age" | "teacher-personnel" | "library" | "calendar" | null;
 
 export function StudyDirectorPortal({ user, school, year, appData, refreshToken = 0, updateData, createId, formatArchiveDate, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; updateData: (next: Partial<AppData>, options?: { persist?: boolean }) => void; createId: (prefix: string) => string; formatArchiveDate: (value?: string) => string; renderHeader: (state: { isRefreshing: boolean; refreshError?: string; onOpenAvailabilityRequests: (requestId?: string) => void }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [createTeacherOpen, setCreateTeacherOpen] = useState(false);
@@ -81,8 +80,7 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
       ]),
       roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
       roleFamily("pedagogie", "Cotes, bulletins, visites et ressources.", [
-        { key: "gradePublication", title: "Publication des cotes", description: "Publier les cotes pour les parents.", icon: GraduationCap, keywords: "notes", onOpen: () => setDrawer("grade-publication") },
-        ...(isPrefectOfStudies(user) ? [{ key: "gradeValidation", title: "Validation des bulletins", description: "Vérifier et valider les bulletins.", icon: ClipboardCheck, onOpen: () => setDrawer("grade-validation") }] : []),
+        { key: "gradePublication", title: "Publication des cotes", description: "Publier les cotes validées par les titulaires.", icon: GraduationCap, keywords: "notes", onOpen: () => setDrawer("grade-publication") },
         { key: "classVisits", title: "Fiches de visite", description: "Visites de classe des conseillers.", icon: ClipboardCheck, onOpen: () => setDrawer("class-visits") },
         { key: "orientationNotes", title: "Notes de suivi (orientation)", description: "Notes du conseiller d’orientation.", icon: ClipboardCheck, onOpen: () => setDrawer("orientation-notes") },
         { key: "ageHomogeneity", title: "Tableau d’homogénéité d’âge", description: "Âges des élèves, classe par classe.", icon: BarChart3, onOpen: () => setDrawer("age") },
@@ -97,7 +95,6 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
   </main>
   {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setDrawer(null)} />}
   {drawer === "prefect-discipline" && isPrefectOfStudies(user) && <AdminDrawer title="Discipline" closeLabel="Fermer la discipline" onClose={() => setDrawer(null)}><PrefectDisciplineContent uid={user.id} schoolId={school.id} schoolYearId={year.id} /></AdminDrawer>}
-  {drawer === "grade-validation" && isPrefectOfStudies(user) && <AdminDrawer title="Validation des bulletins" closeLabel="Fermer la validation des bulletins" onClose={() => setDrawer(null)}><GradeValidationContent school={school} year={year} classes={data.classes} sections={userSectionIds(user)} /></AdminDrawer>}
   {/* Lot 10 : fiches de visite des conseillers pédagogiques (sections du compte), en lecture seule. */}
   {drawer === "class-visits" && <AdminDrawer title="Fiches de visite" closeLabel="Fermer les fiches de visite" onClose={() => setDrawer(null)}><ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: year.id }} canWrite={false} /></AdminDrawer>}
   {/* Lot 11 : notes de suivi confidentielles des conseillers d'orientation (élèves de ses sections), en lecture seule. */}
@@ -105,7 +102,7 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
   {drawer === "library" && <LibraryDrawer audience="study_director" onClose={() => setDrawer(null)} />}
   {drawer === "calendar" && <SchoolCalendarDrawer user={user} school={school} years={appData.schoolYears} selectedYear={year} onClose={() => setDrawer(null)} />}
   {drawer === "messages" && <AdminDrawer title="Message" closeLabel="Fermer la messagerie" onClose={() => setDrawer(null)}><MessagesModule user={user} data={appData} yearData={{ parents: appData.parents, students: data.students, messages: appData.messages }} school={school} year={year} updateData={updateData} createId={createId} /></AdminDrawer>}
-  {drawer === "grade-publication" && <GradePublicationDrawer school={school} year={year} classes={data.classes} onClose={() => setDrawer(null)} />}
+  {drawer === "grade-publication" && <GradePublicationDrawer school={school} year={year} classes={data.classes} subjects={data.subjects} onClose={() => setDrawer(null)} />}
   {drawer === "teacher-personnel" && <AdminDrawer title="Personnels enseignants" closeLabel="Fermer les personnels enseignants" onClose={() => { if (createTeacherOpen) setCreateTeacherOpen(false); else setDrawer(null); }}>{createTeacherOpen ? <StudyTeacherCreateContent user={user} school={school} year={year} appData={appData} updateData={updateData}/> : <>{isPrefectOfStudies(user) && <PrefectStaffContent uid={user.id} schoolId={school.id} schoolYearId={year.id} />}<PersonnelDrawerContent user={user} school={school} allowedRoles={["teacher"]} onCreatePersonnel={() => setCreateTeacherOpen(true)} createButtonLabel="Créer enseignant" /></>}</AdminDrawer>}
   {drawer === "age" && <AgeHomogeneityDrawer open onClose={() => setDrawer(null)} user={user} school={school} year={year} studentSource={data.students} classSource={data.classes} allowedSections={userSectionIds(user)} />}
   {drawer === "requests" && <StudyAvailabilityRequestsDrawer user={user} school={school} year={year} teachers={data.teachers} availabilities={data.availabilities} timetables={data.timetables} entries={data.timetableEntries} periods={data.periods} subjects={data.subjects} classes={data.classes} sourceClasses={data.sourceClasses} assignments={data.assignments} focusRequestId={focusedRequestId} onClose={() => {setDrawer(null);setFocusedRequestId(undefined)}} />}

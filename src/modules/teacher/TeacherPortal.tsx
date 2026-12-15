@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
-import { CalendarDays, CalendarRange, ClipboardPenLine, Clock3, Users, UserRoundCheck, Library } from "lucide-react";
+import { CalendarDays, CalendarRange, ClipboardCheck, ClipboardPenLine, Clock3, Users, UserRoundCheck, Library } from "lucide-react";
 import { DashboardCard, SphereGrid, FormPanel, AdminDrawer, AcadeaSplash } from "../../components/ui";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { ActivityHistoryContent } from "../../components/history/ActivityHistoryContent";
@@ -12,6 +12,7 @@ import { useTeacherPortalData } from "./useTeacherPortalData";
 import { TeacherAvailabilityRequestsDrawer } from "./TeacherAvailabilityRequestsDrawer";
 import { TeacherGradingDrawer } from "./TeacherGradingDrawer";
 import { TeacherStudentsDrawer } from "./TeacherStudentsDrawer";
+import { GradeValidationContent } from "../studies/GradeValidationContent";
 import { teacherClassScopeLabel } from "./teacherCourseLabels";
 import { LibraryDrawer } from "../library/LibraryDrawer";
 import { useFeeAllocationVisible } from "../menu/FeeAllocationDrawer";
@@ -37,6 +38,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [focusedRequestId, setFocusedRequestId] = useState<string>();
   const [gradingOpen, setGradingOpen] = useState(false);
+  const [validationOpen, setValidationOpen] = useState(false);
   const [studentsOpen, setStudentsOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -99,6 +101,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
         roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
         roleFamily("pedagogie", "Cotes, élèves, demandes et ressources.", [
           { key: "grading", title: "Fiche de cotation", description: "Saisie et consolidation.", icon: ClipboardPenLine, keywords: "cotes notes", disabled: !menuProfile.ready, onOpen: () => setGradingOpen(true) },
+          { key: "gradeValidation", title: "Validation des cotes", description: "Valider les cotes de ma classe.", icon: ClipboardCheck, keywords: "titulaire bulletin notes", disabled: !menuProfile.ready, onOpen: () => setValidationOpen(true) },
           { key: "students", title: "Mes élèves", description: "Suivi de mes classes.", icon: Users, disabled: !menuProfile.ready, onOpen: () => setStudentsOpen(true) },
           { key: "requests", title: "Mes demandes", description: "Indisponibilités.", icon: UserRoundCheck, keywords: "indisponibilite absence", disabled: !menuProfile.ready, onOpen: () => setRequestsOpen(true) },
           { key: "library", title: "Bibliothèque", description: "Ressources éducatives externes.", icon: Library, onOpen: () => setLibraryOpen(true) },
@@ -111,6 +114,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {archiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setArchiveOpen(false)} />}
     {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}
+    {validationOpen&&<AdminDrawer title="Validation des cotes" closeLabel="Fermer la validation des cotes" onClose={()=>setValidationOpen(false)}><GradeValidationContent school={school} year={year} /></AdminDrawer>}
     {studentsOpen&&data.teacher&&<TeacherStudentsDrawer user={user} school={school} year={year} data={data} onClose={()=>setStudentsOpen(false)}/>}
     {libraryOpen&&<LibraryDrawer audience="teacher" onClose={()=>setLibraryOpen(false)}/>}
     {historyOpen&&<AdminDrawer title="Historique" closeLabel="Fermer l’historique" onClose={()=>setHistoryOpen(false)}><ActivityHistoryContent user={user} data={appData} yearData={appData} role="teacher" schoolYearId={year.id} /></AdminDrawer>}
