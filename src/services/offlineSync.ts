@@ -104,6 +104,12 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
 /** Consigne d'un paiement hors ligne refusé pour son montant ou une règle : il n'est jamais renvoyé. */
 export const SHOW_ADMIN = "Montrez-le à l'Administrateur.";
 
+/** Ajoute la consigne une seule fois : le serveur l'écrit déjà pour une date de saisie refusée. */
+function withShowAdmin(message: string | undefined): string {
+  const reason = (message || "Paiement refusé.").trim();
+  return reason.endsWith(SHOW_ADMIN) ? reason : `${reason} ${SHOW_ADMIN}`;
+}
+
 /**
  * PR 330 (décision de Pacifique, 14/12/2026) : un paiement hors ligne n'est renvoyé que si le refus vient du réseau
  * ou d'une erreur passagère (aucune réponse, session à rétablir, 408/425/429, erreur 5xx, accusé incomplet), toujours
@@ -123,7 +129,9 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
     if (["SERVER_CONFIRMED", "CONFLICT", "REJECTED"].includes(operation.status)) continue;
     if (operation.status === "SYNCING") await transitionOfflineOperation(scope, operation.id, "RETRYABLE_ERROR", "Vérification après interruption.");
     if (Date.parse(operation.expiresAt) <= Date.now()) {
-      await transitionOfflineOperation(scope, operation.id, "REJECTED", "Brouillon expiré : vérification humaine nécessaire.");
+      await transitionOfflineOperation(scope, operation.id, "REJECTED", operation.kind === "payment_proposal"
+        ? "Ce paiement n'a pas été enregistré : il n'a pas été envoyé dans les 30 jours. Montrez-le à l'Administrateur."
+        : "Brouillon expiré : vérification humaine nécessaire.");
       onChange?.();
       continue;
     }
@@ -141,7 +149,7 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
         || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
       const temporaryFailure = [408, 425, 429].includes(error.status ?? 0);
       if (operation.kind === "payment_proposal" && !authenticationFailure && paymentFailureStatus(error) !== "RETRYABLE_ERROR") {
-        await transitionOfflineOperation(scope, operation.id, paymentFailureStatus(error), `${(error.message || "Paiement refusé.").trim()} ${SHOW_ADMIN}`);
+        await transitionOfflineOperation(scope, operation.id, paymentFailureStatus(error), withShowAdmin(error.message));
         onChange?.();
         continue;
       }

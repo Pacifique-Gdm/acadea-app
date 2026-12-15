@@ -939,7 +939,7 @@ export default function App() {
     // P4, lot 1 : prévenir s'il reste des brouillons non envoyés (ils ne sont jamais supprimés ici).
     const leavingUserId = user?.id ?? offlineAccess?.userId ?? "";
     const unsentDrafts = leavingUserId ? await countUnsentOfflineOperations(leavingUserId).catch(() => 0) : 0;
-    if (unsentDrafts > 0 && !(await confirmLogoutWithDrafts(unsentDrafts))) return;
+    if (unsentDrafts > 0 && !(await confirmLogoutWithDrafts(unsentDrafts, leavingUserId))) return;
     const online = typeof navigator === "undefined" ? undefined : navigator.onLine;
     const reloadAfter = shouldReloadAfterLogout(online);
     if (reloadAfter) setLoggingOut(true);

@@ -71,6 +71,14 @@ describe("paiement hors ligne et flèche ↻", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it("date de saisie refusée par le serveur (PR 325) : la consigne n'est écrite qu'une fois", async () => {
+    const refused = `Ce paiement n'a pas été enregistré : la date de saisie est dans le futur. ${SHOW_ADMIN}`;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ code: "offline-date-refused", error: refused }), { status: 409 }));
+    await syncOfflineOperations(scope);
+    expect(status).toBe("CONFLICT");
+    expect(lastMessage()).toBe(refused);
+  });
+
   it("erreur 5xx passagère : renvoyée avec le même numéro, une seule confirmation", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 502 })).mockResolvedValueOnce(accepted());
     await syncOfflineOperations(scope);

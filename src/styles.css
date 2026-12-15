@@ -101,6 +101,12 @@ textarea {
     @apply block w-full min-w-0 max-w-full truncate text-center;
   }
 
+  /* Petit téléphone : un nom court laisse sa place aux noms longs (« Contrôle », « Message », « Installer » en entier) ;
+     s'il n'y a vraiment pas la place, chaque case peut encore se réduire : la barre ne déborde jamais. */
+  @media (max-width: 400px) {
+    .mobile-bottom-navigation__grid[data-nav-even] { grid-template-columns: repeat(var(--nav-columns), auto) !important; gap: 0.125rem; }
+  }
+
   /* « Acadéa » en haut de la colonne de gauche : caché sur téléphone et tablette étroite. */
   .mobile-bottom-navigation__brand {
     @apply hidden;

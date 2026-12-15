@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.78.2] — 2026-12-15 — Correction
+- Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
+- Changer mon mot de passe : l'historique est toujours écrit
+- Brouillons non envoyés : avant la déconnexion, la fenêtre dit leur nature, le total en argent et permet de les voir
+- Petit téléphone : les noms des onglets du bas sont écrits en entier
+
 ## [1.78.1] — 2026-12-15 — Correction
 - Messages de chargement clairs : la flèche ↻ de l'en-tête, avec un point rouge, est le seul moyen de réessayer ; textes alignés à gauche ; paiements hors ligne : la flèche ↻ renvoie ce qui a échoué à cause du réseau ou d'une panne passagère (même numéro interne, jamais deux paiements) ; un refus de montant ou de règle n'est jamais renvoyé et dit « Montrez-le à l'Administrateur » ; l'avis hors ligne ne cache plus la flèche
 - Écran « Horaires » : les boutons « Générer », « Vérifier », « Valider » et « Publier » sur une ligne, à la même hauteur ; puis le choix de la classe et « PDF » à la fin ; jours sur une ligne ; heures jamais coupées ; les heures réservées se règlent dans « Périodes & tranches horaires »
