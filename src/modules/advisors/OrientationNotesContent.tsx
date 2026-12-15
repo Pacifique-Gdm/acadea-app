@@ -8,10 +8,15 @@ import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { closeButtonClass } from "../../components/ui/closeButton";
 import { localDateKey } from "../studies/prefectDashboard";
 import { formatDay } from "./AdvisorContents";
-import { filterAdvisorStudents, saveOrientationNote, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote, type OrientationNoteInput } from "./advisorService";
+import { deleteOrientationNote, filterAdvisorStudents, saveOrientationNote, useAdvisorData, type AdvisorResult, type AdvisorStudent, type OrientationNote, type OrientationNoteInput } from "./advisorService";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
 import { Notice } from "../../components/ui/Notice";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { useDrawerLevel } from "../../components/ui/drawerLevel";
+import { downloadOrientationNotePdf } from "./visitDisplay";
+import { DeleteQuestion, Pill, TwoButtons, VisitButton, visitArticle } from "./VisitUi";
+import type { VisitPdfContext } from "./ClassVisitsContent";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -38,7 +43,12 @@ export function orientationPriorities(students: AdvisorStudent[] | undefined, re
   };
 }
 
-export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false }: { scope: Scope; canWrite: boolean; readOnlyYear?: boolean }) {
+export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false, canDelete = false, pdf }: {
+  scope: Scope; canWrite: boolean; readOnlyYear?: boolean;
+  /** 15/12/2026 : l'Administrateur supprime aussi (décision de Pacifique) ; la Direction lit et télécharge seulement. */
+  canDelete?: boolean;
+  pdf?: VisitPdfContext;
+}) {
   const { value, loading, error, retry, reload } = useAdvisorData<{ notes: OrientationNote[] }>("orientation-notes-list", scope);
   const students = useAdvisorData<{ students: AdvisorStudent[] }>("advisor-students", scope, canWrite);
   const [editing, setEditing] = useState<{ id?: string; input: OrientationNoteInput; studentLabel?: string }>();
@@ -49,8 +59,26 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
   const matches = useMemo(() => studentSearch.trim() ? filterAdvisorStudents(students.value?.students ?? [], studentSearch).slice(0, 20) : [], [students.value, studentSearch]);
   const set = (patch: Partial<OrientationNoteInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
 
+  const [deleting, setDeleting] = useState<OrientationNote>();
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
+
   const closeForm = () => { setEditing(undefined); setSaveError(null); };
   const askCloseForm = usePhoneBack(Boolean(editing), closeForm, "fenetre", () => hasTypedText());
+  useDrawerLevel({ back: editing ? askCloseForm : undefined, locked: saving || deleteBusy });
+
+  async function confirmDelete() {
+    if (!deleting || deleteBusy) return;
+    setDeleteBusy(true); setDeleteError(null);
+    try {
+      await deleteOrientationNote({ schoolId: scope.schoolId, schoolYearId: scope.schoolYearId, noteId: deleting.id });
+      setDeleting(undefined);
+      setNotice("Note de suivi supprimée.");
+      reload();
+    } catch (reason) { setDeleteError(reason); } finally { setDeleteBusy(false); }
+  }
+  const mayDelete = (note: OrientationNote) => !readOnlyYear && (canDelete || (canWrite && note.authorId === scope.uid));
+  const kindLabel = (note: OrientationNote) => NOTE_KIND_LABELS[note.kind] ?? "Note";
 
   async function submit() {
     if (!editing || saving) return;
@@ -80,17 +108,28 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false 
   </form>;
 
   return <div className="grid gap-3">
-    <p className="text-sm text-slate-600">{canWrite ? "Vos notes de suivi confidentielles. Visibles par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents." : "Notes de suivi confidentielles des conseillers d'orientation, en lecture seule."}</p>
+    <p className="text-left text-sm text-slate-600">{canWrite ? "Vos notes de suivi confidentielles. Visibles par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents." : canDelete ? "Notes de suivi confidentielles des conseillers d'orientation. Vous pouvez les lire, les télécharger et les supprimer." : "Notes de suivi confidentielles des conseillers d'orientation, en lecture seule."}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
-    {canWrite && !readOnlyYear && <button type="button" className="primary-button justify-center" onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</button>}
+    {canWrite && !readOnlyYear && <VisitButton primary icon={Plus} onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</VisitButton>}
     <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} load="Les notes de suivi n'ont pas pu être chargées" />
     {!value && loading && <LoadingSkeleton label="Chargement des notes…" shape="rows" />}
     {value && value.notes.length === 0 && <p className={card}>Aucune note de suivi.</p>}
-    {value?.notes.map((note) => <article key={note.id} className={card}>
-      <p className="font-semibold text-ink">{note.studentName} <span className="text-xs font-normal text-slate-500">· {note.className}</span> <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">confidentielle</span></p>
-      <p className="text-xs text-slate-500">{NOTE_KIND_LABELS[note.kind] ?? "Note"} du {formatDay(note.noteDate)}{canWrite ? "" : ` · par ${note.authorName}`}</p>
-      <p className="mt-1 whitespace-pre-line text-sm">{note.content}</p>
-      {canWrite && !readOnlyYear && note.authorId === scope.uid && <button type="button" className="secondary-button mt-2" onClick={() => { setNotice(""); setEditing({ id: note.id, studentLabel: `${note.studentName} · ${note.className}`, input: { studentId: note.studentId, noteDate: note.noteDate, kind: note.kind, content: note.content } }); }}>Modifier</button>}
-    </article>)}
+    {value && value.notes.length > 0 && <div className="grid min-w-0 gap-3 lg:grid-cols-2">{value.notes.map((note) => {
+      const ownWrite = canWrite && !readOnlyYear && note.authorId === scope.uid;
+      return <article key={note.id} className={visitArticle} data-note-card>
+        <p className="break-words font-semibold text-ink">{note.studentName}</p>
+        <p className="break-words text-xs text-slate-500">{note.className} · {kindLabel(note)} du {formatDay(note.noteDate)}{canWrite ? "" : ` · par ${note.authorName}`}</p>
+        <Pill tone="ambre">confidentielle</Pill>
+        <p className="whitespace-pre-line break-words text-left text-sm">{note.content}</p>
+        {ownWrite
+          ? <>{pdf && <VisitButton icon={Download} className="mt-auto" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}
+            <TwoButtons><VisitButton icon={Pencil} onClick={() => { setNotice(""); setEditing({ id: note.id, studentLabel: `${note.studentName} · ${note.className}`, input: { studentId: note.studentId, noteDate: note.noteDate, kind: note.kind, content: note.content } }); }}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons></>
+          : mayDelete(note)
+            ? <TwoButtons bottom>{pdf ? <VisitButton icon={Download} onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton> : <span />}<VisitButton danger icon={Trash2} onClick={() => setDeleting(note)}>Supprimer</VisitButton></TwoButtons>
+            : pdf && <VisitButton icon={Download} className="mt-auto" onClick={() => void downloadOrientationNotePdf(note, kindLabel(note), pdf.school, pdf.year)}>PDF</VisitButton>}
+      </article>;
+    })}</div>}
+    {deleting && <DeleteQuestion title="Supprimer cette note de suivi ?" summary={`${deleting.studentName} · ${deleting.className}, ${kindLabel(deleting)} du ${formatDay(deleting.noteDate)}.`}
+      warning="Vous ne pourrez pas revenir en arrière." busy={deleteBusy} error={deleteError} onCancel={() => { setDeleting(undefined); setDeleteError(null); }} onConfirm={() => void confirmDelete()} />}
   </div>;
 }

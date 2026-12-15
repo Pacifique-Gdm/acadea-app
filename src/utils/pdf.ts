@@ -95,7 +95,7 @@ export function pdfInfoGrid(rows: PdfMetric[], options: { className?: string; co
   `;
 }
 
-export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string } = {}) {
+export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string; /** Classe CSS d'une ligne (ex. heure bloquée de l'horaire). */ rowClass?: (row: T) => string } = {}) {
   const renderedRows = rows.map((row, rowIndex) => columns.map((column) => column.render(row, rowIndex)));
   const columnWidths = buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
@@ -115,8 +115,8 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
           renderedRows.length
             ? renderedRows
                 .map(
-                  (row) => `
-                    <tr>
+                  (row, rowIndex) => `
+                    <tr${options.rowClass?.(rows[rowIndex]) ? ` class="${options.rowClass(rows[rowIndex])}"` : ""}>
                       ${columns
                         .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}"><span class="cell-inner">${escapePdfHtml(row[columnIndex])}</span></td>`)
                         .join("")}
@@ -1473,6 +1473,19 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
     }
     tbody tr:nth-child(even) td {
       background: #f8fafc;
+    }
+    /* Horaire (14/12/2026) : heure bloquée en jaune rayé, heure libre en bleu. */
+    tbody tr.pdf-heure-bloquee td {
+      background-color: #fef3c7;
+      background-image: linear-gradient(135deg, #fde68a 25%, #fef3c7 25%, #fef3c7 50%, #fde68a 50%, #fde68a 75%, #fef3c7 75%);
+      background-size: 16px 16px;
+      color: #78350f;
+      font-weight: 700;
+    }
+    tbody tr.pdf-heure-libre td {
+      background: #e0f2fe;
+      color: #075985;
+      font-weight: 700;
     }
     tfoot td {
       background: #eef6f4;

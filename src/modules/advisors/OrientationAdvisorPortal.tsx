@@ -74,7 +74,7 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
         { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote ?? (results.error ? "—" : notesMissing), tone: "corail", detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
       ]} /></section>}
     {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} /></section>}
-    {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} /></section>}
+    {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></section>}
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
     {activeTab === "menu" && <RoleMenuFamilies role="orientation_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[

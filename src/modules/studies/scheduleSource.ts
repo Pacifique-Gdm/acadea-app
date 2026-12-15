@@ -55,6 +55,10 @@ export function canonicalScheduleSource(problem: ScheduleProblem) {
       dayScope: item.dayScope ?? null,
       targetPairs: item.targetPairs ? [...item.targetPairs].sort() : null,
     })).sort((left, right) => left.id.localeCompare(right.id)),
+    ...(problem.blocks?.length ? { blocks: problem.blocks.map((item) => ({
+      id: item.id, label: item.label, section: item.section ?? null, vacation: item.vacation ?? null, days: normalizedIds(item.days),
+      ranges: item.ranges.map((range) => `${range.startTime}-${range.endTime}`).sort(),
+    })).sort((left, right) => left.id.localeCompare(right.id)) } : {}),
     assignmentCount: assignmentIds.size,
   };
 }

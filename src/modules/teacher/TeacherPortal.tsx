@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
-import { CalendarDays, CalendarRange, ClipboardPenLine, Clock3, Users, UserRoundCheck, Library } from "lucide-react";
+import { CalendarDays, CalendarRange, ClipboardCheck, ClipboardPenLine, Clock3, Users, UserRoundCheck, Library } from "lucide-react";
 import { DashboardCard, SphereGrid, FormPanel, AdminDrawer, AcadeaSplash } from "../../components/ui";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily, schoolFeeAllocationTool } from "../menu/RoleMenuFamilies";
 import { ActivityHistoryContent } from "../../components/history/ActivityHistoryContent";
@@ -25,6 +25,8 @@ import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArch
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { StaffChildrenContent } from "../../components/personnel/StaffChildrenContent";
 import { Notice } from "../../components/ui/Notice";
+import { useAdvisorData, type TeacherVisits } from "../advisors/advisorService";
+import { TeacherVisitsDrawer, teacherVisitsBadge } from "./TeacherVisitsDrawer";
 
 export function TeacherPortal({ user, school, year, appData, refreshToken = 0, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; renderHeader: (state: { isRefreshing: boolean; refreshError: string; onOpenAvailabilityRequests: (requestId?: string) => void; retryFailed: () => unknown }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<TeacherTab>("dashboard");
@@ -42,6 +44,10 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  // 15/12/2026 : « Mes fiches de visite » ; lues par le serveur seulement quand le Menu est ouvert (nombre rouge).
+  const [visitsOpen, setVisitsOpen] = useState(false);
+  const visitsData = useAdvisorData<TeacherVisits>("teacher-visits-list", { uid: user.id, schoolId: school.id, schoolYearId: year.id }, activeTab === "menu" || visitsOpen);
+  const unreadVisits = teacherVisitsBadge(visitsData.value);
   const schoolYears = useTeacherSchoolYears(user, school.id);
   const resolvedYear = schoolYears.loading || schoolYears.error ? undefined : teacherDashboardYear(school, schoolYears.years);
   const civilDate = schoolCivilDate(now, school.timeZone);
@@ -98,9 +104,10 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
           { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
         ]),
         roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
-        roleFamily("pedagogie", "Cotes, élèves, demandes et ressources.", [
+        roleFamily("pedagogie", "Cotes, élèves, visites, demandes et ressources.", [
           { key: "grading", title: "Fiche de cotation", description: "Saisie et consolidation.", icon: ClipboardPenLine, keywords: "cotes notes", disabled: !menuProfile.ready, onOpen: () => setGradingOpen(true) },
           { key: "students", title: "Mes élèves", description: "Suivi de mes classes.", icon: Users, disabled: !menuProfile.ready, onOpen: () => setStudentsOpen(true) },
+          { key: "visits", title: "Mes fiches de visite", description: "Visites reçues, avec votre réponse.", icon: ClipboardCheck, keywords: "visite conseiller pedagogique", badge: unreadVisits, badgeLabel: `${unreadVisits} fiche${unreadVisits > 1 ? "s" : ""} à lire`, cardProps: { "data-teacher-visits-entry": "" }, onOpen: () => setVisitsOpen(true) },
           { key: "requests", title: "Mes demandes", description: "Indisponibilités.", icon: UserRoundCheck, keywords: "indisponibilite absence", disabled: !menuProfile.ready, onOpen: () => setRequestsOpen(true) },
           { key: "library", title: "Bibliothèque", description: "Ressources éducatives externes.", icon: Library, onOpen: () => setLibraryOpen(true) },
         ]),
@@ -113,6 +120,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {requestsOpen&&data.teacher&&<TeacherAvailabilityRequestsDrawer user={user} school={school} year={year} teacher={data.teacher} focusRequestId={focusedRequestId} onClose={()=>{setRequestsOpen(false);setFocusedRequestId(undefined)}}/>}
     {gradingOpen&&data.teacher&&<TeacherGradingDrawer user={user} school={school} year={year} portalData={data} onClose={()=>setGradingOpen(false)}/>}
     {studentsOpen&&data.teacher&&<TeacherStudentsDrawer user={user} school={school} year={year} data={data} onClose={()=>setStudentsOpen(false)}/>}
+    {visitsOpen&&<TeacherVisitsDrawer school={school} year={year} data={visitsData} onClose={()=>setVisitsOpen(false)}/>}
     {libraryOpen&&<LibraryDrawer audience="teacher" onClose={()=>setLibraryOpen(false)}/>}
     {historyOpen&&<AdminDrawer title="Historique" closeLabel="Fermer l’historique" onClose={()=>setHistoryOpen(false)}><ActivityHistoryContent user={user} data={appData} yearData={appData} role="teacher" schoolYearId={year.id} /></AdminDrawer>}
   </main><TeacherBottomNavigation activeTab={activeTab} onTab={setActiveTab}/></div>;
