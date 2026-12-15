@@ -161,7 +161,7 @@ export function improveFreeHourPlacement(problem: ScheduleProblem, entries: Time
   return current === entries || options.check(current) ? current : entries;
 }
 
-const clock = (time: string) => time.replace(":", " h ");
+const clock = (time: string) => time.replace(":", "\u00a0h\u00a0");
 
 /** Message après génération (L4) : combien d'heures libres sont placées autrement, et à cause de quels enseignants. */
 export function misplacedMessage(misplaced: readonly MisplacedFreeHour[], teacherName: (id: string) => string, oneClass: boolean) {

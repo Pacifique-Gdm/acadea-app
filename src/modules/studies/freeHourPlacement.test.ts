@@ -95,7 +95,7 @@ describe("place des heures libres : les disponibilités passent en premier", () 
   it("le message dit combien d'heures, à cause de quel enseignant, et où elles sont", () => {
     const message = misplacedMessage(misplaced, () => "M. Kabongo", true)!;
     expect(message.title).toBe(`${misplaced.length === 1 ? "1 heure libre placée" : `${misplaced.length} heures libres placées`} autrement à cause des disponibilités de M. Kabongo.`);
-    expect(message.detail).toMatch(/^Vous aviez choisi « En fin de journée »\. (Cette heure est|Ces \d heures sont) le (lundi|mardi|jeudi) à \d\d h \d\d/);
+    expect(message.detail).toMatch(/^Vous aviez choisi « En fin de journée »\. (Cette heure est|Ces \d heures sont) le (lundi|mardi|jeudi) à \d\d\u00a0h\u00a0\d\d/);
   });
   it("une heure libre bien placée ne donne aucun message", () => {
     expect(misplacedMessage([], () => "", true)).toBeUndefined();
