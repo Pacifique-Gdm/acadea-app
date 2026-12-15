@@ -99,7 +99,7 @@ export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, p
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">
           <div className={card}><h2 className="font-bold">{focus.className}, par semaine</h2>
             <Row name="Heures de cours de la semaine" hint={info ? info.perDay ? `${info.perDay} par jour, ${countLabel(info.daysCount, "jour")}` : `sur ${countLabel(info.daysCount, "jour")}` : undefined} value={focus.total} />
-            <Row name="Heures bloquées" hint={info?.blockLabels.length ? info.blockLabels.join(", ") : "aucune"} value={focus.blocked} />
+            <Row name="Heures réservées" hint={info?.blockLabels.length ? info.blockLabels.join(", ") : "aucune heure de cours"} value={focus.blocked} />
             <Row name="Heures disponibles" hint={`${focus.total} moins ${focus.blocked}`} value={focus.available} />
             <Row name="Cours à placer" hint="selon les affectations" value={focus.required} />
             {focus.missing ? <Row name="Il manque" hint={`${focus.required} moins ${focus.available}`} value={pill("no", countLabel(focus.missing, "heure"))} />
@@ -107,7 +107,7 @@ export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, p
           </div>
           <div className="grid min-w-0 content-start gap-3">
             {overloaded.length ? <div className={card}><h2 className="font-bold">Que faire ?</h2>
-              <Row name="Retirer une heure bloquée" hint={info?.blockLabels.length ? info.blockLabels.join(", ") : "dans l’écran Heures bloquées"} value="" />
+              <Row name="Retirer une heure réservée" hint={info?.blockLabels.length ? info.blockLabels.join(", ") : "dans l’écran Heures réservées"} value="" />
               <Row name="Ajouter une période" hint="dans l’écran Périodes" value="" />
               <Row name="Diminuer un cours" hint="dans l’écran Affectations" value="" />
             </div> : null}
@@ -122,7 +122,7 @@ export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, p
           </div>
         </div>
       </>}
-      {overloaded.length ? <div className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" onClick={onOpenBlocks}>Heures bloquées</button>{onOpenPeriods ? <button type="button" className="secondary-button justify-center" onClick={onOpenPeriods}>Périodes</button> : <button type="button" className="secondary-button justify-center" onClick={onClose}>Fermer</button>}</div>
+      {overloaded.length ? <div className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" onClick={onOpenBlocks}>Heures réservées</button>{onOpenPeriods ? <button type="button" className="secondary-button justify-center" onClick={onOpenPeriods}>Périodes</button> : <button type="button" className="secondary-button justify-center" onClick={onClose}>Fermer</button>}</div>
         : <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={!focus} onClick={onGenerate}>Générer</button></div>}
     </div>
   </AdminDrawer>;

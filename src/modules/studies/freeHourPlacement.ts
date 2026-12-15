@@ -85,7 +85,7 @@ export function freeHourCost(problem: ScheduleProblem, setting: FreeHourPlacemen
 }
 
 interface DaySlots { day: StudyDay; periodIds: string[] }
-/** Heures utilisables (ni bloquées ni hors vacation) d'un groupe, jour par jour, dans l'ordre. */
+/** Heures utilisables (ni réservées ni hors vacation) d'un groupe, jour par jour, dans l'ordre. */
 function usableDays(problem: ScheduleProblem, group: StudentGroup): DaySlots[] {
   const hours = groupHours(problem, group);
   return (problem.days ?? STUDY_DAYS).map((day) => ({ day, periodIds: hours.filter((item) => item.day === day && !item.blocked).map((item) => item.period.id) })).filter((item) => item.periodIds.length);

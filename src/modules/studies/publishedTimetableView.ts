@@ -13,7 +13,7 @@ const classKey = (row: PublishedTimetableRow) => row.classLabel;
 const teacherKey = (row: PublishedTimetableRow) => row.teacherDisplayName;
 const isCourse = (row: PublishedTimetableRow) => !row.kind || row.kind === "course";
 const concernsClass = (row: PublishedTimetableRow, label: string) => classKey(row) === label || Boolean(row.classLabels?.includes(label));
-/** Une heure bloquée concerne un enseignant s'il a cours dans une classe concernée ; une heure libre est celle d'une classe. */
+/** Une heure réservée concerne un enseignant s'il a cours dans une classe concernée ; une heure libre est celle d'une classe. */
 function concernsTeacher(row: PublishedTimetableRow, teacher: string, rows: PublishedTimetableRow[]) {
   if (isCourse(row)) return teacherKey(row) === teacher;
   return row.kind === "blocked" && rows.some((item) => isCourse(item) && teacherKey(item) === teacher && item.classLabels?.some((label) => row.classLabels?.includes(label)));
@@ -53,7 +53,7 @@ export async function exportPublishedTimetablePdf(input: { school: School; year:
     { header: "Jour", render: (row) => row.dayOfWeek === "unknown" ? "Jour indisponible" : studyDayLabel(row.dayOfWeek) },
     { header: "Période", render: (row) => row.periodLabel },
     { header: "Classe", render: (row) => row.classLabel },
-    { header: "Cours", render: (row) => row.kind === "blocked" ? `${row.subjectLabel} (heure bloquée)` : row.subjectLabel },
+    { header: "Cours", render: (row) => row.kind === "blocked" ? `${row.subjectLabel} (heure réservée)` : row.subjectLabel },
     { header: "Enseignant", render: (row) => row.teacherDisplayName || "—" },
   ], input.rows, "Aucun cours pour ces filtres.", { rowClass: (row) => pdfHourClass(row.kind) });
   await renderAcadPdfPreview({ filename: `horaire-publie-${input.year.name}.pdf`, title: "Horaire publié", school: input.school,

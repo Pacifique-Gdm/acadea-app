@@ -95,7 +95,7 @@ export function pdfInfoGrid(rows: PdfMetric[], options: { className?: string; co
   `;
 }
 
-export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string; /** Classe CSS d'une ligne (ex. heure bloquée de l'horaire). */ rowClass?: (row: T) => string } = {}) {
+export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string; /** Classe CSS d'une ligne (ex. heure réservée de l'horaire). */ rowClass?: (row: T) => string } = {}) {
   const renderedRows = rows.map((row, rowIndex) => columns.map((column) => column.render(row, rowIndex)));
   const columnWidths = buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
@@ -1467,7 +1467,7 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
     tbody tr:nth-child(even) td {
       background: #f8fafc;
     }
-    /* Horaire (14/12/2026) : heure bloquée en jaune rayé, heure libre en bleu. */
+    /* Horaire (14/12/2026) : heure réservée en jaune rayé, heure libre en bleu. */
     tbody tr.pdf-heure-bloquee td {
       background-color: #fef3c7;
       background-image: linear-gradient(135deg, #fde68a 25%, #fef3c7 25%, #fef3c7 50%, #fde68a 50%, #fde68a 75%, #fef3c7 75%);

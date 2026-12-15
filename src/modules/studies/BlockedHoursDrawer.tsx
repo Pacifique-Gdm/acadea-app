@@ -10,7 +10,7 @@ import { STUDY_DAYS, studyDayLabel } from "./studySchedule";
 import { studyClassSection, studyVacationLabels } from "./studyScope";
 import type { SchedulePeriod, StudyClass, StudyDay, StudyVacation } from "./studyTypes";
 
-const PRESETS = [["Récréation", "Récréation"], ["Sport commun", "Sport commun"], ["Réunion", "Réunion des enseignants"]] as const;
+const RECESS = "Récréation";
 type Range = { startTime: string; endTime: string };
 const rangeKey = (range: Range) => `${range.startTime}|${range.endTime}`;
 const hour = (value: string) => value.replace(":", "\u00a0h\u00a0");
@@ -66,7 +66,7 @@ export function BlockedHoursDrawer({ schoolId, schoolYearId, blocks, onBlocks, a
 
   function open(item?: ManagedBlockedHours) {
     setDraft(item ? { id: item.id, updatedAt: item.updatedAt, label: item.label, section: item.section, vacation: item.vacation, days: item.days, ranges: item.ranges }
-      : { label: "", section: sectionView ?? (canChooseSchool ? undefined : authority.sections[0]), days: [], ranges: [] });
+      : { label: RECESS, section: sectionView ?? (canChooseSchool ? undefined : authority.sections[0]), days: [], ranges: [] });
     setRemoving(undefined); setError(""); setSuccess("");
   }
   async function run(action: () => Promise<ManagedBlockedHours[]>, done: string) {
@@ -81,19 +81,19 @@ export function BlockedHoursDrawer({ schoolId, schoolYearId, blocks, onBlocks, a
   }
   function save() {
     if (!draft) return;
-    if (!draft.label.trim()) return setError("Donnez un nom à cette heure bloquée.");
+    if (!draft.label.trim()) return setError("Donnez un nom à cette heure réservée.");
     if (!draft.days.length) return setError("Choisissez au moins un jour.");
     if (!draft.ranges.length) return setError("Choisissez au moins une heure.");
     const { updatedAt, ...block } = draft;
-    void run(() => saveHourBlock(scope, block, updatedAt), "Heure bloquée enregistrée. Elle sera respectée à la prochaine génération de l’horaire.");
+    void run(() => saveHourBlock(scope, block, updatedAt), "Heure réservée enregistrée. Elle sera respectée à la prochaine génération de l’horaire.");
   }
   const toggleDay = (day: StudyDay) => setDraft((current) => current && { ...current, days: current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day] });
   const toggleRange = (range: Range) => setDraft((current) => current && { ...current, ranges: current.ranges.some((item) => rangeKey(item) === rangeKey(range)) ? current.ranges.filter((item) => rangeKey(item) !== rangeKey(range)) : [...current.ranges, { startTime: range.startTime, endTime: range.endTime }] });
 
-  return <AdminDrawer title={draft ? draft.id ? "Modifier l’heure bloquée" : "Bloquer une heure" : "Heures bloquées"} closeLabel="Fermer" locked={busy} dirty={Boolean(draft)} onClose={() => draft ? setDraft(undefined) : onClose()}>
+  return <AdminDrawer title={draft ? draft.id ? "Modifier l’heure réservée" : "Réserver une heure" : "Heures réservées"} closeLabel="Fermer" locked={busy} dirty={Boolean(draft)} onClose={() => draft ? setDraft(undefined) : onClose()}>
     {draft ? <div className="grid min-w-0 gap-4 text-left">
       <div className="grid gap-3 rounded border border-slate-200 bg-white p-3"><h3 className="font-bold">Quoi ?</h3>
-        <div className="grid grid-cols-3 gap-2">{PRESETS.map(([name, value]) => <button key={name} type="button" aria-pressed={draft.label === value} className={choice(draft.label === value)} onClick={() => setDraft({ ...draft, label: value })}>{name}</button>)}</div>
+        <div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={draft.label === RECESS} className={choice(draft.label === RECESS)} onClick={() => setDraft({ ...draft, label: RECESS })}>{RECESS}</button><button type="button" aria-pressed={draft.label !== RECESS} className={choice(draft.label !== RECESS)} onClick={() => setDraft({ ...draft, label: draft.label === RECESS ? "" : draft.label })}>Autre heure fixe</button></div>
         <label className="grid gap-1 text-sm font-semibold">Nom affiché sur l’horaire<input className="input font-normal" maxLength={60} autoComplete="off" value={draft.label} onChange={(event) => setDraft({ ...draft, label: event.target.value })} /></label>
       </div>
       <div className="grid gap-3 rounded border border-slate-200 bg-white p-3"><h3 className="font-bold">Pour qui ?</h3>
@@ -103,13 +103,13 @@ export function BlockedHoursDrawer({ schoolId, schoolYearId, blocks, onBlocks, a
       </div>
       <div className="grid gap-3 rounded border border-slate-200 bg-white p-3"><h3 className="font-bold">Quels jours ?</h3><div className="grid grid-cols-3 gap-2 sm:grid-cols-6">{STUDY_DAYS.filter((day) => days.includes(day) || draft.days.includes(day)).map((day) => <button key={day} type="button" aria-pressed={draft.days.includes(day)} className={choice(draft.days.includes(day))} onClick={() => toggleDay(day)}>{studyDayLabel(day)}</button>)}</div></div>
       <div className="grid gap-3 rounded border border-slate-200 bg-white p-3"><h3 className="font-bold">Quelles heures ?</h3>{ranges.length ? <div className="grid gap-2 sm:grid-cols-2">{ranges.map((range) => { const selected = draft.ranges.some((item) => rangeKey(item) === rangeKey(range)); return <button key={rangeKey(range)} type="button" aria-pressed={selected} className={choice(selected)} onClick={() => toggleRange(range)}><span>{selected ? "✓ " : ""}{rangeLabel(range)}{range.rest ? " (pause)" : ""}</span></button>; })}</div> : <p className="text-sm text-slate-600">Aucune période n’existe encore ici. Créez d’abord les périodes, dans « Périodes & tranches horaires ».</p>}</div>
-      <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><p className="font-bold">L’horaire publié ne change pas.</p><p>L’heure bloquée s’appliquera au prochain horaire que vous générerez.</p></div>
+      <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><p className="font-bold">L’horaire publié ne change pas.</p><p>L’heure réservée s’appliquera au prochain horaire que vous générerez.</p></div>
       <ErrorNotice error={error} />
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setDraft(undefined); setError(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={save}>{busy ? "Enregistrement…" : "Enregistrer"}</button></div>
     </div> : <div className="grid min-w-0 gap-3 text-left">
-      <p className="text-sm text-slate-600">Aucun cours n’est placé sur ces heures.</p>
+      <p className="text-sm text-slate-600">Heures fixes de chaque semaine : aucun cours n’y est placé.</p>
       {success && <p role="status" className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">{success}</p>}
-      {blocks.length > 0 && !success && <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"><p className="font-bold">{countLabel(blocks.length, "heure bloquée", "heures bloquées")}</p><p>{plural(blocks.length, "Elle sera respectée", "Elles seront respectées")} à la prochaine génération de l’horaire.</p></div>}
+      {blocks.length > 0 && !success && <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"><p className="font-bold">{countLabel(blocks.length, "heure réservée", "heures réservées")}</p><p>{plural(blocks.length, "Elle sera respectée", "Elles seront respectées")} à la prochaine génération de l’horaire.</p></div>}
       {canChooseSchool && authority.schoolSections.length > 1 && <><div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!sectionView} className={choice(!sectionView)} onClick={() => setSectionView(undefined)}>Toute l’école</button><button type="button" aria-pressed={Boolean(sectionView)} className={choice(Boolean(sectionView))} onClick={() => setSectionView(sectionView ?? authority.schoolSections[0])}>Une section</button></div>
         {sectionView && <label className="grid gap-1 text-sm font-semibold">Section<select className="input font-normal" value={sectionView} onChange={(event) => setSectionView(event.target.value as SchoolSection)}>{authority.schoolSections.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>}</>}
       <ErrorNotice error={error} />
@@ -118,11 +118,11 @@ export function BlockedHoursDrawer({ schoolId, schoolYearId, blocks, onBlocks, a
         <p className="text-sm">{daysLabel(item.days)} · {rangesLabel(item.ranges)}</p>
         <p className="text-sm text-slate-600">{item.section ? `Section ${item.section}` : "Toute l’école"}{item.vacation ? ` · ${studyVacationLabels[item.vacation]}` : ""}</p>
         {!item.canManage ? <p className="text-sm text-slate-600">{item.section ? "Réglée par le responsable de la section." : "Réglée pour toute l’école : vous ne pouvez pas la changer."}</p>
-          : removing === item.id ? <div className="grid gap-2 rounded border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold">Retirer « {item.label} » ? L’horaire publié ne change pas.</p><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRemoving(undefined)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void run(() => removeHourBlock(scope, item), "Heure bloquée retirée.")}>{busy ? "Retrait…" : "Retirer"}</button></div></div>
+          : removing === item.id ? <div className="grid gap-2 rounded border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold">Retirer « {item.label} » ? L’horaire publié ne change pas.</p><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRemoving(undefined)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void run(() => removeHourBlock(scope, item), "Heure réservée retirée.")}>{busy ? "Retrait…" : "Retirer"}</button></div></div>
             : <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => open(item)}>Modifier</button><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setRemoving(item.id); setSuccess(""); setError(""); }}>Retirer</button></div>}
       </article>)}
-      {!shown.length && <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucune heure bloquée{sectionView ? ` pour la section ${sectionView}` : ""}.</p>}
-      {canAdd && <button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={() => open()}>Bloquer une heure</button>}
+      {!shown.length && <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucune heure réservée{sectionView ? ` pour la section ${sectionView}` : ""}.</p>}
+      {canAdd && <button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={() => open()}>Réserver une heure</button>}
     </div>}
   </AdminDrawer>;
 }
