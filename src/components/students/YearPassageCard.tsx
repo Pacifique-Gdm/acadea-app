@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, GraduationCap, Hourglass } from "lucide-react";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
-import { yearPassageCard, type YearPassageCardState } from "../../utils/yearPassageCard";
+import { hasStudentsToPass } from "../../services/yearPassageSource";
+import { yearPassageCard, yearPassageSources, type YearPassageCardState } from "../../utils/yearPassageCard";
 import { ArchivedStudentsImportDrawer } from "./ArchivedStudentsImportDrawer";
 
 /** Carte du modèle accepté par Pacifique le 14/12/2026 : bleue « à faire », jaune « commencé ». */
@@ -35,9 +36,19 @@ export function YearPassageCardEntry({ user, data, school, year, updateData }: {
 }) {
   const [open, setOpen] = useState(false);
   const card = yearPassageCard({ user, school, year, schoolYears: data.schoolYears, students: data.students });
-  if (!card && !open) return null;
+  // Rien de commencé : la carte n'apparaît que si une ancienne année a au moins un élève à faire passer.
+  const sourceKey = card?.state === "todo" ? yearPassageSources(school, year, data.schoolYears).map((item) => item.id).sort().join("|") : "";
+  const [checked, setChecked] = useState({ key: "", hasStudents: false });
+  useEffect(() => {
+    if (!sourceKey) return;
+    let active = true;
+    void hasStudentsToPass(school.id, sourceKey.split("|")).then((hasStudents) => { if (active) setChecked({ key: sourceKey, hasStudents }); });
+    return () => { active = false; };
+  }, [school.id, sourceKey]);
+  const visible = Boolean(card) && (!sourceKey || (checked.key === sourceKey && checked.hasStudents));
+  if (!visible && !open) return null;
   return <>
-    {card && <YearPassageCard card={card} onOpen={() => setOpen(true)} />}
+    {card && visible && <YearPassageCard card={card} onOpen={() => setOpen(true)} />}
     {open && <ArchivedStudentsImportDrawer open onClose={() => setOpen(false)} user={user} data={data} school={school} year={year} updateData={updateData} />}
   </>;
 }

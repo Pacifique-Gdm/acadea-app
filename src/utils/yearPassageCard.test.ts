@@ -104,8 +104,12 @@ describe("la carte suit l'outil sans rien relire", () => {
     const outil = readFileSync("src/components/students/ArchivedStudentsImportDrawer.tsx", "utf8");
     expect(outil).toMatch(/item\.id === next\.id \? next : item\) \}, \{ persist: false \}\)/);
   });
-  it("aucune lecture Firebase dans la carte, et elle passe avant « Élèves à placer »", () => {
-    for (const fichier of ["src/utils/yearPassageCard.ts", "src/components/students/YearPassageCard.tsx"]) expect(readFileSync(fichier, "utf8")).not.toMatch(/firebase|services\//);
+  it("calcul sans lecture ; seule lecture : « l'ancienne année a-t-elle un élève ? » ; la carte passe avant « Élèves à placer »", () => {
+    // 15/12/2026 (demande de Pacifique) : pas de carte pour une ancienne année sans aucun élève.
+    expect(readFileSync("src/utils/yearPassageCard.ts", "utf8")).not.toMatch(/firebase|services\//);
+    const carte = readFileSync("src/components/students/YearPassageCard.tsx", "utf8");
+    expect(carte).not.toMatch(/firebase/);
+    expect(carte.match(/services\/\w+/g)).toEqual(["services/yearPassageSource"]);
     const app = readFileSync("src/App.tsx", "utf8");
     expect(app.match(/<YearPassageCardEntry/g)).toHaveLength(2);
     expect(app).toMatch(/<YearPassageCardEntry[^\n]*\/>\}?\s*\{studentsToPlace\.enabled/);

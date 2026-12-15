@@ -10,7 +10,7 @@ import { managePersonnel } from "../api/provision-school-account.js";
 
 // No remote credentials or session injection: all logins use the real login
 // form and the Auth emulator. The actual API handler validates the ID token.
-const origin = "http://127.0.0.1:5173";
+const origin = "http://127.0.0.1:4173"; // même adresse que les autres essais lancés par GitHub
 const tag = `e2e-publication-${randomUUID().slice(0, 8)}`;
 const schoolId = `${tag}-school`, foreign = `${tag}-foreign`;
 const year = `${schoolId}__2027-2028`, archived = `${schoolId}__2026-2027`;

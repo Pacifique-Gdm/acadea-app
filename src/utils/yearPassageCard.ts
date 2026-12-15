@@ -25,6 +25,11 @@ function openedByLabel(school: School, year: SchoolYear) {
   return year.createdBy && school.activeCoordinationId ? "votre Coordination" : "l'Administrateur de l'école";
 }
 
+/** Anciennes années archivées d'où viennent les élèves. */
+export function yearPassageSources(school: School, year: SchoolYear, schoolYears: SchoolYear[]): SchoolYear[] {
+  return schoolYears.filter((item) => item.schoolId === school.id && item.id !== year.id && item.status === "archived" && !isHiddenSchoolYear(item) && precedes(item, year));
+}
+
 /** Carte « Passage d'année » : calculée avec les données déjà chargées, sans aucune lecture de plus.
  * Mêmes conditions que le serveur (`archivedStudentsImport.js`) : ancienne année archivée, nouvelle année active
  * de l'école, Secrétaire ou Administrateur actif de cette école. */
@@ -36,7 +41,7 @@ export function yearPassageCard({ user, school, year, schoolYears, students }: {
   const start = schoolYearStart(year);
   if (!Number.isFinite(start) || start < YEAR_PASSAGE_CARD_FIRST_YEAR) return null;
   if (year.studentsImportedFromArchivedYear === true) return null;
-  const sources = schoolYears.filter((item) => item.schoolId === school.id && item.id !== year.id && item.status === "archived" && !isHiddenSchoolYear(item) && precedes(item, year));
+  const sources = yearPassageSources(school, year, schoolYears);
   if (!sources.length) return null;
   // Passage coupé en route : des élèves de l'ancienne année sont déjà arrivés, sans que le passage soit marqué terminé.
   const sourceIds = new Set(sources.map((item) => item.id));
