@@ -522,7 +522,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           )}
           {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
           <button onClick={exportAttendancePdf} className="pdf-export-button" type="button">
-            <Download className="h-4 w-4" /> Exporter PDF
+            <Download className="h-4 w-4" /> PDF
           </button>
         </div>
       </div>

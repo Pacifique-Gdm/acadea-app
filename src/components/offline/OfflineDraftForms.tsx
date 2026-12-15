@@ -168,7 +168,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
       {studentId && !fees.length && <Notice tone="info" role="status">Aucune obligation identifiable dans le cache pour cet élève. Actualisez les références en ligne.</Notice>}
       <input className="input" aria-label="Montant provisoire" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
       <input className="input" aria-label="Note facultative" value={note} onChange={(event) => setNote(event.target.value)} />
-      <Notice tone="wait">Proposition provisoire uniquement : aucun reçu ni solde actualisé avant validation serveur.</Notice>
+      <Notice tone="wait">Proposition provisoire uniquement&nbsp;: aucun reçu ni solde actualisé avant validation serveur.</Notice>
     </>}
     {message && <Notice tone="info" role="status">{espacesInsecables(message)}</Notice>}
     <button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void save()}>Enregistrer le brouillon local</button>

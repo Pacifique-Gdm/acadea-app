@@ -116,8 +116,8 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
               ))}
             </select>
           </label>
-          <button disabled={hasUnknownCurrency || refreshing || Boolean(refreshError)} onClick={() => { if (!refreshing && !refreshError) void exportPdf(); }} className="primary-button self-end">
-            <Download className="h-4 w-4" /> Export PDF
+          <button disabled={hasUnknownCurrency || refreshing || Boolean(refreshError)} onClick={() => { if (!refreshing && !refreshError) void exportPdf(); }} className="pdf-export-button self-end">
+            <Download className="h-4 w-4" /> PDF
           </button>
         </div>
         <ErrorNotice error={exportError} onRetry={() => void exportPdf()} />

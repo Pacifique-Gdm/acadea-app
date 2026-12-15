@@ -1,7 +1,7 @@
 // Passage d'année 1.74.0, étape 6 : consultation en LECTURE SEULE (écran e9 de la maquette validée).
 // Administrateur et Secrétaire : qui et quand, résumé par classe, élèves avec recherche et filtres, PDF.
 import { useEffect, useState } from "react";
-import { FileDown } from "lucide-react";
+import { Download } from "lucide-react";
 import { requestYearPassages, type YearPassageOutcome, type YearPassageRecord } from "../../services/provisioning";
 import type { School, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
@@ -101,7 +101,7 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
           {passages.map((item) => <option key={item.schoolYearId} value={item.schoolYearId}>{yearPassageLabel(item, years)}</option>)}
         </select>
       </label>
-      <button type="button" className="secondary-button justify-center disabled:opacity-50" disabled={!passage || printing} onClick={() => void exportPdf()}><FileDown className="h-4 w-4" />{printing ? "PDF en cours…" : "Exporter PDF"}</button>
+      <button type="button" className="pdf-export-button" disabled={!passage || printing} onClick={() => void exportPdf()}><Download className="h-4 w-4" />{printing ? "PDF en cours…" : "PDF"}</button>
     </div>}
     {passage && <>
       <section className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" aria-label="Qui et quand">

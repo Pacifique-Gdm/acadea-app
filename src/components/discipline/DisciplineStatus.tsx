@@ -101,7 +101,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
           <h1 className="break-words text-xl font-bold text-ink">Discipline</h1>
           <p className="mt-1 break-words text-sm text-slate-500">Élèves sanctionnés et suivi disciplinaire.</p>
         </div>
-        <div className="grid min-w-0 gap-2 lg:grid-cols-[auto_minmax(12rem,1fr)_12rem_12rem_auto] lg:items-center">
+        <div className="grid min-w-0 gap-2 lg:grid-cols-[auto_minmax(12rem,1fr)_12rem_12rem_auto]">
           <button onClick={onNewSanction} className="primary-button w-full justify-center lg:w-auto" type="button">
             <Plus className="h-4 w-4" /> Nouvelle sanction
           </button>
@@ -120,8 +120,8 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
             <option value="all">Toutes les classes</option>
             {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
-          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="primary-button w-full justify-center lg:w-auto" type="button">
-            <Download className="h-4 w-4" /> {pdf.isPending("export") ? "Préparation du PDF…" : "Export PDF"}
+          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button w-full lg:w-auto" type="button">
+            <Download className="h-4 w-4" /> {pdf.isPending("export") ? "Préparation du PDF…" : "PDF"}
           </button>
         </div>
       </div>
