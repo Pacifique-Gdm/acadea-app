@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.0] — 2026-12-15 — Fonctionnalité
+- Cotes par section : le titulaire de la classe valide les cotes, puis le Préfet ou le Directeur des études publie ; « Déjà publié par… » si une autre personne a déjà publié
+
 ## [1.78.2] — 2026-12-15 — Correction
 - Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
 - Changer mon mot de passe : l'historique est toujours écrit
