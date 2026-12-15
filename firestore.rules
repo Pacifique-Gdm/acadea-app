@@ -1422,10 +1422,10 @@ service cloud.firestore {
           && (!("friday" in data.dayVacations) || data.dayVacations.friday in ["morning", "afternoon", "full", "none"])
           && (!("saturday" in data.dayVacations) || data.dayVacations.saturday in ["morning", "afternoon", "full", "none"]));
       }
-      // Section de la classe, étape 1 (oui de Pacifique, 14/12/2026) : acceptée à la création ;
-      // si elle est présente, une des quatre valeurs exactes. Les mises à jour ne changent pas.
+      // Section de la classe, étape 2 (oui de Pacifique, 14/12/2026) : OBLIGATOIRE à la création,
+      // une des quatre valeurs exactes. Les mises à jour des classes déjà enregistrées ne changent pas.
       function validClassSectionOnCreate(data) {
-        return !("section" in data) || data.section in ["Maternelle", "Primaire", "CTEB", "Secondaire"];
+        return "section" in data && data.section in ["Maternelle", "Primaire", "CTEB", "Secondaire"];
       }
       function validSecretaryBaseClassCreate() {
         return secretary()

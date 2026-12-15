@@ -109,7 +109,7 @@ describe("Direction des études — affectations pédagogiques", () => {
     const legacyClassId = `${school}__${year}__2eme-humanite`;
     const legacyAssignmentId = `${school}__${year}__teacher-a__subject-a__${legacyClassId}`;
     const batch = writeBatch(database);
-    batch.set(doc(database, "classes", legacyClassId), { id: legacyClassId, schoolId: school, schoolYearId: year, name: "2ème Humanité", active: true, createdBy: "director-a", createdAt: now, updatedAt: now });
+    batch.set(doc(database, "classes", legacyClassId), { id: legacyClassId, schoolId: school, schoolYearId: year, name: "2ème Humanité", section: "Secondaire", active: true, createdBy: "director-a", createdAt: now, updatedAt: now });
     const payload = assignment({ id: legacyAssignmentId, classId: legacyClassId });
     const lock = assignmentLock(payload);
     batch.set(doc(database, "pedagogicalAssignments", legacyAssignmentId), payload);
@@ -126,7 +126,7 @@ describe("Direction des études — affectations pédagogiques", () => {
     const legacyAssignmentId = `${school}__${year}__teacher-a__subject-a__${legacyClassId}`;
     const titularId = `${school}__${year}__${legacyClassId}`;
     const batch = writeBatch(database);
-    batch.set(doc(database, "classes", legacyClassId), { id: legacyClassId, schoolId: school, schoolYearId: year, name: "3ème Humanité", active: true, createdBy: "director-a", createdAt: now, updatedAt: now });
+    batch.set(doc(database, "classes", legacyClassId), { id: legacyClassId, schoolId: school, schoolYearId: year, name: "3ème Humanité", section: "Secondaire", active: true, createdBy: "director-a", createdAt: now, updatedAt: now });
     const assignmentPayload = assignment({ id: legacyAssignmentId, classId: legacyClassId, titularClassId: legacyClassId });
     const lock = assignmentLock(assignmentPayload);
     batch.set(doc(database, "pedagogicalAssignments", legacyAssignmentId), assignmentPayload);
@@ -137,7 +137,7 @@ describe("Direction des études — affectations pédagogiques", () => {
   it("autorise une titularité opérationnelle rattachée à une affectation d'option et refuse une classe étrangère au périmètre", async () => {
     const database = director();
     const operationalClassId = "class-a::scientifique";
-    const operationalClass = { id: operationalClassId, schoolId: school, schoolYearId: year, name: "4e Scientifique", parentClassId: "class-a", classOptionKey: operationalClassId, option: "Scientifique", active: true, createdBy: "director-a", createdAt: now, updatedAt: now };
+    const operationalClass = { id: operationalClassId, schoolId: school, schoolYearId: year, name: "4e Scientifique", section: "Secondaire", parentClassId: "class-a", classOptionKey: operationalClassId, option: "Scientifique", active: true, createdBy: "director-a", createdAt: now, updatedAt: now };
     await assertFails(setDoc(doc(database, "classes", operationalClassId), operationalClass));
     const group = "option--class-a%3A%3Ascientifique";
     const scopedAssignmentId = `${school}__${year}__teacher-a__subject-a__class-a__${group}`;
@@ -162,8 +162,8 @@ describe("Direction des études — affectations pédagogiques", () => {
     await assertFails(setDoc(doc(database, "classTitulars", foreignTitularId), { id: foreignTitularId, schoolId: school, schoolYearId: year, classId: "class-c::litteraire", teacherId: "teacher-a", assignmentId: scopedAssignmentId, active: true, updatedAt: now, updatedBy: "director-a" }));
   });
   it("refuse une classe legacy non tenantée ou d'une autre école", async () => {
-    await assertFails(setDoc(doc(director(), "classes", "legacy-class__2eme-humanite"), { id: "legacy-class__2eme-humanite", schoolId: school, schoolYearId: year, name: "2ème Humanité", active: true, createdBy: "director-a", createdAt: now, updatedAt: now }));
-    await assertFails(setDoc(doc(director(), "classes", `${school}__${year}__foreign`), { id: `${school}__${year}__foreign`, schoolId: "school-b", schoolYearId: "year-b", name: "Classe étrangère", active: true, createdBy: "director-a", createdAt: now, updatedAt: now }));
+    await assertFails(setDoc(doc(director(), "classes", "legacy-class__2eme-humanite"), { id: "legacy-class__2eme-humanite", schoolId: school, schoolYearId: year, name: "2ème Humanité", section: "Secondaire", active: true, createdBy: "director-a", createdAt: now, updatedAt: now }));
+    await assertFails(setDoc(doc(director(), "classes", `${school}__${year}__foreign`), { id: `${school}__${year}__foreign`, schoolId: "school-b", schoolYearId: "year-b", name: "Classe étrangère", section: "Primaire", active: true, createdBy: "director-a", createdAt: now, updatedAt: now }));
   });
   it("refuse les périodes nulles, négatives ou excessives", async () => {
     for (const weeklyPeriods of [0, -1, 61]) await assertFails(setDoc(doc(director(), "pedagogicalAssignments", assignmentId), assignment({ weeklyPeriods })));
