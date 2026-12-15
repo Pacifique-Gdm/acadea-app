@@ -3,8 +3,8 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.77.0] — 2026-12-14 — Fonctionnalité
-- Fiches de visite : le Conseiller pédagogique envoie la fiche à l'enseignant, qui la lit et répond (réponse corrigible, « modifiée le … ») ; nombre rouge dans le Menu de l'enseignant ; PDF des fiches et des notes de suivi (« CONFIDENTIEL ») ; suppression par l'auteur et l'Administrateur, avec une question avant et une ligne dans l'Historique sans le contenu
+## [1.76.1] — 2026-12-14 — Correction
+- Écrans du Directeur et du Préfet : enseignants lus section par section ; un enseignant sans section reste visible
 
 ## [1.76.0] — 2026-12-14 — Fonctionnalité
 - Carte « Passage d'année » sur l'Accueil de l'Administrateur et l'écran « Élèves » du Secrétaire, à partir de l'année 2027-2028 ; filtre « Toutes les sections » de l'Accueil lisible en entier sur ordinateur
