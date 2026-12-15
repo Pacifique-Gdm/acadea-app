@@ -1,5 +1,6 @@
 import type { SchoolSection } from "../../types";
 import { validateTimetable, type ScheduleProblem } from "./scheduleValidation";
+import { periodForSchedule } from "./publishedHours";
 import { overlaps } from "./studySchedule";
 import { logicalStudyClasses } from "./studyCourseGroups";
 import { studyClassSection } from "./studyScope";
@@ -85,12 +86,13 @@ export function otherSectionsPublishedEntries<T extends Pick<TimetableEntry, "sc
  * créneau : la génération et la vérification de la section en tiennent compte.
  */
 export function otherSectionsOccupancy(input: {
-  entries: readonly Pick<TimetableEntry, "id" | "teacherId" | "dayOfWeek" | "periodId" | "schoolId" | "schoolYearId">[];
+  entries: readonly (Pick<TimetableEntry, "id" | "teacherId" | "dayOfWeek" | "periodId" | "schoolId" | "schoolYearId"> & Partial<Pick<TimetableEntry, "scheduleId">>)[];
   periods: readonly SchedulePeriod[];
 }): TeacherAvailability[] {
   const periods = new Map(input.periods.map((item) => [item.id, item]));
   return input.entries.flatMap((entry) => {
-    const period = periods.get(entry.periodId);
+    const source = periods.get(entry.periodId);
+    const period = source && periodForSchedule(source, entry.scheduleId);
     if (!period?.startTime || !period.endTime) return [];
     return [{ id: `autre-section__${entry.id}`, schoolId: entry.schoolId, schoolYearId: entry.schoolYearId, teacherId: entry.teacherId,
       dayOfWeek: entry.dayOfWeek, status: "unavailable" as const, startTime: period.startTime, endTime: period.endTime, active: true,
@@ -121,7 +123,7 @@ export function validateSectionTimetable(problem: ScheduleProblem, entries: Time
     const period = periods.get(entry.periodId);
     if (!entry.roomId || !period) continue;
     const clash = foreignEntries.find((other) => other.roomId === entry.roomId && other.dayOfWeek === entry.dayOfWeek
-      && Boolean(periods.get(other.periodId)) && overlaps(period, periods.get(other.periodId)!));
+      && Boolean(periods.get(other.periodId)) && overlaps(period, periodForSchedule(periods.get(other.periodId)!, other.scheduleId)));
     if (clash) roomIssues.push({ code: "ROOM_OVERLAP", message: "Cette salle est déjà occupée par une autre section sur ce créneau. Changez de salle ou de créneau.",
       entityId: entry.id, day: entry.dayOfWeek, periodId: entry.periodId, metadata: { conflictingEntryId: clash.id } });
   }

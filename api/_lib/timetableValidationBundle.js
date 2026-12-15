@@ -465,6 +465,12 @@ function userSectionIds(user) {
   return sections.length ? sections : normalizeSectionIds(user.section ? [user.section] : []);
 }
 
+// src/modules/studies/publishedHours.ts
+function periodForSchedule(period, scheduleId) {
+  const kept = scheduleId && period.publishedHours && Object.prototype.hasOwnProperty.call(period.publishedHours, scheduleId) ? period.publishedHours[scheduleId] : void 0;
+  return kept ? { ...period, startTime: kept.startTime, endTime: kept.endTime } : period;
+}
+
 // src/modules/studies/sectionTimetable.ts
 var TIMETABLE_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 function timetableSection(timetable) {
@@ -503,7 +509,8 @@ function otherSectionsPublishedEntries(input) {
 function otherSectionsOccupancy(input) {
   const periods = new Map(input.periods.map((item) => [item.id, item]));
   return input.entries.flatMap((entry) => {
-    const period = periods.get(entry.periodId);
+    const source = periods.get(entry.periodId);
+    const period = source && periodForSchedule(source, entry.scheduleId);
     if (!period?.startTime || !period.endTime) return [];
     return [{
       id: `autre-section__${entry.id}`,
@@ -534,7 +541,7 @@ function validateSectionTimetable(problem, entries, foreignEntries) {
   for (const entry of entries) {
     const period = periods.get(entry.periodId);
     if (!entry.roomId || !period) continue;
-    const clash = foreignEntries.find((other) => other.roomId === entry.roomId && other.dayOfWeek === entry.dayOfWeek && Boolean(periods.get(other.periodId)) && overlaps(period, periods.get(other.periodId)));
+    const clash = foreignEntries.find((other) => other.roomId === entry.roomId && other.dayOfWeek === entry.dayOfWeek && Boolean(periods.get(other.periodId)) && overlaps(period, periodForSchedule(periods.get(other.periodId), other.scheduleId)));
     if (clash) roomIssues.push({
       code: "ROOM_OVERLAP",
       message: "Cette salle est d\xE9j\xE0 occup\xE9e par une autre section sur ce cr\xE9neau. Changez de salle ou de cr\xE9neau.",
@@ -561,6 +568,7 @@ export {
   logicalStudyClasses,
   normalizedAssignmentScope,
   parseFreeHour,
+  periodForSchedule,
   resolveAllAttendanceSchoolDays,
   resolveAttendanceSchoolDays,
   schoolSectionOrder,

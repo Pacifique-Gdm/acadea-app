@@ -12,6 +12,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { allClassesChoiceLabel } from "../../utils/allClassesChoice";
 import { Notice } from "../../components/ui/Notice";
+import { hourRangeText, hourText } from "../../utils/schoolTime.js";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
 
@@ -48,6 +49,13 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   const establishedEntries = data.timetableEntries.filter((item) => establishedScheduleIds.has(item.scheduleId));
   const classHasEstablishedEntries = (id: string) => establishedEntries.some((item) => item.classId === id);
   const periodHasEstablishedEntries = (id: string) => establishedEntries.some((item) => item.periodId === id);
+  // 15/12/2026 : l'heure d'une période déjà utilisée peut changer, et elle seule. L'horaire publié garde l'ancienne.
+  const editingUsed = Boolean(editing && periodHasEstablishedEntries(editing.id));
+  const usedWithStatus = (id: string, status: "VALID" | "PUBLISHED") => establishedEntries.some((item) => item.periodId === id && data.timetables.some((timetable) => timetable.id === item.scheduleId && timetable.status === status));
+  const keptHours = (item: SchedulePeriod) => [...new Set(data.timetables.filter((timetable) => timetable.status === "PUBLISHED" && timetable.activePublished).flatMap((timetable) => {
+    const kept = item.publishedHours?.[timetable.id];
+    return kept && (kept.startTime !== item.startTime || kept.endTime !== item.endTime) ? [hourRangeText(kept.startTime, kept.endTime)] : [];
+  }))];
   // 11/12/2026 : un compte limité à ses sections ne voit que les périodes de ses classes (ou les anciennes périodes
   // communes sans classes ciblées) et, dans une période, seulement ses classes. Toute l'école : rien ne change.
   const limitedScope = (data.sectionScope?.length ?? 0) > 0;
@@ -65,16 +73,17 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
 
   async function save() {
     if (busy) return;
-    if (editing && !confirmationMatches(confirmation, "MODIFIER CETTE PÉRIODE")) return setError("Saisissez exactement « MODIFIER CETTE PÉRIODE ».");
+    if (editingUsed && editing) {
+      if (start === editing.startTime && end === editing.endTime) return setError("Choisissez une nouvelle heure.");
+    } else if (editing && !confirmationMatches(confirmation, "MODIFIER CETTE PÉRIODE")) return setError("Saisissez exactement « MODIFIER CETTE PÉRIODE ».");
     const now = new Date().toISOString();
     if (!editing && !selectedPairs.length) return setError("Choisissez des classes et une vacation avec au moins un jour de cours.");
-    if (editing && periodHasEstablishedEntries(editing.id)) return setError("Cette période figure dans un horaire validé ou publié. Créez une nouvelle version sans modifier cet horaire.");
     if (dayScope === "saturday" && !sixDays) return setError("Le samedi n’est pas disponible pour une école configurée sur 5 jours.");
     const id = editing?.id ?? `${school.id}__${year.id}__${vacation}__${dayScope}__${crypto.randomUUID()}`;
     setBusy(true); setError("");
     try {
       await saveSchedulePeriod({ user, item: { id, schoolId: school.id, schoolYearId: year.id, label: label.trim(), startTime: start, endTime: end, order: Number(order), type, vacation, dayScope: editing?.dayScope ?? "weekdays", ...(editing?.targetPairs ? { targetPairs: editing.targetPairs } : editing ? {} : { targetPairs: selectedPairs }), active: editing?.active ?? true, createdBy: editing?.createdBy ?? user.id, createdAt: editing?.createdAt ?? now, updatedAt: now }, existing: data.periods });
-      setEditorOpen(false); setEditing(undefined); setConfirmation(""); setSuccess("Période enregistrée.");
+      setEditorOpen(false); setEditing(undefined); setConfirmation(""); setSuccess(editingUsed ? "Heure changée. Le nouvel horaire prendra la nouvelle heure." : "Période enregistrée.");
     } catch (cause) { setError(userFacingError(cause, "Enregistrement impossible.")); }
     finally { setBusy(false); }
   }
@@ -104,6 +113,26 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
     } catch (cause) { setVacationError(userFacingError(cause, "Enregistrement impossible.")); }
     finally { setBusy(false); }
   }
+
+  const commonHour = Boolean(editing && limitedScope && !editing.targetPairs);
+  const hourEditor = editorOpen && editingUsed && editing && <div data-testid="period-hour-editor" className="grid min-w-0 gap-3 bg-white sm:rounded sm:border sm:p-4">
+    <div className="grid gap-1 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+      <p className="font-bold">{usedWithStatus(editing.id, "PUBLISHED") ? "Cette heure est utilisée dans l’horaire publié." : "Cette heure est utilisée dans un horaire validé."}</p>
+      {commonHour ? <p>Elle est commune à toute l’école : seul un compte qui couvre toute l’école peut la changer.</p> : <>
+        {usedWithStatus(editing.id, "PUBLISHED") && <p>Vous pouvez la changer : le nouvel horaire prendra la nouvelle heure. L’horaire publié garde l’ancienne jusqu’à la prochaine publication.</p>}
+        {usedWithStatus(editing.id, "VALID") && <p>Un horaire validé mais pas encore publié devra être généré et validé de nouveau.</p>}
+      </>}
+    </div>
+    <p className="font-bold text-ink">{editing.label} · {studyVacationLabels[editing.vacation ?? "morning"]}</p>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Début actuel<input className="input min-w-0 px-2 text-slate-400 sm:px-3" disabled value={hourText(editing.startTime)} /></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Fin actuelle<input className="input min-w-0 px-2 text-slate-400 sm:px-3" disabled value={hourText(editing.endTime)} /></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouveau début<input className="input min-w-0 px-2 sm:px-3" type="time" disabled={commonHour} value={start} onChange={(event) => setStart(event.target.value)} /></label>
+      <label className="grid min-w-0 gap-1 text-sm font-semibold">Nouvelle fin<input className="input min-w-0 px-2 sm:px-3" type="time" disabled={commonHour} value={end} onChange={(event) => setEnd(event.target.value)} /></label>
+    </div>
+    <ErrorNotice error={error} />
+    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center whitespace-nowrap px-1" disabled={busy} onClick={() => { setEditorOpen(false); setEditing(undefined); }}>Annuler</button><button type="button" className="primary-button justify-center whitespace-nowrap px-1" disabled={busy || commonHour} onClick={() => void save()}>{busy ? "Enregistrement…" : "Changer l’heure"}</button></div>
+  </div>;
 
   const editor = editorOpen && <div data-testid="period-editor" className="grid min-w-0 gap-3 rounded border bg-white p-4">
     <div className="grid gap-2 sm:grid-cols-2"><select className="input" aria-label="Vacation" disabled={Boolean(editing)} value={vacation} onChange={(event) => setVacation(event.target.value as StudyVacation)}><option value="morning">Avant-midi</option><option value="afternoon">Après-midi</option></select>{editing && !editing.targetPairs ? <select className="input" aria-label="Jours concernés" disabled value={dayScope} onChange={(event) => setDayScope(event.target.value as typeof dayScope)}><option value="weekdays">Lundi à vendredi</option>{sixDays && <option value="saturday">Samedi (configuration spéciale)</option>}</select> : <p className="text-sm text-slate-600">{editing ? "Portée existante conservée" : `${countLabel(selectedPairs.length, "couple")} classe/jour ${plural(selectedPairs.length, "concerné")}.`}</p>}</div>
@@ -145,9 +174,10 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
         const [classId, day] = pair.split("|");
         return `${operationalClassLabel(periodClasses.find((schoolClass) => schoolClass.id === classId) ?? { id: classId, schoolId: school.id, schoolYearId: year.id, name: classId })} · ${DAY_LABELS[day as StudyDay] ?? day}`;
       }).join(" ; ") : (item.dayScope ?? "weekdays") === "saturday" ? "Samedi" : "Lundi–vendredi"}</p>
-      <p className="text-sm text-slate-600">{periodTypeLabel(item.type)} — {item.startTime} → {item.endTime}</p>
+      <p className="text-sm text-slate-600">{periodTypeLabel(item.type)} — <span className="whitespace-nowrap">{hourRangeText(item.startTime, item.endTime)}</span></p>
+      {keptHours(item).map((hours) => <p key={hours} className="text-sm text-amber-800">L’horaire publié garde <span className="whitespace-nowrap">{hours}</span> jusqu’à la prochaine publication.</p>)}
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => edit(item)}>Modifier</button>{item.active ? <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => { setDeactivating(item); setDeactivationConfirmation(""); setDeactivationError(""); setEditorOpen(false); setEditing(undefined); setSuccess(""); }}>Désactiver</button> : <span className="flex items-center justify-center rounded bg-slate-100 text-sm text-slate-500">Désactivée</span>}</div>
-      {editorOpen && editing?.id === item.id && editor}
+      {editorOpen && editing?.id === item.id && (hourEditor || editor)}
       {deactivating?.id === item.id && <div className="grid gap-3 rounded border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold">Désactiver «&nbsp;{item.label}&nbsp;»&nbsp;? Saisissez exactement « DÉSACTIVER CETTE PÉRIODE ».</p><input className="input" aria-label={`Confirmation de désactivation de ${item.label}`} autoComplete="off" value={deactivationConfirmation} onChange={(event) => setDeactivationConfirmation(event.target.value)} /><ErrorNotice error={deactivationError} /><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setDeactivating(undefined)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void deactivate(item)}>{busy ? "Traitement…" : "Confirmer"}</button></div></div>}
     </article>)}</div>
   </section>;
