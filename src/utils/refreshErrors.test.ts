@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { FirestoreDataError, getYearRefreshScope, withFirestoreTimeout } from "../services/firestoreData";
-import { firebaseErrorCode, refreshErrorMessage, retryableRefreshError } from "./refreshErrors";
+import { firebaseErrorCode, LOAD_MESSAGES, refreshErrorMessage, retryableRefreshError } from "./refreshErrors";
 
 describe("actualisation Firestore", () => {
   it("conserve le code et la collection de l'erreur Firebase réelle", () => {
@@ -14,10 +14,9 @@ describe("actualisation Firestore", () => {
   it("distingue le délai du client d'une panne réseau Firestore", () => {
     const timeout = new FirestoreDataError("feeTypes", { code: "client-timeout", message: "Chargement Firestore trop long : feeTypes." });
     expect(timeout.code).toBe("client-timeout");
-    expect(refreshErrorMessage(timeout)).toContain("prend plus de temps que prévu");
-    expect(refreshErrorMessage(timeout)).not.toContain("La connexion est lente");
+    expect(refreshErrorMessage(timeout)).toBe(LOAD_MESSAGES.slow);
     expect(retryableRefreshError(timeout)).toBe(false);
-    expect(refreshErrorMessage({ code: "deadline-exceeded" })).toContain("La connexion est lente");
+    expect(refreshErrorMessage({ code: "deadline-exceeded" })).toBe(LOAD_MESSAGES.slow);
   });
 
   it("marque explicitement une lecture lente après 15 secondes, même si la requête réseau reste en cours", async () => {
@@ -34,23 +33,24 @@ describe("actualisation Firestore", () => {
   });
 
   it.each([
-    ["permission-denied", "autorisation"],
-    ["unavailable", "temporairement indisponible"],
+    ["permission-denied", "Problème de chargement chez Acadéa"],
+    ["unavailable", "trop lente"],
     ["unauthenticated", "session a expiré"],
-    ["failed-precondition", "configuration supplémentaire"],
-    ["client-timeout", "prend plus de temps que prévu"],
-    ["deadline-exceeded", "connexion est lente"],
-    ["resource-exhausted", "limite de ressources"],
-    ["unknown", "contactez l'assistance"],
+    ["failed-precondition", "Problème de chargement chez Acadéa"],
+    ["client-timeout", "trop lente"],
+    ["deadline-exceeded", "trop lente"],
+    ["network-request-failed", "Pas de connexion Internet"],
+    ["resource-exhausted", "Problème de chargement chez Acadéa"],
+    ["unknown", "Problème de chargement chez Acadéa"],
   ])("affiche un message utile pour %s", (code, expected) => {
     expect(refreshErrorMessage({ code })).toContain(expected);
   });
 
   it("distingue une limite Firestore du stockage local sans relance automatique", () => {
     expect(retryableRefreshError({ code: "resource-exhausted" })).toBe(false);
-    expect(refreshErrorMessage({ code: "resource-exhausted" })).toContain("actualisation n'est pas vérifiée");
+    expect(refreshErrorMessage({ code: "resource-exhausted" })).toBe(LOAD_MESSAGES.acadea);
     expect(firebaseErrorCode({ name: "QuotaExceededError" })).toBe("browser-storage-quota");
-    expect(refreshErrorMessage({ name: "QuotaExceededError" })).toContain("navigateur");
+    expect(refreshErrorMessage({ name: "QuotaExceededError" })).toBe(LOAD_MESSAGES.acadea);
   });
 
   it("utilise un périmètre réduit pour le Secrétaire", () => {

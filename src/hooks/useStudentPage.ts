@@ -1,8 +1,10 @@
+import { useTrackLoading } from "../components/ui/loadFailures";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db } from "../firebase";
 import type { Student } from "../types";
 import { reportClientFailure } from "../services/clientFailureTelemetry";
-import { failureKind, plainFailureMessage } from "../services/requestFailure";
+import { failureKind } from "../services/requestFailure";
+import { refreshErrorMessage } from "../utils/refreshErrors";
 import { useAutoRetry } from "./useAutoRetry";
 import {
   STUDENT_SOURCE_PAGE_SIZE,
@@ -23,6 +25,8 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(Boolean(db));
   const [error, setError] = useState("");
+  const [manualRetry, setManualRetry] = useState(0);
+  useTrackLoading(loading);
   const fallback = useMemo(() => filterStudentFallback(fallbackStudents, filters), [fallbackStudents, filters]);
   // Une écoute ou un comptage refusé (quota, réseau) est relancé après un délai
   // et au retour du réseau, au lieu de rester bloqué jusqu'au changement d'onglet.
@@ -46,12 +50,13 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
     void countStudentResults(filters).then((count) => { if (active) { countSucceeded(); setTotal(count); } }).catch((cause) => {
       if (active) {
         const kind = failureKind(cause);
-        setError(plainFailureMessage(kind, scheduleCountRetry(kind)));
+        scheduleCountRetry(kind);
+        setError(refreshErrorMessage(cause));
         void reportClientFailure("students.count", cause, startedAt);
       }
     });
     return () => { active = false; };
-  }, [countRetryToken, countSucceeded, filters, key, scheduleCountRetry]);
+  }, [countRetryToken, countSucceeded, filters, key, manualRetry, scheduleCountRetry]);
 
   useEffect(() => {
     if (!db) return;
@@ -67,11 +72,12 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
       setLoading(false);
     }, (cause) => {
       const kind = failureKind(cause);
-      setError(plainFailureMessage(kind, schedulePageRetry(kind)));
+      schedulePageRetry(kind);
+      setError(refreshErrorMessage(cause));
       setLoading(false);
       void reportClientFailure("students.page", cause, startedAt);
     });
-  }, [filters, key, page, pageRetryToken, pageSucceeded, schedulePageRetry]);
+  }, [filters, key, manualRetry, page, pageRetryToken, pageSucceeded, schedulePageRetry]);
 
   const students = db && hasRemoteSnapshot ? remoteStudents : fallback.slice((page - 1) * STUDENT_SOURCE_PAGE_SIZE, page * STUDENT_SOURCE_PAGE_SIZE);
   const resultTotal = db && hasRemoteSnapshot ? total : fallback.length;
@@ -79,5 +85,7 @@ export function useStudentPage(filters: StudentQueryFilters, fallbackStudents: S
   const previous = () => setPage((current) => Math.max(1, current - 1));
   const next = () => setPage((current) => Math.min(pageCount, current + 1));
 
-  return { students, total: resultTotal, page, pageCount, loading, error, previous, next, setPage };
+  const retry = () => setManualRetry((value) => value + 1);
+
+  return { students, total: resultTotal, page, pageCount, loading, error, retry, previous, next, setPage };
 }

@@ -70,7 +70,7 @@ export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: S
       </> : <VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton>}
     </div> : <div className="grid min-w-0 gap-3">
       <p className="text-left text-sm text-slate-600">Les visites que le Conseiller pédagogique vous a envoyées.</p>
-      <ErrorNotice error={data.error} fallback="Fiches de visite indisponibles." onRetry={data.retry} />
+      <ErrorNotice error={data.error} fallback="Fiches de visite indisponibles." onRetry={data.retry} load="Vos fiches de visite n'ont pas pu être chargées" />
       {!data.value && data.loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}
       {data.value && visits.length === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-left text-sm text-slate-600">Aucune fiche de visite reçue.</p>}
       {visits.length > 0 && <div className="grid min-w-0 gap-3 lg:grid-cols-3">{visits.map((visit) => {

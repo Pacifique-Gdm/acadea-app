@@ -23,7 +23,7 @@ describe("Historique responsive", () => {
 
   it("rend des états de chargement, erreur publique sûre et vide", () => {
     expect(source).toContain("Chargement de l’historique…");
-    expect(source).toContain("Impossible de charger l’historique. Veuillez réessayer.");
+    expect(source).toContain("L'historique n'a pas pu être chargé");
     expect(source).toContain("Aucune activité disponible.");
   });
 

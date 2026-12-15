@@ -3,7 +3,7 @@ import { GradingApiError } from "./teacherGrading.js";
 import { SCHOOL_SECTIONS, canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
 import { SECTION_MANAGERS_COLLECTION, toAuthorityManagers } from "./sectionSettingsManagers.js";
 
-// Heures bloquées (14/12/2026) : heures réservées sans cours, pour toute l'école ou une section.
+// Heures réservées (14/12/2026) : heures fixes sans cours, pour toute l'école ou une section.
 // Un seul document par école et par année, fermé au navigateur : tout passe par ce fichier.
 // - Directeur des études et Préfet : chacun selon ses sections (règle unique des sections).
 // - Une section ne voit ni ne change les blocages d'une autre ; ceux de toute l'école sont vus par
@@ -53,9 +53,9 @@ function visibleBlocks(blocks, authority, ownSections) {
 }
 
 function parseBlock(input, schoolSections) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) fail(400, "invalid-argument", "Heure bloquée invalide.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) fail(400, "invalid-argument", "Heure réservée invalide.");
   const label = typeof input.label === "string" ? input.label.trim().replace(/\s+/g, " ") : "";
-  if (!label || label.length > 60) fail(400, "invalid-argument", "Donnez un nom court à cette heure bloquée (60 lettres au plus).");
+  if (!label || label.length > 60) fail(400, "invalid-argument", "Donnez un nom court à cette heure réservée (60 lettres au plus).");
   const section = input.section === undefined || input.section === null || input.section === "" ? undefined : input.section;
   if (section !== undefined && (!SCHOOL_SECTIONS.includes(section) || !schoolSections.includes(section))) fail(400, "invalid-argument", "Section inconnue dans cette école.");
   const vacation = input.vacation === undefined || input.vacation === null || input.vacation === "" ? undefined : input.vacation;
@@ -70,7 +70,7 @@ function parseBlock(input, schoolSections) {
 
 export async function executeTimetableBlocks({ db, caller, body }) {
   const { action, schoolId, schoolYearId } = body;
-  if (!HOUR_BLOCK_ACTIONS.has(action) || ![schoolId, schoolYearId].every(validId)) fail(400, "invalid-argument", "Demande d’heures bloquées invalide.");
+  if (!HOUR_BLOCK_ACTIONS.has(action) || ![schoolId, schoolYearId].every(validId)) fail(400, "invalid-argument", "Demande d’heures réservées invalide.");
   if (caller.role !== "study_director" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Périmètre pédagogique non autorisé.");
   return db.runTransaction(async (tx) => {
     const blocksRef = db.doc(blocksDocumentPath(schoolId, schoolYearId));
@@ -92,13 +92,13 @@ export async function executeTimetableBlocks({ db, caller, body }) {
     if (action === "hour-blocks-list") return answer(blocks);
 
     if (year.status !== "active") fail(403, "permission-denied", "L’année scolaire doit être active dans cet établissement.");
-    const requireAuthority = (section, wholeSchoolMessage = "Les heures bloquées de toute l’école sont réservées à un compte qui couvre toute l’école.") => {
+    const requireAuthority = (section, wholeSchoolMessage = "Les heures réservées de toute l’école sont changées seulement par un compte qui couvre toute l’école.") => {
       if (!canManageSections(authority, section ? [section] : [])) {
         fail(403, "permission-denied", section ? "Cette section est hors de votre périmètre." : wholeSchoolMessage);
       }
     };
     const now = new Date().toISOString();
-    // Le choix déjà enregistré est réécrit tel quel quand seules les heures bloquées changent.
+    // Le choix déjà enregistré est réécrit tel quel quand seules les heures réservées changent.
     const storedChoice = blocksSnap?.exists && blocksSnap.data()?.schoolId === schoolId ? blocksSnap.data().freeHourPlacement : undefined;
     const write = (nextBlocks, nextPlacement) => tx.set(blocksRef, { schoolId, schoolYearId, blocks: nextBlocks, ...(nextPlacement ? { freeHourPlacement: nextPlacement } : {}), updatedAt: now, updatedBy: caller.uid });
     if (action === "hour-blocks-placement-save") {
@@ -118,18 +118,18 @@ export async function executeTimetableBlocks({ db, caller, body }) {
     const blockId = action === "hour-blocks-remove" ? body.blockId : body.block?.id;
     const previous = blockId ? blocks.find((item) => item.id === blockId) : undefined;
     // Un blocage d'une autre section n'est jamais révélé : même réponse que s'il n'existait pas.
-    if (blockId && (!previous || !visibleBlocks([previous], authority, ownSections).length)) fail(404, "not-found", "Cette heure bloquée n’existe plus.");
+    if (blockId && (!previous || !visibleBlocks([previous], authority, ownSections).length)) fail(404, "not-found", "Cette heure réservée n’existe plus.");
     if (previous) {
       requireAuthority(previous.section);
-      if (previous.updatedAt !== body.expectedUpdatedAt) fail(409, "schedule-conflict", "Cette heure bloquée a été changée entre-temps. Regardez la nouvelle valeur puis recommencez.");
-    } else if (action === "hour-blocks-remove") fail(400, "invalid-argument", "Heure bloquée invalide.");
+      if (previous.updatedAt !== body.expectedUpdatedAt) fail(409, "schedule-conflict", "Cette heure réservée a été changée entre-temps. Regardez la nouvelle valeur puis recommencez.");
+    } else if (action === "hour-blocks-remove") fail(400, "invalid-argument", "Heure réservée invalide.");
 
     let next = blocks.filter((item) => item.id !== previous?.id);
     if (action === "hour-blocks-save") {
       const parsed = parseBlock(body.block, authority.schoolSections);
       requireAuthority(parsed.section);
       next = [...next, { id: previous?.id ?? randomUUID(), ...parsed, updatedAt: now, updatedBy: caller.uid }];
-      if (next.length > MAX_BLOCKS) fail(409, "failed-precondition", `Il y a déjà ${MAX_BLOCKS} heures bloquées. Retirez-en une avant d’en ajouter.`);
+      if (next.length > MAX_BLOCKS) fail(409, "failed-precondition", `Il y a déjà ${MAX_BLOCKS} heures réservées. Retirez-en une avant d’en ajouter.`);
     }
     write(next, storedChoice && typeof storedChoice === "object" ? storedChoice : undefined);
     return answer(next);

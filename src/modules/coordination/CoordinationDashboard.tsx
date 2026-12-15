@@ -33,6 +33,7 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { CLASS_COUNT_TONE } from "../../utils/classFamilyTone";
 import { feeRateLabelTone } from "../../utils/feeRateLabelTone";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
+import { Notice } from "../../components/ui/Notice";
 
 function dateKey(date: Date) {
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -73,7 +74,7 @@ export function CoordinationDashboard({
   model: CoordinationDashboardReadModel;
   loading: boolean;
   loadError: string;
-  /** Relance la lecture de la supervision (bouton « Réessayer »). */
+  /** Relance la lecture de la supervision (flèche ↻ de l'en-tête). */
   onRetry?: () => void;
   /** Lot A, choix A : résumés lus (interrupteur de bascule posé) ; absent = calcul actuel, inchangé. */
   summary?: CoordinationSummaryState | null;
@@ -277,16 +278,16 @@ export function CoordinationDashboard({
         <ErrorNotice error={pdfExportError} onRetry={() => void exportPdf()} />
       </div>
     </div>
-    <ErrorNotice error={loadError} onRetry={onRetry} />
-    {displayVerified && hasUnknownFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
-    {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
-    {hasCrossCurrencyHistory && <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</p>}
+    <ErrorNotice error={loadError} onRetry={onRetry} load="Les chiffres des écoles n'ont pas pu être chargés" />
+    {displayVerified && hasUnknownFinancialCurrency && <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
+    {expenseResolution.status === "error" && <Notice tone="error" role="alert">Vérification des devises indisponible : {expenseResolution.message}</Notice>}
+    {hasCrossCurrencyHistory && <Notice tone="wait">Les graphiques par école sont masqués car des opérations portent une autre devise que la devise actuelle de leur école.</Notice>}
     {exclusionsKnown && exclusions.length > 0 && <YearExclusionNotice exclusions={exclusions} referenceYear={coordination.referenceSchoolYear} allExcluded={noCountedSchool} />}
     {!noCountedSchool && <>
 
     <SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />
     {loading ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length, 16)} />
-      : loadError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Arriérés encaissés non confirmés : {loadError}</p>
+      : loadError ? <Notice tone="error" role="alert">Arriérés encaissés non confirmés.</Notice>
       : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-4 text-sm"><p className="font-bold">Arriérés encaissés, hors recouvrement de l'année courante</p>{arrearsCollections.map((group) => <p key={group.currency}>{formatCurrency(group.amount, group.currency)}</p>)}</div>}
 
     {currencyPending && <FinancialKpiSkeleton />}
@@ -296,7 +297,7 @@ export function CoordinationDashboard({
       return <Fragment key={financial.currency}><div className="relief-bloc">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-ink">Indicateurs financiers{stats.financialGroups.length > 1 ? ` · ${financial.currency}` : ""}</h2><p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p></div><span className={`relief-etiquette text-sm font-bold ${recoveryTone}`}>{formatPercentFr(financial.recoveryRate)} recouvré</span></div>
         <div className="relief-creux mt-4"><div className={progressTone(financial.recoveryRate)} style={{ width: `${Math.min(100, financial.recoveryRate)}%` }} /></div>
-        <ReliefAmounts items={[["Officiel", amount(financial.official)], ["Réductions", amount(financial.reduction)], ["Net exigible", amount(financial.expected)], ["Frais de l'année encaissés", amount(financial.paid)], ["Dépenses", amount(financial.expenses)], ["Reste à payer", amount(financial.remaining)]]} />{(financial.formerPaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {amount(financial.overpaid)}</p>}
+        <ReliefAmounts items={[["Officiel", amount(financial.official)], ["Réductions", amount(financial.reduction)], ["Net exigible", amount(financial.expected)], ["Frais de l'année encaissés", amount(financial.paid)], ["Dépenses", amount(financial.expenses)], ["Reste à payer", amount(financial.remaining)]]} />{(financial.formerPaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <Notice tone="wait" className="mt-3.5">Trop-perçu des élèves : {amount(financial.overpaid)}</Notice>}
         <p className="mt-3 text-sm font-semibold">Autres entrées de caisse : {amount(financial.cashInflows)}</p>
         {financial.feeProgressRows.length !== 1 && <div className="relief-liste grid">{financial.feeProgressRows.map((row) => <div key={row.name} className="relief-frais"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-semibold text-ink">{row.name}</p><p className="break-words text-xs text-slate-500">Toutes les classes confondues</p></div><span className={`shrink-0 self-start rounded px-2 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span></div><div className="relief-creux mt-3"><div className={progressTone(row.rate)} style={{ width: `${Math.min(100, row.rate)}%` }} /></div><div className="relief-frais-montants"><span className="text-slate-500">Officiel<strong className="text-ink">{amount(row.official ?? row.expected)}</strong></span><span className="text-slate-500">Réductions<strong className="text-ink">{amount(row.reduction ?? 0)}</strong></span><span className="text-slate-500">Net exigible<strong className="text-ink">{amount(row.expected)}</strong></span><span className="text-slate-500">Payé<strong className="text-ink">{amount(row.paid)}</strong></span><span className="text-slate-500">Solde<strong className="text-ink">{amount(row.remaining)}</strong></span></div></div>)}{financial.feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}</div>}
         </div><FinancialFeeShareChart amounts={{ ...financial, cash: cashOf(financial.currency) }} formatAmount={amount} />
@@ -316,7 +317,7 @@ export function CoordinationDashboard({
 function YearExclusionNotice({ exclusions, referenceYear, allExcluded }: { exclusions: CoordinationYearExclusionView[]; referenceYear?: string; allExcluded: boolean }) {
   const unreadable = exclusions.filter((item) => item.reason === "year-unreadable");
   const misaligned = exclusions.filter((item) => item.reason === "not-aligned");
-  return <div role={allExcluded ? "alert" : "status"} data-testid="year-exclusion-notice" className="grid gap-2 rounded border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+  return <Notice tone="wait" role={allExcluded ? "alert" : "status"} data-testid="year-exclusion-notice">
     <p className="font-bold">{allExcluded
       ? "Aucun chiffre n'est affiché : aucune école de ce périmètre n'est comptée dans les statistiques."
       : `Les chiffres ci-dessous ne comptent pas ${exclusions.length === 1 ? "l'école suivante" : `les ${exclusions.length} écoles suivantes`}.`}</p>
@@ -330,7 +331,7 @@ function YearExclusionNotice({ exclusions, referenceYear, allExcluded }: { exclu
       <ul className="ml-5 list-disc">{unreadable.map((item) => <li key={item.schoolId}><b>{item.schoolName}</b></li>)}</ul>
       <p><b>Pour corriger :</b> actualisez la page. Si le message reste, vérifiez l'année active de l'école dans Menu › Année scolaire, ou signalez-le au support Acadéa.</p>
     </>}
-  </div>;
+  </Notice>;
 }
 
 type CoordinationYearExclusionView = ReturnType<typeof coordinationYearExclusions>[number];

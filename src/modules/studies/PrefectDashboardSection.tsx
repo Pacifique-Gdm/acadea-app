@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorNotice, SphereGrid } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
@@ -15,6 +16,7 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
+  useTrackLoading(loading);
   const scope = { uid, schoolId, schoolYearId };
   const visits = useAdvisorData<{ visits: ClassVisit[] }>("class-visits-list", scope);
   const notes = useAdvisorData<{ notes: OrientationNote[] }>("orientation-notes-list", scope);
@@ -37,7 +39,7 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
   const title = dashboard?.wholeSchool ?? wholeSchool ? "Pilotage de l'école" : "Pilotage de mes sections";
   return <section aria-label={title} className="grid min-w-0 gap-3">
     <h2 className="text-base font-bold text-ink">{title}</h2>
-    <ErrorNotice error={error} fallback="Tableau de pilotage indisponible." onRetry={() => setRetry((value) => value + 1)} />
+    <ErrorNotice error={error} fallback="Tableau de pilotage indisponible." onRetry={() => setRetry((value) => value + 1)} load="Le pilotage n'a pas pu être chargé" />
     {(dashboard || loading) && <SphereGrid items={[
       { label: "Effectifs", value: dashboard?.enrollment.students, tone: "bleu", detail: dashboard && `élèves · ${dashboard.enrollment.classes} classe${dashboard.enrollment.classes > 1 ? "s" : ""}${dashboard.enrollment.emptyClasses ? ` (${emptyClassesLabel(dashboard.enrollment.emptyClasses)})` : ""}` },
       { label: "Présence aujourd'hui", value: dashboard && (presence?.rate === null || presence?.rate === undefined ? "—" : `${presence.rate} %`), tone: "vert",

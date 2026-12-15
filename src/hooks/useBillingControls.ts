@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { defaultBillingControls, loadBillingControls, saveValvesUploadsEnabled } from "../services/billingControls";
 import type { BillingControls } from "../services/billingControls";
 import { userFacingError } from "../utils/userFacingError";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 export type UseBillingControlsResult = {
   controls: BillingControls;
@@ -23,7 +24,7 @@ export function useBillingControls(enabled = true): UseBillingControlsResult {
       const nextControls = await loadBillingControls();
       setControls(nextControls);
     } catch (refreshError) {
-      setError(userFacingError(refreshError, "Chargement du contrôle des pièces jointes impossible."));
+      setError(loadErrorMessage(refreshError));
       setControls(defaultBillingControls);
     } finally {
       setLoading(false);

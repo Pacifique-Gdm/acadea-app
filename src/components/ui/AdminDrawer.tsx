@@ -1,3 +1,4 @@
+import { useFreshDrawer } from "./loadFailures";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
@@ -47,6 +48,7 @@ export function AdminDrawer({
 }) {
   const drawerRef = useRef<HTMLDivElement>(null);
   useLoneFormFields(drawerRef);
+  useFreshDrawer(drawerRef);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   // La croix, Échap et le clic à côté passent tous par ici : retour d'un niveau, sinon fermeture.
@@ -139,6 +141,7 @@ export function AdminDrawer({
         className={`box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${width === "wide" ? "sm:max-w-3xl xl:max-w-4xl" : "sm:max-w-xl"}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" : ""}`}
         onMouseDown={(event) => event.stopPropagation()}
         data-drawer-panel
+        data-drawer-fresh
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

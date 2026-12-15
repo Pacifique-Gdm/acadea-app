@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../components/ui/loadFailures";
 import { useEffect, useState } from "react";
 import { collection, onSnapshot, type Firestore } from "@firebase/firestore";
 import { db } from "../firebase";
@@ -26,6 +27,7 @@ export function useRealtimeCoordinations() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
   const { token, retry } = useLoadRetry(Boolean(error));
+  useTrackLoading(!loaded && !error);
   useEffect(() => subscribeToRealtimeCoordinations(db as Firestore | null, (items) => { setCoordinations(items); setLoaded(true); }, setError), [token]);
   return { coordinations, loaded, error, retry };
 }

@@ -44,6 +44,7 @@ import { prepareValveAttachments, VALVE_ATTACHMENT_ACCEPT } from "../../utils/va
 import { schoolSectionLabels } from "../../utils/schoolConfig";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { usePhoneBack } from "../ui/phoneBack";
+import { Notice } from "../ui/Notice";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -487,7 +488,7 @@ export function ValvesDrawerContent({
     <div className="grid min-w-0 gap-4">
       {canManage && (
         <>
-        {isPublishing && <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm font-semibold text-blue-700">Publication en cours. Veuillez patienter...</p>}
+        {isPublishing && <Notice tone="info">Publication en cours. Veuillez patienter...</Notice>}
         <fieldset disabled={isPublishing} aria-busy={isPublishing} data-form-grid="single" className={`grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3 transition ${isPublishing ? "pointer-events-none opacity-60 blur-[1px]" : ""}`}>
           <p className="text-sm font-bold text-ink">{editingId ? "Modifier la publication" : "Ajouter une publication"}</p>
           {feedback && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{feedback}</p>}
@@ -546,9 +547,9 @@ export function ValvesDrawerContent({
             />
           </label>
           {!valvesUploadsEnabled && (
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+            <Notice tone="wait">
               Les nouvelles pièces jointes sont temporairement suspendues pour maîtriser les coûts de stockage.
-            </p>
+            </Notice>
           )}
           {isPreparingAttachment && <p className="text-sm font-semibold text-slate-600">Préparation du fichier...</p>}
           {publishProgress && <p className="text-sm font-semibold text-slate-600">{publishProgress}</p>}
@@ -644,9 +645,9 @@ export function ValvesDrawerContent({
                 />
               </label>
               {deleteConfirmation && deleteConfirmation !== "SUPPRIMER LA PUBLICATION" && (
-                <p className="rounded bg-red-50 p-3 text-sm font-semibold text-red-700">
+                <Notice tone="error">
                   Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LA PUBLICATION
-                </p>
+                </Notice>
               )}
               <div className="flex flex-wrap justify-end gap-2">
                 <button onClick={askCloseDelete} type="button" className="secondary-button">Annuler</button>

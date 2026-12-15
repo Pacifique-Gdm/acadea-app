@@ -85,7 +85,7 @@ export function freeHourCost(problem: ScheduleProblem, setting: FreeHourPlacemen
 }
 
 interface DaySlots { day: StudyDay; periodIds: string[] }
-/** Heures utilisables (ni bloquées ni hors vacation) d'un groupe, jour par jour, dans l'ordre. */
+/** Heures utilisables (ni réservées ni hors vacation) d'un groupe, jour par jour, dans l'ordre. */
 function usableDays(problem: ScheduleProblem, group: StudentGroup): DaySlots[] {
   const hours = groupHours(problem, group);
   return (problem.days ?? STUDY_DAYS).map((day) => ({ day, periodIds: hours.filter((item) => item.day === day && !item.blocked).map((item) => item.period.id) })).filter((item) => item.periodIds.length);
@@ -161,7 +161,7 @@ export function improveFreeHourPlacement(problem: ScheduleProblem, entries: Time
   return current === entries || options.check(current) ? current : entries;
 }
 
-const clock = (time: string) => time.replace(":", " h ");
+const clock = (time: string) => time.replace(":", "\u00a0h\u00a0");
 
 /** Message après génération (L4) : combien d'heures libres sont placées autrement, et à cause de quels enseignants. */
 export function misplacedMessage(misplaced: readonly MisplacedFreeHour[], teacherName: (id: string) => string, oneClass: boolean) {

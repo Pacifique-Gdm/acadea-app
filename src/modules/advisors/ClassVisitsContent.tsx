@@ -13,6 +13,7 @@ import { formatDay } from "./AdvisorContents";
 import { deleteClassVisit, emptyVisitInput, saveClassVisit, useAdvisorData, type AdvisorOverview, type ClassVisit, type ClassVisitInput } from "./advisorService";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
+import { Notice } from "../../components/ui/Notice";
 import type { School, SchoolYear } from "../../types";
 import { day, downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
 import { DeleteQuestion, PageTitle, Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "./VisitUi";
@@ -147,7 +148,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     const authorWrites = writable && selected.authorId === scope.uid;
     return <div className="grid min-w-0 gap-3" data-visit-detail>
       {page && <PageTitle title="Fiche de visite">{backCross(closeDetail)}</PageTitle>}
-      {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-left text-sm font-semibold text-mint">{notice}</p>}
+      {notice && <Notice tone="info" role="status">{notice}</Notice>}
       <div className={visitCard}>
         <p className="break-words font-semibold text-ink">{visitTitle(selected)}</p>
         {selected.teacherName && <p className="break-words text-sm text-slate-700">{selected.teacherName}</p>}
@@ -171,9 +172,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     <p className="text-left text-sm text-slate-600">{canWrite
       ? "Vos fiches de visite. La direction des études et l'administrateur les voient. L'enseignant voit seulement celles que vous lui envoyez."
       : canDelete ? "Fiches de visite des conseillers pédagogiques. Vous pouvez les lire, les télécharger et les supprimer." : "Fiches de visite des conseillers pédagogiques, en lecture seule."}</p>
-    {notice && <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-left text-sm font-semibold text-mint">{notice}</p>}
+    {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {writable && <VisitButton primary icon={Plus} onClick={() => startEdit()}>Nouvelle fiche de visite</VisitButton>}
-    <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} />
+    <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} load="Les fiches de visite n'ont pas pu être chargées" />
     {!value && loading && <LoadingSkeleton label="Chargement des fiches…" shape="rows" />}
     {value && value.visits.length === 0 && <p className={card}>Aucune fiche de visite.</p>}
     {value && value.visits.length > 0 && <div className="grid min-w-0 gap-3 lg:grid-cols-3">{value.visits.map((visit) => {

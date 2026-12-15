@@ -23,7 +23,7 @@ export function LogoutDraftsDialog({ count, onStay, onLogout }: { count: number;
       <div role="alertdialog" aria-modal="true" aria-labelledby="logout-drafts-title" aria-describedby="logout-drafts-text"
         className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
         <h2 id="logout-drafts-title" className="text-lg font-bold text-slate-900">Brouillons non envoyés</h2>
-        <p id="logout-drafts-text" className="mt-3 text-justify text-sm text-slate-700">{logoutDraftsMessage(count)}</p>
+        <p id="logout-drafts-text" className="mt-3 text-left text-sm text-slate-700">{logoutDraftsMessage(count)}</p>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button ref={stayRef} type="button" onClick={onStay} className="rounded border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Rester connecté</button>
           <button type="button" onClick={onLogout} className="rounded border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100">Me déconnecter quand même</button>

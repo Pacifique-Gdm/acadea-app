@@ -4,6 +4,7 @@ import type { DisciplineSanction, Student } from "../../types";
 import { validateOtherSanctionDescriptions } from "../../utils/disciplineValidation";
 import { frenchLongDate } from "../../utils/frenchDate";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { Notice } from "../ui/Notice";
 
 type NewSanctionInput = {
   students: Student[];
@@ -239,11 +240,11 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
           </div>
         )}
         {selectedStudentsWithActiveSanction.length > 0 && (
-          <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-700">
+          <Notice tone="wait">
             {selectedStudentsWithActiveSanction.length === 1
               ? "Cet élève possède déjà une sanction en cours."
               : `${selectedStudentsWithActiveSanction.length} élèves possèdent déjà une sanction en cours.`}
-          </p>
+          </Notice>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">

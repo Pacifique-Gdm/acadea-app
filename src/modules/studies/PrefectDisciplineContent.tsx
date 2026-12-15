@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
@@ -12,6 +13,7 @@ export function PrefectDisciplineContent({ uid, schoolId, schoolYearId }: { uid:
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
+  useTrackLoading(loading);
 
   useEffect(() => {
     const cached = cachedPrefectDiscipline(uid, schoolId, schoolYearId);
@@ -28,7 +30,7 @@ export function PrefectDisciplineContent({ uid, schoolId, schoolYearId }: { uid:
 
   return <div className="grid gap-3">
     <p className="text-sm text-slate-500">Lecture seule · mes sections · saisi par le Directeur de discipline</p>
-    <ErrorNotice error={error} fallback="Discipline indisponible." onRetry={() => setRetry((value) => value + 1)} />
+    <ErrorNotice error={error} fallback="Discipline indisponible." onRetry={() => setRetry((value) => value + 1)} load="La discipline n'a pas pu être chargée" />
     {!sanctions && loading && <LoadingSkeleton label="Chargement de la discipline…" shape="rows" />}
     {sanctions && sanctions.length === 0 && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Aucune sanction enregistrée pour vos sections.</p>}
     {sanctions && sanctions.length > 0 && <ul className="grid gap-2">{sanctions.map((sanction) => <li key={sanction.id} className="grid gap-1 rounded border border-slate-200 bg-white p-3 text-sm">

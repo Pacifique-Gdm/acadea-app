@@ -35,7 +35,7 @@ function AdvisorResultsContent({ scope }: { scope: { uid: string; schoolId: stri
   return <div className="grid gap-3">
     <p className="text-sm text-slate-600">Résultats en lecture seule (dernière période complète de la classe) · {sectionsNote(value?.sections)}</p>
     <input className="input" placeholder="Rechercher un élève ou une classe" aria-label="Rechercher un résultat" value={search} onChange={(event) => setSearch(event.target.value)} />
-    <ErrorNotice error={error} fallback="Résultats indisponibles." onRetry={retry} />
+    <ErrorNotice error={error} fallback="Résultats indisponibles." onRetry={retry} load="Les résultats n'ont pas pu être chargés" />
     {!value && loading && <LoadingSkeleton label="Chargement des résultats…" shape="rows" />}
     {value && shown.length === 0 && <p className={card}>Aucun résultat.</p>}
     {shown.slice(0, 300).map((row) => <article key={`${row.className}-${row.studentId}`} className={card}>
@@ -62,9 +62,9 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
   const feeAllocationVisible = useFeeAllocationVisible(user);
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">
-      <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} />
-      <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} />
-      <ErrorNotice error={results.error} fallback="Résultats indisponibles." onRetry={results.retry} />
+      <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} load="Les notes de suivi n'ont pas pu être chargées" />
+      <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} load="Les élèves n'ont pas pu être chargés" />
+      <ErrorNotice error={results.error} fallback="Résultats indisponibles." onRetry={results.retry} load="Les résultats n'ont pas pu être chargés" />
       <SphereGrid items={[
         { label: "Élèves suivis", value: figures?.followedStudents ?? notesMissing, tone: "turquoise" },
         { label: "Notes de suivi du mois", value: figures?.notesThisMonth ?? notesMissing, tone: "indigo" },

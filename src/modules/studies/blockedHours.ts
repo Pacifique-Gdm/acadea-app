@@ -6,13 +6,13 @@ import { assignmentVacationClasses, periodAppliesToClass, studyClassSection, stu
 import type { BlockedHours, PedagogicalAssignment, SchedulePeriod, StudyClass, StudyDay, TimetableEntry, TimetableHourPlan } from "./studyTypes";
 
 /**
- * Heures bloquées (14/12/2026) : heures réservées sans cours (récréation, sport commun, réunion…),
+ * Heures réservées (14/12/2026) : heures fixes sans cours (la récréation),
  * pour toute l'école ou une section. Même calcul à l'écran et sur le serveur.
  *
- * Sans heures bloquées, `problem.blocks` est absent : rien ne change pour les horaires existants.
+ * Sans heures réservées, `problem.blocks` est absent : rien ne change pour les horaires existants.
  */
 export const FREE_HOUR_LABEL = "Heure libre (étude)";
-export const BLOCKED_HOUR_LABEL = "Heure bloquée";
+export const BLOCKED_HOUR_LABEL = "Heure réservée";
 
 type TimeRange = { startTime: string; endTime: string };
 
@@ -40,7 +40,7 @@ export function hourIsBlockedForClass(blocks: readonly BlockedHours[] | undefine
   return Boolean(blocks?.some((block) => blockConcernsClass(block, schoolClass, day) && block.ranges.some((range) => overlaps(range, period))));
 }
 
-/** Une heure bloquée pour UNE des classes du cours l'est pour le cours entier. */
+/** Une heure réservée pour UNE des classes du cours l'est pour le cours entier. */
 export function hourIsBlockedForAssignment(problem: ScheduleProblem, assignment: PedagogicalAssignment, day: StudyDay, period: TimeRange) {
   if (!problem.blocks?.length) return false;
   return assignmentVacationClasses(assignment, problem.classes ?? []).some((item) => hourIsBlockedForClass(problem.blocks, item, day, period));
@@ -129,7 +129,7 @@ export function freeHours(problem: ScheduleProblem, entries: readonly TimetableE
 }
 
 /**
- * Copie figée avec l'horaire : ses heures bloquées et ses heures libres. Changer un blocage plus tard
+ * Copie figée avec l'horaire : ses heures réservées et ses heures libres. Changer un blocage plus tard
  * ne change donc pas un horaire déjà généré, validé ou publié.
  */
 export function timetableHourPlan(problem: ScheduleProblem, entries: readonly TimetableEntry[]): TimetableHourPlan {

@@ -106,6 +106,11 @@ export function userFacingError(error: unknown, fallback: string): string {
   return kind === "server" ? SERVER_MESSAGES.unreachable : kind === "unconfirmed" ? SERVER_MESSAGES.unconfirmed : ERROR_MESSAGES[kind];
 }
 
+/** Session expirée, accès refusé, application trop ancienne : relire ne sert à rien. */
+export function isReloadable(message: string) {
+  return !["session", "permission", "update"].includes(classifyError(message));
+}
+
 /** Message métier qui invite à recommencer : le bouton « Réessayer » a un sens. */
 export function isRetryableBusinessText(text: string) {
   return /r[ée]essay|connexion|indisponible|interrompu|nouvel essai|pour le moment|impossible de charger|chargement|actualis/i.test(text);

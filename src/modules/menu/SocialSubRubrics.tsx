@@ -1,5 +1,6 @@
 import type { SocialSubOverride, SocialSubOverrides } from "../../services/feeAllocation";
 import type { SubRubric } from "./SubRubricsPanel";
+import { Notice } from "../../components/ui/Notice";
 
 /** F2 (décision du 27/11/2026) : sous-rubriques des cas sociaux dans la partie 2.
  * Reprises automatiquement de la partie 1, modifiables ; une seule répartition par rubrique pour tous les frais des cas sociaux,
@@ -63,7 +64,7 @@ export function SocialSubRubricsBlock({ rubricName, lines, currency, error, onCh
             <button type="button" className="secondary-button w-full justify-center" aria-label={`Retirer la ligne ${line.name}`} onClick={() => update(index, { removed: true })}>Retirer la ligne</button></div></div>
       </div>)}
     <div className="grid grid-cols-2 gap-2 rounded bg-slate-100 p-1 text-sm italic text-slate-600" data-social-sub-unallocated><span>Reste ({rubricName})</span><span>reçoit le reste</span></div>
-    {error && <p role="status" className="text-sm text-amber-800">{error}</p>}
+    {error && <Notice tone="wait" role="status">{error}</Notice>}
     <button type="button" className="secondary-button w-full justify-center" onClick={onCopyPartOne}>Recopier les sous-rubriques de la partie 1</button>
   </div>;
 }

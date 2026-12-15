@@ -141,6 +141,6 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
         </li>)}</ul>}
       </section>
     </>}
-    <ErrorNotice error={error} onRetry={() => { setPassages(undefined); setAttempt((value) => value + 1); }} />
+    <ErrorNotice error={error} onRetry={() => { setPassages(undefined); setAttempt((value) => value + 1); }} load="Les passages d'année n'ont pas pu être chargés" />
   </div>;
 }

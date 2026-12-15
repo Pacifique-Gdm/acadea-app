@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import type { AppUser } from "../../types";
 import type { PedagogicalDocument, TeacherStudentObservation, TeachingProgressEntry } from "./teacherLearning";
 import { subscribeTeacherLearning } from "./teacherLearningService";
-import { userFacingError } from "../../utils/userFacingError";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function useTeacherLearning(user: AppUser, schoolId: string, schoolYearId: string, teacherId?: string) {
   const [revision, setRevision] = useState(0);
@@ -17,9 +17,9 @@ export function useTeacherLearning(user: AppUser, schoolId: string, schoolYearId
     try {
       const unsubscribe = subscribeTeacherLearning(user, schoolId, schoolYearId, teacherId,
         (value) => { if (active) setState({ ...value, loading: false, error: "" }); },
-        (error) => { if (active) setState({ ...empty, loading: false, error: userFacingError(error, "Chargement impossible. Veuillez réessayer.") }); });
+        (error) => { if (active) setState({ ...empty, loading: false, error: loadErrorMessage(error) }); });
       return () => { active = false; unsubscribe(); };
-    } catch (cause) { setState({ ...empty, loading: false, error: userFacingError(cause, "Chargement impossible.") }); }
+    } catch (cause) { setState({ ...empty, loading: false, error: loadErrorMessage(cause) }); }
   }, [schoolId, schoolYearId, teacherId, user, revision, loadRetryToken]);
   return { ...state, retry: () => { setRevision((value) => value + 1); retry(); } };
 }

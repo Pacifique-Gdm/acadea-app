@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
@@ -15,6 +16,7 @@ export function PrefectStaffContent({ uid, schoolId, schoolYearId }: { uid: stri
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [retry, setRetry] = useState(0);
+  useTrackLoading(loading);
 
   useEffect(() => {
     const cached = cachedPrefectStaff(uid, schoolId, schoolYearId);
@@ -35,7 +37,7 @@ export function PrefectStaffContent({ uid, schoolId, schoolYearId }: { uid: stri
       <h3 className="text-sm font-bold text-ink">Mes sections : cours, charge et absences</h3>
       <p className="text-xs text-slate-500">Lecture seule · présence = absences approuvées (pas de pointage des enseignants)</p>
     </div>
-    <ErrorNotice error={error} fallback="Personnel de mes sections indisponible." onRetry={() => setRetry((value) => value + 1)} />
+    <ErrorNotice error={error} fallback="Personnel de mes sections indisponible." onRetry={() => setRetry((value) => value + 1)} load="Le personnel n'a pas pu être chargé" />
     {!staff && loading && <LoadingSkeleton label="Chargement du personnel de mes sections…" shape="rows" />}
     {staff && staff.teachers.length === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun enseignant dans vos sections.</p>}
     {staff && staff.teachers.length > 0 && <>

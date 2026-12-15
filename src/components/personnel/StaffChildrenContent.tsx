@@ -13,13 +13,14 @@ import { formatCurrencyMoney } from "../../utils/currency";
 import { sumMoney } from "../../utils/money";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { generateReceiptPdf } from "../../utils/pdf";
-import { userFacingError } from "../../utils/userFacingError";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import type { School } from "../../types";
 import { formatFrenchDay } from "../../utils/frenchDay";
 import { formatPercentFr } from "../../utils/percentFr";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 export const STAFF_NO_CHILDREN_MESSAGE = "Aucun enfant à votre charge n'est enregistré dans cet établissement.";
 
@@ -56,7 +57,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
     const refreshSeen = headerRefresh;
     staffChildrenCache.load(cacheKey, () => loadStaffChildren().then((result) => ({ result, seenPaymentIds, refreshSeen })))
       .then((entry) => { if (active) setData(entry.result); })
-      .catch((reason) => { if (active) setError(userFacingError(reason, "Chargement de vos enfants impossible.")); })
+      .catch((reason) => { if (active) setError(loadErrorMessage(reason)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [cacheKey, paymentSignal, headerRefresh]);
@@ -64,8 +65,8 @@ export function StaffChildrenContent({ school }: { school: School }) {
   return <section className="grid min-w-0 gap-4" data-staff-children>
     {loading && !data && <BlockSkeleton className="h-32" label="Chargement de vos enfants" />}
     {loading && !data && <PaymentListSkeleton />}
-    <ErrorNotice error={error} onRetry={requestStaffChildrenRefresh} />
-    {!error && data && data.children.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{STAFF_NO_CHILDREN_MESSAGE}</p>}
+    <ErrorNotice error={error} onRetry={requestStaffChildrenRefresh} load="Vos enfants n'ont pas pu être chargés" />
+    {!error && data && data.children.length === 0 && <Notice tone="info" role="status">{STAFF_NO_CHILDREN_MESSAGE}</Notice>}
     {data && data.children.map(({ student, decision, payments }) => {
       const currency = data.currency;
       const money = (value: number) => formatCurrencyMoney(value, currency);

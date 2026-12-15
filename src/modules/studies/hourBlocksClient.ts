@@ -7,7 +7,7 @@ import type { SchoolSection } from "../../types";
 import { DEFAULT_FREE_HOUR_PLACEMENT, type FreeHourPlacement, type FreeHourPlacementSetting } from "./freeHourPlacement";
 import type { BlockedHours } from "./studyTypes";
 
-/** Heure bloquée telle que le serveur la rend : `canManage` dit si ce compte peut la changer. */
+/** Heure réservée telle que le serveur la rend : `canManage` dit si ce compte peut la changer. */
 export type ManagedBlockedHours = BlockedHours & { canManage: boolean };
 /** Place des heures libres telle que le serveur la rend : seulement l'école et les sections de ce compte. */
 export type ManagedFreeHourPlacement = FreeHourPlacementSetting & { canManageSchool: boolean; manageableSections: SchoolSection[] };
@@ -20,7 +20,7 @@ async function callHourPlan(body: Record<string, unknown>): Promise<{ blocks: Ma
     method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const payload = await response.json() as { error?: string; blocks?: ManagedBlockedHours[]; placement?: ManagedFreeHourPlacement };
-  if (!response.ok || !Array.isArray(payload.blocks)) throw new Error(payload.error ?? "Les heures bloquées sont indisponibles.");
+  if (!response.ok || !Array.isArray(payload.blocks)) throw new Error(payload.error ?? "Les heures réservées sont indisponibles.");
   return { blocks: payload.blocks, placement: payload.placement ?? DEFAULT_MANAGED_PLACEMENT };
 }
 const callHourBlocks = async (body: Record<string, unknown>) => (await callHourPlan(body)).blocks;
@@ -44,7 +44,7 @@ export function useHourBlocks({ schoolId, schoolYearId, userId, refreshToken = 0
     let active = true;
     callHourPlan({ action: "hour-blocks-list", schoolId, schoolYearId })
       .then(({ blocks, placement }) => { if (active) setState({ scope, blocks, placement, ready: true, error: "" }); })
-      .catch((cause) => { if (active) setState((previous) => ({ scope, blocks: previous.scope === scope ? previous.blocks : [], placement: previous.scope === scope ? previous.placement : DEFAULT_MANAGED_PLACEMENT, ready: false, error: userFacingError(cause, "Les heures bloquées n’ont pas pu être chargées.") })); });
+      .catch((cause) => { if (active) setState((previous) => ({ scope, blocks: previous.scope === scope ? previous.blocks : [], placement: previous.scope === scope ? previous.placement : DEFAULT_MANAGED_PLACEMENT, ready: false, error: userFacingError(cause, "Les heures réservées n’ont pas pu être chargées.") })); });
     return () => { active = false; };
   }, [refreshToken, schoolId, schoolYearId, scope, token]);
   return { ...current,

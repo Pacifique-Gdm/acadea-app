@@ -1,13 +1,14 @@
 // « Historique des paiements » d'un enfant : arriérés gardés en mémoire pendant la session. Rouvrir la page les affiche
 // tout de suite, sans lecture Firebase. Relecture seulement après un nouveau paiement (notification déjà reçue en direct)
 // ou sur la flèche ↻ de l'en-tête.
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadStudentArrears, type HistoricalDebt } from "../../services/financialTransactions";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import type { AppNotification } from "../../types";
 import { createLoadCache } from "../../utils/loadCache";
-import { userFacingError } from "../../utils/userFacingError";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Notification de paiement (ou de correction) la plus récente. Une page d'anciennes notifications ne la change pas. */
 export function latestPaymentSignal(notifications: readonly Pick<AppNotification, "id" | "createdAt" | "event">[]): string {
@@ -56,10 +57,11 @@ export function useChildArrears({ userId, schoolYearId, studentId, notifications
     let cancelled = false;
     setFailure({ key: "", message: "" });
     readChildArrears(key, schoolYearId, studentId, payment, refresh).then(() => { if (!cancelled) redraw((value) => value + 1); })
-      .catch((reason) => { if (!cancelled) setFailure({ key, message: userFacingError(reason, "Chargement des arriérés impossible.") }); });
+      .catch((reason) => { if (!cancelled) setFailure({ key, message: loadErrorMessage(reason) }); });
     return () => { cancelled = true; };
   }, [key, payment, refresh, schoolYearId, studentId, token]);
 
   const debts = key ? keptChildArrears(key) : undefined;
+  useTrackLoading(Boolean(key) && !debts && !error);
   return { debts: debts ?? [], loading: Boolean(key) && !debts && !error, error, retry };
 }

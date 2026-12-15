@@ -19,6 +19,7 @@ import type { CoordinationDashboardReadModel } from "../../services/coordination
 import type { AppData, AppUser, Coordination, ParentProfile, School, SchoolYear, Student } from "../../types";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { Notice } from "../../components/ui/Notice";
 
 function detailData(model: CoordinationDashboardReadModel, parents: ParentProfile[]): AppData {
   return { users: model.personnel, schools: [], schoolYears: model.schoolYears, students: model.students, parents, feeTypes: model.feeTypes, payments: model.payments, expenses: model.expenses, messages: [], notifications: [], auditLogs: [], valves: [], disciplineSanctions: [], attendance: [], attendanceSettings: [], biometricTerminals: [] };
@@ -66,7 +67,7 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
   const data = useMemo(() => detailData(model, parent ? [parent] : []), [model, parent]);
   const schoolsById = useMemo(() => new Map(schools.map((item) => [item.id, item])), [schools]);
   const school = schools.find((item) => item.id === student.schoolId);
-  if (!school) return <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">École de l’élève introuvable.</p>;
+  if (!school) return <Notice tone="error" role="alert">École de l’élève introuvable.</Notice>;
   const year = model.schoolYears.find((item) => item.id === student.schoolYearId) ?? fallbackYear(student);
   async function printPdf() {
     if (!school || loading || arrearsLoading || detailError || arrearsError) return;
@@ -90,7 +91,7 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
     {loading ? <p role="status">Chargement des paiements…</p> : detailError ? <ErrorNotice error={detailError} /> : <div className="grid min-w-0 grid-cols-3 divide-x divide-slate-200 rounded border border-slate-200 bg-slate-50 shadow-sm" aria-label="Résumé financier">
       {([ ["Total attendu", totals.expected], ["Total payé", totals.paid], ["Total restant", totals.remaining] ] as const).map(([label, amount]) => <div key={label} className="min-w-0 px-1 py-2 text-center sm:px-3 sm:py-3"><p className="break-words text-[10px] leading-tight text-slate-600 sm:text-xs">{label}</p><p className="mt-1 min-w-0 break-words text-[11px] font-bold leading-tight text-ink sm:text-base">{formatCurrencyMoney(amount, resolveSchoolYearCurrency(year, school))}</p></div>)}
     </div>}
-    {!loading && !detailError && overpaid > 0 && <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">Trop-perçu : {formatCurrencyMoney(overpaid, resolveSchoolYearCurrency(year, school))} (payé au-delà des frais de sa classe actuelle)</p>}
+    {!loading && !detailError && overpaid > 0 && <Notice tone="wait">Trop-perçu : {formatCurrencyMoney(overpaid, resolveSchoolYearCurrency(year, school))} (payé au-delà des frais de sa classe actuelle)</Notice>}
     {arrearsCard}
   </>;
   return <div className="grid min-w-0 gap-3">

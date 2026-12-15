@@ -34,6 +34,7 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { ReliefAmounts, ReliefTable } from "./AccueilRelief";
 import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { Notice } from "../../components/ui/Notice";
 
 type DashboardData = {
   students: Student[];
@@ -585,8 +586,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <ErrorNotice error={pdfExportError} onRetry={exportDashboardPdf} />
         </div>
       </div>
-      {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
-      {financialVerificationReady && hasUnreliableFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
+      {expenseResolution.status === "error" && <Notice tone="error" role="alert">Vérification des devises indisponible : {expenseResolution.message}</Notice>}
+      {financialVerificationReady && hasUnreliableFinancialCurrency && <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
 
       <SphereGrid items={cards} />
 
@@ -612,7 +613,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency)],
         ]} phoneThree />
         {formerPaid > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
-        {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}
+        {(dashboardFinancialStats.overpaid ?? 0) > 0 && <Notice tone="wait" className="mt-3.5">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</Notice>}
         {/* Un seul type de frais : son détail répéterait les cases du dessus. */}
         {feeProgressRows.length !== 1 && <div className="relief-liste grid">
           {feeProgressRows.map((row) => (
@@ -642,7 +643,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
       {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length)} />
-        : refreshError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Arriérés encaissés non confirmés : {refreshError}</p>
+        : refreshError ? <Notice tone="error" role="alert">Arriérés encaissés non confirmés.</Notice>
         : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-3 text-sm">
         <p className="font-semibold">Arriérés encaissés pendant la période, hors recouvrement des frais de l'année</p>
         {arrearsCollections.map((group) => <p key={group.currency}>{formatCurrencyMoney(group.amount, group.currency)}</p>)}
