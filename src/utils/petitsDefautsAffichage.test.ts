@@ -36,8 +36,9 @@ describe("petits défauts d'affichage", () => {
 
   it("exemples de recherche courts (lisibles à 320 px), toujours reconnus comme recherche", () => {
     expect(source("components/discipline/NewSanctionDrawer.tsx")).toContain('placeholder="Nom, matricule ou classe"');
-    expect(source("components/parents/ParentsDirectoryDrawer.tsx")).toContain('placeholder="Nom, téléphone ou enfant…"');
+    expect(source("components/parents/ParentsDirectoryDrawer.tsx")).toContain('placeholder={phone ? "Rechercher" : "Nom, téléphone ou enfant…"}');
     expect(isTypedTextField({ tag: "INPUT", type: "text", label: "Rechercher un élève Nom, matricule ou classe" })).toBe(false);
     expect(isTypedTextField({ tag: "INPUT", type: "text", label: " Nom, téléphone ou enfant… Recherche" })).toBe(false);
+    expect(isTypedTextField({ tag: "INPUT", type: "text", label: " Rechercher Recherche" })).toBe(false);
   });
 });
