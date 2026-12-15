@@ -243,7 +243,8 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
     // 15/12/2026 (« Oui pour le lot 1 ») : le titulaire valide d'abord les cotes de la 2ème Période.
     const titular = await browserFor(browser, "teacher");
     try {
-      await titular.page.getByRole("button", { name: "Validation des cotes", exact: true }).click();
+      await titular.page.getByRole("button", { name: /^Pédagogie/ }).click();
+      await titular.page.getByRole("button", { name: /^Validation des cotes/ }).click();
       await titular.page.getByRole("combobox", { name: /^Période/ }).selectOption("period_2");
       await titular.page.getByRole("button", { name: "Valider", exact: true }).click();
       await expect(titular.page.getByText("Cotes validées.", { exact: true })).toBeVisible();
@@ -253,7 +254,8 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
     let parent: Awaited<ReturnType<typeof browserFor>> | undefined;
     try {
       const { page, state } = director;
-      await page.getByRole("button", { name: "Publication des cotes", exact: true }).click();
+      await page.getByRole("button", { name: /^Pédagogie/ }).click();
+      await page.getByRole("button", { name: /^Publication des cotes/ }).click();
       await page.getByRole("button", { name: "Voir la fiche", exact: true }).click();
       await page.getByRole("tab", { name: "PALMARÈS" }).click();
       await expect(page.getByRole("region", { name: "Palmarès", exact: true })).toContainText("80");
