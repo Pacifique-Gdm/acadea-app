@@ -522,6 +522,19 @@ html.dark .acadea-shimmer::after {
   div[data-accueil-filtres] > * { grid-column: 1 / -1; }
   div[data-accueil-filtres] > :is(button, input, .dashboard-date-field) { grid-column: auto; height: 2.625rem; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
 }
+/* Parents / Tuteurs sur téléphone (15/12/2026) : recherche 50 % | « Créer » 25 % | « Supp. » 25 %, puis classes | « Imprimer »
+   moitié-moitié ; même hauteur, chacun sur une ligne. Rien ne change à partir de 640 px. */
+@media screen and (max-width: 639.98px) {
+  div[data-parents-ligne] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  div[data-parents-ligne] > :only-child { grid-column: 1 / -1; }
+  div[data-parents-boutons] { flex-direction: row; }
+  div[data-parents-boutons] > button { flex: 1 1 0; }
+  div[data-parents-ligne] :is(button, input, select) { height: 2.5rem; min-width: 0; font-size: 0.8125rem; white-space: nowrap; }
+  div[data-parents-ligne] :is(button, select) { padding: 0 0.5rem; }
+  div[data-parents-boutons] > button { gap: 0.25rem; padding: 0 0.25rem; }
+  div[data-parents-ligne] input { padding-left: 2rem; padding-right: 0.25rem; }
+  div[data-parents-ligne] label svg { left: 0.625rem; }
+}
 /* Répartition des frais, « Consulter les versions » (15/12/2026) : un texte trop long passe sur deux lignes, centré, dans
    son bouton ; les boutons côte à côte gardent la même hauteur. */
 [data-rangee-versions] > div > button { width: 100%; min-width: 0; padding-left: 0.5rem; padding-right: 0.5rem; white-space: normal; text-align: center; justify-content: center; justify-items: center; align-content: center; }
