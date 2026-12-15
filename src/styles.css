@@ -503,6 +503,18 @@ html.dark .acadea-shimmer::after {
   /* Bouton « PDF » : toujours à droite, même s'il passe à la ligne. */
   div[data-page-line] > .pdf-export-button { margin-left: auto; }
 }
+/* Élèves et Contrôle sur téléphone (15/12/2026) : deux par deux, moitié-moitié, même hauteur, une seule ligne, sans trou.
+   « Ajouter un élève » et un dernier bouton resté seul prennent toute la largeur. Rien ne change à partir de 640 px. */
+@media screen and (max-width: 639.98px) {
+  div[data-page-line] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  div[data-page-line] > *,
+  div[data-page-line] > div > button { height: 2.5rem; padding: 0 0.5rem; white-space: nowrap; font-size: 0.8125rem; }
+  div[data-page-line] > div { padding: 0; }
+  div[data-page-line] > select { padding: 0 0.125rem 0 0.375rem; text-overflow: ellipsis; }
+  div[data-page-line] > .primary-button:first-child,
+  div[data-page-line]:not([data-page-line="eleves"]) > .pdf-export-button:nth-child(odd) { grid-column: 1 / -1; }
+  div[data-page-line]:not([data-page-line="eleves"]) > label > svg { display: none; }
+}
 /* Bouton « PDF » sur tablette (15/12/2026) : filtres sur 2 colonnes, il reste dans celle de droite même seul sur sa ligne. */
 @media screen and (min-width: 640px) and (max-width: 1023.98px) {
   .sm\:grid-cols-2 > .pdf-export-button { grid-column-start: 2; }

@@ -15,6 +15,7 @@ import type { AppData, AppUser, School, SchoolSection, SchoolYear, Student } fro
 import type { SchoolClassRecord } from "../../types";
 import { formatOperationalStudentClassName, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { canonicalAnnualClassName, isEligibleForAnnualTransition, isImmediatelyPreviousArchivedYear, studentImportKey } from "../../utils/studentYearTransition.js";
+import { usePhone } from "../../hooks/useSmallPhone";
 import { useStudentPage } from "../../hooks/useStudentPage";
 import { countStudentStatusesWithFallback, loadAllStudentResults, STUDENT_SOURCE_PAGE_SIZE, studentQueryKey, type StudentArchiveFilter, type StudentQueryFilters } from "../../services/studentPagination";
 import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
@@ -63,6 +64,7 @@ export function StudentsModule({
   capabilities?: Partial<StudentModuleCapabilities>;
   allowedSections?: SchoolSection[];
 }) {
+  const phone = usePhone();
   const [query, setQuery] = useState("");
   const [sectionFilter, setSectionFilter] = useState<"all" | SchoolSection>("all");
   const [classFilter, setClassFilter] = useState("");
@@ -353,7 +355,7 @@ export function StudentsModule({
             ))}
           </select>
           <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
-            <option value="">{filterOptionChoices.length ? "Toutes les options" : "Aucune option disponible"}</option>
+            <option value="">{filterOptionChoices.length ? "Toutes les options" : phone ? "Aucune option" : "Aucune option disponible"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}

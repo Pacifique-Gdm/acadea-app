@@ -45,6 +45,7 @@ import { formatCount } from "../../utils/numberFormat";
 import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { compareStudentsForPdfByClass, formatStudentPdfClassName } from "../../utils/studentPdf";
 import { filterControlStudentRows } from "../../utils/controlStudentSearch";
+import { usePhone } from "../../hooks/useSmallPhone";
 import { historicalArrearsPdfSection } from "./historicalArrearsPdf";
 import type { AppData, AppUser, AuditLog, CashInflow, Expense, FeeType, ParentProfile, Payment, PersonnelPayment, School, SchoolYear, Student } from "../../types";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
@@ -180,6 +181,7 @@ export function ControlModule({
   const [controlStudentSearch, setControlStudentSearch] = useState("");
   const [controlPage, setControlPage] = useState(1);
   const arrearsFilter = useMemo(() => arrearsFilterForCriterion(deferredAmountComparator, deferredAmountThreshold), [deferredAmountComparator, deferredAmountThreshold]);
+  const phone = usePhone();
   const [filterArrears, setFilterArrears] = useState<ArrearsTotals>({});
   const [filterArrearsLoading, setFilterArrearsLoading] = useState(false);
   const [filterArrearsError, setFilterArrearsError] = useState("");
@@ -1542,7 +1544,7 @@ export function ControlModule({
                   value={controlStudentSearch}
                   onChange={(event) => setControlStudentSearch(event.target.value)}
                   className="min-w-0 flex-1 bg-transparent outline-none"
-                  placeholder="Nom, prénom ou matricule"
+                  placeholder={phone ? "Nom ou matricule" : "Nom, prénom ou matricule"}
                   aria-label="Rechercher un élève dans le contrôle"
                 />
               </label>
