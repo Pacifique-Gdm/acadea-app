@@ -5,7 +5,7 @@ import { schedulePeriodLabel } from "./studySchedule";
 import { operationalClassLabel } from "./studyScope";
 import type { SchedulePeriod, StudyClass, StudyDay, TimetableEntry, TimetableHourPlan } from "./studyTypes";
 
-/** Ligne sans cours de l'horaire généré : heure bloquée (jaune rayé) ou heure libre (bleu). */
+/** Ligne sans cours de l'horaire généré : heure réservée (jaune rayé) ou heure libre (bleu). */
 export interface ScheduleHourRow {
   kind: "blocked" | "free";
   dayOfWeek: StudyDay;
@@ -26,7 +26,7 @@ function sameStudents(left: StudyClass, right: StudyClass) {
   return left.id === right.id || (baseStudyClassId(left) === baseStudyClassId(right) && (!leftOption || !rightOption || leftOption === rightOption));
 }
 
-/** Lignes bloquées et libres d'un horaire, selon le filtre de l'écran. Ancien horaire (sans copie figée) : aucune. */
+/** Lignes réservées et libres d'un horaire, selon le filtre de l'écran. Ancien horaire (sans copie figée) : aucune. */
 export function scheduleHourRows(input: {
   plan: TimetableHourPlan | undefined;
   timetableSection?: SchoolSection;

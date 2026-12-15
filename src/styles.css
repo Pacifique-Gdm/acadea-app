@@ -1094,7 +1094,7 @@ html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { b
    apparaît (le léger chevauchement est voulu). */
 @media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }
 
-/* Heures bloquées et heures libres de l'horaire (14/12/2026) : jaune rayé = heure bloquée ; bleu = heure libre (étude). */
+/* Heures réservées et heures libres de l'horaire (14/12/2026) : jaune rayé = heure réservée ; bleu = heure libre (étude). */
 .horaire-bloquee { border-color: #d97706; color: #78350f; background: repeating-linear-gradient(45deg, #fde68a 0 8px, #fef3c7 8px 16px); }
 .horaire-libre { border-color: #0284c7; border-style: dashed; color: #075985; background: #e0f2fe; }
 html.dark .horaire-bloquee:not(.acadea-pdf *) { border-color: #b45309; color: #fef3c7; background: repeating-linear-gradient(45deg, #713f12 0 8px, #583310 8px 16px); }

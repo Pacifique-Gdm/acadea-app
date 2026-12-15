@@ -1,6 +1,6 @@
 import { baseStudyClassId, blockConcernsClass, classOptionId, normalizedAssignmentScope, parseFreeHour, studyClassSection, timetableSection } from "./timetableValidationBundle.js";
 
-// Heures bloquées et heures libres de l'horaire publié (14/12/2026).
+// Heures réservées et heures libres de l'horaire publié (14/12/2026).
 // Tout vient de la copie figée avec l'horaire (`hourPlan`) : un blocage changé plus tard ne change
 // pas l'horaire publié, et un ancien horaire (sans copie) est rendu exactement comme avant.
 

@@ -382,7 +382,7 @@ function validateTimetable(problem, entries) {
     if (!period || !inScope(period) || !period.active || period.type !== "course") errors.push({ code: "NON_TEACHING_PERIOD", message: "P\xE9riode absente, inactive, hors p\xE9rim\xE8tre ou non enseign\xE9e. Corrigez le cr\xE9neau.", ...context });
     else if (!validTimeRange(period.startTime, period.endTime)) errors.push({ code: "INVALID_TIME", message: "Les heures de d\xE9but et de fin de la p\xE9riode sont invalides.", ...context });
     else if (assignment && problem.classes && !periodAppliesToAssignment(period, assignment, problem.classes, entry.dayOfWeek)) errors.push({ code: "CLASS_VACATION", message: "Le cr\xE9neau ne correspond pas \xE0 la vacation de la classe op\xE9rationnelle.", ...context });
-    else if (assignment && hourIsBlockedForAssignment(problem, assignment, entry.dayOfWeek, period)) errors.push({ code: "BLOCKED_HOUR", message: "Un cours est plac\xE9 sur une heure bloqu\xE9e. G\xE9n\xE9rez l\u2019horaire \xE0 nouveau.", ...context });
+    else if (assignment && hourIsBlockedForAssignment(problem, assignment, entry.dayOfWeek, period)) errors.push({ code: "BLOCKED_HOUR", message: "Un cours est plac\xE9 sur une heure r\xE9serv\xE9e. G\xE9n\xE9rez l\u2019horaire \xE0 nouveau.", ...context });
     else if (isRestDay(entry.teacherId, entry.dayOfWeek, problem.availabilities)) errors.push({ code: "REST_DAY", message: "L\u2019enseignant est en repos ce jour.", ...context });
     else if (!teacherAvailableAt(entry.teacherId, entry.dayOfWeek, period, problem.availabilities)) errors.push({ code: "TEACHER_UNAVAILABLE", message: "L\u2019enseignant est indisponible sur cette p\xE9riode.", ...context });
   }
