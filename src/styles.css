@@ -1119,6 +1119,18 @@ button.sphere-content:focus-visible { outline: 2px solid #2563eb; outline-offset
   .sphere-wait { animation: none; }
 }
 
+/* Heures bloquées et heures libres de l'horaire (14/12/2026) : jaune rayé = heure bloquée ; bleu = heure libre (étude). */
+.horaire-bloquee { border-color: #d97706; color: #78350f; background: repeating-linear-gradient(45deg, #fde68a 0 8px, #fef3c7 8px 16px); }
+.horaire-libre { border-color: #0284c7; border-style: dashed; color: #075985; background: #e0f2fe; }
+html.dark .horaire-bloquee:not(.acadea-pdf *) { border-color: #b45309; color: #fef3c7; background: repeating-linear-gradient(45deg, #713f12 0 8px, #583310 8px 16px); }
+html.dark .horaire-libre:not(.acadea-pdf *) { border-color: #38bdf8; color: #bae6fd; background: #0c4a6e; }
+.horaire-choisi { border: 2px solid #14213d; background: #eef2ff; color: #14213d; }
+html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background: #1e3a5f; color: #f1f5f9; }
+/* La semaine entière s'affiche quand la place suffit (page ou drawer) ; sinon un jour à la fois. */
+.horaire-grille { container-type: inline-size; }
+.horaire-semaine { display: none; }
+@container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
+
 /* « Accueil plat » (demande de Pacifique, 8/12/2026) : Accueil de l'école et de la Coordination, comme l'onglet Élèves.
    Cartes blanches, bordure fine, ni ombre ni dégradé. */
 :root {
@@ -1228,15 +1240,3 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
   .relief-montants--icones[data-colonnes="2"] > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .relief-montants--icones[data-colonnes="1"] > div { grid-template-columns: minmax(0, 1fr); }
 }
-
-/* Heures bloquées et heures libres de l'horaire (14/12/2026) : jaune rayé = heure bloquée ; bleu = heure libre (étude). */
-.horaire-bloquee { border-color: #d97706; color: #78350f; background: repeating-linear-gradient(45deg, #fde68a 0 8px, #fef3c7 8px 16px); }
-.horaire-libre { border-color: #0284c7; border-style: dashed; color: #075985; background: #e0f2fe; }
-html.dark .horaire-bloquee:not(.acadea-pdf *) { border-color: #b45309; color: #fef3c7; background: repeating-linear-gradient(45deg, #713f12 0 8px, #583310 8px 16px); }
-html.dark .horaire-libre:not(.acadea-pdf *) { border-color: #38bdf8; color: #bae6fd; background: #0c4a6e; }
-.horaire-choisi { border: 2px solid #14213d; background: #eef2ff; color: #14213d; }
-html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background: #1e3a5f; color: #f1f5f9; }
-/* La semaine entière s'affiche quand la place suffit (page ou drawer) ; sinon un jour à la fois. */
-.horaire-grille { container-type: inline-size; }
-.horaire-semaine { display: none; }
-@container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
