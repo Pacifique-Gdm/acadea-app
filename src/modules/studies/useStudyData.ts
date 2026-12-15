@@ -12,10 +12,13 @@ import { currentTimetableEntries } from "./studyScope";
 import { completedStudyTimetables } from "./studySchedule";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 
 export function useStudyData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0, includeStudents = true, school?: Pick<School, "educationLevels" | "schoolType">) {
   // 11/12/2026 : sections à voir (vide = toute l'école) ; une classe de section inconnue reste cachée aux autres comptes.
   const sectionScope = useMemo(() => school ? visibilitySections(user, school) : userSectionIds(user), [school, user]);
+  // 14/12/2026 : comptes enseignants lus selon les sections du compte (une nouvelle écoute si ce périmètre change).
+  const teacherScope = useTeacherReadScope(user, school);
   const scope = `${user.id}:${user.role}:${schoolId}:${schoolYearId}:${userSectionIds(user).join(",")}`;
   const [dataScope, setDataScope] = useState(scope);
   const [teachers,setTeachers]=useState<StudyTeacher[]>([]),[subjects,setSubjects]=useState<StudySubject[]>([]),[classes,setClasses]=useState<StudyClass[]>([]),[students,setStudents]=useState<Student[]>([]),[assignments,setAssignments]=useState<PedagogicalAssignment[]>([]),[titulars,setTitulars]=useState<ClassTitular[]>([]),[availabilities,setAvailabilities]=useState<TeacherAvailability[]>([]),[periods,setPeriods]=useState<SchedulePeriod[]>([]),[timetables,setTimetables]=useState<Timetable[]>([]),[timetableEntries,setTimetableEntries]=useState<TimetableEntry[]>([]),[rooms,setRooms]=useState<StudyRoom[]>([]);
@@ -38,7 +41,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
       setLoadedSources((current) => current.has(source) ? current : new Set(current).add(source));
     };
     const unsubscribes = subscribeToStudyData({
-      user, schoolId, schoolYearId, includeStudents: false,
+      user, schoolId, schoolYearId, teacherScope, includeStudents: false,
       onTeachers: mark("teachers", setTeachers),
       onSubjects: mark("subjects", setSubjects),
       onClasses: mark("classes", setClasses),
@@ -58,7 +61,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
       onError: (cause) => { if (active) setError(loadErrorMessage(cause)); },
     });
     return () => { active = false; unsubscribes.forEach((unsubscribe) => unsubscribe()); };
-  }, [refreshToken, schoolId, schoolYearId, user, scope, loadRetryToken]);
+  }, [refreshToken, schoolId, schoolYearId, user, scope, loadRetryToken, teacherScope]);
   useEffect(() => {
     let active = true;
     setStudents([]);

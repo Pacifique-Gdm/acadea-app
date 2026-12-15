@@ -17,6 +17,7 @@ import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
 import { SECTIONS_REQUIRED_MESSAGE, isSectionRole, sectionsMissing } from "../../utils/sectionRoles";
 import { userSectionIds } from "../../utils/userSections";
 import { personnelInSectionScope } from "./personnelSectionScope";
+import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import { printPersonnelListPdf, printPersonnelProfilePdf } from "../../utils/personnelPdf";
 import { PersonnelProfileReadOnly } from "../../components/personnel/PersonnelProfileReadOnly";
 import { PersonnelPaymentHistory } from "../../components/personnel/PersonnelPaymentHistory";
@@ -85,11 +86,13 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
   useAutoDismissMessage(error, () => setError(""), ERROR_MESSAGE_DURATION_MS);
   useAutoDismissMessage(success, () => setSuccess(""), SUCCESS_MESSAGE_DURATION_MS);
 
+  // 14/12/2026 : Directeur ou Préfet : enseignants lus seulement dans ses sections (toutes = toute l'école).
+  const teacherScope = useTeacherReadScope(user, school);
   useEffect(() => subscribeToSchoolPersonnel({
-    user, schoolId: school.id,
+    user, schoolId: school.id, teacherScope,
     onData: (items) => { setPersonnel(items); setSelected((current) => current && !isServicePersonnel(current) ? items.find((item) => item.id === current.id) : current); setLoading(false); setErrorLoad(""); },
     onError: (cause) => { setLoading(false); setErrorLoad(loadErrorMessage(cause)); },
-  }), [school.id, user, errorLoadRetry.token]);
+  }), [school.id, user, errorLoadRetry.token, teacherScope]);
   useEffect(() => subscribeToServicePersonnel({
     user, schoolId: school.id,
     onData: (items) => { setServicePersonnel(items); setSelected((current) => current && isServicePersonnel(current) ? items.find((item) => item.id === current.id) : current); setServiceLoading(false); },

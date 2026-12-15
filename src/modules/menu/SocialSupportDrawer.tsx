@@ -1,5 +1,6 @@
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { countLabel } from "../../utils/plural";
+import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import type { ReactNode } from "react";
 import { SocialSupportCreateForm } from "./SocialSupportCreateForm";
 import { beneficiariesPdfHeading, beneficiariesPdfTable, historyPdfHeading, supportFeeRows, supportNatureLabel, supportNatures, supportReasonLabel, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
@@ -148,6 +149,8 @@ export function SocialSupportDrawer({
     }, (cause) => { setLoadError(loadErrorMessage(cause)); setLoading(false); }));
     return () => stops.forEach((stop) => stop());
   }, [scopeKey]);
+  // 14/12/2026 : Directeur ou Préfet : enseignants lus seulement dans ses sections (toutes = toute l'école).
+  const teacherScope = useTeacherReadScope(user, school);
   useEffect(() => {
     // Caissier, Secrétaire : liste lue par le serveur (sans montant), seulement pour écrire le responsable.
     if (user.role === "cashier" || user.role === "secretary") {
@@ -158,6 +161,7 @@ export function SocialSupportDrawer({
     const a = subscribeToSchoolPersonnel({
       user,
       schoolId: school.id,
+      teacherScope,
       onData: (list) => { setAccounts(list); setAccountsReady(true); },
       onError,
     });
@@ -171,7 +175,7 @@ export function SocialSupportDrawer({
       a();
       b();
     };
-  }, [user, school.id]);
+  }, [user, school.id, teacherScope]);
   const people = useMemo(() => (accountsReady && staffReady ? toSupportPeople([...accounts, ...staff]) : null), [accountsReady, staffReady, accounts, staff]);
   useEffect(() => { if (readOnly) setData(initialData); }, [initialData, readOnly]);
   useEffect(() => {
