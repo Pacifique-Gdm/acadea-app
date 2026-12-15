@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatCurrencyMoney } from "../../utils/currency";
+import { refusedPaymentsNoticeKey } from "./offlineIntervention";
 import { paymentDetails, refusedPayments, refusedPaymentsLabel } from "./offlinePaymentNotices";
 
 describe("compteur des paiements refusés et liste détaillée (14/12/2026)", () => {
@@ -9,6 +10,21 @@ describe("compteur des paiements refusés et liste détaillée (14/12/2026)", ()
     expect(refusedPayments([row("CONFLICT"), row("REJECTED"), row("RETRYABLE_ERROR"), row("SERVER_CONFIRMED"), row("REJECTED", "grade")])).toHaveLength(2);
     expect(refusedPaymentsLabel(1)).toBe("1 paiement refusé");
     expect(refusedPaymentsLabel(2)).toBe("2 paiements refusés");
+  });
+  it("l'avis se retire après lecture seulement pour des paiements refusés, et revient à chaque nouveau refus", () => {
+    const row = (id: string, status: string, kind = "payment_proposal") => ({ id, kind, status }) as never;
+    const base = { operations: [row("a", "REJECTED"), row("b", "SERVER_CONFIRMED")], unreadableCount: 0, authRequired: false };
+    const read = refusedPaymentsNoticeKey(base);
+    expect(read).not.toBe("");
+    expect(refusedPaymentsNoticeKey({ ...base, operations: [...base.operations, row("c", "CONFLICT")] })).not.toBe(read);
+    expect(refusedPaymentsNoticeKey({ ...base, operations: [...base.operations, row("c", "REJECTED", "student_enrollment")] })).toBe("");
+    expect(refusedPaymentsNoticeKey({ ...base, operations: [] })).toBe("");
+    expect(refusedPaymentsNoticeKey({ ...base, authRequired: true })).toBe("");
+    expect(refusedPaymentsNoticeKey({ ...base, unreadableCount: 1 })).toBe("");
+    expect(refusedPaymentsNoticeKey({ ...base, syncError: "échec" })).toBe("");
+    const panel = readFileSync(new URL("./OfflineQueuePanel.tsx", import.meta.url), "utf8");
+    expect(panel).toContain("{(needsIntervention ? !refusalsRead : notice) && !open && <Notice");
+    expect(panel).toContain("{refusedPaymentCount > 0 && <button");
   });
   it("montre l'élève et le montant ; ancienne saisie sans nom : nom de la liste préchargée", () => {
     const payload = { studentId: "s", feeTypeId: "f", amount: 12.5, currency: "USD" };

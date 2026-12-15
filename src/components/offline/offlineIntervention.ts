@@ -16,3 +16,17 @@ export function offlineInterventionNeeded({ loading, operations, unreadableCount
   if (outstanding < 1) return false;
   return operations.some((item) => item.status === "CONFLICT" || item.status === "REJECTED") || unreadableCount > 0 || authRequired || Boolean(syncError);
 }
+
+/**
+ * 15/12/2026 : l'avis restait toujours devant les boutons du haut de la page (« Historique » du Contrôle).
+ * Une fois la liste ouverte puis fermée, il se retire, mais SEULEMENT s'il ne reste que des paiements refusés : leur
+ * compteur rouge reste toujours en haut de l'écran. Rend une clé (la même liste de refus), ou "" quand l'avis doit rester.
+ * Un nouveau refus, une autre opération, une session à rétablir ou une erreur le montrent de nouveau.
+ */
+export function refusedPaymentsNoticeKey({ operations, unreadableCount, authRequired, readError, syncError }: {
+  operations: Pick<OfflineOperation, "id" | "kind" | "status">[]; unreadableCount: number; authRequired: boolean; readError?: unknown; syncError?: unknown;
+}) {
+  if (readError || syncError || authRequired || unreadableCount > 0) return "";
+  const refused = operations.filter((item) => item.status === "CONFLICT" || item.status === "REJECTED");
+  return refused.every((item) => item.kind === "payment_proposal") ? refused.map((item) => item.id).sort().join("|") : "";
+}

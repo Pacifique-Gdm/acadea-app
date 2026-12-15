@@ -13,7 +13,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { userFacingError } from "../../utils/userFacingError";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { registerOfflineQueueOpener } from "./offlineQueueOpener";
-import { offlineInterventionNeeded } from "./offlineIntervention";
+import { offlineInterventionNeeded, refusedPaymentsNoticeKey } from "./offlineIntervention";
 import { paymentDetails, refusedPaymentMessage, refusedPayments, refusedPaymentsLabel, stalePaymentsMessage, waitingPayments, waitingPaymentsLabel } from "./offlinePaymentNotices";
 import { loadOfflineContext, type OfflineContext } from "../../services/offlineContext";
 import { OPERATIONS_CHANGED_EVENT } from "../../services/onlinePaymentGuard";
@@ -174,6 +174,11 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   // le message revient au prochain lancement ou si le nombre de paiements en retard change.
   const [closedStaleMessage, setClosedStaleMessage] = useState("");
   const needsIntervention = offlineInterventionNeeded({ loading, operations, unreadableCount, authRequired, readError: error, syncError: action.error });
+  // Liste des paiements refusés déjà lue (ouverte puis fermée) : l'avis libère les boutons, le compteur rouge reste en haut.
+  const [readRefusals, setReadRefusals] = useState("");
+  const refusalsKey = loading ? "" : refusedPaymentsNoticeKey({ operations, unreadableCount, authRequired, readError: error, syncError: action.error });
+  const refusalsRead = refusalsKey !== "" && refusalsKey === readRefusals;
+  const closeOperations = () => { setOpen(false); if (refusalsKey) setReadRefusals(refusalsKey); };
   const showOperations = needsIntervention || !online || hasRetryable || authRequired;
   const canHideNotice = !needsIntervention && waitingPaymentCount > 0;
   useEffect(() => {
@@ -192,7 +197,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <button type="button" aria-label="Fermer ce message" title="Fermer" className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded" onClick={() => setClosedStaleMessage(staleMessage)}><X className="h-4 w-4" aria-hidden="true" /></button>
     </div>}
     {/* PR 330 : sous l'en-tête, jamais sur la flèche ↻ (seul moyen de réessayer). */}
-    {(notice || needsIntervention) && !open && <Notice tone="wait" data-offline-notice role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
+    {(needsIntervention ? !refusalsRead : notice) && !open && <Notice tone="wait" data-offline-notice role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
       action={showOperations || canHideNotice ? <div className={showOperations && canHideNotice ? "grid grid-cols-2 gap-2 sm:grid-cols-1" : "grid"}>
         {showOperations && <button type="button" className="secondary-button justify-center" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button>}
         {canHideNotice && <button type="button" className="secondary-button justify-center" onClick={() => setNotice("")}>Masquer</button>}
@@ -201,7 +206,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     </Notice>}
     {open && <section className={initialOpen ? "w-full rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl" : "fixed bottom-32 left-3 right-3 z-[80] max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[min(90vw,26rem)]"}
       aria-label="État des opérations hors connexion">
-      <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Opérations locales</h2>{!initialOpen && <button type="button" className="text-sm underline" onClick={() => setOpen(false)}>Fermer</button>}</div>
+      <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Opérations locales</h2>{!initialOpen && <button type="button" className="text-sm underline" onClick={closeOperations}>Fermer</button>}</div>
       {waitingPaymentCount > 0 && <p role="status" className="mt-2 rounded bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-900">{waitingPaymentsLabel(waitingPaymentCount)}</p>}
       {refusedPaymentCount > 0 && <p role="status" className="mt-2 rounded bg-red-50 px-2 py-1 text-sm font-semibold text-red-800">{refusedPaymentsLabel(refusedPaymentCount)}</p>}
       {staleMessage && <p role="alert" className="mt-2 rounded border border-red-300 bg-red-50 px-2 py-1 text-sm font-semibold text-red-800">{staleMessage}</p>}
