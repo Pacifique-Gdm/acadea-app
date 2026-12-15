@@ -137,5 +137,8 @@ describe("paiement hors ligne et flèche ↻", () => {
     const panel = readFileSync("src/components/offline/OfflineQueuePanel.tsx", "utf8");
     expect(panel).toContain('className="fixed left-3 right-3 top-[4.5rem] z-[80]');
     expect(panel).not.toContain("right-3 top-4 z-[80]");
+    // Avec le bandeau du site d'essai, il descend d'autant : la croix du tiroir ouvert reste libre.
+    expect(panel).toContain("data-offline-notice");
+    expect(readFileSync("src/styles.css", "utf8")).toContain("body:has([data-environment-banner]) [data-offline-notice] { top: 7rem; }");
   });
 });

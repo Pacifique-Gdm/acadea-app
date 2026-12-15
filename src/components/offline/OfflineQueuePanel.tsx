@@ -192,7 +192,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <button type="button" aria-label="Fermer ce message" title="Fermer" className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded" onClick={() => setClosedStaleMessage(staleMessage)}><X className="h-4 w-4" aria-hidden="true" /></button>
     </div>}
     {/* PR 330 : sous l'en-tête, jamais sur la flèche ↻ (seul moyen de réessayer). */}
-    {(notice || needsIntervention) && !open && <Notice tone="wait" role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
+    {(notice || needsIntervention) && !open && <Notice tone="wait" data-offline-notice role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
       action={showOperations || canHideNotice ? <div className={showOperations && canHideNotice ? "grid grid-cols-2 gap-2 sm:grid-cols-1" : "grid"}>
         {showOperations && <button type="button" className="secondary-button justify-center" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button>}
         {canHideNotice && <button type="button" className="secondary-button justify-center" onClick={() => setNotice("")}>Masquer</button>}
