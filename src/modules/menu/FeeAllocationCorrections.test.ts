@@ -33,9 +33,9 @@ describe("2. l'état d'activation finit toujours de charger", () => {
   it("reste affiché pendant une mise à jour ou une erreur passagère (plus de démontage)", () => {
     expect(drawer).toContain("workspaces.length === 1 && !loading && workspaces[0].canConfigure && <FeeAllocationActivation");
   });
-  it("une erreur au premier chargement donne un message clair et « Réessayer »", () => {
-    expect(activation).toContain("L'état de la répartition n'a pas pu être chargé.");
-    expect(activation).toContain("onClick={() => setInitialRound(n => n + 1)}>Réessayer</button>");
+  it("une erreur au premier chargement donne un message clair, relu à la réouverture du tiroir", () => {
+    expect(activation).toContain("<ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load=\"L'état de la répartition n'a pas pu être chargé\"");
+    expect(activation).not.toContain(">Réessayer</button>");
   });
 });
 
@@ -63,13 +63,13 @@ describe("3 à 11. présentation", () => {
   });
   it("7. un frais déjà réparti n'est pas proposé à la publication, avec une phrase (correction 1.20.1 : frais par frais)", () => {
     expect(activation).toContain("pendingPublications(workspace.configs, view?.versions ?? [], view?.status ?? 'EN_PREPARATION')");
-    expect(activation).toContain("{plan.locked > 0 && !planCount && <p className=\"text-justify text-sm\" data-draft-locked>{DRAFT_LOCKED_TEXT}</p>}");
+    expect(activation).toContain("{plan.locked > 0 && !planCount && <p className=\"text-left text-sm\" data-draft-locked>{DRAFT_LOCKED_TEXT}</p>}");
     expect(DRAFT_LOCKED_TEXT).toContain("déjà réparti");
   });
-  it("8. textes justifiés dans le drawer et ses formulaires", () => {
-    expect(drawer.match(/text-justify/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(social).toContain("<div className=\"text-justify\" data-justified>");
-    expect(sharing).toContain("grid gap-1 text-justify text-sm");
+  it("8. textes alignés à gauche, jamais justifiés, dans le drawer et ses formulaires", () => {
+    for (const source of [drawer, social, sharing, activation]) expect(source).not.toContain("text-justify");
+    expect(social).toContain("<div className=\"text-left\" data-justified>");
+    expect(sharing).toContain("grid gap-1 text-left text-sm");
   });
   it("9. « Actualiser » : bouton icône, à droite de la ligne du statut (21/11)", () => {
     expect(activation).not.toContain(">Actualiser</Action>");

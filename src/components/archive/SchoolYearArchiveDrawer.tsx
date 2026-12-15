@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminDrawer } from "../ui/AdminDrawer";
 import { listArchivedYears, readArchivedYear, type ArchivedYear, type ArchiveSummary } from "../../services/schoolYearArchive";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { createLoadCache } from "../../utils/loadCache";
 import { auth } from "../../firebase";
 import { LoadingSkeleton } from "../ui";
 import { isHiddenSchoolYear } from "../../utils/schoolYears";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 /** Archives gardées pendant la session : rouvrir le tiroir les affiche tout de suite. La liste
  * est relue seulement si l'année active de l'école change (une année vient d'être archivée).
@@ -77,7 +78,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     setLoading(true); setError("");
     // 11/12/2026 : les années « … (ne pas utiliser) » restent cachées ici aussi, comme partout (règle du 18/11/2026).
     archivedYearsCache.load(yearsKey, () => listArchivedYears(schoolId).then(({ years: result }) => result.filter((year) => !isHiddenSchoolYear(year)))).then((result) => { if (active) setYears(result); })
-      .catch((cause) => { if (active) setError(userFacingError(cause, "Archives indisponibles.")); })
+      .catch((cause) => { if (active) setError(loadErrorMessage(cause)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [schoolId, yearsKey, retry, switcher]);
@@ -88,7 +89,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     if (cached) { setSummary(cached); setError(""); return; }
     setSummary(undefined); setLoading(true); setError("");
     try { setSummary(await archiveSummaryCache.load(`${viewerId()}:${schoolId}:${yearId}`, () => readArchivedYear(schoolId, yearId))); }
-    catch (cause) { setError(userFacingError(cause, "Archives indisponibles.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setLoading(false); }
   }
   const current: SchoolYearDrawerRow | undefined = currentYear && !isHiddenSchoolYear(currentYear) ? { id: currentYear.id, name: currentYear.name, archived: currentYear.status === "archived" } : undefined;
@@ -99,9 +100,9 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
   const selectedRow = rows.find((row) => row.id === selectedYearId);
   // Vue 2 (contenu archivé) : la croix habituelle revient à la liste des années.
   return <AdminDrawer title="Année scolaire" closeLabel={selectedYearId ? "Revenir à la liste des années" : "Fermer les années scolaires"} onClose={selectedYearId ? () => { setSelectedYearId(""); setSummary(undefined); setError(""); } : onClose}>
-    <p className="mb-4 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900" data-year-drawer-sentence>{selectedYearId ? yearDrawerArchiveSentence(selectedRow?.name ?? summary?.year.name ?? "") : YEAR_DRAWER_LIST_SENTENCE}</p>
+    <Notice tone="info" data-year-drawer-sentence className="mb-4">{selectedYearId ? yearDrawerArchiveSentence(selectedRow?.name ?? summary?.year.name ?? "") : YEAR_DRAWER_LIST_SENTENCE}</Notice>
     {yearSelector && !selectedYearId && <div className="mb-4 min-w-0" data-year-selector>{yearSelector}</div>}
-    <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} />
+    <ErrorNotice className="mb-3" error={error} onRetry={() => { if (selectedYearId) void openYear(selectedYearId); else setRetry((value) => value + 1); }} load="L'année archivée n'a pas pu être chargée" />
     {!selectedYearId && <div className="grid min-w-0 gap-2" data-year-list>
       {rows.map((row) => <SchoolYearDrawerRowCard key={row.id} row={row} shown={row.id === shownYearId}
         onShow={() => { if (switcher) switcher.onShowYear(row.id); else if (row.archived) void openYear(row.id); }} />)}
@@ -112,7 +113,7 @@ export function SchoolYearArchiveDrawer({ schoolId, activeSchoolYearId, onClose,
     {selectedYearId && loading && <LoadingSkeleton label="Chargement des archives…" shape="rows" />}
     {selectedYearId && !loading && summary && <section className="grid gap-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2"><h3 className="break-words font-bold">{summary.title} · {summary.year.name}</h3>{selectedRow && <YearTags row={selectedRow} shown={false} />}</div>
-      {summary.truncated && <p className="text-sm text-amber-800">Les 100 premières opérations de chaque catégorie sont affichées.</p>}
+      {summary.truncated && <Notice tone="wait">Les 100 premières opérations de chaque catégorie sont affichées.</Notice>}
       {summary.items.length ? summary.items.map((item, index) => <article key={`${item.label}-${index}`} className="rounded border border-slate-200 bg-white p-3"><p className="font-semibold">{item.label}</p><p className="text-sm text-slate-600">{item.detail}</p></article>) : <p className="rounded bg-slate-50 p-4 text-sm text-slate-600">Aucune donnée historique autorisée pour cette année.</p>}
     </section>}
   </AdminDrawer>;

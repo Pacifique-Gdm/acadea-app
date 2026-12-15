@@ -1,5 +1,6 @@
-import { composePublishedEntries, timetableSection } from "./timetableValidationBundle.js";
+import { FREE_HOUR_LABEL, composePublishedEntries, timetableSection } from "./timetableValidationBundle.js";
 import { createClassSectionResolver, sectionInScope } from "../../src/utils/classSection.js";
+import { entryClasses, publishedBlockedHours, publishedFreeHours, publishedHourPlans } from "./publishedHourPlan.js";
 import { authoritySectionsFor, profileSections } from "./studySectionScope.js";
 
 const MAX_ACTIVE_PUBLICATIONS = 5;
@@ -82,6 +83,11 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     const sectionOfClassId = (classId) => sectionOfClass(classId);
     entries = composedEntries.filter((entry) => sectionInScope(sectionScope, sectionOfClassId(entry.classId)));
   }
+  // Heures réservées et heures libres : seulement les horaires qui portent leur copie figée (14/12/2026).
+  const publishedRows = published.docs.map((snapshot) => ({ id: snapshot.id, sectionId: snapshot.data()?.sectionId, hourPlan: snapshot.data()?.hourPlan }));
+  const hourPlans = publishedHourPlans(publishedRows);
+  const planIds = new Set(hourPlans.map((item) => item.id));
+  const planClasses = hourPlans.length ? (await db.collection("classes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get()).docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id })) : [];
   const wholeSchool = published.docs.find((snapshot) => !timetableSection(snapshot.data()));
   const timetable = wholeSchool ?? [...published.docs].sort((left, right) => (right.data()?.version ?? 0) - (left.data()?.version ?? 0))[0];
 
@@ -124,6 +130,7 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
     const periodText = text(period?.label);
     const displayTeacherName = await resolvedTeacherName(teacher);
     const displayClassName = await operationalLabels(entry, schoolClass);
+    const classLabels = planIds.has(entry.scheduleId) ? [...new Set(entryClasses(entry, planClasses).map(className).filter(Boolean))] : undefined;
     return {
       dayOfWeek: DAY_ORDER.has(entry.dayOfWeek) ? entry.dayOfWeek : "unknown",
       periodLabel: periodText ? [periodText, startTime && endTime ? `${startTime}–${endTime}` : ""].filter(Boolean).join(" · ") : "Période indisponible",
@@ -131,8 +138,31 @@ export async function readPublishedTimetable({ db, caller, schoolYearId }) {
       classLabel: displayClassName || "Classe opérationnelle indisponible",
       subjectLabel: text(subject?.name) || "Matière indisponible",
       teacherDisplayName: displayTeacherName || (teacher ? "Nom enseignant non renseigné" : "Enseignant indisponible"),
+      ...(classLabels ? { kind: "course", endTime: endTime || null, classLabels } : {}),
     };
   }));
+  if (hourPlans.length) {
+    const sectionOfClass = createClassSectionResolver({ classes: planClasses });
+    const allowed = (schoolClass) => !sectionScope.length || sectionInScope(sectionScope, sectionOfClass(schoolClass));
+    const free = publishedFreeHours({ plans: hourPlans, published: publishedRows, classes: planClasses, allowed });
+    // Les classes que ce compte voit dans chaque publication (celles de ses cours pour un enseignant).
+    const classesByPlan = new Map(hourPlans.map((plan) => [plan.id, [...new Map([
+      ...entries.filter((entry) => entry.scheduleId === plan.id).flatMap((entry) => entryClasses(entry, planClasses)),
+      ...(teacherId ? [] : free.filter((item) => item.planId === plan.id).map((item) => item.schoolClass)),
+    ].filter(allowed).map((item) => [item.id, item])).values()]]));
+    for (const hour of publishedBlockedHours({ plans: hourPlans, published: publishedRows, classesByPlan })) {
+      rows.push({ dayOfWeek: hour.dayOfWeek, periodLabel: `${hour.startTime}–${hour.endTime}`, startTime: hour.startTime, classLabel: hour.scopeLabel,
+        subjectLabel: hour.label, teacherDisplayName: "", kind: "blocked", endTime: hour.endTime, classLabels: [...new Set(hour.classes.map(className).filter(Boolean))] });
+    }
+    // Une heure libre est celle d'une classe, pas d'un enseignant.
+    if (!teacherId) rows.push(...(await Promise.all(free.map(async (hour) => {
+      const period = await reference("schedulePeriods", hour.periodId);
+      const startTime = time(period?.startTime), endTime = time(period?.endTime), label = className(hour.schoolClass);
+      if (!startTime || !endTime || !label) return undefined;
+      return { dayOfWeek: hour.dayOfWeek, periodLabel: [text(period?.label), `${startTime}–${endTime}`].filter(Boolean).join(" · "), startTime, classLabel: label,
+        subjectLabel: FREE_HOUR_LABEL, teacherDisplayName: "", kind: "free", endTime, classLabels: [label] };
+    }))).filter(Boolean));
+  }
   rows.sort((a, b) => (DAY_ORDER.get(a.dayOfWeek) ?? 99) - (DAY_ORDER.get(b.dayOfWeek) ?? 99)
     || (a.startTime || "99:99").localeCompare(b.startTime || "99:99")
     || a.classLabel.localeCompare(b.classLabel, "fr")

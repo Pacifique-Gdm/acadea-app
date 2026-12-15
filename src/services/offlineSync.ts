@@ -18,7 +18,12 @@ export function offlineRetryDelay(attempts: number, random = Math.random()): num
 }
 
 async function submit(scope: OfflineScope, operation: PendingOperation): Promise<void> {
-  const token = await getCurrentFirebaseIdToken();
+  const token = await getCurrentFirebaseIdToken().catch((cause: unknown) => {
+    // Rien n'est parti : ce n'est jamais un doute sur un paiement.
+    const error = (cause instanceof Error ? cause : new Error(String(cause))) as Error & { network?: boolean };
+    error.network = true;
+    throw error;
+  });
   if (auth?.currentUser?.uid !== scope.userId) {
     const error = new Error("Le compte connecté ne correspond plus au brouillon local.") as Error & { code: string };
     error.code = "auth/account-mismatch";
@@ -63,9 +68,17 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   let response: Response;
   let result: ApiResult;
   try {
-    response = await fetch(resolveApiUrl(endpoint), { method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...VERSION_HEADERS },
-      body: JSON.stringify(body), signal: controller.signal });
+    try {
+      response = await fetch(resolveApiUrl(endpoint), { method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...VERSION_HEADERS },
+        body: JSON.stringify(body), signal: controller.signal });
+    } catch (cause) {
+      // Aucune réponse : refus du RÉSEAU. Le renvoi garde le même numéro interne ; le serveur rend alors le même paiement.
+      const error = new Error("Réseau indisponible : l'opération est gardée sur cet appareil.") as Error & { network: boolean; cause: unknown };
+      error.network = true;
+      error.cause = cause;
+      throw error;
+    }
     result = await response.json().catch(() => ({})) as ApiResult;
   } finally {
     clearTimeout(timeout);
@@ -88,6 +101,26 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   }
 }
 
+/** Consigne d'un paiement hors ligne refusé pour son montant ou une règle : il n'est jamais renvoyé. */
+export const SHOW_ADMIN = "Montrez-le à l'Administrateur.";
+
+/** Ajoute la consigne une seule fois : le serveur l'écrit déjà pour une date de saisie refusée. */
+function withShowAdmin(message: string | undefined): string {
+  const reason = (message || "Paiement refusé.").trim();
+  return reason.endsWith(SHOW_ADMIN) ? reason : `${reason} ${SHOW_ADMIN}`;
+}
+
+/**
+ * PR 330 (décision de Pacifique, 14/12/2026) : un paiement hors ligne n'est renvoyé que si le refus vient du réseau
+ * ou d'une erreur passagère (aucune réponse, session à rétablir, 408/425/429, erreur 5xx, accusé incomplet), toujours
+ * avec le même numéro interne : le serveur rend alors le même paiement. Refus de montant ou de règle : jamais renvoyé.
+ */
+export function paymentFailureStatus(error: { status?: number }): "RETRYABLE_ERROR" | "REJECTED" | "CONFLICT" {
+  if (error.status === 409) return "CONFLICT";
+  if (error.status && error.status >= 400 && error.status < 500 && ![401, 408, 425, 429].includes(error.status)) return "REJECTED";
+  return "RETRYABLE_ERROR";
+}
+
 async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise<OfflineSyncResult> {
   if (auth?.currentUser?.uid !== scope.userId) return "AUTH_REQUIRED";
   const { operations } = await inspectOfflineOperations(scope) as { operations: PendingOperation[] };
@@ -96,7 +129,9 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
     if (["SERVER_CONFIRMED", "CONFLICT", "REJECTED"].includes(operation.status)) continue;
     if (operation.status === "SYNCING") await transitionOfflineOperation(scope, operation.id, "RETRYABLE_ERROR", "Vérification après interruption.");
     if (Date.parse(operation.expiresAt) <= Date.now()) {
-      await transitionOfflineOperation(scope, operation.id, "REJECTED", "Brouillon expiré : vérification humaine nécessaire.");
+      await transitionOfflineOperation(scope, operation.id, "REJECTED", operation.kind === "payment_proposal"
+        ? "Ce paiement n'a pas été enregistré : il n'a pas été envoyé dans les 30 jours. Montrez-le à l'Administrateur."
+        : "Brouillon expiré : vérification humaine nécessaire.");
       onChange?.();
       continue;
     }
@@ -113,6 +148,11 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
       const authenticationFailure = error.status === 401 || error.code === "unauthenticated"
         || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
       const temporaryFailure = [408, 425, 429].includes(error.status ?? 0);
+      if (operation.kind === "payment_proposal" && !authenticationFailure && paymentFailureStatus(error) !== "RETRYABLE_ERROR") {
+        await transitionOfflineOperation(scope, operation.id, paymentFailureStatus(error), withShowAdmin(error.message));
+        onChange?.();
+        continue;
+      }
       const status = error.status === 409 ? "CONFLICT" : authenticationFailure || temporaryFailure || !error.status || error.status >= 500
         ? "RETRYABLE_ERROR" : "REJECTED";
       await transitionOfflineOperation(scope, operation.id, status, error.message || "Réponse serveur indisponible.");

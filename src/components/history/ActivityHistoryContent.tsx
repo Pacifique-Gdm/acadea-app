@@ -9,6 +9,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { localDateInputValue } from "../../utils/coordinationDates";
 import { espacesInsecables } from "../../utils/espacesInsecables";
 import { LoadingSkeleton } from "../ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 export function ActivityHistoryContent({
   user,
@@ -18,6 +19,7 @@ export function ActivityHistoryContent({
   loading = false,
   error = "",
   schoolYearId,
+  onRetry,
 }: {
   user: AppUser;
   data: AppData;
@@ -26,6 +28,7 @@ export function ActivityHistoryContent({
   loading?: boolean;
   error?: string;
   schoolYearId?: string;
+  onRetry?: () => unknown;
 }) {
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | ActivityHistoryItem["type"]>("all");
@@ -50,7 +53,7 @@ export function ActivityHistoryContent({
     setPedagogicalErrorLoad("");
     void listPedagogicalHistory(user.schoolId, scopedYearId).then((page) => {
       if (active) { setPedagogicalLogs(page.items); setPedagogicalCursor(page.nextCursor); }
-    }).catch(() => { if (active) setPedagogicalErrorLoad("Impossible de charger les activités pédagogiques. Veuillez réessayer."); })
+    }).catch((cause) => { if (active) setPedagogicalErrorLoad(loadErrorMessage(cause)); })
       .finally(() => { if (active) setPedagogicalLoading(false); });
     return () => { active = false; };
   }, [role, scopedYearId, user.schoolId, pedagogicalErrorLoadRetry.token]);
@@ -105,9 +108,9 @@ export function ActivityHistoryContent({
   return (
     <div className="grid w-full min-w-0 max-w-full gap-4">
       {loading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
-      {!loading && error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-4 text-sm text-red-700">Impossible de charger l’historique. Veuillez réessayer.</p>}
+      {!loading && <ErrorNotice error={error} onRetry={onRetry} load="L'historique n'a pas pu être chargé" />}
       {!loading && !error && <>
-      <ErrorNotice error={pedagogicalErrorLoad} onRetry={pedagogicalErrorLoadRetry.retry} /><ErrorNotice error={pedagogicalError} />
+      <ErrorNotice error={pedagogicalErrorLoad} onRetry={pedagogicalErrorLoadRetry.retry} load="Les activités pédagogiques n'ont pas pu être chargées" /><ErrorNotice error={pedagogicalError} />
       {pedagogicalLoading && <LoadingSkeleton label="Chargement des activités pédagogiques…" shape="rows" count={2} />}
       {/* Administrateur, sur ordinateur : les 5 filtres sur une seule ligne (data-drawer-line, styles.css). */}
       <div className="grid min-w-0 gap-4" data-drawer-line={role === "admin" ? "tight" : undefined}>

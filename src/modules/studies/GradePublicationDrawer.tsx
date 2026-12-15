@@ -16,6 +16,8 @@ import type { StudyClass, StudySubject } from "./studyTypes";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../../components/ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 type Options = Awaited<ReturnType<typeof loadGradePublicationOptions>>;
 type Screen = "classes" | "report" | "options" | "titular";
@@ -27,6 +29,7 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
   const [screen, setScreen] = useState<Screen>("classes");
   const [classId, setClassId] = useState("");
   const [options, setOptions] = useState<Options>();
+  /** Relit les publications après « une autre personne a déjà publié ». */
   const [optionsAttempt, setOptionsAttempt] = useState(0);
   const [report, setReport] = useState<ConsolidatedClassReport>();
   const [loading, setLoading] = useState(false);
@@ -56,7 +59,7 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
     let active = true;
     setOptions(undefined);
     loadGradePublicationOptions(school.id, year.id, classId).then((value) => { if (active) setOptions(value); })
-      .catch((cause: unknown) => { if (active) setErrorLoad(userFacingError(cause, "Types de frais indisponibles.")); });
+      .catch((cause: unknown) => { if (active) setErrorLoad(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, classId, screen, optionsAttempt, errorLoadRetry.token]);
 
@@ -64,7 +67,7 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
   async function showReport(nextClassId: string) {
     setClassId(nextClassId); setScreen("report"); setReport(undefined); setError(""); setLoading(true);
     try { setReport((await loadDirectorConsolidatedReport(school.id, year.id, nextClassId)).report); }
-    catch (cause) { setError(userFacingError(cause, "Fiche consolidée indisponible.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setLoading(false); }
   }
   function openOptions(nextClassId: string) {
@@ -114,9 +117,7 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
   }
 
   return <AdminDrawer width={screen === "report" ? "wide" : "default"} title={screenTitles[screen]} closeLabel={screen === "classes" ? "Revenir au Menu" : "Revenir aux classes"} onClose={() => { if (screen === "classes") onClose(); else { setScreen("classes"); setError(""); } }}>
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
-    {error && screen === "options" && !options && <button type="button" className="secondary-button mb-3 w-full justify-center" onClick={() => { setError(""); setOptionsAttempt((attempt) => attempt + 1); }}>Réessayer le chargement</button>}
-    {error && screen === "report" && !loading && !report && <button type="button" className="secondary-button mb-3 w-full justify-center" onClick={() => void showReport(classId)}>Réessayer la fiche</button>}
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les choix de publication n'ont pas pu être chargés" /><ErrorNotice error={error} load={screen === "report" && !loading && !report ? "La fiche n'a pas pu être chargée" : undefined} />
     {screen === "classes" && <GradePublicationClasses school={school} year={year} classes={classes} subjects={subjects} place={place} onPlace={setPlace} onReport={(id) => void showReport(id)} onPublish={openOptions} onTitular={(id) => { setClassId(id); setError(""); setScreen("titular"); }} />}
     {screen === "titular" && selectedClass && <TitularChoice school={school} year={year} schoolClass={selectedClass} onCancel={() => setScreen("classes")} onDone={() => setScreen("classes")} />}
     {screen === "report" && (loading ? <LoadingSkeleton label="Chargement…" shape="rows" /> : report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selectedClass?.name ?? "Classe"} /> : !error ? <p>Aucune fiche disponible.</p> : null)}
@@ -135,10 +136,10 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
       {slotHistory.length > 0 && <section className="rounded border border-slate-200 bg-white p-3 text-xs text-slate-600"><h3 className="font-bold">Publications de cette période</h3><ul className="mt-1 grid gap-1">{slotHistory.map((item) => <li key={item.publicationId}>{item.publishedByName ? `${item.publishedByName}${item.publishedByFunction ? `, ${item.publishedByFunction}` : ""}, ` : ""}{dateHourText(item.publishedAt, school.timeZone)}{item.withdrawn ? " (retirée)" : ""}</li>)}</ul></section>}
       <fieldset className="grid gap-1"><legend className="text-sm font-semibold">Pourcentage</legend><div className="grid grid-cols-2 gap-2"><select className="input min-w-0" aria-label="Comparaison du pourcentage" value={percentageOperator} onChange={(event) => { setPercentageOperator(event.target.value as "" | PublicationComparison); changeCriteria(); }}><option value="">Aucun critère</option><option value="gte">Pourcentage ≥</option><option value="lt">Pourcentage &lt;</option></select><input className="input min-w-0" type="number" min="0" max="100" step="any" aria-label="Valeur du pourcentage" value={percentageValue} disabled={!percentageOperator} onChange={(event) => { setPercentageValue(event.target.value); changeCriteria(); }} /></div></fieldset>
       <fieldset className="grid gap-1"><legend className="text-sm font-semibold">Type de frais</legend><div className="grid grid-cols-2 gap-2"><select className="input min-w-0" aria-label="Type de frais et comparaison" value={feeChoice} onChange={(event) => { setFeeChoice(event.target.value); changeCriteria(); }}><option value="">Aucun critère</option>{options?.feeTypes.flatMap((item) => ([<option key={`${item.id}-gte`} value={choiceValue(item.id, "gte")}>{item.name} ≥</option>, <option key={`${item.id}-lt`} value={choiceValue(item.id, "lt")}>{item.name} &lt;</option>]))}</select><div className="relative min-w-0"><input className="input w-full pr-14" inputMode="decimal" aria-label="Montant payé" value={amount} disabled={!feeChoice} onChange={(event) => { setAmount(formatMoneyInput(event.target.value)); changeCriteria(); }} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">{options?.currency === "CDF" ? "CDF" : "USD"}</span></div></div></fieldset>
-      {options && options.feeTypes.length === 0 && <p role="status" className="text-sm text-slate-600">Aucun type de frais applicable à cette classe n'est configuré.</p>}
+      {options && options.feeTypes.length === 0 && <Notice tone="info" role="status">Aucun type de frais applicable à cette classe n'est configuré.</Notice>}
       {published && <section role="status" className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800"><p>Publication confirmée : {countLabel(published.publishedCount, "élève")}, {countLabel(published.notificationCount, "notification")}.</p><label className="mt-3 grid gap-1">Pour retirer cette publication, saisissez RETIRER CETTE PUBLICATION<input className="input" value={withdrawText} onChange={(event) => setWithdrawText(event.target.value)} /></label><button className="secondary-button mt-2 w-full justify-center" type="button" disabled={publishing || withdrawText !== "RETIRER CETTE PUBLICATION"} onClick={() => void withdraw()}>Retirer cette publication</button></section>}
       <button type="button" className="primary-button w-full justify-center" disabled={publishing || !options || year.status !== "active" || !validation?.validated} onClick={() => void submit()}>{publishing ? "Chargement…" : "Publier"}</button>
-      {year.status !== "active" && <p className="text-sm text-amber-800">Année archivée : consultation uniquement.</p>}
+      {year.status !== "active" && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
       </>}
     </div>}
   </AdminDrawer>;

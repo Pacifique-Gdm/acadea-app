@@ -258,6 +258,9 @@ export interface Payment {
   amount: number;
   paidAt: string;
   createdAt?: string;
+  /** Saisie hors ligne : moment de la saisie sur le téléphone (paidAt = ce jour-là ; createdAt = envoi). */
+  offlineProposal?: boolean;
+  proposedAt?: string | null;
   receiptNumber?: string;
   cashierName: string;
   note?: string;

@@ -45,7 +45,7 @@ describe("Tiroirs : une seule ligne sur ordinateur", () => {
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "personnel") return <div className="grid min-w-0 gap-2" data-drawer-line="tight">', "\n", ["<SchoolPdfControls", "Rechercher", "Filtrer par rôle", "Filtrer par statut"]],
     ["modules/coordination/CoordinationMenu.tsx", 'if (drawer === "history") return <div className="grid min-w-0 gap-2" data-drawer-line>', "\n", ["<SchoolPdfControls", "Rechercher"]],
     ["modules/teacher/ConsolidatedGradesView.tsx", 'data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}', "<ErrorNotice", ["Type de filtre", "Choix correspondant", "Exporter PDF", "Période de référence"]],
-    ["modules/studies/GradeValidationContent.tsx", '<div className="grid gap-4" data-drawer-line>', "{classId && !status", ['"list">Classe', '"list">Période']],
+    ["modules/studies/GradeValidationContent.tsx", '<div className="grid gap-4" data-drawer-line>', "{!status && !loadError", ['<ChoiceList label="Classe"', '"list">Période']],
     ["modules/teacher/TeacherGradingDrawer.tsx", '<div className="grid gap-4" data-drawer-line>', "Cote maximale", ['"list">Cours', '"list">Période']],
     ["modules/secretary/SecretaryMedicalTools.tsx", 'shadow-sm" data-drawer-line>', "filteredStudents.length === 0 ?", ["Type de filtre", "Réinitialiser le filtre", "Exporter PDF", '"list">Section', '"list">Classe précise']],
     ["modules/biometrics/BiometricStudentsPage.tsx", '<div className="grid gap-2" data-drawer-line>', "</AdminDrawer>", ["Ajouter une empreinte", "Remplacer l’empreinte", "Désactiver l’empreinte", "Historique des empreintes"]],

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 const OPERATIONS = new Set([
   "students.count", "students.page", "dashboard.arrears", "dashboard.currency",
-  "valves.upload", "ai.secretary", "ai.studies",
+  "valves.upload", "ai.secretary", "ai.studies", "data.load",
 ]);
 const SERVICES = new Set(["api", "firestore", "storage", "functions", "browser-storage", "network", "unknown"]);
 const OPERATION_SERVICES = new Map([
@@ -13,6 +13,8 @@ const OPERATION_SERVICES = new Map([
   ["valves.upload", new Set(["storage", "browser-storage", "network", "unknown"])],
   ["ai.secretary", new Set(["functions", "network", "unknown"])],
   ["ai.studies", new Set(["functions", "network", "unknown"])],
+  // Écran de données non chargé (refus ou erreur d'Acadéa) : mêmes limites d'envoi que les autres.
+  ["data.load", new Set(["api", "firestore", "storage", "functions", "browser-storage", "network", "unknown"])],
 ]);
 const CODES = new Set([
   "resource-exhausted", "quota-exceeded", "permission-denied", "unauthenticated",

@@ -4,6 +4,7 @@ import { sendMessageReply, sendSchoolMessage } from "../../services/schoolMessag
 import { replyAsCoordination } from "../../services/coordinationMessaging";
 import { canReplyToMessage, isSchoolAdminToSchoolAdmin } from "../../utils/messageReplies";
 import { userFacingError } from "../../utils/userFacingError";
+import { Notice } from "../ui/Notice";
 
 /** Lot 23 : « Répondre » sous un message de la Coordination, de la Sous-coordination
  * ou du Super administrateur, pour les seuls rôles autorisés (jamais les parents). */
@@ -41,6 +42,6 @@ export function MessageReplyBox({ message, user, schoolYearId }: { message: Mess
         <button type="button" className="secondary-button" disabled={sending} onClick={() => setOpen(false)}>Annuler</button>
       </div>
     </>}
-    {status && <p role="status" className="text-xs font-semibold text-slate-600">{status}</p>}
+    {status && <Notice tone="info" role="status">{status}</Notice>}
   </div>;
 }

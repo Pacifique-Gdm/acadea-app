@@ -6,6 +6,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { unbreakableMoney, type AllocationRow, type AllocationSubLine } from "../../utils/feeAllocationView";
 import { BUTTON_ROW } from "./FeeAllocationSharing";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 /** « Répartir le Reste » (décision de l'utilisateur du 28/11/2026) : phrase à taper exactement (même texte que le serveur). */
 export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";
@@ -35,7 +37,7 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
     if (busy) return;
     setBusy(true); setError("");
     try { setPreview((await allocationRequest<{ preview: Preview }>("preview-sub-rest", { schoolId, rubricId: row.rubricId })).preview); setTyped(""); }
-    catch (cause) { setError(userFacingError(cause, "Aperçu de la répartition indisponible.")); } finally { setBusy(false); }
+    catch (cause) { setError(loadErrorMessage(cause)); } finally { setBusy(false); }
   }
   async function confirm() {
     if (busy || !confirmationMatches(typed, SUB_REST_PHRASE)) return;
@@ -52,12 +54,12 @@ export function SubRubricDetail({ row, sub, filterLabel, schoolId, canRedistribu
   const exact = confirmationMatches(typed, SUB_REST_PHRASE);
   // Modèle ECP, version 3 : détail d'une ligne « ↳↳ » (sous-sous-rubrique), présenté de la même façon.
   const parent = sub.level === 3 ? row.subLines?.find((line) => line.id === sub.parentId) : undefined;
-  return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-justify" data-justified data-sub-rubric-detail>
+  return <AdminDrawer title={`${sub.level === 3 ? "↳↳" : "↳"} ${sub.name}`} closeLabel="Fermer le détail de sous-rubrique" onClose={onClose}><div className="grid gap-3 text-left" data-justified data-sub-rubric-detail>
     {sub.level === 3 ? <p className="text-sm text-slate-600" data-child-rubric-detail>Sous-sous-rubrique de «&nbsp;{parent?.name ?? ""}&nbsp;», dans «&nbsp;{row.rubricName}&nbsp;»</p>
       : <p className="text-sm text-slate-600">Sous-rubrique de « {row.rubricName} »</p>}
-    <ErrorNotice error={error} />
+    <ErrorNotice error={error} load="Les mouvements de la sous-rubrique n'ont pas pu être chargés" />
     <dl className="grid gap-2 text-sm">{fields.map(([label, value]) => <div key={label}><dt className="font-semibold">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl>
-    {rest && redistributedAt && <p role="status" className="rounded border border-emerald-200 bg-emerald-50 p-2 text-sm text-emerald-800" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</p>}
+    {rest && redistributedAt && <Notice tone="info" role="status" data-rest-redistributed>{restRedistributedText(redistributedAt)} Le total de la rubrique n'a pas changé.</Notice>}
     {rest && !redistributedAt && canRedistribute && restAvailableMinor > 0 && !preview
       && <button type="button" className="primary-button min-h-11 w-full justify-center" disabled={busy} onClick={() => void open()} data-redistribute-rest>Répartir le Reste</button>}
     {rest && preview && <section className="grid gap-2 rounded border border-indigo-200 p-3 text-sm" aria-label="Confirmer la répartition du Reste" data-redistribute-confirm>

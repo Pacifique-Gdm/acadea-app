@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ArchiveRestore, Download, Eye, FileText, Plus, Search, Trash2 } from "lucide-react";
@@ -62,11 +63,14 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
   const [actionBusy, setActionBusy] = useState(false);
   const [pdfBusyId, setPdfBusyId] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadToken, setLoadToken] = useState(0);
+  const retryLoad = () => { setLoadError(""); setLoadToken((value) => value + 1); };
   const saveLock = useRef(false);
   const canManage = year.status === "active";
   const readOnly = !canManage || editing?.status === "archived";
 
-  useEffect(() => subscribeToCorrespondences({ user, schoolId: school.id, schoolYearId: year.id, onData: setItems, onError: (error) => setMessage(refreshErrorMessage(error)) }), [school.id, user, year.id]);
+  useEffect(() => subscribeToCorrespondences({ user, schoolId: school.id, schoolYearId: year.id, onData: (rows) => { setItems(rows); setLoadError(""); }, onError: (error) => setLoadError(refreshErrorMessage(error)) }), [school.id, user, year.id, loadToken]);
   useEffect(() => { if (!message) return; const timer = window.setTimeout(() => setMessage(""), 4000); return () => window.clearTimeout(timer); }, [message]);
   const filtered = useMemo(() => filterSecretaryCorrespondences(items, queryText, direction, outgoingType, priority, deliveryMode), [deliveryMode, direction, items, outgoingType, priority, queryText]);
 
@@ -204,7 +208,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
 
   return <section className="grid gap-4">
     <SectionTitle title="Courriers" subtitle="Courriers administratifs entrants et sortants." />
-    {message && <p className="rounded border border-slate-200 bg-white p-3 text-sm">{message}</p>}
+    <ErrorNotice error={loadError} onRetry={retryLoad} load="Les courriers n'ont pas pu être chargés" />{message && <p className="rounded border border-slate-200 bg-white p-3 text-sm">{message}</p>}
     <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto]">
       <button type="button" className="primary-button justify-center whitespace-nowrap px-3" disabled={!canManage} onClick={() => { setEditing(null); setInput(initialInput); setSelectedDirection(""); setFormOpen(true); }}><Plus className="h-4 w-4" /> Nouveau courrier</button>
       <label className="flex items-center gap-2 rounded border bg-white px-3"><Search className="h-4 w-4" /><input className="min-w-0 flex-1 py-2 outline-none" value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="Rechercher" /></label>

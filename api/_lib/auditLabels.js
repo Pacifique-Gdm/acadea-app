@@ -38,4 +38,6 @@ export const SERVER_AUDIT_LABELS = Object.freeze({
   "finance.allocation.draft_saved": "Brouillon de répartition enregistré",
   "finance.allocation.version_prepared": "Version de répartition préparée",
   "finance.allocation.social_part_published": "Partie 2 de répartition (cas sociaux) publiée",
+  "pedagogy.class_visit.deleted": "Suppression fiche de visite",
+  "pedagogy.orientation_note.deleted": "Suppression note de suivi",
 });

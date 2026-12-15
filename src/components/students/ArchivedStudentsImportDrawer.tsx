@@ -11,6 +11,8 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { withoutRealtimeCollections } from "../../utils/realtimeManagedCollections";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 import { traceLabel } from "./yearPassageTrace";
 import { yearWithPassageProgress } from "../../utils/yearPassageCard";
 import { YearPassageConsultation } from "./YearPassageConsultation";
@@ -67,7 +69,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
         // Import déjà commencé : les décisions enregistrées s'appliquent et ne changent plus.
         if (next.decisionsLocked) { setDecisions(next.decisions ?? {}); setRetained(new Set(next.retainedStudentIds ?? [])); setRepeaters(new Set(next.repeaterStudentIds ?? [])); }
       })
-      .catch((caught) => { if (version === contextVersion.current) setErrorLoad(userFacingError(caught, "Vérification du passage d'année impossible.")); })
+      .catch((caught) => { if (version === contextVersion.current) setErrorLoad(loadErrorMessage(caught)); })
       .finally(() => { if (version === contextVersion.current) setChecking(false); });
     return () => { contextVersion.current += 1; };
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);
@@ -188,8 +190,8 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       </div>
       {view === "consult" && <YearPassageConsultation school={school} years={data.schoolYears.filter((item) => item.schoolId === school.id)} />}
       {view === "passage" && <>
-      <p className="rounded border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</p>
-      {!canImport ? <p role="alert">Le passage d'année nécessite un Secrétaire ou un Administrateur actif et l'année active de son école. Les archives restent en lecture seule.</p>
+      <Notice tone="info">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
+      {!canImport ? <Notice tone="error" role="alert">Le passage d'année nécessite un Secrétaire ou un Administrateur actif et l'année active de son école. Les archives restent en lecture seule.</Notice>
         : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour le passage d'année.</p>
           : <>
             <label className="grid gap-1 text-sm font-semibold">Année qui se termine
@@ -207,7 +209,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               {(status.history?.length ?? 0) > 1 && <p className="text-xs">Dernière étape enregistrée par {traceLabel(status.history?.at(-1))}.</p>}
               <button className="primary-button justify-center" type="button" onClick={resumeDraft}>Reprendre ce passage</button>
             </div>}
-            {status?.complete && status.completedBy && <p role="status" className="rounded border border-slate-200 p-3 text-sm">Passage d'année déjà fait par {traceLabel(status.completedBy)}. Il ne peut pas être refait.</p>}
+            {status?.complete && status.completedBy && <Notice tone="info" role="status">Passage d'année déjà fait par {traceLabel(status.completedBy)}. Il ne peut pas être refait.</Notice>}
             {working && <ol className="equal-row text-xs" aria-label="Étapes du passage d'année">
               {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} className={`rounded px-2 py-1 text-center ${index === step ? "bg-blue-600 font-semibold text-white" : index < step ? "bg-blue-100 text-blue-800" : "bg-slate-100 text-slate-600"}`}>{index + 1}. {label}</li>)}
             </ol>}
@@ -240,7 +242,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
               </>}
             </>}
           </>}
-      <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+      <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le passage d'année n'a pas pu être chargé" /><ErrorNotice error={error} />
       </>}
     </div>
   </AdminDrawer>;

@@ -1,6 +1,6 @@
 import { doc, writeBatch, type Firestore } from "@firebase/firestore";
 import type { AppUser, SchoolSection } from "../../types";
-import type { Timetable, TimetableEntry } from "./studyTypes";
+import type { Timetable, TimetableEntry, TimetableHourPlan } from "./studyTypes";
 import { timetableInScope } from "./sectionTimetable";
 
 export interface PersistGeneratedTimetableInput {
@@ -13,6 +13,8 @@ export interface PersistGeneratedTimetableInput {
   metadata: Timetable["generationMetadata"];
   /** Lot R5 : brouillon d'une section ; absent = brouillon de toute l'école (comme avant). */
   sectionId?: SchoolSection;
+  /** Heures réservées et heures libres figées avec ce brouillon (recalculées par le serveur à la validation). */
+  hourPlan?: TimetableHourPlan;
 }
 
 const MAX_ENTRY_REFERENCE_PATHS_PER_BATCH = 4;
@@ -59,7 +61,7 @@ export async function persistGeneratedTimetable(database: Firestore, input: Pers
   const id = input.sectionId ? `${input.schoolId}__${input.schoolYearId}__${input.sectionId}__v${input.version}` : `${input.schoolId}__${input.schoolYearId}__v${input.version}`;
   if (input.existing.some((item) => item.id === id)) throw new Error("Cette version d’horaire existe déjà.");
   const now = new Date().toISOString();
-  const pendingSchedule: Timetable = { id, schoolId: input.schoolId, schoolYearId: input.schoolYearId, version: input.version, status: "DRAFT", activeDraft: false, persistenceState: "PENDING", createdBy: input.user.id, createdAt: now, updatedAt: now, generationMetadata: input.metadata, ...(input.sectionId ? { sectionId: input.sectionId } : {}) };
+  const pendingSchedule: Timetable = { id, schoolId: input.schoolId, schoolYearId: input.schoolYearId, version: input.version, status: "DRAFT", activeDraft: false, persistenceState: "PENDING", createdBy: input.user.id, createdAt: now, updatedAt: now, generationMetadata: input.metadata, ...(input.sectionId ? { sectionId: input.sectionId } : {}), ...(input.hourPlan ? { hourPlan: input.hourPlan } : {}) };
   const savedEntries = input.entries.map((entry) => ({ ...entry, id: `${id}__${entry.id}`, scheduleId: id, createdAt: now, updatedAt: now }));
   const creation = writeBatch(database);
   creation.set(doc(database, "timetables", id), pendingSchedule);

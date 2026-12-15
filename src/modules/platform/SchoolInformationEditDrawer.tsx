@@ -8,6 +8,7 @@ import { SchoolTimeZonePicker } from "./SchoolTimeZonePicker";
 import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { Notice } from "../../components/ui/Notice";
 
 export function SchoolInformationEditDrawer({
   school,
@@ -83,9 +84,9 @@ export function SchoolInformationEditDrawer({
           />
         </label>
         {confirmation && !confirmationMatches(confirmation, SCHOOL_INFORMATION_CONFIRMATION) && (
-          <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+          <Notice tone="error" role="alert">
             Confirmation incorrecte. Saisissez exactement : {SCHOOL_INFORMATION_CONFIRMATION}
-          </p>
+          </Notice>
         )}
         <ErrorNotice error={error} />
       </div>

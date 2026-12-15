@@ -20,6 +20,7 @@ import { ClassVisitsContent } from "./ClassVisitsContent";
 import { NO_TEACHER_IN_SECTION } from "../studies/studyDashboardScope";
 import { useAdvisorData, type AdvisorOverview, type ClassVisit } from "./advisorService";
 import { pedagogicalAdvisorTabs, type PedagogicalAdvisorTab } from "./advisorNavigation";
+import { Notice } from "../../components/ui/Notice";
 
 type MenuDrawer = "students" | "grades" | "library" | "messages" | "calendar" | "school-years" | null;
 
@@ -42,13 +43,14 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
   const feeAllocationVisible = useFeeAllocationVisible(user);
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">
-      {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-700">{NO_TEACHER_IN_SECTION}</p>}
+      {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <Notice tone="info" role="status">{NO_TEACHER_IN_SECTION}</Notice>}
       <SphereGrid items={[
         ...cards.map(([label, value, tone]) => ({ label, value: value ?? (overview.error ? "—" : undefined), tone })),
         { label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", onClick: () => setActiveTab("visits") },
       ]} /></section>}
     {activeTab === "teachers" && <AdvisorTeachersContent overview={overview.value} loading={overview.loading} error={overview.error} onRetry={overview.retry} />}
-    {activeTab === "visits" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Fiches de visite</h1><ClassVisitsContent scope={scope} overview={overview.value} canWrite readOnlyYear={year.status === "archived"} /></section>}
+    {/* 15/12/2026 : le titre est dans le contenu (« Fiches de visite », « Fiche de visite », « Nouvelle fiche de visite »). */}
+    {activeTab === "visits" && <section className="grid gap-3"><ClassVisitsContent scope={scope} overview={overview.value} canWrite readOnlyYear={year.status === "archived"} page pdf={{ school, year }} /></section>}
     {activeTab === "schedules" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Horaires</h1><p className="text-sm text-slate-600">Horaire publié, en lecture seule · {sectionsNote(overview.value?.sections)}</p><PublishedTimetableReadOnly user={user} school={school} year={year} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
     {activeTab === "menu" && <RoleMenuFamilies role="pedagogical_advisor" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[

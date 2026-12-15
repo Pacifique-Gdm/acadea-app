@@ -1,6 +1,7 @@
 import { countLabel } from "../../utils/plural";
 import { useDeferredValue, useRef } from "react";
 import type { Student } from "../../types";
+import { Notice } from "../../components/ui/Notice";
 
 export function SupportStudentPicker({ students, selectedIds, onChange, query, onQuery, disabled, loading }: {
   students: Student[]; selectedIds: string[]; onChange: (ids: string[]) => void;
@@ -19,7 +20,7 @@ export function SupportStudentPicker({ students, selectedIds, onChange, query, o
         if (event.key === "ArrowDown") { event.preventDefault(); resultsRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus(); }
         if (event.key === "Escape") onQuery("");
       }} />
-    <p role="status">{countLabel(selectedIds.length, "élève sélectionné", "élèves sélectionnés")}</p>
+    <Notice tone="info" role="status">{countLabel(selectedIds.length, "élève sélectionné", "élèves sélectionnés")}</Notice>
     {/* 30/11/2026 : tous les élèves choisis en liste, chacun avec sa croix pour le retirer. */}
     {selectedIds.length > 0 && <ul aria-label="Élèves sélectionnés" className="grid min-w-0 rounded border">
       {selectedIds.map((id) => {

@@ -3,10 +3,12 @@ import type { School, SchoolSection, SchoolYear } from "../../types";
 import { LoadingSkeleton } from "../../components/ui";
 import { ChoiceList } from "../../components/ui/ChoiceList";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { schoolSectionOrder } from "../../utils/schoolConfig";
 import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import { dateHourText } from "../../utils/schoolTime.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 import { userFacingError } from "../../utils/userFacingError";
 import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { GradeNotice } from "./GradeValidationContent";
@@ -49,16 +51,16 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
     setStatuses(undefined);
     loadClassesStatus({ schoolId: school.id, schoolYearId: year.id, slot: place.slot, classIds: classIds.split("\n") })
       .then((value) => { if (active) setStatuses(new Map(value.classes.map((item) => [item.id, item]))); })
-      .catch((cause: unknown) => { if (active) setError(userFacingError(cause, "État des classes indisponible.")); });
+      .catch((cause: unknown) => { if (active) setError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, place.slot, classIds, retry.token]);
 
   if (!group) return <p>Aucune classe opérationnelle disponible.</p>;
   return <div className="grid gap-3">
-    <ErrorNotice error={error} onRetry={retry.retry} />
+    <ErrorNotice error={error} onRetry={retry.retry} load="L'état des classes n'a pas pu être chargé" />
     {bySection.length > 1 && <div className="equal-row" role="group" aria-label="Section">{bySection.map(({ section }) => <button key={section} type="button" aria-pressed={section === group.section} className={section === group.section ? "primary-button" : "secondary-button"} onClick={() => onPlace({ ...place, section })}>{section}</button>)}</div>}
     <label className="grid gap-1 text-sm font-semibold">Période<select className="input font-normal" value={place.slot} onChange={(event) => onPlace({ ...place, slot: event.target.value as EditableGradingSlot })}>{editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}</select></label>
-    {archived && <p className="text-sm text-amber-800">Année archivée : consultation uniquement.</p>}
+    {archived && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
     <div className="grid gap-3 sm:grid-cols-2">{group.items.map((item) => {
       const status = statuses?.get(item.id);
       const state = status && classState(status, subjects);
@@ -89,7 +91,7 @@ export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: {
   useEffect(() => {
     let active = true;
     loadTitularCandidates({ schoolId: school.id, schoolYearId: year.id, classId: schoolClass.id }).then((value) => { if (active) setCandidates(value.candidates); })
-      .catch((cause: unknown) => { if (active) setLoadError(userFacingError(cause, "Enseignants de la classe indisponibles.")); });
+      .catch((cause: unknown) => { if (active) setLoadError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, schoolClass.id, retry.token]);
   async function save() {
@@ -99,7 +101,7 @@ export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: {
     catch (cause) { setError(userFacingError(cause, "Désignation impossible.")); setBusy(false); }
   }
   return <div className="grid gap-4">
-    <ErrorNotice error={loadError} onRetry={retry.retry} /><ErrorNotice error={error} />
+    <ErrorNotice error={loadError} onRetry={retry.retry} load="Les enseignants de la classe n'ont pas pu être chargés" /><ErrorNotice error={error} />
     <GradeNotice tone="danger" title="Désignez d'abord un titulaire pour cette classe.">Sans titulaire, personne ne peut valider les cotes.</GradeNotice>
     <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
       <h3 className="break-words font-bold">{schoolClass.name}</h3>

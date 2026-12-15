@@ -8,6 +8,7 @@ import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERS
 import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
+import { Notice } from "../ui/Notice";
 
 const inputClass = "input min-w-0 w-full";
 
@@ -96,7 +97,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
         <PersonNameFields value={parts} disabled={saving} onChange={setParts} />
         {personnel && <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>}
         <TextField label="Téléphone" type="tel" value={phone} disabled={saving} onChange={setPhone} />
-        {phoneChanged && !isValidProvisioningPhone(phone) && <p className="break-words text-xs font-semibold text-red-700" data-user-account-phone-error>Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678).</p>}
+        {phoneChanged && !isValidProvisioningPhone(phone) && <Notice tone="error" data-user-account-phone-error>Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678).</Notice>}
         <TextField label="Adresse de connexion" type="email" value={email} disabled={saving} onChange={setEmail}
           help="C'est l'adresse tapée sur l'écran de connexion. Elle n'a pas besoin d'être une vraie boîte mail." />
         <div className="grid min-w-0 gap-1">
@@ -109,7 +110,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
         </button>
         <p className="break-words rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Donnez le nouveau mot de passe à la personne. Elle pourra le garder, ou le changer quand elle veut depuis son Menu. Rien ne l'y oblige.</p>
         <ErrorNotice error={error} />
-        {success && <p role="status" className="break-words rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{success}</p>}
+        {success && <Notice tone="info" role="status">{success}</Notice>}
         {detail.history.length > 0 && <div className="grid min-w-0 gap-2" data-user-account-history>
           <p className="text-xs font-bold text-slate-600">Dernières modifications</p>
           {detail.history.map((line, index) => <p key={`${line.at}-${index}`} className="break-words border-l-4 border-mint pl-3 text-xs text-slate-600">

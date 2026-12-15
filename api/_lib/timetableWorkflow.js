@@ -4,7 +4,8 @@ import { GradingApiError } from "./teacherGrading.js";
 import { publicationReader, runPublicationTransaction } from "./publicationTransaction.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
 import { SECTION_MANAGERS_COLLECTION, toAuthorityManagers } from "./sectionSettingsManagers.js";
-import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable } from "./timetableValidationBundle.js";
+import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable, timetableHourPlan, withBlocks } from "./timetableValidationBundle.js";
+import { blocksDocumentPath, storedBlocks } from "./timetableBlocks.js";
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
 const id = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
@@ -46,10 +47,10 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
   const publishing = action === "timetable-publish";
   return runPublicationTransaction(db, async (transaction) => {
     const reader = publicationReader(db, transaction);
-    const [actorSnapshot, schoolSnapshot, yearSnapshot, scheduleSnapshot, stateSnapshot, managersSnapshot] = await Promise.all([
+    const [actorSnapshot, schoolSnapshot, yearSnapshot, scheduleSnapshot, stateSnapshot, managersSnapshot, blocksSnapshot] = await Promise.all([
       reader.doc(`users/${caller.uid}`).get(), reader.doc(`schools/${schoolId}`).get(), reader.doc(`schoolYears/${schoolYearId}`).get(),
       reader.doc(`timetables/${scheduleId}`).get(), reader.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId])}`).get(),
-      reader.doc(`${SECTION_MANAGERS_COLLECTION}/${schoolId}`).get(),
+      reader.doc(`${SECTION_MANAGERS_COLLECTION}/${schoolId}`).get(), reader.doc(blocksDocumentPath(schoolId, schoolYearId)).get(),
     ]);
     const actor = actorSnapshot.data(), school = schoolSnapshot.data(), year = yearSnapshot.data(), schedule = scheduleSnapshot.data();
     if (!actor || actor.role !== "study_director" || actor.schoolId !== schoolId || actor.active === false || actor.status === "inactive"
@@ -93,8 +94,9 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
       const account = users.find((user) => user.id === teacher.userId);
       return { ...teacher, status: teacher.status !== "active" || teacher.userId && (!account || account.status === "inactive" || account.active === false) ? "inactive" : "active" };
     });
-    const problem = { schoolId, schoolYearId, teachers: effectiveTeachers, subjects, classes: classesWithSectionSchoolDays(classes, settings[0]), assignments, availabilities, periods, rooms,
-      days: resolveAllAttendanceSchoolDays(settings[0]), maxSameAssignmentPeriodsPerDay: 2 };
+    // Heures réservées : lues ici, jamais reçues du navigateur. Sans blocage, le problème est le même qu'avant.
+    const problem = withBlocks({ schoolId, schoolYearId, teachers: effectiveTeachers, subjects, classes: classesWithSectionSchoolDays(classes, settings[0]), assignments, availabilities, periods, rooms,
+      days: resolveAllAttendanceSchoolDays(settings[0]), maxSameAssignmentPeriodsPerDay: 2 }, storedBlocks(blocksSnapshot, schoolId, schoolYearId));
     // Section : ses classes seulement, en respectant l'horaire publié des autres sections.
     const sectionContext = section ? await sectionValidationContext({ reader, schoolId, schoolYearId, section, schedules, classes: problem.classes, problem }) : undefined;
     const scopedProblem = sectionContext?.problem ?? problem;
@@ -119,6 +121,8 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     transaction.update(db.doc(`timetables/${scheduleId}`), {
       status: targetStatus, activeDraft: false, activePublished: publishing, updatedAt: now, workflowVersion: 1, validationDigest: sourceDigest,
       [publishing ? "publishedAt" : "validatedAt"]: now, [publishing ? "publishedBy" : "validatedBy"]: caller.uid,
+      // Heures réservées et heures libres figées à la validation ; un ancien horaire déjà validé reste tel quel.
+      ...(publishing ? {} : { hourPlan: timetableHourPlan(scopedProblem, entries) }),
       [operationField]: requestId, [`${operationField}Actor`]: caller.uid,
     });
     if (section) {

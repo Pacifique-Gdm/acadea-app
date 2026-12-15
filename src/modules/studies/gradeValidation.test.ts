@@ -8,6 +8,7 @@ import { loadGradeValidationStatus, validateGrades, validationLabel } from "./gr
 
 const portal = readFileSync(new URL("./StudyDirectorPortal.tsx", import.meta.url), "utf8");
 const content = readFileSync(new URL("./GradeValidationContent.tsx", import.meta.url), "utf8");
+const teacherPortal = readFileSync(new URL("../teacher/TeacherPortal.tsx", import.meta.url), "utf8");
 const publication = readFileSync(new URL("./GradePublicationDrawer.tsx", import.meta.url), "utf8");
 const bodyOf = (mock: ReturnType<typeof vi.fn>) => JSON.parse(String(((mock.mock.calls[0] as unknown[])[1] as RequestInit).body));
 
@@ -33,25 +34,27 @@ describe("lot P6 : validation des bulletins (écran)", () => {
   });
 
   // 14/12/2026 : Menu en familles. « Validation des bulletins » dans Pédagogie, « Discipline » dans Personnes ; Préfet seulement.
-  it("Menu du Préfet : Validation des bulletins (Pédagogie) et Discipline (Personnes), Préfet seulement", () => {
+  // 15/12/2026 (oui de Pacifique, lot 1) : le titulaire valide ; l'outil « Validation des bulletins » quitte le Menu du Préfet.
+  it("Menu du Préfet : Discipline (Personnes), Préfet seulement ; plus de « Validation des bulletins »", () => {
     const personnes = portal.indexOf('roleFamily("personnes"');
     const pedagogie = portal.indexOf('roleFamily("pedagogie"');
-    const validation = portal.indexOf('...(isPrefectOfStudies(user) ? [{ key: "gradeValidation", title: "Validation des bulletins"');
     const discipline = portal.indexOf('...(isPrefectOfStudies(user) ? [{ key: "prefectDiscipline", title: "Discipline"');
     expect(personnes).toBeGreaterThan(0);
     expect(discipline).toBeGreaterThan(personnes);
     expect(discipline).toBeLessThan(pedagogie);
-    expect(validation).toBeGreaterThan(pedagogie);
-    expect(portal.match(/setDrawer\("grade-validation"\)/g)).toHaveLength(1);
+    expect(portal).not.toContain("Validation des bulletins");
+    expect(portal).not.toContain("grade-validation");
   });
 
-  it("drawer du Préfet seulement ; pas de bouton « Actualiser »", () => {
-    expect(portal).toContain('{drawer === "grade-validation" && isPrefectOfStudies(user) && <AdminDrawer title="Validation des bulletins"');
+  it("écran chez l'enseignant titulaire, plus chez le Préfet ; pas de bouton « Actualiser »", () => {
+    expect(teacherPortal).toContain("<GradeValidationContent school={");
+    expect(portal).not.toContain("GradeValidationContent");
     expect(content).not.toMatch(/>\s*Actualiser\s*</);
   });
 
-  it("« Publication des cotes » : état et blocage affichés seulement si la validation est exigée (sinon inchangé)", () => {
-    expect(publication).toContain("{options?.validations && <p role=\"status\"");
-    expect(publication).toContain("Boolean(options.validations && !options.validations[slot]?.validated)");
+  it("« Publication des cotes » : l'état est toujours affiché et « Publier » attend la validation du titulaire", () => {
+    expect(publication).toContain("Le titulaire n'a pas encore validé ces cotes.");
+    expect(publication).toContain("Désignez d'abord un titulaire pour cette classe.");
+    expect(publication).toContain('year.status !== "active" || !validation?.validated}');
   });
 });

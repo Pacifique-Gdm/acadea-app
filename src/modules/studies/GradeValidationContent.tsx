@@ -3,8 +3,10 @@ import type { School, SchoolYear } from "../../types";
 import { LoadingSkeleton } from "../../components/ui";
 import { ChoiceList } from "../../components/ui/ChoiceList";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { dateHourText } from "../../utils/schoolTime.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 import { userFacingError } from "../../utils/userFacingError";
 import { ConsolidatedGradesView } from "../teacher/ConsolidatedGradesView";
 import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
@@ -42,7 +44,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
       if (!active) return;
       setClasses(value.classes);
       setClassId((current) => value.classes.some((item) => item.id === current) ? current : value.classes[0]?.id ?? "");
-    }).catch((cause: unknown) => { if (active) setLoadError(userFacingError(cause, "Vos classes sont indisponibles.")); });
+    }).catch((cause: unknown) => { if (active) setLoadError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, retry.token]);
 
@@ -52,7 +54,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
     setStatus(undefined);
     loadGradeValidationStatus(school.id, year.id, classId)
       .then((value) => { if (active) setStatus(value); })
-      .catch((cause: unknown) => { if (active) setLoadError(userFacingError(cause, "Validation des cotes indisponible.")); });
+      .catch((cause: unknown) => { if (active) setLoadError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [school.id, year.id, classId, attempt, retry.token]);
 
@@ -61,7 +63,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
     if (report) return;
     setError("");
     try { setReport((await loadTitularReport({ schoolId: school.id, schoolYearId: year.id, classId })).report); }
-    catch (cause) { setShowReport(false); setError(userFacingError(cause, "Fiche consolidée indisponible.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
   }
   async function act(kind: "validate" | "cancel") {
     const current = status?.validations[slot];
@@ -82,7 +84,7 @@ export function GradeValidationContent({ school, year }: { school: School; year:
   const missing = courses.filter((course) => !course.encoded);
   const archived = year.status !== "active";
   return <div className="grid gap-4">
-    <ErrorNotice error={loadError} onRetry={retry.retry} /><ErrorNotice error={error} />
+    <ErrorNotice error={loadError} onRetry={retry.retry} load={classes ? "L'état de la validation n'a pas pu être chargé" : "Vos classes n'ont pas pu être chargées"} /><ErrorNotice error={error} load={showReport && !report ? "La fiche n'a pas pu être chargée" : undefined} />
     {!classes && !loadError && <LoadingSkeleton label="Chargement…" shape="rows" />}
     {classes?.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Vous n'êtes titulaire d'aucune classe. Seul le titulaire valide les cotes de sa classe.</p>}
     {selected && <>
@@ -110,14 +112,14 @@ export function GradeValidationContent({ school, year }: { school: School; year:
         </li>)}</ul>
       </section>}
       {status?.singleTeacher && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">En Maternelle et au Primaire, l'enseignant de la classe est son titulaire d'office.</p>}
-      {archived && <p className="text-sm text-amber-800">Année archivée : consultation uniquement.</p>}
+      {archived && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
       {status && <div className="button-pair">
         <button type="button" className="secondary-button" onClick={() => void openReport()}>Voir la fiche</button>
         {state?.validated
           ? <button type="button" className="secondary-button" disabled={busy || archived} onClick={() => void act("cancel")}>Annuler la validation</button>
           : <button type="button" className="primary-button" disabled={busy || archived || !state || !period?.canValidate} onClick={() => void act("validate")}>{busy ? "Chargement…" : "Valider"}</button>}
       </div>}
-      {showReport && (report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selected.name} /> : <LoadingSkeleton label="Chargement de la fiche…" shape="rows" />)}
+      {showReport && (report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selected.name} /> : !error && <LoadingSkeleton label="Chargement de la fiche…" shape="rows" />)}
     </>}
   </div>;
 }

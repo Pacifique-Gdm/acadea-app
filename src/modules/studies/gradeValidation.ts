@@ -65,7 +65,7 @@ export const designateTitular = (input: YearClass & { teacherId: string }, fetch
   request<{ ok: true; titular: { name: string } }>({ action: "grades-titular-set", ...input }, fetcher);
 
 /** Texte de l'état pour une période. */
-export function validationLabel(state: Pick<GradeValidationState, "validated" | "stale"> | undefined) {
+export function validationLabel(state: Pick<GradeValidationState, "validated" | "stale"> & Partial<GradeValidationState> | undefined) {
   if (state?.validated) return "Validé";
   if (state?.stale) return "Cotes modifiées depuis la validation : à valider de nouveau";
   return "À valider";

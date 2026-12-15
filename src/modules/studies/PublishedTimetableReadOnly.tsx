@@ -6,7 +6,8 @@ import { AdminDrawer, LoadingSkeleton } from "../../components/ui";
 import type { AppUser, School, SchoolYear } from "../../types";
 import { subscribeToActivePublishedTimetable } from "./publishedTimetableService";
 import type { PublishedTimetableSnapshot } from "./publishedTimetableService";
-import { studyDayLabel } from "./studySchedule";
+import { STUDY_DAYS, studyDayLabel } from "./studySchedule";
+import { TimetableLegend, TimetableWeekGrid, type TimetableGridCell } from "./TimetableWeekGrid";
 import { emptyPublishedTimetableFilters, exportPublishedTimetablePdf, filterPublishedTimetable, type PublishedTimetableFilters, type PublishedTimetableFilterType } from "./publishedTimetableView";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -35,6 +36,12 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   const userRef = useRef(user);
   userRef.current = user;
   const view = value ? filterPublishedTimetable(value.rows, filters) : null;
+  // Une classe choisie : la semaine en grille. Un ancien horaire (sans heures réservées ni libres) garde son tableau.
+  const hasHours = Boolean(value?.rows.some((row) => row.kind === "blocked" || row.kind === "free"));
+  const gridCells: TimetableGridCell[] = view && view.filters.type === "class" && view.filters.value ? view.rows.flatMap((row): TimetableGridCell[] => row.kind && row.startTime && row.endTime && row.dayOfWeek !== "unknown"
+    ? [{ kind: row.kind, dayOfWeek: row.dayOfWeek, startTime: row.startTime, endTime: row.endTime, title: row.subjectLabel, subtitle: row.teacherDisplayName }] : []) : [];
+  const showGrid = Boolean(view?.rows.length) && gridCells.length === view?.rows.length;
+  const gridDays = STUDY_DAYS.filter((day) => value?.rows.some((row) => row.dayOfWeek === day));
   const updateFilters = (next: PublishedTimetableFilters) => {
     setFilters(next);
     try { sessionStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Session storage is optional. */ }
@@ -77,7 +84,7 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
 
   return <section className="grid gap-4" aria-label="Horaire publié">
     <div><h2 className="text-xl font-bold text-ink">Horaire publié</h2><p className="text-sm text-slate-600">Consultation en lecture seule pour l’année scolaire {year.name}.</p></div>
-    <ErrorNotice error={error} onRetry={errorRetry.retry} />
+    <ErrorNotice error={error} onRetry={errorRetry.retry} load="L'horaire publié n'a pas pu être chargé" />
     {loading ? <LoadingSkeleton label="Chargement de l’horaire publié…" shape="rows" /> : !value ? <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : <div className="min-w-0 rounded border border-slate-200 bg-white shadow-sm">
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm"><strong>Version {value.version}</strong> · publiée</div>
       <div className="min-w-0 border-b border-slate-200 p-2 sm:p-3" aria-label="Filtres de l’horaire publié">
@@ -88,11 +95,12 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
           <button type="button" className="pdf-export-button min-w-0 justify-center px-1 text-xs sm:px-3 sm:text-sm" onClick={() => view && void exportPublishedTimetablePdf({ school, year, rows: view.rows, filters: view.filters })}><Download className="h-4 w-4" /> PDF</button>
         </div>
       </div>
-      <TimetableBar drawn={footerNode === undefined}><div ref={tableScrollRef} className="scrollbar-hidden w-full max-w-full overflow-x-auto" role="region" aria-label="Tableau de l’horaire publié" onScroll={(event) => { const footer = footerScrollRef.current; if (footer && footer.scrollLeft !== event.currentTarget.scrollLeft) footer.scrollLeft = event.currentTarget.scrollLeft; }}>
-        <table className="w-full min-w-[1024px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Jour", "Période", "Classe", "Matière", "Enseignant"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{view?.rows.map((row, index) => <tr key={index} className="border-t border-slate-100"><td className="px-3 py-3">{row.dayOfWeek === "unknown" ? "Jour indisponible" : studyDayLabel(row.dayOfWeek)}</td><td className="px-3 py-3">{row.periodLabel}</td><td className="px-3 py-3">{row.classLabel}</td><td className="px-3 py-3">{row.subjectLabel}</td><td className="px-3 py-3">{row.teacherDisplayName}</td></tr>)}{view?.rows.length === 0 && <tr><td colSpan={5} className="px-3 py-5 text-center text-slate-500">Aucun cours pour ces filtres.</td></tr>}</tbody></table>
-      </div></TimetableBar>
+      {hasHours && <div className="p-2 sm:p-3"><TimetableLegend free={value?.rows.some((row) => row.kind === "free")} /></div>}
+      {showGrid ? <div className="p-2 sm:p-3"><TimetableWeekGrid cells={gridCells} days={gridDays} label="Horaire publié de la classe" /></div> : <TimetableBar drawn={footerNode === undefined}><div ref={tableScrollRef} className="scrollbar-hidden w-full max-w-full overflow-x-auto" role="region" aria-label="Tableau de l’horaire publié" onScroll={(event) => { const footer = footerScrollRef.current; if (footer && footer.scrollLeft !== event.currentTarget.scrollLeft) footer.scrollLeft = event.currentTarget.scrollLeft; }}>
+        <table className="w-full min-w-[1024px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Jour", "Période", "Classe", "Matière", "Enseignant"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{view?.rows.map((row, index) => <tr key={index} className={`border-t border-slate-100 ${row.kind === "blocked" ? "horaire-bloquee" : row.kind === "free" ? "horaire-libre" : ""}`}><td className="px-3 py-3">{row.dayOfWeek === "unknown" ? "Jour indisponible" : studyDayLabel(row.dayOfWeek)}</td><td className="px-3 py-3">{row.periodLabel}</td><td className="px-3 py-3">{row.classLabel}</td><td className="px-3 py-3">{row.subjectLabel}{row.kind === "blocked" && <span className="block text-xs">Heure réservée</span>}</td><td className="px-3 py-3">{row.teacherDisplayName || "—"}</td></tr>)}{view?.rows.length === 0 && <tr><td colSpan={5} className="px-3 py-5 text-center text-slate-500">Aucun cours pour ces filtres.</td></tr>}</tbody></table>
+      </div></TimetableBar>}
     </div>}
-    {footerNode && value && createPortal(<div ref={footerScrollRef} className="scrollbar-thin w-full overflow-x-scroll overflow-y-hidden" role="region" aria-label="Faire défiler le tableau horizontalement" tabIndex={0} onScroll={(event) => { const table = tableScrollRef.current; if (table && table.scrollLeft !== event.currentTarget.scrollLeft) table.scrollLeft = event.currentTarget.scrollLeft; }}><div aria-hidden="true" style={{ width: Math.max(tableWidth, 1), height: 1 }} /></div>, footerNode)}
+    {footerNode && value && !showGrid && createPortal(<div ref={footerScrollRef} className="scrollbar-thin w-full overflow-x-scroll overflow-y-hidden" role="region" aria-label="Faire défiler le tableau horizontalement" tabIndex={0} onScroll={(event) => { const table = tableScrollRef.current; if (table && table.scrollLeft !== event.currentTarget.scrollLeft) table.scrollLeft = event.currentTarget.scrollLeft; }}><div aria-hidden="true" style={{ width: Math.max(tableWidth, 1), height: 1 }} /></div>, footerNode)}
   </section>;
 }
 

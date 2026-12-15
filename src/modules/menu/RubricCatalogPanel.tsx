@@ -42,8 +42,8 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
   };
   return <details className="rounded border p-3 text-sm">
     <summary className="cursor-pointer font-semibold">Rubriques de l'année</summary>
-    <p className="mt-2 text-justify text-xs text-slate-600">Une rubrique réutilisée sur plusieurs frais additionne ses montants. Une nouvelle rubrique se crée par «&nbsp;+&nbsp;Ajouter&nbsp;», puis «&nbsp;+&nbsp;Nouvelle rubrique…&nbsp;». «&nbsp;Partager&nbsp;» la montre, en lecture seule, au personnel choisi.</p>
-    <ErrorNotice error={error} onRetry={() => void refresh()} />
+    <p className="mt-2 text-left text-xs text-slate-600">Une rubrique réutilisée sur plusieurs frais additionne ses montants. Une nouvelle rubrique se crée par «&nbsp;+&nbsp;Ajouter&nbsp;», puis «&nbsp;+&nbsp;Nouvelle rubrique…&nbsp;». «&nbsp;Partager&nbsp;» la montre, en lecture seule, au personnel choisi.</p>
+    <ErrorNotice error={error} onRetry={refresh} load="Les rubriques n'ont pas pu être chargées" />
     {!rubrics && !error && <div aria-hidden className="mt-2 h-16 animate-pulse rounded bg-slate-100" />}
     <ul className="mt-2 grid gap-2">{sorted.map((rubric) => <li key={rubric.id} className="grid gap-2 rounded border p-2">
       {editing?.id === rubric.id

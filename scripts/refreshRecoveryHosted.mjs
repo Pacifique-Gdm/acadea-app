@@ -68,11 +68,11 @@ try {
   await page.getByPlaceholder('Votre mot de passe').fill(password);
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   const tab = name => page.getByRole('button', { name, exact: true }).last();
-  const refresh = () => page.getByRole('button', { name: 'Actualiser', exact: true }).click();
+  const refresh = () => page.getByRole('button', { name: /^Actualiser/ }).click();
   const pdf = page.getByRole('button', { name: 'Exporter PDF', exact: true });
   await expect(pdf).toBeEnabled();
   await refresh(); await expect(pdf).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Actualiser', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^Actualiser/ })).toBeEnabled();
   pass('Authentification hébergée, chargement initial et actualisation normale ; PDF financier autorisé');
 
   if (process.env.ACADEA_REFRESH_RECIPE !== 'offline') {
@@ -92,12 +92,12 @@ try {
   await expect.poll(() => errors.some(error => error.text.includes('client-timeout') && error.text.includes('messages'))).toBe(true);
   await expect(pdf).toBeEnabled();
   await tab('Message').click();
-  await expect(page.getByText(/^Messages non actualisés\./)).toBeVisible();
+  await expect(page.getByText(/Les messages n'ont pas pu être chargés/)).toBeVisible();
   await tab('Dashboard').click();
-  await expect(page.getByText(/^Messages non actualisés\./)).toHaveCount(0);
+  await expect(page.getByText(/Les messages n'ont pas pu être chargés/)).toHaveCount(0);
   await expect(pdf).toBeEnabled();
   await tab('Message').click();
-  await expect(page.getByText(/^Messages non actualisés\./)).toHaveCount(0, { timeout: 60000 });
+  await expect(page.getByText(/Les messages n'ont pas pu être chargés/)).toHaveCount(0, { timeout: 60000 });
   await page.unroute('**/google.firestore.v1.Firestore/Listen/channel**', delaySecondary);
   pass('Lecture secondaire retardée au-delà de 15 s : finances confirmées, avertissement localisé et récupération automatique sans rechargement');
   }
@@ -123,10 +123,10 @@ try {
   await context.setOffline(true);
   await refresh();
   await expect(pdf).toBeDisabled();
-  await expect(page.getByText(/Données scolaires et financières non confirmées/).first()).toBeVisible();
+  await expect(page.getByText(/Pas de connexion Internet/).first()).toBeVisible();
   await page.screenshot({ path: `${output}/financial-unconfirmed.png`, fullPage: true });
   await tab('Menu').click();
-  await expect(page.getByText(/Données scolaires et financières non confirmées/)).toHaveCount(0);
+  await expect(page.getByText(/Pas de connexion Internet/)).toHaveCount(0);
   pass('Coupure réseau : cache non validé, chiffres conservés, PDF bloqué et avertissement borné aux données touchées');
   await page.getByRole('button', { name: 'Voir les opérations', exact: true }).click();
   const queue = page.getByRole('region', { name: 'État des opérations hors connexion', exact: true });
@@ -146,7 +146,7 @@ try {
   assert.equal(created.length, 1); manifest.paths.push(created[0].ref.path); save();
   await queue.getByRole('button', { name: 'Fermer', exact: true }).click();
   await tab('Dashboard').click(); await expect(pdf).toBeEnabled();
-  await expect(page.getByText(/Données scolaires et financières non confirmées/)).toHaveCount(0);
+  await expect(page.getByText(/Pas de connexion Internet/)).toHaveCount(0);
   await refresh(); await expect(pdf).toBeEnabled();
   assert.equal((await s.db.collection('students').where('schoolId', '==', school).get()).size, before + 1);
   pass('Retour en ligne : confirmation serveur automatique et exactement une inscription synchronisée, même après une seconde actualisation');

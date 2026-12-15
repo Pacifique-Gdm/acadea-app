@@ -45,8 +45,13 @@ beforeEach(async () => {
     "parents/other": { schoolId: "school", schoolYearId: "year", status: "active", studentIds: [] },
     "feeTypes/fee": { ...scope, name: "Frais fictifs" },
     "payments/payment": { ...scope, studentId: "student", feeTypeId: "fee", amount: 100, currency: "CDF", status: "validated" },
+    // 15/12/2026 (« Oui pour le lot 1 ») : la classe a un titulaire, qui valide la période avant la publication.
+    "users/titular-user": { role: "teacher", schoolId: "school", active: true, name: "Titulaire fictif" },
+    "teachers/teacher": { ...scope, userId: "titular-user", status: "active" },
+    "classTitulars/titular": { ...scope, classId: "class", teacherId: "teacher", active: true },
   })) seed.set(db.doc(path), value);
   await seed.commit();
+  await executeGradePublication({ db, caller: { uid: "titular-user", role: "teacher", schoolId: "school" }, body: { action: "grades-validation-validate", ...scope, classId: "class", slot: "period_1" } });
 }, 30000);
 afterAll(async () => { await cleanup(); await deleteApp(app); }, 30000);
 

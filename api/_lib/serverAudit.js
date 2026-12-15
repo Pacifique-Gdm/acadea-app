@@ -17,6 +17,8 @@ export const AUDIT_EVENT_TYPES = Object.freeze({
   FINANCE_FEE_TYPE_SAVED: "finance.fee_type.saved", FINANCE_FEE_TYPE_DELETED: "finance.fee_type.deleted",
   FINANCE_ALLOCATION_DRAFT_SAVED: "finance.allocation.draft_saved", FINANCE_ALLOCATION_VERSION_PREPARED: "finance.allocation.version_prepared",
   FINANCE_ALLOCATION_SOCIAL_PART_PUBLISHED: "finance.allocation.social_part_published",
+  // 15/12/2026 : suppression d'une fiche de visite ou d'une note de suivi (qui, quand, laquelle ; jamais le contenu).
+  CLASS_VISIT_DELETED: "pedagogy.class_visit.deleted", ORIENTATION_NOTE_DELETED: "pedagogy.orientation_note.deleted",
 });
 
 const forbiddenMetadataKeys = /password|token|secret|prompt|content|medical|attachment/i;

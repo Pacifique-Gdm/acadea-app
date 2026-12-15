@@ -10,6 +10,11 @@ export type PublishedTimetableRow = {
   classLabel: string;
   subjectLabel: string;
   teacherDisplayName: string;
+  /** Présents seulement si l'horaire porte sa copie figée des heures réservées et libres. */
+  kind?: "course" | "blocked" | "free";
+  endTime?: string | null;
+  /** Classes dont les élèves sont concernés par cette ligne. */
+  classLabels?: string[];
 };
 export type PublishedTimetableSnapshot = { version: number; rows: PublishedTimetableRow[] } | null;
 

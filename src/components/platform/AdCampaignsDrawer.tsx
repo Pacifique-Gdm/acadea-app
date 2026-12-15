@@ -40,6 +40,8 @@ import { useDrawerLevel } from "../ui/drawerLevel";
 import { phoneBack } from "../ui/phoneBack";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 type View = "list" | "form" | "stats";
 
@@ -125,7 +127,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
         setRotationInput(String(result.rotationSeconds));
         setError("");
       })
-      .catch((loadError) => { if (active) setError(userFacingError(loadError, "Chargement impossible.")); })
+      .catch((loadError) => { if (active) setError(loadErrorMessage(loadError)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [errorRetry.token]);
@@ -301,7 +303,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
     try {
       setStats(summarizeAdStats(await loadAdStatsDocuments(campaign.id)));
     } catch (statsError) {
-      setFeedback(userFacingError(statsError, "Statistiques indisponibles."));
+      setFeedback(loadErrorMessage(statsError));
     }
   }
 
@@ -335,8 +337,8 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
         ))}
       </div>
 
-      {feedback && <p role="status" className="rounded border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-800">{feedback}</p>}
-      <ErrorNotice error={error} onRetry={errorRetry.retry} />
+      {feedback && <Notice tone="info" role="status">{feedback}</Notice>}
+      <ErrorNotice error={error} onRetry={errorRetry.retry} load="Les publicités n'ont pas pu être chargées" />
 
       {view === "list" && (
         <div className="grid gap-3">
@@ -477,10 +479,10 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             <span className="text-xs text-slate-500">1 par défaut. Une campagne à 2 s'affiche deux fois plus souvent qu'une campagne à 1 sur les mêmes écoles.</span>
           </label>
 
-          <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+          <Notice tone="info">
             <b>Résumé :</b> {numberFr(targetedSchoolCount(draft))} {plural(targetedSchoolCount(draft), "école")}, rôles {rolesSummary(draft.roles)}
             {draft.startDate && draft.endDate ? `, du ${formatAdDay(draft.startDate)} au ${formatAdDay(draft.endDate)} (heure de Kinshasa)` : ""}.
-          </p>
+          </Notice>
 
           {formErrors.length > 0 && (
             <ul role="alert" className="grid gap-1 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
