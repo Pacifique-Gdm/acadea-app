@@ -65,7 +65,12 @@ describe("horaire par section (R5) sur Firestore émulé", () => {
     expect(await activeIds()).toEqual(["prim", "school"]);
     const read = await readPublishedTimetable({ db, caller: whole, schoolYearId: "year" });
     expect(read!.version).toBe(1);
-    expect(read!.rows.map((row: { classLabel: string; startTime: string }) => `${row.classLabel}:${row.startTime}`)).toEqual(["1ère Primaire:08:00", "1ère Humanité:09:00"]);
+    // 15/12/2026 (oui de Pacifique) : l'horaire publié montre aussi les heures libres figées de la section qui publie.
+    const rows = read!.rows as Array<{ kind?: string; classLabel: string; startTime: string }>;
+    expect(rows.filter((row) => row.kind !== "free").map((row) => `${row.classLabel}:${row.startTime}`)).toEqual(["1ère Primaire:08:00", "1ère Humanité:09:00"]);
+    const free = rows.filter((row) => row.kind === "free");
+    expect(free.length).toBeGreaterThan(0);
+    expect(free.every((row) => row.classLabel === "1ère Primaire")).toBe(true);
   });
 
   it("une nouvelle publication de la section remplace seulement la sienne", async () => {
