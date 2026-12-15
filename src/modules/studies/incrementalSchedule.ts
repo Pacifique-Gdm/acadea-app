@@ -1,6 +1,7 @@
 import { assignmentsShareStudents } from "./studyCourseScope";
 import { arePeriodsPedagogicallyConsecutive, sortTimetableEntriesForDisplay, STUDY_DAYS, teacherAvailableAt } from "./studySchedule";
 import { periodAppliesToAssignment } from "./studyScope";
+import { hourIsBlockedForAssignment } from "./blockedHours";
 import type { ScheduleProblem } from "./scheduleValidation";
 import type { PedagogicalAssignment, SchedulePeriod, TimetableEntry } from "./studyTypes";
 import { assignmentUsesDistinctBlockDays, canonicalAssignmentBlockSizes } from "./assignmentSessionPattern";
@@ -46,7 +47,7 @@ export function classifyScheduleAssignmentChanges(assignments: PedagogicalAssign
 
 function entrySlotIsCompatible(entry: TimetableEntry, assignment: PedagogicalAssignment, problem: ScheduleProblem) {
   const period=problem.periods.find((item)=>item.id===entry.periodId),classes=problem.classes??[];
-  return Boolean(period&&period.active&&period.type==="course"&&(problem.days??STUDY_DAYS).includes(entry.dayOfWeek)&&periodAppliesToAssignment(period,assignment,classes,entry.dayOfWeek)&&teacherAvailableAt(assignment.teacherId,entry.dayOfWeek,period,problem.availabilities));
+  return Boolean(period&&period.active&&period.type==="course"&&(problem.days??STUDY_DAYS).includes(entry.dayOfWeek)&&periodAppliesToAssignment(period,assignment,classes,entry.dayOfWeek)&&!hourIsBlockedForAssignment(problem,assignment,entry.dayOfWeek,period)&&teacherAvailableAt(assignment.teacherId,entry.dayOfWeek,period,problem.availabilities));
 }
 
 function normalizedFixedEntry(entry: TimetableEntry, assignment: PedagogicalAssignment, blockId?: string): TimetableEntry {

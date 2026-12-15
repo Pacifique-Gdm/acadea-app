@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.78.0] — 2026-12-15 — Fonctionnalité
+- Horaires : heures sans cours réservées (récréation, sport commun, réunion), « Heure libre (étude) » et « Place des heures libres » ; refus clair en cas de surcharge
+
 ## [1.77.0] — 2026-12-15 — Fonctionnalité
 - Fiches de visite : le Conseiller pédagogique envoie la fiche à l'enseignant, qui la lit et répond (réponse corrigible, « modifiée le … ») ; nombre rouge dans le Menu de l'enseignant ; PDF des fiches et des notes de suivi (« CONFIDENTIEL ») ; suppression par l'auteur et l'Administrateur, avec une question avant et une ligne dans l'Historique sans le contenu (note de suivi : la classe et l'auteur seulement, jamais le nom de l'élève)
 
