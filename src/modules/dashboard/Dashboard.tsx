@@ -580,7 +580,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
             Réinitialiser
           </button>
           <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
-            <Download className="h-4 w-4" /> Exporter PDF
+            <Download className="h-4 w-4" /> PDF
           </button>
           <ErrorNotice error={dateFilterError} />
           <ErrorNotice error={pdfExportError} onRetry={exportDashboardPdf} />

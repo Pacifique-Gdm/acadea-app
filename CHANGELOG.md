@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.78.4] — 2026-12-15 — Correction
+- Le bouton s'appelle « PDF » sur tous les écrans, toujours à droite et à la même hauteur que ses voisins ; filtres des Élèves, « Administrateurs » et « Proposition provisoire » lisibles en entier
+
 ## [1.78.3] — 2026-12-15 — Correction
 - Double paiement : un paiement en ligne resté sans réponse est gardé sur l'appareil et vérifié tout seul avec le même numéro interne, jamais compté deux fois ; paiements refusés comptés en rouge ; élève et montant dans la liste
 

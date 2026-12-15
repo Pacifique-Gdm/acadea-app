@@ -39,6 +39,6 @@ describe("disposition des filtres Coordination et Sous-coordination", () => {
     expect(control).toContain('amountComparator && amountThreshold ? "Recherche..." : "Chargement du contrôle…"');
     expect(control).toContain("if (pdfExportingRef.current) return;");
     expect(control).toContain("finally { pdfExportingRef.current = false; setPdfExporting(false); }");
-    expect(control).toContain('pdfExporting ? "En cours..." : "Exporter PDF"');
+    expect(control).toContain('pdfExporting ? "En cours..." : "PDF"');
   });
 });

@@ -25,7 +25,7 @@ describe("passage d'année : consultation", () => {
   it("reste en lecture seule et propose recherche, filtres et PDF", () => {
     const source = readFileSync(new URL("./YearPassageConsultation.tsx", import.meta.url), "utf8");
     expect(source).toContain("Consultation, sans modification possible.");
-    expect(source).toContain("Exporter PDF");
+    expect(source).toContain(': "PDF"}</button>');
     expect(source).toContain("requestYearPassages");
     expect(source).not.toMatch(/mode: "(import|save)"/);
   });

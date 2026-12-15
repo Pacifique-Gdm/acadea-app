@@ -58,7 +58,7 @@ test("UI Coordination et drawers dédiés — Staging isolé", async ({ browser,
             page.getByLabel("Classe", { exact: true }),
             page.getByRole("button", { name: "Montant payé", exact: true }),
             page.getByLabel("Filtre", { exact: true }),
-            page.getByRole("button", { name: "Exporter PDF", exact: true }),
+            page.getByRole("button", { name: "PDF", exact: true }),
             page.getByRole("button", { name: "Réinitialiser", exact: true }),
             page.getByRole("button", { name: "Historique", exact: true }),
           ];

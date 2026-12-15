@@ -112,7 +112,7 @@ test.describe("historique Salaire / Prime Coordination — navigateur local isol
         await history.getByLabel("Date fin historique").fill("2026-10-10");
         await expect(history.getByRole("article").first()).toBeVisible({ timeout: 30_000 });
         await expect(history.getByText("Hors périmètre")).toHaveCount(0);
-        const exportButton = history.getByRole("button", { name: "Exporter PDF" });
+        const exportButton = history.getByRole("button", { name: "PDF", exact: true });
         for (const width of [1440, 768, 390]) {
           await page.setViewportSize({ width, height: 900 });
           const end = await history.getByLabel("Date fin historique").boundingBox();

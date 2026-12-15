@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import type { School, SchoolYear } from "../../types";
@@ -50,7 +51,7 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
             : filter.mode === "student" ? <><option value="">Choisir un élève</option>{report.students.map((row) => <option key={row.student.id} value={row.student.id}>{consolidatedStudentName(row)}</option>)}</>
               : <><option value="">Choisir une place</option>{rankingPlaces(report, filter.placeSlot).map((rank) => <option key={rank} value={rank}>{rank}{rank === 1 ? "ère" : "ème"} place</option>)}</>}
       </select>
-      <button type="button" className="pdf-export-button min-w-0 w-full justify-center" data-line="button" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}>{exporting ? "Export en cours…" : "Exporter PDF"}</button>
+      <button type="button" className="pdf-export-button min-w-0 w-full justify-center" data-line="button" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4" /> {exporting ? "Export en cours…" : "PDF"}</button>
     </div>
     {tab === "ranking" && filter.mode === "place" && <label className="grid min-w-0 gap-1 text-sm font-semibold" data-line="list">Période de référence
       <select className="input min-w-0 w-full" value={filter.placeSlot} onChange={(event) => updateFilter({ ...filter, choice: "", placeSlot: event.target.value as EditableGradingSlot })}>{editableGradingSlots.map((slot) => <option key={slot} value={slot}>{consolidatedPeriodLabels[slot]}</option>)}</select>
