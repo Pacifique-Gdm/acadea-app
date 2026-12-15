@@ -40,7 +40,7 @@ const OPERATION_NOTICES = [AUTH_NOTICE, INTERVENTION_NOTICE];
 
 /** Paiement en ligne resté sans réponse : état en mots simples, avec le reçu officiel une fois vérifié. */
 function onlineStatusLabel(operation: OfflineOperation) {
-  if (operation.status === "SERVER_CONFIRMED") return `Vérifié et enregistré une seule fois${operation.receiptNumber ? ` : reçu ${operation.receiptNumber}` : ""}`;
+  if (operation.status === "SERVER_CONFIRMED") return `Vérifié et enregistré une seule fois${operation.receiptNumber ? `\u00a0: reçu\u00a0${operation.receiptNumber}` : ""}`;
   return operation.status === "CONFLICT" || operation.status === "REJECTED" ? statusLabel[operation.status] : "Vérification automatique en attente : ne le saisissez pas une deuxième fois";
 }
 
@@ -52,6 +52,9 @@ function PaymentIdentity({ payload, names }: { payload: unknown; names: OfflineC
     {details.fee && <span className="w-full break-words text-xs text-slate-600">{details.fee}</span>}
   </div>;
 }
+
+/** Refus déjà lus depuis le lancement : gardés ici, car l'en-tête peut être recréé en changeant d'écran. */
+let refusalsReadSinceLaunch = "";
 
 export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }: { scope: OfflineScope; autoSync: boolean; role: OfflineAccess["role"]; initialOpen?: boolean }) {
   const stableScope = useMemo(() => ({ userId: scope.userId, schoolId: scope.schoolId,
@@ -175,10 +178,10 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   const [closedStaleMessage, setClosedStaleMessage] = useState("");
   const needsIntervention = offlineInterventionNeeded({ loading, operations, unreadableCount, authRequired, readError: error, syncError: action.error });
   // Liste des paiements refusés déjà lue (ouverte puis fermée) : l'avis libère les boutons, le compteur rouge reste en haut.
-  const [readRefusals, setReadRefusals] = useState("");
+  const [readRefusals, setReadRefusals] = useState(refusalsReadSinceLaunch);
   const refusalsKey = loading ? "" : refusedPaymentsNoticeKey({ operations, unreadableCount, authRequired, readError: error, syncError: action.error });
   const refusalsRead = refusalsKey !== "" && refusalsKey === readRefusals;
-  const closeOperations = () => { setOpen(false); if (refusalsKey) setReadRefusals(refusalsKey); };
+  const closeOperations = () => { setOpen(false); if (refusalsKey) { refusalsReadSinceLaunch = refusalsKey; setReadRefusals(refusalsKey); } };
   const showOperations = needsIntervention || !online || hasRetryable || authRequired;
   const canHideNotice = !needsIntervention && waitingPaymentCount > 0;
   useEffect(() => {

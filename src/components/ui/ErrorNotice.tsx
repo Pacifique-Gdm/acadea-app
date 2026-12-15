@@ -53,6 +53,10 @@ function LoadNotice({ error, load, onRetry, fallback = "", className = "", decla
   </Notice>;
 }
 
+/** Garde-fou du double paiement : « Ce paiement est déjà enregistré… ». Un « Réessayer » enregistrerait un DEUXIÈME paiement :
+ * seul « Enregistrer », choisi par le Caissier comme le message l'explique, peut le faire. */
+const isAlreadySavedPayment = (message: string) => message.includes("Si l'élève verse une deuxième fois le même montant");
+
 /** Une action a échoué : le bouton renvoie cette action, sur un clic seulement. */
 function ActionNotice({ error, onRetry, fallback = "", className = "", retryOnlyIfUseful = false }: Omit<ErrorNoticeProps, "load">) {
   // Sans relance fournie, une erreur affichée dans un formulaire relance ce
@@ -67,7 +71,7 @@ function ActionNotice({ error, onRetry, fallback = "", className = "", retryOnly
   // Relance fournie par l'écran : toujours proposée (sauf session expirée ou refus d'autorisation).
   // Relance « formulaire » implicite : seulement pour un échec qui vaut la peine d'être renvoyé.
   // Opération peut-être déjà enregistrée : on vérifie l'historique d'abord. Copie trop ancienne : recommencer ne sert à rien.
-  const showRetry = kind !== "session" && kind !== "permission" && kind !== "unconfirmed" && kind !== "update" && ((Boolean(onRetry) && !retryOnlyIfUseful)
+  const showRetry = !isAlreadySavedPayment(message) && kind !== "session" && kind !== "permission" && kind !== "unconfirmed" && kind !== "update" && ((Boolean(onRetry) && !retryOnlyIfUseful)
     || (Boolean(retry) && (kind !== "business" || isRetryableBusinessText(message))));
   const action = <>
     {showRetry && <button type="button" className="secondary-button shrink-0" onClick={retry}>Réessayer</button>}

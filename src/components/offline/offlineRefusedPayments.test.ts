@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { alreadyVerifiedMessage } from "../../services/onlinePaymentGuard";
+import { ErrorNotice } from "../ui/ErrorNotice";
 import { formatCurrencyMoney } from "../../utils/currency";
 import { refusedPaymentsNoticeKey } from "./offlineIntervention";
 import { paymentDetails, refusedPayments, refusedPaymentsLabel } from "./offlinePaymentNotices";
@@ -19,12 +23,28 @@ describe("compteur des paiements refusés et liste détaillée (14/12/2026)", ()
     expect(refusedPaymentsNoticeKey({ ...base, operations: [...base.operations, row("c", "CONFLICT")] })).not.toBe(read);
     expect(refusedPaymentsNoticeKey({ ...base, operations: [...base.operations, row("c", "REJECTED", "student_enrollment")] })).toBe("");
     expect(refusedPaymentsNoticeKey({ ...base, operations: [] })).toBe("");
-    expect(refusedPaymentsNoticeKey({ ...base, authRequired: true })).toBe("");
+    const waiting = { ...base, operations: [...base.operations, row("c", "RETRYABLE_ERROR")] };
+    expect(refusedPaymentsNoticeKey({ ...waiting, authRequired: true })).toBe("");
+    expect(refusedPaymentsNoticeKey({ ...waiting, syncError: "échec" })).toBe("");
+    // Plus rien à envoyer : une session ou un envoi en échec ne remet pas l'avis devant les boutons.
+    expect(refusedPaymentsNoticeKey({ ...base, authRequired: true, syncError: "échec" })).toBe(read);
+    expect(refusedPaymentsNoticeKey({ ...base, readError: "lecture" })).toBe("");
     expect(refusedPaymentsNoticeKey({ ...base, unreadableCount: 1 })).toBe("");
-    expect(refusedPaymentsNoticeKey({ ...base, syncError: "échec" })).toBe("");
     const panel = readFileSync(new URL("./OfflineQueuePanel.tsx", import.meta.url), "utf8");
     expect(panel).toContain("{(needsIntervention ? !refusalsRead : notice) && !open && <Notice");
     expect(panel).toContain("{refusedPaymentCount > 0 && <button");
+  });
+  it("« déjà enregistré » : aucun bouton « Réessayer », qui enregistrerait un deuxième paiement", () => {
+    const payload = { studentId: "s", feeTypeId: "f", amount: 75.05, currency: "CDF", studentName: "GAMMA" } as never;
+    const now = Date.parse("2026-12-15T10:00:00Z");
+    const operations = [{ id: "deja-vu", kind: "payment_proposal", online: true, status: "SERVER_CONFIRMED", createdAt: "2026-12-15T09:00:00Z", receiptNumber: "REC-2026-0003", payload }] as never;
+    const message = alreadyVerifiedMessage(operations, payload, now);
+    expect(message).toContain("est déjà enregistré : reçu REC-2026-0003");
+    const html = (error: string) => renderToStaticMarkup(createElement(ErrorNotice, { error, onRetry: () => undefined }));
+    expect(html(message)).toContain("déjà enregistré");
+    expect(html(message)).not.toContain("Réessayer");
+    // Connexion coupée : « Réessayer » reste, il renvoie le même numéro interne.
+    expect(html("La connexion a coupé avant la réponse.")).toContain("Réessayer");
   });
   it("montre l'élève et le montant ; ancienne saisie sans nom : nom de la liste préchargée", () => {
     const payload = { studentId: "s", feeTypeId: "f", amount: 12.5, currency: "USD" };
