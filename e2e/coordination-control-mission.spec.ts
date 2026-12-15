@@ -19,7 +19,7 @@ async function responsive(page: Page, label: string) {
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(901);
       await expect(page.getByLabel("Filtre", { exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Exporter PDF", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
     }
     await page.screenshot({ path: test.info().outputPath(`${label}-${width}.png`) });
     console.log(JSON.stringify({ responsive: label, width, result: "PASS" }));
@@ -103,10 +103,10 @@ test("Dashboards, Contrôle et retrait Coordination — Staging final", async ({
       await expect(debtRows()).toHaveCount(1, { timeout: 120000 });
       await expect(debtRows().filter({ hasText: "Finance" })).toHaveCount(1);
       if (role.includes("coordination")) await expect(page.locator("article button").filter({ hasText: "Pagination59" })).toHaveCount(0);
-      await page.getByRole("button", { name: "Exporter PDF", exact: true }).click(); await savePdf(page, `${role}-arrears-gte`);
+      await page.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-arrears-gte`);
       await criterion(`${schoolAArrears} <`);
       await expect(debtRows().filter({ hasText: "Finance" })).toHaveCount(0, { timeout: 120000 });
-      await page.getByRole("button", { name: "Exporter PDF", exact: true }).click(); await savePdf(page, `${role}-arrears-lt`);
+      await page.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-arrears-lt`);
       await page.getByLabel("Filtre", { exact: true }).fill("0");
       await expect(debtRows()).toHaveCount(0, { timeout: 120000 });
       await page.getByLabel("Filtre", { exact: true }).fill("9000");
@@ -150,7 +150,7 @@ test("Dashboards, Contrôle et retrait Coordination — Staging final", async ({
         await expect(debtRows()).toHaveCount(31, { timeout: 120000 });
         await criterion("Tous les frais — École B Finance ≥");
         await expect(debtRows()).toHaveCount(30, { timeout: 120000 });
-        await page.getByRole("button", { name: "Exporter PDF", exact: true }).click(); await savePdf(page, `${role}-all-fees-school-b`);
+        await page.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-all-fees-school-b`);
         await criterion("Tous les frais — École B Finance <");
         await page.getByLabel("Filtre", { exact: true }).fill("1");
         await expect(debtRows()).toHaveCount(29, { timeout: 120000 });
@@ -236,16 +236,16 @@ test("Dashboards, Contrôle et retrait Coordination — Staging final", async ({
         await drawer.getByLabel("Date début historique").fill(fixture.yesterdayKey); await drawer.getByLabel("Date fin historique").fill(fixture.yesterdayKey);
         await expect(drawer.locator("tbody tr")).toHaveCount(1);
         await expect(drawer.locator("tbody")).toContainText(formatCurrencyMoney(10, "USD"));
-        await drawer.getByRole("button", { name: "Exporter PDF", exact: true }).click(); await savePdf(page, `${role}-payments-school-a-yesterday`);
+        await drawer.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-payments-school-a-yesterday`);
         await drawer.getByLabel("Date début historique").fill("2020-01-01"); await drawer.getByLabel("Date fin historique").fill("2020-01-02");
         await expect(drawer.locator("tbody tr")).toHaveCount(0);
         await drawer.getByLabel("École de l’historique").selectOption(bSchool);
         await drawer.getByLabel("Date début historique").fill(fixture.today); await drawer.getByLabel("Date fin historique").fill(fixture.today);
         await expect(drawer.locator("tbody")).toContainText(formatCurrencyMoney(1370, "CDF"));
         await expect(drawer.locator("tbody")).not.toContainText("École E2E Finance Coordination");
-        await drawer.getByRole("button", { name: "Exporter PDF", exact: true }).click(); await savePdf(page, `${role}-payments-school-b`);
+        await drawer.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-payments-school-b`);
         await drawer.getByRole("button", { name: "Dépenses", exact: true }).click(); await expect(drawer.locator("tbody")).toContainText(formatCurrencyMoney(500, "CDF"));
-        await drawer.getByRole("button", { name: "Exporter PDF", exact: true }).click(); await savePdf(page, `${role}-expenses-school-b`);
+        await drawer.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-expenses-school-b`);
         await responsive(page, `${role}-history`);
         await drawer.getByLabel("École de l’historique").selectOption(fixture.schoolId);
         await drawer.getByLabel("Date début historique").fill(fixture.yesterdayKey); await drawer.getByLabel("Date fin historique").fill(fixture.yesterdayKey);

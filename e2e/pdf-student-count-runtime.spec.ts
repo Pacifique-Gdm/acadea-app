@@ -22,7 +22,7 @@ async function exportAndCheck(page: Page, name: string, count: number, tab: "stu
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     window.setTimeout(() => observer.disconnect(), 120_000);
   });
-  await page.getByRole("button", { name: "Exporter PDF", exact: true }).last().click();
+  await page.getByRole("button", { name: "PDF", exact: true }).last().click();
   await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 120_000 });
   await expect.poll(() => page.evaluate(() => (window as typeof window & { __e2ePdfStudentCount?: string }).__e2ePdfStudentCount)).toBe(`Nombre d'élèves : ${count}`);
   const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
@@ -57,7 +57,7 @@ test("PDF Élèves et Contrôle : compteur issu des lignes exportées dans huit 
           input.dispatchEvent(new Event("input", { bubbles: true }));
         }, secretary.password);
         await page.getByRole("button", { name: "Se connecter", exact: true }).click();
-        await expect(page.getByRole("button", { name: "Exporter PDF", exact: true })).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByRole("button", { name: "PDF", exact: true })).toBeVisible({ timeout: 60_000 });
       } else await fixture.login(page, role);
       const coordinated = role.includes("coordination");
       if (role !== "cashier") {

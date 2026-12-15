@@ -20,7 +20,7 @@ async function checkResponsive(page: Page) {
     await page.setViewportSize({ width, height: 900 });
     await expect(menu).toBeVisible();
     await expect(page.getByLabel("Filtre", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Exporter PDF", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
     const bounds = await menu.boundingBox();
     expect(bounds).not.toBeNull();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -106,7 +106,7 @@ test("Contrôle — critères financiers séparés et isolés par école sur Sta
       await expect(rows()).toHaveCount(2, { timeout: 120000 });
       await expect(page.getByRole("button", { name: "Finance Élève", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Exact Test", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: "Exporter PDF", exact: true }).click();
+      await page.getByRole("button", { name: "PDF", exact: true }).click();
       await savePdf(page, `${role}-arrears-gte`);
       await page.getByLabel("Filtre", { exact: true }).fill("65");
       await expect(rows()).toHaveText("Finance Élève", { timeout: 120000 });
@@ -119,14 +119,14 @@ test("Contrôle — critères financiers séparés et isolés par école sur Sta
       await expect(rows()).toHaveCount(0, { timeout: 120000 });
       await page.getByLabel("Filtre", { exact: true }).fill("1");
       await expect(rows()).toHaveText("Zéro A Test", { timeout: 120000 });
-      await page.getByRole("button", { name: "Exporter PDF", exact: true }).click();
+      await page.getByRole("button", { name: "PDF", exact: true }).click();
       await savePdf(page, `${role}-arrears-lt`);
       await checkResponsive(page);
       if (coordinated) {
         await selectCriterion(page, `Arriérés — ${schoolB} ≥`);
         await page.getByLabel("Filtre", { exact: true }).fill("9000");
         await expect(rows()).toHaveText("Critère Test", { timeout: 120000 });
-        await page.getByRole("button", { name: "Exporter PDF", exact: true }).click();
+        await page.getByRole("button", { name: "PDF", exact: true }).click();
         await savePdf(page, `${role}-arrears-b-cdf`);
         await selectCriterion(page, `Arriérés — ${schoolB} <`);
         await page.getByLabel("Filtre", { exact: true }).fill("1");
@@ -137,7 +137,7 @@ test("Contrôle — critères financiers séparés et isolés par école sur Sta
         await selectCriterion(page, `Tous les frais — ${schoolB} ≥`);
         await page.getByLabel("Filtre", { exact: true }).fill("1370");
         await expect(rows()).toHaveText("Critère Test", { timeout: 120000 });
-        if (role === "coordination_admin") await page.getByRole("button", { name: "Exporter PDF", exact: true }).click().then(() => savePdf(page, "coord-all-fees-b"));
+        if (role === "coordination_admin") await page.getByRole("button", { name: "PDF", exact: true }).click().then(() => savePdf(page, "coord-all-fees-b"));
         await selectCriterion(page, `Tous les frais — ${schoolA} <`);
         await page.getByLabel("Filtre", { exact: true }).fill("1");
         await expect(rows()).toHaveCount(3, { timeout: 120000 });

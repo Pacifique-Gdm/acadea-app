@@ -8,12 +8,12 @@ const subCoordinations = readFileSync(new URL("./SubCoordinationManagement.tsx",
 const drawer = readFileSync(new URL("../../components/ui/AdminDrawer.tsx", import.meta.url), "utf8");
 
 describe("responsive et exports Coordination", () => {
-  it("retire les téléchargements financiers globaux et conserve Exporter PDF dans Élèves et Contrôle", () => {
+  it("retire les téléchargements financiers globaux et conserve le bouton PDF dans Élèves et Contrôle", () => {
     for (const source of [students, control]) {
       expect(source).not.toContain("Télécharger les paiements PDF");
       expect(source).not.toContain("Télécharger les dépenses PDF");
       expect(source).not.toContain("exportCoordinationFinancialTransactions");
-      expect(source).toContain("Exporter PDF");
+      expect(source).toContain(': "PDF"}');
       expect(source).not.toContain("createPaymentTransaction");
       expect(source).not.toContain("createExpenseTransaction");
     }

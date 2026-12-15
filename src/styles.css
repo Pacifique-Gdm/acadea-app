@@ -427,6 +427,7 @@ html.dark .acadea-shimmer::after {
   [data-drawer-panel] [data-drawer-line] [data-line="full"] { order: 1; flex: 1 0 100%; }
   /* Bouton « PDF » (15/12/2026) : toujours le dernier à droite de la ligne, même si un filtre s'ajoute après lui. */
   [data-drawer-panel] [data-drawer-line] .pdf-export-button { order: 1; margin-left: auto; }
+  [data-drawer-panel] .pdf-export-button { min-height: 2.4375rem; }
   /* Fiche d'une école (Super administrateur) : les onglets, un trait, puis les boutons. */
   [data-drawer-panel] [data-drawer-line] [data-line="tabs"],
   [data-drawer-panel] [data-drawer-line] [data-line="actions"] { display: flex; flex: 1 1 auto; gap: 0.5rem; }
@@ -476,6 +477,12 @@ html.dark .acadea-shimmer::after {
   div[data-page-line] > label { flex: 1.5 1 10.5rem; }
   div[data-page-line] > div { flex: 1.2 1 8rem; }
   div[data-page-line] > input { flex: 0.8 1 5rem; }
+  /* Élèves (15/12/2026) : « Toutes les sections », « Toutes les classes » et « Toutes les options » lisibles en entier dès
+     1280 px, « Aucune option disponible » (liste grisée) dès 1366 px. */
+  div[data-page-line="eleves"] > label { flex-basis: 8rem; }
+  div[data-page-line="eleves"] > select { flex-basis: 9.75rem; }
+  div[data-page-line="eleves"] > label + select { flex-basis: 7rem; }
+  div[data-page-line="eleves"] > select:disabled { flex-basis: 12.5rem; }
   /* Bouton « PDF » : toujours à droite, même s'il passe à la ligne. */
   div[data-page-line] > .pdf-export-button { margin-left: auto; }
 }

@@ -58,7 +58,7 @@ describe("alignement du Dashboard Coordination", () => {
   });
 
   it("expose tous les blocs, périodes, reset et filtre école attendus", () => {
-    for (const label of ["Indicateurs financiers", "Recouvrement selon les filtres sélectionnés.", "Transactions du jour", "Élèves par classe", "Réinitialiser", "Exporter PDF", "Toutes les écoles", "Toutes mes écoles"]) expect(dashboard).toContain(label);
+    for (const label of ["Indicateurs financiers", "Recouvrement selon les filtres sélectionnés.", "Transactions du jour", "Élèves par classe", "Réinitialiser", "/> PDF</button>", "Toutes les écoles", "Toutes mes écoles"]) expect(dashboard).toContain(label);
     expect(dashboard).toContain("transactionPeriod");
     expect(dashboard).toContain("onSchoolChange(\"\")");
     expect(portal).toContain("<CoordinationDashboard");
@@ -75,7 +75,7 @@ describe("alignement du Dashboard Coordination", () => {
     expect(actions).toBeGreaterThan(description);
     expect(dashboard).not.toContain("lg:flex-row lg:items-end lg:justify-between");
     expect(dashboard).toContain("grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-");
-    for (const control of ["Filtrer par école", "Filtrer par section", "Date de début", "Date de fin", "Réinitialiser", "Exporter PDF"]) {
+    for (const control of ["Filtrer par école", "Filtrer par section", "Date de début", "Date de fin", "Réinitialiser", "/> PDF</button>"]) {
       expect(dashboard).toContain(control);
     }
   });

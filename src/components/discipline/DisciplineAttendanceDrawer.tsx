@@ -481,7 +481,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             </button>
           </div>
         </div>
-        <div className="grid gap-2 md:grid-cols-[minmax(220px,0.9fr)_minmax(150px,0.65fr)_minmax(150px,0.65fr)_minmax(190px,0.85fr)_auto]">
+        <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="relative min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -533,7 +533,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           <h2 className="font-bold text-ink">Présence manuelle exceptionnelle</h2>
         </div>
         <div className="grid gap-3">
-          <div className="grid gap-2 md:grid-cols-[minmax(220px,0.9fr)_minmax(150px,0.65fr)_minmax(150px,0.65fr)_minmax(190px,0.85fr)_auto]">
+          <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <label className="relative min-w-0">
               <span className="sr-only">La recherche affiche les résultats disponibles pour la sélection manuelle.</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

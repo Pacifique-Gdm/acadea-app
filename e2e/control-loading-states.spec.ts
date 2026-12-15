@@ -36,7 +36,7 @@ test("Contrôle : recherche réelle et export PDF exclusif dans les quatre rôle
       await expect(searching).toHaveCount(0, { timeout: 120_000 });
       expect(arrearsRequests).toBeGreaterThan(0);
       await expect(page.locator("article button").filter({ hasText: "Finance Élève" })).toBeVisible();
-      const exportButton = page.getByRole("button", { name: "Exporter PDF", exact: true });
+      const exportButton = page.getByRole("button", { name: "PDF", exact: true });
       await exportButton.click();
       const busy = page.getByRole("button", { name: "En cours...", exact: true });
       await expect(busy).toBeDisabled();
