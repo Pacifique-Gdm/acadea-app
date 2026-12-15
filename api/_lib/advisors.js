@@ -5,6 +5,7 @@ import { requireActiveSchoolYear } from "./schoolYear.js";
 import { createClassSectionResolver, resolveClassSectionWithLookup, sectionInScope } from "../../src/utils/classSection.js";
 import { canonicalClassNameFromRecordId } from "../../src/utils/studentYearTransition.js";
 import { studentDisplayName, teacherDisplayName } from "../../src/utils/personDisplay.js";
+import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 // Lots 10 et 11 : Conseiller pédagogique et Conseiller d'orientation.
 // Tout est lu et écrit par le serveur : le navigateur n'a aucun accès direct aux élèves, aux cotes,
@@ -232,6 +233,8 @@ export function normalizeVisitInput(input = {}) {
 export function visibleVisits({ role, uid, sections, visits }) {
   return visits.filter((visit) => {
     if (role === PEDAGOGICAL_ADVISOR) return visit.authorId === uid;
+    // 15/12/2026 (décision de Pacifique) : l'enseignant voit SEULEMENT ses fiches, et seulement une fois envoyées.
+    if (role === "teacher") return Boolean(uid) && visit.teacherUserId === uid && Boolean(visit.sentAt);
     if (role === "study_director") return inSections(sections, visit.section);
     return role === "school_admin" || role === "admin";
   }).sort((a, b) => String(b.visitDate ?? "").localeCompare(String(a.visitDate ?? "")) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
@@ -242,6 +245,9 @@ const visitView = (visit) => ({
   teacherId: visit.teacherId ?? "", teacherName: visit.teacherName ?? "", subjectId: visit.subjectId ?? "", subjectName: visit.subjectName ?? "",
   visitDate: visit.visitDate, strengths: visit.strengths ?? "", improvements: visit.improvements ?? "", advice: visit.advice ?? "",
   nextVisitDate: visit.nextVisitDate ?? "", authorId: visit.authorId, authorName: visit.authorName ?? "", createdAt: visit.createdAt, updatedAt: visit.updatedAt,
+  // 15/12/2026 : envoi à l'enseignant et sa réponse.
+  sentAt: visit.sentAt ?? "", teacherReadAt: visit.teacherReadAt ?? "",
+  replyText: visit.replyText ?? "", replySentAt: visit.replySentAt ?? "", replyUpdatedAt: visit.replyUpdatedAt ?? "",
 });
 
 export async function listClassVisits({ db, caller, body }) {
@@ -273,6 +279,12 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
   const teacher = teacherSnap?.exists ? teacherSnap.data() : undefined;
   const teacherUserSnap = teacher?.userId ? await db.doc(`users/${teacher.userId}`).get() : null;
   if (input.teacherId && (!teacher || teacher.schoolId !== schoolId || teacher.schoolYearId !== schoolYearId)) fail(400, "Enseignant introuvable dans cette année scolaire.");
+  // 15/12/2026 : « Envoyer » = l'enseignant voit la fiche. Il faut un enseignant choisi qui a un compte de CETTE école.
+  const send = body.send === true;
+  const teacherUser = teacherUserSnap?.exists ? teacherUserSnap.data() : undefined;
+  const teacherUserId = teacher?.userId && teacherUser?.role === "teacher" && teacherUser?.schoolId === schoolId ? teacher.userId : "";
+  if (send && !input.teacherId) fail(400, "Choisissez l'enseignant avant d'envoyer la fiche.");
+  if (send && !teacherUserId) fail(400, "Cet enseignant n'a pas de compte Acadéa : la fiche ne peut pas lui être envoyée.");
   const subject = subjectSnap?.exists ? subjectSnap.data() : undefined;
   if (input.subjectId && (!subject || subject.schoolId !== schoolId || subject.schoolYearId !== schoolYearId)) fail(400, "Cours introuvable dans cette année scolaire.");
   const stamp = now();
@@ -282,12 +294,14 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
     section: classSection ?? "",
     teacherName: teacher ? teacherLabel(teacher, teacherUserSnap?.exists ? teacherUserSnap.data() : undefined) : "",
     subjectName: subject ? textField(subject.name) : "",
+    teacherUserId,
     updatedAt: stamp,
   };
+  const sending = send ? { sentAt: stamp, sentBy: caller.uid } : {};
   const visitId = textField(body.visitId);
   if (!visitId) {
     const ref = db.collection("classVisits").doc();
-    const visit = { ...content, schoolId, schoolYearId, authorId: caller.uid, authorName: textField(profile?.name) || "Conseiller pédagogique", createdAt: stamp };
+    const visit = { ...content, ...sending, schoolId, schoolYearId, authorId: caller.uid, authorName: textField(profile?.name) || "Conseiller pédagogique", createdAt: stamp };
     await ref.set(visit);
     return { visit: visitView({ id: ref.id, ...visit }) };
   }
@@ -297,9 +311,96 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
     const current = snapshot.exists ? snapshot.data() : undefined;
     if (!current || current.schoolId !== schoolId || current.schoolYearId !== schoolYearId) fail(404, "Fiche de visite introuvable.");
     if (current.authorId !== caller.uid) fail(403, "Vous ne pouvez modifier que vos propres fiches.");
-    const next = { ...current, ...content };
+    // Une fiche déjà envoyée reste à SON enseignant : sinon un autre enseignant lirait la réponse du premier.
+    if (current.sentAt && (current.teacherId ?? "") !== content.teacherId) fail(409, "Cette fiche a déjà été envoyée : l'enseignant ne peut plus être changé.");
+    const next = { ...current, ...content, ...(current.sentAt ? {} : sending) };
     transaction.set(ref, next);
     return next;
   });
   return { visit: visitView({ id: visitId, ...saved }) };
+}
+
+// ---------- 15/12/2026 : suppression, envoi à l'enseignant et réponse (décisions de Pacifique) ----------
+// Suppression : par l'auteur (Conseiller pédagogique) ET par l'administrateur de l'école ; notée dans l'Historique
+// (qui, quand, quelle fiche, quel enseignant) SANS le contenu. Année archivée : lecture et PDF seulement.
+export const VISIT_DELETER_ROLES = [PEDAGOGICAL_ADVISOR, "school_admin", "admin"];
+const SCHOOL_ADMIN_ROLES = ["school_admin", "admin"];
+export const dayLabel = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? "")) ? String(value).split("-").reverse().join("/") : "";
+const activeYearOrFail = (db, schoolId, schoolYearId) => requireActiveSchoolYear(db, schoolId, schoolYearId)
+  .catch((error) => fail(error?.statusCode === 409 ? 409 : 400, error?.message || "Année scolaire invalide."));
+
+/** Calcul pur : ce qui est écrit dans l'Historique quand une fiche est supprimée (jamais le contenu). */
+export function visitDeletionAuditDetails(visit) {
+  const what = [textField(visit.className) || "Classe", textField(visit.subjectName)].filter(Boolean).join(" · ");
+  return [`Fiche de visite : ${what}`, visit.visitDate ? `visite du ${dayLabel(visit.visitDate)}` : "",
+    `Enseignant : ${textField(visit.teacherName) || "non précisé"}`, visit.replySentAt ? "avec la réponse de l'enseignant" : ""].filter(Boolean).join(" · ");
+}
+
+export async function deleteClassVisit({ db, caller, body }) {
+  const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
+  const { profile } = await requireSchoolActor(db, caller, schoolId, schoolYearId, VISIT_DELETER_ROLES, "Seuls l'auteur de la fiche et l'administrateur peuvent la supprimer.");
+  await activeYearOrFail(db, schoolId, schoolYearId);
+  const visitId = required(body.visitId, "Fiche de visite");
+  const ref = db.doc(`classVisits/${visitId}`);
+  const auditRef = db.collection("auditLogs").doc();
+  await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() : undefined;
+    if (!current || current.schoolId !== schoolId || current.schoolYearId !== schoolYearId) fail(404, "Fiche de visite introuvable.");
+    if (!SCHOOL_ADMIN_ROLES.includes(caller.role) && current.authorId !== caller.uid) fail(403, "Vous ne pouvez supprimer que vos propres fiches.");
+    transaction.delete(ref);
+    transaction.create(auditRef, { ...buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.CLASS_VISIT_DELETED, actor: { ...caller, name: textField(profile?.name) || undefined },
+      schoolId, schoolYearId, resourceType: "classVisit", resourceId: visitId,
+      metadata: { className: textField(current.className), subjectName: textField(current.subjectName), visitDate: textField(current.visitDate), teacherName: textField(current.teacherName), authorName: textField(current.authorName), withReply: Boolean(current.replySentAt) } }),
+    details: visitDeletionAuditDetails(current) });
+  });
+  return { deleted: visitId };
+}
+
+/** Enseignant : ses fiches envoyées seulement (jamais celles d'un autre, jamais une fiche pas encore envoyée). */
+export async function listTeacherVisits({ db, caller, body }) {
+  const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
+  await requireSchoolActor(db, caller, schoolId, schoolYearId, ["teacher"], "Fiches de visite non autorisées.");
+  const visits = serialize(await db.collection("classVisits").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).where("teacherUserId", "==", caller.uid).get());
+  const mine = visibleVisits({ role: "teacher", uid: caller.uid, sections: [], visits }).map(visitView);
+  return { visits: mine, unread: mine.filter((visit) => !visit.teacherReadAt).length };
+}
+
+async function teacherVisitTransaction(db, caller, body, change) {
+  const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
+  await requireSchoolActor(db, caller, schoolId, schoolYearId, ["teacher"], "Fiches de visite non autorisées.");
+  const visitId = required(body.visitId, "Fiche de visite");
+  const ref = db.doc(`classVisits/${visitId}`);
+  const saved = await db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const current = snapshot.exists ? snapshot.data() : undefined;
+    // Même réponse pour « n'existe pas » et « pas la vôtre » : rien n'est dévoilé.
+    if (!current || current.schoolId !== schoolId || current.schoolYearId !== schoolYearId || current.teacherUserId !== caller.uid || !current.sentAt) fail(404, "Fiche de visite introuvable.");
+    const patch = change(current);
+    if (!patch) return current;
+    const next = { ...current, ...patch };
+    transaction.set(ref, next);
+    return next;
+  });
+  return { visit: visitView({ id: visitId, ...saved }) };
+}
+
+/** L'enseignant a ouvert la fiche : elle n'est plus comptée « à lire ». */
+export function markTeacherVisitRead({ db, caller, body, now = () => new Date().toISOString() }) {
+  return teacherVisitTransaction(db, caller, body, (current) => current.teacherReadAt ? null : { teacherReadAt: now() });
+}
+
+/** Réponse de l'enseignant ; corrigible après l'envoi, marquée « modifiée le … à … ». */
+export async function saveTeacherVisitReply({ db, caller, body, now = () => new Date().toISOString() }) {
+  const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
+  await requireSchoolActor(db, caller, schoolId, schoolYearId, ["teacher"], "Fiches de visite non autorisées.");
+  await activeYearOrFail(db, schoolId, schoolYearId);
+  const text = longText(body.reply, "Réponse");
+  if (!text) fail(400, "Écrivez votre réponse.");
+  return teacherVisitTransaction(db, caller, body, (current) => {
+    const stamp = now();
+    return current.replySentAt
+      ? { replyText: text, replyUpdatedAt: stamp, teacherReadAt: current.teacherReadAt || stamp }
+      : { replyText: text, replySentAt: stamp, replyUpdatedAt: "", teacherReadAt: current.teacherReadAt || stamp };
+  });
 }
