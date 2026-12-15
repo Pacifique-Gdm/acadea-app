@@ -12,7 +12,7 @@ describe("Menu du Secrétaire", () => {
     expect(source).toContain("onLogout");
     expect(source).toContain("Déconnexion");
     expect(source).toContain("grid gap-3");
-    for (const label of ["Importer les élèves d’une année archivée", "Tableau d’homogénéité d’âge", "Statistiques", "Fiches médicales", "Valves", "Parents / Tuteurs", "Empreintes et Cartes", "Déconnexion"]) expect(source).toContain(label);
+    for (const label of ["Passage d'année", "Tableau d’homogénéité d’âge", "Statistiques", "Fiches médicales", "Valves", "Parents / Tuteurs", "Empreintes et Cartes", "Déconnexion"]) expect(source).toContain(label);
     // 12/12/2026 : ordre du Menu en familles (École, Personnes, Pédagogie, Communication).
     const positions = ['openBiometricView("menu")', "setImportDrawerOpen(true)", "setParentsDrawerOpen(true)", "setMedicalDrawerOpen(true)", "setStatisticsDrawerOpen(true)", "setAgeDrawerOpen(true)", "setValvesDrawerOpen(true)"].map((value) => source.indexOf(value));
     expect(positions).toEqual([...positions].sort((left, right) => left - right));
@@ -53,7 +53,7 @@ describe("Menu du Secrétaire", () => {
   });
 
   it("déplace les deux outils Élèves dans des Drawers distincts du Menu", () => {
-    expect(source).toContain("Importer les élèves d’une année archivée");
+    expect(source).toContain("Passage d'année");
     expect(source).toContain("Tableau d’homogénéité d’âge");
     expect(source).toContain("<ArchivedStudentsImportDrawer");
     expect(source).toContain("<AgeHomogeneityDrawer");

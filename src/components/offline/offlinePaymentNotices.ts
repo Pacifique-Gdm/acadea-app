@@ -32,7 +32,8 @@ export function stalePaymentsMessage(rows: readonly Row[], now = Date.now()): st
 export function refusedPaymentMessage(error: string | undefined): string {
   const reason = (error ?? "").trim();
   if (reason.startsWith("Ce paiement n'a pas été enregistré")) return reason;
-  const cleaned = reason.replace(/[.\s]+$/, "") || "le serveur l'a refusé";
+  // La consigne peut déjà être écrite par l'envoi (PR 330) : elle ne paraît qu'une fois.
+  const cleaned = reason.replace(/\s*Montrez-le à l'Administrateur\.?$/, "").replace(/[.\s]+$/, "") || "le serveur l'a refusé";
   return `Ce paiement n'a pas été enregistré : ${cleaned.charAt(0).toLowerCase()}${cleaned.slice(1)}. Montrez-le à l'Administrateur.`;
 }
 

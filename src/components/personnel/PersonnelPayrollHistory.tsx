@@ -9,6 +9,8 @@ import type { School } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 const months = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
@@ -87,7 +89,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
     void listPayrollHistoryPage(schoolId, undefined, { startDate, endDate }).then((page) => {
       if (requestId.current === id) { setPayments(page.payments); setCursor(page.nextCursor); }
     }).catch((cause) => {
-      if (requestId.current === id) setErrorLoad(userFacingError(cause, "Historique indisponible."));
+      if (requestId.current === id) setErrorLoad(loadErrorMessage(cause));
     }).finally(() => { if (requestId.current === id) setLoading(false); });
     return () => { requestId.current = id + 1; };
   }, [schoolId, startDate, endDate, refreshToken, errorLoadRetry.token]);
@@ -102,15 +104,15 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
         setPayments((current) => [...current, ...page.payments.filter((item) => !current.some((existing) => existing.id === item.id))]);
         setCursor(page.nextCursor);
       }
-    } catch (cause) { if (requestId.current === id) setError(userFacingError(cause, "Chargement impossible.")); }
+    } catch (cause) { if (requestId.current === id) setError(loadErrorMessage(cause)); }
     finally { if (requestId.current === id) setLoadingMore(false); }
   }
 
   return <div className="grid min-w-0 gap-3">
     {loading && <LoadingSkeleton label="Chargement de l’historique Salaire / Prime…" shape="rows" />}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les salaires et primes n'ont pas pu être chargés" /><ErrorNotice error={error} />
     {!loading && !error && payments.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun salaire ou prime versé dans ce périmètre.</p>}
-    {feedback && <p role="status" className="rounded bg-slate-50 p-3 text-sm">{feedback}</p>}
+    {feedback && <Notice tone="info" role="status">{feedback}</Notice>}
     {payments.map((payment) => <article key={payment.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded border border-slate-200 p-3 text-sm">
       <div className="grid min-w-0 gap-1 break-words">
         <strong>{payment.kind === "salary" ? "Salaire" : "Prime"} — {payment.beneficiaryName || "Bénéficiaire non renseigné"}</strong>

@@ -6,6 +6,7 @@ import { escapePdfHtml, pdfInfoGrid, pdfSection, renderAcadPdfPreview } from "./
 import { formatCurrencyMoney, resolveSchoolYearCurrency, type SchoolCurrency } from "./currency";
 import { buildCashFlowSummary, cashFlowSentence, CASH_FLOW_EMPTY_TEXT, formatCashFlowMoney } from "./cashFlowSummary";
 import { formatCount } from "./numberFormat";
+import { emptyClassesLabel } from "./operationalClasses.js";
 import { formatPercentFr } from "./percentFr";
 
 /** Date de génération des PDF de l'Accueil, sans les secondes : « 07/12/2026 14:23 » (en haut et en bas de page). */
@@ -197,7 +198,7 @@ export function dashboardPdfClassTable(rows: (DashboardClassRow & { schoolName?:
 export async function exportDashboardReportPdf({
   school, year, sectionLabel, dateLabel, transactionsDateLabel, recoveryRate, totalPayments, arrearsCollections,
   totalExpenses, cash, official, reduction, expected, formerPaid = 0, remaining, overpaid = 0, transactions,
-  classRows, totalGirls, totalBoys, totalStudents, activeStudents, totalClasses, totalParents, administrators,
+  classRows, totalGirls, totalBoys, totalStudents, activeStudents, totalClasses, emptyClasses = 0, totalParents, administrators,
   cashiers, disciplineDirectors, feeProgressRows, transactionChartRows, transactionPeriodLabel,
 }: {
   school: School;
@@ -228,6 +229,8 @@ export async function exportDashboardReportPdf({
   /** Carte « Nombre total d'élèves » : élèves actifs, le même chiffre que la carte de l'écran. */
   activeStudents?: number;
   totalClasses: number;
+  /** Classes ouvertes sans élève, comprises dans « totalClasses ». */
+  emptyClasses?: number;
   totalParents: number;
   administrators: number;
   cashiers: number;
@@ -251,7 +254,7 @@ export async function exportDashboardReportPdf({
       dashboardPdfStyles,
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Nombre total d'élèves", value: formatCount(activeStudents ?? totalStudents) },
-        { label: "Nombre de classes", value: formatCount(totalClasses) },
+        { label: emptyClasses > 0 ? `Nombre de classes (${emptyClassesLabel(emptyClasses)})` : "Nombre de classes", value: formatCount(totalClasses) },
         { label: "Nombre total de parents", value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },

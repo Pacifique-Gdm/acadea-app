@@ -13,6 +13,7 @@ import { LineButtons, TemplateLine, type LineSelection } from "./AllocationTempl
 import { groupRestText, groupTotalText, visibleCategories, visibleSections } from "./allocationTemplateView";
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { Notice } from "../../components/ui/Notice";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -84,7 +85,7 @@ export function AllocationTemplateEditor() {
   }, [load]);
 
   if (state === "loading") return <LoadingSkeleton label="Chargement du modèle…" shape="rows" />;
-  if (state === "error") return <ErrorNotice error={error} onRetry={() => void load()} fallback="Lecture du modèle impossible." />;
+  if (state === "error") return <ErrorNotice error={error} onRetry={load} load="Le modèle de répartition n'a pas pu être chargé" fallback="Lecture du modèle impossible." />;
 
   const rubricIds = form.rubrics.map((r) => r.id);
   const problems = templateFormProblems(form, currencies);
@@ -146,7 +147,7 @@ export function AllocationTemplateEditor() {
                   const amounts = current.category![rubric.id] ?? {};
                   return { ...current, category: { ...current.category, [rubric.id]: { ...amounts, [category.id]: { ...(amounts[category.id] ?? { usd: "", cdf: "" }), [field]: value } } } };
                 })} />
-              </div>) : <p className="text-amber-800">Ajoutez d'abord une catégorie (section « Catégories »).</p>}
+              </div>) : <Notice tone="wait">Ajoutez d'abord une catégorie (section « Catégories »).</Notice>}
               {visibleSections(schools).includes("Primaire") && <p className="text-xs text-slate-600">Primaire (gratuité) : non concernée, aucun montant.</p>}
             </div>
             : <label className="grid min-w-0 gap-1">Pourcentage (%)
@@ -205,7 +206,7 @@ export function AllocationTemplateEditor() {
   return <div className="grid min-w-0 gap-4 text-sm" data-allocation-template-editor
     /* Brouillon enregistré tout seul, même à la fermeture : rien à perdre, sauf si l'envoi a échoué. */
     data-saisie-gardee={draftError ? undefined : ""}>
-    <p className="rounded bg-blue-50 p-3 text-justify">Cet écran ne montre aucune donnée d'élève ni d'argent des écoles. Les écoles de votre coordination utiliseront ce modèle et pourront le modifier ; il ne change jamais une répartition déjà validée.</p>
+    <Notice tone="info">Cet écran ne montre aucune donnée d'élève ni d'argent des écoles. Les écoles de votre coordination utiliseront ce modèle et pourront le modifier ; il ne change jamais une répartition déjà validée.</Notice>
     {published ? <p className="text-slate-600">Version publiée : <b>{published.version}</b>, le {formatActivityDateTime(published.publishedAt)}{published.publishedByName ? ` par ${published.publishedByName}` : ""}.</p> : <p className="text-slate-600">Aucun modèle publié pour l'instant.</p>}
     {/* Place réservée : la ligne apparaît après 2 secondes sans faire descendre le formulaire. */}
     <p role="status" className="min-h-4 text-xs font-semibold text-amber-800">{draftAt && <span data-template-draft>Brouillon enregistré le {formatActivityDateTime(draftAt)}.</span>}</p>
@@ -218,7 +219,7 @@ export function AllocationTemplateEditor() {
 
     <section className="grid min-w-0 gap-3" aria-label="Rubriques du modèle">
       <h3 className="font-semibold">Rubriques, sous-rubriques et sous-sous-rubriques</h3>
-      <p className="text-justify text-xs text-slate-600">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p>
+      <p className="text-left text-xs text-slate-600">À chaque niveau : « % » ou « Fixe ». Ordre de calcul : montants fixes, puis %, puis « Tout ce qui reste ». Ce qui n'est pas réparti va dans «&nbsp;↳&nbsp;Reste&nbsp;». Cochez 2 lignes d'un même groupe pour les fusionner ; cochez une sous-rubrique pour lui ajouter des sous-sous-rubriques.</p>
       {form.rubrics.map((rubric, index) => {
         const mergeCount = selection?.rubricId === rubric.id ? groupOf(rubric, selection.parentId).filter((line) => selection.ids.includes(line.id) && line.mode !== "fixed").length : 0;
         const addTarget = selection?.rubricId === rubric.id && selection.parentId === null && selection.ids.length === 1 ? rubric.subRubrics.find((sub) => sub.id === selection.ids[0]) : undefined;
@@ -254,7 +255,7 @@ export function AllocationTemplateEditor() {
 
     <section className="grid min-w-0 gap-3" aria-label="Répartition par type de frais">
       <h3 className="font-semibold">Répartition par type de frais</h3>
-      <p className="text-justify text-slate-600">Le type de frais est reconnu par le début du nom du frais de l'école (« Frais scolaires 3e Comm. » → Frais scolaires). L'administrateur de l'école voit la correspondance proposée et peut la corriger avant de valider.</p>
+      <p className="text-left text-slate-600">Le type de frais est reconnu par le début du nom du frais de l'école (« Frais scolaires 3e Comm. » → Frais scolaires). L'administrateur de l'école voit la correspondance proposée et peut la corriger avant de valider.</p>
       {form.feeTypes.map((feeType, index) => <div key={feeType.id} className="grid min-w-0 gap-2 rounded border p-3">
         <label className="grid min-w-0 gap-1 font-medium">Type de frais
           <input className="input min-w-0 w-full" value={feeType.label} maxLength={60} onChange={(event) => update((d) => { d.feeTypes[index].label = event.target.value; return d; })} placeholder="Frais scolaires" />
@@ -269,10 +270,10 @@ export function AllocationTemplateEditor() {
       </div>
     </section>
 
-    {notes.map((note) => <p key={note} className="rounded bg-amber-50 p-3 text-amber-900" data-template-currency-note>{note}</p>)}
+    {notes.map((note) => <Notice tone="wait" key={note} data-template-currency-note>{note}</Notice>)}
     {problems.length > 0 && <ul className="grid gap-1 rounded bg-amber-50 p-3 text-amber-900" aria-label="À corriger avant publication">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
     {error ? <ErrorNotice error={error} fallback="Publication impossible." /> : null}
-    {message && <p role="status" className="rounded bg-green-50 p-3 font-semibold text-green-800">{message}</p>}
+    {message && <Notice tone="info" role="status">{message}</Notice>}
     <label className="grid min-w-0 gap-1 font-semibold">Pour publier, tapez exactement «&nbsp;{PUBLISH_CONFIRMATION}&nbsp;»
       <input className="input min-w-0 w-full" value={phrase} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => setPhrase(event.target.value)} />
     </label>

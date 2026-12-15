@@ -35,7 +35,7 @@ describe("outils administratifs Élèves partagés", () => {
   it("propose toutes les classes actives et aligne les trois filtres", () => {
     expect(tools).toContain("studentBelongsToOperationalClass");
     expect(tools).not.toContain("classesWithEnrolledStudents");
-    expect(tools).toContain("grid min-w-0 grid-cols-3 gap-2");
+    expect(tools).toContain("grid min-w-0 gap-2 sm:grid-cols-3");
     expect(tools).toContain('className="input min-w-0" aria-label="Classe"');
   });
 
@@ -61,7 +61,7 @@ describe("outils administratifs Élèves partagés", () => {
   it("fournit deux Drawers fermables et scrollables sans nouvelle logique métier", () => {
     expect(importDrawer).toContain("export function ArchivedStudentsImportDrawer");
     expect(tools).toContain("export function AgeHomogeneityDrawer");
-    expect(importDrawer).toContain('title="Importer les élèves d’une année archivée"');
+    expect(importDrawer).toContain(`title="Passage d'année"`);
     expect(tools).toContain('title="Tableau d’homogénéité d’âge"');
     expect(importDrawer).toContain("onClose={close}");
     expect(tools).toContain("onClose={onClose}");

@@ -3,11 +3,11 @@ import { ReliefTable } from "../dashboard/AccueilRelief";
 import { createOwnPayrollCache } from "../../components/personnel/ownPayrollCache";
 import { AdminDrawer } from "../../components/ui/AdminDrawer";
 import type { School, SchoolYear } from "../../types";
-import { userFacingError } from "../../utils/userFacingError";
 import { gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { listParentPublishedGrades, readParentPublishedGrade, type PublishedChild, type PublishedIndividualResult } from "../teacher/gradePublicationService";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const percent = new Intl.NumberFormat("fr", { maximumFractionDigits: 2 });
 // Lot 26b : le serveur des cotes peut mettre ~4 s à se réveiller ; la liste est préparée dès l'affichage du Menu.
@@ -27,7 +27,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   const direct = useRef(Boolean(initialStudentId && initialSlot));
   const refresh = useCallback(async () => {
     try { setChildren((await loadPublishedChildren(`${school.id}|${year.id}`, !firstLoad.current)).children); setError(""); }
-    catch (cause) { setError(userFacingError(cause, "Chargement impossible.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setLoading(false); firstLoad.current = false; }
   }, [school.id, year.id]);
   useEffect(() => {
@@ -40,7 +40,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   const open = useCallback(async (studentId: string, slot: EditableGradingSlot) => {
     setSelected(undefined); setReading(true); setError("");
     try { setSelected((await readParentPublishedGrade(school.id, year.id, studentId, slot)).result); }
-    catch (cause) { setError(userFacingError(cause, "Cotes indisponibles.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
     finally { setReading(false); }
   }, [school.id, year.id]);
   useEffect(() => {
@@ -48,7 +48,7 @@ export function ParentPublishedGradesDrawer({ school, year, onClose, initialStud
   }, [initialStudentId, initialSlot, loading, open]);
 
   return <AdminDrawer title="Cotes de mes enfants" closeLabel="Fermer les cotes de mes enfants" onClose={() => { if (selected && !direct.current) setSelected(undefined); else onClose(); }}>
-    <ErrorNotice className="mb-3" error={error} onRetry={() => void refresh()} />
+    <ErrorNotice className="mb-3" error={error} onRetry={refresh} load="Les cotes publiées n'ont pas pu être chargées" />
     {(loading || reading) && <LoadingSkeleton label="Chargement…" shape="rows" />}
     {!loading && !selected && !reading && children.length === 0 && !error && <p className="rounded bg-slate-50 p-4 text-sm text-slate-700">Aucune fiche de cotes disponible.<br /><br />Les fiches consolidées de vos enfants apparaîtront ici dès leur publication par la direction des études.</p>}
     {!selected && <div className="grid gap-3">{children.map((child) => <article key={child.studentId} className="grid gap-2 rounded border bg-white p-4">

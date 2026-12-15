@@ -6,6 +6,7 @@ import type { MenuToolTrigger } from "../ui/MenuFamilies";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { AdminDrawer, ErrorNotice, PasswordField } from "../ui";
 import { changeOwnPassword, ownPasswordProblem, PASSWORD_MIN_LENGTH } from "../../services/userAccounts";
+import { Notice } from "../ui/Notice";
 
 export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
@@ -62,7 +63,7 @@ export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?:
         {/* Champ caché pour les gestionnaires de mots de passe du navigateur (adresse du compte). */}
         {email && <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />}
         {done
-          ? <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint" data-own-password-done>Mot de passe changé. Il servira à votre prochaine connexion.</p>
+          ? <Notice tone="info" role="status" data-own-password-done>Mot de passe changé. Il servira à votre prochaine connexion.</Notice>
           : <>
               <PasswordField label="Mot de passe actuel" value={current} onChange={(value) => { setCurrent(value); setError(""); }} autoComplete="current-password" disabled={saving} />
               <PasswordField label="Nouveau mot de passe" value={next} onChange={(value) => { setNext(value); setError(""); }} autoComplete="new-password" disabled={saving} minLength={PASSWORD_MIN_LENGTH} />

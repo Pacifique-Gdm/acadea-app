@@ -1,3 +1,4 @@
+import { realtimeManagedCollections, type RealtimeManagedCollection } from "../utils/realtimeManagedCollections";
 import { isAdvisorRole } from "../utils/advisorRoles";
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { deleteField, doc as fieldDoc, updateDoc, type Firestore } from "@firebase/firestore";
@@ -49,15 +50,8 @@ export type PlatformSettings = {
 
 export type FirestoreBootstrapData = Pick<AppData, "users" | "schools" | "schoolYears">;
 
-export type RealtimeManagedCollection = "students" | "parents" | "feeTypes" | "payments" | "expenses" | "cashInflows" | "valves" | "disciplineSanctions";
-
-export function realtimeManagedCollections(role: AppUser["role"]): RealtimeManagedCollection[] {
-  if (role === "school_admin" || role === "cashier") return ["students", "parents", "feeTypes", "payments", "expenses", "cashInflows", "valves"];
-  if (role === "discipline_director") return ["students", "parents", "disciplineSanctions", "valves"];
-  if (role === "secretary") return ["students", "parents", "valves"];
-  if (role === "parent") return ["valves"];
-  return [];
-}
+export { realtimeManagedCollections };
+export type { RealtimeManagedCollection };
 
 const collectionMap: Partial<Record<CollectionKey, string>> = {
   users: "users",
@@ -169,9 +163,10 @@ export type SchoolRefreshResult = {
 
 /** A deadline reports uncertainty; it must NOT discard a later server response.
  * No retries or writes here. stop() invalidates callbacks on logout/year change.
+ * `only`: after a failure, read again only the groups that failed.
  * Each group settles independently so messages cannot hold financial PDFs hostage.
  */
-export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: (result: SchoolRefreshResult) => void) {
+export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: (result: SchoolRefreshResult) => void, only?: readonly SchoolRefreshSection[]) {
   if (!canUseFirestoreData() || !user.schoolId || !schoolYearId || !["school_admin", "cashier"].includes(user.role)) {
     throw new Error("Périmètre d’actualisation scolaire indisponible.");
   }
@@ -180,6 +175,7 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
   const school: [string, unknown][] = [["schoolId", user.schoolId]];
   const annual: [string, unknown][] = [...school, ["schoolYearId", schoolYearId]];
   const group = (section: SchoolRefreshSection, entries: Array<{ name: string; key: keyof FirestoreYearData; filters: [string, unknown][]; load?: () => Promise<Array<{ id: string }>> }>) => {
+    if (only && !only.includes(section)) return Promise.resolve();
     const started = Date.now();
     const pending = new Set(entries.map((entry, index) => `${entry.name}:${index}`));
     let settle!: () => void;
@@ -215,21 +211,23 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
     { key: "parents", name: "parents", filters: school },
     { key: "payments", name: "payments", filters: [...school, ["collectionSchoolYearId", schoolYearId]] },
   ])];
-  // Messages need array/in constraints, unlike the equality-only collections.
-  const started = Date.now();
-  let settleMessages!: () => void;
-  groups.push(new Promise<void>(resolve => { settleMessages = resolve; }));
-  const messagesTimer = globalThis.setTimeout(() => {
-    if (active) report({ section: "messages", durationMs: Date.now() - started,
-      error: describeFirestoreError("messages", { code: "client-timeout", durationMs: Date.now() - started }) });
-    settleMessages();
-  }, 15000);
-  cancellations.push(() => { globalThis.clearTimeout(messagesTimer); settleMessages(); });
-  loadSchoolMessages(user, user.schoolId, schoolYearId, true, false).then(messages => {
-    if (active) report({ section: "messages", data: { messages }, durationMs: Date.now() - started });
-  }, error => {
-    if (active) report({ section: "messages", error, durationMs: Date.now() - started });
-  }).finally(() => { globalThis.clearTimeout(messagesTimer); settleMessages(); });
+  if (!only || only.includes("messages")) {
+    // Messages need array/in constraints, unlike the equality-only collections.
+    const started = Date.now();
+    let settleMessages!: () => void;
+    groups.push(new Promise<void>(resolve => { settleMessages = resolve; }));
+    const messagesTimer = globalThis.setTimeout(() => {
+      if (active) report({ section: "messages", durationMs: Date.now() - started,
+        error: describeFirestoreError("messages", { code: "client-timeout", durationMs: Date.now() - started }) });
+      settleMessages();
+    }, 15000);
+    cancellations.push(() => { globalThis.clearTimeout(messagesTimer); settleMessages(); });
+    loadSchoolMessages(user, user.schoolId, schoolYearId, true, false).then(messages => {
+      if (active) report({ section: "messages", data: { messages }, durationMs: Date.now() - started });
+    }, error => {
+      if (active) report({ section: "messages", error, durationMs: Date.now() - started });
+    }).finally(() => { globalThis.clearTimeout(messagesTimer); settleMessages(); });
+  }
   groups.push(group("valves", [{ key: "valves", name: "valves", filters: annual }]));
   groups.push(group("auditLogs", [{ key: "auditLogs", name: "auditLogs", filters: user.role === "cashier" ? [...school, ["actorId", user.id]] : school }]));
   if (user.role === "school_admin") groups.push(group("attendance", [

@@ -24,7 +24,9 @@ function descendants(node: ReactNode): Array<{ type: unknown; props: Record<stri
 
 beforeEach(() => {
   harness.stateIndex = 0;
-  harness.values = ["old", "IMPORTER LES ELEVES", { sourceCount: 1, complete: false, remaining: 1, status: "legacy-incomplete" }, "", false, false, false];
+  // Ordre des états de l'écran : année, phrase, statut, erreur, erreur de chargement, relance, occupé, vérification, fini,
+  // décisions, gardés, redoublants, étape (3 = Confirmation, dernière étape du Passage d'année).
+  harness.values = ["old", "CONFIRMER LE PASSAGE D'ANNEE", { sourceCount: 1, complete: false, remaining: 1, status: "legacy-incomplete" }, "", false, false, false, false, false, {}, new Set(), new Set(), 3];
   harness.request.mockReset().mockResolvedValue({ sourceCount: 1, complete: true, importedCount: 1, remaining: 0 });
   harness.refresh.mockReset().mockResolvedValue({ students: [] });
 });
@@ -39,11 +41,12 @@ describe("régression de l'import avant normalisation et publication", () => {
     const data: AppData = { schools: [school], users: [user], schoolYears: [oldYear, year], students: [student], parents: [], feeTypes: [], payments: [], expenses: [], messages: [], notifications: [], auditLogs: [], valves: [], disciplineSanctions: [], attendance: [], attendanceSettings: [], biometricTerminals: [] };
     year.studentsImportedFromArchivedYear = true;
     const tree = ArchivedStudentsImportDrawer({ open: true, onClose: vi.fn(), user, data, school, year, updateData: vi.fn() });
-    const button = descendants(tree).find((element) => element.type === "button" && typeof element.props.onClick === "function");
+    const button = descendants(tree).find((element) => element.type === "button" && typeof element.props.onClick === "function"
+      && element.props["aria-label"] === "Confirmer le passage d'année" && ([] as unknown[]).concat(element.props.children).includes("Confirmer"));
     expect(button).toBeDefined();
     (button!.props.onClick as () => void)();
     await vi.waitFor(() => expect(harness.request).toHaveBeenCalledOnce());
-    expect(harness.request).toHaveBeenCalledWith({ schoolId: school.id, schoolYearId: year.id, sourceYearId: oldYear.id, mode: "import", confirmation: "IMPORTER LES ELEVES", decisions: {}, retainedStudentIds: [] });
+    expect(harness.request).toHaveBeenCalledWith({ schoolId: school.id, schoolYearId: year.id, sourceYearId: oldYear.id, mode: "import", confirmation: "CONFIRMER LE PASSAGE D'ANNEE", decisions: {}, retainedStudentIds: [], repeaterStudentIds: [] });
     const payload = importedStudentDocument(student, school.id, year.id, []);
     expect(payload).not.toHaveProperty("option");
     expect(payload?.schoolYearId).toBe(year.id);

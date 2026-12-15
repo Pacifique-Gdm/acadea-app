@@ -49,10 +49,12 @@ export function per100Unit(currency: SchoolCurrency) {
   return currency === "CDF" ? "FC" : "$";
 }
 
-/** Phrase sous le solde : « Sur 100 FC encaissés, 37 FC ont été dépensés » ; sans entrée, « Aucun encaissement… ». */
-export function cashFlowSentence(summary: Pick<CashFlowSummary, "spentPer100">, currency: SchoolCurrency) {
+/** Phrase sous le solde : « Sur 100 FC encaissés, 37 FC ont été dépensés » ; sans entrée, « Aucun encaissement… » ;
+ * sans dépense (ou moins de 1 sur 100), une phrase simple au lieu de « 0 $ a été dépensé » (14/12/2026). */
+export function cashFlowSentence(summary: Pick<CashFlowSummary, "spentPer100"> & Partial<Pick<CashFlowSummary, "outflow">>, currency: SchoolCurrency) {
   if (summary.spentPer100 === null) return "Aucun encaissement sur cette période.";
   const unit = per100Unit(currency);
+  if (summary.spentPer100 === 0) return summary.outflow ? `Moins de 1 ${unit} dépensé sur 100 ${unit} encaissés` : "Aucune dépense sur cette période.";
   const count = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(summary.spentPer100);
   return `Sur 100 ${unit} encaissés, ${count} ${unit} ${summary.spentPer100 > 1 ? "ont été dépensés" : "a été dépensé"}`;
 }

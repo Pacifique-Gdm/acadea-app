@@ -20,6 +20,7 @@ import { ClassVisitsContent } from "./ClassVisitsContent";
 import { NO_TEACHER_IN_SECTION } from "../studies/studyDashboardScope";
 import { useAdvisorData, type AdvisorOverview, type ClassVisit } from "./advisorService";
 import { pedagogicalAdvisorTabs, type PedagogicalAdvisorTab } from "./advisorNavigation";
+import { Notice } from "../../components/ui/Notice";
 
 type MenuDrawer = "students" | "grades" | "library" | "messages" | "calendar" | "school-years" | null;
 
@@ -42,7 +43,7 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
   const feeAllocationVisible = useFeeAllocationVisible(user);
   return <div className="flex h-screen min-w-0 flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader()}<main className="w-full min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {activeTab === "dashboard" && <section className="grid gap-4">
-      {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-700">{NO_TEACHER_IN_SECTION}</p>}
+      {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <Notice tone="info" role="status">{NO_TEACHER_IN_SECTION}</Notice>}
       <SphereGrid items={[
         ...cards.map(([label, value, tone]) => ({ label, value: value ?? (overview.error ? "—" : undefined), tone })),
         { label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", onClick: () => setActiveTab("visits") },

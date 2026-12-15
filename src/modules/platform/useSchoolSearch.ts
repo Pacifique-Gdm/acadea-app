@@ -1,8 +1,9 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useRef, useState } from "react";
 import type { School } from "../../types";
 import { schoolFromSearchRow, searchPlatformSchools, SchoolSearchUnavailableError, type SchoolSearchSort } from "../../services/schoolSearch";
-import { userFacingError } from "../../utils/userFacingError";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Lot SA-2a : onglet « Écoles » branché sur la recherche faite par le serveur (pages de 25, « Voir plus »). */
 export type ServerSchoolSearch = {
@@ -29,6 +30,7 @@ export function useServerSchoolSearch(filters: { query: string; status: string; 
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(error));
+  useTrackLoading(loading);
   const fresh = useRef(false);
   // Version 1.16.5 : dernière recherche terminée ; au retour sur l'onglet, la même recherche n'est pas refaite.
   const done = useRef("");
@@ -55,7 +57,7 @@ export function useServerSchoolSearch(filters: { query: string; status: string; 
         .catch((cause: unknown) => {
           if (!active) return;
           if (cause instanceof SchoolSearchUnavailableError) { setSchools(null); return; }
-          setError(userFacingError(cause, "Recherche des écoles indisponible."));
+          setError(loadErrorMessage(cause));
         })
         .finally(() => { if (active) setLoading(false); });
     }, page === 0 ? SCHOOL_SEARCH_DELAY_MS : 0);

@@ -1,5 +1,6 @@
 import type { SocialSubOverride, SocialSubOverrides } from "../../services/feeAllocation";
 import type { SubRubric } from "./SubRubricsPanel";
+import { Notice } from "../../components/ui/Notice";
 
 /** F2 (décision du 27/11/2026) : sous-rubriques des cas sociaux dans la partie 2.
  * Reprises automatiquement de la partie 1, modifiables ; une seule répartition par rubrique pour tous les frais des cas sociaux,
@@ -50,7 +51,7 @@ export function SocialSubRubricsBlock({ rubricName, lines, currency, error, onCh
 }) {
   const update = (index: number, changes: Partial<SocialSubLine>) => onChange(lines.map((row, i) => i === index ? { ...row, ...changes } : row));
   return <div className="ml-4 grid gap-2 rounded border-l-4 border-indigo-200 bg-indigo-50/40 p-2" data-social-sub-rubrics aria-label={`Sous-rubriques de « ${rubricName} » pour les cas sociaux`}>
-    <p className="text-xs text-slate-700"><span className="font-semibold">Sous-rubriques de « {rubricName} » pour les cas sociaux</span> — reprises automatiquement de la partie 1, modifiables. Valables pour tous les frais des cas sociaux.</p>
+    <p className="text-xs text-slate-700"><span className="font-semibold">Sous-rubriques de «&nbsp;{rubricName}&nbsp;» pour les cas sociaux</span> — reprises automatiquement de la partie 1, modifiables. Valables pour tous les frais des cas sociaux.</p>
     {lines.map((line, index) => line.removed
       ? <div key={line.id} className="grid grid-cols-2 items-center gap-2" data-removed-sub-line>
         <span className="text-sm line-through">{line.name}</span>
@@ -63,7 +64,7 @@ export function SocialSubRubricsBlock({ rubricName, lines, currency, error, onCh
             <button type="button" className="secondary-button w-full justify-center" aria-label={`Retirer la ligne ${line.name}`} onClick={() => update(index, { removed: true })}>Retirer la ligne</button></div></div>
       </div>)}
     <div className="grid grid-cols-2 gap-2 rounded bg-slate-100 p-1 text-sm italic text-slate-600" data-social-sub-unallocated><span>Reste ({rubricName})</span><span>reçoit le reste</span></div>
-    {error && <p role="status" className="text-sm text-amber-800">{error}</p>}
+    {error && <Notice tone="wait" role="status">{error}</Notice>}
     <button type="button" className="secondary-button w-full justify-center" onClick={onCopyPartOne}>Recopier les sous-rubriques de la partie 1</button>
   </div>;
 }

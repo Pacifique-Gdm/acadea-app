@@ -4,6 +4,7 @@ import type { Firestore, Query } from "@firebase/firestore";
 import { db, firebaseReady } from "../firebase";
 import type { AppUser, Message } from "../types";
 import { useLoadRetry } from "./useLoadRetry";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 type UseRealtimeMessageFeedOptions = {
   user: AppUser;
@@ -102,7 +103,7 @@ export function useRealtimeMessageFeed({ user, schoolId, schoolYearId, enabled, 
         },
         (listenerError) => {
           console.warn("Ecoute des messages recents impossible.", listenerError);
-          setError("Impossible d'actualiser les messages en temps réel.");
+          setError(loadErrorMessage(listenerError));
         },
       ),
     );

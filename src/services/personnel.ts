@@ -5,6 +5,7 @@ import type { AppUser, PersonnelProfile, Role, SchoolSection, ServicePersonnel }
 import { resolveApiUrl } from "../config/apiUrl";
 import { getCurrentFirebaseIdToken } from "./auth";
 import { apiErrorMessage } from "../utils/rateLimitErrors";
+import { subscribeToScopedTeacherAccounts, type TeacherReadScope } from "./teacherAccounts";
 
 export const INTERNAL_PERSONNEL_ROLES = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher"] as const satisfies readonly Role[];
 export type InternalPersonnelRole = typeof INTERNAL_PERSONNEL_ROLES[number];
@@ -68,16 +69,17 @@ export function normalizePersonnelSnapshot(users: readonly AppUser[]) {
   return [...byUid.values()];
 }
 
-export function subscribeToSchoolPersonnel(input: { user: AppUser; schoolId: string; onData: (users: AppUser[]) => void; onError: (error: Error) => void }) {
+export function subscribeToSchoolPersonnel(input: { user: AppUser; schoolId: string; teacherScope?: TeacherReadScope; onData: (users: AppUser[]) => void; onError: (error: Error) => void }) {
   if (!firebaseReady || !db || !["school_admin", "study_director"].includes(input.user.role) || input.user.status === "inactive" || input.user.active === false || input.user.schoolId !== input.schoolId) return () => undefined;
   const roles = input.user.role === "study_director" ? ["teacher"] : [...INTERNAL_PERSONNEL_ROLES];
   const database = db as unknown as Firestore;
   if (input.user.role === "study_director") {
-    return onSnapshot(
+    // 14/12/2026 : Directeur limité à ses sections : enseignants lus section par section ; sans section : aucun.
+    return subscribeToScopedTeacherAccounts(database, input.schoolId, input.teacherScope ?? { kind: "school" }, () => onSnapshot(
       query(collection(database, "users"), where("schoolId", "==", input.schoolId), where("role", "in", roles)),
       (snapshot) => input.onData(normalizePersonnelSnapshot(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as AppUser))),
       input.onError,
-    );
+    ), (users) => input.onData(normalizePersonnelSnapshot(users)), input.onError);
   }
   // Lots 10 et 11 : les comptes conseillers sont lus par une seconde requête (règle ajoutée à part) ;
   // la requête existante du personnel reste exactement la même.

@@ -1,6 +1,7 @@
 import { formatRubricAmount, type SpendOptionsState, type SpendRubric } from "./AllocationRubricSelect";
 import { SUB_REST_NAME } from "../utils/feeAllocationView";
 import { formatSignedCurrencyMoney } from "../utils/currency";
+import { Notice } from "./ui/Notice";
 
 /** Lots 5 et 6 : 2e champ « Sous-rubrique ». Il n'apparaît que si la répartition est active (le 1er champ apparaît)
  * ET si la rubrique choisie a des sous-rubriques. Le serveur revérifie tout. */
@@ -77,7 +78,7 @@ export function AllocationSubRubricSelect({ spend, rubricId, value, onChange, de
         {children.map((child) => <option key={child.id} value={child.id} style={child.availableMinor < 0 ? { color: "#b91c1c" } : undefined}>{child.name} — disponible {formatRubricAmount(child.availableMinor, currency)}</option>)}
       </select>
     </label>}
-    {check.kind === "ready" && check.availableMinor < 0 && <p className="text-sm font-semibold text-red-700" data-sub-rubric-negative>{negativeSubRubricMessage(check.availableMinor, currency)}</p>}
-    {check.kind === "ready" && check.over && <p role="alert" className="rounded bg-red-50 p-2 text-sm font-semibold text-red-700">Solde insuffisant sur « {subRubricLabel(check.sub)} » : il manque {formatRubricAmount(debitMinor - check.availableMinor, currency)}. Rien n'est enregistré.</p>}
+    {check.kind === "ready" && check.availableMinor < 0 && <Notice tone="error" data-sub-rubric-negative>{negativeSubRubricMessage(check.availableMinor, currency)}</Notice>}
+    {check.kind === "ready" && check.over && <Notice tone="error" role="alert">Solde insuffisant sur «&nbsp;{subRubricLabel(check.sub)}&nbsp;»&nbsp;: il manque {formatRubricAmount(debitMinor - check.availableMinor, currency)}. Rien n'est enregistré.</Notice>}
   </div>;
 }

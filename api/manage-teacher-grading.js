@@ -14,6 +14,9 @@ import { executeAttendanceSettings } from "./_lib/attendanceSettingsScope.js";
 import { listAdvisorStudents, listClassVisits, loadAdvisorGrades, loadAdvisorOverview, saveClassVisit } from "./_lib/advisors.js";
 import { listOrientationNotes, loadAdvisorResults, saveOrientationNote } from "./_lib/orientationAdvisor.js";
 import teacherAvailabilityHandler, { TEACHER_AVAILABILITY_ROUTE } from "./_lib/teacherAvailabilityHandler.js";
+// 14/12/2026 : une panne sur l'Accueil ou la discipline du Préfet n'a rien à voir avec les cotes : message clair.
+const internalErrorMessage = (action) => String(action ?? "").startsWith("prefect-")
+  ? "Le serveur d'Acadéa n'a pas pu préparer ces informations. Réessayez dans un instant." : "Opération de cotation impossible.";
 export default async function handler(req, res) {
   // Regroupement lot 1 : l’ancienne adresse /api/manage-teacher-availability-request arrive ici (vercel.json).
   // Le repère « route » est retiré avant l’appel : l’ancien code reçoit exactement les mêmes paramètres qu’avant.
@@ -96,6 +99,6 @@ export default async function handler(req, res) {
     if (error?.statusCode === 400 && !error?.code) return send(res, 400, { code: "invalid-argument", error: "Corps JSON invalide." });
     if (error?.statusCode === 401 || error?.statusCode === 403) return send(res, error.statusCode, { code: error.code, error: error.message });
     console.error("[Acadéa cotation] Échec.", { code: typeof error?.code === "string" ? error.code : "internal" });
-    return send(res, 500, { code: "internal", error: "Opération de cotation impossible." });
+    return send(res, 500, { code: "internal", error: internalErrorMessage(req.body?.action) });
   }
 }

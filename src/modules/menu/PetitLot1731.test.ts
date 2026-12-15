@@ -8,7 +8,7 @@ const css = readFileSync("src/styles.css", "utf8");
 
 describe("1.73.1 : Répartition des frais, barre en bas, titres à la ligne, année", () => {
   it("le contenu occupe toute la hauteur visible et la barre est poussée en bas (tableau court ou long)", () => {
-    expect(drawer).toContain('className="flex min-h-full min-w-0 flex-col gap-4 text-justify"');
+    expect(drawer).toContain('className="flex min-h-full min-w-0 flex-col gap-4 text-left"');
     const bar = sticky.slice(sticky.indexOf("function GroupScrollBar"), sticky.indexOf("function SingleStickyScrollTable"));
     expect(bar).toMatch(/className="sticky bottom-0 [^"]* mt-auto"/);
   });

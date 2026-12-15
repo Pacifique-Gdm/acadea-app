@@ -136,6 +136,25 @@ textarea {
   .secondary-button {
     @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50;
   }
+
+  /* 1.75.0 : rangée à parts égales, toujours pleine largeur, jamais de trou.
+     Téléphone : 2 par ligne, un élément seul en fin de liste prend toute la largeur.
+     Ordinateur (640 px et plus) : tous sur une ligne, parts égales. */
+  .equal-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .equal-row > * {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  @media (min-width: 640px) {
+    .equal-row { flex-wrap: nowrap; }
+    .equal-row > * { flex-basis: 0; }
+  }
 }
 @media (max-width: 639px) {
   .acadea-mobile-tables :has(> table) {
@@ -346,10 +365,15 @@ html.dark .acadea-shimmer::after {
   }
   /* « Installer Acadéa » tout en bas de la colonne, écrit en entier. */
   .mobile-bottom-navigation [data-install-pwa] { margin-top: auto; }
+  /* 1.75.0 : la colonne (13rem) est trop étroite pour « Installer Acadéa » sur une ligne : « Acadéa » passe à la ligne
+     au lieu d'être coupée (« Installer Acad »). Même règle pour tous les rôles. */
   .mobile-bottom-navigation [data-install-pwa] [data-install-label] {
     justify-content: flex-start;
     height: auto;
-    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    width: auto;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   /* Drawer ouvert : il couvre toute la largeur à droite de la colonne (du bord de la colonne au bord de l'écran) ;
      la colonne reste visible, non grisée et cliquable. Sur téléphone, rien ne change. */
@@ -791,6 +815,8 @@ html.dark .secondary-button:not(.acadea-pdf *) { background-color: #0f172a; bord
 html.dark .dashboard-date-input:not(.acadea-pdf *) { color: #e2e8f0; }
 /* 7/12/2026 : texte d'exemple assez clair pour être lu, et champs sans fond choisi posés sur leur carte (le navigateur
    leur donnait un carré gris). « :where » : le moindre style propre à un champ passe avant. */
+/* Exemple trop long pour un petit téléphone : il finit par « … », jamais au milieu d'une lettre (14/12/2026). */
+.input:placeholder-shown { text-overflow: ellipsis; }
 html.dark .input::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input, textarea)::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], .acadea-pdf *), textarea:not(.acadea-pdf *)) { background-color: transparent; }
@@ -1207,4 +1233,24 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
   /* Montant trop long pour 3 cartes à 12 px (ex. 12 500 000,00 FC) : 2 cartes par ligne, puis 1 (AccueilRelief.tsx, 14/12/2026). */
   .relief-montants--icones[data-colonnes="2"] > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .relief-montants--icones[data-colonnes="1"] > div { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Modèle unique des messages (14/12/2026) : voir components/ui/Notice.tsx. */
+@layer components {
+  .acadea-notice { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; row-gap: 0.625rem; align-items: center; width: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid; border-radius: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; text-align: left; }
+  .acadea-notice__icon { width: 1.25rem; height: 1.25rem; }
+  .acadea-notice__text { min-width: 0; text-align: left; -webkit-hyphens: manual; hyphens: manual; overflow-wrap: break-word; }
+  .acadea-notice__action { grid-column: 1 / -1; display: grid; gap: 0.5rem; }
+  .acadea-notice__action > * { width: 100%; justify-content: center; }
+  @media (min-width: 640px) {
+    .acadea-notice { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .acadea-notice__action { grid-column: auto; }
+    .acadea-notice__action > * { width: auto; }
+  }
+  .acadea-notice[data-tone="error"] { color: #b91c1c; background-color: #fef2f2; border-color: #fecaca; }
+  .acadea-notice[data-tone="wait"] { color: #9a3412; background-color: #fff7ed; border-color: #fed7aa; }
+  .acadea-notice[data-tone="info"] { color: #1e40af; background-color: #eff6ff; border-color: #bfdbfe; }
+  html.dark .acadea-notice[data-tone="error"] { color: #fecaca; background-color: #3b1d26; border-color: #7f1d1d; }
+  html.dark .acadea-notice[data-tone="wait"] { color: #fed7aa; background-color: #3a2618; border-color: #7c2d12; }
+  html.dark .acadea-notice[data-tone="info"] { color: #bfdbfe; background-color: #172a4d; border-color: #1e40af; }
 }

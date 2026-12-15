@@ -37,9 +37,9 @@ describe("Boutons « Actualiser » retirés : la flèche de l'en-tête recharge"
   });
 
   it("les flèches rondes des en-têtes restent (école, Coordination, Plateforme)", () => {
-    expect(header).toContain('aria-label="Actualiser"');
+    expect(header).toContain("<RefreshArrow onRefresh={refreshHeaderData}");
     expect(header).toContain("requestStaffChildrenRefresh();");
-    expect(coordinationPortal).toContain('onClick={() => void refreshCoordination()}');
-    expect(platform).toContain("onClickCapture={() => setHeaderRefreshToken((value) => value + 1)}");
+    expect(coordinationPortal).toContain("<RefreshArrow onRefresh={refreshCoordination}");
+    expect(platform).toContain("<RefreshArrow onRefresh={() => { setHeaderRefreshToken((value) => value + 1); onRefresh?.(); }}");
   });
 });

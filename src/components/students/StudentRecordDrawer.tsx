@@ -25,6 +25,8 @@ import { fromMoneyMinor } from "../../utils/money";
 /** Lot F : phrase à taper pour confirmer le remboursement du trop-perçu (le serveur la vérifie aussi). */
 export const REFUND_CONFIRMATION = "REMBOURSER";
 import { classChangePreview } from "../../utils/classChangePreview";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 /** Droits de la fiche élève officielle (création, modification, parent, options et sous-classes). */
 export interface StudentRecordCapabilities {
@@ -112,7 +114,7 @@ export function StudentRecordDrawer({
   useEffect(() => {
     if (!listensItself) return;
     setOwnClassesLoaded(false);
-    return subscribeToSchoolClasses(school.id, year.id, (items) => { setOwnClasses(items); setOwnClassesLoaded(true); }, (cause) => { setOwnClassesLoaded(false); setSaveError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+    return subscribeToSchoolClasses(school.id, year.id, (items) => { setOwnClasses(items); setOwnClassesLoaded(true); }, (cause) => { setOwnClassesLoaded(false); setSaveError(loadErrorMessage(cause)); });
   }, [listensItself, school.id, year.id]);
   useEffect(() => {
     if (!saveError) return;
@@ -428,15 +430,15 @@ export function StudentRecordDrawer({
   return (
     <AdminDrawer title={form.id.startsWith("new") ? "Ajouter un élève" : "Modifier l'élève"} onClose={() => { setQuickParentFeedback(""); onClose(); }} closeLabel="Fermer le formulaire élève">
       {classPreview && (
-        <div role="status" className={`mb-3 rounded-lg border px-3 py-2 text-sm ${classPreview.overpaidMinor ? "border-orange-300 bg-orange-50 text-orange-900" : "border-sky-200 bg-sky-50 text-sky-900"}`}>
+        <Notice tone={classPreview.overpaidMinor ? "wait" : "info"} role="status" className="mb-3">
           {classPreview.message}
           {classPreview.overpaidMinor > 0 && (
             <label className="mt-2 grid gap-1 font-semibold">
-              Mode de remboursement : Espèces. Tapez « {REFUND_CONFIRMATION} » pour confirmer
+              Mode de remboursement : Espèces. Tapez «&nbsp;{REFUND_CONFIRMATION}&nbsp;» pour confirmer
               <input className="input" value={refundConfirmation} onChange={(event) => setRefundConfirmation(event.target.value)} data-refund-confirmation autoComplete="off" />
             </label>
           )}
-        </div>
+        </Notice>
       )}
       <StudentForm
         form={form}

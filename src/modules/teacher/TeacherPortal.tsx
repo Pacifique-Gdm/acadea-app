@@ -24,8 +24,9 @@ import { teacherMenuProfileState } from "./teacherMenuState";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { StaffChildrenContent } from "../../components/personnel/StaffChildrenContent";
+import { Notice } from "../../components/ui/Notice";
 
-export function TeacherPortal({ user, school, year, appData, refreshToken = 0, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; renderHeader: (state: { isRefreshing: boolean; refreshError: string; onOpenAvailabilityRequests: (requestId?: string) => void }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
+export function TeacherPortal({ user, school, year, appData, refreshToken = 0, renderHeader, renderEnvironmentBanner, onLogout }: { user: AppUser; school: School; year: SchoolYear; appData: AppData; refreshToken?: number; renderHeader: (state: { isRefreshing: boolean; refreshError: string; onOpenAvailabilityRequests: (requestId?: string) => void; retryFailed: () => unknown }) => ReactNode; renderEnvironmentBanner: () => ReactNode; onLogout: () => void }) {
   const [activeTab, setActiveTab] = useState<TeacherTab>("dashboard");
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -70,9 +71,9 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
   const courseDetails = (entry: (typeof data.entries)[number], suspended = false) => <div key={entry.id} className="border-t border-slate-100 py-2 first:border-t-0 first:pt-0 last:pb-0"><p className="font-bold text-ink">{label(data.subjects, entry.subjectId, "Matière non renseignée")}{suspended && <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Suspendu</span>}</p><p className="mt-1 text-sm text-slate-600">{classLabel(entry.classId, entry.assignmentId)} · {periodLabel(entry.periodId)}</p>{data.rooms.find((room) => room.id === entry.roomId)?.name && <p className="mt-1 text-xs font-semibold text-blue-700">Salle : {label(data.rooms, entry.roomId ?? "", "")}</p>}</div>;
   const courseCard = (entry: (typeof data.entries)[number]) => <article key={entry.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">{courseDetails(entry)}</article>;
 
-  return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); } })}<main className="w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
+  return <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">{renderEnvironmentBanner()}{renderHeader({ isRefreshing: data.loading, refreshError: data.error, onOpenAvailabilityRequests: (requestId) => { setFocusedRequestId(requestId); setActiveTab("menu"); setRequestsOpen(true); }, retryFailed: data.retry })}<main className="w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8">
     {data.loading && <AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />}
-    <ErrorNotice error={data.error} onRetry={data.retry} />
+    <ErrorNotice error={data.error} onRetry={data.retry} load="Vos cours et vos classes n'ont pas pu être chargés" />
     {!data.loading && !data.error && data.teacher && data.assignments.length === 0 && <section role="status" className="rounded border border-blue-200 bg-white p-4 text-sm text-slate-700"><h2 className="font-bold text-ink">Aucune affectation pour l'année scolaire en cours</h2><p className="mt-2 whitespace-pre-line">{"Votre compte Enseignant est actif. Aucun cours ni aucune classe ne vous ont encore été attribués.\n\nVeuillez contacter l'administration de votre établissement pour connaître vos nouvelles affectations."}</p></section>}
     {activeTab === "dashboard" && <section className="grid gap-4">
       <div><h1 className="text-2xl font-bold text-ink">Accueil</h1><p className="mt-1 text-sm text-slate-600">{school.name}{dashboardYear ? ` · Année scolaire ${dashboardYear.name}` : ""}</p></div>
@@ -91,7 +92,7 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {activeTab === "children" && <StaffChildrenContent school={school} />}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils ; ceux liés au profil pédagogique restent grisés tant qu'il n'est pas prêt. */}
     {activeTab === "menu" && <RoleMenuFamilies role="teacher" onLogout={onLogout} top={<PushNotificationSettings user={user} />}
-      notices={!menuProfile.ready && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{menuProfile.message}</p>}
+      notices={!menuProfile.ready && <Notice tone="wait" role="status">{menuProfile.message}</Notice>}
       families={[
         roleFamily("ecole", "Années scolaires de l’établissement.", [
           { key: "years", title: "Année scolaire", description: "Consulter les archives en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },

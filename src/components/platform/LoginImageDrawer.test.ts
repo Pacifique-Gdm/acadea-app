@@ -63,6 +63,6 @@ describe("image de l'écran de connexion (lot 9) : écran et drawer", () => {
     const platform = readFileSync("src/modules/platform/PlatformModule.tsx", "utf8");
     expect(platform).toContain('{platformMenuDrawer === "login-image" && user.role === "super_admin" && (');
     expect(platform).toContain('<LoginImageDrawer platformLogoUrl={platformLogoUrl} refreshToken={headerRefreshToken} />');
-    expect(platform).toContain("onClickCapture={() => setHeaderRefreshToken((value) => value + 1)} onClick={() => onRefresh?.()}");
+    expect(platform).toContain("<RefreshArrow onRefresh={() => { setHeaderRefreshToken((value) => value + 1); onRefresh?.(); }}");
   });
 });

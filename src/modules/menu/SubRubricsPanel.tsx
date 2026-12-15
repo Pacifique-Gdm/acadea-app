@@ -6,6 +6,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { SUB_REST_NAME } from "../../utils/feeAllocationView";
 import { BUTTON_ROW, HandTypedPhraseField } from "./FeeAllocationSharing";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /** Lots 5 et 6 : sous-rubriques d'une rubrique (Administrateur). Une seule répartition pour tous les frais.
  * Montant fixe = par élève et par frais payé, converti en % ; ce qui n'est pas réparti va dans « Reste ».
@@ -72,8 +73,8 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
     } catch (cause) { setError(userFacingError(cause, "Sous-rubriques non enregistrées.")); } finally { setBusy(false); }
   }
   return <section className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-2" aria-label={`Sous-rubriques de « ${rubric.name} »`} data-sub-rubrics-panel>
-    <h4 className="font-semibold">Sous-rubriques de « {rubric.name} »</h4>
-    <p className="text-justify text-xs text-slate-600" data-sub-rubrics-rule>Le montant fixe est converti en %. Ce qui n'est pas réparti va dans « {SUB_REST_NAME} ».</p>
+    <h4 className="font-semibold">Sous-rubriques de «&nbsp;{rubric.name}&nbsp;»</h4>
+    <p className="text-left text-xs text-slate-600" data-sub-rubrics-rule>Le montant fixe est converti en %. Ce qui n'est pas réparti va dans « {SUB_REST_NAME} ».</p>
     {!!rubric.subView?.length && saved.length > 0 && <div className="overflow-x-auto"><table className="w-full min-w-[420px] text-xs" data-sub-rubric-balances>
       <thead><tr className="text-left"><th className="p-1">Sous-rubrique</th><th className="p-1">Part</th><th className="p-1">Reçu</th><th className="p-1">Dépensé</th><th className="p-1">Disponible</th></tr></thead>
       <tbody>{rubric.subView.map((row) => <tr key={row.id} className={`border-t ${row.id === "UNALLOCATED" ? "italic text-slate-500" : ""}`}>
@@ -122,12 +123,12 @@ export function RubricSubRubricsAccess({ schoolId, rubricId, active, onChanged }
   const [open, setOpen] = useState(false), [error, setError] = useState("");
   const refresh = useCallback(async () => {
     try { const catalog = await loadRubricCatalog(schoolId); setRubric((catalog.rubrics as RubricWithSubs[]).find((item) => item.id === rubricId) ?? null); setCurrency(catalog.currency); setError(""); }
-    catch (cause) { setError(userFacingError(cause, "Sous-rubriques indisponibles.")); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
   }, [schoolId, rubricId]);
   useEffect(() => { if (active) void refresh(); }, [active, refresh]);
   if (!active) return <p className="rounded bg-slate-100 p-2 text-xs text-slate-600" data-sub-rubrics-inactive>Les sous-rubriques seront disponibles quand la répartition sera activée.</p>;
   return <div className="grid gap-2" data-rubric-sub-rubrics>
-    <ErrorNotice error={error} onRetry={() => void refresh()} />
+    <ErrorNotice error={error} onRetry={refresh} load="Les sous-rubriques n'ont pas pu être chargées" />
     {rubric && <SubRubricsSection schoolId={schoolId} rubric={rubric} currency={currency} open={open} onToggle={() => setOpen(!open)} onSaved={() => { void refresh(); onChanged(); }} />}
     {/* 1.42.5 : le bouton est là dès l'ouverture, à sa place définitive, grisé tant que la liste n'est pas reçue. */}
     {rubric === undefined && !error && <span className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" disabled aria-busy="true" data-sub-rubrics-loading>Chargement…</button></span>}

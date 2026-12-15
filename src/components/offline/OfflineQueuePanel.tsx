@@ -16,6 +16,8 @@ import { registerOfflineQueueOpener } from "./offlineQueueOpener";
 import { offlineInterventionNeeded } from "./offlineIntervention";
 import { refusedPaymentMessage, stalePaymentsMessage, waitingPayments, waitingPaymentsLabel } from "./offlinePaymentNotices";
 import { offlineEnrollmentStudentName } from "../../utils/offlineFormChoices";
+import { Notice } from "../ui/Notice";
+import { useLoadFailure } from "../ui/loadFailures";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -66,8 +68,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   }, [stableScope, scopeKey]);
   const sync = useCallback((automatic = false) => {
     // A manual retry may succeed even when navigator.onLine is stale.
-    if (automatic && (!autoSync || navigator.onLine === false)) return;
-    void run("sync", async () => {
+    if (automatic && (!autoSync || navigator.onLine === false)) return Promise.resolve();
+    return run("sync", async () => {
       const before = await inspectOfflineOperations(stableScope);
       const result = await syncOfflineOperations(stableScope, refresh);
       const after = await inspectOfflineOperations(stableScope);
@@ -92,13 +94,13 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   }, [autoSync, refresh, stableScope, run]);
   useEffect(() => {
     refresh();
-    sync(true);
-    const onOnline = () => { setOnline(true); setNotice("Connexion détectée. Vérification de la session et des services en cours."); refresh(); sync(true); };
+    void sync(true);
+    const onOnline = () => { setOnline(true); setNotice("Connexion détectée. Vérification de la session et des services en cours."); refresh(); void sync(true); };
     const onOffline = () => { setOnline(false); setNotice("Connexion interrompue. Les opérations compatibles restent locales."); refresh(); };
-    const onFocus = () => { refresh(); sync(true); };
+    const onFocus = () => { refresh(); void sync(true); };
     const onVisible = () => { if (document.visibilityState === "visible") onFocus(); };
     const unsubscribeAuth = auth ? onAuthStateChanged(auth, (user) => {
-      if (user?.uid === stableScope.userId) { setAuthRequired(false); sync(true); }
+      if (user?.uid === stableScope.userId) { setAuthRequired(false); void sync(true); }
     }) : undefined;
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
@@ -118,12 +120,17 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   useEffect(() => {
     const retryable = operations.filter((item) => item.status === "RETRYABLE_ERROR");
     if (!autoSync || !online || authRequired || loading || !retryable.length) return;
-    const timer = window.setTimeout(() => sync(true), offlineRetryDelay(Math.max(...retryable.map((item) => item.attempts))));
+    const timer = window.setTimeout(() => void sync(true), offlineRetryDelay(Math.max(...retryable.map((item) => item.attempts))));
     return () => window.clearTimeout(timer);
   }, [autoSync, online, authRequired, loading, operations, sync]);
   // « Voir les brouillons » de l'avertissement de déconnexion ouvre cette liste.
   useEffect(() => initialOpen ? undefined : registerOfflineQueueOpener(() => { refresh(); setOpen(true); }), [initialOpen, refresh]);
   const hasRetryable = !loading && operations.some((item) => item.status === "RETRYABLE_ERROR");
+  // PR 330 : la flèche ↻ de l'en-tête lance seulement l'envoi habituel (même numéro interne, un seul envoi à la fois).
+  // Elle ne reprend que ce qui attend ou a été refusé par le réseau ; un refus de montant, de règle ou un doute reste arrêté.
+  const waitingToSend = autoSync && !loading && operations.some((item) => item.status === "LOCAL_PENDING" || item.status === "RETRYABLE_ERROR");
+  const sendFromArrow = useCallback(() => sync(), [sync]);
+  useLoadFailure(waitingToSend ? "Des opérations hors connexion attendent l'envoi" : "", sendFromArrow);
   const outstanding = loading ? 0 : operations.filter((operation) => operation.status !== "SERVER_CONFIRMED").length + unreadableCount;
   // 14/12/2026 : compteur des paiements pas encore envoyés, et message bien visible après 24 h d'attente.
   const waitingPaymentCount = loading ? 0 : waitingPayments(operations).length;
@@ -132,6 +139,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   // le message revient au prochain lancement ou si le nombre de paiements en retard change.
   const [closedStaleMessage, setClosedStaleMessage] = useState("");
   const needsIntervention = offlineInterventionNeeded({ loading, operations, unreadableCount, authRequired, readError: error, syncError: action.error });
+  const showOperations = needsIntervention || !online || hasRetryable || authRequired;
+  const canHideNotice = !needsIntervention && waitingPaymentCount > 0;
   useEffect(() => {
     if (!notice || needsIntervention || !online) return;
     const timer = window.setTimeout(() => setNotice(""), 5000);
@@ -142,16 +151,19 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
     if (!loading && outstanding === 0 && OPERATION_NOTICES.includes(notice)) setNotice("");
   }, [loading, outstanding, notice]);
   const content = <div>
-    {staleMessage && staleMessage !== closedStaleMessage && !open && <div role="alert" className="fixed bottom-32 left-3 right-3 z-[80] rounded border-2 border-red-300 bg-red-50 p-3 pr-12 text-sm font-semibold text-red-800 shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
+    {staleMessage && staleMessage !== closedStaleMessage && !open && <div role="alert" className="fixed bottom-32 left-3 right-3 z-[80] rounded border-2 border-red-300 bg-red-50 p-3 pr-12 text-left text-sm font-semibold text-red-800 shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:max-w-sm">
       <span className="break-words">{staleMessage}</span>
-      <button type="button" className="ml-2 underline" onClick={() => { refresh(); setOpen(true); }}>Voir les paiements</button>
+      <button type="button" className="mt-1 block text-left underline" onClick={() => { refresh(); setOpen(true); }}>Voir les paiements</button>
       <button type="button" aria-label="Fermer ce message" title="Fermer" className="absolute right-1 top-1 grid h-9 w-9 place-items-center rounded" onClick={() => setClosedStaleMessage(staleMessage)}><X className="h-4 w-4" aria-hidden="true" /></button>
     </div>}
-    {(notice || needsIntervention) && !open && <div role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-4 z-[80] rounded border border-amber-200 bg-white p-3 text-sm text-ink shadow-lg sm:left-auto sm:right-4 sm:max-w-sm">
+    {/* PR 330 : sous l'en-tête, jamais sur la flèche ↻ (seul moyen de réessayer). */}
+    {(notice || needsIntervention) && !open && <Notice tone="wait" role={needsIntervention ? "alert" : "status"} className="fixed left-3 right-3 top-[4.5rem] z-[80] w-auto shadow-lg sm:left-auto sm:right-4 sm:max-w-sm"
+      action={showOperations || canHideNotice ? <div className={showOperations && canHideNotice ? "grid grid-cols-2 gap-2 sm:grid-cols-1" : "grid"}>
+        {showOperations && <button type="button" className="secondary-button justify-center" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button>}
+        {canHideNotice && <button type="button" className="secondary-button justify-center" onClick={() => setNotice("")}>Masquer</button>}
+      </div> : undefined}>
       <span>{needsIntervention ? error || action.error || `Des opérations nécessitent votre intervention (${outstanding}).` : notice}</span>
-      {(needsIntervention || !online || hasRetryable || authRequired) && <button type="button" className="ml-2 font-semibold underline" onClick={() => { refresh(); setOpen(true); }}>Voir les opérations</button>}
-      {!needsIntervention && waitingPaymentCount > 0 && <button type="button" className="ml-2 font-semibold underline" onClick={() => setNotice("")}>Masquer</button>}
-    </div>}
+    </Notice>}
     {open && <section className={initialOpen ? "w-full rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl" : "fixed bottom-32 left-3 right-3 z-[80] max-h-[70vh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-4 text-ink shadow-xl sm:bottom-4 sm:left-auto sm:right-4 sm:w-[min(90vw,26rem)]"}
       aria-label="État des opérations hors connexion">
       <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Opérations locales</h2>{!initialOpen && <button type="button" className="text-sm underline" onClick={() => setOpen(false)}>Fermer</button>}</div>
@@ -160,8 +172,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <p className="mt-1 text-xs text-slate-600">Seul un accusé serveur confirme une opération. Un paiement provisoire ne produit jamais de reçu local.</p>
       <ErrorNotice error={error} />
       <ErrorNotice error={action.error} />
-      {authRequired && <p role="status" className="mt-2 text-sm text-amber-800">Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.</p>}
-      {unreadableCount > 0 && <p role="alert" className="mt-2 text-sm text-red-700">{countLabel(unreadableCount, "opération ancienne ou illisible est conservée", "opérations anciennes ou illisibles sont conservées")} localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</p>}
+      {authRequired && <Notice tone="wait" role="status" className="mt-2">Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.</Notice>}
+      {unreadableCount > 0 && <Notice tone="error" role="alert" className="mt-2">{countLabel(unreadableCount, "opération ancienne ou illisible est conservée", "opérations anciennes ou illisibles sont conservées")} localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</Notice>}
       {loading && <p role="status">Lecture des opérations locales…</p>}
       {!loading && !error && !operations.length && unreadableCount === 0 && <p className="mt-3 text-sm">Aucune opération locale pour ce compte et cette année.</p>}
       <ul className="mt-3 grid gap-2">
@@ -169,10 +181,10 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
           <div className="font-semibold break-words">{kindLabel[operation.kind]}{operation.kind === "student_enrollment" && offlineEnrollmentStudentName(operation.payload) ? ` — ${offlineEnrollmentStudentName(operation.payload)}` : ""}</div>
           <div>{statusLabel[operation.status]}</div>
           <div className="text-xs text-slate-500">Créée le {formatDateAtHour(operation.createdAt)}</div>
-          {operation.error && operation.kind !== "payment_proposal" && <p className="mt-1 text-xs text-amber-800">{userFacingError(operation.error, operation.error)}</p>}
           {/* Paiement refusé = argent déjà reçu en main : jamais effacé de l'appareil, message simple pour l'Administrateur. */}
-          {operation.kind === "payment_proposal" && (operation.status === "CONFLICT" || operation.status === "REJECTED") && <p role="alert" className="mt-1 text-sm font-semibold text-red-800">{refusedPaymentMessage(operation.error)}</p>}
-          {operation.kind === "payment_proposal" && operation.status === "RETRYABLE_ERROR" && operation.error && <p className="mt-1 text-xs text-amber-800">{userFacingError(operation.error, operation.error)}</p>}
+          {operation.kind === "payment_proposal" && (operation.status === "CONFLICT" || operation.status === "REJECTED")
+            ? <Notice tone="error" role="alert" className="mt-1">{refusedPaymentMessage(operation.error)}</Notice>
+            : operation.error && <Notice tone="wait" className="mt-1">{userFacingError(operation.error, operation.error)}</Notice>}
           {operation.kind !== "payment_proposal" && (operation.status === "CONFLICT" || operation.status === "REJECTED") && <div className="mt-2 grid gap-1">
             <p className="text-xs">Comparez ce brouillon avec les données serveur avant de ressaisir. Aucun écrasement automatique n'a lieu.</p>
             {abandonId === operation.id ? <>

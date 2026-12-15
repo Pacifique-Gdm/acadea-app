@@ -9,6 +9,7 @@ import gradingHandler from "../api/manage-teacher-grading.js";
 import enrollmentHandler from "../api/provision-school-account.js";
 import financialHandler from "../api/manage-financial-transaction.js";
 import { feeAllocationStateId } from "../api/_lib/feeAllocationReceipts.js";
+import { readCashBalance } from "../api/_lib/cashBalance.js";
 
 const origin = "http://127.0.0.1:4173";
 const local = process.env.ACADEA_E2E_LOCAL_EMULATORS === "YES";
@@ -333,6 +334,73 @@ test.describe(local ? "recette hors connexion authentifiée sur émulateurs" : "
         expect((await db!.collection("payments").where("schoolId", "==", schoolId).get()).size).toBe(1);
         if (local) expect((await db!.collection("feeAllocationMovements").where("schoolId", "==", schoolId).get()).size).toBe(1);
       } finally { await conflict.context.close(); }
+    } finally { await session.dispose().catch(() => {}); }
+  });
+  // PR 330 (demande de Pacifique) : essai au centime de la flèche ↻ pour un paiement hors ligne.
+  test("flèche ↻ : 125,35 sur 1 000,00, réseau coupé, réponse perdue, un seul paiement ; refus de montant jamais renvoyé", async ({ browser }) => {
+    test.skip(!local, "Essai au centime réservé aux émulateurs locaux.");
+    const feeArrow = `${fixture!.tag}-feeArrow`;
+    await db!.doc(`feeTypes/${feeArrow}`).create({ id: feeArrow, schoolId, fixtureId: fixture!.tag, schoolYearId: ids!.year,
+      name: "Frais flèche E2E", amount: 1000, currency: "CDF", active: true });
+    const cash = async () => (await readCashBalance({ db, schoolId, schoolYearId: ids!.year, currency: "CDF", yearCurrency: "CDF" })).availableCents;
+    const arrowPayments = async () => (await db!.collection("payments").where("schoolId", "==", schoolId).get()).docs
+      .map((row) => row.data()).filter((row) => row.feeTypeId === feeArrow);
+    const transport = { dropNextAttendanceResponse: false, dropNextPaymentResponse: false };
+    const session = await createSession(browser, "cashier", transport);
+    pageRoles.set(session.page, "cashier");
+    const page = () => session.page;
+    const arrow = () => page().getByRole("button", { name: /^Actualiser/ }).first();
+    const pressArrow = async () => { await expect(arrow()).toBeEnabled({ timeout: 45_000 }); await arrow().click(); await expect(arrow()).toBeEnabled({ timeout: 45_000 }); };
+    const sentFor = (amount: number) => session.calls.filter((item) => item.body.action === "create-payment" && item.body.feeTypeId === feeArrow && item.body.amount === amount);
+    try {
+      await session.login();
+      const cashBefore = await cash();
+      await offline(session.context, page());
+      await page().getByLabel("Élève", { exact: true }).selectOption(ids!.student);
+      await page().getByLabel("Type de frais").selectOption(feeArrow);
+      await page().getByLabel("Montant provisoire").fill("125,35");
+      await draft(page());
+      // Réseau coupé : deux appuis sur ↻, rien n'arrive au serveur, rien n'est perdu.
+      await pressArrow();
+      await pressArrow();
+      expect(sentFor(125.35)).toHaveLength(0);
+      expect(await arrowPayments()).toHaveLength(0);
+      // Réponse perdue : le serveur enregistre, la réponse ne revient pas ; puis ↻ renvoie le même numéro interne.
+      transport.dropNextPaymentResponse = true;
+      await returnOnline(session.context, page());
+      await expect.poll(() => sentFor(125.35).length, { timeout: 45_000 }).toBeGreaterThan(0);
+      await pressArrow();
+      await expect.poll(() => sentFor(125.35).some((item) => item.result.idempotent === true), { timeout: 45_000 }).toBe(true);
+      const paid = await arrowPayments();
+      expect(paid).toHaveLength(1);
+      expect(paid[0].amount).toBe(125.35);
+      expect(paid[0].receiptNumber).toBeTruthy();
+      expect(new Set(sentFor(125.35).map((item) => item.body.clientRequestId)).size).toBe(1);
+      const cashAfter = await cash();
+      expect(cashAfter - cashBefore).toBe(12535);
+      const remainingCents = 100000 - Math.round(paid.reduce((total, row) => total + Number(row.amount), 0) * 100);
+      expect(remainingCents).toBe(87465);
+      console.info(`[fleche-centime] paiements=${paid.length} montant=${paid[0].amount} caisse_avant=${cashBefore} caisse_apres=${cashAfter} ecart=${cashAfter - cashBefore} reste=${remainingCents}`);
+      // Refus pour le montant (900,00 > 874,65) : arrêté, consigne pour l'Administrateur, jamais renvoyé par ↻.
+      const region = page().getByRole("region", { name: "État des opérations hors connexion" });
+      await session.context.setOffline(true);
+      await expect.poll(() => page().evaluate(() => navigator.onLine), { timeout: 15_000 }).toBe(false);
+      if (!(await region.isVisible())) await page().getByRole("button", { name: "Voir les opérations" }).click();
+      await page().getByLabel("Élève", { exact: true }).selectOption(ids!.student);
+      await page().getByLabel("Type de frais").selectOption(feeArrow);
+      await page().getByLabel("Montant provisoire").fill("900");
+      await draft(page());
+      await returnOnline(session.context, page());
+      await expect.poll(() => sentFor(900).length, { timeout: 45_000 }).toBe(1);
+      expect(sentFor(900)[0].status).toBe(409);
+      if (!(await region.isVisible())) await page().getByRole("button", { name: "Voir les opérations" }).click();
+      await expect(region.getByText("Montrez-le à l'Administrateur", { exact: false })).toBeVisible({ timeout: 15_000 });
+      await pressArrow();
+      await pressArrow();
+      expect(sentFor(900)).toHaveLength(1);
+      expect(await arrowPayments()).toHaveLength(1);
+      expect(await cash()).toBe(cashAfter);
+      console.info(`[fleche-centime] refus_montant envois=${sentFor(900).length} statut=${sentFor(900)[0].status} paiements=${(await arrowPayments()).length} caisse=${await cash()}`);
     } finally { await session.dispose().catch(() => {}); }
   });
 });

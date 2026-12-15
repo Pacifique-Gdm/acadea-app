@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Notice } from "./Notice";
 
 export function ActionSnackbar({ message, onClose }: { message: string; onClose: () => void }) {
   useEffect(() => {
@@ -10,8 +11,8 @@ export function ActionSnackbar({ message, onClose }: { message: string; onClose:
   if (!message) return null;
 
   return (
-    <div className="fixed bottom-24 left-1/2 z-[90] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded border border-blue-200 bg-ink px-4 py-3 text-center text-sm font-semibold text-white shadow-xl" role="status" aria-live="polite">
+    <Notice tone="info" role="status" aria-live="polite" className="fixed bottom-24 left-1/2 z-[90] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 shadow-xl">
       {message}
-    </div>
+    </Notice>
   );
 }
