@@ -12,6 +12,7 @@ import {
 } from "../../utils/parentsDirectory";
 import { printParentsDirectoryPdf } from "../../utils/parentsDirectoryPdf";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 type ParentsDirectoryDrawerProps = {
   parents: ParentProfile[];
@@ -26,6 +27,7 @@ type ParentsDirectoryDrawerProps = {
 };
 
 export function ParentsDirectoryDrawer({ parents, students, school, year, schoolId, schoolYearId, onCreateParent, onEditParent, onDeleteParent }: ParentsDirectoryDrawerProps) {
+  const phone = usePhone();
   const [query, setQuery] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const [selectedParentId, setSelectedParentId] = useState("");
@@ -153,9 +155,11 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
       <div className="shrink-0 space-y-3 border-b border-slate-100 bg-white pb-3">
         {/* Ordinateur : toutes les commandes sur une seule ligne (data-drawer-line, styles.css). Téléphone : inchangé. */}
         <div className="space-y-3" data-drawer-line="tight">
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group>
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="search">
-            Recherche
+            <span className={phone ? "sr-only" : undefined}>
+              Recherche
+            </span>
             <span className="relative block min-w-0">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -165,29 +169,31 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
                   setPrintError("");
                 }}
                 className="input pl-9"
-                placeholder="Nom, téléphone ou enfant…"
+                placeholder={phone ? "Rechercher" : "Nom, téléphone ou enfant…"}
               />
             </span>
           </label>
           {(onCreateParent || onDeleteParent) && (
-            <div className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end" data-drawer-line-group>
+            <div className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end" data-drawer-line-group data-parents-boutons>
               {onCreateParent && (
-                <button onClick={onCreateParent} data-line="button" type="button" className="primary-button w-full justify-center whitespace-nowrap sm:w-auto">
-                  <Plus className="h-4 w-4" /> Créer un parent
+                <button onClick={onCreateParent} aria-label="Créer un parent" data-line="button" type="button" className="primary-button w-full justify-center whitespace-nowrap sm:w-auto">
+                  <Plus className="h-4 w-4" /> {phone ? "Créer" : "Créer un parent"}
                 </button>
               )}
               {onDeleteParent && (
-                <button onClick={onDeleteParent} data-line="button" type="button" className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 sm:w-auto">
-                  <Trash2 className="h-4 w-4" /> Supprimer un parent
+                <button onClick={onDeleteParent} aria-label="Supprimer un parent" data-line="button" type="button" className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 sm:w-auto">
+                  <Trash2 className="h-4 w-4" /> {phone ? "Supp." : "Supprimer un parent"}
                 </button>
               )}
             </div>
           )}
         </div>
 
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group>
+        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list">
-            Classe
+            <span className={phone ? "sr-only" : undefined}>
+              Classe
+            </span>
             <select
               value={classFilter}
               onChange={(event) => {
