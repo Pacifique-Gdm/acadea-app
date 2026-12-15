@@ -11,7 +11,8 @@ import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
-import { Banknote, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
+import { ArchivedStudentsImportDrawer } from "../../components/students/ArchivedStudentsImportDrawer";
+import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -26,7 +27,7 @@ import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
 import { subscribeToStudentMedicalRecords } from "../../services/studentMedicalRecords";
-import { refreshErrorMessage } from "../../utils/refreshErrors";
+import { loadErrorMessage, refreshErrorMessage } from "../../utils/refreshErrors";
 import { buildFeeTargetChoices, feeTargetClassName } from "../../utils/feeTargets";
 import { feeTypeBusinessKey } from "../../utils/feeTypeIdentity";
 import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
@@ -63,6 +64,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { historyDay } from "../../utils/auditLabels";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { Notice } from "../../components/ui/Notice";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -146,6 +148,8 @@ export function MenuModule({
   const [schoolLogoDraft, setSchoolLogoDraft] = useState<string | null>(null);
   const currentSchoolLogo = useSchoolLogo(school);
   const [cashierArchiveOpen, setCashierArchiveOpen] = useState(false);
+  // Passage d'année (1.74.0, étape 4) : l'Administrateur le fait avec le Secrétaire.
+  const [yearPassageOpen, setYearPassageOpen] = useState(false);
   const [schoolSaveStatus, setSchoolSaveStatus] = useState<"success" | "error" | "">("");
   const [schoolSaveMessage, setSchoolSaveMessage] = useState("");
   const [schoolSaving, setSchoolSaving] = useState(false);
@@ -538,7 +542,7 @@ export function MenuModule({
     // Lot 15 : seulement le nom ; les dates en sont calculées ; année en avance, passée ou existante refusée.
     const decision = schoolYearOpeningDecision(newYearForm.name, { existingNames: years.map((year) => year.name) });
     if (!decision.ok) {
-      setNewYearError(userFacingError(decision, "Chargement impossible. Veuillez réessayer."));
+      setNewYearError(loadErrorMessage(decision));
       return;
     }
 
@@ -933,8 +937,9 @@ export function MenuModule({
   }
 
   function renderMenuSectionForm(sectionId: MenuSection) {
-    if (sectionId === "orientationNotes" && canReadAdmin) return <OrientationNotesContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} />;
-    if (sectionId === "classVisits" && canReadAdmin) return <ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} />;
+    // 15/12/2026 (décision de Pacifique) : l'Administrateur lit, télécharge le PDF et supprime ; année archivée : lecture et PDF.
+    if (sectionId === "orientationNotes" && canReadAdmin) return <OrientationNotesContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext} pdf={{ school, year: selectedYear }} />;
+    if (sectionId === "classVisits" && canReadAdmin) return <ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext} pdf={{ school, year: selectedYear }} />;
     if (sectionId === "socialSupport" && canViewSocialSupport) return <SocialSupportDrawer user={user} school={school} years={years} data={data} readOnly={isArchivedContext} />;
     if (sectionId === "biometrics" && canReadAdmin) {
       return (
@@ -980,7 +985,7 @@ export function MenuModule({
             {schoolSectionPending && (
               <div role="group" aria-labelledby="school-section-confirmation-title" className="grid min-w-0 max-w-full gap-3 rounded border border-amber-200 bg-amber-50 p-3">
                 <p id="school-section-confirmation-title" className="break-words text-sm font-semibold text-amber-950">
-                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section « {schoolSectionPending.level} », saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
+                  Pour {schoolSectionPending.action === "check" ? "cocher" : "décocher"} la section «&nbsp;{schoolSectionPending.level}&nbsp;», saisissez exactement&nbsp;: {SCHOOL_SECTION_CONFIRMATIONS[schoolSectionPending.action]}
                 </p>
                 <input aria-label="Phrase de confirmation de la section" value={schoolSectionConfirmation} onChange={(event) => setSchoolSectionConfirmation(event.target.value)} className="input min-w-0 w-full max-w-full" autoComplete="off" disabled={schoolSectionSaving} />
                 <ErrorNotice error={schoolSectionError} onRetry={() => void confirmSchoolSectionChange()} />
@@ -1031,7 +1036,7 @@ export function MenuModule({
                   <Plus className="h-4 w-4" /> Ajouter
                 </button>
                 {schoolOptionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 sm:col-span-2">
-                  <p className="text-sm font-semibold text-amber-900">Pour ajouter « {canonicalSchoolOption(schoolOptionDraft)} », saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
+                  <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{canonicalSchoolOption(schoolOptionDraft)}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                   <input aria-label="Phrase de confirmation de l'ajout de l'option" value={schoolOptionAddConfirmation} onChange={(event) => setSchoolOptionAddConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" disabled={schoolOptionAdding} />
                   <div className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setSchoolOptionAddPending(false); setSchoolOptionAddConfirmation(""); }} disabled={schoolOptionAdding}>Annuler</button>
@@ -1043,7 +1048,7 @@ export function MenuModule({
             <p className="text-xs font-medium text-slate-500">Les options configurées ici alimentent les élèves, filtres et listes de l'école.</p>
           </fieldset>
           <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">Année scolaire : {selectedYear.name}</p>
-          {schoolSaveStatus === "error" && <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{schoolSaveMessage}</p>}
+          {schoolSaveStatus === "error" && <Notice tone="error">{schoolSaveMessage}</Notice>}
           {canAdmin && (
             <button onClick={saveSchool} disabled={schoolSaving || schoolSectionSaving || Boolean(schoolSectionPending)} className="primary-button disabled:cursor-not-allowed disabled:opacity-60" type="button">
               <RefreshCw className={`h-4 w-4 ${schoolSaving ? "animate-spin" : "hidden"}`} />
@@ -1059,14 +1064,14 @@ export function MenuModule({
       return (
         <div className="grid min-w-0 gap-4">
           {yearManagementLocked && (
-            <p className="rounded border border-blue-200 bg-blue-50 p-3 text-sm font-semibold text-blue-800">
+            <Notice tone="info">
               La gestion des années scolaires est assurée par votre Coordination. La consultation reste disponible.
-            </p>
+            </Notice>
           )}
           {isArchivedContext && (
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-800">
+            <Notice tone="wait">
               Vous consultez une année scolaire archivée en lecture seule. Revenez à l'année active pour créer ou modifier des données.
-            </p>
+            </Notice>
           )}
           {canManageYears && (
             <div className="flex justify-end">
@@ -1176,7 +1181,7 @@ export function MenuModule({
           {personnelCreationKind === "service" ? <ServicePersonnelForm schoolId={school.id} /> : <>
           <ErrorNotice error={cashierError} onRetry={() => void saveSchoolUser()} />
           {schoolUserRole === "teacher" && teacherAccountsError && <ErrorNotice error={teacherAccountsError} />}
-          {cashierSuccess && <p role="status" aria-live="polite" className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{cashierSuccess}</p>}
+          {cashierSuccess && <Notice tone="info" role="status" aria-live="polite">{cashierSuccess}</Notice>}
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Type d'utilisateur
             <select value={schoolUserRole} onChange={(event) => { setSchoolUserRole(event.target.value as SchoolUserProvisionRole); setSchoolUserEmailManuallyEdited(false); }} className="input">
@@ -1211,7 +1216,7 @@ export function MenuModule({
             visible={showCashierPassword}
             onToggle={() => setShowCashierPassword(!showCashierPassword)}
           />
-          {studyFunctionMissing && <p className="text-sm text-amber-800" data-testid="study-function-missing">À compléter : Fonction</p>}
+          {studyFunctionMissing && <Notice tone="wait" data-testid="study-function-missing">À compléter : Fonction</Notice>}
           <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || Boolean(personNameDraftProblem(schoolUserNameDraft)) || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
             <UserRound className="h-4 w-4" /> {schoolUserSubmitting ? "Création..." : "Créer le personnel"}
           </button>
@@ -1235,7 +1240,7 @@ export function MenuModule({
       return (
         <fieldset disabled={!canAdmin} className="grid min-w-0 gap-4">
           <ErrorNotice error={feeSaveError} />
-          {feePendingConfirmation && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Confirmation en attente. Le bouton ci-dessous vérifie la même demande, sans créer un nouveau frais.</p>}
+          {feePendingConfirmation && <Notice tone="wait" role="status">Confirmation en attente. Le bouton ci-dessous vérifie la même demande, sans créer un nouveau frais.</Notice>}
           <div ref={feeEditorRef} className="grid min-w-0 scroll-mt-4 gap-2" data-testid="fee-editor">
             <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">Frais
             <select
@@ -1331,9 +1336,9 @@ export function MenuModule({
                   <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler la confirmation de modification du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</p>
+                  <Notice tone="wait">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeEditConfirmation} onChange={(event) => setFeeEditConfirmation(event.target.value)} className="input" placeholder="MODIFIER CE FRAIS" /></label>
-                  {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</p>}
+                  {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</Notice>}
                   <div className="grid grid-cols-2 gap-2">
                     <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
@@ -1357,9 +1362,9 @@ export function MenuModule({
                   </button>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">
+                  <Notice tone="wait">
                     Pour confirmer la suppression, saisissez exactement : SUPPRIMER LE FRAIS
-                  </p>
+                  </Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">
                     Phrase de confirmation
                     <input
@@ -1370,9 +1375,9 @@ export function MenuModule({
                     />
                   </label>
                   {feeDeleteConfirmation && feeDeleteConfirmation !== "SUPPRIMER LE FRAIS" && (
-                    <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+                    <Notice tone="error">
                       Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LE FRAIS
-                    </p>
+                    </Notice>
                   )}
                   <div className="grid gap-2 sm:grid-cols-2">
                      <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
@@ -1399,9 +1404,9 @@ export function MenuModule({
                   <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Annuler l'ajout du frais"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="mt-4 grid gap-3">
-                  <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</p>
+                  <Notice tone="wait">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeAddConfirmation} onChange={(event) => setFeeAddConfirmation(event.target.value)} className="input" placeholder="AJOUTER CE FRAIS" /></label>
-                  {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</p>}
+                  {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</Notice>}
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
@@ -1474,9 +1479,9 @@ export function MenuModule({
   }
 
   const schoolSaveNotice = schoolSaveStatus && (
-        <p role={schoolSaveStatus === "success" ? "status" : "alert"} aria-live={schoolSaveStatus === "success" ? "polite" : "assertive"} className={`rounded border p-3 text-sm font-semibold ${schoolSaveStatus === "success" ? "border-mint/30 bg-mint/10 text-mint" : "border-red-200 bg-red-50 text-red-700"}`}>
+        <Notice tone={schoolSaveStatus === "success" ? "info" : "error"} role={schoolSaveStatus === "success" ? "status" : "alert"} aria-live={schoolSaveStatus === "success" ? "polite" : "assertive"}>
           {schoolSaveMessage}
-        </p>
+        </Notice>
   );
 
   const menuDrawers = (
@@ -1493,14 +1498,14 @@ export function MenuModule({
           {renderMenuSectionForm("accounts")}
         </AdminDrawer>
       )}
-      {medicalRecordsError && medicalRecordsOpen && <ErrorNotice error={medicalRecordsError} />}
+      {medicalRecordsError && medicalRecordsOpen && <ErrorNotice error={medicalRecordsError} load="Les fiches médicales n'ont pas pu être chargées" />}
       <SecretaryMedicalRecordsDrawer open={medicalRecordsOpen} onClose={() => { setMedicalRecordsOpen(false); setMedicalRecordsError(""); }} user={user} students={yearData.students} records={medicalRecords} school={school} year={selectedYear} />
       {parentDeleteOpen && (
         <AdminDrawer title="Supprimer un parent" onClose={closeParentDeleteDrawer} closeLabel="Annuler la suppression du parent" dirty={Boolean(parentDeleteId || parentDeleteConfirmation)} locked={parentDeleteSaving}>
           <div className="grid min-w-0 gap-4">
-            <p className="rounded border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
+            <Notice tone="error">
               Cette action supprime le compte parent et détache ses élèves sans supprimer les élèves ni leurs données scolaires.
-            </p>
+            </Notice>
             <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
               Parent à supprimer
               <select
@@ -1578,11 +1583,15 @@ export function MenuModule({
       const section = visibleMenuSections.find((item) => item.id === id);
       return section ? [{ key: section.id, title: section.title, description: section.description, icon: section.icon, onOpen: () => openMenuSection(section.id) }] : [];
     };
+    const yearPassageYear = years.find((item) => item.id === school.activeSchoolYearId && item.status === "active");
     const adminMenuFamilies: MenuFamily[] = [
       { id: "ecole", title: "École et organisation", subtitle: "Réglages de l'établissement, année et horaire.", icon: Building2, colorClass: "bg-ink", tools: [
         ...(canReadPublishedTimetable(user) ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: (trigger: MenuToolTrigger) => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} trigger={trigger} /> }] : []),
         ...sectionTool("biometrics"),
         { key: "years", title: "Année scolaire", description: "Année active et archives scolaires.", icon: CalendarRange, onOpen: () => setActiveMenuSection("years") },
+        ...(yearPassageYear ? [{ key: "yearPassage", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, avec le Secrétaire.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage",
+          render: (trigger: MenuToolTrigger) => <>{trigger(() => setYearPassageOpen(true))}
+            <ArchivedStudentsImportDrawer open={yearPassageOpen} onClose={() => setYearPassageOpen(false)} user={user} data={data} school={school} year={yearPassageYear} updateData={updateData} /></> }] : []),
         ...sectionTool("school"),
       ] },
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [

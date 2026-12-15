@@ -55,7 +55,7 @@ export function OutgoingCorrespondenceForm({ user, school, year, people, current
     const warn = (event: BeforeUnloadEvent) => { if (dirty && !locked) event.preventDefault(); };
     window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
   }, [dirty, locked]);
-  const cancel = () => { if (!dirty || locked || window.confirm("Quitter sans enregistrer les modifications ?")) onCancel(); };
+  const cancel = () => { if (!dirty || locked || window.confirm("Quitter sans enregistrer les modifications\u00a0?")) onCancel(); };
   const item = (): Correspondence => {
     const prepared = prepareReportSignatories(signatories);
     const first = prepared.items[0];

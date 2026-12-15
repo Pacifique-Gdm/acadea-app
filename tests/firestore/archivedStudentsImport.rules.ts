@@ -354,13 +354,13 @@ describe("lot 20 : classes, options et cycles non organisés, finalistes", () =>
     });
   });
 
-  it("finalistes listés, un finaliste retiré de la liste des partants reste inchangé", async () => {
+  it("finalistes listés, un finaliste gardé est mis en attente de l'Examen d'État, jamais compté comme départ", async () => {
     await seed({ "students/s0": sourceAt("s0", { className: "4ème Humanité", option: "Sciences" }), "students/s1": sourceAt("s1", { className: "4ème Humanité", option: "Sciences" }) });
     const inspected = await execute({ mode: "inspect" }) as unknown as { finalists: Array<{ id: string }> };
     expect(inspected.finalists.map((item) => item.id).sort()).toEqual(["s0", "s1"]);
-    expect(await execute({ retainedStudentIds: ["s1"] })).toMatchObject({ complete: true, terminalExitCount: 2, archivedCount: 1, retainedCount: 1 });
+    expect(await execute({ retainedStudentIds: ["s1"] })).toMatchObject({ complete: true, terminalExitCount: 2, archivedCount: 1, retainedCount: 0, examPendingCount: 1 });
     expect((await db.doc("students/s0").get()).data()).toMatchObject({ status: "TRANSFERRED", exitReason: "Fin de scolarité" });
-    expect((await db.doc("students/s1").get()).data()).toEqual(sourceAt("s1", { className: "4ème Humanité", option: "Sciences" }));
+    expect((await db.doc("students/s1").get()).data()).toMatchObject({ status: "TRANSFERRED", exitReasonDetails: "En attente des résultats de l'Examen d'État", annualExit: { kind: "exam-pending" } }); expect((await db.collection("examPendingStudents").where("sourceStudentId", "==", "s1").get()).size).toBe(1);
   });
 
   it("liste les élèves entrant en 1ère Humanité sans option", async () => {

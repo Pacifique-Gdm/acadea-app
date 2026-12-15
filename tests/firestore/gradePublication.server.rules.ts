@@ -45,8 +45,13 @@ beforeEach(async () => {
     "parents/other": { schoolId: "school", schoolYearId: "year", status: "active", studentIds: [] },
     "feeTypes/fee": { ...scope, name: "Frais fictifs" },
     "payments/payment": { ...scope, studentId: "student", feeTypeId: "fee", amount: 100, currency: "CDF", status: "validated" },
+    // 15/12/2026 (« Oui pour le lot 1 ») : la classe a un titulaire, qui valide la période avant la publication.
+    "users/titular-user": { role: "teacher", schoolId: "school", active: true, name: "Titulaire fictif" },
+    "teachers/teacher": { ...scope, userId: "titular-user", status: "active" },
+    "classTitulars/titular": { ...scope, classId: "class", teacherId: "teacher", active: true },
   })) seed.set(db.doc(path), value);
   await seed.commit();
+  await executeGradePublication({ db, caller: { uid: "titular-user", role: "teacher", schoolId: "school" }, body: { action: "grades-validation-validate", ...scope, classId: "class", slot: "period_1" } });
 }, 30000);
 afterAll(async () => { await cleanup(); await deleteApp(app); }, 30000);
 
@@ -110,7 +115,18 @@ describe("publication réelle sur l'émulateur Firestore", () => {
           return db.runTransaction(callback, options);
         },
       };
-      const result = await executeGradePublication({ db: source, caller: director, body: { ...publish, percentage: { operator: "gte", value: 50 }, fee: { feeTypeId: "fee", operator: "gte", amountMinor: 10000 } } });
+      const body = { ...publish, percentage: { operator: "gte", value: 50 }, fee: { feeTypeId: "fee", operator: "gte", amountMinor: 10000 } };
+      let result;
+      if (change.collection === "payments") result = await executeGradePublication({ db: source, caller: director, body });
+      else {
+        // 15/12/2026 (oui de Pacifique) : une cote changée pendant la publication la fait refuser, rien n'est écrit ;
+        // après une nouvelle validation du titulaire, la publication passe avec les cotes courantes.
+        await expect(executeGradePublication({ db: source, caller: director, body })).rejects.toMatchObject({ status: 409, code: "validation-required", message: expect.stringContaining("nouvelle validation") });
+        for (const name of ["gradePublicationRuns", "publishedGradeResults", "notifications"]) expect((await db.collection(name).get()).empty).toBe(true);
+        await executeGradePublication({ db, caller: { uid: "titular-user", role: "teacher", schoolId: "school" }, body: { action: "grades-validation-validate", ...scope, classId: "class", slot: "period_1" } });
+        result = await executeGradePublication({ db, caller: director, body });
+        expect(result.ok).toBe(true);
+      }
       expect(result.publishedCount).toBe(change.count);
       if (change.count) expect((await db.collection("publishedGradeResults").get()).docs[0].data().result.percentage).toBe(change.expected);
     }, 30000);

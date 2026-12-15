@@ -1,10 +1,11 @@
 import { arePeriodsPedagogicallyConsecutive, isRestDay, teacherAvailableAt, overlaps, validTimeRange, STUDY_DAYS, studyDayLabel } from "./studySchedule";
-import type { PedagogicalAssignment, SchedulePeriod, ScheduleValidationIssue, ScheduleValidationReport, StudyClass, StudyDay, StudySubject, StudyTeacher, StudyRoom, TeacherAvailability, TimetableEntry } from "./studyTypes";
+import type { BlockedHours, PedagogicalAssignment, SchedulePeriod, ScheduleValidationIssue, ScheduleValidationReport, StudyClass, StudyDay, StudySubject, StudyTeacher, StudyRoom, TeacherAvailability, TimetableEntry } from "./studyTypes";
 import { assignmentsShareStudents, normalizedAssignmentScope, classOptionId, baseStudyClassId } from "./studyCourseGroups";
 import { assignmentUsesDistinctBlockDays, canonicalAssignmentBlockSizes } from "./assignmentSessionPattern";
 import { periodAppliesToAssignment } from "./studyScope";
+import { hourIsBlockedForAssignment } from "./blockedHours";
 
-export interface ScheduleProblem { schoolId:string; schoolYearId:string; teachers?:StudyTeacher[]; subjects?:StudySubject[]; classes?:StudyClass[]; rooms?:StudyRoom[]; assignments:PedagogicalAssignment[]; availabilities:TeacherAvailability[]; periods:SchedulePeriod[]; days?:StudyDay[]; maxSameAssignmentPeriodsPerDay?:number; }
+export interface ScheduleProblem { schoolId:string; schoolYearId:string; teachers?:StudyTeacher[]; subjects?:StudySubject[]; classes?:StudyClass[]; rooms?:StudyRoom[]; assignments:PedagogicalAssignment[]; availabilities:TeacherAvailability[]; periods:SchedulePeriod[]; days?:StudyDay[]; /** Heures réservées ; absent = aucune. */ blocks?:BlockedHours[]; maxSameAssignmentPeriodsPerDay?:number; }
 
 export function scheduleEntryDescription(problem: ScheduleProblem, entry: TimetableEntry) {
   const period = problem.periods.find((item) => item.id === entry.periodId);
@@ -50,6 +51,7 @@ export function validateTimetable(problem: ScheduleProblem, entries: TimetableEn
     if(!period||!inScope(period)||!period.active||period.type!=="course")errors.push({code:"NON_TEACHING_PERIOD",message:"Période absente, inactive, hors périmètre ou non enseignée. Corrigez le créneau.",...context});
     else if(!validTimeRange(period.startTime,period.endTime))errors.push({code:"INVALID_TIME",message:"Les heures de début et de fin de la période sont invalides.",...context});
     else if(assignment&&problem.classes&&!periodAppliesToAssignment(period,assignment,problem.classes,entry.dayOfWeek))errors.push({code:"CLASS_VACATION",message:"Le créneau ne correspond pas à la vacation de la classe opérationnelle.",...context});
+    else if(assignment&&hourIsBlockedForAssignment(problem,assignment,entry.dayOfWeek,period))errors.push({code:"BLOCKED_HOUR",message:"Un cours est placé sur une heure réservée. Générez l’horaire à nouveau.",...context});
     else if(isRestDay(entry.teacherId,entry.dayOfWeek,problem.availabilities))errors.push({code:"REST_DAY",message:"L’enseignant est en repos ce jour.",...context});
     else if(!teacherAvailableAt(entry.teacherId,entry.dayOfWeek,period,problem.availabilities))errors.push({code:"TEACHER_UNAVAILABLE",message:"L’enseignant est indisponible sur cette période.",...context});
   }

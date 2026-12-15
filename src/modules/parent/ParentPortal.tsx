@@ -39,7 +39,6 @@ import { LibraryDrawer } from "../library/LibraryDrawer";
 import { ParentPublishedGradesDrawer, prefetchParentPublishedGrades } from "./ParentPublishedGradesDrawer";
 import { SchoolYearArchiveDrawer } from "../../components/archive/SchoolYearArchiveDrawer";
 import { StudentPhoto } from "../../components/students/StudentPhoto";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ArrearsSkeleton, PaymentListSkeleton } from "../../components/ui/Skeleton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
@@ -47,6 +46,8 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { parentEmptyChildrenMessage } from "../../utils/parentWithoutChildren";
 import { childProgressBarTone, childProgressLabelTone } from "../../utils/childProgressTone";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -207,7 +208,7 @@ export function ParentPortal({
         setMessageRecipients(recipients);
         setMessageRecipientIds((current) => current.filter((id) => recipients.some((recipient) => recipient.uid === id)));
       })
-      .catch((error) => { if (!cancelled) setMessageRecipientsError(userFacingError(error, "Destinataires indisponibles.")); })
+      .catch((error) => { if (!cancelled) setMessageRecipientsError(loadErrorMessage(error)); })
       .finally(() => { if (!cancelled) setMessageRecipientsLoading(false); });
     return () => { cancelled = true; };
   }, [activeParentTab, parentRecipientsKey, headerRefresh]);
@@ -418,7 +419,7 @@ export function ParentPortal({
         <section className="grid min-w-0 gap-4">
           {activeParentTab === "children" && (
           <div className="grid min-w-0 gap-4">
-            {emptyChildrenMessage && <p role="status" className="self-start rounded border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-700">{emptyChildrenMessage}</p>}
+            {emptyChildrenMessage && <Notice tone="info" role="status">{emptyChildrenMessage}</Notice>}
             {(selectedParentChild ? [selectedParentChild] : yearData.students).map((student) => {
               const feeSummaries = getStudentFeeSummaries(student, yearData.feeTypes, yearData.payments, parentIndexes);
               const feeTotals = feeSummaries.reduce(
@@ -447,7 +448,7 @@ export function ParentPortal({
                     {/* Aucun arriéré : pas de cadre du tout. */}
                     {(childArrears.debts.length > 0 || childArrears.error || year.status !== "active") && <div className="mb-4 min-w-0 rounded border border-amber-200 bg-amber-50 p-3">
                       <h3 className="font-semibold text-ink">Arriérés des années antérieures</h3>
-                      <ErrorNotice error={childArrears.error} onRetry={childArrears.retry} />
+                      <ErrorNotice error={childArrears.error} onRetry={childArrears.retry} load="Les arriérés de votre enfant n'ont pas pu être chargés" />
                       {year.status !== "active" && <p className="mt-2 text-sm">Consultation disponible depuis l'année scolaire active.</p>}
                       {childArrears.debts.length > 0 && <div className="mt-2 grid gap-2">
                         {childArrears.debts.map((debt) => <div key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded bg-white p-3 text-sm">
@@ -582,13 +583,9 @@ export function ParentPortal({
                   />
                 </label>
                 {messageFeedback && (
-                  <p
-                    className={`rounded px-3 py-2 text-sm font-semibold ${
-                      messageFeedback === "Message envoyé avec succès." ? "bg-mint/10 text-mint" : "border border-red-200 bg-red-50 text-red-700"
-                    }`}
-                  >
+                  <Notice tone={messageFeedback === "Message envoyé avec succès." ? "info" : "error"}>
                     {messageFeedback}
-                  </p>
+                  </Notice>
                 )}
                 <div className="grid gap-1 rounded bg-slate-50 p-3 text-sm text-slate-600">
                   <p className="font-semibold">
@@ -596,7 +593,7 @@ export function ParentPortal({
                     {isParentMessageQuotaLoading ? " · Chargement..." : ""}
                   </p>
                   {parentMessageQuotaReached && (
-                    <p className="text-red-600">Vous avez atteint la limite de 3 messages pour 12 heures. L'envoi sera de nouveau possible à la fin de cette période.</p>
+                    <Notice tone="error">Vous avez atteint la limite de 3 messages pour 12 heures. L'envoi sera de nouveau possible à la fin de cette période.</Notice>
                   )}
                 </div>
                 <button
@@ -650,7 +647,7 @@ export function ParentPortal({
       {parentMedicalOpen && (
         <AdminDrawer title="Fiche médicale" onClose={() => setParentMedicalOpen(false)} closeLabel="Fermer les fiches médicales">
           <div className="grid min-w-0 gap-4">
-            <ErrorNotice error={parentMedicalError} onRetry={parentMedicalErrorRetry.retry} />
+            <ErrorNotice error={parentMedicalError} onRetry={parentMedicalErrorRetry.retry} load="Les fiches médicales n'ont pas pu être chargées" />
             {yearData.students.map((student) => {
               const record = parentMedicalRecords.find((item) => item.studentId === student.id && item.schoolId === school.id && item.schoolYearId === year.id);
               return <section key={student.id} className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-4"><div><h3 className="break-words text-lg font-bold text-ink">{student.nom} {student.postnom} {student.prenom}</h3><p className="text-sm text-slate-500">{formatStudentClassName(student)}</p></div>{record ? medicalRecordSections.map((section) => <section className="rounded border bg-white p-4" key={section.title}><h4 className="font-bold">{section.title}</h4><dl className="mt-3 grid gap-3 sm:grid-cols-2">{section.fields.map((field) => <div className="min-w-0" key={field.key}><dt className="text-xs font-semibold uppercase text-slate-500">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-slate-700">{formatMedicalRecordValue(record[field.key])}</dd></div>)}</dl></section>) : <p className="rounded border border-dashed bg-white p-4 text-sm text-slate-500">Aucune fiche médicale disponible pour cet enfant.</p>}</section>;

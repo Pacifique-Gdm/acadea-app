@@ -1,9 +1,10 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useMemo, useState } from "react";
 import type { AppUser } from "../../types";
 import { scopeTeacherPortalData, type TeacherPortalData } from "./teacherPortalData";
 import { subscribeToTeacherPortalData } from "./teacherPortalService";
-import { userFacingError } from "../../utils/userFacingError";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 const emptyData: TeacherPortalData = { assignments: [], subjects: [], classes: [], rooms: [], periods: [], entries: [], loading: true, error: "" };
 
@@ -14,6 +15,7 @@ export function applyTeacherSnapshot(current: TeacherPortalData, teacher: Teache
 export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0) {
   const [data, setData] = useState<TeacherPortalData>(emptyData);
   const { token: loadRetryToken, retry } = useLoadRetry(Boolean(data.error));
+  useTrackLoading(data.loading);
   useEffect(() => {
     setData(emptyData);
     if (!schoolYearId) { setData({ ...emptyData, loading: false }); return; }
@@ -28,9 +30,9 @@ export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYear
         onPeriods: (periods) => setData((current) => ({ ...current, periods })),
         onEntries: (entries) => setData((current) => ({ ...current, entries })),
         onReady: () => setData((current) => ({ ...current, loading: false })),
-        onError: (error) => setData((current) => ({ ...current, loading: false, error: userFacingError(error, "Chargement impossible. Veuillez réessayer.") })),
+        onError: (error) => setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })),
       });
-    } catch (error) { setData((current) => ({ ...current, loading: false, error: userFacingError(error, "Chargement Enseignant impossible.") })); return undefined; }
+    } catch (error) { setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })); return undefined; }
   }, [refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
   return useMemo(() => ({ ...scopeTeacherPortalData(user, data), retry }), [data, retry, user]);
 }

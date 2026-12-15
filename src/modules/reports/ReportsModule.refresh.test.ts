@@ -16,6 +16,6 @@ describe("rapport financier : confirmation avant PDF", () => {
   it("réautorise le PDF sur confirmation financière, indépendamment des lectures secondaires", () => {
     const html = renderToStaticMarkup(createElement(ReportsModule, props));
     expect(html).not.toMatch(/<button disabled=""/);
-    expect(html).toContain("Export PDF");
+    expect(html).toContain(" PDF</button>");
   });
 });

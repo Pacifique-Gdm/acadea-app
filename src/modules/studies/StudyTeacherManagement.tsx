@@ -5,6 +5,7 @@ import { Field, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginE
 import { useAutoDismissMessage, ERROR_MESSAGE_DURATION_MS, SUCCESS_MESSAGE_DURATION_MS } from "../../hooks/useAutoDismissMessage";
 import { provisionSchoolUser } from "../../services/provisioning";
 import { subscribeToSchoolTeacherAccounts } from "../../services/teacherAccounts";
+import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import type { AppData, AppUser, School, SchoolSection, SchoolYear } from "../../types";
 import { isValidProvisioningPhone, normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
@@ -15,6 +16,8 @@ import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../../components/ui/Notice";
 
 export function StudyTeacherCreateContent({ user, school, year, appData, updateData }: {
   user: AppUser;
@@ -50,12 +53,15 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
 
   useAutoDismissMessage(error, () => setError(""), ERROR_MESSAGE_DURATION_MS);
   useAutoDismissMessage(success, () => setSuccess(""), SUCCESS_MESSAGE_DURATION_MS);
+  // 14/12/2026 : seulement les enseignants des sections du compte (toutes les sections = toute l'école).
+  const teacherScope = useTeacherReadScope(user, school);
   useEffect(() => subscribeToSchoolTeacherAccounts({
     user,
     schoolId: school.id,
+    teacherScope,
     onData: (items) => { setTeacherAccounts(items); setAccountsLoaded(true); },
-    onError: () => { setAccountsLoaded(true); setErrorLoad("Impossible d’actualiser les comptes enseignants."); },
-  }), [school.id, user, errorLoadRetry.token]);
+    onError: (cause) => { setAccountsLoaded(true); setErrorLoad(loadErrorMessage(cause)); },
+  }), [school.id, user, errorLoadRetry.token, teacherScope]);
   useEffect(() => {
     if (!emailEdited) setEmail(generatedEmail);
   }, [emailEdited, generatedEmail]);
@@ -116,8 +122,8 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
   }
 
   return <div className="grid min-w-0 gap-4">
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} />
-    {success && <p role="status" aria-live="polite" className="rounded border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800">{success}</p>}
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les enseignants n'ont pas pu être chargés" /><ErrorNotice error={error} />
+    {success && <Notice tone="info" role="status" aria-live="polite">{success}</Notice>}
     <Field label="Type d’utilisateur" value="Enseignant" onChange={() => undefined} disabled />
     <MultiSelectDropdown label="Sections" options={schoolSections.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={sectionIds} onChange={(values) => setSectionIds(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} />
     <SectionsShortcut sections={schoolSections} values={sectionIds} onChange={setSectionIds} required />

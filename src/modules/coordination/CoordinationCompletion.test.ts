@@ -72,7 +72,7 @@ describe("finalisation du module Coordination", () => {
     for (const kind of ["fees", "finance", "personnel", "years", "history"]) expect(menu).toContain(`exportPdf("${kind}")`);
     expect(portal).toContain("<CoordinationDashboard");
     expect(dashboard).toContain("exportCoordinationDashboardPdf");
-    expect(students).toContain("Exporter PDF");
+    expect(students).toContain(': "PDF"}');
     expect(menu).not.toContain("Créer un paiement");
     expect(menu).not.toContain("Ajouter une dépense");
     expect(menu).toContain('aria-label="Filtrer par rôle"');
@@ -140,7 +140,7 @@ describe("finalisation du module Coordination", () => {
   it("maintient un en-tête Coordination fixe avec actualisation et boîte temps réel", () => {
     expect(portal).toContain('className="sticky top-0 z-20 w-full border-b');
     expect(portal).toContain('className="flex flex-wrap');
-    expect(portal).toContain('aria-label="Actualiser"');
+    expect(portal).toContain("<RefreshArrow onRefresh={refreshCoordination}");
     expect(portal).toContain('aria-label="Boîte à Messagerie"');
     expect(portal).toContain("useCoordinationInbox");
     expect(portal).toContain("inbox.unreadCount");

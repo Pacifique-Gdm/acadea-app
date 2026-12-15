@@ -101,6 +101,12 @@ textarea {
     @apply block w-full min-w-0 max-w-full truncate text-center;
   }
 
+  /* Petit téléphone : un nom court laisse sa place aux noms longs (« Contrôle », « Message », « Installer » en entier) ;
+     s'il n'y a vraiment pas la place, chaque case peut encore se réduire : la barre ne déborde jamais. */
+  @media (max-width: 400px) {
+    .mobile-bottom-navigation__grid[data-nav-even] { grid-template-columns: repeat(var(--nav-columns), auto) !important; gap: 0.125rem; }
+  }
+
   /* « Acadéa » en haut de la colonne de gauche : caché sur téléphone et tablette étroite. */
   .mobile-bottom-navigation__brand {
     @apply hidden;
@@ -123,12 +129,49 @@ textarea {
     @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f2f55] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink;
   }
 
+  /* Bordure invisible : même hauteur que les listes, les champs et les boutons voisins (15/12/2026). */
   .pdf-export-button {
-    @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f2f55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink;
+    @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded border border-transparent bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1f2f55] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mint focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-ink;
   }
 
   .secondary-button {
     @apply inline-flex max-w-full min-w-0 items-center justify-center gap-2 rounded border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50;
+  }
+
+  /* Correction de Pacifique (15/12/2026) : deux boutons côte à côte ont la même hauteur et la moitié de la largeur
+     chacun ; si le texte du plus long ne tient pas sur une ligne, il prend jusqu'à 75 %. */
+  .button-pair {
+    display: flex;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .button-pair > button {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: max-content;
+    max-width: 75%;
+    white-space: nowrap;
+  }
+  @media (max-width: 639px) {
+    .button-pair > button { padding-left: 0.5rem; padding-right: 0.5rem; }
+  }
+
+  /* 1.75.0 : rangée à parts égales, toujours pleine largeur, jamais de trou.
+     Téléphone : 2 par ligne, un élément seul en fin de liste prend toute la largeur.
+     Ordinateur (640 px et plus) : tous sur une ligne, parts égales. */
+  .equal-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .equal-row > * {
+    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  @media (min-width: 640px) {
+    .equal-row { flex-wrap: nowrap; }
+    .equal-row > * { flex-basis: 0; }
   }
 }
 @media (max-width: 639px) {
@@ -340,10 +383,15 @@ html.dark .acadea-shimmer::after {
   }
   /* « Installer Acadéa » tout en bas de la colonne, écrit en entier. */
   .mobile-bottom-navigation [data-install-pwa] { margin-top: auto; }
+  /* 1.75.0 : la colonne (13rem) est trop étroite pour « Installer Acadéa » sur une ligne : « Acadéa » passe à la ligne
+     au lieu d'être coupée (« Installer Acad »). Même règle pour tous les rôles. */
   .mobile-bottom-navigation [data-install-pwa] [data-install-label] {
     justify-content: flex-start;
     height: auto;
-    flex-wrap: nowrap;
+    flex: 1 1 auto;
+    width: auto;
+    flex-wrap: wrap;
+    overflow: visible;
   }
   /* Drawer ouvert : il couvre toute la largeur à droite de la colonne (du bord de la colonne au bord de l'écran) ;
      la colonne reste visible, non grisée et cliquable. Sur téléphone, rien ne change. */
@@ -394,6 +442,9 @@ html.dark .acadea-shimmer::after {
   [data-drawer-panel] [data-drawer-line] [data-line="button-wide"] { flex: 1 1 auto; white-space: nowrap; }
   /* Message ou explication : sous la ligne, sur toute la largeur. */
   [data-drawer-panel] [data-drawer-line] [data-line="full"] { order: 1; flex: 1 0 100%; }
+  /* Bouton « PDF » (15/12/2026) : toujours le dernier à droite de la ligne, même si un filtre s'ajoute après lui. */
+  [data-drawer-panel] [data-drawer-line] .pdf-export-button { order: 1; margin-left: auto; }
+  [data-drawer-panel] .pdf-export-button { min-height: 2.4375rem; }
   /* Fiche d'une école (Super administrateur) : les onglets, un trait, puis les boutons. */
   [data-drawer-panel] [data-drawer-line] [data-line="tabs"],
   [data-drawer-panel] [data-drawer-line] [data-line="actions"] { display: flex; flex: 1 1 auto; gap: 0.5rem; }
@@ -437,12 +488,24 @@ html.dark .acadea-shimmer::after {
    se partagent le reste. Si la place manque vraiment (petit écran, page agrandie), l'élément passe dessous au lieu
    d'être coupé. En dessous de 1024 px : rien ne change. */
 @media screen and (min-width: 1024px) {
-  div[data-page-line] { flex-wrap: wrap; }
+  div[data-page-line] { flex-wrap: wrap; align-items: stretch; }
   div[data-page-line] > * { flex: 1 1 6.5rem; }
   div[data-page-line] > button { flex: 0 0 auto; white-space: nowrap; }
   div[data-page-line] > label { flex: 1.5 1 10.5rem; }
   div[data-page-line] > div { flex: 1.2 1 8rem; }
   div[data-page-line] > input { flex: 0.8 1 5rem; }
+  /* Élèves (15/12/2026) : « Toutes les sections », « Toutes les classes » et « Toutes les options » lisibles en entier dès
+     1280 px, « Aucune option disponible » (liste grisée) dès 1366 px. */
+  div[data-page-line="eleves"] > label { flex-basis: 8rem; }
+  div[data-page-line="eleves"] > select { flex-basis: 9.75rem; }
+  div[data-page-line="eleves"] > label + select { flex-basis: 7rem; }
+  div[data-page-line="eleves"] > select:disabled { flex-basis: 12.5rem; }
+  /* Bouton « PDF » : toujours à droite, même s'il passe à la ligne. */
+  div[data-page-line] > .pdf-export-button { margin-left: auto; }
+}
+/* Bouton « PDF » sur tablette (15/12/2026) : filtres sur 2 colonnes, il reste dans celle de droite même seul sur sa ligne. */
+@media screen and (min-width: 640px) and (max-width: 1023.98px) {
+  .sm\:grid-cols-2 > .pdf-export-button { grid-column-start: 2; }
 }
 
 /* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
@@ -785,6 +848,8 @@ html.dark .secondary-button:not(.acadea-pdf *) { background-color: #0f172a; bord
 html.dark .dashboard-date-input:not(.acadea-pdf *) { color: #e2e8f0; }
 /* 7/12/2026 : texte d'exemple assez clair pour être lu, et champs sans fond choisi posés sur leur carte (le navigateur
    leur donnait un carré gris). « :where » : le moindre style propre à un champ passe avant. */
+/* Exemple trop long pour un petit téléphone : il finit par « … », jamais au milieu d'une lettre (14/12/2026). */
+.input:placeholder-shown { text-overflow: ellipsis; }
 html.dark .input::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input, textarea)::placeholder { color: #94a3b8; }
 :where(html.dark) :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], .acadea-pdf *), textarea:not(.acadea-pdf *)) { background-color: transparent; }
@@ -1062,6 +1127,18 @@ html.dark .appearance-switch[data-appearance-switch="on"]:not(.acadea-pdf *) { b
    apparaît (le léger chevauchement est voulu). */
 @media (prefers-reduced-motion: reduce) { .header-rotation-item { transition: none; } }
 
+/* Heures réservées et heures libres de l'horaire (14/12/2026) : jaune rayé = heure réservée ; bleu = heure libre (étude). */
+.horaire-bloquee { border-color: #d97706; color: #78350f; background: repeating-linear-gradient(45deg, #fde68a 0 8px, #fef3c7 8px 16px); }
+.horaire-libre { border-color: #0284c7; border-style: dashed; color: #075985; background: #e0f2fe; }
+html.dark .horaire-bloquee:not(.acadea-pdf *) { border-color: #b45309; color: #fef3c7; background: repeating-linear-gradient(45deg, #713f12 0 8px, #583310 8px 16px); }
+html.dark .horaire-libre:not(.acadea-pdf *) { border-color: #38bdf8; color: #bae6fd; background: #0c4a6e; }
+.horaire-choisi { border: 2px solid #14213d; background: #eef2ff; color: #14213d; }
+html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background: #1e3a5f; color: #f1f5f9; }
+/* La semaine entière s'affiche quand la place suffit (page ou drawer) ; sinon un jour à la fois. */
+.horaire-grille { container-type: inline-size; }
+.horaire-semaine { display: none; }
+@container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
+
 /* Sphères de l Accueil devenues cartes plates (8/12/2026), voir SphereGrid.tsx : mêmes bordures, coins, couleurs et
    tailles que l'onglet Élèves. Téléphone : une carte par ligne, le nom à gauche et le chiffre à droite. */
 .sphere-block { --sphere-fond: #ffffff; --sphere-bord: #e2e8f0; --sphere-chiffre: #14213d; --sphere-muted: #64748b; min-width: 0; }
@@ -1197,8 +1274,32 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
   .sphere-block--icones .sphere-icone > svg, .relief-montants--icones .relief-icone > svg { width: 16px; height: 16px; }
   .sphere-block--icones .sphere-value { margin-top: auto; font-size: 18px; line-height: 22px; }
   .sphere-block--icones .sphere-value small { margin-left: 3px; font-size: 11px; }
+  /* Téléphone de 320 px : « Administrateurs » en entier, sans coupure (15/12/2026). */
+  @media (max-width: 359px) { .sphere-block--icones .sphere-content { padding-left: 4px; padding-right: 4px; } }
   .relief-montants--icones .relief-case > p:last-child { margin-top: auto; white-space: nowrap; font-size: clamp(12px, calc(((100cqi - 12px) / 3 - 14px) / (var(--relief-chiffres) * 0.6)), 14px); line-height: 1.3; }
   /* Montant trop long pour 3 cartes à 12 px (ex. 12 500 000,00 FC) : 2 cartes par ligne, puis 1 (AccueilRelief.tsx, 14/12/2026). */
   .relief-montants--icones[data-colonnes="2"] > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .relief-montants--icones[data-colonnes="1"] > div { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Modèle unique des messages (14/12/2026) : voir components/ui/Notice.tsx. */
+@layer components {
+  .acadea-notice { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; row-gap: 0.625rem; align-items: center; width: 100%; box-sizing: border-box; padding: 0.75rem; border: 1px solid; border-radius: 0.5rem; font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; text-align: left; }
+  .acadea-notice__icon { width: 1.25rem; height: 1.25rem; }
+  .acadea-notice__text { min-width: 0; text-align: left; -webkit-hyphens: manual; hyphens: manual; overflow-wrap: break-word; }
+  .acadea-notice__action { grid-column: 1 / -1; display: grid; gap: 0.5rem; }
+  .acadea-notice__action > * { width: 100%; justify-content: center; }
+  @media (min-width: 640px) {
+    .acadea-notice { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .acadea-notice__action { grid-column: auto; }
+    .acadea-notice__action > * { width: auto; }
+  }
+  .acadea-notice[data-tone="error"] { color: #b91c1c; background-color: #fef2f2; border-color: #fecaca; }
+  .acadea-notice[data-tone="wait"] { color: #9a3412; background-color: #fff7ed; border-color: #fed7aa; }
+  .acadea-notice[data-tone="info"] { color: #1e40af; background-color: #eff6ff; border-color: #bfdbfe; }
+  html.dark .acadea-notice[data-tone="error"] { color: #fecaca; background-color: #3b1d26; border-color: #7f1d1d; }
+  html.dark .acadea-notice[data-tone="wait"] { color: #fed7aa; background-color: #3a2618; border-color: #7c2d12; }
+  html.dark .acadea-notice[data-tone="info"] { color: #bfdbfe; background-color: #172a4d; border-color: #1e40af; }
+}
+/* Site d'essai : le bandeau descend l'en-tête et les tiroirs ; l'avis hors ligne descend d'autant, jamais sur la croix « Fermer ». */
+body:has([data-environment-banner]) [data-offline-notice] { top: 7rem; }

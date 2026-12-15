@@ -49,7 +49,7 @@ export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { 
     <ErrorNotice error={error} />
     <ErrorNotice error={action.error} />
     {learning.loading && <LoadingSkeleton label="Chargement des documents…" shape="rows" />}
-    <ErrorNotice error={learning.error} onRetry={learning.retry} />
+    <ErrorNotice error={learning.error} onRetry={learning.retry} load="Les documents n'ont pas pu être chargés" />
     {!views.length ? <p className="rounded bg-slate-50 p-4">Aucun cours ne vous a encore été affecté.</p> : <div className="grid gap-3 rounded border border-slate-200 p-4">
       <select className="input" value={assignmentId} onChange={(event) => setAssignmentId(event.target.value)}>{views.map((item) => <option key={item.assignment.id} value={item.assignment.id}>{item.subject?.name ?? "Matière"} — {item.schoolClass?.name ?? "Classe"}</option>)}</select>
       <select className="input" value={category} onChange={(event) => setCategory(event.target.value as PedagogicalDocumentCategory)}>{pedagogicalDocumentCategories.map((item) => <option key={item} value={item}>{pedagogicalDocumentCategoryLabels[item]}</option>)}</select>

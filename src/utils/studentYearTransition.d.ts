@@ -35,8 +35,10 @@ export const ANNUAL_EXIT_KINDS: Readonly<{
   MISSING_CLASS: "missing-class";
   MISSING_OPTION: "missing-option";
   MISSING_CYCLE: "missing-cycle";
+  EXAM_PENDING: "exam-pending";
 }>;
-export function annualExitReason(kind: "finalist" | "missing-class" | "missing-option" | "missing-cycle", section?: string): {
+export const EXAM_PENDING_REASON: string;
+export function annualExitReason(kind: "finalist" | "missing-class" | "missing-option" | "missing-cycle" | "exam-pending", section?: string): {
   exitReason: "Fin de scolarité" | "Autre";
   exitReasonDetails: string;
 };

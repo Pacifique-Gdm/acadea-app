@@ -95,7 +95,7 @@ export function pdfInfoGrid(rows: PdfMetric[], options: { className?: string; co
   `;
 }
 
-export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string } = {}) {
+export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string; /** Classe CSS d'une ligne (ex. heure réservée de l'horaire). */ rowClass?: (row: T) => string } = {}) {
   const renderedRows = rows.map((row, rowIndex) => columns.map((column) => column.render(row, rowIndex)));
   const columnWidths = buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
@@ -115,8 +115,8 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
           renderedRows.length
             ? renderedRows
                 .map(
-                  (row) => `
-                    <tr>
+                  (row, rowIndex) => `
+                    <tr${options.rowClass?.(rows[rowIndex]) ? ` class="${options.rowClass(rows[rowIndex])}"` : ""}>
                       ${columns
                         .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}"><span class="cell-inner">${escapePdfHtml(row[columnIndex])}</span></td>`)
                         .join("")}
@@ -661,6 +661,12 @@ export function receiptCashierFunction(gender?: ReceiptCashierGender | null) {
 }
 
 /** Contenu commun aux deux exemplaires (école et parent) du reçu de paiement. */
+/** Lot « date de saisie hors ligne » : « Saisi hors ligne le 14/12/2026 à 16 h 05 » (vide pour un paiement en ligne). */
+export function offlineCaptureLabel(payment: Pick<Payment, "offlineProposal" | "proposedAt">): string {
+  if (payment.offlineProposal !== true || !payment.proposedAt || !Number.isFinite(Date.parse(payment.proposedAt))) return "";
+  return `Saisi hors ligne le ${formatDateAtHour(payment.proposedAt)}`;
+}
+
 export function buildReceiptSections(payment: Payment, student: Student, feeType: { name: string }, cashierName = payment.cashierName, cashierGender?: ReceiptCashierGender | null) {
   const description = (payment.note ?? "").replace(/\s+/g, " ").trim();
   const cashier = (cashierName ?? "").trim();
@@ -668,6 +674,7 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
     pdfInfoGrid([
       { label: "Reçu", value: payment.receiptNumber || "—" },
       { label: "Date", value: formatPdfDate(payment.paidAt) },
+      ...(offlineCaptureLabel(payment) ? [{ label: "Saisie", value: offlineCaptureLabel(payment) }] : []),
       { label: "Élève", value: `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { label: "Matricule", value: student.matricule },
       { label: "Classe", value: formatStudentClassName(student) },
@@ -1466,6 +1473,19 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
     }
     tbody tr:nth-child(even) td {
       background: #f8fafc;
+    }
+    /* Horaire (14/12/2026) : heure réservée en jaune rayé, heure libre en bleu. */
+    tbody tr.pdf-heure-bloquee td {
+      background-color: #fef3c7;
+      background-image: linear-gradient(135deg, #fde68a 25%, #fef3c7 25%, #fef3c7 50%, #fde68a 50%, #fde68a 75%, #fef3c7 75%);
+      background-size: 16px 16px;
+      color: #78350f;
+      font-weight: 700;
+    }
+    tbody tr.pdf-heure-libre td {
+      background: #e0f2fe;
+      color: #075985;
+      font-weight: 700;
     }
     tfoot td {
       background: #eef6f4;

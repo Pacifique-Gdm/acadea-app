@@ -157,7 +157,7 @@ export function studentMatchesAssignment(student, assignment, schoolClass, paren
   ));
 }
 
-async function identity(db, caller, schoolId, schoolYearId) {
+export async function teacherIdentity(db, caller, schoolId, schoolYearId) {
   if (caller.role !== "teacher" || caller.schoolId !== schoolId) {
     throw new GradingApiError(403, "permission-denied", "Accès Enseignant non autorisé.");
   }
@@ -393,7 +393,7 @@ export async function executeTeacherGrading({ db, caller, body, signPhoto }) {
   const action = requiredString(body.action, "Action");
   const schoolId = requiredString(body.schoolId, "École");
   const schoolYearId = requiredString(body.schoolYearId, "Année scolaire");
-  const teacher = await identity(db, caller, schoolId, schoolYearId);
+  const teacher = await teacherIdentity(db, caller, schoolId, schoolYearId);
   if (action === "load") {
     const grading = await loadGrading(db, teacher, schoolId, schoolYearId);
     return { ...grading, students: await withTeacherPhotoUrls(grading.students, schoolId, signPhoto) };

@@ -1,88 +1,132 @@
 import { useEffect, useState } from "react";
 import type { School, SchoolYear } from "../../types";
+import { LoadingSkeleton } from "../../components/ui";
+import { ChoiceList } from "../../components/ui/ChoiceList";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
-import { ModifiedBy } from "../../components/ui/ModifiedBy";
+import { Notice } from "../../components/ui/Notice";
+import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { dateHourText } from "../../utils/schoolTime.js";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 import { userFacingError } from "../../utils/userFacingError";
 import { ConsolidatedGradesView } from "../teacher/ConsolidatedGradesView";
-import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
 import { loadDirectorConsolidatedReport } from "../teacher/gradePublicationService";
+import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
 import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
-import { cancelGradeValidation, loadGradeValidationStatus, validateGrades, validationLabel, type GradeValidationStatus } from "./gradeValidation";
-import type { StudyClass } from "./studyTypes";
-import { LoadingSkeleton } from "../../components/ui";
+import { cancelGradeValidation, loadGradeValidationStatus, loadTitularClasses, loadTitularReport, missingCoursesText, validateGrades, type TitularClass, type TitularValidationStatus } from "./gradeValidation";
 
-// Lot P6 : contenu du drawer « Validation des bulletins » du Préfet d'études.
-// Le Préfet choisit une classe de SES sections et une période, consulte la fiche consolidée, puis valide.
-// Ensuite seulement, la Direction des études peut publier (le serveur refuse sinon).
-export function GradeValidationContent({ school, year, classes, sections }: { school: School; year: SchoolYear; classes: StudyClass[]; sections: string[] }) {
-  const ownClasses = classes.filter((item) => item.active !== false && (!item.section || sections.includes(item.section)));
-  const [classId, setClassId] = useState("");
-  const [slot, setSlot] = useState<EditableGradingSlot>("period_1");
-  const [status, setStatus] = useState<GradeValidationStatus>();
+const tones = {
+  warning: "border-amber-200 bg-amber-50 text-amber-900",
+  success: "border-green-200 bg-green-50 text-green-900",
+  danger: "border-red-200 bg-red-50 text-red-800",
+};
+export function GradeNotice({ tone, title, children }: { tone: keyof typeof tones; title: string; children?: string }) {
+  return <div role="status" className={`rounded border p-3 text-sm ${tones[tone]}`} data-grade-notice={tone}><p className="font-bold">{title}</p>{children && <p className="mt-1">{children}</p>}</div>;
+}
+
+// Écran du titulaire : il choisit sa classe et la période, voit les cours encodés ou manquants, puis valide.
+// Le Préfet ou le Directeur des études ne publie qu'après cette validation (le serveur refuse sinon).
+// `direction` : le Directeur de la section ou le Préfet valide une classe SANS titulaire (choix B, 15/12/2026).
+export function GradeValidationContent({ school, year, direction, initialSlot = "period_1" }: { school: School; year: SchoolYear; direction?: { id: string; name: string }; initialSlot?: EditableGradingSlot }) {
+  const [classes, setClasses] = useState<Array<Pick<TitularClass, "id" | "name">> | undefined>(() => direction && [direction]);
+  const [classId, setClassId] = useState(direction?.id ?? "");
+  const [slot, setSlot] = useState<EditableGradingSlot>(initialSlot);
+  const [status, setStatus] = useState<TitularValidationStatus>();
   const [report, setReport] = useState<ConsolidatedClassReport>();
   const [showReport, setShowReport] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const selected = ownClasses.find((item) => item.id === classId);
+  const retry = useLoadRetry(Boolean(loadError), () => setLoadError(""));
+  const selected = classes?.find((item) => item.id === classId);
+
+  const forDirection = Boolean(direction);
+  useEffect(() => {
+    if (forDirection) return undefined;
+    let active = true;
+    loadTitularClasses({ schoolId: school.id, schoolYearId: year.id }).then((value) => {
+      if (!active) return;
+      setClasses(value.classes);
+      setClassId((current) => value.classes.some((item) => item.id === current) ? current : value.classes[0]?.id ?? "");
+    }).catch((cause: unknown) => { if (active) setLoadError(loadErrorMessage(cause)); });
+    return () => { active = false; };
+  }, [school.id, year.id, forDirection, retry.token]);
 
   useEffect(() => {
     if (!classId) return undefined;
     let active = true;
-    setStatus(undefined); setError("");
+    setStatus(undefined);
     loadGradeValidationStatus(school.id, year.id, classId)
       .then((value) => { if (active) setStatus(value); })
-      .catch((cause: unknown) => { if (active) setError(userFacingError(cause, "Validation des bulletins indisponible.")); });
+      .catch((cause: unknown) => { if (active) setLoadError(loadErrorMessage(cause)); });
     return () => { active = false; };
-  }, [school.id, year.id, classId, attempt]);
+  }, [school.id, year.id, classId, attempt, retry.token]);
 
   async function openReport() {
     setShowReport(true);
     if (report) return;
-    try { setReport((await loadDirectorConsolidatedReport(school.id, year.id, classId)).report); }
-    catch (cause) { setError(userFacingError(cause, "Fiche consolidée indisponible.")); }
+    setError("");
+    try { setReport((await (direction ? loadDirectorConsolidatedReport(school.id, year.id, classId) : loadTitularReport({ schoolId: school.id, schoolYearId: year.id, classId }))).report); }
+    catch (cause) { setError(loadErrorMessage(cause)); }
   }
   async function act(kind: "validate" | "cancel") {
-    const state = status?.validations?.[slot];
-    if (busy || !state) return;
+    const current = status?.validations[slot];
+    if (busy || !current) return;
     setBusy(true); setError("");
+    const scope = { schoolId: school.id, schoolYearId: year.id, classId, slot };
     try {
-      if (kind === "validate") await validateGrades({ schoolId: school.id, schoolYearId: year.id, classId, slot, expectedFingerprint: state.fingerprint });
-      else await cancelGradeValidation({ schoolId: school.id, schoolYearId: year.id, classId, slot });
-      setAttempt((value) => value + 1);
+      if (kind === "validate") await validateGrades({ ...scope, expectedFingerprint: current.fingerprint });
+      else await cancelGradeValidation(scope);
     } catch (cause) { setError(userFacingError(cause, "Validation impossible.")); }
-    finally { setBusy(false); }
+    // Réussite ou refus : on relit l'état exact du serveur.
+    setReport(undefined); setShowReport(false); setAttempt((value) => value + 1); setBusy(false);
   }
 
-  const state = status?.validations?.[slot];
+  const state = status?.validations[slot];
+  const period = status?.periods?.[slot];
+  const courses = period?.courses ?? [];
+  const missing = courses.filter((course) => !course.encoded);
+  const archived = year.status !== "active";
   return <div className="grid gap-4">
-    <p className="text-sm text-slate-500">Valider une classe et une période avant la publication aux parents par la Direction des études.</p>
-    <ErrorNotice error={error} />
-    {/* Ordinateur : Classe et Période sur une seule ligne (data-drawer-line, styles.css). */}
-    <div className="grid gap-4" data-drawer-line>
-    <label className="grid gap-1 text-sm font-semibold" data-line="list">Classe<select className="input" value={classId} onChange={(event) => { setClassId(event.target.value); setReport(undefined); setShowReport(false); }}>
-      <option value="">Choisir une classe</option>
-      {ownClasses.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-    </select></label>
-    {ownClasses.length === 0 && <p className="text-sm text-slate-600" data-line="full">Aucune classe dans vos sections.</p>}
-    {classId && <label className="grid gap-1 text-sm font-semibold" data-line="list">Période<select className="input" value={slot} onChange={(event) => setSlot(event.target.value as EditableGradingSlot)}>
-      {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
-    </select></label>}
-    </div>
-    {classId && !status && !error && <LoadingSkeleton label="Chargement…" shape="rows" />}
-    {status && !status.required && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">La validation n'est pas exigée pour cette classe.</p>}
-    {status?.required && <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
-      <p className="font-bold">{selected?.name ?? "Classe"} · {gradingSlotLabels[slot]}</p>
-      <span className={`w-fit rounded px-2 py-0.5 text-xs font-bold ${state?.validated ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}`}>{validationLabel(state)}</span>
-      {state?.validated && state.validatedByName && <ModifiedBy name={state.validatedByName} functionLabel={state.validatedByFunction} at={state.validatedAt} verb="Validé" />}
-      {state?.validated && <p className="text-xs text-slate-500">Publication possible par la Direction des études.</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="secondary-button min-w-0 justify-center" onClick={() => void openReport()}>Voir la fiche</button>
-        {state?.validated
-          ? <button type="button" className="secondary-button min-w-0 justify-center" disabled={busy || year.status !== "active"} onClick={() => void act("cancel")}>Annuler la validation</button>
-          : <button type="button" className="primary-button min-w-0 justify-center" disabled={busy || !state || year.status !== "active"} onClick={() => void act("validate")}>{busy ? "Chargement…" : "Valider"}</button>}
+    <ErrorNotice error={loadError} onRetry={retry.retry} load={classes ? "L'état de la validation n'a pas pu être chargé" : "Vos classes n'ont pas pu être chargées"} /><ErrorNotice error={error} load={showReport && !report ? "La fiche n'a pas pu être chargée" : undefined} />
+    {!classes && !loadError && <LoadingSkeleton label="Chargement…" shape="rows" />}
+    {classes?.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Vous n'êtes titulaire d'aucune classe. Seul le titulaire valide les cotes de sa classe.</p>}
+    {selected && <>
+      {status && <p className="text-sm text-slate-600">{status.titular ? `${status.titular.name}, titulaire de la classe ${selected.name}` : `${selected.name} · classe sans titulaire`}</p>}
+      {status && direction && status.titular && <GradeNotice tone="warning" title="Cette classe a maintenant un titulaire.">Lui seul valide les cotes.</GradeNotice>}
+      {status && period && (state?.validated
+        ? <GradeNotice tone="success" title="Cotes validées.">{state.withoutTitular
+          ? `Validé sans titulaire, par ${state.validatedByName ?? "la Direction des études"}, ${dateHourText(state.validatedAt, school.timeZone)}. La publication est possible.`
+          : `Validé par ${state.validatedByName ?? status.titular?.name ?? "le titulaire"}, titulaire, ${dateHourText(state.validatedAt, school.timeZone)}. Le Préfet des études ou le Directeur des études peut publier.`}</GradeNotice>
+        : courses.length === 0 ? <GradeNotice tone="warning" title="Aucun cours n'est affecté à cette classe.">La Direction des études doit d'abord faire les affectations.</GradeNotice>
+        : missing.length > 0 && !status.singleTeacher ? <GradeNotice tone="warning" title={missingCoursesText(missing.map((course) => course.name))}>La validation est possible quand tous les cours sont encodés.</GradeNotice>
+        : !period.canValidate ? <GradeNotice tone="warning" title="Aucun élève n'a toutes ses cotes pour cette période.">La validation est possible dès qu'un élève a un résultat complet.</GradeNotice>
+        : state?.stale ? <GradeNotice tone="warning" title="Des cotes ont changé depuis votre validation.">Vérifiez la fiche, puis validez de nouveau.</GradeNotice>
+        : <GradeNotice tone="warning" title="Cotes prêtes à valider.">Vérifiez la fiche, puis validez.</GradeNotice>)}
+      {/* Téléphone : Classe et Période l'une sous l'autre, pleine largeur. Ordinateur : sur une ligne. */}
+      <div className="grid gap-4" data-drawer-line>
+        {!direction && <ChoiceList label="Classe" value={classId} options={classes!.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => { setClassId(value); setReport(undefined); setShowReport(false); setError(""); }} />}
+        <label className="grid content-start self-start gap-1 text-sm font-semibold" data-line="list">Période<select className="input font-normal" value={slot} onChange={(event) => { setSlot(event.target.value as EditableGradingSlot); setError(""); }}>
+          {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
+        </select></label>
       </div>
-    </section>}
-    {showReport && classId && (report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selected?.name ?? "Classe"} /> : !error && <p role="status" className="text-sm text-slate-500">Chargement de la fiche…</p>)}
+      {!status && !loadError && <LoadingSkeleton label="Chargement…" shape="rows" />}
+      {status && courses.length > 0 && <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
+        <h3 className="font-bold">Cours de la classe · {courses.length - missing.length} sur {courses.length} encodés</h3>
+        <ul className="grid gap-2 sm:grid-cols-2">{courses.map((course, index) => <li key={`${course.name}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded border border-slate-200 p-2">
+          <span className="min-w-0 break-words"><strong>{course.name}</strong>{course.teacherName && <span className="block text-xs text-slate-500">{course.teacherName}</span>}</span>
+          <span className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs font-bold ${course.encoded ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>{course.encoded ? "Encodé" : "Manquant"}</span>
+        </li>)}</ul>
+      </section>}
+      {status?.singleTeacher && !direction && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">En Maternelle et au Primaire, l'enseignant de la classe est son titulaire d'office.</p>}
+      {archived && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
+      {status && period && <div className="button-pair">
+        <button type="button" className="secondary-button" onClick={() => void openReport()}>Voir la fiche</button>
+        {state?.validated
+          ? <button type="button" className="secondary-button" disabled={busy || archived} onClick={() => void act("cancel")}>Annuler la validation</button>
+          : <button type="button" className="primary-button" disabled={busy || archived || !state || !period?.canValidate} onClick={() => void act("validate")}>{busy ? "Chargement…" : "Valider"}</button>}
+      </div>}
+      {showReport && (report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selected.name} /> : !error && <LoadingSkeleton label="Chargement de la fiche…" shape="rows" />)}
+    </>}
   </div>;
 }

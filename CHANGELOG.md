@@ -3,8 +3,57 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.74.11] — 2026-12-14 — Correction
-- Section obligatoire à la création d'une classe : la base refuse une nouvelle classe sans section (les classes déjà enregistrées ne changent pas)
+## [1.79.0] — 2026-12-15 — Fonctionnalité
+- Cotes par section : le titulaire de la classe valide les cotes, puis le Préfet ou le Directeur des études publie ; « Déjà publié par… » si une autre personne a déjà publié
+
+## [1.78.4] — 2026-12-15 — Correction
+- Le bouton s'appelle « PDF » sur tous les écrans, toujours à droite et à la même hauteur que ses voisins ; filtres des Élèves, « Administrateurs » et « Proposition provisoire » lisibles en entier
+
+## [1.78.3] — 2026-12-15 — Correction
+- Double paiement : un paiement en ligne resté sans réponse est gardé sur l'appareil et vérifié tout seul avec le même numéro interne, jamais compté deux fois ; paiements refusés comptés en rouge ; élève et montant dans la liste
+
+## [1.78.2] — 2026-12-15 — Correction
+- Paiements hors ligne : la date officielle est celle de la saisie ; un paiement refusé n'est jamais effacé ; paiements en attente d'envoi comptés en haut de l'écran
+- Changer mon mot de passe : l'historique est toujours écrit
+- Brouillons non envoyés : avant la déconnexion, la fenêtre dit leur nature, le total en argent et permet de les voir
+- Petit téléphone : les noms des onglets du bas sont écrits en entier
+
+## [1.78.1] — 2026-12-15 — Correction
+- Messages de chargement clairs : la flèche ↻ de l'en-tête, avec un point rouge, est le seul moyen de réessayer ; textes alignés à gauche ; paiements hors ligne : la flèche ↻ renvoie ce qui a échoué à cause du réseau ou d'une panne passagère (même numéro interne, jamais deux paiements) ; un refus de montant ou de règle n'est jamais renvoyé et dit « Montrez-le à l'Administrateur » ; l'avis hors ligne ne cache plus la flèche
+- Écran « Horaires » : les boutons « Générer », « Vérifier », « Valider » et « Publier » sur une ligne, à la même hauteur ; puis le choix de la classe et « PDF » à la fin ; jours sur une ligne ; heures jamais coupées ; les heures réservées se règlent dans « Périodes & tranches horaires »
+
+## [1.78.0] — 2026-12-15 — Fonctionnalité
+- Horaires : heures réservées sans cours (récréation), « Heure libre (étude) » et « Place des heures libres » ; refus clair en cas de surcharge
+
+## [1.77.0] — 2026-12-15 — Fonctionnalité
+- Fiches de visite : le Conseiller pédagogique envoie la fiche à l'enseignant, qui la lit et répond (réponse corrigible, « modifiée le … ») ; nombre rouge dans le Menu de l'enseignant ; PDF des fiches et des notes de suivi (« CONFIDENTIEL ») ; suppression par l'auteur et l'Administrateur, avec une question avant et une ligne dans l'Historique sans le contenu (note de suivi : la classe et l'auteur seulement, jamais le nom de l'élève)
+
+## [1.76.1] — 2026-12-14 — Correction
+- Écrans du Directeur et du Préfet : enseignants lus section par section ; un enseignant sans section reste visible
+
+## [1.76.0] — 2026-12-14 — Fonctionnalité
+- Carte « Passage d'année » sur l'Accueil de l'Administrateur et l'écran « Élèves » du Secrétaire, à partir de l'année 2027-2028 ; filtre « Toutes les sections » de l'Accueil lisible en entier sur ordinateur
+
+## [1.75.1] — 2026-12-14 — Correction
+- Petits défauts d'affichage
+- Nombre de classes : même définition partout (classes ouvertes, « dont X sans élèves ») sur l'Accueil de l'école, son PDF et l'Accueil du Préfet ; une classe divisée n'est plus comptée en double
+- Accueil du Préfet : titre « Pilotage de l'école » quand il couvre toute l'école ; message clair quand le serveur a une panne
+- Phrase des dépenses de l'Accueil plus simple quand il n'y a aucune dépense (montants inchangés)
+- Préfet : quand le serveur ne répond pas, message clair « Impossible de joindre Acadéa… » au lieu de « Personnel de mes sections indisponible »
+- « ? », « » » et « : » ne commencent plus une ligne sur petit téléphone ; bouton « PDF » de la Répartition entier
+- Détail d'une demande d'indisponibilité : date en français
+- Exemples courts dans les champs de recherche (Parents, Nouvelle sanction), lisibles à 320 px
+- Homogénéité d'âge : les 3 filtres lisibles à 320 px (un par ligne)
+- Conseiller d'orientation, Résultats : nom complet de la classe (option, lettre de sous-classe) à côté du rang
+- Hors connexion : l'avertissement « section inconnue » n'apparaît plus deux fois
+
+## [1.75.0] — 2026-12-14 — Fonctionnalité
+- Passage d'année : redoublants, élèves à placer, 4ème Humanité en attente de l'Examen d'État (« Réussi » ou « Reprend l'année »), Administrateur et Secrétaire, consultation
+- Passage d'année : carte « Redoublants », boutons en paire, phrase de confirmation lisible sur petit téléphone, singulier et pluriel justes
+- Passage d'année à deux : les choix de l'autre personne ne sont jamais écrasés (refus clair) ; finaliste déjà sorti jamais remis en attente ; élève en attente toujours visible l'année suivante
+- « Installer Acadéa » visible en bas du menu de gauche pour tous les rôles ; titre des tiroirs sur fond plein
+- Passage d'année et « Élèves à placer » : cartes, étapes et boutons en parts égales sur toute la largeur, sans trou (2 par ligne sur téléphone)
+- Passage d'année : cartes du haut, liste des élèves et Résumé comptent chaque élève au même endroit ; une classe sans classe suivante reste « à confirmer » tant que la suite n'est pas choisie
 
 ## [1.74.10] — 2026-12-14 — Correction
 - Une classe créée par l'application est toujours enregistrée avec sa section (Maternelle, Primaire, CTEB ou Secondaire) ; si la section est inconnue, l'enregistrement est refusé avec un message clair

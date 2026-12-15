@@ -24,6 +24,7 @@ import { formatCount } from "../../utils/numberFormat";
 import { activeDashboardPersonnelCounts, uniqueActiveParentCount } from "../../utils/dashboardPopulationStats";
 import { canonicalOperationalClasses, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
+import { emptyClassesLabel, openClassCount } from "../../utils/operationalClasses.js";
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppUser, CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -33,6 +34,7 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { ReliefAmounts, ReliefTable } from "./AccueilRelief";
 import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
+import { Notice } from "../../components/ui/Notice";
 
 type DashboardData = {
   students: Student[];
@@ -358,13 +360,13 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const totalActiveStudents = filteredStudents.length;
   const totalUniqueParents = usePersistentMemo(() => uniqueActiveParentCount(filteredParents), [filteredParents], "dashboard.totalUniqueParents");
   const personnelCounts = usePersistentMemo(() => activeDashboardPersonnelCounts(data.users, school.id), [data.users, school.id], "dashboard.personnelCounts");
-  const operationalClassCount = usePersistentMemo(() => canonicalOperationalClasses(
+  const openClasses = usePersistentMemo(() => openClassCount(canonicalOperationalClasses(
     schoolClasses,
     activeStudents,
     school.id,
     year.id,
     sectionFilter === "all" ? undefined : [sectionFilter],
-  ).length, [activeStudents, school.id, schoolClasses, sectionFilter, year.id], "dashboard.operationalClassCount");
+  ), activeStudents), [activeStudents, school.id, schoolClasses, sectionFilter, year.id], "dashboard.openClasses");
   const classDisplayRows = usePersistentMemo(
     () => buildDashboardClassRows(filteredStudents),
     [filteredStudents],
@@ -458,7 +460,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
   const cards: SphereItem[] = [
     { label: "Nombre total d'\u00e9l\u00e8ves", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
-    { label: "Nombre de classes", value: operationalClassCount, tone: "vert", icon: SchoolIcon },
+    { label: "Nombre de classes", value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined, tone: "vert", icon: SchoolIcon },
     { label: "Nombre total de parents", value: totalUniqueParents, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
@@ -502,7 +504,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       totalBoys,
       totalStudents,
       activeStudents: totalActiveStudents,
-      totalClasses: operationalClassCount,
+      totalClasses: openClasses.total,
+      emptyClasses: openClasses.empty,
       totalParents: totalUniqueParents,
       administrators: personnelCounts.school_admin,
       cashiers: personnelCounts.cashier,
@@ -546,7 +549,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
-        <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:grid-cols-[160px_140px_140px_auto_auto] min-[1440px]:grid-cols-[180px_150px_150px_auto_auto]">
+        <div data-testid="dashboard-date-controls" className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
           <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input">
             <option value="all">Toutes les sections</option>
             {dashboardSectionChoices.map((section) => (
@@ -577,14 +580,14 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
             Réinitialiser
           </button>
           <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
-            <Download className="h-4 w-4" /> Exporter PDF
+            <Download className="h-4 w-4" /> PDF
           </button>
           <ErrorNotice error={dateFilterError} />
           <ErrorNotice error={pdfExportError} onRetry={exportDashboardPdf} />
         </div>
       </div>
-      {expenseResolution.status === "error" && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Vérification des devises indisponible : {expenseResolution.message}</p>}
-      {financialVerificationReady && hasUnreliableFinancialCurrency && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</p>}
+      {expenseResolution.status === "error" && <Notice tone="error" role="alert">Vérification des devises indisponible : {expenseResolution.message}</Notice>}
+      {financialVerificationReady && hasUnreliableFinancialCurrency && <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
 
       <SphereGrid items={cards} />
 
@@ -610,7 +613,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency)],
         ]} phoneThree />
         {formerPaid > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(formatCurrencyMoney(formerPaid, currentCurrency))}</p>}
-        {(dashboardFinancialStats.overpaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-amber-50 px-2.5 py-1.5 text-sm font-semibold text-amber-800">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</p>}
+        {(dashboardFinancialStats.overpaid ?? 0) > 0 && <Notice tone="wait" className="mt-3.5">Trop-perçu des élèves : {formatCurrencyMoney(dashboardFinancialStats.overpaid ?? 0, currentCurrency)}</Notice>}
         {/* Un seul type de frais : son détail répéterait les cases du dessus. */}
         {feeProgressRows.length !== 1 && <div className="relief-liste grid">
           {feeProgressRows.map((row) => (
@@ -640,7 +643,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
       {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length)} />
-        : refreshError ? <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Arriérés encaissés non confirmés : {refreshError}</p>
+        : refreshError ? <Notice tone="error" role="alert">Arriérés encaissés non confirmés.</Notice>
         : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-3 text-sm">
         <p className="font-semibold">Arriérés encaissés pendant la période, hors recouvrement des frais de l'année</p>
         {arrearsCollections.map((group) => <p key={group.currency}>{formatCurrencyMoney(group.amount, group.currency)}</p>)}

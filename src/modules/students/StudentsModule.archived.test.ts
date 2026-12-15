@@ -22,7 +22,7 @@ describe.each([false, true])("élèves de l'année sélectionnée — coordinati
         updateData: vi.fn(), onOpenStudent: vi.fn(), uid: () => "unused", formatArchiveDate: () => "", capabilities }));
       expect(markup).toContain(`NOM-${year.id}`);
       expect(markup).not.toContain(`NOM-${year.id === "active" ? "archived" : "active"}`);
-      expect(markup).toContain("Exporter PDF");
+      expect(markup).toContain(" PDF</button>");
       expect(markup).toContain("Date de naissance");
       expect(markup).not.toContain('<th class="px-3 py-3">Téléphone</th>');
       expect(markup).toContain("25/09/2012");

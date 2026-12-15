@@ -22,9 +22,15 @@ export const ANNUAL_EXIT_KINDS = Object.freeze({
   MISSING_CLASS: "missing-class",
   MISSING_OPTION: "missing-option",
   MISSING_CYCLE: "missing-cycle",
+  /** 1.74.0 : 4ème Humanité en attente des résultats de l'Examen d'État (jamais un départ). */
+  EXAM_PENDING: "exam-pending",
 });
 
+/** Motif de l'ancienne fiche pendant l'attente des résultats (1.74.0). */
+export const EXAM_PENDING_REASON = "En attente des résultats de l'Examen d'État";
+
 export function annualExitReason(kind, section) {
+  if (kind === ANNUAL_EXIT_KINDS.EXAM_PENDING) return { exitReason: "Autre", exitReasonDetails: EXAM_PENDING_REASON };
   if (kind === ANNUAL_EXIT_KINDS.FINALIST) return { exitReason: "Fin de scolarité", exitReasonDetails: "Finaliste : fin du cycle secondaire" };
   if (kind === ANNUAL_EXIT_KINDS.MISSING_CYCLE) return { exitReason: "Autre", exitReasonDetails: `Fin de parcours dans l'école : cycle ${section} non organisé` };
   return { exitReason: "Autre", exitReasonDetails: "Fin de parcours dans l'école : classe suivante non organisée" };

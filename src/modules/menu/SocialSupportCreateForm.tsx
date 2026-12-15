@@ -14,6 +14,7 @@ import { formatCurrencyMoney } from "../../utils/currency";
 import { userFacingError } from "../../utils/userFacingError";
 import { supportNatures, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
 import { supportPersonFonction, toSupportPeople } from "./supportPersonnel";
+import { Notice } from "../../components/ui/Notice";
 
 type Person = { id: string; name: string; role?: string; kind?: "service"; jobTitle?: string };
 type Nature = "full" | "percent" | "fixed";
@@ -301,7 +302,7 @@ export function SocialSupportCreateForm({
                       </label>
                     )}
                     {line.fee && <p className="break-words text-xs text-slate-600">{line.name} — Montant maximal de réduction : {money(fromMoneyMinor(line.ceiling))}{line.paid > 0 ? ` (${money(line.paid)} déjà payés)` : ""}</p>}
-                    {line.error && (plan.nature !== "full" ? line.raw.trim() || attempted : true) && <p role="alert" className="break-words text-sm text-red-700">{line.error}</p>}
+                    {line.error && (plan.nature !== "full" ? line.raw.trim() || attempted : true) && <Notice tone="error" role="alert">{line.error}</Notice>}
                   </div>
                 ))}
               </div>
@@ -371,7 +372,7 @@ export function SocialSupportCreateForm({
         <button type="button" className="primary-button w-full" aria-busy={busy} disabled={busy || !!missing} onClick={() => void confirm()}>
           {busy ? "Enregistrement…" : "Confirmer la prise en charge"}
         </button>
-        {missing && <p role="status" aria-live="polite" data-testid="support-missing" className="break-words text-sm font-semibold text-red-700">{missing}</p>}
+        {missing && <Notice tone="error" role="status" aria-live="polite" data-testid="support-missing">{missing}</Notice>}
       </div>
       <button type="button" className="secondary-button" disabled={busy} onClick={reset}>
         Réinitialiser le formulaire

@@ -12,7 +12,7 @@ import { changeStudentClass } from "./studentClassChange.js";
 import { feeCarriesArrears } from "../../src/utils/feeArrearsCarry.js";
 
 export const DEBT_CURRENCY_MISMATCH_MESSAGE = "Cette dette est dans une autre monnaie que celle de l'école : encaissement impossible. Contactez l'équipe Acadéa.";
-const PAYMENT_CREATE_KEYS = ["action", "schoolYearId", "studentId", "formerStudentId", "feeTypeId", "debtSchoolYearId", "amount", "note", "clientRequestId", "expectedCurrency", "expectedFeeAmount", "supportDecisionId", "proposedAt"];
+const PAYMENT_CREATE_KEYS = ["action", "schoolYearId", "studentId", "formerStudentId", "feeTypeId", "debtSchoolYearId", "amount", "note", "clientRequestId", "expectedCurrency", "expectedFeeAmount", "supportDecisionId", "proposedAt", "recoveredAt"];
 const ARREARS_READ_KEYS = ["action", "schoolYearId", "studentId"];
 const FORMER_SEARCH_KEYS = ["action", "schoolYearId", "query"];
 const FORMER_DEBTS_KEYS = ["action", "schoolYearId", "formerStudentId"];
@@ -507,10 +507,38 @@ export async function listFormerStudentDebts({ db, caller: rawCaller, body }) {
   });
 }
 
+const OFFLINE_DRAFT_LIFETIME_DAYS = 30;
+const OFFLINE_CLOCK_TOLERANCE_MS = 5 * 60 * 1000;
+
+/** Lot « date de saisie hors ligne » (14/12/2026, oui de Pacifique) : SEUL contrôle de la date d'un paiement saisi
+ * hors ligne. La date officielle (paidAt) est le jour de la saisie, jamais remplacée en silence par le jour d'envoi.
+ * Refus clair si la saisie est dans le futur, a plus de 30 jours (durée de vie du brouillon) ou tombe hors des dates de
+ * l'année scolaire (l'année archivée est déjà refusée par assertContext). Une future clôture de caisse par jour
+ * devra être contrôlée ICI (refus du jour clôturé). */
+export function offlinePaymentDate({ proposedAt, now, year }) {
+  const refuse = (reason) => new FinancialApiError(409, "offline-date-refused",
+    `Ce paiement n'a pas été enregistré : ${reason}. Montrez-le à l'Administrateur.`);
+  const captured = typeof proposedAt === "string" && /^\d{4}-\d{2}-\d{2}T/.test(proposedAt) ? Date.parse(proposedAt) : NaN;
+  if (!Number.isFinite(captured)) throw refuse("date de saisie illisible");
+  const sent = Date.parse(now);
+  if (captured > sent + OFFLINE_CLOCK_TOLERANCE_MS) throw refuse("la date de saisie est dans le futur (vérifiez la date du téléphone)");
+  if (sent - captured > OFFLINE_DRAFT_LIFETIME_DAYS * 86_400_000) throw refuse(`la saisie date de plus de ${OFFLINE_DRAFT_LIFETIME_DAYS} jours`);
+  const paidAt = new Date(captured).toISOString().slice(0, 10);
+  const day = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+  if ((day(year?.startsAt) && paidAt < year.startsAt) || (day(year?.endsAt) && paidAt > year.endsAt)) {
+    throw refuse("le jour de la saisie est en dehors de l'année scolaire");
+  }
+  return { paidAt, proposedAt: new Date(captured).toISOString() };
+}
+
 async function createPayment(transaction, db, caller, body, hash, now) {
   assertAllowedKeys(body, PAYMENT_CREATE_KEYS);
   const amount = positiveAmount(body.amount);
   const { schoolYearId: collectionSchoolYearId, year, school, currency, actorName } = await assertContext(transaction, db, caller, body.schoolYearId);
+  const offlineCapture = body.proposedAt !== undefined ? offlinePaymentDate({ proposedAt: body.proposedAt, now, year }) : null;
+  // Paiement en ligne resté sans réponse, jamais enregistré, renvoyé un autre jour : daté du jour où l'argent a été reçu.
+  // Déjà enregistré : on n'arrive jamais ici (contrôle du numéro interne avant), sa date ne change donc jamais.
+  const recovered = !offlineCapture && body.recoveredAt !== undefined ? offlinePaymentDate({ proposedAt: body.recoveredAt, now, year }) : null;
   const formerStudentId = text(body.formerStudentId, 120);
   const currentStudentId = formerStudentId || text(body.studentId, 120);
   const feeTypeId = text(body.feeTypeId, 120);
@@ -636,7 +664,8 @@ async function createPayment(transaction, db, caller, body, hash, now) {
     amount,
     currency: debt?.currency ?? currency,
     ...(note ? { note } : {}),
-    paidAt: now.slice(0, 10),
+    // Saisie hors ligne : date officielle = jour de la saisie ; l'heure d'envoi reste dans createdAt.
+    paidAt: offlineCapture?.paidAt ?? recovered?.paidAt ?? now.slice(0, 10),
     createdAt: now,
     updatedAt: now,
     createdBy: caller.uid,
@@ -645,7 +674,8 @@ async function createPayment(transaction, db, caller, body, hash, now) {
     cashierName: actorName,
     provenance: "financial-api",
     clientRequestIdHash: hash,
-    ...(body.expectedFeeAmount !== undefined || body.proposedAt !== undefined ? { offlineProposal: true, proposedAt: body.proposedAt ?? null } : {}),
+    ...(body.expectedFeeAmount !== undefined || body.proposedAt !== undefined ? { offlineProposal: true, proposedAt: offlineCapture?.proposedAt ?? null } : {}),
+    ...(recovered ? { recoveredAt: recovered.proposedAt } : {}),
   };
   const writeAllocation = await prepareFeeAllocationReceipt({ db, transaction, caller, payment, requestId: hash, now });
   const cash = await protectCashMutation({ db, transaction, schoolId: caller.schoolId, schoolYearId: collectionSchoolYearId,
@@ -927,7 +957,10 @@ async function executeFinancialOperationCore({ db, caller: rawCaller, body, now 
   const action = text(body.action, 60);
   const caller = authorizeFinancialCaller(rawCaller, action);
   const hash = requestKey(caller.uid, caller.schoolId, body.clientRequestId);
-  const fingerprint = createHash("sha256").update(JSON.stringify(body)).digest("hex");
+  // « recoveredAt » dit seulement que l'on renvoie le même paiement un autre jour : il ne change pas l'empreinte,
+  // sinon un paiement déjà enregistré ne serait plus reconnu (garde-fou du double paiement, 14/12/2026).
+  const { recoveredAt, ...sameRequest } = body;
+  const fingerprint = createHash("sha256").update(JSON.stringify(action === "create-payment" && recoveredAt !== undefined ? sameRequest : body)).digest("hex");
   const idempotencyRef = db.doc(`financialIdempotency/${hash}`);
   return db.runTransaction(async (transaction) => {
     const prior = idempotentResult(await transaction.get(idempotencyRef), fingerprint);

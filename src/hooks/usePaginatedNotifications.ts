@@ -5,6 +5,7 @@ import { db, firebaseReady } from "../firebase";
 import { countUnreadNotifications, loadNotificationsPage, type NotificationsCursor } from "../services/notificationsPagination";
 import type { AppNotification, AppUser, Message } from "../types";
 import { publishStaffPaymentNotificationIds, staffPaymentNotificationIds } from "../services/staffChildren";
+import { loadErrorMessage } from "../utils/refreshErrors";
 
 type UsePaginatedNotificationsOptions = {
   user: AppUser;
@@ -157,7 +158,7 @@ export function usePaginatedNotifications({
       setHasLoaded(true);
     } catch (error) {
       console.warn("Chargement paginé des notifications impossible.", error);
-      setLoadError("Impossible de charger les notifications. Veuillez réessayer.");
+      setLoadError(loadErrorMessage(error));
     } finally {
       setIsInitialLoading(false);
     }
@@ -174,7 +175,7 @@ export function usePaginatedNotifications({
       setHasMore(page.hasMore);
     } catch (error) {
       console.warn("Chargement des notifications suivantes impossible.", error);
-      setLoadError("Impossible de charger la suite des notifications. Veuillez réessayer.");
+      setLoadError(loadErrorMessage(error));
     } finally {
       setIsLoadingMore(false);
     }

@@ -10,10 +10,14 @@ import { formerStudentsRefreshKey, searchFormerStudentsLocally, visibleFormerStu
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { usePaymentVerified } from "../../hooks/usePaymentVerified";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { Notice } from "../ui/Notice";
 
 /** Lot 21/22 — « Paiement anciens élèves » : seuls les élèves archivés ayant une
  * dette (année en cours ou années passées) apparaissent ; contrôle final côté serveur. */
-export function FormerStudentPaymentForm({ school, year, students, payments, onRecorded }: {
+export function FormerStudentPaymentForm({ userId, school, year, students, payments, onRecorded }: {
+  userId: string;
   school: School; year: SchoolYear; students: Student[]; payments: Payment[]; onRecorded: (payment: Payment) => void;
 }) {
   const [list, setList] = useState<FormerStudentDebts[]>([]);
@@ -39,7 +43,7 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
     const timer = window.setTimeout(() => {
       void listFormerStudents({ schoolYearId: year.id })
         .then((next) => { if (active) { setList(next); setErrorLoad(""); } })
-        .catch((cause) => { if (active) setErrorLoad(userFacingError(cause, "Liste des anciens élèves indisponible.")); })
+        .catch((cause) => { if (active) setErrorLoad(loadErrorMessage(cause)); })
         .finally(() => { if (active) setLoading(false); });
     }, reload === 0 && list.length === 0 ? 0 : 800);
     return () => { active = false; window.clearTimeout(timer); };
@@ -75,7 +79,9 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       const requestId = attempt.current?.signature === signature ? attempt.current.id : crypto.randomUUID();
       attempt.current = { signature, id: requestId };
       submitting.current = true; setBusy(true);
-      const payment = await createFormerStudentPaymentTransaction({ ...payload, clientRequestId: requestId });
+      const payment = await createFormerStudentPaymentTransaction({ ...payload, clientRequestId: requestId },
+        // Garde-fou du double paiement : gardé sur l'appareil avant l'envoi, vérifié avec le même numéro.
+        { userId, schoolId: school.id, studentName: selected.name, feeName: debt.feeName, currency: debt.currency });
       attempt.current = null;
       setRecorded({ payment, student: selected });
       setAmount(""); setNote("");
@@ -85,6 +91,16 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       setError(userFacingError(cause, "Enregistrement impossible."));
     } finally { submitting.current = false; setBusy(false); }
   }
+
+  // Garde-fou du double paiement : le paiement resté sans réponse vient d'être vérifié tout seul.
+  usePaymentVerified(({ requestIds, payment }) => {
+    if (submitting.current || !attempt.current || !requestIds.includes(attempt.current.id)) return;
+    attempt.current = null;
+    if (selected && payment) setRecorded({ payment: payment as Payment, student: selected });
+    setAmount(""); setNote(""); setError("");
+    if (payment) onRecorded(payment as Payment);
+    setReload((value) => value + 1);
+  });
 
   function receipt(entry: { payment: Payment; student: FormerStudentDebts }) {
     const [nom = "", ...rest] = entry.student.name.split(" ");
@@ -103,7 +119,7 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       {results.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto pr-1 scrollbar-thin">{results.map((student) => <button key={student.id} type="button" onClick={() => choose(student)} className="w-full rounded border border-slate-100 bg-slate-50 p-3 text-left text-sm transition hover:border-slate-200">
         <p className="break-words font-semibold text-ink">{student.name}</p>
         <p className="text-xs text-slate-500">{student.matricule} | {student.className}</p>
-        <p className="text-xs font-semibold text-amber-700">Dette : {(["USD", "CDF"] as const).filter((currency) => student.totals[currency] > 0).map((currency) => formatCurrencyMoney(student.totals[currency], currency)).join(" + ")}</p>
+        <Notice tone="wait">Dette : {(["USD", "CDF"] as const).filter((currency) => student.totals[currency] > 0).map((currency) => formatCurrencyMoney(student.totals[currency], currency)).join(" + ")}</Notice>
       </button>)}</div>}
       {selected && <div className="flex min-w-0 items-center gap-2 rounded bg-mint/10 py-1.5 pl-3 pr-1.5 text-sm font-semibold text-mint">
         <span className="min-w-0 flex-1 break-words">Ancien élève sélectionné : {selected.name}</span>
@@ -125,6 +141,6 @@ export function FormerStudentPaymentForm({ school, year, students, payments, onR
       <span>Paiement enregistré : reçu {recorded.payment.receiptNumber}</span>
       <button type="button" className="secondary-button" onClick={() => receipt(recorded)}><Download className="h-4 w-4" /> Reçu PDF</button>
     </div>}
-    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} /><ErrorNotice error={error} onRetry={() => void submit()} />
+    <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les anciens élèves n'ont pas pu être chargés" /><ErrorNotice error={error} onRetry={() => void submit()} />
   </div>;
 }

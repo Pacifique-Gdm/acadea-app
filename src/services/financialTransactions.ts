@@ -1,5 +1,6 @@
 import type { CashInflow, Expense, Payment } from "../types";
 import { apiErrorMessage } from "../utils/rateLimitErrors";
+import { sendGuardedPayment, type PaymentGuardContext } from "./onlinePaymentGuard";
 import { postFinancial } from "./serverRequest";
 import { validateArrearsTotals, type ArrearsTotals } from "../utils/arrearsFilter";
 
@@ -128,18 +129,20 @@ export function loadFormerStudentDebts(input: { schoolYearId: string; formerStud
 }
 
 /** Paiement d'une dette d'année passée d'un ancien élève (élève archivé). */
-export function createFormerStudentPaymentTransaction(input: { schoolYearId: string; formerStudentId: string; feeTypeId: string; debtSchoolYearId?: string; amount: number; note?: string; clientRequestId: string }) {
+export function createFormerStudentPaymentTransaction(input: { schoolYearId: string; formerStudentId: string; feeTypeId: string; debtSchoolYearId?: string; amount: number; note?: string; clientRequestId: string }, guard?: PaymentGuardContext) {
+  return guard ? sendGuardedPayment(input, guard, sendPayment) : sendPayment(input);
+}
+
+/** L'appel lui-même, une seule fois. Les écrans passent par le garde-fou du double paiement (`guard`). */
+function sendPayment(input: Record<string, unknown> & { clientRequestId: string }) {
   return financialRequest({ action: "create-payment", ...input }).then((result) => {
     if (!result.payment) throw new Error("Réponse de paiement incomplète.");
     return result.payment;
   });
 }
 
-export function createPaymentTransaction(input: { supportDecisionId?: string; schoolYearId: string; studentId: string; feeTypeId: string; debtSchoolYearId?: string; amount: number; note?: string; clientRequestId: string }) {
-  return financialRequest({ action: "create-payment", ...input }).then((result) => {
-    if (!result.payment) throw new Error("Réponse de paiement incomplète.");
-    return result.payment;
-  });
+export function createPaymentTransaction(input: { supportDecisionId?: string; schoolYearId: string; studentId: string; feeTypeId: string; debtSchoolYearId?: string; amount: number; note?: string; clientRequestId: string }, guard?: PaymentGuardContext) {
+  return guard ? sendGuardedPayment(input, guard, sendPayment) : sendPayment(input);
 }
 
 export function loadStudentArrears(input: { schoolYearId: string; studentId: string }) {

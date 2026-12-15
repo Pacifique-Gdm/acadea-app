@@ -68,7 +68,8 @@ async function login(page: Page, email: string, password: string) {
   await page.getByPlaceholder("Votre mot de passe").fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 60_000 });
-  const retry = page.getByRole("button", { name: "Réessayer" });
+  // Nom de la flèche ↻ quand un chargement a échoué.
+  const retry = page.getByRole("button", { name: /^Actualiser :/ });
   if (await retry.isVisible({ timeout: 5_000 }).catch(() => false)) await retry.click();
   await expect(page.getByTestId("dashboard-date-controls")).toBeVisible({ timeout: 60_000 });
 }

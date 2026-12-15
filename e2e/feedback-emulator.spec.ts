@@ -35,14 +35,18 @@ test("Teacher documents: loading, error, retry, download and archive locks", asy
       export function archivePedagogicalDocument() { return window.feedback.call('archive'); }`,
     "/src/modules/teacher/teacherDocumentStorage.ts": `export function downloadTeacherDocument() { return window.feedback.call('download'); }`,
   });
-  const view = await mount(page, "/src/modules/teacher/TeacherDocumentsDrawer.tsx", "TeacherDocumentsDrawer", {
+  const open = () => mount(page, "/src/modules/teacher/TeacherDocumentsDrawer.tsx", "TeacherDocumentsDrawer", {
     user: { id: "u", role: "teacher", schoolId: "s" }, school: { id: "s" }, year: { id: "y" },
     data: { teacher: { id: "t" }, assignments: [], subjects: [], classes: [] },
   });
+  let view = await open();
   await expect(view.getByRole("status")).toContainText("Chargement des documents");
   await expect(view.getByText("Aucun document pédagogique enregistré.")).toHaveCount(0);
   await settle(page, "list", undefined, "Lecture refusée (test)");
-  await view.getByRole("button", { name: "Réessayer" }).click();
+  // Aucun bouton dans un tiroir : la consigne est de le fermer puis de le rouvrir, et l'ouverture relit la liste.
+  await expect(view.getByRole("alert")).toContainText(/Les documents n'ont pas pu être chargés\..*Fermez puis rouvrez cette fenêtre/);
+  await expect(view.getByRole("button", { name: "Réessayer" })).toHaveCount(0);
+  view = await open();
   await settle(page, "list", { progress: [], observations: [], documents: [{ id: "old-12345678", title: "Document fictif", category: "RESOURCE", storagePath: "test", originalFileName: "test.pdf", archived: false }] });
   const download = view.getByRole("button", { name: "Voir / télécharger" });
   await download.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
@@ -68,7 +72,7 @@ for (const role of ["school_admin", "secretary"]) test(`${role}: student PDF awa
     }));
     try {
       await students(page);
-      const button = page.getByRole("button", { name: "Exporter PDF", exact: true });
+      const button = page.getByRole("button", { name: "PDF", exact: true });
       await button.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
       await expect.poll(() => calls(page, "student-pdf")).toBe(1);
       await expect(page.getByRole("button", { name: "Chargement…", exact: true })).toBeDisabled();

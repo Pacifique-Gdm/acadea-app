@@ -1,3 +1,4 @@
+import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useMemo, useState } from "react";
 import type { AppUser, AttendanceSettings, School, Student } from "../../types";
 import { subscribeToStudyData, subscribeToStudyStudents } from "./studyService";
@@ -9,19 +10,22 @@ import { canonicalOperationalClasses } from "../../services/schoolSubclasses";
 import { assignmentsForClasses } from "./studyAssignments";
 import { currentTimetableEntries } from "./studyScope";
 import { completedStudyTimetables } from "./studySchedule";
-import { userFacingError } from "../../utils/userFacingError";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 
 export function useStudyData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0, includeStudents = true, school?: Pick<School, "educationLevels" | "schoolType">) {
   // 11/12/2026 : sections à voir (vide = toute l'école) ; une classe de section inconnue reste cachée aux autres comptes.
   const sectionScope = useMemo(() => school ? visibilitySections(user, school) : userSectionIds(user), [school, user]);
+  // 14/12/2026 : comptes enseignants lus selon les sections du compte (une nouvelle écoute si ce périmètre change).
+  const teacherScope = useTeacherReadScope(user, school);
   const scope = `${user.id}:${user.role}:${schoolId}:${schoolYearId}:${userSectionIds(user).join(",")}`;
   const [dataScope, setDataScope] = useState(scope);
   const [teachers,setTeachers]=useState<StudyTeacher[]>([]),[subjects,setSubjects]=useState<StudySubject[]>([]),[classes,setClasses]=useState<StudyClass[]>([]),[students,setStudents]=useState<Student[]>([]),[assignments,setAssignments]=useState<PedagogicalAssignment[]>([]),[titulars,setTitulars]=useState<ClassTitular[]>([]),[availabilities,setAvailabilities]=useState<TeacherAvailability[]>([]),[periods,setPeriods]=useState<SchedulePeriod[]>([]),[timetables,setTimetables]=useState<Timetable[]>([]),[timetableEntries,setTimetableEntries]=useState<TimetableEntry[]>([]),[rooms,setRooms]=useState<StudyRoom[]>([]);
   const [studentsReady,setStudentsReady]=useState(false);
   const [attendanceSettings,setAttendanceSettings]=useState<AttendanceSettings>();
   const [error,setError]=useState("");
-  const { token: loadRetryToken } = useLoadRetry(Boolean(error));
+  const { token: loadRetryToken, retry } = useLoadRetry(Boolean(error));
   const [loadedSources, setLoadedSources] = useState<Set<string>>(() => new Set());
   useEffect(() => {
     let active = true;
@@ -37,7 +41,7 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
       setLoadedSources((current) => current.has(source) ? current : new Set(current).add(source));
     };
     const unsubscribes = subscribeToStudyData({
-      user, schoolId, schoolYearId, includeStudents: false,
+      user, schoolId, schoolYearId, teacherScope, includeStudents: false,
       onTeachers: mark("teachers", setTeachers),
       onSubjects: mark("subjects", setSubjects),
       onClasses: mark("classes", setClasses),
@@ -54,17 +58,17 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
         setAttendanceSettings(items[0]);
         setLoadedSources((current) => current.has("attendanceSettings") ? current : new Set(current).add("attendanceSettings"));
       },
-      onError: (cause) => { if (active) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); },
+      onError: (cause) => { if (active) setError(loadErrorMessage(cause)); },
     });
     return () => { active = false; unsubscribes.forEach((unsubscribe) => unsubscribe()); };
-  }, [refreshToken, schoolId, schoolYearId, user, scope, loadRetryToken]);
+  }, [refreshToken, schoolId, schoolYearId, user, scope, loadRetryToken, teacherScope]);
   useEffect(() => {
     let active = true;
     setStudents([]);
     setStudentsReady(false);
     if (!includeStudents) return;
     const stop = subscribeToStudyStudents(user, schoolId, schoolYearId,
-      (rows) => { if (active) { setStudents(rows); setStudentsReady(true); } }, (cause) => { if (active) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+      (rows) => { if (active) { setStudents(rows); setStudentsReady(true); } }, (cause) => { if (active) setError(loadErrorMessage(cause)); });
     return () => { active = false; stop(); };
   }, [includeStudents, refreshToken, schoolId, schoolYearId, user, loadRetryToken]);
   const scopedClasses = useMemo(() => canonicalOperationalClasses(classes, students, schoolId, schoolYearId, sectionScope), [classes, schoolId, schoolYearId, students, sectionScope]);
@@ -92,8 +96,10 @@ export function useStudyData(user: AppUser, schoolId: string, schoolYearId: stri
   const activeTimetableEntries = useMemo(() => currentTimetableEntries(timetableEntries), [timetableEntries]);
   const generationReady = ["teachers", "subjects", "classes", "assignments", "availabilities", "periods", "attendanceSettings"].every((source) => loadedSources.has(source));
   const schedulesReady = ["timetables", "timetableEntries"].every((source) => loadedSources.has(source));
+  const titularsReady = generationReady && loadedSources.has("titulars") && !error;
+  useTrackLoading(!error && (!generationReady || !schedulesReady));
   const workflowReady = generationReady && schedulesReady && loadedSources.has("rooms") && !error;
   // Effects run after paint: never expose the previous scope during that render.
-  if (dataScope !== scope) return {teachers:[],subjects:[],classes:[],sourceClasses:[],students:[],assignments:[],titulars:[],availabilities:[],periods:[],timetables:[],timetableEntries:[],rooms:[],attendanceSettings:undefined,error:"",studentsReady:false,generationReady:false,schedulesReady:false,workflowReady:false,sectionScope};
-  return {teachers:scopedTeachers,subjects:scopedSubjects,classes:scopedClasses,sourceClasses:classes,students:scopedStudents,assignments:scopedAssignments,titulars:scopedTitulars,availabilities,periods,timetables,timetableEntries:activeTimetableEntries,rooms,attendanceSettings,error,studentsReady,generationReady,schedulesReady,workflowReady,sectionScope};
+  if (dataScope !== scope) return {teachers:[],subjects:[],classes:[],sourceClasses:[],students:[],assignments:[],titulars:[],availabilities:[],periods:[],timetables:[],timetableEntries:[],rooms:[],attendanceSettings:undefined,error:"",studentsReady:false,generationReady:false,schedulesReady:false,workflowReady:false,titularsReady:false,sectionScope,retry};
+  return {teachers:scopedTeachers,subjects:scopedSubjects,classes:scopedClasses,sourceClasses:classes,students:scopedStudents,assignments:scopedAssignments,titulars:scopedTitulars,availabilities,periods,timetables,timetableEntries:activeTimetableEntries,rooms,attendanceSettings,error,studentsReady,generationReady,schedulesReady,workflowReady,titularsReady,sectionScope,retry};
 }

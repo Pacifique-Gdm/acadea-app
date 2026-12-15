@@ -9,6 +9,7 @@ import { attendanceSchoolDayFromDate, attendanceSchoolDayLabels, resolveAllAtten
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 type ManualAttendanceInput = {
   studentId: string;
@@ -235,7 +236,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const shownWeekKeys = useMemo(() => Array.from({ length: 6 }, (_, index) => formatDateKey(addDays(parseLocalDate(weekStart), index))), [weekStart]);
   useEffect(() => {
     if (!onShowWeek) return;
-    onShowWeek(shownWeekKeys).catch((loadError) => setError(userFacingError(loadError, "Impossible de charger les présences de cette semaine.")));
+    onShowWeek(shownWeekKeys).catch((loadError) => setError(loadErrorMessage(loadError)));
   }, [attendance, onShowWeek, shownWeekKeys]);
 
   const sectionChoices = useMemo(() => configuredSchoolSections(school), [school]);
@@ -418,7 +419,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     // Lot lectures 2 : une semaine ancienne encore en cours de lecture est attendue, pour un PDF complet.
     let weekRecords: AttendanceRecord[] = [];
     try { weekRecords = onShowWeek ? await onShowWeek(shownWeekKeys) : []; }
-    catch (loadError) { setError(userFacingError(loadError, "Impossible de charger les présences de cette semaine.")); return; }
+    catch (loadError) { setError(loadErrorMessage(loadError)); return; }
     const recordsForPdf = new Map(attendanceByStudentDate);
     weekRecords.forEach((record) => { if (!recordsForPdf.has(`${record.studentId}__${record.attendanceDate}`)) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, record); });
     const sections = groupedStudents.map((group, index) =>
@@ -480,7 +481,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             </button>
           </div>
         </div>
-        <div className="grid gap-2 md:grid-cols-[minmax(220px,0.9fr)_minmax(150px,0.65fr)_minmax(150px,0.65fr)_minmax(190px,0.85fr)_auto]">
+        <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="relative min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -521,7 +522,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           )}
           {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
           <button onClick={exportAttendancePdf} className="pdf-export-button" type="button">
-            <Download className="h-4 w-4" /> Exporter PDF
+            <Download className="h-4 w-4" /> PDF
           </button>
         </div>
       </div>
@@ -532,7 +533,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           <h2 className="font-bold text-ink">Présence manuelle exceptionnelle</h2>
         </div>
         <div className="grid gap-3">
-          <div className="grid gap-2 md:grid-cols-[minmax(220px,0.9fr)_minmax(150px,0.65fr)_minmax(150px,0.65fr)_minmax(190px,0.85fr)_auto]">
+          <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <label className="relative min-w-0">
               <span className="sr-only">La recherche affiche les résultats disponibles pour la sélection manuelle.</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -602,7 +603,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       </section>
 
       <section className="grid min-w-0 gap-4">
-        {classesError && <p role="alert" className="text-sm text-red-700">Classes structurées indisponibles : {classesError}. Les inscriptions déjà chargées restent consultables.</p>}
+        <ErrorNotice error={classesError} load="La liste des classes n'a pas pu être chargée" />
         {groupedStudents.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">Aucun élève ne correspond à cette sélection.</p>
         )}

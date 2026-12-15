@@ -27,6 +27,7 @@ function teacherAvailableAt(teacherId, day, period, items) {
   const available = dayItems.filter((x) => x.status === "available");
   return available.length === 0 || available.some((x) => !x.startTime || minutes(x.startTime) <= minutes(period.startTime) && minutes(x.endTime) >= minutes(period.endTime));
 }
+var getActiveCoursePeriods = (items) => items.filter((x) => x.active && x.type === "course").sort((a, b) => a.order - b.order || minutes(a.startTime) - minutes(b.startTime));
 var isTraversableTeachingBreak = (period) => period.type === "break" || period.type === "recess";
 function samePeriodTemplate(left, right) {
   return (left.vacation ?? "morning") === (right.vacation ?? "morning") && (left.dayScope ?? "weekdays") === (right.dayScope ?? "weekdays") && JSON.stringify([...left.targetPairs ?? []].sort()) === JSON.stringify([...right.targetPairs ?? []].sort());
@@ -74,7 +75,9 @@ var ANNUAL_EXIT_KINDS = Object.freeze({
   FINALIST: "finalist",
   MISSING_CLASS: "missing-class",
   MISSING_OPTION: "missing-option",
-  MISSING_CYCLE: "missing-cycle"
+  MISSING_CYCLE: "missing-cycle",
+  /** 1.74.0 : 4ème Humanité en attente des résultats de l'Examen d'État (jamais un départ). */
+  EXAM_PENDING: "exam-pending"
 });
 function normalizeAnnualClassName(value) {
   if (typeof value !== "string") return "";
@@ -222,6 +225,11 @@ function periodAppliesToClass(period, schoolClass, day) {
   if (vacation === "none") return false;
   return vacation === "full" || (period.vacation ?? legacyVacation) === vacation;
 }
+function studyDayVacation(schoolClass, day) {
+  if (schoolClass.dayVacations?.[day]) return schoolClass.dayVacations[day];
+  if (day === "saturday" && schoolClass.saturdayEnabled === false) return "none";
+  return day === "saturday" ? schoolClass.saturdayVacation ?? schoolClass.vacation ?? "morning" : schoolClass.vacation ?? "morning";
+}
 function assignmentVacationClasses(assignment, classes) {
   const scope = normalizedAssignmentScope(assignment, classes);
   if (scope.optionIds?.length) {
@@ -250,6 +258,83 @@ function classesWithSectionSchoolDays(classes, settings) {
     if (closedDays.length === 0) return schoolClass;
     return { ...schoolClass, dayVacations: { ...schoolClass.dayVacations, ...Object.fromEntries(closedDays.map((day) => [day, "none"])) } };
   });
+}
+
+// src/modules/studies/blockedHours.ts
+var FREE_HOUR_LABEL = "Heure libre (\xE9tude)";
+function blocksForSection(blocks, section) {
+  return (blocks ?? []).filter((block) => !section || !block.section || block.section === section);
+}
+function withBlocks(problem, blocks) {
+  const rest = { ...problem };
+  delete rest.blocks;
+  return blocks?.length ? { ...rest, blocks: [...blocks].sort((left, right) => left.id.localeCompare(right.id)) } : rest;
+}
+function blockConcernsClass(block, schoolClass, day) {
+  if (!block.days.includes(day)) return false;
+  if (block.section && studyClassSection(schoolClass) !== block.section) return false;
+  const vacation = studyDayVacation(schoolClass, day);
+  return vacation !== "none" && (!block.vacation || vacation === "full" || vacation === block.vacation);
+}
+function hourIsBlockedForClass(blocks, schoolClass, day, period) {
+  return Boolean(blocks?.some((block) => blockConcernsClass(block, schoolClass, day) && block.ranges.some((range) => overlaps(range, period))));
+}
+function hourIsBlockedForAssignment(problem, assignment, day, period) {
+  if (!problem.blocks?.length) return false;
+  return assignmentVacationClasses(assignment, problem.classes ?? []).some((item) => hourIsBlockedForClass(problem.blocks, item, day, period));
+}
+function studentGroups(problem) {
+  const classes = problem.classes ?? [];
+  const active = problem.assignments.filter((item) => item.active);
+  const bases = [...new Set(active.map((item) => normalizedAssignmentScope(item, classes).baseClassId))].sort();
+  return bases.flatMap((baseId) => {
+    const ofBase = active.filter((item) => normalizedAssignmentScope(item, classes).baseClassId === baseId);
+    const optionIds = [...new Set([
+      ...classes.filter((item) => item.active !== false && baseStudyClassId(item) === baseId).map(classOptionId),
+      ...ofBase.flatMap((item) => normalizedAssignmentScope(item, classes).optionIds ?? [])
+    ].filter((id) => Boolean(id)))].sort();
+    const base = classes.find((item) => item.id === baseId) ?? classes.find((item) => item.id === ofBase[0].classId);
+    const candidates = optionIds.length ? optionIds.map((optionId) => ({ optionId, schoolClass: classes.find((item) => item.active !== false && baseStudyClassId(item) === baseId && classOptionId(item) === optionId) })) : [{ optionId: void 0, schoolClass: base }];
+    return candidates.flatMap(({ optionId, schoolClass }) => {
+      if (!schoolClass) return [];
+      const asAssignment = { ...ofBase[0], classId: baseId, courseScope: optionId ? "option" : void 0, targetOptionIds: optionId ? [optionId] : void 0 };
+      const assignments = ofBase.filter((item) => assignmentsShareStudents(item, asAssignment, classes));
+      return assignments.length ? [{ classId: schoolClass.id, schoolClass, assignments, asAssignment }] : [];
+    });
+  });
+}
+function groupHours(problem, group) {
+  const periods = getActiveCoursePeriods(problem.periods);
+  return (problem.days ?? STUDY_DAYS).flatMap((day) => periods.filter((period) => periodAppliesToClass(period, group.schoolClass, day)).map((period) => ({ day, period, blocked: hourIsBlockedForClass(problem.blocks, group.schoolClass, day, period) })));
+}
+var freeHourKey = (classId, day, periodId) => `${classId}|${day}|${periodId}`;
+function parseFreeHour(key) {
+  const [classId, dayOfWeek, periodId, extra] = key.split("|");
+  return classId && periodId && extra === void 0 && STUDY_DAYS.includes(dayOfWeek) ? { classId, dayOfWeek, periodId } : void 0;
+}
+function freeHours(problem, entries) {
+  const periods = new Map(problem.periods.map((item) => [item.id, item]));
+  const assignments = new Map(problem.assignments.map((item) => [item.id, item]));
+  return studentGroups(problem).flatMap((group) => {
+    const own = entries.filter((entry) => {
+      const assignment = assignments.get(entry.assignmentId);
+      return Boolean(assignment && assignmentsShareStudents(assignment, group.asAssignment, problem.classes ?? []));
+    });
+    return groupHours(problem, group).filter(({ day, period, blocked }) => !blocked && !own.some((entry) => entry.dayOfWeek === day && (entry.periodId === period.id || overlaps(periods.get(entry.periodId) ?? {}, period)))).map(({ day, period }) => freeHourKey(group.classId, day, period.id));
+  }).sort();
+}
+function timetableHourPlan(problem, entries) {
+  return {
+    blocks: (problem.blocks ?? []).map((block) => ({
+      id: block.id,
+      label: block.label,
+      days: [...block.days],
+      ranges: block.ranges.map(({ startTime, endTime }) => ({ startTime, endTime })),
+      ...block.section ? { section: block.section } : {},
+      ...block.vacation ? { vacation: block.vacation } : {}
+    })),
+    free: freeHours(problem, entries)
+  };
 }
 
 // src/modules/studies/scheduleValidation.ts
@@ -297,6 +382,7 @@ function validateTimetable(problem, entries) {
     if (!period || !inScope(period) || !period.active || period.type !== "course") errors.push({ code: "NON_TEACHING_PERIOD", message: "P\xE9riode absente, inactive, hors p\xE9rim\xE8tre ou non enseign\xE9e. Corrigez le cr\xE9neau.", ...context });
     else if (!validTimeRange(period.startTime, period.endTime)) errors.push({ code: "INVALID_TIME", message: "Les heures de d\xE9but et de fin de la p\xE9riode sont invalides.", ...context });
     else if (assignment && problem.classes && !periodAppliesToAssignment(period, assignment, problem.classes, entry.dayOfWeek)) errors.push({ code: "CLASS_VACATION", message: "Le cr\xE9neau ne correspond pas \xE0 la vacation de la classe op\xE9rationnelle.", ...context });
+    else if (assignment && hourIsBlockedForAssignment(problem, assignment, entry.dayOfWeek, period)) errors.push({ code: "BLOCKED_HOUR", message: "Un cours est plac\xE9 sur une heure r\xE9serv\xE9e. G\xE9n\xE9rez l\u2019horaire \xE0 nouveau.", ...context });
     else if (isRestDay(entry.teacherId, entry.dayOfWeek, problem.availabilities)) errors.push({ code: "REST_DAY", message: "L\u2019enseignant est en repos ce jour.", ...context });
     else if (!teacherAvailableAt(entry.teacherId, entry.dayOfWeek, period, problem.availabilities)) errors.push({ code: "TEACHER_UNAVAILABLE", message: "L\u2019enseignant est indisponible sur cette p\xE9riode.", ...context });
   }
@@ -395,7 +481,7 @@ function classSections(classes) {
 function sectionScheduleProblem(problem, section) {
   const classes = (problem.classes ?? []).filter((item) => studyClassSection(item) === section);
   const classIds = new Set(classes.map((item) => item.id));
-  return { ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) };
+  return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, section));
 }
 function composePublishedEntries(input) {
   const wholeSchoolIds = new Set(input.published.filter((item) => !timetableSection(item)).map((item) => item.id));
@@ -462,21 +548,29 @@ function validateSectionTimetable(problem, entries, foreignEntries) {
   return { ...report, valid: false, errors: [...report.errors, ...roomIssues] };
 }
 export {
+  FREE_HOUR_LABEL,
   activePublishedTimetables,
   attendanceSettingsId,
+  baseStudyClassId,
+  blockConcernsClass,
+  classOptionId,
   classesWithSectionSchoolDays,
   composePublishedEntries,
   getClassSection,
   getSchoolSections,
   logicalStudyClasses,
+  normalizedAssignmentScope,
+  parseFreeHour,
   resolveAllAttendanceSchoolDays,
   resolveAttendanceSchoolDays,
   schoolSectionOrder,
   sectionTimetableProblem,
   studyClassSchoolDays,
   studyClassSection,
+  timetableHourPlan,
   timetableSection,
   userSectionIds,
   validateSectionTimetable,
-  validateTimetable
+  validateTimetable,
+  withBlocks
 };

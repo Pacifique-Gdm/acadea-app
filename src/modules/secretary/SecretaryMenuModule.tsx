@@ -29,6 +29,7 @@ import { SecretaryMedicalRecordsDrawer, SecretaryStatisticsDrawer } from "./Secr
 import type { StudentMedicalRecord } from "./secretaryTypes";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 
 type SecretaryBiometricView = "menu" | "fingerprints" | "cards";
 
@@ -87,6 +88,8 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const [biometricView, setBiometricView] = useState<SecretaryBiometricView | null>(initialBiometricView ?? null);
   const [medicalRecords, setMedicalRecords] = useState<StudentMedicalRecord[]>([]);
   const [medicalError, setMedicalError] = useState("");
+  const [medicalToken, setMedicalToken] = useState(0);
+  const retryMedical = () => { setMedicalError(""); setMedicalToken((value) => value + 1); };
   const feeAllocationVisible = useFeeAllocationVisible(user);
   // Rappel « Élèves à placer » : le Menu s'ouvre avec la famille demandée (« Personnes ») dépliée.
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
@@ -94,7 +97,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   useEffect(() => {
     if (!statisticsDrawerOpen && !medicalDrawerOpen) return undefined;
     return subscribeToStudentMedicalRecords({ user, schoolId: school.id, schoolYearId: year.id, onData: (records) => { setMedicalRecords(records); setMedicalError(""); }, onError: (error) => setMedicalError(refreshErrorMessage(error)) });
-  }, [medicalDrawerOpen, school.id, statisticsDrawerOpen, user, year.id]);
+  }, [medicalDrawerOpen, school.id, statisticsDrawerOpen, user, year.id, medicalToken]);
 
   useEffect(() => setBiometricView(initialBiometricView ?? null), [initialBiometricView]);
 
@@ -131,7 +134,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       ...(renderPublishedTimetable ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: () => renderPublishedTimetable() }] : []),
       { key: "biometrics", title: "Empreintes et Cartes", description: "Préparation des identifiants biométriques des élèves.", icon: Fingerprint, onOpen: () => openBiometricView("menu") },
       { key: "years", title: "Année scolaire", description: "Changer d’année et consulter les archives.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveDrawerOpen(true) },
-      { key: "archivedImport", title: "Importer les élèves d’une année archivée", description: "Reprendre des élèves d’une année précédente.", icon: Upload, onOpen: () => setImportDrawerOpen(true) },
+      { key: "archivedImport", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, puis consulter ce qui a été fait.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage", onOpen: () => setImportDrawerOpen(true) },
     ] },
     { id: "personnes", title: "Personnes", subtitle: "Familles, personnel et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
       ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
@@ -167,14 +170,14 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
       <h1 className="break-words text-xl font-bold leading-tight text-ink lg:text-[22px]">Menu</h1>
       <p className="mt-0.5 break-words text-[13px] text-slate-500">Tous vos outils, rangés par famille.</p>
     </div>
-    {year.status === "archived" && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Vous consultez une année scolaire archivée en lecture seule.</p>}
+    {year.status === "archived" && <Notice tone="wait" role="status">Vous consultez une année scolaire archivée en lecture seule.</Notice>}
     {/* Bouton Déconnexion juste après la dernière famille, sans vide ; la version reste dessous. */}
     <MenuFamilies families={families.filter((family) => family.tools.length > 0)} initialOpen={pendingMenuFamily ? [pendingMenuFamily] : []} footer={
       <div className="mt-2 border-t border-slate-200 pt-4">
         <LogoutButton onClick={onLogout} />
       </div>
     } />
-    {medicalError && <p className="rounded border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">{userFacingError(medicalError, medicalError)}</p>}
+    <ErrorNotice error={medicalError} onRetry={retryMedical} load="Les fiches médicales n'ont pas pu être chargées" />
     <ArchivedStudentsImportDrawer open={importDrawerOpen} onClose={() => setImportDrawerOpen(false)} user={user} data={data} school={school} year={year} updateData={updateData} />
     <AgeHomogeneityDrawer open={ageDrawerOpen} onClose={() => setAgeDrawerOpen(false)} user={user} data={data} school={school} year={year} />
     <SecretaryStatisticsDrawer open={statisticsDrawerOpen} onClose={() => setStatisticsDrawerOpen(false)} students={yearData.students} records={medicalRecords} school={school} year={year} />

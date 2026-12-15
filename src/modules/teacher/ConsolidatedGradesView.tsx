@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import type { School, SchoolYear } from "../../types";
@@ -8,6 +9,7 @@ import { percentageRankLabel } from "./percentageRankLabel";
 import { editableGradingSlots, type EditableGradingSlot } from "./teacherGrading";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { Notice } from "../../components/ui/Notice";
 
 const initialFilter = (): ConsolidatedFilter => ({ mode: "period", choice: "", placeSlot: "period_1" });
 const gradeModes: Array<[ConsolidatedFilterMode, string]> = [["period", "Par période"], ["course", "Par cours"], ["student", "Par élèves"]];
@@ -49,7 +51,7 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
             : filter.mode === "student" ? <><option value="">Choisir un élève</option>{report.students.map((row) => <option key={row.student.id} value={row.student.id}>{consolidatedStudentName(row)}</option>)}</>
               : <><option value="">Choisir une place</option>{rankingPlaces(report, filter.placeSlot).map((rank) => <option key={rank} value={rank}>{rank}{rank === 1 ? "ère" : "ème"} place</option>)}</>}
       </select>
-      <button type="button" className="pdf-export-button min-w-0 w-full justify-center" data-line="button" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}>{exporting ? "Export en cours…" : "Exporter PDF"}</button>
+      <button type="button" className="pdf-export-button min-w-0 w-full justify-center" data-line="button" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4" /> {exporting ? "Export en cours…" : "PDF"}</button>
     </div>
     {tab === "ranking" && filter.mode === "place" && <label className="grid min-w-0 gap-1 text-sm font-semibold" data-line="list">Période de référence
       <select className="input min-w-0 w-full" value={filter.placeSlot} onChange={(event) => updateFilter({ ...filter, choice: "", placeSlot: event.target.value as EditableGradingSlot })}>{editableGradingSlots.map((slot) => <option key={slot} value={slot}>{consolidatedPeriodLabels[slot]}</option>)}</select>
@@ -62,14 +64,14 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
           <tbody>{students.map((row) => <tr key={row.student.id} className="border-t"><th className="sticky left-0 bg-white p-2 text-left">{consolidatedStudentName(row)}</th>{courses.flatMap((course) => slots.map((slot) => <td key={`${course.key}-${slot}`} className="whitespace-nowrap p-2">{consolidatedScoreLabel(row, course.key, slot)}</td>))}</tr>)}</tbody>
         </table>
       </div></ReliefTable>
-      {students.length === 0 && <p role="status" className="mt-2 text-sm text-slate-600">Aucune cote pour ce filtre.</p>}
+      {students.length === 0 && <Notice tone="info" role="status" className="mt-2">Aucune cote pour ce filtre.</Notice>}
     </section> : <section role="tabpanel" className="min-w-0" aria-label="Palmarès">
       <ReliefTable simple><div className="overflow-x-auto rounded border bg-white" role="region" aria-label="Palmarès" tabIndex={0}>
         <table className="min-w-max text-sm"><thead><tr><th className="sticky left-0 bg-white p-2 text-left">Élève</th>{slots.map((slot) => <th key={slot} className="whitespace-nowrap p-2 text-left">{consolidatedPeriodLabels[slot]}</th>)}</tr></thead>
           <tbody>{students.map((row) => <tr key={row.student.id} className="border-t"><th className="sticky left-0 bg-white p-2 text-left">{consolidatedStudentName(row)}</th>{slots.map((slot) => <td key={slot} className="whitespace-nowrap p-2">{percentageRankLabel(row.evaluations[slot].percentage, row.evaluations[slot].rank)}</td>)}</tr>)}</tbody>
         </table>
       </div></ReliefTable>
-      {students.length === 0 && <p role="status" className="mt-2 text-sm text-slate-600">Aucun résultat pour ce filtre.</p>}
+      {students.length === 0 && <Notice tone="info" role="status" className="mt-2">Aucun résultat pour ce filtre.</Notice>}
     </section>}
   </div>;
 }

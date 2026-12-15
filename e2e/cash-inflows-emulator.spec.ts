@@ -104,7 +104,7 @@ test("Autres entrées : trois natures de création, précision obligatoire, comp
     await expect(page.getByText("Recettes de la fête scolaire", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("Frais de fonctionnement reçus", { exact: false }).first()).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("cash-report.png"), fullPage: true });
-    await page.getByRole("button", { name: "Export PDF", exact: true }).click();
+    await page.getByRole("button", { name: "PDF", exact: true }).click();
     await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 45_000 });
     const bytes = new Uint8Array(await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer()))));
     await writeFile(test.info().outputPath("cash-report.pdf"), bytes);

@@ -156,6 +156,22 @@ export function buildActivityHistoryItems(user: AppUser, data: AppData, yearData
           createdAt: normalizeActivityTimestamp(log.createdAt),
         };
       }
+      // 15/12/2026 (décision de Pacifique) : note de suivi supprimée = la classe et l'auteur seulement, JAMAIS le nom de
+      // l'élève, même si une ancienne ligne l'avait gardé dans son texte.
+      if (log.eventType === "pedagogy.orientation_note.deleted") {
+        const meta = log.metadata ?? {};
+        const className = typeof meta.className === "string" && meta.className.trim() ? meta.className.trim() : "inconnue";
+        const authorName = typeof meta.authorName === "string" && meta.authorName.trim() ? meta.authorName.trim() : "Conseiller d'orientation";
+        return {
+          id: `audit-${log.id}`,
+          type: "activity",
+          title: action,
+          actorName: auditActorName(log, data.users, "Utilisateur"),
+          actorId: log.actorId,
+          details: `Note de suivi supprimée · Classe : ${className} · Auteur : ${authorName}`,
+          createdAt: normalizeActivityTimestamp(log.createdAt),
+        };
+      }
       if (log.eventType === "student.created" || log.eventType === "student.updated" || log.eventType === "student.class_changed") {
         const meta = log.metadata ?? {};
         const who = [meta.student, meta.matricule ? `(${meta.matricule})` : ""].filter(Boolean).join(" ");

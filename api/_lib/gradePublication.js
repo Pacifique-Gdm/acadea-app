@@ -5,8 +5,9 @@ import { GradingApiError, loadConsolidatedSchoolClass } from "./teacherGrading.j
 import { calculateConsolidatedReport } from "./consolidatedGrading.js";
 import { PUBLICATION_SLOTS, publicationFeeGroups, qualifiesForPublication, validatedFeePaidMinor, validatePublicationCriteria } from "./gradePublicationCriteria.js";
 import { publicationReader, runPublicationTransaction, validatePublicationWrites } from "./publicationTransaction.js";
-import { staffLabels } from "./staffLabels.js";
-import { executeGradeValidation, publicationValidations } from "./gradeValidationActions.js";
+import { staffFunctionLabel, staffLabels } from "./staffLabels.js";
+import { alreadyDoneText } from "../../src/utils/schoolTime.js";
+import { SLOT_LABELS, executeGradeValidation, gradeActivity, publicationValidations } from "./gradeValidationActions.js";
 import { assertPublicationValidated } from "./gradeValidation.js";
 
 const digest = (value) => createHash("sha256").update(value).digest("hex");
@@ -17,10 +18,6 @@ const required = (value, label) => {
 const serialize = (snapshot) => snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
 const scopeId = (schoolId, schoolYearId, studentId, slot) => `published_grade_${digest(JSON.stringify([schoolId, schoolYearId, studentId, slot]))}`;
 const publicationId = (schoolId, schoolYearId, classId, slot, requestId) => `grade_publication_${digest(JSON.stringify([schoolId, schoolYearId, classId, slot, requestId]))}`;
-const slotLabels = {
-  period_1: "1ère Période", period_2: "2ème Période", semester_1_exam: "Examen 1er Semestre",
-  period_3: "3ème Période", period_4: "4ème Période", semester_2_exam: "Examen 2ème Semestre",
-};
 
 async function actorContext(db, caller, schoolId, schoolYearId, role, write = false) {
   if (caller.role !== role || caller.schoolId !== schoolId) throw new GradingApiError(403, "permission-denied", "Accès non autorisé.");
@@ -154,8 +151,8 @@ export async function executeGradePublication({ db, caller, body }) {
   if (action === "grades-publish") {
     return runPublicationTransaction(db, (transaction) => publishGrades(db, transaction, caller, body, schoolId, schoolYearId));
   }
-  // Lot P6 : validation des bulletins par le Préfet d'études (actions grades-validation-*).
-  if (action.startsWith("grades-validation-")) return executeGradeValidation({ db, caller, body, action, schoolId, schoolYearId });
+  // Validation des cotes par le titulaire, désignation du titulaire, état des classes.
+  if (action.startsWith("grades-validation-") || action.startsWith("grades-titular-") || action === "grades-classes-status") return executeGradeValidation({ db, caller, body, action, schoolId, schoolYearId });
   const write = action === "grades-withdraw";
   const { user, school, year } = await actorContext(db, caller, schoolId, schoolYearId, "study_director", write);
   if (action === "grades-options") {
@@ -165,13 +162,16 @@ export async function executeGradePublication({ db, caller, body }) {
     const fees = await db.collection("feeTypes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get();
     const currency = year.currency === "USD" || year.currency === "CDF" ? year.currency : school.currency === "CDF" ? "CDF" : "USD";
     // Lot R1 : dernière publication par période, avec son auteur (nom, fonction, date).
-    const latest = await latestPublications(db, schoolId, schoolYearId, classId);
-    const authors = await staffLabels(db, schoolId, Object.values(latest).map((run) => run.publishedBy));
-    const publications = Object.fromEntries(Object.entries(latest).map(([slot, run]) => [slot, { publicationId: run.id, publishedAt: run.publishedAt,
-      ...(authors[run.publishedBy] ? { publishedByName: authors[run.publishedBy].name, publishedByFunction: authors[run.publishedBy].functionLabel } : {}) }]));
-    // Lot P6 : état de la validation du Préfet par période, seulement si elle est exigée pour cette classe.
-    const validations = await publicationValidations({ db, school, schoolId, schoolYearId, classId, classSection: classSnapshot.data()?.section, report });
-    return { currency, feeTypes: publicationFeeGroups(serialize(fees), report.students.map((row) => row.student)).map(({ id, name }) => ({ id, name })), publications, ...(validations ? { validations } : {}) };
+    const runs = await classPublications(db, schoolId, schoolYearId, classId);
+    const authors = await staffLabels(db, schoolId, runs.map((run) => run.publishedBy));
+    const described = (run) => ({ publicationId: run.id, publishedAt: run.publishedAt,
+      ...(authors[run.publishedBy] ? { publishedByName: authors[run.publishedBy].name, publishedByFunction: authors[run.publishedBy].functionLabel } : {}) });
+    const publications = Object.fromEntries(Object.entries(latestOf(runs)).map(([slot, run]) => [slot, { ...described(run), own: run.publishedBy === caller.uid }]));
+    // Toutes les publications, de la plus récente à la plus ancienne : republier n'efface pas la trace.
+    const history = runs.sort((a, b) => String(b.publishedAt).localeCompare(String(a.publishedAt))).map((run) => ({ ...described(run), slot: run.slot, withdrawn: run.status === "withdrawn" }));
+    // Titulaire de la classe et sa validation, par période (accord du 15/12/2026).
+    const { titular, validations } = await publicationValidations({ db, schoolId, schoolYearId, schoolClass: { ...classSnapshot.data(), id: classId }, report });
+    return { currency, feeTypes: publicationFeeGroups(serialize(fees), report.students.map((row) => row.student)).map(({ id, name }) => ({ id, name })), publications, history, titular, validations };
   }
   if (action === "grades-report") {
     const classId = required(body.classId, "Classe");
@@ -203,18 +203,16 @@ export async function executeGradePublication({ db, caller, body }) {
   throw new GradingApiError(400, "invalid-argument", "Action inconnue.");
 }
 
-// Lot R1 : dernière publication encore en place, par période, pour une classe (le premier gagne).
-async function latestPublications(db, schoolId, schoolYearId, classId) {
-  const runs = serialize(await db.collection("gradePublicationRuns").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).where("classId", "==", classId).get())
-    .filter((run) => run.status === "published" && typeof run.slot === "string");
+async function classPublications(db, schoolId, schoolYearId, classId) {
+  return serialize(await db.collection("gradePublicationRuns").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).where("classId", "==", classId).get())
+    .filter((run) => ["published", "withdrawn"].includes(run.status) && typeof run.slot === "string");
+}
+/** Dernière publication encore en place, par période. */
+function latestOf(runs) {
   const latest = {};
-  for (const run of runs) if (!latest[run.slot] || String(run.publishedAt) > String(latest[run.slot].publishedAt)) latest[run.slot] = run;
+  for (const run of runs) if (run.status === "published" && (!latest[run.slot] || String(run.publishedAt) > String(latest[run.slot].publishedAt))) latest[run.slot] = run;
   return latest;
 }
-const formatWhen = (value) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : ` le ${date.toLocaleDateString("fr-FR", { timeZone: "Africa/Kinshasa" })}`;
-};
 
 async function publishGrades(writer, transaction, caller, body, schoolId, schoolYearId) {
   const db = publicationReader(writer, transaction);
@@ -228,16 +226,12 @@ async function publishGrades(writer, transaction, caller, body, schoolId, school
   const runRef = writer.doc(`gradePublicationRuns/${runId}`);
   const classSnapshot = await authorizedDirectorClass(db, schoolId, schoolYearId, classId, user);
   const prior = await db.doc(`gradePublicationRuns/${runId}`).get();
-  // Lot R1 : même classe, même période, deux personnes : le premier gagne. Le second reçoit
-  // « Déjà modifié par [nom, fonction], rechargez » si une publication est apparue depuis son affichage.
-  if (!prior.exists && Object.prototype.hasOwnProperty.call(body, "expectedPublicationId")) {
-    const expected = typeof body.expectedPublicationId === "string" ? body.expectedPublicationId : null;
-    const current = (await latestPublications(db, schoolId, schoolYearId, classId))[criteria.slot];
-    if (current && current.id !== expected && current.publishedBy !== caller.uid) {
-      const author = (await staffLabels(db, schoolId, [current.publishedBy]))[current.publishedBy];
-      const who = author ? `${author.name}, ${author.functionLabel}` : "une autre personne";
-      throw new GradingApiError(409, "already-modified", `Déjà modifié par ${who}${formatWhen(current.publishedAt)}, rechargez.`);
-    }
+  // Le Préfet et le Directeur peuvent publier tous les deux : si l'autre l'a déjà fait, le second est prévenu et
+  // choisit Arrêter ou Continuer. « Continuer » (republish) vaut pour la publication qu'il a vue, pas pour une plus récente.
+  const current = prior.exists ? undefined : latestOf(await classPublications(db, schoolId, schoolYearId, classId))[criteria.slot];
+  if (current && current.publishedBy !== caller.uid && !(body.republish === true && body.expectedPublicationId === current.id)) {
+    const author = (await staffLabels(db, schoolId, [current.publishedBy]))[current.publishedBy];
+    throw new GradingApiError(409, "already-published", alreadyDoneText("publié", { ...author, at: current.publishedAt, timeZone: school.timeZone }));
   }
   const criteriaHash = digest(JSON.stringify([criteria, caller.uid]));
   if (prior.exists) {
@@ -246,8 +240,8 @@ async function publishGrades(writer, transaction, caller, body, schoolId, school
     return { ok: true, publicationId: runId, publishedCount: prior.data()?.publishedCount ?? 0, notificationCount: prior.data()?.notificationCount ?? 0, repeated: true };
   }
   const report = await classReport(db, schoolId, schoolYearId, classId);
-  // Lot P6 : si un Préfet d'études existe pour la section de la classe, sa validation est exigée.
-  await assertPublicationValidated({ db, school, schoolId, schoolYearId, classId, classSection: classSnapshot.data()?.section, slot: criteria.slot, report });
+  // La classe a un titulaire, et il a validé ces cotes.
+  await assertPublicationValidated({ db, schoolId, schoolYearId, schoolClass: { ...classSnapshot.data(), id: classId }, slot: criteria.slot, report });
   if (report.students.length > 150) throw new GradingApiError(409, "failed-precondition", "Classe trop volumineuse pour une publication atomique.");
   let feeTypeIds, currency;
   if (criteria.fee) {
@@ -270,7 +264,7 @@ async function publishGrades(writer, transaction, caller, body, schoolId, school
     const recipients = await linkedParentUsers(db, schoolId, schoolYearId, row.student.id);
     if (recipients.length) selected.push({ row, recipients });
   }
-  const writeCount = 1 + selected.length + selected.reduce((sum, item) => sum + item.recipients.length, 0);
+  const writeCount = 2 + selected.length + selected.reduce((sum, item) => sum + item.recipients.length, 0);
   if (writeCount > 400) throw new GradingApiError(409, "failed-precondition", "Publication trop volumineuse pour une opération atomique.");
   const now = new Date().toISOString();
   const accessRecords = selected.map(({ row, recipients }) => ({
@@ -285,16 +279,21 @@ async function publishGrades(writer, transaction, caller, body, schoolId, school
     schoolId, schoolYearId, recipientRole: "parent", recipientUserId: recipient.id, parentId: recipient.parentId,
     studentId: row.student.id, type: "grade_publication", module: "grades", event: "grades_published", destination: "/dashboard",
     publicationId: runId, slot: criteria.slot, title: "Publication des cotes",
-    body: `Madame, Monsieur,\n\nNous vous informons que les cotes de votre enfant ${[row.student.nom, row.student.postnom, row.student.prenom].filter(Boolean).join(" ")}, inscrit(e) en ${classSnapshot.data()?.name ?? row.student.className}, pour la ${slotLabels[criteria.slot]}, sont désormais disponibles.\n\nNous vous invitons à les consulter dans votre espace « Cotes de mes enfants » sur Acadéa.\n\nLa Direction des études.`,
+    body: `Madame, Monsieur,\n\nNous vous informons que les cotes de votre enfant ${[row.student.nom, row.student.postnom, row.student.prenom].filter(Boolean).join(" ")}, inscrit(e) en ${classSnapshot.data()?.name ?? row.student.className}, pour la ${SLOT_LABELS[criteria.slot]}, sont désormais disponibles.\n\nNous vous invitons à les consulter dans votre espace « Cotes de mes enfants » sur Acadéa.\n\nLa Direction des études.`,
     createdAt: now, read: false,
   })));
   const run = {
       id: runId, schoolId, schoolYearId, classId, slot: criteria.slot, status: "published", criteriaHash,
       criteria, publishedAt: now, publishedBy: caller.uid, publishedCount: accessRecords.length,
       notificationCount: notifications.length, accessIds: accessRecords.map((item) => item.id),
+      ...(current ? { republishedFrom: current.id } : {}),
   };
-  validatePublicationWrites([run, ...accessRecords, ...notifications]);
+  const trace = gradeActivity({ schoolId, schoolYearId, uid: caller.uid, name: user.name ?? staffFunctionLabel(user), role: "study_director",
+    action: current ? "Cotes publiées à nouveau" : "Cotes publiées", details: `Classe : ${classSnapshot.data()?.name ?? "Classe"} · Période : ${SLOT_LABELS[criteria.slot]}`,
+    resourceType: "gradePublication", resourceId: runId, now });
+  validatePublicationWrites([run, trace, ...accessRecords, ...notifications]);
   transaction.create(runRef, run);
+  transaction.set(writer.doc(`pedagogicalActivityLogs/${trace.id}`), trace);
   accessRecords.forEach((record) => transaction.set(writer.doc(`publishedGradeResults/${record.id}`), record));
   notifications.forEach((record) => transaction.set(writer.doc(`notifications/${record.id}`), record));
   return { ok: true, publicationId: runId, publishedCount: accessRecords.length, notificationCount: notifications.length, repeated: false };

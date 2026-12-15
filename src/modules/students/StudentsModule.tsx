@@ -23,6 +23,9 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { sexLabel } from "../../utils/sexLabel";
+import { loadErrorMessage } from "../../utils/refreshErrors";
+import { LoadErrorCard } from "../../components/finance/FinancialReadiness";
+import { Notice } from "../../components/ui/Notice";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -109,7 +112,7 @@ export function StudentsModule({
 
   useEffect(() => {
     setStructuredClassesLoaded(false);
-    return subscribeToSchoolClasses(school.id, year.id, (items) => { setStructuredClasses(items); setStructuredClassesLoaded(true); }, (cause) => { setStructuredClassesLoaded(false); setSaveError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); });
+    return subscribeToSchoolClasses(school.id, year.id, (items) => { setStructuredClasses(items); setStructuredClassesLoaded(true); }, (cause) => { setStructuredClassesLoaded(false); setSaveError(loadErrorMessage(cause)); });
   }, [school.id, year.id]);
   useEffect(() => {
     if (sectionFilter !== "all" && !studentSectionChoices.includes(sectionFilter)) {
@@ -302,7 +305,7 @@ export function StudentsModule({
       const exportStudents = await loadAllStudentResults(studentFilters, yearData.students);
       await exportStudentsPdf(school, year, exportStudents, filters, structuredClasses);
     } catch (cause) {
-      setPdfError(userFacingError(cause, "Impossible de charger les élèves à exporter."));
+      setPdfError(loadErrorMessage(cause));
     } finally {
       pdfExportLock.current = false;
       setIsExporting(false);
@@ -315,7 +318,7 @@ export function StudentsModule({
         <SectionTitle title="Élèves" subtitle="Ajouter, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full">
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line>
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves">
           {studentCapabilities.canCreate && (
             <button onClick={openAddStudentForm} type="button" className="primary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
               <Plus className="h-4 w-4" /> Ajouter un élève
@@ -325,7 +328,7 @@ export function StudentsModule({
             <Search className="h-4 w-4 text-slate-400" />
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher" className="min-w-0 flex-1 outline-none" />
           </label>
-          <select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
+          <select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value as typeof archiveFilter)} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             {/* Ordre voulu partout : Tous, Actifs, Archivés, Filles, Garçons. */}
             {studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}
           </select>
@@ -336,34 +339,34 @@ export function StudentsModule({
               setClassFilter("");
               setOptionFilter("");
             }}
-            className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0"
+            className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm"
           >
             <option value="all">Toutes les sections</option>
             {studentSectionChoices.map((section) => (
               <option key={section} value={section}>{schoolSectionLabels[section]}</option>
             ))}
           </select>
-          <select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setOptionFilter(""); }} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
+          <select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setOptionFilter(""); }} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             <option value="">Toutes les classes</option>
             {availableClasses.map((className) => (
               <option key={className} value={className}>{className}</option>
             ))}
           </select>
-          <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
+          <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
             <option value="">{filterOptionChoices.length ? "Toutes les options" : "Aucune option disponible"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}
           </select>
           <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0">
-            <Download className="h-4 w-4" /> {isExporting ? "Chargement…" : "Exporter PDF"}
+            <Download className="h-4 w-4" /> {isExporting ? "Chargement…" : "PDF"}
           </button>
           </div>
         </div>
-        {structuredClassesLoaded && filterOptionChoices.length === 0 && <p role="status" className="mb-3 text-sm text-slate-600">{classFilter ? "Aucune option disponible pour la classe sélectionnée." : sectionFilter !== "all" ? "Aucune option disponible pour cette section." : "Aucune option disponible pour les classes accessibles."}</p>}
+        {structuredClassesLoaded && filterOptionChoices.length === 0 && <Notice tone="info" role="status" className="mb-3">{classFilter ? "Aucune option disponible pour la classe sélectionnée." : sectionFilter !== "all" ? "Aucune option disponible pour cette section." : "Aucune option disponible pour les classes accessibles."}</Notice>}
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
-        {missingSexNotice(statusCounts) && <p role="status" className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{missingSexNotice(statusCounts)}</p>}
-        {studentPage.error && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">Impossible de charger les élèves : {studentPage.error}</p>}
+        {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
+        {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" />}
         {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
         <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
           <table className="min-w-[980px] w-full text-left text-sm">
@@ -577,13 +580,13 @@ export function StudentsModule({
           </div>
         </AdminDrawer>
       )}
-      {terminalFeedback && <p role="status" className="fixed bottom-24 right-4 z-[80] max-w-sm rounded border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800 shadow-lg">{terminalFeedback}</p>}
+      {terminalFeedback && <Notice tone="info" role="status">{terminalFeedback}</Notice>}
       {terminalStudent && activeTargetYear && (
         <AdminDrawer title={terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire l’élève"} onClose={() => !terminalBusy && setTerminalStudent(undefined)} closeLabel="Fermer la décision">
           <div className="grid min-w-0 gap-4">
-            <p className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <Notice tone="wait">
               {terminalAction === "complete" ? "Confirmer la fin de scolarité de " : "Réinscrire "}<strong>{terminalStudent.nom} {terminalStudent.postnom} {terminalStudent.prenom}</strong> (année source {year.name}){terminalAction === "reenroll" ? ` en 4ème Humanité pour l’année scolaire ${activeTargetYear.name} ?` : " après réussite officielle à l’Examen d’État ?"}
-            </p>
+            </Notice>
             <ErrorNotice error={terminalError} onRetry={() => void decideTerminal()} />
             <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={terminalExamConfirmed} disabled={terminalBusy} onChange={(event) => setTerminalExamConfirmed(event.target.checked)} /><span>Je confirme avoir vérifié {terminalAction === "complete" ? "la réussite" : "l’échec"} de cet élève à l’Examen d’État.</span></label>
             <label className="grid gap-1 text-sm font-semibold">Phrase de confirmation

@@ -1,3 +1,4 @@
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ArchiveRestore, Download, Eye, FileText, Plus, Search, Trash2 } from "lucide-react";
@@ -62,11 +63,14 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
   const [actionBusy, setActionBusy] = useState(false);
   const [pdfBusyId, setPdfBusyId] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [loadToken, setLoadToken] = useState(0);
+  const retryLoad = () => { setLoadError(""); setLoadToken((value) => value + 1); };
   const saveLock = useRef(false);
   const canManage = year.status === "active";
   const readOnly = !canManage || editing?.status === "archived";
 
-  useEffect(() => subscribeToCorrespondences({ user, schoolId: school.id, schoolYearId: year.id, onData: setItems, onError: (error) => setMessage(refreshErrorMessage(error)) }), [school.id, user, year.id]);
+  useEffect(() => subscribeToCorrespondences({ user, schoolId: school.id, schoolYearId: year.id, onData: (rows) => { setItems(rows); setLoadError(""); }, onError: (error) => setLoadError(refreshErrorMessage(error)) }), [school.id, user, year.id, loadToken]);
   useEffect(() => { if (!message) return; const timer = window.setTimeout(() => setMessage(""), 4000); return () => window.clearTimeout(timer); }, [message]);
   const filtered = useMemo(() => filterSecretaryCorrespondences(items, queryText, direction, outgoingType, priority, deliveryMode), [deliveryMode, direction, items, outgoingType, priority, queryText]);
 
@@ -204,7 +208,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
 
   return <section className="grid gap-4">
     <SectionTitle title="Courriers" subtitle="Courriers administratifs entrants et sortants." />
-    {message && <p className="rounded border border-slate-200 bg-white p-3 text-sm">{message}</p>}
+    <ErrorNotice error={loadError} onRetry={retryLoad} load="Les courriers n'ont pas pu être chargés" />{message && <p className="rounded border border-slate-200 bg-white p-3 text-sm">{message}</p>}
     <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_auto]">
       <button type="button" className="primary-button justify-center whitespace-nowrap px-3" disabled={!canManage} onClick={() => { setEditing(null); setInput(initialInput); setSelectedDirection(""); setFormOpen(true); }}><Plus className="h-4 w-4" /> Nouveau courrier</button>
       <label className="flex items-center gap-2 rounded border bg-white px-3"><Search className="h-4 w-4" /><input className="min-w-0 flex-1 py-2 outline-none" value={queryText} onChange={(event) => setQueryText(event.target.value)} placeholder="Rechercher" /></label>
@@ -212,7 +216,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
       <select className="input min-w-0" value={outgoingType} onChange={(event) => setOutgoingType(event.target.value)}><option value="all">Tous les types</option><option value="administrative_letter">Lettre administrative</option><option value="official_request">Demande officielle</option><option value="administrative_response">Réponse administrative</option><option value="transmission_letter">Lettre de transmission</option><option value="summons">Convocation</option><option value="notification">Notification</option><option value="formal_notice">Mise en demeure</option><option value="information_letter">Lettre d’information</option><option value="other">Autre</option></select>
       <select className="input min-w-0" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="all">Toutes les priorités</option><option value="normal">Normale</option><option value="important">Importante</option><option value="urgent">Urgente</option><option value="very_urgent">Très urgente</option></select>
       <select className="input min-w-0" aria-label="Mode d’acheminement" value={deliveryMode} onChange={(event) => setDeliveryMode(event.target.value)}><option value="all">Tous les modes</option>{CORRESPONDENCE_DELIVERY_MODES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-      <button type="button" className="pdf-export-button whitespace-nowrap px-3" disabled={exportBusy || filtered.length === 0} onClick={() => void exportFilteredCorrespondences()}><Download className="h-4 w-4" /> {exportBusy ? "Export en cours…" : "Exporter PDF"}</button>
+      <button type="button" className="pdf-export-button whitespace-nowrap px-3" disabled={exportBusy || filtered.length === 0} onClick={() => void exportFilteredCorrespondences()}><Download className="h-4 w-4" /> {exportBusy ? "Export en cours…" : "PDF"}</button>
     </div>
     <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border bg-white"><table className="w-full min-w-[860px] table-fixed text-sm"><thead className="bg-slate-50 text-left"><tr><th className="w-[15%] p-3">Référence</th><th className="w-[11%]">Date</th><th className="w-[14%]">Type</th><th className="w-[14%]">Expéditeur</th><th className="w-[14%]">Destinataire</th><th className="w-[20%]">Objet</th><th className="w-[12%] text-center">Actions</th></tr></thead><tbody>{filtered.map((item) => <tr key={item.id} className="border-t"><TableCell value={item.referenceNumber} strong /><TableCell value={frenchLongDate(item.date)} /><TableCell value={item.direction === "incoming" ? "Courrier entrant" : correspondenceTypeLabel(item.outgoing?.correspondenceType)} /><TableCell value={item.sender || school.name} /><TableCell value={item.recipient} /><TableCell value={item.subject} /><td className="p-2"><div className="flex items-center justify-center gap-1.5 whitespace-nowrap"><SecretaryViewActionButton onClick={() => { setEditing(item); setInput({ direction: item.direction, date: item.date, subject: item.subject, sender: item.sender, recipient: item.recipient, content: item.content, copiePourInformation: item.copiePourInformation ?? "", status: item.status }); setSelectedDirection(item.direction); setFormOpen(true); }} /><CorrespondenceActionButton label="Afficher le PDF" icon={FileText} disabled={Boolean(pdfBusyId)} loading={pdfBusyId === item.id} onClick={() => void showCorrespondencePdf(item)} />{item.status === "archived" ? <><CorrespondenceActionButton label="Restaurer" icon={ArchiveRestore} disabled={!canManage || actionBusy} onClick={() => void restoreArchived(item)} />{item.createdBy === user.id && item.archivedFromStatus === "draft" && <CorrespondenceActionButton label="Supprimer" icon={Trash2} danger disabled={!canManage || actionBusy} onClick={() => { setConfirmationText(""); setSensitiveAction({ kind: "delete", target: item }); }} />}</> : item.status === "draft" && item.createdBy === user.id ? <CorrespondenceActionButton label="Supprimer" icon={Trash2} danger disabled={!canManage || actionBusy} onClick={() => { setConfirmationText(""); setSensitiveAction({ kind: "delete", target: item }); }} /> : null}</div></td></tr>)}</tbody></table>{filtered.length === 0 && <p className="p-6 text-center text-sm text-slate-500">Aucun courrier correspondant aux filtres actifs.</p>}</div></ReliefTable>
     {formOpen && <AdminDrawer title={editing ? (input.direction === "outgoing" ? "Courrier sortant" : "Courrier entrant") : selectedDirection === "outgoing" ? "Nouveau courrier sortant" : selectedDirection === "incoming" ? "Nouveau courrier entrant" : "Nouveau courrier"} onClose={() => !busy && setFormOpen(false)} closeLabel="Fermer">

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PedagogicalAssignment } from "../studies/studyTypes";
 import { loadTeacherGradingRoster, type TeacherGradingData } from "./teacherGradingService";
-import { userFacingError } from "../../utils/userFacingError";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
+import { loadErrorMessage } from "../../utils/refreshErrors";
 
 /**
  * Lot lectures 2 : la liste des élèves était relue toutes les 30 s (≈ 50 lectures par appel). Elle est
@@ -28,7 +28,7 @@ export function useTeacherGradingRoster(assignment: PedagogicalAssignment | unde
         const next = await loadTeacherGradingRoster({ schoolId, schoolYearId, assignmentId: assignment.id, classId: assignment.classId, subjectId: assignment.subjectId });
         if (active) { setRoster(next); setError(""); }
       } catch (cause) {
-        if (active) setError(userFacingError(cause, "Actualisation des élèves impossible."));
+        if (active) setError(loadErrorMessage(cause));
       } finally { inFlight = false; }
     };
     void refreshRoster();

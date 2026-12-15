@@ -1,4 +1,5 @@
 import { readOfflineAccess, type OfflineAccess } from "./offlineAccess";
+import { alreadyVerifiedMessage, waitingPaymentMessage, type GuardedPaymentPayload, type OnlinePaymentRequest } from "./onlinePaymentGuard";
 import { listOfflineOperations, queueOfflineOperation, type OfflineOperation, type OfflineOperationKind, type OfflineScope } from "./offlineQueue";
 
 type GradeDraft = {
@@ -19,6 +20,10 @@ type EnrollmentDraft = {
 type PaymentProposal = {
   studentId: string; feeTypeId: string; amount: number; currency: "CDF" | "USD";
   expectedFeeAmount: number; note?: string; proposedAt?: string;
+  /** Pour l'affichage seulement (liste des paiements gardés) : jamais envoyés au serveur. */
+  studentName?: string; feeName?: string;
+  /** Paiement EN LIGNE resté sans réponse : contenu exact déjà envoyé (voir onlinePaymentGuard). */
+  request?: OnlinePaymentRequest;
 };
 
 export type OfflineDraftPayloads = {
@@ -90,10 +95,17 @@ export async function captureOfflineDraft<K extends OfflineOperationKind>(
   validateOfflineDraft(kind, draft);
   const scope: OfflineScope = { userId: ticket.userId, schoolId: ticket.schoolId, schoolYearId: ticket.schoolYearId };
   const save = async () => {
-    const existing = (await listOfflineOperations(scope)).find((operation) => operation.kind === kind
+    const operations = await listOfflineOperations(scope);
+    const existing = operations.find((operation) => operation.kind === kind
       && operation.status !== "SERVER_CONFIRMED" && operation.status !== "REJECTED"
       && targetKey(kind, operation.payload) === targetKey(kind, draft));
+    if (existing && kind === "payment_proposal" && existing.status !== "CONFLICT") {
+      throw new Error(waitingPaymentMessage(existing as OfflineOperation<GuardedPaymentPayload>));
+    }
     if (existing) throw new Error("Un brouillon pour cette même opération existe déjà. Vérifiez son statut avant une nouvelle saisie.");
+    const verified = kind === "payment_proposal"
+      ? alreadyVerifiedMessage(operations as OfflineOperation<GuardedPaymentPayload>[], draft as PaymentProposal, now) : "";
+    if (verified) throw new Error(verified);
     // Only new proposals receive a capture date. Never rewrite old queue entries
     // or alter their request fingerprints after a potentially successful send.
     return queueOfflineOperation(scope, kind, kind === "payment_proposal" ? { ...draft, proposedAt: new Date(now).toISOString() } : draft);

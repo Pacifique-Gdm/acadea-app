@@ -34,6 +34,8 @@ export type MenuTool = {
   cardProps?: Record<string, string>;
   /** Petit nombre rouge à côté du titre (ex. élèves à placer) ; rien si 0. */
   badge?: number;
+  /** Ce que dit le lecteur d'écran pour ce nombre (défaut : « N à placer »). */
+  badgeLabel?: string;
   /** Carte grisée et inactive (ex. profil de l'Enseignant pas encore prêt). */
   disabled?: boolean;
 };
@@ -90,7 +92,7 @@ function ToolCard({ tool, query, hidden, onClick, description }: { tool: MenuToo
     className={`${hidden ? "hidden" : "flex"} disabled:cursor-not-allowed disabled:opacity-50 w-full min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-3 text-left transition hover:border-mint lg:items-center lg:px-4 lg:py-3.5`}>
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-slate-100 text-ink lg:h-10 lg:w-10"><Icon className="h-5 w-5" /></span>
     <span className="min-w-0">
-      <span className="block break-words font-bold text-ink"><Highlight text={tool.title} query={query} />{tool.badge ? <span className="ml-1.5 inline-flex min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold leading-5 text-white" aria-label={`${tool.badge} à placer`} data-menu-tool-badge>{tool.badge}</span> : null}</span>
+      <span className="block break-words font-bold text-ink"><Highlight text={tool.title} query={query} />{tool.badge ? <span className="ml-1.5 inline-flex min-w-[22px] items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold leading-5 text-white" aria-label={tool.badgeLabel ?? `${tool.badge} à placer`} data-menu-tool-badge>{tool.badge}</span> : null}</span>
       <span className="mt-0.5 block break-words text-sm text-slate-500"><Highlight text={description ?? tool.description} query={query} /></span>
     </span>
   </button>;
@@ -160,7 +162,7 @@ export function MenuFamilies({ families, initialOpen = [], footer }: { families:
       <p className="mx-0.5 mt-1.5 min-h-[18px] text-[12.5px] text-slate-500" aria-live="polite" data-menu-summary>{summary}</p>
     </div>
     {!anyMatch && <div className="rounded-md border border-dashed border-slate-300 bg-white p-5 text-center text-sm text-slate-600" role="status">
-      <p className="font-bold text-ink">Aucun outil ne correspond à « {query.trim()} ».</p>
+      <p className="font-bold text-ink">Aucun outil ne correspond à «&nbsp;{query.trim()}&nbsp;».</p>
       <p>Vérifiez l'orthographe ou essayez un autre mot.</p>
       <button type="button" className="secondary-button mx-auto mt-3" onClick={() => setQuery("")}>Effacer la recherche</button>
     </div>}
