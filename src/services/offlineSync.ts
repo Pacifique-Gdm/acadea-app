@@ -101,20 +101,18 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   }
 }
 
-/** Consigne d'un paiement hors ligne qui ne sera pas renvoyé. */
+/** Consigne d'un paiement hors ligne refusé pour son montant ou une règle : il n'est jamais renvoyé. */
 export const SHOW_ADMIN = "Montrez-le à l'Administrateur.";
-/** Réponse du serveur incomplète ou en panne : on ne sait pas si le paiement est enregistré. */
-export const PAYMENT_DOUBT = "Paiement non confirmé : il n'est pas renvoyé, pour éviter un double paiement.";
 
 /**
- * PR 330 (demande de Pacifique) : un paiement hors ligne n'est renvoyé que s'il a été refusé par le RÉSEAU
- * (aucune réponse, session à rétablir, serveur occupé 408/425/429). Refus de montant ou de règle : « REJECTED ».
- * Dans le doute (accusé incomplet, erreur 5xx, réponse illisible) : « CONFLICT », jamais renvoyé.
+ * PR 330 (décision de Pacifique, 14/12/2026) : un paiement hors ligne n'est renvoyé que si le refus vient du réseau
+ * ou d'une erreur passagère (aucune réponse, session à rétablir, 408/425/429, erreur 5xx, accusé incomplet), toujours
+ * avec le même numéro interne : le serveur rend alors le même paiement. Refus de montant ou de règle : jamais renvoyé.
  */
-export function paymentFailureStatus(error: { status?: number; network?: boolean }, notProcessed: boolean): "RETRYABLE_ERROR" | "REJECTED" | "CONFLICT" {
-  if (error.network || notProcessed) return "RETRYABLE_ERROR";
-  if (error.status && error.status >= 400 && error.status < 500 && error.status !== 409) return "REJECTED";
-  return "CONFLICT";
+export function paymentFailureStatus(error: { status?: number }): "RETRYABLE_ERROR" | "REJECTED" | "CONFLICT" {
+  if (error.status === 409) return "CONFLICT";
+  if (error.status && error.status >= 400 && error.status < 500 && ![401, 408, 425, 429].includes(error.status)) return "REJECTED";
+  return "RETRYABLE_ERROR";
 }
 
 async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise<OfflineSyncResult> {
@@ -142,13 +140,8 @@ async function syncUnlocked(scope: OfflineScope, onChange?: () => void): Promise
       const authenticationFailure = error.status === 401 || error.code === "unauthenticated"
         || ["auth/account-mismatch", "auth/invalid-user-token", "auth/user-token-expired", "auth/user-disabled"].includes(error.code ?? "");
       const temporaryFailure = [408, 425, 429].includes(error.status ?? 0);
-      if (operation.kind === "payment_proposal") {
-        const status = paymentFailureStatus(error, authenticationFailure || temporaryFailure);
-        const doubt = status === "CONFLICT" && (!error.status || error.status >= 500);
-        const message = status === "RETRYABLE_ERROR" ? error.message || "Réseau indisponible."
-          : `${doubt ? PAYMENT_DOUBT : (error.message || PAYMENT_DOUBT).trim()} ${SHOW_ADMIN}`;
-        await transitionOfflineOperation(scope, operation.id, status, message);
-        if (authenticationFailure) { onChange?.(); return "AUTH_REQUIRED"; }
+      if (operation.kind === "payment_proposal" && !authenticationFailure && paymentFailureStatus(error) !== "RETRYABLE_ERROR") {
+        await transitionOfflineOperation(scope, operation.id, paymentFailureStatus(error), `${(error.message || "Paiement refusé.").trim()} ${SHOW_ADMIN}`);
         onChange?.();
         continue;
       }

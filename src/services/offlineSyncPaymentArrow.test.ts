@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // PR 330 (demande de Pacifique) : la flèche ↻ renvoie seulement les paiements hors ligne refusés par le RÉSEAU,
-// avec le même numéro interne. Refus de montant ou de règle, ou doute : jamais renvoyé, « Montrez-le à l'Administrateur ».
+// ou par une erreur passagère (5xx, accusé incomplet), avec le même numéro interne. Refus de montant ou de règle :
+// jamais renvoyé, « Montrez-le à l'Administrateur ».
 const mocks = vi.hoisted(() => ({ token: vi.fn(), inspect: vi.fn(), transition: vi.fn() }));
 vi.mock("../firebase", () => ({ auth: { currentUser: { uid: "caisse" } } }));
 vi.mock("./auth", () => ({ getCurrentFirebaseIdToken: mocks.token }));
 vi.mock("./offlineQueue", () => ({ inspectOfflineOperations: mocks.inspect, transitionOfflineOperation: mocks.transition }));
 vi.mock("../config/apiUrl", () => ({ resolveApiUrl: (path: string) => path }));
-import { PAYMENT_DOUBT, paymentFailureStatus, SHOW_ADMIN, syncOfflineOperations } from "./offlineSync";
+import { paymentFailureStatus, SHOW_ADMIN, syncOfflineOperations } from "./offlineSync";
 
 const scope = { userId: "caisse", schoolId: "ecole", schoolYearId: "annee" };
 const operationId = "1f2e3d4c-5b6a-4789-8abc-def012345678";
@@ -70,32 +71,36 @@ describe("paiement hors ligne et flèche ↻", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
-  it("erreur 5xx : dans le doute, arrêté et jamais renvoyé", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("", { status: 502 }));
+  it("erreur 5xx passagère : renvoyée avec le même numéro, une seule confirmation", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 502 })).mockResolvedValueOnce(accepted());
     await syncOfflineOperations(scope);
-    expect(status).toBe("CONFLICT");
-    expect(lastMessage()).toBe(`${PAYMENT_DOUBT} ${SHOW_ADMIN}`);
+    expect(status).toBe("RETRYABLE_ERROR");
+    expect(lastMessage()).not.toContain(SHOW_ADMIN);
     await syncOfflineOperations(scope);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(status).toBe("SERVER_CONFIRMED");
+    expect(sentIds(fetchMock)).toEqual([operationId, operationId]);
   });
 
-  it("accusé incomplet : dans le doute, arrêté et jamais renvoyé, aucun reçu", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response(JSON.stringify({ payment: { id: "paiement-1" } }), { status: 200 }));
+  it("accusé incomplet : renvoyé avec le même numéro, aucun reçu avant l'accusé complet", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ payment: { id: "paiement-1" } }), { status: 200 }))
+      .mockResolvedValueOnce(accepted());
     await syncOfflineOperations(scope);
-    expect(status).toBe("CONFLICT");
+    expect(status).toBe("RETRYABLE_ERROR");
     expect(steps()).not.toContain("SERVER_CONFIRMED");
-    expect(lastMessage()).toBe(`${PAYMENT_DOUBT} ${SHOW_ADMIN}`);
     await syncOfflineOperations(scope);
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(status).toBe("SERVER_CONFIRMED");
+    expect(sentIds(fetchMock)).toEqual([operationId, operationId]);
+    expect(steps().filter((step) => step === "SERVER_CONFIRMED")).toHaveLength(1);
   });
 
   it("tri des refus d'un paiement", () => {
-    expect(paymentFailureStatus({ network: true }, false)).toBe("RETRYABLE_ERROR");
-    expect(paymentFailureStatus({ status: 429 }, true)).toBe("RETRYABLE_ERROR");
-    expect(paymentFailureStatus({ status: 403 }, false)).toBe("REJECTED");
-    expect(paymentFailureStatus({ status: 409 }, false)).toBe("CONFLICT");
-    expect(paymentFailureStatus({ status: 500 }, false)).toBe("CONFLICT");
-    expect(paymentFailureStatus({}, false)).toBe("CONFLICT");
+    expect(paymentFailureStatus({})).toBe("RETRYABLE_ERROR");
+    expect(paymentFailureStatus({ status: 401 })).toBe("RETRYABLE_ERROR");
+    expect(paymentFailureStatus({ status: 429 })).toBe("RETRYABLE_ERROR");
+    expect(paymentFailureStatus({ status: 500 })).toBe("RETRYABLE_ERROR");
+    expect(paymentFailureStatus({ status: 403 })).toBe("REJECTED");
+    expect(paymentFailureStatus({ status: 409 })).toBe("CONFLICT");
   });
 
   it("la flèche ↻ lance seulement l'envoi habituel, pour ce qui attend ou a été refusé par le réseau", () => {
