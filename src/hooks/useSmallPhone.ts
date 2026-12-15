@@ -3,16 +3,28 @@ import { useEffect, useState } from "react";
 
 export const SMALL_PHONE_QUERY = "(max-width: 399px)";
 
+/** Téléphone, quelle que soit sa taille : même seuil que les styles (moins de 640 px). */
+export const PHONE_QUERY = "(max-width: 639px)";
+
 /** Vrai sur petit téléphone ; faux sur tablette, ordinateur et pendant le rendu côté serveur. */
 export function useSmallPhone() {
-  const [small, setSmall] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(SMALL_PHONE_QUERY).matches);
+  return useScreenMatches(SMALL_PHONE_QUERY);
+}
+
+/** Vrai sur téléphone ; faux sur tablette, ordinateur et pendant le rendu côté serveur. */
+export function usePhone() {
+  return useScreenMatches(PHONE_QUERY);
+}
+
+function useScreenMatches(screenQuery: string) {
+  const [small, setSmall] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(screenQuery).matches);
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia(SMALL_PHONE_QUERY);
+    const query = window.matchMedia(screenQuery);
     const update = () => setSmall(query.matches);
     update();
     query.addEventListener?.("change", update);
     return () => query.removeEventListener?.("change", update);
-  }, []);
+  }, [screenQuery]);
   return small;
 }

@@ -1,3 +1,14 @@
+# AU DÉBUT DE CHAQUE SESSION (tous les comptes, règle de Pacifique, 15/12/2026)
+
+À faire tout seul, sans attendre que Pacifique envoie un texte :
+1. Écrire **uniquement en français simple** : Pacifique n'est pas développeur.
+2. Lire **en entier** le texte de reprise : `C:\Users\Pacifique BILOMBI\Documents\AC\TEXTE-DE-REPRISE.md`.
+3. Lire la **fin** de la PASSATION : `C:\Users\Pacifique BILOMBI\Documents\AC-sauvegardes-donnees\PASSATION.md` (elle fait foi si elle est plus récente).
+4. Vérifier **en lecture seule** l'état réel : version en ligne, règles de la base, PR ouvertes, mise en ligne à moitié faite, autre session mère active, mémoire libre, limites.
+5. Faire le **point en 5 lignes** à Pacifique, puis reprendre la file.
+
+Une sous-session lancée par la session mère suit seulement sa consigne : elle ne fait pas ces étapes. Le texte de reprise est remis à jour **dans son fichier** après chaque étape importante et à chaque arrêt, pas seulement dans les messages.
+
 # Consignes pour les agents (Codex et autres)
 
 Ces règles s'appliquent à **tout agent** qui travaille sur Acadéa. Claude Code lit les mêmes règles dans `CLAUDE.md`.
