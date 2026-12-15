@@ -5,6 +5,7 @@ import { Field, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginE
 import { useAutoDismissMessage, ERROR_MESSAGE_DURATION_MS, SUCCESS_MESSAGE_DURATION_MS } from "../../hooks/useAutoDismissMessage";
 import { provisionSchoolUser } from "../../services/provisioning";
 import { subscribeToSchoolTeacherAccounts } from "../../services/teacherAccounts";
+import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import type { AppData, AppUser, School, SchoolSection, SchoolYear } from "../../types";
 import { isValidProvisioningPhone, normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
@@ -50,12 +51,15 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
 
   useAutoDismissMessage(error, () => setError(""), ERROR_MESSAGE_DURATION_MS);
   useAutoDismissMessage(success, () => setSuccess(""), SUCCESS_MESSAGE_DURATION_MS);
+  // 14/12/2026 : seulement les enseignants des sections du compte (toutes les sections = toute l'école).
+  const teacherScope = useTeacherReadScope(user, school);
   useEffect(() => subscribeToSchoolTeacherAccounts({
     user,
     schoolId: school.id,
+    teacherScope,
     onData: (items) => { setTeacherAccounts(items); setAccountsLoaded(true); },
     onError: () => { setAccountsLoaded(true); setErrorLoad("Impossible d’actualiser les comptes enseignants."); },
-  }), [school.id, user, errorLoadRetry.token]);
+  }), [school.id, user, errorLoadRetry.token, teacherScope]);
   useEffect(() => {
     if (!emailEdited) setEmail(generatedEmail);
   }, [emailEdited, generatedEmail]);
