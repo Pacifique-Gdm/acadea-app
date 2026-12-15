@@ -54,7 +54,7 @@ describe("lot P6 : validation des bulletins (écran)", () => {
 
   it("« Publication des cotes » : l'état est toujours affiché et « Publier » attend la validation du titulaire", () => {
     expect(publication).toContain("Le titulaire n'a pas encore validé ces cotes.");
-    expect(publication).toContain("Désignez d'abord un titulaire pour cette classe.");
+    expect(publication).toContain("Cette classe n'a pas de titulaire.");
     expect(publication).toContain('year.status !== "active" || !validation?.validated}');
   });
 });
