@@ -23,8 +23,12 @@ const BATCH_SIZE = 50;
 const MAX_RATE_LIMIT_WAITS = 3;
 const MAX_WAIT_MS = 60_000;
 const MAX_ENTRIES = 20_000;
+/** Durée de vie d'un total gardé : un paiement d'arriéré fait ailleurs n'est pas toujours dans les paiements
+ * connus de la page (empreinte inchangée) ; au-delà d'une minute, le total est redemandé au serveur. Les
+ * relances proches (15 s, 30 s, 60 s) gardent ainsi le progrès déjà fait. */
+export const CONTROL_ARREARS_MAX_AGE_MS = 60_000;
 
-const cache = new Map<string, { fingerprint: string; totals: { USD: number; CDF: number } }>();
+const cache = new Map<string, { fingerprint: string; at: number; totals: { USD: number; CDF: number } }>();
 const cacheKey = (scope: string, schoolYearId: string, studentId: string) => `${scope}\u001f${schoolYearId}\u001f${studentId}`;
 
 function rateLimitWaitMs(error: unknown) {
@@ -34,12 +38,13 @@ function rateLimitWaitMs(error: unknown) {
 }
 
 /** Totaux déjà connus pour exactement ces données (affichage immédiat), ou undefined s'il faut demander au serveur. */
-export function peekControlArrearsTotals(input: { scope: string; schoolYearId: string; students: readonly ArrearsStudent[]; payments: readonly ArrearsPayment[] }) {
+export function peekControlArrearsTotals(input: { scope: string; schoolYearId: string; students: readonly ArrearsStudent[]; payments: readonly ArrearsPayment[]; now?: () => number }) {
   const prints = arrearsFingerprints(input.students, input.payments);
+  const now = (input.now ?? Date.now)();
   const totals: ArrearsTotals = {};
   for (const student of input.students) {
     const entry = cache.get(cacheKey(input.scope, input.schoolYearId, student.id));
-    if (!entry || entry.fingerprint !== prints.get(student.id)) return undefined;
+    if (!entry || entry.fingerprint !== prints.get(student.id) || now - entry.at > CONTROL_ARREARS_MAX_AGE_MS) return undefined;
     totals[student.id] = { ...entry.totals };
   }
   return totals;
@@ -53,14 +58,23 @@ export async function loadControlArrearsTotals(input: {
   isCancelled?: () => boolean;
   loader?: ControlArrearsLoader;
   sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
 }): Promise<ArrearsTotals | undefined> {
   const { scope, schoolYearId, students, payments } = input;
   const loader = input.loader ?? loadStudentArrearsBatch;
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const now = input.now ?? Date.now;
   const cancelled = () => input.isCancelled?.() === true;
   const prints = arrearsFingerprints(students, payments);
   const unique = [...new Map(students.map((student) => [student.id, student])).values()];
-  const stale = unique.filter((student) => cache.get(cacheKey(scope, schoolYearId, student.id))?.fingerprint !== prints.get(student.id)).map((student) => student.id);
+  const totals: ArrearsTotals = {};
+  const startedAt = now();
+  const stale: string[] = [];
+  for (const student of unique) {
+    const entry = cache.get(cacheKey(scope, schoolYearId, student.id));
+    if (entry && entry.fingerprint === prints.get(student.id) && startedAt - entry.at <= CONTROL_ARREARS_MAX_AGE_MS) totals[student.id] = { ...entry.totals };
+    else stale.push(student.id);
+  }
 
   for (let offset = 0; offset < stale.length; offset += BATCH_SIZE) {
     if (cancelled()) return undefined;
@@ -81,13 +95,12 @@ export async function loadControlArrearsTotals(input: {
       const value = values[id];
       if (print === undefined || !value) throw new Error("Réponse des arriérés incomplète.");
       cache.delete(cacheKey(scope, schoolYearId, id));
-      cache.set(cacheKey(scope, schoolYearId, id), { fingerprint: print, totals: { USD: value.USD, CDF: value.CDF } });
+      cache.set(cacheKey(scope, schoolYearId, id), { fingerprint: print, at: now(), totals: { USD: value.USD, CDF: value.CDF } });
+      totals[id] = { USD: value.USD, CDF: value.CDF };
     }
     while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
   }
   if (cancelled()) return undefined;
-  const totals = peekControlArrearsTotals({ scope, schoolYearId, students: unique, payments });
-  if (!totals) throw new Error("Réponse des arriérés incomplète.");
   return totals;
 }
 

@@ -78,6 +78,22 @@ describe("chargement des arriérés du filtre du Contrôle", () => {
     expect(peekControlArrearsTotals({ scope: "admin|a|frais-v1", schoolYearId: "autre", students: students(10), payments: [] })).toBeUndefined();
   });
 
+  it("un total gardé plus d'une minute est redemandé (paiement d'arriéré fait ailleurs, hors des paiements connus)", async () => {
+    const fake = server(60);
+    let clock = 1_000_000;
+    const now = () => clock;
+    const list = students(10);
+    await loadControlArrearsTotals({ scope: "s", schoolYearId: "now", students: list, payments: [], loader: fake.loader, now });
+    clock += 60_000;
+    expect(peekControlArrearsTotals({ scope: "s", schoolYearId: "now", students: list, payments: [], now })).toBeDefined();
+    await loadControlArrearsTotals({ scope: "s", schoolYearId: "now", students: list, payments: [], loader: fake.loader, now });
+    expect(fake.calls).toHaveLength(1);
+    clock += 1;
+    expect(peekControlArrearsTotals({ scope: "s", schoolYearId: "now", students: list, payments: [], now })).toBeUndefined();
+    await loadControlArrearsTotals({ scope: "s", schoolYearId: "now", students: list, payments: [], loader: fake.loader, now });
+    expect(fake.calls).toHaveLength(2);
+  });
+
   it("une panne au 3e paquet : la relance reprend au 3e paquet, sans redemander les deux premiers", async () => {
     const fake = server(60);
     let fail = true;
