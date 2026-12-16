@@ -34,7 +34,7 @@ describe("Élèves et Contrôle sur téléphone", () => {
   });
   it("garde l'ordre demandé dans Contrôle, avec un texte d'aide court au téléphone seulement", () => {
     const control = bar("src/modules/control/ControlModule.tsx");
-    inOrder(control, ['aria-label="Classe"', "<PaidAmountDropdown", 'placeholder="Filtre"', "Nom ou matricule", "Réinitialiser", "Avertissement", "Historique", "pdf-export-button"]);
-    expect(control).toContain('placeholder={phone ? "Nom ou matricule" : "Nom, prénom ou matricule"}');
+    inOrder(control, ['aria-label="Classe"', "<PaidAmountDropdown", 'placeholder="Filtre"', "Rechercher", "Réinitialiser", "Avertissement", "Historique", "pdf-export-button"]);
+    expect(control).toContain('placeholder={phone ? "Rechercher" : "Nom, prénom ou matricule"}');
   });
 });

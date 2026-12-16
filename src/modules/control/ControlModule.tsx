@@ -1520,45 +1520,50 @@ export function ControlModule({
     );
   }
 
+  // Téléphone (demande de Pacifique, 16/12/2026) : de « Classe » à « Avertissement », 3 par rangée en parts égales ;
+  // « Historique » et « PDF » (Caissier : « Enregistrer » et « PDF ») en moitié-moitié. Grille de 6 colonnes au
+  // téléphone seulement : l'ordinateur et la tablette ne changent pas.
+  const phoneThird = phone ? { gridColumn: "span 2 / span 2", paddingInline: "0.25rem", gap: "0.25rem", fontSize: "0.75rem" } : undefined;
+  const phoneHalf = phone ? { gridColumn: "span 3 / span 3" } : undefined;
+  const phoneLastPdf = phone ? { gridColumn: user.role === "cashier" && !canPay ? "1 / -1" : "span 3 / span 3" } : undefined;
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
         <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." />
         <div className="mb-3 w-full min-w-0 max-w-full">
-          {amountSearching && <p role="status">Recherche...</p>}
           <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line>
-              <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" aria-label="Classe">
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line style={phone ? { gridTemplateColumns: "repeat(6, minmax(0, 1fr))" } : undefined}>
+              <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneThird} aria-label="Classe">
                 <option value="" disabled hidden>Classe</option>
                 <option value="all">Toutes</option>
                 {classChoices.map((choice) => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
               </select>
-              <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions} className="lg:flex-1 lg:basis-0" />
-              <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full lg:flex-1 lg:basis-0" placeholder="Filtre" ariaLabel="Filtre" />
-              <label className="flex h-10 min-w-0 w-full items-center gap-2 rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0">
+              <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions} className="lg:flex-1 lg:basis-0 max-sm:col-span-2 max-sm:[&>button]:!gap-0.5 max-sm:[&>button]:!px-1 max-sm:[&>button]:!text-xs max-[399px]:[&>button]:!text-[11px] max-[399px]:[&>button>svg]:!h-3 max-[399px]:[&>button>svg]:!w-3" />
+              <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full lg:flex-1 lg:basis-0" style={phoneThird} placeholder="Filtre" ariaLabel="Filtre" />
+              <label className="flex h-10 min-w-0 w-full items-center gap-2 rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneThird}>
                 <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                 <input
                   value={controlStudentSearch}
                   onChange={(event) => setControlStudentSearch(event.target.value)}
                   className="min-w-0 flex-1 bg-transparent outline-none"
-                  placeholder={phone ? "Nom ou matricule" : "Nom, prénom ou matricule"}
+                  placeholder={phone ? "Rechercher" : "Nom, prénom ou matricule"}
                   aria-label="Rechercher un élève dans le contrôle"
                 />
               </label>
-              <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>
-              {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Avertissement" aria-label="Avertissement">
+              <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0 max-sm:[&>svg]:hidden max-[399px]:!text-[11px]" style={phoneThird} type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>
+              {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0 max-sm:[&>svg]:hidden max-[399px]:!text-[11px]" style={phoneThird} type="button" title="Avertissement" aria-label="Avertissement">
                 <Bell className="h-4 w-4" /> Avertissement
               </button>}
-              <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" type="button">
+              <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={user.role === "cashier" ? phoneThird : phoneHalf} type="button">
                 Historique
               </button>
-              {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" type="button">
+              {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneHalf} type="button">
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
-              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" type="button">
+              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" style={phoneLastPdf} type="button">
                 <Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "PDF"}
               </button>
           </div>
@@ -1569,6 +1574,8 @@ export function ControlModule({
           <button type="button" aria-label="Fermer la confirmation du paiement" onClick={() => setRecordedPersonnelPayment(undefined)}><X className="h-4 w-4" /></button>
         </div>}
         <div className="grid min-w-0 gap-3">
+          {/* Recherche en cours : l'écran de rechargement Acadéa (silhouettes grises), jamais le mot « Recherche... ». */}
+          {amountSearching && !filterArrearsError && <LoadingSkeleton label="Recherche des élèves…" shape="rows" />}
           {!amountSearching && !filterArrearsError && paginatedControlRows.map(({ student, balance, progress, hasApplicableFees }) => (
             <article key={student.id} className="min-w-0 rounded border border-slate-200 bg-white p-4">
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
