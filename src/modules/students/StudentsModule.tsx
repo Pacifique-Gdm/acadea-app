@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
+import "./elevesTelephone.css";
 import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
 import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
@@ -320,7 +321,7 @@ export function StudentsModule({
         <SectionTitle title="Élèves" subtitle="Ajouter, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full">
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves">
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
           {studentCapabilities.canCreate && (
             <button onClick={openAddStudentForm} type="button" className="primary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
               <Plus className="h-4 w-4" /> Ajouter un élève
@@ -343,19 +344,20 @@ export function StudentsModule({
             }}
             className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm"
           >
-            <option value="all">Toutes les sections</option>
+            {/* Téléphone (16/12/2026) : libellés courts, lisibles en entier dans une case sur trois. */}
+            <option value="all">{phone ? "Sections" : "Toutes les sections"}</option>
             {studentSectionChoices.map((section) => (
               <option key={section} value={section}>{schoolSectionLabels[section]}</option>
             ))}
           </select>
           <select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setOptionFilter(""); }} className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
-            <option value="">Toutes les classes</option>
+            <option value="">{phone ? "Classes" : "Toutes les classes"}</option>
             {availableClasses.map((className) => (
               <option key={className} value={className}>{className}</option>
             ))}
           </select>
           <select value={effectiveOptionFilter} onChange={(event) => setOptionFilter(event.target.value)} disabled={!structuredClassesLoaded || filterOptionChoices.length === 0} aria-label="Option" className="min-w-0 w-full rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0 lg:px-2 lg:text-sm">
-            <option value="">{filterOptionChoices.length ? "Toutes les options" : phone ? "Aucune option" : "Aucune option disponible"}</option>
+            <option value="">{filterOptionChoices.length ? phone ? "Options" : "Toutes les options" : phone ? "Aucune option" : "Aucune option disponible"}</option>
             {filterOptionChoices.map((option) => (
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}
