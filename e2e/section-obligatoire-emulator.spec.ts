@@ -4,7 +4,8 @@ import manageSchool from "../api/manage-school.js";
 import availability from "../api/_lib/teacherAvailabilityHandler.js";
 import { fixture, invoke } from "./support/emulatorRecipe";
 
-// 13/12/2026 (décision de Pacifique) : au moins une section pour les rôles à sections ; « Toutes les sections » ;
+// 13/12/2026 (décision de Pacifique) : au moins une section pour les rôles à sections ; 16/12 : seulement « Sections * »
+// (plus de bouton « Toutes les sections » ni de texte rouge) ;
 // un ancien compte sans section (Enseignant, Directeurs, Conseillers) voit seulement un message ; Caisse et Secrétariat
 // sans section : accès inchangé. Données fictives, émulateur seulement.
 const ALL = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
@@ -48,7 +49,7 @@ async function addAccount(f: ReturnType<typeof fixture>, key: string, role: stri
     activeSchoolYearId: f.year, ...(EXTRA[role] ?? {}), ...(sections ? { sectionIds: sections, section: sections[0] } : {}) });
 }
 
-test("formulaire : « Choisissez au moins une section. », « Toutes les sections » et refus du serveur", async ({ browser }) => {
+test("formulaire : « Sections * », bouton Créer bloqué sans section et refus du serveur", async ({ browser }) => {
   test.setTimeout(420_000);
   const f = fixture();
   await f.seed(["school_admin"]);
@@ -73,13 +74,16 @@ test("formulaire : « Choisissez au moins une section. », « Toutes les section
       await page.getByRole("button", { name: "Créer un personnel", exact: true }).click();
       const drawer = page.getByRole("dialog", { name: "Créer un personnel" });
       await drawer.locator("select").filter({ has: page.locator('option[value="teacher"]') }).selectOption("teacher");
-      await expect(drawer.getByText(REQUIRED)).toBeVisible();
+      // 16/12/2026 (Pacifique) : seulement l'astérisque, ni texte rouge ni bouton « Toutes les sections » ; la règle reste.
+      await expect(drawer.getByText("Sections *", { exact: true })).toBeVisible();
+      await expect(drawer.getByText(REQUIRED)).toHaveCount(0);
+      await expect(drawer.getByRole("button", { name: "Toutes les sections" })).toHaveCount(0);
       await expect(drawer.getByRole("button", { name: /Créer/ }).last()).toBeDisabled();
       await shots(page, drawer, "1-formulaire-sans-section");
-      await drawer.getByRole("button", { name: "Toutes les sections" }).click();
-      await expect(drawer.getByText(REQUIRED)).toHaveCount(0);
-      await expect(drawer.getByRole("button", { name: "Toutes les sections" })).toBeDisabled();
-      await shots(page, drawer, "2-formulaire-toutes-les-sections");
+      await drawer.locator('button[aria-haspopup="listbox"]').first().click();
+      await page.getByRole("option", { name: "Primaire" }).click();
+      await expect(drawer.getByRole("button", { name: "Retirer Primaire" })).toBeVisible();
+      await shots(page, drawer, "2-formulaire-une-section");
     } finally { await context.close(); }
   } finally { await f.cleanup(); }
 });

@@ -10,6 +10,7 @@ import { AcadeaSplash } from "./components/ui/AcadeaSplash";
 import { initAppearance } from "./utils/appearance";
 import { PhoneBackHost } from "./components/layout/PhoneBackHost";
 import "./styles.css";
+import "./styles/lot2-fenetres.css";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).
 initAppearance();

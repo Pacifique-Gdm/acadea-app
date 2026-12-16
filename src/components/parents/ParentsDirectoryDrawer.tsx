@@ -13,6 +13,17 @@ import {
 import { printParentsDirectoryPdf } from "../../utils/parentsDirectoryPdf";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { usePhone } from "../../hooks/useSmallPhone";
+import { uniqueActiveParentCount } from "../../utils/dashboardPopulationStats";
+import { formatCount } from "../../utils/numberFormat";
+
+/** Lot 2 (16/12/2026) : toute la fenêtre défile ; on garde la position de la zone qui défile autour de la liste. */
+function scrollParentOf(element: HTMLElement | null): HTMLElement | null {
+  for (let node = element?.parentElement ?? null; node; node = node.parentElement) {
+    const overflowY = window.getComputedStyle(node).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") return node;
+  }
+  return null;
+}
 
 type ParentsDirectoryDrawerProps = {
   parents: ParentProfile[];
@@ -42,19 +53,24 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   );
   const classChoices = useMemo(() => buildParentsDirectoryClassChoices(entries), [entries]);
   const filteredEntries = useMemo(() => filterParentsDirectory(entries, query, classFilter), [classFilter, entries, query]);
+  // Même règle que la carte « Parents actifs » de l'Accueil.
+  const activeCount = useMemo(() => uniqueActiveParentCount(entries.map((entry) => entry.parent)), [entries]);
   const selectedEntry = entries.find((entry) => entry.parent.id === selectedParentId);
   useDrawerLevel({ back: selectedEntry ? () => setSelectedParentId("") : undefined });
 
   useEffect(() => {
     if (selectedParentId) return;
     window.requestAnimationFrame(() => {
-      if (listScrollRef.current) listScrollRef.current.scrollTop = listScrollTop;
+      const scroller = scrollParentOf(listScrollRef.current);
+      if (scroller) scroller.scrollTop = listScrollTop;
     });
   }, [listScrollTop, selectedParentId]);
 
   function openParent(parentId: string) {
-    setListScrollTop(listScrollRef.current?.scrollTop ?? 0);
+    const scroller = scrollParentOf(listScrollRef.current);
+    setListScrollTop(scroller?.scrollTop ?? 0);
     setSelectedParentId(parentId);
+    if (scroller) scroller.scrollTop = 0;
   }
 
   async function printDirectory() {
@@ -151,8 +167,8 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="shrink-0 space-y-3 border-b border-slate-100 bg-white pb-3">
+    <div className="flex min-w-0 flex-col gap-4" data-parents-annuaire>
+      <div className="space-y-3 border-b border-slate-100 bg-white pb-3">
         {/* Ordinateur : toutes les commandes sur une seule ligne (data-drawer-line, styles.css). Téléphone : inchangé. */}
         <div className="space-y-3" data-drawer-line="tight">
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
@@ -226,11 +242,11 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
 
         <div className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3">
           <p className="text-sm font-semibold text-slate-700">{countLabel(filteredEntries.length, "parent / tuteur", "parents / tuteurs")}</p>
-          <p className="text-xs font-medium text-slate-500">{entries.length} au total</p>
+          <p className="text-right text-xs font-medium text-slate-500">{formatCount(entries.length)} au total, dont {formatCount(activeCount)} {activeCount >= 2 ? "actifs" : "actif"}</p>
         </div>
       </div>
 
-      <div ref={listScrollRef} className="grid min-h-0 flex-1 content-start gap-2 overflow-y-auto pr-1 scrollbar-thin">
+      <div ref={listScrollRef} className="grid min-w-0 content-start gap-2">
         {filteredEntries.length === 0 && (
           <p className="rounded border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-500">
             Aucun parent ou tuteur ne correspond à cette recherche.

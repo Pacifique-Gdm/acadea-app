@@ -1,10 +1,48 @@
-import { useState } from "react";
-import { BookOpen, ExternalLink, Languages, Laptop } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookOpen, ExternalLink, Languages, Laptop, Share2 } from "lucide-react";
 import { AdminDrawer } from "../../components/ui";
 import {
   libraryDescription, selectLibraryResources,
   type LibraryAccess, type LibraryAudience, type LibraryLanguage, type LibraryOrigin, type LibraryResource,
 } from "./libraryCatalog";
+
+/**
+ * Lot 2 (16/12/2026) : « Partager » ouvre le partage du téléphone ; sans lui (ordinateur), le lien est copié.
+ * Rend le message à afficher, ou "" si la personne a fermé le partage.
+ */
+export async function shareLibraryLink(resource: Pick<LibraryResource, "name" | "url">, nav: Partial<Pick<Navigator, "share" | "clipboard">> = navigator): Promise<string> {
+  if (typeof nav.share === "function") {
+    try {
+      await nav.share({ title: resource.name, url: resource.url });
+      return "";
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return "";
+    }
+  }
+  try {
+    if (!nav.clipboard?.writeText) throw new Error("Presse-papiers indisponible");
+    await nav.clipboard.writeText(resource.url);
+    return "Lien copié";
+  } catch {
+    return "Impossible de copier le lien. Copiez-le depuis le site.";
+  }
+}
+
+function ShareButton({ resource }: { resource: LibraryResource }) {
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (!message) return undefined;
+    const timer = window.setTimeout(() => setMessage(""), 2500);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+  return <>
+    <button type="button" className="secondary-button inline-flex min-w-0 items-center justify-center gap-2" onClick={() => void shareLibraryLink(resource).then(setMessage)}>
+      Partager <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="sr-only">{resource.name}</span>
+    </button>
+    {message && <p role="status" className="col-span-2 text-center text-xs font-semibold text-blue-700 dark:text-blue-300">{message}</p>}
+  </>;
+}
 
 function ResourceCard({ resource, audience }: { resource: LibraryResource; audience: LibraryAudience }) {
   return <article className={`min-w-0 rounded border bg-white p-4 shadow-sm dark:bg-slate-900 ${resource.featured ? "border-blue-300" : "border-slate-200 dark:border-slate-700"}`}>
@@ -25,10 +63,13 @@ function ResourceCard({ resource, audience }: { resource: LibraryResource; audie
       {resource.official && <span className="rounded bg-blue-50 px-2 py-1 text-blue-700">Officiel RDC</span>}
       {resource.featured && <span className="rounded bg-blue-50 px-2 py-1 text-blue-700">À la une</span>}
     </div>
-    <a href={resource.url} target="_blank" rel="noopener noreferrer" className="primary-button mt-4 inline-flex max-w-full items-center justify-center gap-2">
-      {resource.order >= 12 ? "Voir le cours" : "Visiter le site"} <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span className="sr-only">{resource.name} — ouvre un nouvel onglet</span>
-    </a>
+    <div className="mt-4 grid min-w-0 grid-cols-2 gap-2" data-bibliotheque-actions>
+      <a href={resource.url} target="_blank" rel="noopener noreferrer" className="primary-button inline-flex min-w-0 items-center justify-center gap-2">
+        {resource.order >= 12 ? "Voir le cours" : "Visiter le site"} <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="sr-only">{resource.name} — ouvre un nouvel onglet</span>
+      </a>
+      <ShareButton resource={resource} />
+    </div>
   </article>;
 }
 
