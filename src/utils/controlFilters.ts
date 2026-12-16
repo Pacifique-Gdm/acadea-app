@@ -38,6 +38,11 @@ export function buildControlFeeGroups(feeTypes: FeeType[], classKey: string, cla
   );
 }
 
+/** Libellé du critère « Tous les frais » (titre du PDF du Contrôle). */
+export function allFeesCriterionLabel(comparator: "all-fees-gte" | "all-fees-lt") {
+  return comparator === "all-fees-gte" ? "Tous les frais ≥" : "Tous les frais <";
+}
+
 export function feeNamesForWarningClass(feeTypes: FeeType[], classKey: string, student?: Student) {
   if (classKey === "all") return Array.from(new Set(feeTypes.map((fee) => fee.name)));
   return feeNamesForControlClass(feeTypes, student);

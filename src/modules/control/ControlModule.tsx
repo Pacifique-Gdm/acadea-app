@@ -20,7 +20,8 @@ import { printPersonnelPaymentPdf } from "../../utils/personnelPayrollPdf";
 import { usePaginatedControlHistory } from "../../hooks/usePaginatedControlHistory";
 import { createExpenseTransaction, createPaymentTransaction, deleteFinancialTransaction, loadStudentArrears, updateExpenseTransaction, updatePaymentTransaction } from "../../services/financialTransactions";
 import type { HistoricalDebt } from "../../services/financialTransactions";
-import { loadStudentArrearsBatch, loadStudentArrearsDetailsBatch } from "../../services/financialTransactions";
+import { loadStudentArrearsDetailsBatch } from "../../services/financialTransactions";
+import { loadControlArrearsTotals, peekControlArrearsTotals } from "../../services/controlArrearsTotals";
 import { cachedHistoricalArrears, historicalArrearsFingerprint, historicalArrearsKey, peekHistoricalArrears } from "../../services/historicalArrearsCache";
 import { PaidAmountDropdown } from "../../components/PaidAmountDropdown";
 import { arrearsFilterActive, arrearsFilterForCriterion, matchesArrearsFilter, type ArrearsTotals } from "../../utils/arrearsFilter";
@@ -35,7 +36,7 @@ import type { PdfTableColumn } from "../../utils/pdf";
 import { getStudentBalance } from "../../utils/stats";
 import { getStudentDetachedPaid, getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { feeAppliesToStudent } from "../../utils/feeTargets";
-import { buildControlClassChoices, buildControlFeeGroups, feeNamesForWarningClass, getControlClassKey, selectPaymentWarningRecipients } from "../../utils/controlFilters";
+import { allFeesCriterionLabel, buildControlClassChoices, buildControlFeeGroups, feeNamesForWarningClass, getControlClassKey, selectPaymentWarningRecipients } from "../../utils/controlFilters";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { formatCurrencyMoney, formatSchoolMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { resolveSchoolCurrency } from "../../utils/currency";
@@ -189,21 +190,28 @@ export function ControlModule({
   useTrackLoading(filterArrearsLoading);
   const amountSearching = deferredAmountComparator !== amountComparator || deferredAmountThreshold !== amountThreshold || filterArrearsLoading;
   const needsArrears = arrearsFilterActive(arrearsFilter);
+  // Correction A (16/12) : paiements de l'école seulement (un paiement d'une autre école ne relance plus rien) et
+  // frais de l'école réduits à une clé : un changement sans effet sur les arriérés ne relance plus le calcul.
+  const arrearsPayments = useMemo(() => data.payments.filter((payment) => payment.schoolId === school.id), [data.payments, school.id]);
+  const arrearsFeesKey = useMemo(() => JSON.stringify(data.feeTypes.filter((fee) => fee.schoolId === school.id)
+    .map((fee) => JSON.stringify(fee)).sort()), [data.feeTypes, school.id]);
+  const arrearsScope = `${user.id}\u001f${school.id}\u001f${arrearsFeesKey}`;
   useEffect(() => {
     let cancelled = false;
-    setFilterArrears({}); setFilterArrearsError(""); setFilterArrearsLoading(needsArrears);
-    if (!needsArrears) return;
-    // Process every source batch before display pagination. Never a per-student API.
-    void (async () => {
-      const totals: ArrearsTotals = {};
-      for (let offset = 0; offset < yearData.students.length && !cancelled; offset += 50) {
-        Object.assign(totals, await loadStudentArrearsBatch(year.id, yearData.students.slice(offset, offset + 50).map((student) => student.id)));
-      }
-      if (!cancelled) setFilterArrears(totals);
-    })().catch(() => { if (!cancelled) setFilterArrearsError("Impossible de calculer les arriérés du contrôle."); })
+    setFilterArrearsError("");
+    if (!needsArrears) { setFilterArrears({}); setFilterArrearsLoading(false); return; }
+    const request = { scope: arrearsScope, schoolYearId: year.id, students: yearData.students, payments: arrearsPayments };
+    const known = peekControlArrearsTotals(request);
+    if (known) { setFilterArrears(known); setFilterArrearsLoading(false); return; }
+    setFilterArrears({}); setFilterArrearsLoading(true);
+    // Tous les élèves avant la pagination de l'affichage, par paquets de 50 ; seuls les élèves changés sont redemandés.
+    void loadControlArrearsTotals({ ...request, isCancelled: () => cancelled })
+      .then((totals) => { if (!cancelled && totals) setFilterArrears(totals); })
+      // La vraie raison est affichée (connexion, trop de demandes, fiche d'élève ambiguë…), jamais un total inventé.
+      .catch((cause) => { if (!cancelled) setFilterArrearsError(loadErrorMessage(cause)); })
       .finally(() => { if (!cancelled) setFilterArrearsLoading(false); });
     return () => { cancelled = true; };
-  }, [needsArrears, school.id, year.id, yearData.students, data.payments, data.feeTypes, filterArrearsErrorRetry.token]);
+  }, [needsArrears, arrearsScope, year.id, yearData.students, arrearsPayments, filterArrearsErrorRetry.token]);
   const controlIndexes = useMemo(() => buildSchoolYearDataIndexes(yearData.students, yearData.feeTypes, yearData.payments), [yearData.students, yearData.feeTypes, yearData.payments]);
   const paymentHistory = usePaginatedControlHistory<Payment>({
     kind: "payments",
@@ -1166,6 +1174,8 @@ export function ControlModule({
         ? "Montant payé : tous"
         : amountComparator.startsWith("arrears-")
           ? `Arriérés ${amountComparator === "arrears-gte" ? "≥" : "<"} ${formatMoney(Number(amountThreshold))}`
+        : amountComparator === "all-fees-gte" || amountComparator === "all-fees-lt"
+          ? `${allFeesCriterionLabel(amountComparator)} ${formatMoney(Number(amountThreshold))}`
         : selectedPdfFeeGroup && feeFilter
           ? `${selectedPdfFeeGroup.name} ${feeFilter[2] === "gte" ? ">=" : "<"} ${formatMoney(Number(amountThreshold))}`
           : `Montant payé ${amountComparator} ${formatMoney(Number(amountThreshold))}`;
