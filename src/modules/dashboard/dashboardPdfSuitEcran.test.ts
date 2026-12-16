@@ -33,7 +33,7 @@ describe("PDF du Dashboard de l'école", () => {
 
   it("écrit le nombre d'élèves actifs de la carte de l'écran, pas filles + garçons", async () => {
     await exportDashboardReportPdf(schoolOptions);
-    expect(sectionsOf()).toMatch(/Nombre total d&#039;élèves<\/span>\s*<strong>3<\/strong>/);
+    expect(sectionsOf()).toMatch(/Élèves actifs<\/span>\s*<strong>3<\/strong>/);
     expect(read("modules/dashboard/Dashboard.tsx")).toContain("activeStudents: totalActiveStudents");
   });
 
@@ -70,7 +70,7 @@ describe("PDF du Dashboard de la Coordination", () => {
     expect(html).toContain("École Mont Vert");
     expect(html).toContain("2025-2026");
     expect(html.match(/anciens élèves/g)).toHaveLength(1);
-    expect(html).toMatch(/Nombre total d&#039;élèves<\/span>\s*<strong>1[^0-9]210<\/strong>/);
+    expect(html).toMatch(/Élèves actifs<\/span>\s*<strong>1[^0-9]210<\/strong>/);
     expect(html).not.toContain("pdf-page-break");
     expect(render.mock.calls[0]?.[0].subtitle).toContain("Écoles : Toutes mes écoles (2)");
   });

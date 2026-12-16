@@ -90,9 +90,9 @@ export async function exportCoordinationDashboardPdf({
       dashboardPdfStyles,
       ...(excludedHtml ? [dashboardPdfBlock("", excludedHtml)] : []),
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
-        { label: "Nombre total d'élèves", value: formatCount(stats.totalStudents) },
+        { label: "Élèves actifs", value: formatCount(stats.totalStudents) },
         { label: "Nombre de classes (classes avec élèves)", value: formatCount(stats.totalClasses) },
-        { label: "Nombre total de parents", value: formatCount(stats.totalParents) },
+        { label: "Parents actifs", value: formatCount(stats.totalParents) },
         { label: "Administrateurs", value: formatCount(stats.administrators) },
         { label: "Caissiers", value: formatCount(stats.cashiers) },
         { label: "Directeurs de discipline", value: formatCount(stats.disciplineDirectors) },

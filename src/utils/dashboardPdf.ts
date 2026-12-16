@@ -226,7 +226,7 @@ export async function exportDashboardReportPdf({
   totalBoys: number;
   /** Total du tableau « Élèves par classe » : tous les élèves actifs, même sans sexe renseigné, comme à l'écran. */
   totalStudents: number;
-  /** Carte « Nombre total d'élèves » : élèves actifs, le même chiffre que la carte de l'écran. */
+  /** Carte « Élèves actifs » (nom du 16/12/2026) : le même chiffre que la carte de l'écran. */
   activeStudents?: number;
   totalClasses: number;
   /** Classes ouvertes sans élève, comprises dans « totalClasses ». */
@@ -253,9 +253,9 @@ export async function exportDashboardReportPdf({
     sections: [
       dashboardPdfStyles,
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
-        { label: "Nombre total d'élèves", value: formatCount(activeStudents ?? totalStudents) },
+        { label: "Élèves actifs", value: formatCount(activeStudents ?? totalStudents) },
         { label: emptyClasses > 0 ? `Nombre de classes (${emptyClassesLabel(emptyClasses)})` : "Nombre de classes", value: formatCount(totalClasses) },
-        { label: "Nombre total de parents", value: formatCount(totalParents) },
+        { label: "Parents actifs", value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },
