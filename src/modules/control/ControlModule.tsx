@@ -36,7 +36,7 @@ import type { PdfTableColumn } from "../../utils/pdf";
 import { getStudentBalance } from "../../utils/stats";
 import { getStudentDetachedPaid, getStudentFeeSummaries } from "../../utils/studentFeeSummary";
 import { feeAppliesToStudent } from "../../utils/feeTargets";
-import { allFeesCriterionLabel, buildControlClassChoices, buildControlFeeGroups, feeNamesForWarningClass, getControlClassKey, selectPaymentWarningRecipients } from "../../utils/controlFilters";
+import { allFeesCriterionLabel, buildControlClassChoices, buildControlFeeGroups, feeNamesForWarningClass, getControlClassKey, matchesAllFeesPaidFilter, selectPaymentWarningRecipients } from "../../utils/controlFilters";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { formatCurrencyMoney, formatSchoolMoney, resolveSchoolYearCurrency } from "../../utils/currency";
 import { resolveSchoolCurrency } from "../../utils/currency";
@@ -426,11 +426,9 @@ export function ControlModule({
       let thresholdMinor: number;
       try { thresholdMinor = toMoneyMinor(threshold); } catch { return false; }
       if (thresholdMinor < 0) return false;
-      if (deferredAmountComparator === "all-fees-gte") {
-        return row.feeSummaries.length > 0 && row.feeSummaries.every((summary) => toMoneyMinor(summary.paid) >= thresholdMinor);
-      }
-      if (deferredAmountComparator === "all-fees-lt") {
-        return row.feeSummaries.some((summary) => toMoneyMinor(summary.paid) < thresholdMinor);
+      // « Tous les frais ≥ / < » : total payé sur l'ensemble des frais de l'élève comparé au montant saisi.
+      if (deferredAmountComparator === "all-fees-gte" || deferredAmountComparator === "all-fees-lt") {
+        return matchesAllFeesPaidFilter(row.feeSummaries, deferredAmountComparator, thresholdMinor);
       }
       const feeFilter = deferredAmountComparator.match(/^fee:(.+):(gte|lt)$/);
       const feeGroup = feeFilter ? amountFeeGroups.find((fee) => fee.key === feeFilter[1]) : undefined;
