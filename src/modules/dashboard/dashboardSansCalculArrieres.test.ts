@@ -48,12 +48,18 @@ describe("Dashboard : aucun calcul des arriérés à l'ouverture ni pour le PDF"
     expect(relative).not.toContain("hooks/useDashboardArrears.ts");
     expect(relative).not.toContain("services/dashboardArrearsCache.ts");
     expect(relative).not.toContain("components/financial/DashboardArrearsValue.tsx");
+    // 16/12/2026 : le calcul des arriérés du Contrôle (mémoire par élève) n'est jamais atteint depuis l'Accueil.
+    expect(relative).not.toContain("services/controlArrearsTotals.ts");
+  });
+
+  it("lien Accueil ↔ arriérés coupé : l'ancien calcul et sa mémoire n'existent plus (16/12/2026)", () => {
+    for (const file of ["hooks/useDashboardArrears.ts", "services/dashboardArrearsCache.ts"]) expect(existsSync(resolve(src, file))).toBe(false);
   });
 
   it("n'appelle aucune lecture d'arriérés du serveur (école ou Coordination)", () => {
     for (const file of files) {
       const source = readFileSync(file, "utf8");
-      for (const name of ["useDashboardArrears(", "refreshStaleArrears(", "loadStudentArrearsBatch(", "loadCoordinationStudentArrearsBatch(", "loadCoordinationStudentArrearsDetailsBatch(", "read-student-arrears", "list-student-arrears"]) {
+      for (const name of ["useDashboardArrears(", "refreshStaleArrears(", "loadControlArrearsTotals(", "peekControlArrearsTotals(", "loadStudentArrearsBatch(", "loadCoordinationStudentArrearsBatch(", "loadCoordinationStudentArrearsDetailsBatch(", "read-student-arrears", "list-student-arrears"]) {
         const definition = new RegExp(`export (async )?function ${name.replace("(", "")}\\(`).test(source);
         if (!definition) expect({ file, uses: source.includes(name) }).toEqual({ file, uses: false });
       }

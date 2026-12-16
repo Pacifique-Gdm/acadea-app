@@ -8,11 +8,12 @@ vi.mock("./coordinationStudentPagination", () => ({ COORDINATION_STUDENT_PAGE_SI
 vi.mock("./coordinationService", () => ({ loadCoordinationStudentArrearsBatch: mocks.arrears }));
 import { buildCoordinationAmountOptions, controlRowMatches, loadControlPagePayments, loadCoordinationControlHistory, loadCoordinationControlPage, type ControlRow } from "./coordinationControlPagination";
 import { arrearsFilterForCriterion } from "../utils/arrearsFilter";
+import { clearControlArrearsTotals } from "./controlArrearsTotals";
 const filters: CoordinationStudentFilters = { schools: [{ id: "school", currency: "USD" } as School], years: [], selectedSchoolId: "", selectedYearId: "", filterSchoolId: "", search: "", status: "all", className: "", option: "", allowedSections: [] };
 const student = (i: number): Student => ({ id: `s${i}`, schoolId: "school", schoolYearId: "year", className: "2ème Primaire" } as Student);
 const fees: FeeType[] = [{ id: "fee", schoolId: "school", schoolYearId: "year", name: "Minerval", amount: 100 }, { id: "foreign", schoolId: "other", schoolYearId: "year", name: "Hors périmètre", amount: 999 }];
 describe("Contrôle — pagination réelle et finances groupées", () => {
-  beforeEach(() => { vi.clearAllMocks(); mocks.getDocs.mockResolvedValue({ docs: [] }); });
+  beforeEach(() => { vi.clearAllMocks(); clearControlArrearsTotals(); mocks.getDocs.mockResolvedValue({ docs: [] }); });
   it("charge uniquement les autres entrées des écoles autorisées pour la catégorie demandée", async () => {
     mocks.getDocs.mockResolvedValue({ docs: [{ id: "inflow-a", data: () => ({ schoolId: "school-a", category: "Autres", categoryDetail: "Recettes scolaires" }) }] });
     const history = await loadCoordinationControlHistory(["school-a", "school-b"], false, "cashInflows");
@@ -42,15 +43,19 @@ describe("Contrôle — pagination réelle et finances groupées", () => {
     expect(controlRowMatches(row, { comparator: "school:a:fee:minerval:lt", threshold: "30" })).toBe(false);
     expect(controlRowMatches(row, { comparator: "school:b:fee:minerval:gte", threshold: "0" })).toBe(false);
   });
-  it("borne Tous les frais et les frais individuels à l'école du critère sans changer leur sémantique", () => {
+  it("borne Tous les frais (total payé sur tous les frais, au centime) et les frais individuels à l'école du critère", () => {
     const row = (schoolId: string, paid: number): ControlRow => ({ student: { ...student(1), schoolId }, feeSummaries: [{ feeTypeId: "fee-a", feeName: "Frais A", paid }, { feeTypeId: "fee-b", feeName: "Frais B", paid: 0 }], balance: { expected: 100, paid, remaining: 100 - paid }, progress: 0 } as ControlRow);
     const a = row("school-a", 50), b = row("school-b", 50);
     const match = (value: string, threshold: string, candidate = a) => controlRowMatches(candidate, { comparator: value, threshold });
+    // Total payé 50 + 0 = 50 (correction A du 16/12 : avant, chaque frais était comparé seul).
     expect(match("school:school-a:all-fees:gte", "0")).toBe(true);
-    expect(match("school:school-a:all-fees:gte", "50")).toBe(false);
-    expect(match("school:school-a:all-fees:lt", "50")).toBe(true);
+    expect(match("school:school-a:all-fees:gte", "50")).toBe(true);
+    expect(match("school:school-a:all-fees:gte", "50.01")).toBe(false);
+    expect(match("school:school-a:all-fees:lt", "50")).toBe(false);
+    expect(match("school:school-a:all-fees:lt", "50.01")).toBe(true);
     expect(match("school:school-a:all-fees:gte", "0", b)).toBe(false);
-    expect(match("school:school-b:all-fees:lt", "50", b)).toBe(true);
+    expect(match("school:school-b:all-fees:lt", "50.01", b)).toBe(true);
+    expect(match("school:school-b:all-fees:lt", "50", b)).toBe(false);
     expect(match("school:school-a:fee:fee-a:gte", "50")).toBe(true);
     expect(match("school:school-a:fee:fee-a:lt", "50")).toBe(false);
     expect(match("school:school-a:fee:fee-a:gte", "50", b)).toBe(false);
@@ -129,6 +134,8 @@ describe("Contrôle — pagination réelle et finances groupées", () => {
     }
     const settled = await loadCoordinationControlPage(twoSchools, [], { comparator: "school:school-a:arrears:lt", threshold: "65" }, undefined, arrearsFilterForCriterion("school:school-a:arrears:lt", "65"));
     expect(settled.rows).toEqual([]);
-    expect(mocks.arrears).toHaveBeenCalledTimes(5);
+    // Correction A (16/12) : seulement les élèves de l'école du critère, et chaque total gardé en mémoire.
+    expect(mocks.arrears).toHaveBeenCalledTimes(2);
+    expect(mocks.arrears.mock.calls.map(([ids]) => ids)).toEqual([["s1"], ["s2"]]);
   });
 });
