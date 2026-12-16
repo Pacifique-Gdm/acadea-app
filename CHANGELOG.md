@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.5] — 2026-12-16 — Correction
+- Téléphone : Contrôle 4 par rangée (même Réinitialiser que l'Accueil, triangle d'avertissement), écran de chargement à la place de « Recherche... », textes bleus en double retirés des Élèves
+
 ## [1.79.4] — 2026-12-16 — Correction
 - Téléphone : Élèves 3 par rangée ; Accueil, les 2 dates, Réinitialiser et PDF sur une seule ligne
 
