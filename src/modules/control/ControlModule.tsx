@@ -44,7 +44,7 @@ import { resolveSchoolCurrency } from "../../utils/currency";
 import { overpaidMoney, remainingMoney, sumMoney, toMoneyMinor } from "../../utils/money";
 import { showNoPaymentStudentFound } from "../../utils/paymentStudentSearch";
 import { formatCount } from "../../utils/numberFormat";
-import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
+import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { compareStudentsForPdfByClass, formatStudentPdfClassName } from "../../utils/studentPdf";
 import { filterControlStudentRows } from "../../utils/controlStudentSearch";
 import { usePhone } from "../../hooks/useSmallPhone";
@@ -1162,7 +1162,7 @@ export function ControlModule({
         filename: `controle-arrieres-${year.name}.pdf`, title: "Rapport d'arriérés", school, year,
         subtitle: `Critère : Arriérés ${amountComparator === "arrears-gte" ? "≥" : "<"} ${amountThreshold ? formatMoney(Number(amountThreshold)) : "tous"}`,
         studentCount: filteredStudents.length,
-        sections: controlArrearsPdfSections(filteredStudents, details, resolveSchoolCurrency(school)),
+        sections: controlArrearsPdfSections(filteredStudents, details, resolveSchoolCurrency(school), school),
       });
       return;
     }
@@ -1186,20 +1186,18 @@ export function ControlModule({
       const paid = sumMoney(selectedPdfFeeGroup.ids.map((feeId) => sumPaymentsForStudentFee(controlIndexes, row.student.id, feeId)));
       return { expected, paid, remaining: remainingMoney(expected, paid), overpaid: overpaidMoney(expected, paid) };
     };
-    const showOptionColumn = rows.some(({ student }) => Boolean(student.option));
     const studentPaymentColumns: PdfTableColumn<(typeof rows)[number]>[] = [
       { header: "Nom de l'élève", render: ({ student }) => `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { header: "Matricule", render: ({ student }) => student.matricule },
       { header: "Classe", render: ({ student }) => formatStudentPdfClassName(student) },
+      // Option toujours présente, nom affiché par l’école, « — » sans option (16/12/2026).
+      { header: "Option", render: ({ student }) => arrearsPdfOption(student, school) },
       { header: "Montant prévu", render: (row) => formatMoney(pdfBalanceForRow(row).expected), align: "right" },
       { header: "Montant payé", render: (row) => formatMoney(pdfBalanceForRow(row).paid), align: "right" },
       { header: "Solde restant", render: (row) => formatMoney(pdfBalanceForRow(row).remaining), align: "right" },
     ];
     if (rows.some((row) => pdfBalanceForRow(row).overpaid > 0)) {
       studentPaymentColumns.push({ header: "Trop-perçu", render: (row) => formatMoney(pdfBalanceForRow(row).overpaid), align: "right" });
-    }
-    if (showOptionColumn) {
-      studentPaymentColumns.splice(3, 0, { header: "Option", render: ({ student }) => student.option || "-" });
     }
     await renderAcadPdfPreview({
       filename: `controle-paiements-${year.name}.pdf`,

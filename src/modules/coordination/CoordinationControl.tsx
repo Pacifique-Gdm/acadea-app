@@ -21,7 +21,7 @@ import { buildCoordinationAmountOptions, loadCoordinationControlHistory, loadCoo
 import { controlHistoryCurrency, defaultControlHistoryDate, matchesControlHistory } from "../../utils/coordinationControlHistory";
 import { formatCurrencyMoney, resolveSchoolCurrency, resolveSchoolYearCurrency } from "../../utils/currency";
 import { formatCount } from "../../utils/numberFormat";
-import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
+import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { loadCoordinationStudentArrearsDetailsBatch } from "../../services/coordinationService";
 import type { HistoricalDebt } from "../../services/financialTransactions";
 import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
@@ -173,14 +173,16 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       await renderAcadPdfPreview({ filename: `controle-arrieres-${contextSchool.id}.pdf`, title: "Rapport d'arriérés", school: coordinationPdfInstitution(coordination, contextSchool),
         subtitle: `École : ${contextSchool.name} | Critère : Arriérés ${arrearsCriterion[2] === "gte" ? "≥" : "<"} ${amountThreshold ? formatCurrencyMoney(Number(amountThreshold), resolveSchoolCurrency(contextSchool)) : "tous"}`,
         studentCount: exportRows.length,
-        sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool)),
+        sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool), contextSchool),
       });
       return;
     }
     await renderAcadPdfPreview({ filename: `controle-coordination-${selectedSchoolId || "toutes"}.pdf`, title: "Contrôle", school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Classe : ${classChoices.find((item) => item.value === classKey)?.label ?? "Toutes"} | Montant : ${amountOptions.find((item) => item.value === amountComparator)?.label ?? "Tous"} ${amountThreshold}`.trim(), studentCount: exportRows.length, sections: [pdfSection("Suivi des paiements", pdfTable([
       { header: "Élève", render: (row) => escapePdfHtml(`${row.student.nom} ${row.student.prenom}`) },
       { header: "École", render: (row) => escapePdfHtml(schoolName(row.student.schoolId)) },
-      { header: "Classe", render: (row) => escapePdfHtml(formatStudentClassName(row.student)) },
+      // Classe et Option séparées, comme le « Rapport d’arriérés » (16/12/2026) ; « — » sans option.
+      { header: "Classe", render: (row) => row.student.className },
+      { header: "Option", render: (row) => arrearsPdfOption(row.student, schools.find((school) => school.id === row.student.schoolId)) },
       { header: "Prévu", render: (row) => rowMoney(row.student, row.balance.expected), align: "right" },
       { header: "Payé", render: (row) => rowMoney(row.student, row.balance.paid), align: "right" },
       { header: "Solde", render: (row) => rowMoney(row.student, row.balance.remaining), align: "right" },
