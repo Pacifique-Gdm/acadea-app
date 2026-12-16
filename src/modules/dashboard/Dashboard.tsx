@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { Download, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import { Download, FunnelX, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import "./accueilTelephone.css";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
 import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "../../utils/financialPies";
@@ -549,7 +550,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
-        <div data-testid="dashboard-date-controls" data-accueil-filtres className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
+        <div data-testid="dashboard-date-controls" data-accueil-filtres data-accueil-une-ligne className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
           <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input">
             <option value="all">Toutes les sections</option>
             {dashboardSectionChoices.map((section) => (
@@ -576,8 +577,10 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
               className="dashboard-date-input"
             />
           </div>
-          <button onClick={resetDashboardDateFilter} type="button" className="rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint">
-            Réinitialiser
+          {/* Téléphone (16/12/2026) : l'icône seule, pour tenir sur une ligne avec les 2 dates et « PDF ». */}
+          <button onClick={resetDashboardDateFilter} type="button" aria-label="Réinitialiser" title="Réinitialiser" data-accueil-reinitialiser className="inline-flex items-center justify-center rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint">
+            <FunnelX aria-hidden="true" className="h-4 w-4 sm:hidden" />
+            <span className="hidden sm:inline">Réinitialiser</span>
           </button>
           <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
             <Download className="h-4 w-4" /> PDF

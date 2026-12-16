@@ -1,0 +1,13 @@
+/* Élèves sur téléphone (16/12/2026, demande de Pacifique) : « Ajouter un élève » reste seul en haut, puis
+   Rechercher | statut | sections, et classes | options | PDF : 3 par rangée, en parts égales, sans vide.
+   Rien ne change à partir de 640 px (ordinateur et tablette). */
+@media screen and (max-width: 639.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 0.375rem;
+  }
+  div[data-page-line="eleves"][data-eleves-trois] > label { gap: 0.25rem; padding: 0 0.375rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > label > svg { flex: none; width: 0.875rem; height: 0.875rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: 0.8125rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { gap: 0.25rem; }
+}
