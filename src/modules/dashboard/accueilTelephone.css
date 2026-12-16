@@ -1,0 +1,20 @@
+/* Accueil sur téléphone (16/12/2026, demande de Pacifique) : la liste des sections seule en haut, puis
+   date de début | date de fin | « Réinitialiser » (icône seule) | « PDF » sur UNE seule ligne, même hauteur.
+   La date reste lisible en entier dès 320 px. Rien ne change à partir de 640 px (ordinateur et tablette). */
+@media screen and (max-width: 639.98px) {
+  div[data-accueil-filtres][data-accueil-une-ligne] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.25rem auto;
+    column-gap: 0.25rem;
+  }
+  div[data-accueil-filtres][data-accueil-une-ligne] > .dashboard-date-field { padding: 0 0.1875rem 0 0.3125rem; }
+  div[data-accueil-filtres][data-accueil-une-ligne] .dashboard-date-input { font-size: 0.75rem; letter-spacing: -0.01em; }
+  div[data-accueil-filtres][data-accueil-une-ligne] .dashboard-date-input::-webkit-calendar-picker-indicator {
+    margin: 0 0 0 0.125rem;
+    padding: 0;
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+  div[data-accueil-filtres][data-accueil-une-ligne] .dashboard-date-input::-webkit-datetime-edit { padding: 0; }
+  div[data-accueil-filtres][data-accueil-une-ligne] > button[data-accueil-reinitialiser] { padding: 0; }
+  div[data-accueil-filtres][data-accueil-une-ligne] > .pdf-export-button { gap: 0.25rem; padding: 0 0.5rem; }
+}
