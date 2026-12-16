@@ -5,7 +5,7 @@ import { Download, RotateCcw } from "lucide-react";
 import { AdminDrawer, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
 import type { AppUser, CashInflow, Coordination, Expense, Payment, School, Student } from "../../types";
-import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { activityTimestamp } from "../../utils/activityHistory";
 import { historyDay } from "../../utils/auditLabels";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
@@ -139,7 +139,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: historyDay(inflow.entryDate), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
       await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
-        { header: "École", render: (row) => escapePdfHtml(row.school) }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => escapePdfHtml(row.label) }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
+        { header: "École", render: (row) => row.school }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => row.label }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
       ], reportRows, "Aucune opération pour ces filtres."))] });
     } catch { setDocumentError("Impossible d’exporter l’historique."); }
   }
@@ -178,8 +178,9 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       return;
     }
     await renderAcadPdfPreview({ filename: `controle-coordination-${selectedSchoolId || "toutes"}.pdf`, title: "Contrôle", school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Classe : ${classChoices.find((item) => item.value === classKey)?.label ?? "Toutes"} | Montant : ${amountOptions.find((item) => item.value === amountComparator)?.label ?? "Tous"} ${amountThreshold}`.trim(), studentCount: exportRows.length, sections: [pdfSection("Suivi des paiements", pdfTable([
-      { header: "Élève", render: (row) => escapePdfHtml(`${row.student.nom} ${row.student.prenom}`) },
-      { header: "École", render: (row) => escapePdfHtml(schoolName(row.student.schoolId)) },
+      // pdfTable protège déjà chaque cellule : une seconde protection affichait « &amp; » au lieu de « & » (17/12/2026).
+      { header: "Élève", render: (row) => `${row.student.nom} ${row.student.prenom}` },
+      { header: "École", render: (row) => schoolName(row.student.schoolId) },
       // Classe et Option séparées, comme le « Rapport d’arriérés » (16/12/2026) ; « — » sans option.
       { header: "Classe", render: (row) => row.student.className },
       { header: "Option", render: (row) => arrearsPdfOption(row.student, schools.find((school) => school.id === row.student.schoolId)) },
