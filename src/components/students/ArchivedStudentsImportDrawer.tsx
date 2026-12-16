@@ -52,6 +52,10 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   const [view, setView] = useState<"passage" | "consult">("passage");
   const inFlight = useRef(false);
   const contextVersion = useRef(0);
+  // Données déjà lues gardées entre deux ouvertures (16/12/2026) : pas de page vide, mise à jour discrète.
+  const lastContext = useRef("");
+  const statusRef = useRef(status);
+  statusRef.current = status;
   // Étape 4 (1.74.0) : Secrétaire ET Administrateur ; le serveur vérifie de nouveau le rôle et le compte.
   const canImport = (user.role === "secretary" || user.role === "school_admin") && user.status === "active" && user.schoolId === school.id
     && year.status === "active" && school.activeSchoolYearId === year.id;
@@ -59,9 +63,15 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   useEffect(() => {
     const version = ++contextVersion.current;
-    setStatus(undefined); setErrorLoad(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false);
+    const context = `${school.id}|${year.id}|${sourceYearId}|${canImport}`;
+    // Les choix non enregistrés repartent de zéro à chaque ouverture, comme avant ; seule la lecture du serveur est gardée.
+    setErrorLoad(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false);
+    if (context !== lastContext.current) { setStatus(undefined); statusRef.current = undefined; }
+    lastContext.current = context;
     if (!open || !sourceYearId || !canImport) { setChecking(false); return; }
-    setChecking(true);
+    const known = statusRef.current;
+    if (known?.decisionsLocked) { setDecisions(known.decisions ?? {}); setRetained(new Set(known.retainedStudentIds ?? [])); setRepeaters(new Set(known.repeaterStudentIds ?? [])); }
+    setChecking(!known);
     void requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "inspect" })
       .then((next) => {
         if (version !== contextVersion.current) return;
@@ -170,7 +180,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   function close() {
     if (inFlight.current) return;
-    setSourceYearId(""); setConfirmation(""); setStatus(undefined); setError(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false); onClose();
+    setConfirmation(""); setError(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false); onClose();
   }
   const locked = Boolean(status?.decisionsLocked) || busy;
   const toggleRepeater = (id: string) => setRepeaters((current) => {
@@ -190,7 +200,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       </div>
       {view === "consult" && <YearPassageConsultation school={school} years={data.schoolYears.filter((item) => item.schoolId === school.id)} />}
       {view === "passage" && <>
-      <Notice tone="info">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
+      <Notice tone="info" className="text-justify [hyphens:auto]">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
       {!canImport ? <Notice tone="error" role="alert">Le passage d'année nécessite un Secrétaire ou un Administrateur actif et l'année active de son école. Les archives restent en lecture seule.</Notice>
         : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour le passage d'année.</p>
           : <>

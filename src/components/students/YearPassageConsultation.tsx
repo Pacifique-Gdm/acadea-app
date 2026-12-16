@@ -37,9 +37,12 @@ export const PASSAGE_PDF_STUDENT_COLUMNS: PdfTableColumn<YearPassageOutcome>[] =
   { header: "Sort", render: (row) => OUTCOME_LABELS[row.outcome], weight: 13 }, { header: "Vers / motif", render: (row) => row.to ?? row.reason ?? "—", weight: 19 },
 ];
 
+/** Passages déjà lus, par école : l'onglet « Consulter » s'affiche tout de suite et se met à jour discrètement (16/12/2026). */
+const passagesBySchool = new Map<string, YearPassageRecord[]>();
+
 export function YearPassageConsultation({ school, years }: { school: School; years: SchoolYear[] }) {
-  const [passages, setPassages] = useState<YearPassageRecord[]>();
-  const [selected, setSelected] = useState("");
+  const [passages, setPassages] = useState<YearPassageRecord[] | undefined>(() => passagesBySchool.get(school.id));
+  const [selected, setSelected] = useState(() => passagesBySchool.get(school.id)?.[0]?.schoolYearId ?? "");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [from, setFrom] = useState("");
@@ -50,10 +53,12 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
   useEffect(() => {
     let alive = true;
     setError("");
+    setPassages(passagesBySchool.get(school.id));
     requestYearPassages({ schoolId: school.id })
       .then((result) => {
         if (!alive) return;
         const list = [...result.passages].sort((a, b) => b.schoolYearId.localeCompare(a.schoolYearId));
+        passagesBySchool.set(school.id, list);
         setPassages(list); setSelected((current) => current || list[0]?.schoolYearId || "");
       })
       .catch((caught) => { if (alive) setError(userFacingError(caught, "Consultation des passages d'année impossible.")); });

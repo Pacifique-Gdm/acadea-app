@@ -1385,27 +1385,26 @@ export function ControlModule({
   if (selectedHistoryStudent) {
     return (
       <section className="grid min-w-0 gap-4">
-        <div className="relative flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:pr-14">
-          <div className="flex min-w-0 items-start gap-3 pr-10 sm:pr-0">
+        {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le bouton « PDF », alignés à droite. */}
+        <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
+            <p className="break-words text-sm text-slate-500">
+              {selectedHistoryStudent.matricule} | {formatStudentClassName(selectedHistoryStudent)}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
             <button
               onClick={askCloseHistoryStudent}
-              className={`absolute right-3 top-3 ${closeButtonClass}`}
+              className={closeButtonClass}
               aria-label="Retour au contrôle"
               title="Retour au contrôle"
               type="button"
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="min-w-0">
-              <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
-              <p className="break-words text-sm text-slate-500">
-                {selectedHistoryStudent.matricule} | {formatStudentClassName(selectedHistoryStudent)}
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-wrap justify-center gap-2 sm:justify-start">
-            <button onClick={() => void createStudentHistoryPdf("print")} className="primary-button justify-center" type="button" disabled={historyPdfLoading || refreshing || Boolean(refreshError)}>
-              <Download className="h-4 w-4" /> {historyPdfLoading ? "Préparation du PDF…" : "Imprimer PDF"}
+            <button onClick={() => void createStudentHistoryPdf("print")} className="primary-button justify-center px-3" type="button" aria-label={historyPdfLoading ? "Préparation du PDF" : "PDF"} disabled={historyPdfLoading || refreshing || Boolean(refreshError)}>
+              <Download className="h-4 w-4" /> {historyPdfLoading ? "…" : "PDF"}
             </button>
           </div>
         </div>
@@ -1538,7 +1537,7 @@ export function ControlModule({
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
-        <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." />
+        <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." compactSubtitle />
         <div className="mb-3 w-full min-w-0 max-w-full">
           <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />

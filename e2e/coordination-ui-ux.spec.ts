@@ -79,7 +79,7 @@ test("UI Coordination et drawers dédiés — Staging isolé", async ({ browser,
       expect(headings.indexOf("Dettes des années antérieures")).toBeLessThan(headings.indexOf("Informations générales"));
       expect(headings.indexOf("Dettes des années antérieures")).toBeLessThan(headings.indexOf("Historique des paiements"));
       await expect(page.getByRole("button", { name: "Retour au contrôle" })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Imprimer PDF" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
       for (const width of [1440, 768, 390]) await fitsViewport(page, width);
       await page.getByRole("button", { name: "Retour au contrôle" }).tap();
       await page.getByRole("button", { name: "Élèves", exact: true }).last().click();
@@ -87,7 +87,7 @@ test("UI Coordination et drawers dédiés — Staging isolé", async ({ browser,
       await expect(student).toBeVisible({ timeout: 60000 });
       await student.click();
       await expect(page.getByRole("heading", { name: "Dettes des années antérieures" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Imprimer PDF" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "PDF", exact: true })).toHaveCount(0);
       for (const width of [1440, 768, 390]) await fitsViewport(page, width);
       console.log(JSON.stringify({ role, controlAndStudents: "PASS", widths: [1440, 768, 390] }));
     }

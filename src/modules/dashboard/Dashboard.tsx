@@ -610,7 +610,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           ["Officiel", formatCurrencyMoney(dashboardFinancialStats.official, currentCurrency)],
           ["Réductions", formatCurrencyMoney(dashboardFinancialStats.reduction, currentCurrency)],
           ["Net exigible", formatCurrencyMoney(dashboardFinancialStats.expected, currentCurrency)],
-          ["Frais de l'année encaissés", formatCurrencyMoney(totalPayments, currentCurrency)],
+          ["Frais encaissés", formatCurrencyMoney(totalPayments, currentCurrency)],
           ["Dépenses", formatCurrencyMoney(totalExpenses, currentCurrency)],
           ["Reste à payer", formatCurrencyMoney(remaining, currentCurrency)],
         ]} phoneThree />

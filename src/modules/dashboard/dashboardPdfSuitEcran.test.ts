@@ -84,6 +84,6 @@ describe("écran du Dashboard", () => {
       expect(source).not.toContain("dont anciens élèves :");
       expect(source.match(/formerStudentsNote\(/g)).toHaveLength(1);
     }
-    expect(formerStudentsNote("$5,00")).toBe("Dont paiements d'anciens élèves : $5,00 (déjà compris dans « Net exigible » et dans « Frais de l'année encaissés »).");
+    expect(formerStudentsNote("$5,00")).toBe("Dont paiements d'anciens élèves : $5,00 (déjà compris dans « Net exigible » et dans « Frais encaissés »).");
   });
 });

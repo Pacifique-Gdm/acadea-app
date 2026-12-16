@@ -47,7 +47,7 @@ test("Coordination finances et gestion Super Admin — validation finale Staging
         const title = role.includes("coordination") ? "Arriérés encaissés, hors recouvrement de l'année courante" : "Arriérés encaissés";
         const arrearsCard = page.getByText(title, { exact: role.includes("coordination") }).first().locator("..");
         await expect(arrearsCard).toContainText(formatCurrencyMoney(35, "USD"), { timeout: 60000 });
-        const currentFees = page.getByText("Frais de l'année encaissés", { exact: true }).last().locator("..");
+        const currentFees = page.getByText("Frais encaissés", { exact: true }).last().locator("..");
         await expect(currentFees).toContainText(formatCurrencyMoney(25, "USD"));
         const start = page.getByLabel("Date de début", { exact: true });
         console.log(JSON.stringify({ phase: "filtres de dates", role }));
@@ -89,7 +89,7 @@ test("Coordination finances et gestion Super Admin — validation finale Staging
           await responsive(page, `${role}-fiche`);
           await debts.scrollIntoViewIfNeeded();
           await responsive(page, `${role}-arrears`);
-          await page.getByRole("button", { name: "Imprimer PDF", exact: true }).click();
+          await page.getByRole("button", { name: "PDF", exact: true }).click();
           await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 120000 });
           const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
           await writeFile(testInfo.outputPath(`${role}-arrears.pdf`), Buffer.from(bytes));

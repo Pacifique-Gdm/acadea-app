@@ -21,7 +21,7 @@ describe("alignement du Dashboard Coordination", () => {
       });
     }
     // Décision du 30/11/2026 : ces 6 cartes ne sont plus sur aucun Dashboard (les 5 premiers chiffres restent dans « KPI financier »).
-    for (const label of ["Montant officiel", "Réductions et exonérations", "Montant net exigible", "Frais de l'année encaissés", "Montant restant", "Arriérés"]) {
+    for (const label of ["Montant officiel", "Réductions et exonérations", "Montant net exigible", "Frais encaissés", "Montant restant", "Arriérés"]) {
       expect(dashboard).not.toContain(`{ label: "${label}`);
       expect(adminDashboard).not.toContain(`{ label: "${label}`);
     }
