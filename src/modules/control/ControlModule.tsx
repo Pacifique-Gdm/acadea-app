@@ -23,6 +23,7 @@ import type { HistoricalDebt } from "../../services/financialTransactions";
 import { loadStudentArrearsBatch, loadStudentArrearsDetailsBatch } from "../../services/financialTransactions";
 import { cachedHistoricalArrears, historicalArrearsFingerprint, historicalArrearsKey, peekHistoricalArrears } from "../../services/historicalArrearsCache";
 import { PaidAmountDropdown } from "../../components/PaidAmountDropdown";
+import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
 import { arrearsFilterActive, arrearsFilterForCriterion, matchesArrearsFilter, type ArrearsTotals } from "../../utils/arrearsFilter";
 import { createAuditLog } from "../../utils/audit";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
@@ -1520,12 +1521,12 @@ export function ControlModule({
     );
   }
 
-  // Téléphone (demande de Pacifique, 16/12/2026) : de « Classe » à « Avertissement », 3 par rangée en parts égales ;
-  // « Historique » et « PDF » (Caissier : « Enregistrer » et « PDF ») en moitié-moitié. Grille de 6 colonnes au
-  // téléphone seulement : l'ordinateur et la tablette ne changent pas.
-  const phoneThird = phone ? { gridColumn: "span 2 / span 2", paddingInline: "0.25rem", gap: "0.25rem", fontSize: "0.75rem" } : undefined;
-  const phoneHalf = phone ? { gridColumn: "span 3 / span 3" } : undefined;
-  const phoneLastPdf = phone ? { gridColumn: user.role === "cashier" && !canPay ? "1 / -1" : "span 3 / span 3" } : undefined;
+  // Téléphone (demande de Pacifique, 16/12/2026) : les 8 éléments 4 par rangée, en parts égales, sur 2 lignes :
+  // Classe | Montant payé | Filtre | Nom ou matricule, puis Réinitialiser | Avertissement (Caissier : Historique) |
+  // Historique (Caissier : Enregistrer) | PDF. Au téléphone seulement : l'ordinateur et la tablette ne changent pas.
+  const phoneCell = phone ? { paddingInline: "0.25rem", gap: "0.25rem", fontSize: "0.75rem" } : undefined;
+  // Caissier sans droit d'encaisser : 7 éléments, « PDF » prend les 2 dernières places (pas de vide).
+  const phoneLastPdf = phone ? { ...phoneCell, ...(user.role === "cashier" && !canPay ? { gridColumn: "span 2 / span 2" } : {}) } : undefined;
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
@@ -1535,15 +1536,15 @@ export function ControlModule({
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
           {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line style={phone ? { gridTemplateColumns: "repeat(6, minmax(0, 1fr))" } : undefined}>
-              <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneThird} aria-label="Classe">
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line style={phone ? { gridTemplateColumns: "repeat(4, minmax(0, 1fr))", columnGap: "0.25rem" } : undefined}>
+              <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneCell} aria-label="Classe">
                 <option value="" disabled hidden>Classe</option>
                 <option value="all">Toutes</option>
                 {classChoices.map((choice) => <option key={choice.key} value={choice.key}>{choice.label}</option>)}
               </select>
-              <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions} className="lg:flex-1 lg:basis-0 max-sm:col-span-2 max-sm:[&>button]:!gap-0.5 max-sm:[&>button]:!px-1 max-sm:[&>button]:!text-xs max-[399px]:[&>button]:!text-[11px] max-[399px]:[&>button>svg]:!h-3 max-[399px]:[&>button>svg]:!w-3" />
-              <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full lg:flex-1 lg:basis-0" style={phoneThird} placeholder="Filtre" ariaLabel="Filtre" />
-              <label className="flex h-10 min-w-0 w-full items-center gap-2 rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneThird}>
+              <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions} className="lg:flex-1 lg:basis-0 max-sm:[&>button]:!gap-0.5 max-sm:[&>button]:!px-1 max-sm:[&>button]:!text-[11px] max-[399px]:[&>button>svg]:hidden" />
+              <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full lg:flex-1 lg:basis-0" style={phoneCell} placeholder="Filtre" ariaLabel="Filtre" />
+              <label className="flex h-10 min-w-0 w-full items-center gap-2 rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneCell}>
                 <Search className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                 <input
                   value={controlStudentSearch}
@@ -1553,14 +1554,16 @@ export function ControlModule({
                   aria-label="Rechercher un élève dans le contrôle"
                 />
               </label>
-              <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0 max-sm:[&>svg]:hidden max-[399px]:!text-[11px]" style={phoneThird} type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>
-              {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0 max-sm:[&>svg]:hidden max-[399px]:!text-[11px]" style={phoneThird} type="button" title="Avertissement" aria-label="Avertissement">
-                <Bell className="h-4 w-4" /> Avertissement
+              {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule). */}
+              {phone ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
+              {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" style={phoneCell} type="button" title="Avertissement" aria-label="Avertissement">
+                {/* Téléphone : l'icône cloche seule (le mot reste au survol et pour les lecteurs d'écran). */}
+                <Bell className="h-4 w-4" /> <span className="max-sm:hidden">Avertissement</span>
               </button>}
-              <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={user.role === "cashier" ? phoneThird : phoneHalf} type="button">
+              <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneCell} type="button">
                 Historique
               </button>
-              {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneHalf} type="button">
+              {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs max-sm:[&>svg]:hidden" style={phoneCell} type="button">
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
               <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" style={phoneLastPdf} type="button">

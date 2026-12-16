@@ -367,7 +367,8 @@ export function StudentsModule({
           </button>
           </div>
         </div>
-        {structuredClassesLoaded && filterOptionChoices.length === 0 && <Notice tone="info" role="status" className="mb-3">{classFilter ? "Aucune option disponible pour la classe sélectionnée." : sectionFilter !== "all" ? "Aucune option disponible pour cette section." : "Aucune option disponible pour les classes accessibles."}</Notice>}
+        {/* 16/12/2026 (Pacifique) : plus de texte « Aucune option disponible pour cette section. » : la liste affiche déjà « Aucune option ». */}
+        {structuredClassesLoaded && filterOptionChoices.length === 0 && (classFilter || sectionFilter === "all") && <Notice tone="info" role="status" className="mb-3">{classFilter ? "Aucune option disponible pour la classe sélectionnée." : "Aucune option disponible pour les classes accessibles."}</Notice>}
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
         {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
         {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" />}
