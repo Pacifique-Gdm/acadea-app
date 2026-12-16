@@ -3,7 +3,7 @@ import { countLabel } from "../../utils/plural";
 import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, TriangleAlert, X } from "lucide-react";
 import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
@@ -1557,8 +1557,9 @@ export function ControlModule({
               {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule). */}
               {phone ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
               {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" style={phoneCell} type="button" title="Avertissement" aria-label="Avertissement">
-                {/* Téléphone : l'icône cloche seule (le mot reste au survol et pour les lecteurs d'écran). */}
-                <Bell className="h-4 w-4" /> <span className="max-sm:hidden">Avertissement</span>
+                {/* Téléphone (décision de Pacifique, 16/12/2026) : le triangle d'avertissement seul, pas la cloche (déjà celle des
+                    notifications en haut) ; le nom « Avertissement » reste annoncé par aria-label. Ordinateur inchangé. */}
+                {phone ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" />} <span className="max-sm:hidden">Avertissement</span>
               </button>}
               <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneCell} type="button">
                 Historique
