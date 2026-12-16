@@ -18,7 +18,7 @@ const schools = [{ id: "a", currency: "USD" }, { id: "b", currency: "USD" }] as 
 const filters: CoordinationStudentFilters = { schools, years: [], selectedSchoolId: "", selectedYearId: "", filterSchoolId: "", search: "", status: "all", className: "", option: "", allowedSections: [] };
 // 4 000 élèves : 2 000 de l'école A puis 2 000 de l'école B ; un seul élève de B a des arriérés ≥ 100.
 const TOTAL = 4000;
-const student = (i: number) => ({ id: `s${i}`, schoolId: i < 2000 ? "a" : "b", schoolYearId: "y", className: "1ère" } as Student);
+const student = (i: number) => ({ id: `s${i}`, schoolId: i < 2000 ? "a" : "b", schoolYearId: "y", className: "1ère Primaire" } as Student);
 const rateLimited = () => Object.assign(new Error("Trop de tentatives. Veuillez patienter quelques instants avant de réessayer."), { status: 429, retryAfter: 60 });
 
 beforeEach(() => {
