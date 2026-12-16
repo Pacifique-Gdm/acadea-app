@@ -23,6 +23,8 @@ type FinancialResponse = {
   idempotent?: boolean;
   error?: string;
   code?: string;
+  /** Secondes à attendre quand le serveur refuse pour « trop de demandes » (429). */
+  retryAfter?: number;
   debts?: HistoricalDebt[];
   settled?: HistoricalDebt[];
   totals?: ArrearsTotals;
@@ -44,12 +46,15 @@ export type StudentRefundReceipt = { expenseId: string; receiptNumber: string; a
 export class FinancialRequestError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Délai d'attente (secondes) demandé par le serveur après un refus « trop de demandes ». */
+  readonly retryAfter?: number;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, retryAfter?: number) {
     super(message);
     this.name = "FinancialRequestError";
     this.status = status;
     this.code = code;
+    if (typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0) this.retryAfter = retryAfter;
   }
 }
 
@@ -70,7 +75,7 @@ async function financialRequest(input: Record<string, unknown> & { action: Finan
   const { response, payload } = await postFinancial<FinancialResponse>(input, !/^(?:list|search)-/.test(input.action));
   if (!response.ok) throw new FinancialRequestError(response.status,
     typeof payload.code === "string" ? payload.code : response.status === 429 ? "resource-exhausted" : "unknown",
-    apiErrorMessage(response.status, payload, "Opération financière impossible."));
+    apiErrorMessage(response.status, payload, "Opération financière impossible."), payload.retryAfter);
   return payload;
 }
 

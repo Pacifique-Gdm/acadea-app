@@ -38,6 +38,22 @@ export function buildControlFeeGroups(feeTypes: FeeType[], classKey: string, cla
   );
 }
 
+/** « Tous les frais ≥ / < » (Contrôle) : le TOTAL payé par l'élève sur l'ensemble de ses frais de l'année,
+ * comparé au montant saisi, au centime (comme le filtre d'un frais précis compare le total payé sur ce frais).
+ * Avant (défaut corrigé le 16/12) : chaque frais était comparé seul au montant : un élève qui avait tout payé
+ * (50 + 200 pour un seuil de 100) n'était jamais trouvé par « ≥ » et toujours trouvé par « < ».
+ * Un élève sans aucun frais de l'année n'entre dans aucun des deux côtés. */
+export function matchesAllFeesPaidFilter(feeSummaries: readonly { paid: number }[], comparator: "all-fees-gte" | "all-fees-lt", thresholdMinor: number) {
+  if (feeSummaries.length === 0) return false;
+  const paidMinor = toMoneyMinor(sumMoney(feeSummaries.map((summary) => summary.paid)));
+  return comparator === "all-fees-gte" ? paidMinor >= thresholdMinor : paidMinor < thresholdMinor;
+}
+
+/** Libellé du critère « Tous les frais » (titre du PDF du Contrôle). */
+export function allFeesCriterionLabel(comparator: "all-fees-gte" | "all-fees-lt") {
+  return comparator === "all-fees-gte" ? "Tous les frais ≥" : "Tous les frais <";
+}
+
 export function feeNamesForWarningClass(feeTypes: FeeType[], classKey: string, student?: Student) {
   if (classKey === "all") return Array.from(new Set(feeTypes.map((fee) => fee.name)));
   return feeNamesForControlClass(feeTypes, student);
