@@ -1,8 +1,9 @@
 import { countLabel } from "../../utils/plural";
 import { useEffect, useState } from "react";
 import { usePersistentMemo } from "../../hooks/usePersistentMemo";
-import { Download, FunnelX, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import { Download, Gavel, GraduationCap, School as SchoolIcon, ShieldCheck, Users, Wallet, X } from "lucide-react";
 import "./accueilTelephone.css";
+import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
 import { BlockSkeleton, FinancialKpiSkeleton, SphereGrid, type SphereItem } from "../../components/ui";
 import { buildDashboardFinancialAggregates, buildDashboardTransactionDayRows, formerStudentPaymentsOfYear } from "../../utils/dashboardStats";
 import { buildFinancialPies, financialPieAriaLabel, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "../../utils/financialPies";
@@ -577,11 +578,9 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
               className="dashboard-date-input"
             />
           </div>
-          {/* Téléphone (16/12/2026) : l'icône seule, pour tenir sur une ligne avec les 2 dates et « PDF ». */}
-          <button onClick={resetDashboardDateFilter} type="button" aria-label="Réinitialiser" title="Réinitialiser" data-accueil-reinitialiser className="inline-flex items-center justify-center rounded border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-mint hover:text-mint">
-            <FunnelX aria-hidden="true" className="h-4 w-4 sm:hidden" />
-            <span className="hidden sm:inline">Réinitialiser</span>
-          </button>
+          {/* « Réinitialiser » — téléphone (16/12/2026) : l'icône seule, pour tenir sur une ligne avec les 2 dates et « PDF ».
+              Même bouton que le Contrôle (components/ui/ResetFiltersButton). */}
+          <ResetFiltersButton onClick={resetDashboardDateFilter} accueil />
           <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
             <Download className="h-4 w-4" /> PDF
           </button>
