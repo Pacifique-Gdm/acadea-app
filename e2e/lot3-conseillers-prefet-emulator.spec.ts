@@ -18,6 +18,8 @@ const ROLES = [
   ["pedagogique", "pedagogical_advisor", {}],
   ["orientation", "orientation_advisor", {}],
   ["prefet", "study_director", { studyFunction: "prefect_of_studies" }],
+  // Même écran que le Préfet pour les cartes du bas (icônes ajoutées aussi) : captures demandées par la session mère.
+  ["directeur", "study_director", {}],
 ] as const;
 
 async function shoot(page: Page, name: string, widths: readonly number[] = [320, 430, 1366]) {
@@ -79,13 +81,13 @@ test("lot 3 : Conseillers et Préfet (captures 320, 430, 1366)", async ({ browse
     for (const [key] of ROLES) {
       const { page, context } = await f.session(browser, key, handlers);
       await shoot(page, `accueil-${key}`);
-      if (key === "prefet") {
+      if (key === "prefet" || key === "directeur") {
         // La page défile à l'intérieur : capture du bas (cartes du bas) à 320 et 430.
         for (const width of [320, 430]) {
           await page.setViewportSize({ width, height: 900 });
           await page.locator("main").evaluate((main) => main.scrollTo(0, main.scrollHeight));
           await page.waitForTimeout(500);
-          await page.screenshot({ path: `${OUT}/accueil-prefet-bas-${width}.png` });
+          await page.screenshot({ path: `${OUT}/accueil-${key}-bas-${width}.png` });
         }
       }
       if (key === "pedagogique") {
