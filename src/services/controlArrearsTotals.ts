@@ -1,6 +1,31 @@
+import type { Payment, Student } from "../types";
 import type { ArrearsTotals } from "../utils/arrearsFilter";
-import { arrearsFingerprints, type ArrearsPayment, type ArrearsStudent } from "./dashboardArrearsCache";
 import { loadStudentArrearsBatch } from "./financialTransactions";
+
+export type ArrearsStudent = Pick<Student, "id" | "schoolId" | "schoolYearId" | "financialSupport">;
+export type ArrearsPayment = Pick<Payment, "id" | "amount" | "studentId" | "currentStudentId" | "schoolYearId">;
+
+const paymentRow = ({ id, amount, studentId, currentStudentId, schoolYearId }: ArrearsPayment) => [id, amount, studentId ?? "", currentStudentId ?? "", schoolYearId ?? ""];
+const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+
+/** Empreinte de chaque élève : sa fiche financière et ses paiements connus. Un paiement qu'on ne peut rattacher
+ * à aucun élève de la liste change l'empreinte de TOUS les élèves, par prudence. (Reprise de l'ancienne mémoire
+ * des arriérés de l'Accueil, supprimée le 16/12/2026 : l'Accueil ne calcule plus aucun arriéré.) */
+export function arrearsFingerprints(students: readonly ArrearsStudent[], payments: readonly ArrearsPayment[]) {
+  const ids = new Set(students.map((student) => student.id));
+  const owned = new Map<string, ArrearsPayment[]>();
+  const unmatched: ArrearsPayment[] = [];
+  for (const payment of payments) {
+    const owners = [payment.currentStudentId, payment.studentId].filter((id, index, all): id is string => Boolean(id) && ids.has(id as string) && all.indexOf(id) === index);
+    if (!owners.length) unmatched.push(payment);
+    for (const owner of owners) owned.set(owner, [...(owned.get(owner) ?? []), payment]);
+  }
+  const unmatchedPrint = JSON.stringify([...unmatched].sort(byId).map(paymentRow));
+  return new Map(students.map((student) => [student.id, JSON.stringify([
+    student.id, student.schoolId, student.schoolYearId, student.financialSupport ?? null,
+    [...(owned.get(student.id) ?? [])].sort(byId).map(paymentRow), unmatchedPrint,
+  ])]));
+}
 
 /** Filtre « Arriérés ≥ / < » de l'onglet Contrôle (Administrateur de l'école, Caissier).
  *

@@ -2,7 +2,7 @@
 // Après elle, rien du compte précédent ne reste sur l'appareil, SAUF ses brouillons non envoyés
 // (ils restent chiffrés, réservés à son compte, et partent à sa prochaine connexion).
 import { clearPersistentMemo } from "../hooks/usePersistentMemo";
-import { clearDashboardArrearsCache } from "./dashboardArrearsCache";
+import { clearControlArrearsTotals } from "./controlArrearsTotals";
 import { clearExpenseCurrencyCache } from "./expenseCurrencyCache";
 import { clearHistoricalArrearsCache } from "./historicalArrearsCache";
 import { deleteOfflineContexts, deleteOldConfirmedOperations } from "./offlineQueue";
@@ -23,7 +23,7 @@ export async function closeDisplayedNotifications(): Promise<number> {
 export async function cleanDeviceAfterSession(): Promise<DeviceCleanupReport> {
   const report: DeviceCleanupReport = { memory: false, expenseCurrencies: false, offlineContexts: 0, sessionStorage: false, notifications: 0 };
   // Mémoire de l'onglet (calculs, arriérés, photos lues avec l'identité du compte).
-  clearPersistentMemo(); clearDashboardArrearsCache(); clearHistoricalArrearsCache(); clearStudentPhotoUrls();
+  clearPersistentMemo(); clearControlArrearsTotals(); clearHistoricalArrearsCache(); clearStudentPhotoUrls();
   report.memory = true;
   // Devises des dépenses : mémoire + stockage du navigateur.
   clearExpenseCurrencyCache(true); report.expenseCurrencies = true;
