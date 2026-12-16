@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { formatMoneyInput, parseMoneyEdit } from "../../utils/currency";
 import { moneyInputCaret } from "../../utils/moneyInputCaret";
 
-export function MoneyInput({ value, onChange, className = "input", placeholder = "Montant", disabled, max, ariaLabel }: {
+export function MoneyInput({ value, onChange, className = "input", placeholder = "Montant", disabled, max, ariaLabel, style }: {
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -10,6 +10,8 @@ export function MoneyInput({ value, onChange, className = "input", placeholder =
   disabled?: boolean;
   max?: number;
   ariaLabel?: string;
+  /** Placement dans une grille (par exemple 3 par rangée au téléphone). */
+  style?: CSSProperties;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const pendingCaret = useRef<{ raw: string; position: number } | null>(null);
@@ -38,6 +40,7 @@ export function MoneyInput({ value, onChange, className = "input", placeholder =
     disabled={disabled}
     data-max={max}
     className={className}
+    style={style}
     placeholder={placeholder}
     aria-label={ariaLabel}
   />;

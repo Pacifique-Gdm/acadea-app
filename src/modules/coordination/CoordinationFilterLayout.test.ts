@@ -36,7 +36,7 @@ describe("disposition des filtres Coordination et Sous-coordination", () => {
   it("masque les résultats périmés pendant la recherche et verrouille les PDF jusqu'à la fin", () => {
     expect(page).toContain("pageKey !== currentPageKey && errorKey !== currentPageKey");
     expect(page).toContain("rows: pageKey === currentPageKey ? page.rows : []");
-    expect(control).toContain('amountComparator && amountThreshold ? "Recherche..." : "Chargement du contrôle…"');
+    expect(control).toContain('amountComparator && amountThreshold ? "Recherche des élèves…" : "Chargement du contrôle…"');
     expect(control).toContain("if (pdfExportingRef.current) return;");
     expect(control).toContain("finally { pdfExportingRef.current = false; setPdfExporting(false); }");
     expect(control).toContain('pdfExporting ? "En cours..." : "PDF"');
