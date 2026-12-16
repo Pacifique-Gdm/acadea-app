@@ -182,10 +182,7 @@ export default async function handler(req, res) {
     const action = ["create-payment", "create-expense", "create-cash-inflow", "update-payment", "update-expense", "delete-payment", "delete-expense", "change-student-class", "list-arrears", "list-arrears-batch", "search-former-students", "list-former-debts", "list-former-students"].includes(requestedAction) ? requestedAction : "invalid";
     const authorizedCaller = authorizeFinancialCaller(caller, action);
     await requireActiveApiUser(db, authorizedCaller);
-    // « list-arrears-batch » (filtre « Arriérés » du Contrôle) : une demande par paquet de 50 élèves. Avec 15 par
-    // minute, une école de plus de 750 élèves était toujours refusée (429) ; même budget de 60 par minute que la
-    // lecture des arriérés de la Coordination. Lecture seule, toujours limitée à l'école de la personne connectée.
-    const rate = action === "create-payment" || action === "create-expense" || action === "create-cash-inflow" || action === "list-arrears-batch" ? API_RATE_LIMITS.FINANCE_CREATE : API_RATE_LIMITS.FINANCE_MUTATE;
+    const rate = action === "create-payment" || action === "create-expense" || action === "create-cash-inflow" ? API_RATE_LIMITS.FINANCE_CREATE : API_RATE_LIMITS.FINANCE_MUTATE;
     await enforceApiRateLimit({ db, actorId: authorizedCaller.uid, schoolId: authorizedCaller.schoolId, action: `finance.${action}`, idempotencyKey: typeof body.clientRequestId === "string" ? body.clientRequestId : undefined, ...rate });
     const result = action === "search-former-students" ? await searchFormerStudents({ db, caller: authorizedCaller, body })
       : action === "list-former-debts" ? await listFormerStudentDebts({ db, caller: authorizedCaller, body })
