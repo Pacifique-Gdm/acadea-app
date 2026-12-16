@@ -19,7 +19,14 @@ async function call(input: Record<string, unknown>) {
   const token = await getCurrentFirebaseIdToken();
   const response = await fetch(resolveApiUrl("/api/manage-coordination"), { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(input) });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.error || "Opération Coordination impossible.");
+  if (!response.ok) {
+    // Même message qu'avant ; le code HTTP et le délai d'attente (refus « trop de demandes ») sont gardés pour
+    // que le filtre « Arriérés » du Contrôle attende au lieu d'échouer (correction A, 16/12/2026).
+    const error = new Error(payload.error || "Opération Coordination impossible.") as Error & { status?: number; retryAfter?: number };
+    error.status = response.status;
+    if (typeof payload.retryAfter === "number" && payload.retryAfter > 0) error.retryAfter = payload.retryAfter;
+    throw error;
+  }
   return payload;
 }
 

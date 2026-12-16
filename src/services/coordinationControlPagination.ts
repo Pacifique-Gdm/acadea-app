@@ -2,10 +2,11 @@ import { collection, getDocs, query, where, type Firestore } from "@firebase/fir
 import { db } from "../firebase";
 import type { CashInflow, Expense, FeeType, Payment, School, Student } from "../types";
 import { getStudentFeeSummaries, type StudentFeeSummary } from "../utils/studentFeeSummary";
-import { buildControlFeeGroups } from "../utils/controlFilters";
+import { buildControlFeeGroups, matchesAllFeesPaidFilter } from "../utils/controlFilters";
 import { COORDINATION_STUDENT_PAGE_SIZE, loadCoordinationStudentPage, type CoordinationStudentCursor, type CoordinationStudentFilters } from "./coordinationStudentPagination";
 import { loadCoordinationStudentArrearsBatch } from "./coordinationService";
 import { arrearsFilterActive, emptyArrearsFilter, matchesArrearsFilter, type ArrearsFilter, type ArrearsTotals } from "../utils/arrearsFilter";
+import { loadControlArrearsTotals } from "./controlArrearsTotals";
 import { mapCoordinationSchoolBatches } from "./coordinationSchoolBatches";
 import { sumMoney, toMoneyMinor } from "../utils/money";
 import { historyPaymentStudentIds, readSchoolStudentsByIds } from "./controlHistoryStudents";
@@ -66,14 +67,20 @@ export function controlRowMatches(row: ControlRow, filter: ControlAmountFilter) 
   let thresholdMinor: number;
   try { thresholdMinor = toMoneyMinor(threshold); } catch { return false; }
   if (thresholdMinor < 0) return false;
-  if (comparator === "all-fees-gte") return row.feeSummaries.length > 0 && row.feeSummaries.every((summary) => toMoneyMinor(summary.paid) >= thresholdMinor);
-  if (comparator === "all-fees-lt") return row.feeSummaries.some((summary) => toMoneyMinor(summary.paid) < thresholdMinor);
+  // « Tous les frais ≥ / < » : total payé sur l'ensemble des frais, au centime (même règle que le Contrôle de l'école).
+  if (comparator === "all-fees-gte" || comparator === "all-fees-lt") return matchesAllFeesPaidFilter(row.feeSummaries, comparator, thresholdMinor);
   const match = comparator.match(/^fee:(.+):(gte|lt)$/);
   if (!match) return true;
   const summaries = row.feeSummaries.filter((item) => item.feeName.trim().toLowerCase() === match[1] || item.feeTypeId === match[1]);
   if (!summaries.length) return false;
   const paidMinor = toMoneyMinor(sumMoney(summaries.map((summary) => summary.paid)));
   return match[2] === "gte" ? paidMinor >= thresholdMinor : paidMinor < thresholdMinor;
+}
+
+/** Mémoire des arriérés propre à la Coordination : ses écoles et leurs frais (un frais changé recalcule tout). */
+function coordinationArrearsScope(filters: CoordinationStudentFilters, fees: readonly FeeType[]) {
+  const schoolIds = filters.schools.map((school) => school.id).sort();
+  return `coordination\u001f${schoolIds.join("|")}\u001f${JSON.stringify(fees.filter((fee) => schoolIds.includes(fee.schoolId)).map((fee) => JSON.stringify(fee)).sort())}`;
 }
 
 export async function loadCoordinationControlPage(filters: CoordinationStudentFilters, fees: FeeType[], amountFilter: ControlAmountFilter, cursor?: CoordinationControlCursor, arrearsFilter: ArrearsFilter = emptyArrearsFilter): Promise<CoordinationControlPage> {
@@ -86,10 +93,8 @@ export async function loadCoordinationControlPage(filters: CoordinationStudentFi
     const page = await loadCoordinationStudentPage(filters, studentCursor);
     fetchedStudents += page.fetchedDocuments;
     studentCursor = page.nextCursor; exhausted = !page.nextCursor;
-    const [payments, arrears] = await Promise.all([
-      loadControlPagePayments(page.students),
-      arrearsFilterActive(arrearsFilter) && page.students.length ? loadCoordinationStudentArrearsBatch(page.students.map((student) => student.id)) : Promise.resolve<ArrearsTotals>({}),
-    ]);
+    const payments = await loadControlPagePayments(page.students);
+    const candidates: Array<{ row: ControlRow; school: CoordinationStudentFilters["schools"][number] }> = [];
     for (const student of page.students) {
       // The shared fee helper expects a single school/year scope.
       const scopedFees = fees.filter((fee) => fee.schoolId === student.schoolId && fee.schoolYearId === student.schoolYearId);
@@ -97,7 +102,16 @@ export async function loadCoordinationControlPage(filters: CoordinationStudentFi
       const balance = feeSummaries.reduce((total, item) => ({ expected: sumMoney([total.expected, item.expected]), paid: sumMoney([total.paid, item.paid]), remaining: sumMoney([total.remaining, item.remaining]) }), { expected: 0, paid: 0, remaining: 0 });
       const row = { student, feeSummaries, balance, progress: balance.expected ? Math.min(100, Math.round(balance.paid / balance.expected * 100)) : 0 };
       const school = filters.schools.find((item) => item.id === student.schoolId);
-      if (school && controlRowMatches(row, amountFilter) && matchesArrearsFilter(arrears[student.id], arrearsFilter, school)) pending.push(row);
+      if (school && controlRowMatches(row, amountFilter)) candidates.push({ row, school });
+    }
+    // Correction A (16/12/2026) : arriérés demandés seulement pour les élèves déjà retenus (école du critère),
+    // gardés en mémoire par élève, et attente du délai du serveur en cas de « trop de demandes » au lieu d'échouer.
+    const arrears: ArrearsTotals = arrearsFilterActive(arrearsFilter) && candidates.length
+      ? await loadControlArrearsTotals({ scope: coordinationArrearsScope(filters, fees), schoolYearId: "coordination",
+        students: candidates.map(({ row }) => row.student), payments, loader: (_year, ids) => loadCoordinationStudentArrearsBatch(ids) }) ?? {}
+      : {};
+    for (const { row, school } of candidates) {
+      if (matchesArrearsFilter(arrears[row.student.id], arrearsFilter, school)) pending.push(row);
     }
   }
   return { rows, fetchedStudents, nextCursor: pending.length || !exhausted ? { pending, studentCursor, exhausted } : undefined };
