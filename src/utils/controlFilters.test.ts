@@ -127,7 +127,7 @@ describe("filtres du Contrôle", () => {
     const source = readFileSync(new URL("../modules/control/ControlModule.tsx", import.meta.url), "utf8");
     expect(source).toContain("useDeferredValue(amountThreshold)");
     expect(source).toContain("deferredAmountThreshold !== amountThreshold || filterArrearsLoading");
-    expect(source).toContain('{amountSearching && <p role="status">Recherche...</p>}');
+    expect(source).toContain('{amountSearching && !filterArrearsError && <LoadingSkeleton label="Recherche des élèves…" shape="rows" />}');
     expect(source).toContain("if (pdfExportingRef.current || refreshing || refreshError) return;");
     expect(source).toContain("try { await generateFilteredStudentsPdf(); }");
     expect(source).toContain("finally { pdfExportingRef.current = false; setPdfExporting(false); }");
