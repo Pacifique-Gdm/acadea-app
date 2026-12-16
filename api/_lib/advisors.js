@@ -113,6 +113,7 @@ export function computeAdvisorStudents({ sections, students }) {
       name: studentDisplayName(student),
       matricule: textField(student.matricule),
       className: textField(student.className),
+      option: textField(student.option),
       section: comparableSection(student.section) ?? textField(student.section),
       gender: textField(student.gender),
       status: textField(student.status) || "ACTIVE",

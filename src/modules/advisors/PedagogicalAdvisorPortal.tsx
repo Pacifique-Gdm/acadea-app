@@ -4,7 +4,7 @@
 // Retiré : création d'enseignant, publication des cotes, périodes, écriture du calendrier, demandes d'indisponibilité.
 // AUCUN accès à l'argent de l'école. Rechargement par la flèche ronde de l'en-tête (pas de bouton « Actualiser »).
 import { useState, type ReactNode } from "react";
-import { BookOpenCheck, CalendarDays, CalendarRange, GraduationCap, MessageSquare, Library } from "lucide-react";
+import { BookOpen, BookOpenCheck, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Clock, GraduationCap, MessageSquare, Library, UserX, Users } from "lucide-react";
 import { AdminDrawer, SphereGrid } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
@@ -32,12 +32,13 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
   const metrics = overview.value?.metrics;
   // Lot H : 6e carte « Visites de classe » (ses fiches de l'année ; même lecture que l'onglet « Visites »).
   const visits = useAdvisorData<{ visits: ClassVisit[] }>("class-visits-list", scope, activeTab === "dashboard");
+  // 16/12/2026 (Pacifique) : petites icônes, 3 cartes par rangée sur téléphone et ordinateur, comme l'Accueil de l'Administrateur.
   const cards = [
-    ["Enseignants", metrics?.teachers, "indigo"],
-    ["Matières utilisées", metrics?.subjects, "violet"],
-    ["Affectations", metrics?.assignments, "vert"],
-    ["Charge totale", metrics?.workload, "ambre"],
-    ["Sans affectation", metrics?.teachersWithoutAssignment, "corail"],
+    ["Enseignants", metrics?.teachers, "indigo", Users],
+    ["Matières utilisées", metrics?.subjects, "violet", BookOpen],
+    ["Affectations", metrics?.assignments, "vert", ClipboardList],
+    ["Charge totale", metrics?.workload, "ambre", Clock],
+    ["Sans affectation", metrics?.teachersWithoutAssignment, "corail", UserX],
   ] as const;
   const close = () => setDrawer(null);
   const feeAllocationVisible = useFeeAllocationVisible(user);
@@ -45,8 +46,8 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "dashboard" && <section className="grid gap-4">
       {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <Notice tone="info" role="status">{NO_TEACHER_IN_SECTION}</Notice>}
       <SphereGrid items={[
-        ...cards.map(([label, value, tone]) => ({ label, value: value ?? (overview.error ? "—" : undefined), tone })),
-        { label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", onClick: () => setActiveTab("visits") },
+        ...cards.map(([label, value, tone, icon]) => ({ label, value: value ?? (overview.error ? "—" : undefined), tone, icon })),
+        { label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", icon: ClipboardCheck, onClick: () => setActiveTab("visits") },
       ]} /></section>}
     {activeTab === "teachers" && <AdvisorTeachersContent overview={overview.value} loading={overview.loading} error={overview.error} onRetry={overview.retry} />}
     {/* 15/12/2026 : le titre est dans le contenu (« Fiches de visite », « Fiche de visite », « Nouvelle fiche de visite »). */}
@@ -70,7 +71,7 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
       myOwnSpaceFamily({ user, school, staffChildren: true }),
     ]} />}
   </main>
-  {drawer === "students" && <AdminDrawer title="Élèves" closeLabel="Fermer les élèves" onClose={close}><AdvisorStudentsContent scope={scope} /></AdminDrawer>}
+  {drawer === "students" && <AdminDrawer title="Élèves" closeLabel="Fermer les élèves" onClose={close}><AdvisorStudentsContent scope={scope} pdf={{ school, year }} /></AdminDrawer>}
   {drawer === "grades" && <AdminDrawer title="Cotes (lecture)" closeLabel="Fermer les cotes" onClose={close}><AdvisorGradesContent scope={scope} /></AdminDrawer>}
   {drawer === "library" && <LibraryDrawer audience="study_director" onClose={close} />}
   {drawer === "messages" && <AdminDrawer title="Message" closeLabel="Fermer la messagerie" onClose={close}><MessagesModule user={user} data={appData} yearData={{ parents: [], students: [], messages: appData.messages }} school={school} year={year} updateData={updateData} createId={createId} /></AdminDrawer>}

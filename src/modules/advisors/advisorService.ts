@@ -14,7 +14,8 @@ export interface AdvisorOverview {
   classes: Array<{ id: string; name: string; section: string }>;
   metrics: { teachers: number; assignments: number; subjects: number; workload: number; teachersWithoutAssignment: number };
 }
-export interface AdvisorStudent { id: string; name: string; matricule: string; className: string; section: string; gender: string; status: string }
+// option : envoyée par le serveur quand elle existe (16/12/2026), pour le filtre « Option ».
+export interface AdvisorStudent { id: string; name: string; matricule: string; className: string; section: string; gender: string; status: string; option?: string }
 export interface AdvisorGradeClass { classId: string; className: string; section: string; students: number; slots: Array<{ slot: string; label: string; evaluated: number; average: number | null }> }
 export interface ClassVisit {
   id: string; classId: string; className: string; section: string;
