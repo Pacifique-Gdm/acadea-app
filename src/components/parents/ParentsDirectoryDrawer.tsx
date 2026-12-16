@@ -53,7 +53,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   );
   const classChoices = useMemo(() => buildParentsDirectoryClassChoices(entries), [entries]);
   const filteredEntries = useMemo(() => filterParentsDirectory(entries, query, classFilter), [classFilter, entries, query]);
-  // Même règle que la carte « Parents actifs » de l'Accueil.
+  // Même règle que la carte « Parents avec un enfant actif » de l'Accueil.
   const activeCount = useMemo(() => uniqueActiveParentCount(entries.map((entry) => entry.parent)), [entries]);
   const selectedEntry = entries.find((entry) => entry.parent.id === selectedParentId);
   useDrawerLevel({ back: selectedEntry ? () => setSelectedParentId("") : undefined });
@@ -242,7 +242,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
 
         <div className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3">
           <p className="text-sm font-semibold text-slate-700">{countLabel(filteredEntries.length, "parent / tuteur", "parents / tuteurs")}</p>
-          <p className="text-right text-xs font-medium text-slate-500">{formatCount(entries.length)} au total, dont {formatCount(activeCount)} {activeCount >= 2 ? "actifs" : "actif"}</p>
+          <p className="text-right text-xs font-medium text-slate-500">{formatCount(entries.length)} au total, dont {formatCount(activeCount)} avec un enfant actif</p>
         </div>
       </div>
 

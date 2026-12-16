@@ -255,7 +255,7 @@ export async function exportDashboardReportPdf({
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Élèves actifs", value: formatCount(activeStudents ?? totalStudents) },
         { label: emptyClasses > 0 ? `Nombre de classes (${emptyClassesLabel(emptyClasses)})` : "Nombre de classes", value: formatCount(totalClasses) },
-        { label: "Parents actifs", value: formatCount(totalParents) },
+        { label: "Parents avec un enfant actif", value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },

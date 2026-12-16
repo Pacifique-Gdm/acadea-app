@@ -463,7 +463,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const cards: SphereItem[] = [
     { label: "\u00c9l\u00e8ves actifs", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
     { label: "Nombre de classes", value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined, tone: "vert", icon: SchoolIcon },
-    { label: "Parents actifs", value: totalUniqueParents, tone: "violet", icon: Users },
+    { label: "Parents avec un enfant actif", value: totalUniqueParents, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
     { label: "Directeurs de discipline", value: personnelCounts.discipline_director, tone: "corail", icon: Gavel },
