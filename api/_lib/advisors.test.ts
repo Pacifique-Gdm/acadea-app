@@ -88,9 +88,24 @@ describe("Lot 10 — Conseiller pédagogique (serveur)", () => {
   it("élèves sans aucune donnée d'argent", async () => {
     const db = fakeDb(base());
     const result = await listAdvisorStudents({ db, caller: caller("adv", "pedagogical_advisor"), body: { schoolId: "s1", schoolYearId: "y1" } });
-    expect(result.students).toEqual([{ id: "e1", name: "Mukendi Jean", matricule: "M1", className: "3ème Primaire", section: "Primaire", gender: "", status: "ACTIVE" }]);
+    expect(result.students).toEqual([{ id: "e1", name: "Mukendi Jean", matricule: "M1", className: "3ème Primaire", option: "", section: "Primaire", gender: "", status: "ACTIVE" }]);
     expect(JSON.stringify(result)).not.toMatch(/balance|payments/);
     expect(computeAdvisorStudents({ sections: [], students: [{ id: "x", fullName: "A", amountDue: 9 }] })[0]).not.toHaveProperty("amountDue");
+  });
+
+  it("16/12/2026 : Élèves des Conseillers — l'option est ajoutée, mêmes élèves, aucun montant", () => {
+    const students = [
+      { id: "a", fullName: "Alpha", className: "7ème CTEB", section: "CTEB", option: " ", amountDue: 5, balance: 3 },
+      { id: "b", fullName: "Beta", className: "3ème HP", section: "Secondaire", option: "Pédagogie", amountPaid: 7 },
+      { id: "c", fullName: "Gamma", className: "4ème HP", section: "Secondaire", option: "Pédagogie", deletedAt: "2026-01-01" },
+      { id: "d", fullName: "Delta", className: "2ème Primaire", section: "Primaire", option: "X" },
+    ];
+    const rows = computeAdvisorStudents({ sections: ["CTEB", "Secondaire"], students });
+    expect(rows.map((row) => row.id).sort()).toEqual(["a", "b"]);
+    expect(rows.find((row) => row.id === "b")?.option).toBe("Pédagogie");
+    expect(rows.find((row) => row.id === "a")?.option).toBe("");
+    for (const row of rows) expect(Object.keys(row).sort()).toEqual(["className", "gender", "id", "matricule", "name", "option", "section", "status"]);
+    expect(JSON.stringify(rows)).not.toMatch(/amount|balance|paid/i);
   });
 
   it("refuse les autres rôles et les autres écoles", async () => {

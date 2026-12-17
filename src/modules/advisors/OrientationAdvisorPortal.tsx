@@ -4,7 +4,7 @@
 // Retiré : Enseignants, Horaires, création d'enseignant, publication des cotes, périodes, écriture du calendrier,
 // demandes d'indisponibilité. AUCUN accès à l'argent. Rechargement par la flèche ronde de l'en-tête.
 import { useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, CalendarRange, MessageSquare, Library } from "lucide-react";
+import { AlertTriangle, CalendarCheck, CalendarDays, CalendarRange, GraduationCap, MessageSquare, Library, NotebookPen, TrendingDown, UserCheck } from "lucide-react";
 import { AdminDrawer, ErrorNotice, LoadingSkeleton, SphereGrid } from "../../components/ui";
 import { PushNotificationSettings } from "../../components/notifications/PushNotificationPrompt";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
@@ -65,15 +65,16 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
       <ErrorNotice error={notes.error} fallback="Notes de suivi indisponibles." onRetry={notes.retry} load="Les notes de suivi n'ont pas pu être chargées" />
       <ErrorNotice error={students.error} fallback="Élèves indisponibles." onRetry={students.retry} load="Les élèves n'ont pas pu être chargés" />
       <ErrorNotice error={results.error} fallback="Résultats indisponibles." onRetry={results.retry} load="Les résultats n'ont pas pu être chargés" />
+      {/* 16/12/2026 (Pacifique) : petites icônes, 3 cartes par rangée sur téléphone et ordinateur. */}
       <SphereGrid items={[
-        { label: "Élèves suivis", value: figures?.followedStudents ?? notesMissing, tone: "turquoise" },
-        { label: "Notes de suivi du mois", value: figures?.notesThisMonth ?? notesMissing, tone: "indigo" },
-        { label: "Notes de suivi (année)", value: figures?.totalNotes ?? notesMissing, tone: "rose" },
-        { label: "Élèves de mes sections", value: priorities.students ?? (students.error ? "—" : undefined), tone: "bleu", onClick: () => setActiveTab("students") },
-        { label: "Élèves en difficulté", value: priorities.struggling ?? (results.error ? "—" : undefined), tone: "ambre", detail: `moyenne < ${ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète`, onClick: () => setActiveTab("results") },
-        { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote ?? (results.error ? "—" : notesMissing), tone: "corail", detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
+        { label: "Élèves suivis", value: figures?.followedStudents ?? notesMissing, tone: "turquoise", icon: UserCheck },
+        { label: "Notes de suivi du mois", value: figures?.notesThisMonth ?? notesMissing, tone: "indigo", icon: CalendarCheck },
+        { label: "Notes de suivi (année)", value: figures?.totalNotes ?? notesMissing, tone: "rose", icon: NotebookPen },
+        { label: "Élèves de mes sections", value: priorities.students ?? (students.error ? "—" : undefined), tone: "bleu", icon: GraduationCap, onClick: () => setActiveTab("students") },
+        { label: "Élèves en difficulté", value: priorities.struggling ?? (results.error ? "—" : undefined), tone: "ambre", icon: TrendingDown, detail: `moyenne < ${ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète`, onClick: () => setActiveTab("results") },
+        { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote ?? (results.error ? "—" : notesMissing), tone: "corail", icon: AlertTriangle, detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
       ]} /></section>}
-    {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} /></section>}
+    {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} pdf={{ school, year }} /></section>}
     {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></section>}
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
     {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}

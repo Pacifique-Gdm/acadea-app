@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.7] — 2026-12-16 — Correction
+- Conseillers et Préfet : Accueils en cartes à icônes 3 par rangée, tableau Classe | Cours | Périodes, filtres Classe/Section/Option et PDF des Élèves
+
 ## [1.79.6] — 2026-12-16 — Correction
 - Contrôle : filtre « Arriérés ≥ / < » sans boucle, « Tous les frais » sur le total payé au centime (Contrôle et Coordination)
 
