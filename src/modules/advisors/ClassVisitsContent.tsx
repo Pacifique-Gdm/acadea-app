@@ -2,6 +2,8 @@
 // - Conseiller pédagogique : crée, modifie, ENVOIE à l'enseignant et supprime SES fiches.
 // - Direction des études (fiches de ses sections) : lecture et PDF.
 // - Administrateur : lecture, PDF et suppression.
+// - 17/12/2026 (lot C) : la Direction (Préfet, Directeur des études, Directeur primaire, Directrice maternelle) crée
+//   aussi SES fiches pour SES sections ; chaque fiche dit « Créé par [nom, fonction] ».
 // 15/12/2026 : maquette acceptée par Pacifique (captures\maquettes-visites, A1 à A6, C1, C2).
 import { useState } from "react";
 import { Download, Pencil, Plus, Send, Trash2, X } from "lucide-react";
@@ -15,7 +17,7 @@ import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
 import { Notice } from "../../components/ui/Notice";
 import type { School, SchoolYear } from "../../types";
-import { day, downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
+import { createdByLabel, day, downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
 import { DeleteQuestion, PageTitle, Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "./VisitUi";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
@@ -49,8 +51,18 @@ export function VisitReply({ visit }: { visit: ClassVisit }) {
   </div>;
 }
 
-export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = false, canDelete = false, page = false, pdf }: {
+/** Texte sous le titre de la liste, selon qui regarde. */
+export function classVisitsIntro({ canWrite, canDelete = false, direction = false }: { canWrite: boolean; canDelete?: boolean; direction?: boolean }) {
+  if (canWrite && direction) return "Vos fiches de visite et celles du Conseiller pédagogique de vos sections. Le Conseiller pédagogique et l'administrateur voient les vôtres. L'enseignant voit seulement celles que vous lui envoyez.";
+  if (canWrite) return "Vos fiches de visite et celles de la Direction de vos sections. La direction des études et l'administrateur voient les vôtres. L'enseignant voit seulement celles que vous lui envoyez.";
+  if (canDelete) return "Fiches de visite des conseillers pédagogiques et de la Direction. Vous pouvez les lire, les télécharger et les supprimer.";
+  return "Fiches de visite des conseillers pédagogiques et de la Direction, en lecture seule.";
+}
+
+export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = false, canDelete = false, page = false, direction = false, pdf }: {
   scope: Scope; overview?: AdvisorOverview; canWrite: boolean; readOnlyYear?: boolean;
+  /** 17/12/2026 (lot C) : compte de la Direction qui écrit ses fiches (textes d'aide adaptés). */
+  direction?: boolean;
   /** Administrateur : peut supprimer toute fiche de son école (décision de Pacifique du 14/12). */
   canDelete?: boolean;
   /** Écran du Conseiller (page) : titres dans le contenu ; sinon dans un tiroir. */
@@ -66,7 +78,10 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>(null);
   const [notice, setNotice] = useState("");
-  const choices = visitCourseChoices(overview, editing?.input.classId ?? "", editing?.input.teacherId ?? "");
+  // La Direction n'a pas la liste des classes et enseignants du Conseiller : lue ici, seulement si elle peut écrire.
+  const ownOverview = useAdvisorData<AdvisorOverview>("advisor-overview", scope, canWrite && !readOnlyYear && !overview);
+  const formOverview = overview ?? ownOverview.value;
+  const choices = visitCourseChoices(formOverview, editing?.input.classId ?? "", editing?.input.teacherId ?? "");
   const set = (patch: Partial<ClassVisitInput>) => setEditing((current) => current && { ...current, input: { ...current.input, ...patch } });
   const selected = value?.visits.find((visit) => visit.id === selectedId);
   const writable = canWrite && !readOnlyYear;
@@ -121,8 +136,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
     return <form className="grid min-w-0 gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(false); }}>
       {page && <PageTitle title={editing.id ? "Modifier la fiche de visite" : "Nouvelle fiche de visite"}>{backCross(askCloseForm)}</PageTitle>}
       <ErrorNotice error={saveError} />
+      {!overview && <ErrorNotice error={ownOverview.error} fallback="Classes indisponibles." onRetry={ownOverview.retry} load="Les classes n'ont pas pu être chargées" />}
       <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-        <label className={fieldClass}>Classe<select className="input" required disabled={alreadySent} value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(overview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label className={fieldClass}>Classe<select className="input" required disabled={alreadySent} value={editing.input.classId} onChange={(event) => set({ classId: event.target.value, teacherId: "", subjectId: "" })}><option value="">Choisir une classe</option>{(formOverview?.classes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className={fieldClass}>Enseignant<select className="input" disabled={alreadySent} value={editing.input.teacherId} onChange={(event) => set({ teacherId: event.target.value, subjectId: "" })}><option value="">Non précisé</option>{choices.teachers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}{alreadySent && !choices.teachers.some((item) => item.id === editing.input.teacherId) && <option value={editing.input.teacherId}>{value?.visits.find((visit) => visit.id === editing.id)?.teacherName || "Enseignant"}</option>}</select></label>
         <label className={fieldClass}>Cours<select className="input" value={editing.input.subjectId} onChange={(event) => set({ subjectId: event.target.value })}><option value="">Non précisé</option>{choices.subjects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className={fieldClass}>Date de la visite<input className="input" type="date" required value={editing.input.visitDate} onChange={(event) => set({ visitDate: event.target.value })} /></label>
@@ -133,7 +149,9 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
       </div>
       {alreadySent
         ? <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">Fiche déjà envoyée à l'enseignant le {day(editing.sentAt)} : il verra vos changements. L'enseignant ne peut plus être changé.</p>
-        : <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">« Enregistrer » : la direction des études et l'administrateur voient la fiche. « Envoyer » : l'enseignant la voit aussi et peut répondre.</p>}
+        : <p className="rounded border border-blue-200 bg-blue-50 p-3 text-left text-sm text-blue-900">{direction
+          ? "« Enregistrer » : le Conseiller pédagogique et l'administrateur voient la fiche. « Envoyer » : l'enseignant la voit aussi et peut répondre."
+          : "« Enregistrer » : la direction des études et l'administrateur voient la fiche. « Envoyer » : l'enseignant la voit aussi et peut répondre."}</p>}
       {!alreadySent && !editing.input.teacherId && <p className="text-left text-xs text-slate-500">Choisissez l'enseignant pour pouvoir envoyer la fiche.</p>}
       <TwoButtons>
         {alreadySent
@@ -152,7 +170,8 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
       <div className={visitCard}>
         <p className="break-words font-semibold text-ink">{visitTitle(selected)}</p>
         {selected.teacherName && <p className="break-words text-sm text-slate-700">{selected.teacherName}</p>}
-        <p className="break-words text-xs text-slate-500">{visitDateLine(selected, !canWrite, "Conseiller pédagogique")}</p>
+        <p className="break-words text-xs text-slate-500">{visitDateLine(selected, false)}</p>
+        <p className="break-words text-xs font-medium text-slate-600" data-visit-author>{createdByLabel(selected)}</p>
         <Pill tone={status.tone}>{status.label}</Pill>
       </div>
       <VisitBody visit={selected} />
@@ -169,9 +188,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
 
   return <div className="grid min-w-0 gap-3">
     {page && <PageTitle title="Fiches de visite" />}
-    <p className="text-left text-sm text-slate-600">{canWrite
-      ? "Vos fiches de visite. La direction des études et l'administrateur les voient. L'enseignant voit seulement celles que vous lui envoyez."
-      : canDelete ? "Fiches de visite des conseillers pédagogiques. Vous pouvez les lire, les télécharger et les supprimer." : "Fiches de visite des conseillers pédagogiques, en lecture seule."}</p>
+    <p className="text-left text-sm text-slate-600">{classVisitsIntro({ canWrite, canDelete, direction })}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {writable && <VisitButton primary icon={Plus} onClick={() => startEdit()}>Nouvelle fiche de visite</VisitButton>}
     <ErrorNotice error={error} fallback="Fiches de visite indisponibles." onRetry={retry} load="Les fiches de visite n'ont pas pu être chargées" />
@@ -182,7 +199,8 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
       return <article key={visit.id} className={visitArticle} data-visit-card>
         <p className="break-words font-semibold text-ink">{visitTitle(visit)}</p>
         {visit.teacherName && <p className="break-words text-sm text-slate-700">{visit.teacherName}</p>}
-        <p className="break-words text-xs text-slate-500">{visitDateLine(visit, !canWrite)}</p>
+        <p className="break-words text-xs text-slate-500">{visitDateLine(visit, false)}</p>
+        <p className="break-words text-xs font-medium text-slate-600" data-visit-author>{createdByLabel(visit)}</p>
         <Pill tone={status.tone}>{status.label}</Pill>
         <TwoButtons bottom>
           <VisitButton onClick={() => { setNotice(""); setSelectedId(visit.id); }}>Voir la fiche</VisitButton>

@@ -50,6 +50,18 @@ export function visitDateLine(visit: Pick<ClassVisit, "visitDate" | "nextVisitDa
     visit.nextVisitDate ? `prochaine visite le ${day(visit.nextVisitDate)}` : ""].filter(Boolean).join(" · ");
 }
 
+/** 17/12/2026 (lot C) : « Créé par M. Ilunga, Préfet d'études ». Ancienne fiche ou note : fonction du conseiller. */
+export function createdByLabel(item: { authorName?: string; authorFunction?: string }, advisorLabel = "Conseiller pédagogique") {
+  const fn = item.authorFunction?.trim() || advisorLabel;
+  const name = item.authorName?.trim();
+  return name && name !== fn ? `Créé par ${name}, ${fn}` : `Créé par ${fn}`;
+}
+const authorText = (item: { authorName?: string; authorFunction?: string }, advisorLabel: string) => {
+  const fn = item.authorFunction?.trim() || advisorLabel;
+  const name = item.authorName?.trim();
+  return name && name !== fn ? `${name}, ${fn}` : fn;
+};
+
 const fileSafe = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "fiche";
 const paragraph = (text?: string) => `<p style="white-space:pre-line;text-align:left">${escapePdfHtml(text?.trim() || "—")}</p>`;
 
@@ -61,7 +73,7 @@ export function classVisitPdfSections(visit: ClassVisit) {
       { label: "Enseignant", value: visit.teacherName || "Non précisé" },
       { label: "Date de la visite", value: day(visit.visitDate) || "—" },
       { label: "Prochaine visite", value: day(visit.nextVisitDate) || "—" },
-      { label: "Écrite par", value: `${visit.authorName || "Conseiller pédagogique"}, Conseiller pédagogique` },
+      { label: "Écrite par", value: authorText(visit, "Conseiller pédagogique") },
       { label: "Section", value: visit.section || "—" },
       { label: "Réponse", value: reply },
     ], { columns: 3 }),
@@ -88,7 +100,7 @@ export function orientationNotePdfSections(note: OrientationNote, kindLabel: str
       { label: "Classe", value: note.className || "—" },
       { label: "Type", value: kindLabel },
       { label: "Date", value: day(note.noteDate) || "—" },
-      { label: "Écrite par", value: `${note.authorName || "Conseiller d'orientation"}, Conseiller d'orientation` },
+      { label: "Écrite par", value: authorText(note, "Conseiller d'orientation") },
       { label: "Section", value: note.section || "—" },
     ], { columns: 3 }),
     `<p style="border:1px solid #fcd34d;background:#fffbeb;color:#78350f;font-weight:700;padding:10px;margin:12px 0;text-align:left">${escapePdfHtml(NOTE_PDF_CONFIDENTIAL)}</p>`,

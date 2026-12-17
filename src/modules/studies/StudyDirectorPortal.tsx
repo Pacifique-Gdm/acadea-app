@@ -42,6 +42,7 @@ import { PrefectPaymentsSection } from "./PrefectPaymentsSection";
 import { ClipboardCheck, ShieldAlert } from "lucide-react";
 import { ClassVisitsContent } from "../advisors/ClassVisitsContent";
 import { OrientationNotesContent } from "../advisors/OrientationNotesContent";
+import { directionWritesNotes, directionWritesVisits } from "../advisors/directionWriters";
 import { Notice } from "../../components/ui/Notice";
 
 type MenuDrawer = "orientation-notes" | "class-visits" | "prefect-discipline" | "messages" | "grade-publication" | "school-years" | "requests" | "activity-history" | "periods" | "age" | "teacher-personnel" | "library" | "calendar" | null;
@@ -53,6 +54,8 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
   const [activeTab, setActiveTab] = useState<StudyDirectorTab>("dashboard"), [drawer, setDrawer] = useState<MenuDrawer>(null), [selectedStudentId, setSelectedStudentId] = useState<string>();
   const [focusedRequestId, setFocusedRequestId] = useState<string>();
   const feeAllocationVisible = useFeeAllocationVisible(user);
+  // 17/12/2026 (lot C) : la Direction écrit aussi SES fiches de visite et, pour le Préfet et le Directeur des études, SES notes de suivi.
+  const writesVisits = directionWritesVisits(user), writesNotes = directionWritesNotes(user);
   const data = useStudyData(user, school.id, year.id, refreshToken, activeTab !== "students" || Boolean(selectedStudentId), school);
   // 14/12/2026 (Lot B) : toutes les cartes « enseignants » de l'Accueil suivent les sections du compte (règle unique).
   const dashboardTeachers = dashboardScopedTeachers({ sectionScope: data.sectionScope, teachers: data.teachers, assignments: data.assignments });
@@ -87,8 +90,8 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
       roleFamily("argent", "Répartition des frais.", schoolFeeAllocationTool(user, school, feeAllocationVisible)),
       roleFamily("pedagogie", "Cotes, bulletins, visites et ressources.", [
         { key: "gradePublication", title: "Publication des cotes", description: "Publier les cotes validées par les titulaires.", icon: GraduationCap, keywords: "notes", onOpen: () => setDrawer("grade-publication") },
-        { key: "classVisits", title: "Fiches de visite", description: "Visites de classe des conseillers.", icon: ClipboardCheck, onOpen: () => setDrawer("class-visits") },
-        { key: "orientationNotes", title: "Notes de suivi (orientation)", description: "Notes du conseiller d’orientation.", icon: ClipboardCheck, onOpen: () => setDrawer("orientation-notes") },
+        { key: "classVisits", title: "Fiches de visite", description: writesVisits ? "Vos visites de classe et celles des conseillers." : "Visites de classe des conseillers.", icon: ClipboardCheck, keywords: "visite nouvelle fiche", onOpen: () => setDrawer("class-visits") },
+        { key: "orientationNotes", title: "Notes de suivi (orientation)", description: writesNotes ? "Vos notes et celles du conseiller d’orientation." : "Notes du conseiller d’orientation.", icon: ClipboardCheck, keywords: "orientation note suivi", onOpen: () => setDrawer("orientation-notes") },
         { key: "ageHomogeneity", title: "Tableau d’homogénéité d’âge", description: "Âges des élèves, classe par classe.", icon: BarChart3, onOpen: () => setDrawer("age") },
         { key: "library", title: "Bibliothèque", description: "Cours et ressources éducatives externes.", icon: Library, onOpen: () => setDrawer("library") },
       ]),
@@ -101,10 +104,10 @@ export function StudyDirectorPortal({ user, school, year, appData, refreshToken 
   </main>
   {drawer === "school-years" && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={year} onClose={() => setDrawer(null)} />}
   {drawer === "prefect-discipline" && isPrefectOfStudies(user) && <AdminDrawer title="Discipline" closeLabel="Fermer la discipline" onClose={() => setDrawer(null)}><PrefectDisciplineContent uid={user.id} schoolId={school.id} schoolYearId={year.id} /></AdminDrawer>}
-  {/* Lot 10 : fiches de visite des conseillers pédagogiques (sections du compte), en lecture seule. */}
-  {drawer === "class-visits" && <AdminDrawer title="Fiches de visite" closeLabel="Fermer les fiches de visite" onClose={() => setDrawer(null)}><ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: year.id }} canWrite={false} pdf={{ school, year }} /></AdminDrawer>}
-  {/* Lot 11 : notes de suivi confidentielles des conseillers d'orientation (élèves de ses sections), en lecture seule. */}
-  {drawer === "orientation-notes" && <AdminDrawer title="Notes de suivi (orientation)" closeLabel="Fermer les notes de suivi" onClose={() => setDrawer(null)}><OrientationNotesContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: year.id }} canWrite={false} pdf={{ school, year }} /></AdminDrawer>}
+  {/* Lot 10 : fiches de visite des conseillers pédagogiques (sections du compte). Lot C (17/12) : la Direction écrit aussi les siennes. */}
+  {drawer === "class-visits" && <AdminDrawer title="Fiches de visite" closeLabel="Fermer les fiches de visite" onClose={() => setDrawer(null)}><ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: year.id }} canWrite={writesVisits} direction readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></AdminDrawer>}
+  {/* Lot 11 : notes de suivi confidentielles (élèves de ses sections). Lot C (17/12) : le Préfet et le Directeur des études écrivent aussi les leurs. */}
+  {drawer === "orientation-notes" && <AdminDrawer title="Notes de suivi (orientation)" closeLabel="Fermer les notes de suivi" onClose={() => setDrawer(null)}><OrientationNotesContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: year.id }} canWrite={writesNotes} direction readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></AdminDrawer>}
   {drawer === "library" && <LibraryDrawer audience="study_director" onClose={() => setDrawer(null)} />}
   {drawer === "calendar" && <SchoolCalendarDrawer user={user} school={school} years={appData.schoolYears} selectedYear={year} onClose={() => setDrawer(null)} />}
   {drawer === "messages" && <AdminDrawer title="Message" closeLabel="Fermer la messagerie" onClose={() => setDrawer(null)}><MessagesModule user={user} data={appData} yearData={{ parents: appData.parents, students: data.students, messages: appData.messages }} school={school} year={year} updateData={updateData} createId={createId} /></AdminDrawer>}

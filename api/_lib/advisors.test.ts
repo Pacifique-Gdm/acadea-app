@@ -112,7 +112,9 @@ describe("Lot 10 — Conseiller pédagogique (serveur)", () => {
     const db = fakeDb(base());
     await expect(loadAdvisorOverview({ db, caller: caller("tch", "teacher"), body: { schoolId: "s1", schoolYearId: "y1" } })).rejects.toMatchObject({ status: 403 });
     await expect(loadAdvisorOverview({ db, caller: { uid: "adv", role: "pedagogical_advisor", schoolId: "s2" }, body: { schoolId: "s1", schoolYearId: "y1" } })).rejects.toMatchObject({ status: 403 });
-    await expect(listAdvisorStudents({ db, caller: caller("dir", "study_director"), body: { schoolId: "s1", schoolYearId: "y1" } })).rejects.toMatchObject({ status: 403 });
+    // 17/12/2026 (lot C) : seuls le Préfet et le Directeur des études lisent cette liste (pour écrire une note) ; jamais le Directeur primaire.
+    const dbPrimary = fakeDb({ ...base(), "users/dir": { role: "study_director", studyFunction: "primary_director", schoolId: "s1", sectionIds: ["Primaire"] } });
+    await expect(listAdvisorStudents({ db: dbPrimary, caller: caller("dir", "study_director"), body: { schoolId: "s1", schoolYearId: "y1" } })).rejects.toMatchObject({ status: 403 });
   });
 
   it("fiches de visite : le conseiller crée et modifie SES fiches, dans ses sections seulement", async () => {
