@@ -25,7 +25,6 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { studyFunctionLabel } from "../../utils/studyFunction";
 import { personFunctionLabel } from "../../utils/roleLabels";
-import { SectionSettingsManagerField } from "../../components/personnel/SectionSettingsManagerField";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
@@ -188,7 +187,6 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       {user.role === "school_admin" && <button type="button" className="secondary-button mt-2 w-full justify-center" data-line="button-wide" onClick={() => setPayrollOpen(true)}>Paiements du personnel — justificatifs</button>}
       </div>
       {!profileReady && <LoadingSkeleton label="Chargement de la fiche administrative…" shape="rows" count={3} />}
-      {user.role === "school_admin" && !isServicePersonnel(selected) && <SectionSettingsManagerField admin={user} school={school} target={selected} personnel={personnel}/>}
       {profileReady && (
         <PersonnelProfileReadOnly personnel={selected} profile={profile}/>
       )}

@@ -1,13 +1,19 @@
 import { readFileSync } from "node:fs";
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, setDoc, Timestamp, writeBatch } from "firebase/firestore";
-import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import { deleteDoc, doc, getDoc, setDoc, Timestamp, writeBatch } from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-// Calendrier par section (R4) + responsable désigné de la section (R6) :
-// dans une section qui a un responsable désigné, seuls ce responsable et les comptes
-// « toute l'école » enregistrent le calendrier de cette section.
+// Calendrier par section (R4). 17/12/2026 (décision de Pacifique) : plus de « responsable désigné » (R6).
+// SEULE la Direction des études de la section règle le calendrier de la section : le Directeur des études
+// ET le Préfet d'études, même si un ancien responsable est encore enregistré dans sectionSettingsManagers.
 let environment: RulesTestEnvironment;
-const database = (uid: string) => environment.authenticatedContext(uid, { role: "study_director", schoolId: "school-a" }).firestore();
+const roles: Record<string, { role: string; schoolId: string }> = {
+  secretary: { role: "secretary", schoolId: "school-a" }, cashier: { role: "cashier", schoolId: "school-a" },
+  teacher: { role: "teacher", schoolId: "school-a" }, parent: { role: "parent", schoolId: "school-a" },
+  admin: { role: "school_admin", schoolId: "school-a" }, discipline: { role: "discipline_director", schoolId: "school-a" },
+  otherSchool: { role: "study_director", schoolId: "school-b" },
+};
+const database = (uid: string) => environment.authenticatedContext(uid, roles[uid] ?? { role: "study_director", schoolId: "school-a" }).firestore();
 const day = (value: string) => Timestamp.fromDate(new Date(`${value}T00:00:00Z`));
 const event = (id: string, extra: Record<string, unknown> = {}) => ({
   id, schoolId: "school-a", schoolYearId: "year-a", title: "Congé", kind: "holiday", startsAt: day("2026-10-14"), endsAt: day("2026-10-14"), origin: "local", ...extra,
@@ -37,6 +43,15 @@ beforeEach(async () => {
   await seed("users/both", { ...director, sectionIds: ["CTEB", "Secondaire"] });
   await seed("users/invalid", { ...director, sectionIds: ["Lycée"] });
   await seed("users/invalidLegacy", { ...director, section: "Lycée" });
+  await seed("users/primary", { ...director, studyFunction: "primary_director", sectionIds: ["Primaire"] });
+  await seed("users/ctebDirector", { ...director, sectionIds: ["CTEB"] });
+  await seed("users/secretary", { schoolId: "school-a", role: "secretary", status: "active", active: true });
+  await seed("users/cashier", { schoolId: "school-a", role: "cashier", status: "active", active: true });
+  await seed("users/teacher", { schoolId: "school-a", role: "teacher", status: "active", active: true, sectionIds: ["Secondaire"] });
+  await seed("users/parent", { schoolId: "school-a", role: "parent", status: "active", active: true });
+  await seed("users/admin", { schoolId: "school-a", role: "school_admin", status: "active", active: true });
+  await seed("users/discipline", { schoolId: "school-a", role: "discipline_director", status: "active", active: true, sectionIds: ["Secondaire"] });
+  await seed("users/otherSchool", { ...director, schoolId: "school-b", sectionIds: ["Secondaire"] });
   await seed("schoolCalendars/year-a", baseMetadata);
   await seed("schoolCalendars/year-a/events/ecole", event("ecole"));
   await seed("schoolCalendars/year-a/events/secondaire", event("secondaire", { sectionIds: ["Secondaire"] }));
@@ -45,26 +60,50 @@ beforeEach(async () => {
 });
 afterAll(async () => environment?.cleanup(), 30000);
 
-describe("calendrier : responsable désigné de la section", () => {
-  it("le responsable désigné règle le calendrier de sa section", async () => {
-    await assertSucceeds(save("prefect", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }, [event("secondaire", { title: "Corrigé", sectionIds: ["Secondaire"] }), event("nouveau", { sectionIds: ["Secondaire"] })]));
-    await assertSucceeds(save("prefect", { ...baseMetadata, updatedAt: "v3", sectionStatus: { Secondaire: "validated" } }, [], ["secondaire"]));
+describe("calendrier : seule la Direction des études de la section le règle (plus de responsable désigné)", () => {
+  it("le Préfet d'études ET le Directeur des études règlent tous les deux le calendrier de la section, malgré un ancien responsable enregistré", async () => {
+    // Ancien responsable enregistré : le Préfet. Le Directeur n'est plus bloqué.
+    await assertSucceeds(save("director", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }, [event("secondaire", { title: "Corrigé", sectionIds: ["Secondaire"] }), event("nouveau", { sectionIds: ["Secondaire"] })]));
+    await assertSucceeds(save("prefect", { ...baseMetadata, updatedAt: "v3", sectionStatus: { Secondaire: "validated" } }, [event("nouveau2", { sectionIds: ["Secondaire"] })], ["nouveau"]));
+    await assertSucceeds(save("director", { ...baseMetadata, updatedAt: "v4" }, [], ["secondaire"]));
+    // Ancien responsable = le Directeur : le Préfet n'est pas bloqué non plus.
+    await seed("sectionSettingsManagers/school-a", { schoolId: "school-a", managers: { Secondaire: { userId: "director" }, CTEB: { userId: "ctebDirector" } } });
+    await assertSucceeds(save("prefect", { ...baseMetadata, updatedAt: "v5", sectionStatus: { Secondaire: "draft" } }, [event("nouveau3", { sectionIds: ["Secondaire"] })]));
+    await assertSucceeds(save("both", { ...baseMetadata, updatedAt: "v6", sectionStatus: { CTEB: "draft", Secondaire: "draft" } }, [event("mixte", { sectionIds: ["CTEB", "Secondaire"] })]));
   });
 
-  it("un autre compte de la section est refusé (événements, suppression, statut)", async () => {
-    await assertFails(save("director", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }, [event("secondaire", { title: "x", sectionIds: ["Secondaire"] })]));
-    await assertFails(save("director", { ...baseMetadata, updatedAt: "v2" }, [event("nouveau", { sectionIds: ["Secondaire"] })]));
-    await assertFails(save("director", { ...baseMetadata, updatedAt: "v2" }, [], ["secondaire"]));
-    await assertFails(save("director", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "validated" } }));
+  it("seul dans la section : il règle tout, avec ou sans ancienne fiche", async () => {
+    await assertSucceeds(save("ctebDirector", { ...baseMetadata, updatedAt: "v2", sectionStatus: { CTEB: "validated" } }, [event("cteb", { title: "x", sectionIds: ["CTEB"] })]));
+    await environment.withSecurityRulesDisabled(async (context) => {
+      const batch = writeBatch(context.firestore());
+      batch.delete(doc(context.firestore(), "sectionSettingsManagers/school-a"));
+      await batch.commit();
+    });
+    await assertSucceeds(save("ctebDirector", { ...baseMetadata, updatedAt: "v3", sectionStatus: { CTEB: "draft" } }, [], ["cteb"]));
   });
 
-  it("un compte de plusieurs sections garde ses sections sans responsable, pas celle confiée à un autre", async () => {
-    await assertSucceeds(save("both", { ...baseMetadata, updatedAt: "v2", sectionStatus: { CTEB: "draft" } }, [event("cteb", { title: "x", sectionIds: ["CTEB"] })]));
-    await assertFails(save("both", { ...baseMetadata, updatedAt: "v3", sectionStatus: { CTEB: "draft" } }, [event("mixte", { sectionIds: ["CTEB", "Secondaire"] })]));
-    await assertFails(save("both", { ...baseMetadata, updatedAt: "v3", sectionStatus: { CTEB: "draft", Secondaire: "draft" } }));
+  it("jamais une autre section : ni événement, ni suppression, ni statut", async () => {
+    await assertFails(save("prefect", { ...baseMetadata, updatedAt: "v2" }, [event("cteb", { title: "x", sectionIds: ["CTEB"] })]));
+    await assertFails(save("prefect", { ...baseMetadata, updatedAt: "v2" }, [event("mixte", { sectionIds: ["CTEB", "Secondaire"] })]));
+    await assertFails(save("prefect", { ...baseMetadata, updatedAt: "v2" }, [], ["cteb"]));
+    await assertFails(save("prefect", { ...baseMetadata, updatedAt: "v2", sectionStatus: { CTEB: "validated" } }));
+    await assertFails(save("primary", { ...baseMetadata, updatedAt: "v2" }, [event("secondaire", { title: "x", sectionIds: ["Secondaire"] })]));
+    await assertFails(save("primary", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }));
+    // Ni un événement de toute l'école.
+    await assertFails(save("director", { ...baseMetadata, updatedAt: "v2" }, [event("ecole", { title: "x" })]));
+    await assertFails(save("director", { ...baseMetadata, status: "draft", updatedAt: "v2" }));
   });
 
-  it("les comptes « toute l'école » restent acceptés", async () => {
+  it("Secrétaire, Caissier, enseignant, parent, administrateur, discipline et autre école : refusés", async () => {
+    for (const uid of ["secretary", "cashier", "teacher", "parent", "admin", "discipline", "otherSchool"]) {
+      await assertFails(save(uid, { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }, [event("secondaire", { title: "x", sectionIds: ["Secondaire"] })]));
+      await assertFails(save(uid, { ...baseMetadata, updatedAt: "v2" }, [event("nouveau", { sectionIds: ["Secondaire"] })]));
+      await assertFails(save(uid, { ...baseMetadata, updatedAt: "v2" }, [], ["secondaire"]));
+      await assertFails(save(uid, { ...baseMetadata, status: "draft", updatedAt: "v2", updatedScope: "school" }));
+    }
+  });
+
+  it("les comptes « toute l'école » gardent leurs droits", async () => {
     await assertSucceeds(save("all", { ...baseMetadata, status: "draft", updatedAt: "v2" }, [event("secondaire", { title: "x", sectionIds: ["Secondaire"] })], ["ecole"]));
     await assertSucceeds(save("everything", { ...baseMetadata, updatedAt: "v3", updatedScope: "school" }, [event("secondaire", { title: "y", sectionIds: ["Secondaire"] }), event("ecole2")]));
   });
@@ -78,19 +117,14 @@ describe("calendrier : responsable désigné de la section", () => {
     }
   });
 
-  it("sans désignation, un compte de la section fonctionne comme avant", async () => {
-    await seed("sectionSettingsManagers/school-a", { schoolId: "school-a", managers: {} });
-    await assertSucceeds(save("director", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }, [event("secondaire", { title: "x", sectionIds: ["Secondaire"] })]));
-    await environment.withSecurityRulesDisabled(async (context) => {
-      const db = context.firestore();
-      const batch = writeBatch(db);
-      batch.delete(doc(db, "sectionSettingsManagers/school-a"));
-      await batch.commit();
-    });
-    await assertSucceeds(save("director", { ...baseMetadata, updatedAt: "v3", sectionStatus: { Secondaire: "validated" } }, [event("nouveau", { sectionIds: ["Secondaire"] })]));
-  });
-
-  it("un compte sans section fonctionne comme avant, même avec un responsable désigné", async () => {
-    await assertSucceeds(save("all", { ...baseMetadata, updatedAt: "v2" }, [event("ecole", { title: "Congé corrigé" }), event("cteb", { title: "z", sectionIds: ["CTEB"] })], ["secondaire"]));
+  it("rien n'est effacé ni réécrit dans sectionSettingsManagers par l'application", async () => {
+    const before = await environment.withSecurityRulesDisabled(async (context) => (await getDoc(doc(context.firestore(), "sectionSettingsManagers/school-a"))).data());
+    await assertSucceeds(save("director", { ...baseMetadata, updatedAt: "v2", sectionStatus: { Secondaire: "draft" } }, [event("nouveau", { sectionIds: ["Secondaire"] })]));
+    for (const uid of ["director", "prefect", "admin", "all"]) {
+      await assertFails(deleteDoc(doc(database(uid), "sectionSettingsManagers/school-a")));
+      await assertFails(setDoc(doc(database(uid), "sectionSettingsManagers/school-a"), { schoolId: "school-a", managers: {} }));
+    }
+    const after = await environment.withSecurityRulesDisabled(async (context) => (await getDoc(doc(context.firestore(), "sectionSettingsManagers/school-a"))).data());
+    expect(after).toEqual(before);
   });
 });

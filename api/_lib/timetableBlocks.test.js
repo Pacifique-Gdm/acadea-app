@@ -9,6 +9,7 @@ function memory(extra = {}) {
     "users/ecole": { role: "study_director", schoolId: "s", sectionIds: ["Primaire", "Secondaire"] },
     "users/prefet": { role: "study_director", studyFunction: "prefect_of_studies", schoolId: "s", sectionIds: ["Secondaire"] },
     "users/primaire": { role: "study_director", schoolId: "s", sectionIds: ["Primaire"] },
+    "users/directeur": { role: "study_director", studyFunction: "director_of_studies", schoolId: "s", sectionIds: ["Secondaire"] },
     "users/vide": { role: "study_director", schoolId: "s" },
     "users/admin": { role: "school_admin", schoolId: "s", status: "active" },
     "timetableBlocks/s__y": { ...scope, blocks: [
@@ -66,10 +67,31 @@ describe("heures bloquées : qui voit et qui change", () => {
     expect(stored.map((item) => item.label)).toEqual(["Réunion", "Sport du Primaire", "Sport"]);
     expect(stored.at(-1)).toMatchObject({ section: "Secondaire", updatedBy: "prefet" });
   });
-  it("une section confiée à un responsable désigné n'est réglée que par lui, mais reste visible", async () => {
-    const { db } = memory({ "sectionSettingsManagers/s": { schoolId: "s", managers: { Secondaire: { userId: "autre" } } } });
-    expect((await call(db, "prefet", "list")).blocks.find((item) => item.id === "sec").canManage).toBe(false);
-    await expect(call(db, "prefet", "remove", { blockId: "sec", expectedUpdatedAt: "1" })).rejects.toMatchObject({ status: 403 });
+  // 17/12/2026 (décision de Pacifique) : plus de responsable désigné. Le Directeur des études ET le Préfet
+  // d'études de la section règlent tous les deux, même si un ancien responsable est encore enregistré.
+  it("Directeur et Préfet de la même section règlent tous les deux, même avec un ancien responsable enregistré, sans rien effacer", async () => {
+    const old = { schoolId: "s", managers: { Secondaire: { userId: "autre", updatedAt: "t0", updatedBy: "admin" } }, updatedAt: "t0", updatedBy: "admin" };
+    const { db, data } = memory({ "sectionSettingsManagers/s": structuredClone(old) });
+    for (const uid of ["prefet", "directeur"]) expect((await call(db, uid, "list")).blocks.find((item) => item.id === "sec").canManage).toBe(true);
+    await call(db, "prefet", "save", { block: { ...block, section: "Secondaire" } });
+    await call(db, "directeur", "remove", { blockId: "sec", expectedUpdatedAt: "1" });
+    expect(data.get("timetableBlocks/s__y").blocks.map((item) => item.label)).toEqual(["Réunion", "Sport du Primaire", "Sport"]);
+    // L'ancien choix reste enregistré tel quel : rien n'est effacé ni réécrit.
+    expect(data.get("sectionSettingsManagers/s")).toEqual(old);
+    // Ils ne règlent toujours ni l'autre section ni toute l'école.
+    for (const uid of ["prefet", "directeur"]) {
+      await expect(call(db, uid, "save", { block: { ...block, section: "Primaire" } })).rejects.toMatchObject({ status: 403 });
+      await expect(call(db, uid, "save", { block })).rejects.toMatchObject({ status: 403 });
+    }
+  });
+  it("aucun changement écrasé en silence : le second reçoit qui a modifié", async () => {
+    const { db, data } = memory();
+    const saved = (await call(db, "prefet", "save", { block: { ...block, id: "sec", section: "Secondaire" }, expectedUpdatedAt: "1" })).blocks.find((item) => item.id === "sec");
+    expect(saved.updatedBy).toBe("prefet");
+    // Le Directeur avait encore l'ancienne valeur affichée : refus, rien n'est écrit.
+    await expect(call(db, "directeur", "save", { block: { ...block, id: "sec", section: "Secondaire", label: "Autre" }, expectedUpdatedAt: "1" }))
+      .rejects.toMatchObject({ status: 409, modifiedBy: "prefet" });
+    expect(data.get("timetableBlocks/s__y").blocks.find((item) => item.id === "sec").label).toBe("Sport");
   });
   it("compte sans section, autre école, autre rôle : rien", async () => {
     const { db } = memory();
@@ -131,10 +153,14 @@ describe("place des heures libres : qui voit et qui change", () => {
     data.set("schoolYears/y", { schoolId: "s", status: "archived" });
     await expect(place(db, "ecole", { placement: "end", expectedUpdatedAt: saved.updatedAt })).rejects.toMatchObject({ status: 403 });
   });
-  it("un responsable désigné pour une section est le seul à la régler", async () => {
+  it("17/12/2026 : un ancien responsable enregistré ne bloque plus le Directeur ni le Préfet de la section", async () => {
     const { db } = memory({ "sectionSettingsManagers/s": { schoolId: "s", managers: { Secondaire: { userId: "autre" } } } });
-    expect((await call(db, "prefet", "list")).placement.manageableSections).toEqual([]);
-    await expect(place(db, "prefet", { section: "Secondaire", placement: "end" })).rejects.toMatchObject({ status: 403 });
+    expect((await call(db, "prefet", "list")).placement.manageableSections).toEqual(["Secondaire"]);
+    expect((await call(db, "directeur", "list")).placement.manageableSections).toEqual(["Secondaire"]);
+    const saved = (await place(db, "prefet", { section: "Secondaire", placement: "end" })).placement;
+    await expect(place(db, "directeur", { section: "Secondaire", placement: "start" })).rejects.toMatchObject({ status: 409, modifiedBy: "prefet" });
+    expect((await place(db, "directeur", { section: "Secondaire", placement: "start", expectedUpdatedAt: saved.updatedAt })).placement.sections).toEqual({ Secondaire: "start" });
+    await expect(place(db, "prefet", { section: "Primaire", placement: "end" })).rejects.toMatchObject({ status: 403 });
   });
 });
 

@@ -43,27 +43,20 @@ describe("périmètre de réglage par section (règle unique)", () => {
     expect(outside).toMatchObject({ wholeSchool: false, sections: [] });
   });
 
-  it("R6 : sans responsable désigné, rien ne change", () => {
-    const user = { id: "u", sectionIds: ["Primaire" as const] };
-    expect(resolveSectionAuthority(user, complete, { sectionSettingsManagers: {} })).toEqual(resolveSectionAuthority(user, complete));
-    expect(resolveSectionAuthority(user, complete, { sectionSettingsManagers: { Primaire: "u" } })).toEqual(resolveSectionAuthority(user, complete));
-  });
-
-  it("R6 : une section confiée à un autre responsable n'est réglée que par lui", () => {
-    const managers = { Secondaire: "prefet" };
-    const director = resolveSectionAuthority({ id: "directeur", sectionIds: ["CTEB", "Secondaire"] }, complete, { sectionSettingsManagers: managers });
-    expect(director.sections).toEqual(["CTEB"]);
-    expect(canManageSections(director, ["CTEB"])).toBe(true);
-    expect(canManageSections(director, ["Secondaire"])).toBe(false);
-    expect(canManageSections(director, ["CTEB", "Secondaire"])).toBe(false);
-    const prefect = resolveSectionAuthority({ id: "prefet", sectionIds: ["Secondaire"] }, complete, { sectionSettingsManagers: managers });
+  // 17/12/2026 (décision de Pacifique) : plus de responsable désigné : le Directeur des études ET le
+  // Préfet d'études d'une même section la règlent tous les deux, chacun sur ses sections seulement.
+  it("Directeur et Préfet d'une même section la règlent tous les deux, jamais une autre section", () => {
+    const director = resolveSectionAuthority({ id: "directeur", sectionIds: ["CTEB", "Secondaire"] }, complete);
+    expect(director.sections).toEqual(["CTEB", "Secondaire"]);
+    expect(canManageSections(director, ["Secondaire"])).toBe(true);
+    expect(canManageSections(director, ["CTEB", "Secondaire"])).toBe(true);
+    expect(canManageSections(director, ["Primaire"])).toBe(false);
+    expect(canManageSections(director, [])).toBe(false);
+    const prefect = resolveSectionAuthority({ id: "prefet", sectionIds: ["Secondaire"] }, complete);
     expect(prefect.sections).toEqual(["Secondaire"]);
     expect(canManageSections(prefect, ["Secondaire"])).toBe(true);
-    // Un compte de toute l'école garde les éléments « toute l'école » et les autres sections, mais pas la section confiée.
-    const wholeSchool = resolveSectionAuthority({ id: "ancien" }, complete, { sectionSettingsManagers: managers });
-    expect(wholeSchool).toMatchObject({ wholeSchool: true, sections: ["Maternelle", "Primaire", "CTEB"], managedByOthers: ["Secondaire"] });
-    expect(canManageSections(wholeSchool, [])).toBe(true);
-    expect(canManageSections(wholeSchool, ["Primaire"])).toBe(true);
-    expect(canManageSections(wholeSchool, ["Secondaire"])).toBe(false);
+    expect(canManageSections(prefect, ["CTEB"])).toBe(false);
+    expect(canManageSections(prefect, [])).toBe(false);
+    expect("managedByOthers" in prefect).toBe(false);
   });
 });
