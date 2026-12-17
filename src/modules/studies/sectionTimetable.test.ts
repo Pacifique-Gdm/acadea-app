@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduleProblem } from "./scheduleValidation";
 import type { PedagogicalAssignment, SchedulePeriod, StudyClass, Timetable, TimetableEntry } from "./studyTypes";
-import { composePublishedEntries, otherSectionsOccupancy, otherSectionsPublishedEntries, sectionScheduleProblem, sectionTimetableProblem, timetableInScope, timetableSection, validateSectionTimetable } from "./sectionTimetable";
+import { CTEB_SECONDAIRE, groupMembers, scopeSections, splitEntriesBySection, timetableGroup, timetableScopeLabel, timetableScopes, composePublishedEntries, otherSectionsOccupancy, otherSectionsPublishedEntries, sectionScheduleProblem, sectionTimetableProblem, timetableInScope, timetableSection, validateSectionTimetable } from "./sectionTimetable";
 
 const scope = { schoolId: "s", schoolYearId: "y" };
 const classes = [
@@ -68,5 +68,48 @@ describe("horaire par section (R5)", () => {
     expect(problem.assignments.map((item) => item.id)).toEqual(["a-h1"]);
     const report = validateSectionTimetable(problem, [entry("mine", "draft", "h1", { assignmentId: "a-h1" })], foreignEntries);
     expect(report.errors.map((item) => item.code)).toContain("TEACHER_UNAVAILABLE");
+  });
+});
+
+// Lot 4 (17/12/2026) : CTEB et Secondaire ont un seul horaire, rangé en deux documents reliés.
+describe("horaire CTEB + Secondaire (lot 4)", () => {
+  const groupClasses = [...classes, { ...scope, id: "c7", name: "7ème EB", section: "CTEB", active: true }, { ...scope, id: "m1", name: "1ère Maternelle", section: "Maternelle", active: true }] as StudyClass[];
+  it("CTEB et Secondaire donnent un seul choix ; Maternelle et Primaire restent seuls", () => {
+    expect(timetableScopes(["Maternelle", "Primaire", "CTEB", "Secondaire"])).toEqual(["Maternelle", "Primaire", CTEB_SECONDAIRE]);
+    expect(timetableScopes(["CTEB"])).toEqual([CTEB_SECONDAIRE]);
+    expect(timetableScopes(["Secondaire"])).toEqual([CTEB_SECONDAIRE]);
+    expect(scopeSections(CTEB_SECONDAIRE)).toEqual(["CTEB", "Secondaire"]);
+    expect(scopeSections("Primaire")).toEqual(["Primaire"]);
+    expect(timetableScopeLabel(CTEB_SECONDAIRE)).toBe("CTEB + Secondaire");
+  });
+
+  it("les anciens horaires CTEB ou Secondaire seuls restent des horaires de section (lisibles comme avant)", () => {
+    const old = timetable("old", { sectionId: "Secondaire" });
+    expect(timetableSection(old)).toBe("Secondaire");
+    expect(timetableGroup(old)).toBeUndefined();
+    expect(groupMembers([old], old)).toEqual([]);
+    // Un lien de groupe sur une autre section est ignoré.
+    expect(timetableGroup(timetable("x", { sectionId: "Primaire", sectionGroup: CTEB_SECONDAIRE }))).toBeUndefined();
+  });
+
+  it("réunit les deux documents d'une même version, jamais ceux d'une autre version", () => {
+    const docs = [timetable("s2", { version: 2, sectionId: "Secondaire", sectionGroup: CTEB_SECONDAIRE }), timetable("c2", { version: 2, sectionId: "CTEB", sectionGroup: CTEB_SECONDAIRE }), timetable("c3", { version: 3, sectionId: "CTEB", sectionGroup: CTEB_SECONDAIRE })];
+    expect(groupMembers(docs, docs[0]).map((item) => item.id)).toEqual(["c2", "s2"]);
+    expect(groupMembers(docs, docs[2]).map((item) => item.id)).toEqual(["c3"]);
+  });
+
+  it("le problème du groupe couvre les classes CTEB et Secondaire ; les autres sections publiées occupent l'enseignant", () => {
+    const assignments = groupClasses.map((item) => ({ id: `a-${item.id}`, classId: item.id })) as PedagogicalAssignment[];
+    const problem: ScheduleProblem = { ...scope, classes: groupClasses, assignments, availabilities: [], periods: [{ ...scope, id: "p", startTime: "08:00", endTime: "08:50" } as SchedulePeriod] };
+    expect(sectionScheduleProblem(problem, ["CTEB", "Secondaire"]).classes?.map((item) => item.id).sort()).toEqual(["c7", "h1"]);
+    const entries = [entry("w-p", "w", "p1"), entry("w-h", "w", "h1"), entry("w-c", "w", "c7")];
+    const { foreignEntries } = sectionTimetableProblem({ problem, section: ["CTEB", "Secondaire"], timetables: [timetable("w")], entries, classes: groupClasses });
+    expect(foreignEntries.map((item) => item.id)).toEqual(["w-p"]);
+  });
+
+  it("range chaque cours dans la section de sa classe et refuse une classe hors du groupe", () => {
+    const parts = splitEntriesBySection([entry("1", "d", "h1"), entry("2", "d", "c7")], groupClasses, ["CTEB", "Secondaire"]);
+    expect(parts.map((part) => [part.section, part.entries.map((item) => item.id)])).toEqual([["CTEB", ["2"]], ["Secondaire", ["1"]]]);
+    expect(() => splitEntriesBySection([entry("3", "d", "p1")], groupClasses, ["CTEB", "Secondaire"])).toThrow(/hors des sections CTEB et Secondaire/);
   });
 });

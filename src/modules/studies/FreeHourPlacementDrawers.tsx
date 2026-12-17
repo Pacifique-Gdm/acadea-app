@@ -78,8 +78,10 @@ const card = "grid min-w-0 content-start gap-2 rounded-lg border border-slate-20
 export interface ClassWeekDetail { daysCount: number; perDay?: number; blockLabels: string[]; section: SchoolSection }
 
 /** L3 (tout tient) et L5 (surcharge) : le résumé avant de générer. */
-export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, placement, canChangePlacement, onGenerate, onChangePlacement, onOpenBlocks, onOpenPeriods, onClose }: {
+export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, scopeLabel, placement, canChangePlacement, onGenerate, onChangePlacement, onOpenBlocks, onOpenPeriods, onClose }: {
   rows: ClassHours[]; focusClassId?: string; detail: (classId: string) => ClassWeekDetail | undefined; section?: SchoolSection;
+  /** Lot 4 : nom du groupe affiché (« CTEB + Secondaire ») quand l'horaire couvre deux sections. */
+  scopeLabel?: string;
   placement: ManagedFreeHourPlacement; canChangePlacement: boolean; onGenerate: () => void; onChangePlacement: (section?: SchoolSection) => void;
   onOpenBlocks: () => void; onOpenPeriods?: () => void; onClose: () => void;
 }) {
@@ -92,7 +94,7 @@ export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, p
   const { placement: chosen, fromSection } = placementForSection(placement, focusSection);
   return <AdminDrawer title="Avant de générer" closeLabel="Fermer" width="wide" onClose={onClose}>
     <div className="grid min-w-0 gap-3 text-left">
-      <p className="text-sm text-slate-600 dark:text-slate-300">{section ? `Section ${section}` : "Toute l’école"}{focus ? ` · ${focus.className}` : ""}</p>
+      <p className="text-sm text-slate-600 dark:text-slate-300">{scopeLabel ?? (section ? `Section ${section}` : "Toute l’école")}{focus ? ` · ${focus.className}` : ""}</p>
       {!focus ? <p className="rounded border border-slate-200 bg-white p-3 text-sm">Aucune classe n’a de cours à placer.</p> : <>
         {overloaded.length ? <div role="alert" className="grid gap-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800"><p className="font-bold">{focus.className} : il manque {countLabel(focus.missing, "heure")}.</p><p>Il y a {focus.required} cours à placer, mais seulement {countLabel(focus.available, "heure disponible", "heures disponibles")}. Aucun horaire n’a été changé.</p>{overloaded.length > 1 && <p>{plural(overloaded.length - 1, "Une autre classe a", `${overloaded.length - 1} autres classes ont`)} aussi trop de cours : {overloaded.filter((item) => item !== focus).map((item) => item.className).join(", ")}.</p>}</div>
           : <div role="status" className="grid gap-1 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800"><p className="font-bold">Tous les cours ont une place.</p><p>{focus.free ? `Il restera ${countLabel(focus.free, "heure libre", "heures libres")} par semaine.` : "Il ne restera aucune heure libre."}</p></div>}

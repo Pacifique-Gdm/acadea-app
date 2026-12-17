@@ -24,6 +24,53 @@ export function timetableSection(timetable: Pick<Timetable, "sectionId"> | undef
   return value && TIMETABLE_SECTIONS.includes(value) ? value : undefined;
 }
 
+/**
+ * Lot 4 (17/12/2026, décision de Pacifique) : CTEB et Secondaire ont UN SEUL horaire
+ * (même Direction, mêmes enseignants). Le groupe est affiché et traité ensemble
+ * (génération et vérification sur l'union de leurs classes), mais il est rangé comme
+ * avant : un document `sectionId: "CTEB"` et un document `sectionId: "Secondaire"`,
+ * même version, reliés par `sectionGroup`. Règles de la base et anciens horaires inchangés.
+ * Seul l'horaire est concerné : droits, sections des comptes, frais… ne changent pas.
+ */
+export const CTEB_SECONDAIRE = "CTEB+Secondaire" as const;
+export type TimetableGroup = typeof CTEB_SECONDAIRE;
+/** Ce que l'écran Horaires propose : une section, ou le groupe CTEB + Secondaire. */
+export type TimetableScope = SchoolSection | TimetableGroup;
+const GROUP_SECTIONS: Record<TimetableGroup, readonly SchoolSection[]> = { [CTEB_SECONDAIRE]: ["CTEB", "Secondaire"] };
+
+/** Sections couvertes par un choix de l'écran (vide = toute l'école). */
+export function scopeSections(scope: TimetableScope | undefined): SchoolSection[] {
+  if (!scope) return [];
+  return scope === CTEB_SECONDAIRE ? [...GROUP_SECTIONS[CTEB_SECONDAIRE]] : [scope];
+}
+
+/** Choix de l'écran pour une section : CTEB et Secondaire donnent le groupe. */
+export function sectionTimetableScope(section: SchoolSection): TimetableScope {
+  return GROUP_SECTIONS[CTEB_SECONDAIRE].includes(section) ? CTEB_SECONDAIRE : section;
+}
+
+/** Choix proposés pour une liste de sections, dans l'ordre, sans doublon. */
+export function timetableScopes(sections: readonly SchoolSection[]): TimetableScope[] {
+  return [...new Set(sections.map(sectionTimetableScope))];
+}
+
+export function timetableScopeLabel(scope: TimetableScope) {
+  return scope === CTEB_SECONDAIRE ? "CTEB + Secondaire" : scope;
+}
+
+/** Groupe d'un document : seulement s'il porte le lien ET une section du groupe. */
+export function timetableGroup(timetable: Pick<Timetable, "sectionId" | "sectionGroup"> | undefined): TimetableGroup | undefined {
+  const section = timetableSection(timetable);
+  return timetable?.sectionGroup === CTEB_SECONDAIRE && section && GROUP_SECTIONS[CTEB_SECONDAIRE].includes(section) ? CTEB_SECONDAIRE : undefined;
+}
+
+/** Documents d'une même version du groupe (CTEB et Secondaire), dans l'ordre des sections. */
+export function groupMembers<T extends Pick<Timetable, "id" | "sectionId" | "sectionGroup" | "version">>(timetables: readonly T[], reference: Pick<Timetable, "sectionId" | "sectionGroup" | "version">): T[] {
+  const group = timetableGroup(reference);
+  if (!group) return [];
+  return GROUP_SECTIONS[group].flatMap((section) => timetables.filter((item) => timetableGroup(item) === group && item.version === reference.version && timetableSection(item) === section).slice(0, 1));
+}
+
 /** Même périmètre : même section, ou tous deux « toute l'école ». */
 export function timetableInScope(timetable: Pick<Timetable, "sectionId">, section?: SchoolSection) {
   return (timetableSection(timetable) ?? null) === (section ?? null);
@@ -39,11 +86,21 @@ function classSections(classes: readonly StudyClass[]) {
   return new Map(all.map((item) => [item.id, studyClassSection(item)]));
 }
 
-/** Données de l'horaire limitées aux classes (et affectations) d'une section. */
-export function sectionScheduleProblem<T extends ScheduleProblem>(problem: T, section: SchoolSection): T {
-  const classes = (problem.classes ?? []).filter((item) => studyClassSection(item) === section);
+type SectionList = SchoolSection | readonly SchoolSection[];
+const sectionList = (value: SectionList): readonly SchoolSection[] => typeof value === "string" ? [value] : value;
+
+/** Données de l'horaire limitées aux classes (et affectations) d'une section, ou de plusieurs (groupe). */
+export function sectionScheduleProblem<T extends ScheduleProblem>(problem: T, section: SectionList): T {
+  const sections = sectionList(section);
+  const classes = (problem.classes ?? []).filter((item) => { const value = studyClassSection(item); return Boolean(value && sections.includes(value)); });
   const classIds = new Set(classes.map((item) => item.id));
-  return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, section));
+  return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, sections));
+}
+
+/** Section de chaque classe (classes « de base » des options comprises). */
+export function classSectionResolver(classes: readonly StudyClass[]) {
+  const sections = classSections(classes);
+  return (classId: string) => sections.get(classId);
 }
 
 /**
@@ -70,14 +127,14 @@ export function composePublishedEntries<T extends Pick<TimetableEntry, "schedule
 
 /** Créneaux publiés des AUTRES sections (ce qu'une section doit respecter). */
 export function otherSectionsPublishedEntries<T extends Pick<TimetableEntry, "scheduleId" | "classId">>(input: {
-  section: SchoolSection;
+  section: SectionList;
   timetables: readonly Pick<Timetable, "id" | "sectionId" | "status" | "activePublished">[];
   entries: readonly T[];
   classes: readonly StudyClass[];
 }): T[] {
   const sections = classSections(input.classes);
   return composePublishedEntries({ published: activePublishedTimetables(input.timetables), entries: input.entries, classes: input.classes })
-    .filter((entry) => sections.get(entry.classId) !== input.section);
+    .filter((entry) => { const value = sections.get(entry.classId); return !value || !sectionList(input.section).includes(value); });
 }
 
 /**
@@ -101,7 +158,7 @@ export function otherSectionsOccupancy(input: {
 /** Problème complet d'un horaire de section : ses classes + occupation des autres sections. */
 export function sectionTimetableProblem<T extends ScheduleProblem>(input: {
   problem: T;
-  section: SchoolSection;
+  section: SectionList;
   timetables: readonly Pick<Timetable, "id" | "sectionId" | "status" | "activePublished">[];
   entries: readonly TimetableEntry[];
   classes: readonly StudyClass[];
@@ -127,4 +184,19 @@ export function validateSectionTimetable(problem: ScheduleProblem, entries: Time
   }
   if (!roomIssues.length) return report;
   return { ...report, valid: false, errors: [...report.errors, ...roomIssues] };
+}
+
+/**
+ * Lot 4 : range les créneaux d'un horaire de groupe dans la section de leur classe.
+ * Un créneau dont la classe n'est dans aucune section du groupe est refusé (jamais rangé au hasard).
+ */
+export function splitEntriesBySection<T extends Pick<TimetableEntry, "classId">>(entries: readonly T[], classes: readonly StudyClass[], sections: readonly SchoolSection[]) {
+  const sectionOf = classSectionResolver(classes);
+  const parts = sections.map((section) => ({ section, entries: [] as T[] }));
+  for (const entry of entries) {
+    const part = parts.find((item) => item.section === sectionOf(entry.classId));
+    if (!part) throw new Error("Un cours de l’horaire concerne une classe hors des sections CTEB et Secondaire. Vérifiez la section de la classe.");
+    part.entries.push(entry);
+  }
+  return parts;
 }

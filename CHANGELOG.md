@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.9] — 2026-12-17 — Correction
+- Horaires : CTEB et Secondaire préparés, vérifiés et publiés comme un seul horaire « CTEB + Secondaire »
+
 ## [1.79.8] — 2026-12-17 — Correction
 - Fenêtres et formulaires : Parents défile en entier, « Sections * », Partager dans la Bibliothèque, classes divisées hors des titulaires, cartes « Élèves actifs » et « Parents avec un enfant actif »
 

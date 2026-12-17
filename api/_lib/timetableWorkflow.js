@@ -4,7 +4,7 @@ import { GradingApiError } from "./teacherGrading.js";
 import { publicationReader, runPublicationTransaction } from "./publicationTransaction.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
 import { SECTION_MANAGERS_COLLECTION, toAuthorityManagers } from "./sectionSettingsManagers.js";
-import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable, timetableHourPlan, withBlocks } from "./timetableValidationBundle.js";
+import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable, timetableHourPlan, withBlocks, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem } from "./timetableValidationBundle.js";
 import { blocksDocumentPath, storedBlocks } from "./timetableBlocks.js";
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
@@ -22,7 +22,7 @@ function timetableAuthority(actor, uid, school, managers) {
 }
 
 /** Lot R5 : horaire publié des autres sections, lu dans la même transaction. */
-async function sectionValidationContext({ reader, schoolId, schoolYearId, section, schedules, classes, problem }) {
+async function sectionValidationContext({ reader, schoolId, schoolYearId, section, sections = [section], schedules, classes, problem }) {
   const publishedIds = activePublishedTimetables(schedules).map((item) => item.id).sort();
   const [publishedEntries, stateSnapshot] = await Promise.all([
     publishedIds.length ? reader.collection("timetableEntries").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId)
@@ -30,7 +30,7 @@ async function sectionValidationContext({ reader, schoolId, schoolYearId, sectio
     reader.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId, section])}`).get(),
   ]);
   if (publishedIds.length > 30) fail(409, "ambiguous-publication", "Trop de publications actives existent. Aucune publication n’a été modifiée.");
-  const scoped = sectionTimetableProblem({ problem, section, timetables: schedules, entries: publishedEntries.filter((item) => item.active !== false), classes });
+  const scoped = sectionTimetableProblem({ problem, section: sections, timetables: schedules, entries: publishedEntries.filter((item) => item.active !== false), classes });
   return { ...scoped, stateSnapshot };
 }
 
@@ -60,6 +60,10 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     // Lot R5 : horaire d'une section (sectionId) ; sans sectionId, horaire de toute l'école comme avant.
     const section = timetableSection(schedule);
     if (schedule.sectionId !== undefined && !section) fail(409, "failed-precondition", "Section de l’horaire invalide.");
+    // Lot 4 : document d'un horaire CTEB + Secondaire : les deux documents sont vérifiés et changés ENSEMBLE.
+    const group = timetableGroup(schedule);
+    if (schedule.sectionGroup !== undefined && !group) fail(409, "failed-precondition", "Groupe de l’horaire invalide.");
+    const groupSections = group ? scopeSections(group) : section ? [section] : [];
     const scoped = (collection) => reader.collection(collection).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get().then(rows);
     const [teachers, users, subjects, sourceClasses, assignments, availabilities, periods, rooms, settings, allEntries, schedules] = await Promise.all([
       scoped("teachers"), reader.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get().then(rows),
@@ -72,7 +76,14 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     // Horaire de toute l'école : réservé à un compte qui agit pour toute l'école.
     const managersData = managersSnapshot?.exists ? managersSnapshot.data() : undefined;
     const authority = timetableAuthority(actor, caller.uid, school, managersData?.schoolId === schoolId ? managersData.managers : undefined);
+    if (group && !canManageSections(authority, groupSections)) fail(403, "permission-denied", "L’horaire CTEB + Secondaire se prépare par un compte qui a les deux sections.");
     if (!canManageSections(authority, section ? [section] : [])) fail(403, "permission-denied", section ? "Cet horaire concerne une section hors de votre périmètre." : "Votre périmètre ne couvre pas toutes les sections de cet horaire d’établissement.");
+    // Groupe : les deux documents de la même version, dans le même état, complets.
+    const members = group ? groupMembers(schedules, schedule) : [];
+    if (group && (members.length !== groupSections.length || members.some((item) => item.schoolId !== schoolId || item.schoolYearId !== schoolYearId
+      || item.persistenceState === "PENDING" || item.status !== schedule.status))) fail(409, "failed-precondition", "L’horaire CTEB + Secondaire est incomplet. Générez un nouveau brouillon.");
+    const partnerIds = members.map((item) => item.id).filter((item) => item !== scheduleId);
+    const partnerEntries = partnerIds.length ? await reader.collection("timetableEntries").where("scheduleId", "in", partnerIds).get().then(rows) : [];
     // Whole-school timetable: a section-limited director may not replace the
     // other sections' active timetable (unchanged check, kept).
     const activeAssignments = assignments.filter((item) => item.active);
@@ -89,7 +100,8 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     }
     if (schedule.status !== (publishing ? "VALID" : "DRAFT") || schedule.updatedAt !== expectedUpdatedAt) fail(409, "schedule-conflict", "La version a changé. Rechargez les horaires et réessayez.");
     if (settings.length > 1) fail(409, "failed-precondition", "Plusieurs configurations de jours scolaires existent. Faites corriger cette ambiguïté.");
-    const entries = allEntries.filter((item) => item.scheduleId === scheduleId && item.active !== false);
+    const memberIds = group ? members.map((item) => item.id) : [scheduleId];
+    const entries = [...allEntries, ...partnerEntries].filter((item) => memberIds.includes(item.scheduleId) && item.active !== false).sort((a, b) => a.id.localeCompare(b.id));
     const effectiveTeachers = teachers.map((teacher) => {
       const account = users.find((user) => user.id === teacher.userId);
       return { ...teacher, status: teacher.status !== "active" || teacher.userId && (!account || account.status === "inactive" || account.active === false) ? "inactive" : "active" };
@@ -98,7 +110,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     const problem = withBlocks({ schoolId, schoolYearId, teachers: effectiveTeachers, subjects, classes: classesWithSectionSchoolDays(classes, settings[0]), assignments, availabilities, periods, rooms,
       days: resolveAllAttendanceSchoolDays(settings[0]), maxSameAssignmentPeriodsPerDay: 2 }, storedBlocks(blocksSnapshot, schoolId, schoolYearId));
     // Section : ses classes seulement, en respectant l'horaire publié des autres sections.
-    const sectionContext = section ? await sectionValidationContext({ reader, schoolId, schoolYearId, section, schedules, classes: problem.classes, problem }) : undefined;
+    const sectionContext = section ? await sectionValidationContext({ reader, schoolId, schoolYearId, section, sections: groupSections, schedules, classes: problem.classes, problem }) : undefined;
     const scopedProblem = sectionContext?.problem ?? problem;
     const report = sectionContext ? validateSectionTimetable(scopedProblem, entries, sectionContext.foreignEntries) : validateTimetable(problem, entries);
     if (!report.valid) {
@@ -110,26 +122,42 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     if (publishing && (!schedule.validationDigest || schedule.validationDigest !== sourceDigest)) fail(409, "stale-timetable", "Les sources ont changé ou cette ancienne validation n’est pas certifiée. Générez et validez un nouveau brouillon.");
     const allActive = activePublishedTimetables(schedules);
     // Une publication active par périmètre : toute l'école, et au plus une par section.
-    const previous = allActive.filter((item) => (timetableSection(item) ?? null) === (section ?? null));
-    if (previous.length > 1) fail(409, "ambiguous-publication", "Plusieurs publications actives historiques existent. Aucune publication n’a été modifiée.");
+    const previousOf = (scope) => allActive.filter((item) => (timetableSection(item) ?? null) === (scope ?? null));
+    const previous = previousOf(section);
+    if (previous.length > 1 || groupSections.some((item) => previousOf(item).length > 1)) fail(409, "ambiguous-publication", "Plusieurs publications actives historiques existent. Aucune publication n’a été modifiée.");
     if (publishing && (!Array.isArray(body.expectedPublishedIds) || JSON.stringify([...body.expectedPublishedIds].sort()) !== JSON.stringify(allActive.map((item) => item.id).sort()))) {
       fail(409, "publication-conflict", "La publication active a changé. Rechargez les horaires avant de réessayer.");
     }
     const now = new Date().toISOString();
     // Toute l'école : remplace toutes les publications (comme avant). Section : seulement la sienne.
-    if (publishing) for (const item of section ? previous : allActive) transaction.update(db.doc(`timetables/${item.id}`), { activePublished: false, updatedAt: now });
-    transaction.update(db.doc(`timetables/${scheduleId}`), {
-      status: targetStatus, activeDraft: false, activePublished: publishing, updatedAt: now, workflowVersion: 1, validationDigest: sourceDigest,
-      [publishing ? "publishedAt" : "validatedAt"]: now, [publishing ? "publishedBy" : "validatedBy"]: caller.uid,
-      // Heures réservées et heures libres figées à la validation ; un ancien horaire déjà validé reste tel quel.
-      ...(publishing ? {} : { hourPlan: timetableHourPlan(scopedProblem, entries) }),
-      [operationField]: requestId, [`${operationField}Actor`]: caller.uid,
-    });
-    if (section) {
-      transaction.set(db.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId, section])}`), {
-        schoolId, schoolYearId, sectionId: section, revision: (sectionContext.stateSnapshot.data()?.revision ?? 0) + 1,
-        activeScheduleId: publishing ? scheduleId : previous[0]?.id ?? null, updatedAt: now, updatedBy: caller.uid,
+    // Toutes les lectures avant la première écriture de la transaction.
+    const states = !section ? [] : group ? await Promise.all(groupSections.map(async (item) => ({ section: item,
+      snapshot: item === section ? sectionContext.stateSnapshot : await reader.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId, item])}`).get() })))
+      : [{ section, snapshot: sectionContext.stateSnapshot }];
+    // Groupe : publications précédentes de CTEB et de Secondaire remplacées ensemble.
+    const replaced = !section ? allActive : group ? groupSections.flatMap(previousOf) : previous;
+    if (publishing) for (const item of replaced) transaction.update(db.doc(`timetables/${item.id}`), { activePublished: false, updatedAt: now });
+    // Groupe : chaque document reçoit ses heures (celles de sa section) ; même empreinte pour les deux.
+    const targets = group ? members.map((item) => ({ id: item.id, section: timetableSection(item) })) : [{ id: scheduleId, section }];
+    for (const target of targets) {
+      const ownEntries = group ? entries.filter((item) => item.scheduleId === target.id) : entries;
+      const ownProblem = group ? sectionScheduleProblem(scopedProblem, target.section) : scopedProblem;
+      transaction.update(db.doc(`timetables/${target.id}`), {
+        status: targetStatus, activeDraft: false, activePublished: publishing, updatedAt: now, workflowVersion: 1, validationDigest: sourceDigest,
+        [publishing ? "publishedAt" : "validatedAt"]: now, [publishing ? "publishedBy" : "validatedBy"]: caller.uid,
+        // Heures réservées et heures libres figées à la validation ; un ancien horaire déjà validé reste tel quel.
+        ...(publishing ? {} : { hourPlan: timetableHourPlan(ownProblem, ownEntries) }),
+        [operationField]: requestId, [`${operationField}Actor`]: caller.uid,
       });
+    }
+    if (section) {
+      for (const state of states) {
+        const own = targets.find((item) => item.section === state.section)?.id ?? scheduleId;
+        transaction.set(db.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId, state.section])}`), {
+          schoolId, schoolYearId, sectionId: state.section, revision: (state.snapshot.data()?.revision ?? 0) + 1,
+          activeScheduleId: publishing ? own : previousOf(state.section)[0]?.id ?? null, updatedAt: now, updatedBy: caller.uid,
+        });
+      }
     } else transaction.set(db.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId])}`), {
       schoolId, schoolYearId, revision: (stateSnapshot.data()?.revision ?? 0) + 1,
       activeScheduleId: publishing ? scheduleId : previous[0]?.id ?? null, updatedAt: now, updatedBy: caller.uid,
