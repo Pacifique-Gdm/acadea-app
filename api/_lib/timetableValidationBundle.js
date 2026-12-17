@@ -263,7 +263,8 @@ function classesWithSectionSchoolDays(classes, settings) {
 // src/modules/studies/blockedHours.ts
 var FREE_HOUR_LABEL = "Heure libre (\xE9tude)";
 function blocksForSection(blocks, section) {
-  return (blocks ?? []).filter((block) => !section || !block.section || block.section === section);
+  const sections = section === void 0 ? [] : typeof section === "string" ? [section] : section;
+  return (blocks ?? []).filter((block) => !sections.length || !block.section || sections.includes(block.section));
 }
 function withBlocks(problem, blocks) {
   const rest = { ...problem };
@@ -471,6 +472,21 @@ function timetableSection(timetable) {
   const value = timetable?.sectionId;
   return value && TIMETABLE_SECTIONS.includes(value) ? value : void 0;
 }
+var CTEB_SECONDAIRE = "CTEB+Secondaire";
+var GROUP_SECTIONS = { [CTEB_SECONDAIRE]: ["CTEB", "Secondaire"] };
+function scopeSections(scope) {
+  if (!scope) return [];
+  return scope === CTEB_SECONDAIRE ? [...GROUP_SECTIONS[CTEB_SECONDAIRE]] : [scope];
+}
+function timetableGroup(timetable) {
+  const section = timetableSection(timetable);
+  return timetable?.sectionGroup === CTEB_SECONDAIRE && section && GROUP_SECTIONS[CTEB_SECONDAIRE].includes(section) ? CTEB_SECONDAIRE : void 0;
+}
+function groupMembers(timetables, reference) {
+  const group = timetableGroup(reference);
+  if (!group) return [];
+  return GROUP_SECTIONS[group].flatMap((section) => timetables.filter((item) => timetableGroup(item) === group && item.version === reference.version && timetableSection(item) === section).slice(0, 1));
+}
 function activePublishedTimetables(timetables) {
   return timetables.filter((item) => item.status === "PUBLISHED" && item.activePublished === true);
 }
@@ -478,10 +494,15 @@ function classSections(classes) {
   const all = [...logicalStudyClasses(classes, classes).filter((item) => !classes.some((source) => source.id === item.id)), ...classes];
   return new Map(all.map((item) => [item.id, studyClassSection(item)]));
 }
+var sectionList = (value) => typeof value === "string" ? [value] : value;
 function sectionScheduleProblem(problem, section) {
-  const classes = (problem.classes ?? []).filter((item) => studyClassSection(item) === section);
+  const sections = sectionList(section);
+  const classes = (problem.classes ?? []).filter((item) => {
+    const value = studyClassSection(item);
+    return Boolean(value && sections.includes(value));
+  });
   const classIds = new Set(classes.map((item) => item.id));
-  return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, section));
+  return withBlocks({ ...problem, classes, assignments: problem.assignments.filter((item) => classIds.has(item.classId)) }, blocksForSection(problem.blocks, sections));
 }
 function composePublishedEntries(input) {
   const wholeSchoolIds = new Set(input.published.filter((item) => !timetableSection(item)).map((item) => item.id));
@@ -498,7 +519,10 @@ function composePublishedEntries(input) {
 }
 function otherSectionsPublishedEntries(input) {
   const sections = classSections(input.classes);
-  return composePublishedEntries({ published: activePublishedTimetables(input.timetables), entries: input.entries, classes: input.classes }).filter((entry) => sections.get(entry.classId) !== input.section);
+  return composePublishedEntries({ published: activePublishedTimetables(input.timetables), entries: input.entries, classes: input.classes }).filter((entry) => {
+    const value = sections.get(entry.classId);
+    return !value || !sectionList(input.section).includes(value);
+  });
 }
 function otherSectionsOccupancy(input) {
   const periods = new Map(input.periods.map((item) => [item.id, item]));
@@ -558,15 +582,19 @@ export {
   composePublishedEntries,
   getClassSection,
   getSchoolSections,
+  groupMembers,
   logicalStudyClasses,
   normalizedAssignmentScope,
   parseFreeHour,
   resolveAllAttendanceSchoolDays,
   resolveAttendanceSchoolDays,
   schoolSectionOrder,
+  scopeSections,
+  sectionScheduleProblem,
   sectionTimetableProblem,
   studyClassSchoolDays,
   studyClassSection,
+  timetableGroup,
   timetableHourPlan,
   timetableSection,
   userSectionIds,

@@ -4,7 +4,7 @@ import type { Timetable, TimetableEntry } from "./studyTypes";
 
 const mocks = vi.hoisted(() => { const set = vi.fn(), update = vi.fn(), remove = vi.fn(), commit = vi.fn(async () => undefined); return { set, update, remove, commit, writeBatch: vi.fn(() => ({ set, update, delete: remove, commit })), doc: vi.fn((_db: unknown, ...path: string[]) => path.join("/")) }; });
 vi.mock("@firebase/firestore", () => mocks);
-import { persistGeneratedTimetable } from "./timetablePersistence";
+import { persistGeneratedTimetable, persistGroupTimetable } from "./timetablePersistence";
 
 // Lot R5 : un brouillon ne remplace que le brouillon actif du même périmètre.
 const user = { id: "u", role: "study_director", schoolId: "s" } as AppUser;
@@ -26,5 +26,25 @@ describe("brouillon par section (R5)", () => {
     expect(created.id).toBe("s__y__v5");
     expect(created).not.toHaveProperty("sectionId");
     expect(mocks.update.mock.calls.filter(([, value]) => value.activeDraft === false).map(([path]) => path)).toEqual(["timetables/ecole"]);
+  });
+});
+
+// Lot 4 : horaire CTEB + Secondaire : deux documents de section, activés ensemble.
+describe("brouillon CTEB + Secondaire (lot 4)", () => {
+  beforeEach(() => vi.clearAllMocks());
+  const group = [draft("ecole"), draft("prim", "Primaire"), draft("sec", "Secondaire"), draft("cteb", "CTEB")];
+  it("enregistre un document CTEB et un document Secondaire reliés, et ne désactive que leurs brouillons", async () => {
+    const created = await persistGroupTimetable({} as never, { user, schoolId: "s", schoolYearId: "y", version: 7, existing: group, metadata,
+      parts: [{ sectionId: "CTEB", entries: [{ ...entry, id: "c" }] }, { sectionId: "Secondaire", entries: [{ ...entry, id: "h" }] }] });
+    expect(created.map((item) => [item.id, item.sectionId, item.sectionGroup, item.activeDraft])).toEqual([["s__y__CTEB__v7", "CTEB", "CTEB+Secondaire", true], ["s__y__Secondaire__v7", "Secondaire", "CTEB+Secondaire", true]]);
+    // Les deux documents sont créés invisibles (PENDING) dans le même lot.
+    expect(mocks.set.mock.calls.filter(([path]) => String(path).startsWith("timetables/")).map(([, value]) => value.persistenceState)).toEqual(["PENDING", "PENDING"]);
+    expect(mocks.update.mock.calls.filter(([, value]) => value.activeDraft === false).map(([path]) => path).sort()).toEqual(["timetables/cteb", "timetables/sec"]);
+  });
+  it("si l'enregistrement échoue, aucune moitié d'horaire n'est activée", async () => {
+    mocks.commit.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("réseau"));
+    await expect(persistGroupTimetable({} as never, { user, schoolId: "s", schoolYearId: "y", version: 7, existing: group, metadata,
+      parts: [{ sectionId: "CTEB", entries: [{ ...entry, id: "c" }] }, { sectionId: "Secondaire", entries: [{ ...entry, id: "h" }] }] })).rejects.toThrow(/Aucun horaire partiel/);
+    expect(mocks.update.mock.calls.some(([, value]) => value.activeDraft === true)).toBe(false);
   });
 });

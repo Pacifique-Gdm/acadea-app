@@ -119,6 +119,8 @@ export interface Timetable {
   activePublished?: boolean;
   /** Lot R5 : section de l'horaire ; absent = horaire de toute l'école. */
   sectionId?: SchoolSection;
+  /** Lot 4 : document d'un horaire de groupe (CTEB + Secondaire), rangé avec sa section dans `sectionId`. */
+  sectionGroup?: "CTEB+Secondaire";
   persistenceState?: "PENDING" | "COMPLETE";
   createdBy: string;
   createdAt: string;
