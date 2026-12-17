@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.11] — 2026-12-17 — Correction
+- Direction des études : plus de case « responsable de section » ; le Directeur et le Préfet d'une section règlent ensemble calendrier, heures réservées et horaire, avec « Modifié par »
+
 ## [1.79.10] — 2026-12-17 — Correction
 - Contrôle et Passage d'année : liste « Montant payé » sans « Tous les critères », « Frais encaissés », PDF sous la croix, passage sans rechargement inutile, PDF d'arriérés avec Classe et Option
 
