@@ -41,6 +41,15 @@ export async function sendMessageReply(input: { replyToMessageId: string; body: 
   return payload.message;
 }
 
+/** 17/12/2026 : transfert d'un message au personnel de la même école (contrôle complet côté serveur). */
+export async function forwardSchoolMessage(input: { forwardMessageId: string; schoolYearId: string; recipientRoles: SchoolMessageRecipientRole[]; recipientIds: string[]; idempotencyKey: string }): Promise<Message> {
+  const response = await authenticatedRequest("/api/send-school-message", { method: "POST", headers: { "Content-Type": "application/json", "X-Idempotency-Key": input.idempotencyKey }, body: JSON.stringify(input) });
+  const payload = await response.json().catch(() => ({})) as { message?: Message | string; error?: string };
+  if (!response.ok) throw Object.assign(new Error(typeof payload.message === "string" ? payload.message : "Message non transféré. Veuillez réessayer."), { code: payload.error, status: response.status });
+  if (!payload.message || typeof payload.message === "string") throw new Error("Réponse serveur invalide.");
+  return payload.message;
+}
+
 /** Lot 23 : messagerie du Super administrateur (même point d'entrée, limite de 12 fonctions Vercel). */
 export type PlatformRecipientRole = "coordination_admin" | "sub_coordination_admin" | "school_admin";
 /** `place` : école (administrateurs) ou coordination (coordinateurs et sous-coordinateurs). */

@@ -5,6 +5,8 @@ import { administrativeSenderDetails, sentMessageRecipientLabel } from "../../ut
 import { MessageReplyBox } from "./MessageReplyBox";
 import { MessageAttachments } from "./MessageAttachments";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { LoadingSkeleton } from "../ui/Skeleton";
+import "./messagerie.css";
 
 type MessageDrawerYearData = {
   auditLogs: AuditLog[];
@@ -234,43 +236,60 @@ export function MessageDrawerContent({
     return `${student.prenom} ${student.nom}`.trim();
   }
 
+  function forwardedRoleLabel(role?: string) {
+    const labels: Record<string, string> = { school_admin: "Administrateur", admin: "Administrateur", cashier: "Caissier", secretary: "Secrétaire", discipline_director: "Directeur de discipline", study_director: "Directeur des études", teacher: "Enseignant", parent: "Parent", coordination_admin: "Coordinateur", sub_coordination_admin: "Sous-coordinateur", super_admin: "Équipe ACADÉA", pedagogical_advisor: "Conseiller pédagogique", orientation_advisor: "Conseiller d'orientation" };
+    return role ? labels[role] ?? "" : "";
+  }
+
+  function senderRoleOf(message: Message) {
+    const sender = data.users.find((item) => item.id === message.senderId) ?? yearData.users.find((item) => item.id === message.senderId);
+    return message.senderRole ?? sender?.role;
+  }
+
+  /* 17/12/2026 (demande de Pacifique) : une seule règle de couleurs pour tous les rôles (voir messagerie.css).
+   * Reçu = bleu très clair avec un bord bleu ; envoyé = gris clair ; discipline (chez le parent) = rouge.
+   * L'ancienne carte foncée des messages de parents (7/7/2026) ne servait qu'à les faire ressortir : elle est retirée. */
   function renderMessage(message: Message) {
     const sender = senderDetails(message);
     const senderIsParent = sender.type === "parent";
     const parentDisciplineMessage = isParentDisciplineMessage(message);
+    const sent = message.senderId === user.id;
     const messageSubject = cleanMessageSubject(message.subject) || "Sans objet";
-    const messageCardClassName = parentDisciplineMessage
-      ? "border-red-200 bg-red-50"
-      : senderIsParent
-        ? "border-slate-700 bg-slate-800"
-        : "border-slate-100 bg-slate-50";
+    const messageCardClassName = parentDisciplineMessage ? "msg-carte-discipline" : sent ? "msg-carte-envoyee" : "msg-carte-recue";
+    const forwarded = Boolean(message.forwardedFromMessageId);
+    const originalRole = forwardedRoleLabel(message.forwardedOriginalSenderRole);
     return (
-      <article className={`rounded border p-3 text-sm ${messageCardClassName}`}>
-        <div className="flex items-start justify-between gap-3">
+      <article className={`msg-carte rounded p-3 text-sm ${messageCardClassName}`} data-message-direction={sent ? "envoye" : "recu"}>
+        <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className={`break-words font-semibold ${senderIsParent ? "text-white" : "text-ink"}`}>
-              {sender.role === "École" || !sender.role ? sender.name : sender.type === "school" ? `${sender.name} — ${sender.role}` : `${sender.role} : ${sender.name}`}
+            <p className="msg-texte-fort break-words font-semibold">
+              {forwarded ? "Transféré par " : ""}{sender.role === "École" || !sender.role ? sender.name : sender.type === "school" ? `${sender.name} — ${sender.role}` : `${sender.role} : ${sender.name}`}
             </p>
             {sender.children.length > 0 && (
-              <p className={`break-words text-xs font-semibold ${senderIsParent ? "text-slate-200" : "text-slate-500"}`}>
+              <p className="msg-texte-doux break-words text-xs font-semibold">
                 Parent de : {sender.children.map(childShortName).join(", ")}
               </p>
             )}
           </div>
-          <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold ${message.senderId === user.id ? "bg-ink text-white" : "bg-white text-slate-600"}`}>
-            {message.senderId === user.id ? "Envoyé" : "Reçu"}
+          <span className={`msg-badge shrink-0 ${sent ? "msg-badge-envoye" : "msg-badge-recu"}`}>
+            {sent ? "Envoyé" : "Reçu"}
           </span>
         </div>
         {message.senderId === user.id && sentMessageRecipientLabel(message, [...data.users, ...yearData.users]) && (
-          <p className={`mt-1 break-words text-xs font-semibold ${senderIsParent ? "text-slate-200" : "text-slate-500"}`}>À : {sentMessageRecipientLabel(message, [...data.users, ...yearData.users])}</p>
+          <p className="msg-texte-doux mt-1 break-words text-xs font-semibold">À : {sentMessageRecipientLabel(message, [...data.users, ...yearData.users])}</p>
         )}
-        <p className={`mt-3 break-words text-sm font-semibold ${senderIsParent ? "text-white" : "text-slate-700"}`}>
+        {forwarded && (
+          <p className="msg-transfert msg-texte-doux mt-2 break-words text-xs font-semibold">
+            Message d'origine : {message.forwardedOriginalSenderName || "Expéditeur inconnu"}{originalRole ? ` (${originalRole})` : ""}{message.forwardedOriginalCreatedAt ? ` · ${formatFeedDate(message.forwardedOriginalCreatedAt)}` : ""}
+          </p>
+        )}
+        <p className="msg-texte mt-3 break-words text-sm font-semibold">
           {senderIsParent || parentDisciplineMessage ? `Objet : ${messageSubject}` : messageSubject}
         </p>
-        <p className={`mt-1 whitespace-pre-wrap break-words text-sm leading-6 ${senderIsParent ? "text-slate-100" : "text-slate-600"}`}>{message.body}</p>
-        <MessageAttachments message={message} inverse={senderIsParent} />
-        <MessageReplyBox message={message} user={user} schoolYearId={message.schoolYearId} />
-        <p className={`mt-2 text-xs ${senderIsParent ? "text-slate-300" : "text-slate-500"}`}>{formatFeedDate(message.createdAt)}</p>
+        <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+        <MessageAttachments message={message} />
+        <MessageReplyBox message={message} user={user} schoolYearId={message.schoolYearId} senderRole={senderRoleOf(message)} />
+        <p className="msg-texte-doux mt-2 text-xs">{formatFeedDate(message.createdAt)}</p>
       </article>
     );
   }
@@ -307,6 +326,7 @@ export function MessageDrawerContent({
           <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-500">{feedItems.length}</span>
         </div>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 pr-2 scrollbar-thin">
+          {feedItems.length === 0 && loading && <LoadingSkeleton label="Chargement des messages…" shape="cards" count={2} />}
           {feedItems.length === 0 && !loading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun message ou notification à afficher.</p>}
           {feedItems.map((item) => (
             <div

@@ -525,6 +525,11 @@ export interface Message {
   senderCopy?: boolean;
   groupId?: string;
   replyToMessageId?: string;
+  /** 17/12/2026 : message transféré (écrit par le serveur seulement) : message et auteur d'origine. */
+  forwardedFromMessageId?: string;
+  forwardedOriginalSenderName?: string;
+  forwardedOriginalSenderRole?: string;
+  forwardedOriginalCreatedAt?: string;
   participantIds?: string[];
   recipientIds?: string[];
   recipientParentId: string | "all" | "school";
