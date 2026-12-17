@@ -99,7 +99,7 @@ export default async function handler(req, res) {
     if (sendRateLimitError(res, error)) return;
     if (error instanceof OfflineAttendanceError) return send(res, error.status, { code: error.code, error: error.message });
     if (error?.code === 10 || error?.code === "aborted") return send(res, 409, { code: "offline-conflict", error: "La présence a changé. Réessayez après actualisation." });
-    if (error instanceof GradingApiError || error instanceof PedagogicalHistoryError) return send(res, error.status, { code: error.code, error: error.message, ...(error.report ? { report: error.report } : {}) });
+    if (error instanceof GradingApiError || error instanceof PedagogicalHistoryError) return send(res, error.status, { code: error.code, error: error.message, ...(error.report ? { report: error.report } : {}), ...(typeof error.modifiedBy === "string" ? { modifiedBy: error.modifiedBy } : {}) });
     if (error?.statusCode === 400 && !error?.code) return send(res, 400, { code: "invalid-argument", error: "Corps JSON invalide." });
     if (error?.statusCode === 401 || error?.statusCode === 403) return send(res, error.statusCode, { code: error.code, error: error.message });
     console.error("[Acadéa cotation] Échec.", { code: typeof error?.code === "string" ? error.code : "internal" });

@@ -111,17 +111,35 @@ describe("horaire par section (R5) sur Firestore émulé", () => {
     await db.doc("timetableEntries/all-h").set(entry("all", "h1", "ah", "p9"));
     await expect(validate(primary, "all")).rejects.toMatchObject({ status: 403 });
   });
-  it("R6 : une section confiée à un responsable désigné n'est validée que par lui", async () => {
-    await db.doc("users/secondary2").set({ uid: "secondary2", role: "study_director", schoolId: "school", active: true, sectionIds: ["Secondaire"] });
-    await db.doc("timetables/sec").set({ ...scope, id: "sec", version: 3, status: "DRAFT", activeDraft: true, sectionId: "Secondaire", updatedAt: "n" });
+  // 17/12/2026 (décision de Pacifique) : plus de responsable désigné : le Directeur des études ET le Préfet
+  // d'études de la section préparent tous les deux l'horaire, même avec un ancien responsable enregistré.
+  it("Directeur et Préfet de la section valident tous les deux, malgré un ancien responsable enregistré, sans rien effacer", async () => {
+    const prefect = { uid: "prefect", role: "study_director", schoolId: "school" };
+    await db.doc("users/prefect").set({ ...prefect, studyFunction: "prefect_of_studies", active: true, sectionIds: ["Secondaire"] });
+    const old = { schoolId: "school", managers: { Secondaire: { userId: "prefect", updatedAt: "t0", updatedBy: "admin" } }, updatedAt: "t0", updatedBy: "admin" };
+    await db.doc("sectionSettingsManagers/school").set(old);
+    await db.doc("timetables/sec").set({ ...scope, id: "sec", version: 3, status: "DRAFT", activeDraft: true, sectionId: "Secondaire", createdBy: "prefect", updatedAt: "n" });
     await db.doc("timetableEntries/sec-h").set(entry("sec", "h1", "ah", "p9"));
-    await db.doc("sectionSettingsManagers/school").set({ schoolId: "school", managers: { Secondaire: { userId: "secondary2" } } });
-    await expect(validate(secondary, "sec")).rejects.toMatchObject({ status: 403 });
-    await expect(validate({ uid: "secondary2", role: "study_director", schoolId: "school" }, "sec")).resolves.toBeTruthy();
-    // Une désignation d'une autre école est ignorée.
-    await db.doc("sectionSettingsManagers/school").set({ schoolId: "autre", managers: { Secondaire: { userId: "secondary2" } } });
-    await db.doc("timetables/sec2").set({ ...scope, id: "sec2", version: 4, status: "DRAFT", activeDraft: true, sectionId: "Secondaire", updatedAt: "n" });
+    // Commencé par le Préfet, continué par le Directeur (« secondary ») : accepté.
+    await expect(validate(secondary, "sec")).resolves.toMatchObject({ status: "VALID" });
+    // Le Préfet garde le droit, sur une autre version.
+    await db.doc("timetables/sec2").set({ ...scope, id: "sec2", version: 4, status: "DRAFT", activeDraft: true, sectionId: "Secondaire", createdBy: "secondary", updatedAt: "n" });
     await db.doc("timetableEntries/sec2-h").set(entry("sec2", "h1", "ah", "p9"));
-    await expect(validate(secondary, "sec2", "v-2")).resolves.toBeTruthy();
+    await expect(validate(prefect, "sec2", "v-2")).resolves.toMatchObject({ status: "VALID" });
+    // L'ancien choix reste enregistré tel quel.
+    expect((await db.doc("sectionSettingsManagers/school").get()).data()).toEqual(old);
+  });
+  it("ni une autre section, ni un autre rôle, ni une autre école ; changement de l'autre jamais écrasé", async () => {
+    await db.doc("timetables/sec").set({ ...scope, id: "sec", version: 3, status: "DRAFT", activeDraft: true, sectionId: "Secondaire", createdBy: "secondary", updatedAt: "n" });
+    await db.doc("timetableEntries/sec-h").set(entry("sec", "h1", "ah", "p9"));
+    await expect(validate(primary, "sec")).rejects.toMatchObject({ status: 403 });
+    for (const role of ["secretary", "cashier", "teacher", "parent", "school_admin"]) {
+      await expect(validate({ uid: "secondary", role, schoolId: "school" }, "sec")).rejects.toMatchObject({ status: 403 });
+    }
+    await expect(validate({ uid: "secondary", role: "study_director", schoolId: "autre" }, "sec")).rejects.toMatchObject({ status: 403 });
+    // Déjà validé par le Directeur : le second (page non rechargée) reçoit qui a modifié.
+    await expect(validate(secondary, "sec")).resolves.toMatchObject({ status: "VALID" });
+    await expect(executeTimetableWorkflow({ db, caller: secondary, body: { ...scope, action: "timetable-validate", scheduleId: "sec", expectedUpdatedAt: "n", requestId: "v-autre" } }))
+      .rejects.toMatchObject({ status: 409, modifiedBy: "secondary" });
   });
 });
