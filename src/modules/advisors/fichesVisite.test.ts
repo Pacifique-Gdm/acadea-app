@@ -78,11 +78,13 @@ describe("écrans par rôle (droits visibles)", () => {
     expect(notes).toContain('title="Supprimer cette note de suivi ?"');
   });
 
-  it("Administrateur : supprime fiches et notes (lecture seule en année archivée) ; Direction : lecture et PDF seulement", () => {
+  it("Administrateur : supprime fiches et notes (lecture seule en année archivée) ; Direction : jamais « tout supprimer », écrit seulement selon sa fonction (lot C)", () => {
     expect(menu).toContain("<ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext}");
     expect(menu).toContain("<OrientationNotesContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext}");
     expect(director).not.toMatch(/<(ClassVisitsContent|OrientationNotesContent)[^>]*canDelete/);
-    expect(director).toMatch(/<ClassVisitsContent[^>]*canWrite=\{false\}/);
+    // 17/12/2026 (lot C, demande de Pacifique) : la Direction écrit SES fiches et notes selon sa fonction (le serveur vérifie aussi).
+    expect(director).toMatch(/<ClassVisitsContent[^>]*canWrite=\{writesVisits\}/);
+    expect(director).toMatch(/<OrientationNotesContent[^>]*canWrite=\{writesNotes\}/);
   });
 
   it("enseignant : « Mes fiches de visite » avec le nombre rouge ; jamais les notes de suivi", () => {
@@ -91,7 +93,7 @@ describe("écrans par rôle (droits visibles)", () => {
     expect(teacher).toContain('useAdvisorData<TeacherVisits>("teacher-visits-list"');
     expect(teacher).not.toContain("OrientationNotesContent");
     expect(teacher).not.toContain("orientation-notes-list");
-    expect(drawer).toContain("Visible par le Conseiller pédagogique, la direction des études et l'administrateur. Jamais par les élèves ni les parents.");
+    expect(drawer).toContain("Visible par l'auteur de la fiche, la direction des études et l'administrateur. Jamais par les élèves ni les parents.");
     expect(drawer).not.toContain("orientation");
   });
 });

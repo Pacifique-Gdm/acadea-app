@@ -4,7 +4,7 @@ import { comparableSection } from "./studySectionScope.js";
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { createClassSectionResolver } from "../../src/utils/classSection.js";
 import { studentDisplayName } from "../../src/utils/personDisplay.js";
-import { ORIENTATION_ADVISOR, SLOT_LABELS, advisorReports, loadGradingSources, requireSchoolActor } from "./advisors.js";
+import { NOTE_WRITER_FUNCTIONS, ORIENTATION_ADVISOR, SLOT_LABELS, STUDY_DIRECTOR, advisorReports, authorIdentity, loadGradingSources, requireSchoolActor } from "./advisors.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 // Lot 11 : Conseiller d'orientation.
@@ -70,6 +70,10 @@ export async function loadAdvisorResults({ db, caller, body }) {
 }
 
 export const NOTE_READER_ROLES = [ORIENTATION_ADVISOR, "study_director", "school_admin", "admin"];
+// 17/12/2026 (lot C, décision de Pacifique) : sans Conseiller d'orientation, le Préfet d'études et le Directeur des
+// études écrivent aussi SES notes, pour les élèves de SES sections. Jamais le Directeur primaire ni la Directrice maternelle.
+// Le Conseiller d'orientation voit ses notes ET celles de la Direction de ses sections.
+export const NOTE_WRITER_ROLES = [ORIENTATION_ADVISOR, STUDY_DIRECTOR];
 const date = (value, label) => {
   const raw = textField(value);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) fail(400, `${label} invalide.`);
@@ -92,7 +96,7 @@ export function normalizeNoteInput(input = {}) {
 /** Calcul pur : notes visibles par un compte. Enseignant, parent, caissier… : aucune. */
 export function visibleNotes({ role, uid, sections, notes }) {
   return notes.filter((note) => {
-    if (role === ORIENTATION_ADVISOR) return note.authorId === uid;
+    if (role === ORIENTATION_ADVISOR) return note.authorId === uid || (note.authorRole === STUDY_DIRECTOR && inSections(sections, note.section));
     if (role === "study_director") return inSections(sections, note.section);
     return role === "school_admin" || role === "admin";
   }).sort((a, b) => String(b.noteDate ?? "").localeCompare(String(a.noteDate ?? "")) || String(b.updatedAt ?? "").localeCompare(String(a.updatedAt ?? "")));
@@ -101,20 +105,23 @@ export function visibleNotes({ role, uid, sections, notes }) {
 const noteView = (note) => ({
   id: note.id, studentId: note.studentId, studentName: note.studentName, className: note.className, section: note.section,
   noteDate: note.noteDate, kind: note.kind, content: note.content, authorId: note.authorId, authorName: note.authorName ?? "",
+  // 17/12/2026 : « Créé par [nom, fonction] ». Les anciennes notes sont toutes du Conseiller d'orientation.
+  authorRole: note.authorRole || ORIENTATION_ADVISOR, authorFunction: textField(note.authorFunction) || "Conseiller d'orientation",
   createdAt: note.createdAt, updatedAt: note.updatedAt,
 });
 
 export async function listOrientationNotes({ db, caller, body }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
   const { sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, NOTE_READER_ROLES, "Notes de suivi non autorisées.");
-  let query = db.collection("orientationNotes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
-  if (caller.role === ORIENTATION_ADVISOR) query = query.where("authorId", "==", caller.uid);
-  return { notes: visibleNotes({ role: caller.role, uid: caller.uid, sections, notes: serialize(await query.get()) }).map(noteView) };
+  // Le Conseiller lit aussi les notes de la Direction de ses sections : le tri se fait dans visibleNotes.
+  const notes = serialize(await db.collection("orientationNotes").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get());
+  return { notes: visibleNotes({ role: caller.role, uid: caller.uid, sections, notes }).map(noteView) };
 }
 
 export async function saveOrientationNote({ db, caller, body, now = () => new Date().toISOString() }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
-  const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, [ORIENTATION_ADVISOR], "Seul le Conseiller d'orientation écrit les notes de suivi.");
+  const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, NOTE_WRITER_ROLES, "Seuls le Conseiller d'orientation, le Préfet et le Directeur des études écrivent les notes de suivi.");
+  const author = authorIdentity(caller.role, profile, NOTE_WRITER_FUNCTIONS, "Seuls le Préfet d'études et le Directeur des études écrivent les notes de suivi.", "Conseiller d'orientation");
   await requireActiveSchoolYear(db, schoolId, schoolYearId).catch((error) => fail(error?.statusCode === 409 ? 409 : 400, error?.message || "Année scolaire invalide."));
   const input = normalizeNoteInput(body.note);
   const studentSnap = await db.doc(`students/${input.studentId}`).get();
@@ -126,7 +133,7 @@ export async function saveOrientationNote({ db, caller, body, now = () => new Da
   const noteId = textField(body.noteId);
   if (!noteId) {
     const ref = db.collection("orientationNotes").doc();
-    const note = { ...content, schoolId, schoolYearId, authorId: caller.uid, authorName: textField(profile?.name) || "Conseiller d'orientation", createdAt: stamp };
+    const note = { ...content, schoolId, schoolYearId, authorId: caller.uid, ...author, createdAt: stamp };
     await ref.set(note);
     return { note: noteView({ id: ref.id, ...note }) };
   }
@@ -146,7 +153,8 @@ export async function saveOrientationNote({ db, caller, body, now = () => new Da
 // 15/12/2026 (décision de Pacifique) : suppression par l'auteur ET par l'administrateur de l'école, notée dans
 // l'Historique (qui, quand, la classe et l'auteur) SANS le contenu.
 // Décision de Pacifique (15/12) : le NOM DE L'ÉLÈVE n'est jamais écrit dans l'Historique (ni texte, ni données). Année archivée : lecture et PDF seulement.
-export const NOTE_DELETER_ROLES = [ORIENTATION_ADVISOR, "school_admin", "admin"];
+// 17/12/2026 : le Préfet et le Directeur des études suppriment aussi SES notes (jamais celles d'un autre).
+export const NOTE_DELETER_ROLES = [ORIENTATION_ADVISOR, STUDY_DIRECTOR, "school_admin", "admin"];
 
 /** Calcul pur : ce qui est écrit dans l'Historique quand une note est supprimée : la classe et l'auteur seulement. */
 export function noteDeletionAuditDetails(note) {
@@ -164,7 +172,7 @@ export async function deleteOrientationNote({ db, caller, body }) {
     const snapshot = await transaction.get(ref);
     const current = snapshot.exists ? snapshot.data() : undefined;
     if (!current || current.schoolId !== schoolId || current.schoolYearId !== schoolYearId) fail(404, "Note de suivi introuvable.");
-    if (caller.role === ORIENTATION_ADVISOR && current.authorId !== caller.uid) fail(403, "Vous ne pouvez supprimer que vos propres notes.");
+    if (caller.role !== "school_admin" && caller.role !== "admin" && current.authorId !== caller.uid) fail(403, "Vous ne pouvez supprimer que vos propres notes.");
     transaction.delete(ref);
     transaction.create(auditRef, { ...buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.ORIENTATION_NOTE_DELETED, actor: { ...caller, name: textField(profile?.name) || undefined },
       schoolId, schoolYearId, resourceType: "orientationNote", resourceId: noteId,

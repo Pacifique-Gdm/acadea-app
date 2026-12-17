@@ -22,13 +22,15 @@ export interface ClassVisit {
   teacherId: string; teacherName: string; subjectId: string; subjectName: string;
   visitDate: string; strengths: string; improvements: string; advice: string; nextVisitDate: string;
   authorId: string; authorName: string; createdAt?: string; updatedAt?: string;
+  // 17/12/2026 (lot C) : rôle et fonction de l'auteur (« Créé par M. Ilunga, Préfet d'études »).
+  authorRole?: string; authorFunction?: string;
   // 15/12/2026 : envoi à l'enseignant et sa réponse (chaînes vides si rien).
   sentAt?: string; teacherReadAt?: string; replyText?: string; replySentAt?: string; replyUpdatedAt?: string;
 }
 // Lot 11 : résultats en lecture et notes de suivi confidentielles du Conseiller d'orientation.
 export interface AdvisorResult { studentId: string; studentName: string; className: string; section: string; slot: string | null; slotLabel: string | null; percentage: number | null; rank: number | null; evaluated: number }
 export interface OrientationNoteInput { studentId: string; noteDate: string; kind: "interview" | "observation" | "orientation" | "other"; content: string }
-export interface OrientationNote extends OrientationNoteInput { id: string; studentName: string; className: string; section: string; authorId: string; authorName: string; createdAt?: string; updatedAt?: string }
+export interface OrientationNote extends OrientationNoteInput { id: string; studentName: string; className: string; section: string; authorId: string; authorName: string; createdAt?: string; updatedAt?: string; authorRole?: string; authorFunction?: string }
 export interface ClassVisitInput { classId: string; teacherId: string; subjectId: string; visitDate: string; strengths: string; improvements: string; advice: string; nextVisitDate: string }
 
 type Fetcher = typeof fetch;
