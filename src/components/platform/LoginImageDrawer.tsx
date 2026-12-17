@@ -13,6 +13,7 @@ import {
   saveLoginImage,
 } from "../../services/loginImage";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 type Draft = { dataUrl: string; bytes: number; blurDataUrl: string };
 type Pending = "save" | "reset" | null;
@@ -136,7 +137,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
     <div className="grid min-w-0 gap-4">
       <ErrorNotice error={loadError} load="L'image de connexion n'a pas pu être chargée" />
       <section aria-label="Aperçu de l'écran de connexion" className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3">
-        <p className="text-sm font-semibold text-slate-700">{loading ? "Chargement de l'image actuelle…" : previewLabel}</p>
+        {loading ? <LoadingSkeleton label="Chargement de l'image actuelle…" shape="line" /> : <p className="text-sm font-semibold text-slate-700">{previewLabel}</p>}
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
           <LoginImageDesktopPreview imageUrl={previewImage} logoUrl={platformLogoUrl} />
           <LoginImagePhonePreview imageUrl={previewImage} logoUrl={platformLogoUrl} />

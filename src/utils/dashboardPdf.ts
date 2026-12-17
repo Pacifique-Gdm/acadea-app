@@ -1,4 +1,5 @@
 import type { School, SchoolYear } from "../types";
+import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "./activeParentsLabel";
 import type { DashboardFeeProgressRow } from "./dashboardStats";
 import { buildFinancialPies, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "./financialPies";
 import { accueilPdfFilename } from "./accueilPdfFilename";
@@ -255,7 +256,7 @@ export async function exportDashboardReportPdf({
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Élèves actifs", value: formatCount(activeStudents ?? totalStudents) },
         { label: emptyClasses > 0 ? `Nombre de classes (${emptyClassesLabel(emptyClasses)})` : "Nombre de classes", value: formatCount(totalClasses) },
-        { label: "Parents avec un enfant actif", value: formatCount(totalParents) },
+        { label: `${ACTIVE_PARENTS_LABEL} (${ACTIVE_PARENTS_DETAIL})`, value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },

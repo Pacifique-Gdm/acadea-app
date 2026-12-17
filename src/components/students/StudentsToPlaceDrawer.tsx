@@ -8,6 +8,7 @@ import { normalizeSchoolOptions, schoolOptionDisplayName } from "../../utils/sch
 import { userFacingError } from "../../utils/userFacingError";
 import type { StudentsToPlaceState } from "../../hooks/useStudentsToPlace";
 import { Notice } from "../ui/Notice";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 // Liste « Élèves à placer » (maquette validée par Pacifique le 12/12/2026).
 // - Chaque classe montre ses 3 premiers élèves, puis « Voir les N autres » déplie toute la liste.
@@ -127,7 +128,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
         </Notice>
         {message && <Notice tone="info" role="status">{message}</Notice>}
         <ErrorNotice error={error} />
-        {!placement.loaded && <p className="text-sm text-slate-500" data-students-to-place-loading>Chargement des classes…</p>}
+        {!placement.loaded && <div data-students-to-place-loading><LoadingSkeleton label="Chargement des classes…" shape="rows" count={3} /></div>}
         {placement.examPendingError && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">Lecture des élèves en attente de l'Examen d'État impossible. Fermez et rouvrez la liste.</p>}
         {placement.loaded && total === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun élève à placer : tous les élèves sont dans leur sous-classe et leur option.</p>}
         {total > 0 && <p className="font-bold text-ink">{total} {plural(total, "élève à placer", "élèves à placer")}</p>}

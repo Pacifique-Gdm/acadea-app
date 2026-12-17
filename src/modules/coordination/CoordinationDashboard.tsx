@@ -17,6 +17,7 @@ import { formatCurrencyMoney, resolveSchoolCurrency } from "../../utils/currency
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { formatCount } from "../../utils/numberFormat";
+import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import {
   FinancialFeeShareChart,
@@ -222,7 +223,7 @@ export function CoordinationDashboard({
     { label: "Élèves actifs", value: stats.totalStudents, tone: "bleu" },
     // La Coordination ne lit pas les classes des écoles : ce chiffre vient des élèves, l'explication le dit (14/12/2026).
     { label: "Nombre de classes", value: stats.totalClasses, tone: "vert", detail: "classes avec élèves" },
-    { label: "Parents avec un enfant actif", value: stats.totalParents, tone: "violet" },
+    { label: ACTIVE_PARENTS_LABEL, value: stats.totalParents, detail: ACTIVE_PARENTS_DETAIL, tone: "violet" },
     { label: "Administrateurs", value: stats.administrators, tone: "orange" },
     { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
     { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },

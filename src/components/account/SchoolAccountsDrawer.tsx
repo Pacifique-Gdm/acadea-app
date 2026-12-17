@@ -6,6 +6,7 @@ import { AdminDrawer, ErrorNotice } from "../ui";
 import { roleLabel } from "../../utils/roleLabels";
 import { loadSchoolAccounts, type ManagedAccount } from "../../services/userAccounts";
 import { UserAccountDrawer } from "./UserAccountDrawer";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 const fold = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("fr");
 
@@ -40,7 +41,7 @@ export function SchoolAccountsDrawer({ schoolId, schoolName, onClose, onAccountS
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input className="input min-w-0 w-full pl-9" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nom, rôle ou adresse" />
         </label>
-        {!accounts && !error && <p role="status" className="text-sm text-slate-500">Chargement des comptes…</p>}
+        {!accounts && !error && <LoadingSkeleton label="Chargement des comptes…" shape="rows" count={3} />}
         <ErrorNotice error={error} />
         {accounts && <p className="text-xs font-semibold text-slate-500">{shown.length} compte{shown.length > 1 ? "s" : ""}</p>}
         {accounts && shown.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun compte trouvé.</p>}
