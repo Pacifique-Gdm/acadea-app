@@ -82,7 +82,7 @@ test("formulaire : « Sections * », bouton Créer bloqué sans section et refus
       await shots(page, drawer, "1-formulaire-sans-section");
       await drawer.locator('button[aria-haspopup="listbox"]').first().click();
       await page.getByRole("option", { name: "Primaire" }).click();
-      await expect(drawer.getByRole("button", { name: "Retirer Primaire" })).toBeVisible();
+      await expect(drawer.getByRole("button", { name: "Retirer Primaire", exact: true })).toBeVisible();
       await shots(page, drawer, "2-formulaire-une-section");
     } finally { await context.close(); }
   } finally { await f.cleanup(); }
