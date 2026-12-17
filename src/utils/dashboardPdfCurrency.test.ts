@@ -48,8 +48,9 @@ describe("Dashboard PDF — couverture et devises", () => {
     expect(pdf.year).toBe(year);
     expect(pdf.subtitle).toContain("Toutes");
     expect(pdf.throwOnError).toBe(true);
-    expect(sections).toContain("Nombre total d'élèves:3");
-    expect(sections).toContain("Nombre total de parents:2");
+    // 16/12/2026 (décision de Pacifique) : nouveaux noms des cartes, mêmes chiffres.
+    expect(sections).toContain("Élèves actifs:3");
+    expect(sections).toContain("Parents avec un enfant actif:2");
     // 30/11/2026 (accord de l'utilisateur) : le PDF reprend les noms du KPI financier de l'écran.
     expect(sections).toContain(`Officiel</span><strong class="dp-nowrap">${formatCurrencyMoney(6000, "CDF")}`);
     expect(sections).toContain(`Réductions</span><strong class="dp-nowrap">${formatCurrencyMoney(1000, "CDF")}`);

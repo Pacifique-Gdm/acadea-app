@@ -9,7 +9,6 @@ import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import type { AppData, AppUser, School, SchoolSection, SchoolYear } from "../../types";
 import { isValidProvisioningPhone, normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import { schoolSectionLabels } from "../../utils/schoolConfig";
-import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
 import { SECTIONS_REQUIRED_MESSAGE, sectionsMissing } from "../../utils/sectionRoles";
 import { sectionsAvailableToUser } from "../../utils/userSections";
 import { temporaryPasswordAfterPhoneChange } from "../../utils/temporaryPassword";
@@ -125,8 +124,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les enseignants n'ont pas pu être chargés" /><ErrorNotice error={error} />
     {success && <Notice tone="info" role="status" aria-live="polite">{success}</Notice>}
     <Field label="Type d’utilisateur" value="Enseignant" onChange={() => undefined} disabled />
-    <MultiSelectDropdown label="Sections" options={schoolSections.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={sectionIds} onChange={(values) => setSectionIds(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} />
-    <SectionsShortcut sections={schoolSections} values={sectionIds} onChange={setSectionIds} required />
+    <MultiSelectDropdown label="Sections" required options={schoolSections.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={sectionIds} onChange={(values) => setSectionIds(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} />
     <PersonNameFields value={nameDraft} onChange={setNameDraft} />
     <Field label="Téléphone" value={phone} onChange={(value) => {
       setPhone(value);

@@ -171,13 +171,22 @@ export function studentBelongsToOperationalClass(student, schoolClass) {
 }
 
 /**
+ * Classes où l'on travaille vraiment : une classe divisée en sous-classes (A, B…) ne compte pas, ses sous-classes
+ * comptent. `records` : autres fiches où chercher les sous-classes (par défaut, la liste elle-même).
+ * Lot 2 (16/12/2026) : même règle pour « Nombre de classes » et pour « X classes sans titulaire ».
+ */
+export function withoutSubdividedClasses(classes, records = classes) {
+  const subclasses = [...classes, ...records].filter((item) => item.subClassLabel && item.active !== false);
+  return classes.filter((item) => item.subClassLabel || !subclasses.some((sub) => (
+    item.classOptionKey ? sub.classOptionKey === item.classOptionKey : sub.parentClassId === item.id)));
+}
+
+/**
  * « Nombre de classes » : toutes les classes OUVERTES (résultat de canonicalOperationalClasses), et parmi elles celles
  * qui n'ont aucun élève. Une classe divisée en A et B compte pour 2 (avant : pour 3 dès qu'elle avait un élève). Même calcul pour l'Accueil de l'école, son PDF et l'Accueil du Préfet.
  */
 export function openClassCount(classes, students) {
-  const subclasses = classes.filter((item) => item.subClassLabel);
-  const open = classes.filter((item) => item.subClassLabel || !subclasses.some((sub) => (
-    item.classOptionKey ? sub.classOptionKey === item.classOptionKey : sub.parentClassId === item.id)));
+  const open = withoutSubdividedClasses(classes);
   return { total: open.length, empty: open.filter((item) => !students.some((student) => studentBelongsToOperationalClass(student, item))).length };
 }
 

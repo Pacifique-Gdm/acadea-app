@@ -30,7 +30,6 @@ import { subscribeToStudentMedicalRecords } from "../../services/studentMedicalR
 import { loadErrorMessage, refreshErrorMessage } from "../../utils/refreshErrors";
 import { buildFeeTargetChoices, feeTargetClassName } from "../../utils/feeTargets";
 import { feeTypeBusinessKey } from "../../utils/feeTypeIdentity";
-import { SectionsShortcut } from "../../components/personnel/SectionsShortcut";
 import { SECTIONS_REQUIRED_MESSAGE, isSectionRole, sectionsMissing } from "../../utils/sectionRoles";
 import { getSchoolEducationLevels, getSchoolSections, schoolSectionLabels, toggleSchoolEducationLevel } from "../../utils/schoolConfig";
 import { normalizeProvisioningPhone, schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
@@ -1201,8 +1200,7 @@ export function MenuModule({
               {Object.entries(STUDY_FUNCTION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>}
-          <MultiSelectDropdown label="Sections" options={schoolSectionChoices.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={schoolUserSections} onChange={(values) => setSchoolUserSections(values as SchoolSection[])} placeholder={schoolSectionChoices.length ? "Non renseignée" : "Aucune section disponible"} />
-          <SectionsShortcut sections={schoolSectionChoices} values={schoolUserSections} onChange={setSchoolUserSections} required={isSectionRole(schoolUserRole)} />
+          <MultiSelectDropdown label="Sections" required={isSectionRole(schoolUserRole)} options={schoolSectionChoices.map((section) => ({ value: section, label: schoolSectionLabels[section] }))} values={schoolUserSections} onChange={(values) => setSchoolUserSections(values as SchoolSection[])} placeholder={schoolSectionChoices.length ? "Non renseignée" : "Aucune section disponible"} />
           <PersonNameFields value={schoolUserNameDraft} onChange={setSchoolUserNameDraft} />
           <Field label="Téléphone" value={cashierPhone} onChange={(value) => {
             setCashierPhone(value);
