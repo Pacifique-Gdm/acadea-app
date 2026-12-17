@@ -90,3 +90,48 @@ export async function persistGeneratedTimetable(database: Firestore, input: Pers
     throw new Error("L’horaire a été calculé mais n’a pas pu être enregistré. Aucun horaire partiel n’a été activé.");
   }
 }
+
+export interface PersistGroupTimetableInput extends Omit<PersistGeneratedTimetableInput, "sectionId" | "hourPlan" | "entries"> {
+  /** Lot 4 : une partie par section du groupe (créneaux et heures de cette section seulement). */
+  parts: Array<{ sectionId: SchoolSection; entries: TimetableEntry[]; hourPlan?: TimetableHourPlan }>;
+}
+
+/**
+ * Lot 4 : horaire CTEB + Secondaire. Un document par section (`sectionId`, comme avant),
+ * même version, reliés par `sectionGroup`. Les deux restent PENDING (invisibles) tant que
+ * tous les créneaux ne sont pas écrits, puis sont activés ensemble dans UN SEUL lot :
+ * jamais une moitié d'horaire active. Les règles de la base sont celles des horaires de section.
+ */
+export async function persistGroupTimetable(database: Firestore, input: PersistGroupTimetableInput) {
+  const now = new Date().toISOString();
+  const parts = input.parts.map((part) => {
+    if (part.entries.length > 498) throw new Error(`L’horaire de la section ${part.sectionId} dépasse la capacité d’enregistrement (498 créneaux).`);
+    const id = `${input.schoolId}__${input.schoolYearId}__${part.sectionId}__v${input.version}`;
+    if (input.existing.some((item) => item.id === id)) throw new Error("Cette version d’horaire existe déjà.");
+    const schedule: Timetable = { id, schoolId: input.schoolId, schoolYearId: input.schoolYearId, version: input.version, status: "DRAFT", activeDraft: false, persistenceState: "PENDING", createdBy: input.user.id, createdAt: now, updatedAt: now, generationMetadata: input.metadata, sectionId: part.sectionId, sectionGroup: "CTEB+Secondaire", ...(part.hourPlan ? { hourPlan: part.hourPlan } : {}) };
+    return { schedule, entries: part.entries.map((entry) => ({ ...entry, id: `${id}__${entry.id}`, scheduleId: id, createdAt: now, updatedAt: now })) };
+  });
+  const creation = writeBatch(database);
+  parts.forEach((part) => creation.set(doc(database, "timetables", part.schedule.id), part.schedule));
+  await creation.commit();
+  const persisted = new Map<string, TimetableEntry[]>(parts.map((part) => [part.schedule.id, []]));
+  try {
+    for (const part of parts) for (const entries of timetableEntryBatches(part.entries)) {
+      const batch = writeBatch(database);
+      entries.forEach((entry) => batch.set(doc(database, "timetableEntries", entry.id), entry));
+      await batch.commit();
+      persisted.get(part.schedule.id)!.push(...entries);
+    }
+    const finalization = writeBatch(database);
+    const sections = parts.map((part) => part.schedule.sectionId);
+    input.existing.filter((item) => item.status === "DRAFT" && item.activeDraft && sections.some((section) => timetableInScope(item, section))).forEach((item) => finalization.update(doc(database, "timetables", item.id), { activeDraft: false, updatedAt: now }));
+    parts.forEach((part) => finalization.update(doc(database, "timetables", part.schedule.id), { activeDraft: true, persistenceState: "COMPLETE", updatedAt: now }));
+    await finalization.commit();
+    return parts.map((part) => ({ ...part.schedule, activeDraft: true, persistenceState: "COMPLETE" as const }));
+  } catch {
+    for (const part of parts) {
+      try { await cleanupPendingTimetable(database, part.schedule.id, persisted.get(part.schedule.id) ?? []); } catch { /* reste PENDING, donc invisible */ }
+    }
+    throw new Error("L’horaire a été calculé mais n’a pas pu être enregistré. Aucun horaire partiel n’a été activé.");
+  }
+}

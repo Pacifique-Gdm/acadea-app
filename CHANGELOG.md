@@ -4,7 +4,7 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.79.9] — 2026-12-17 — Correction
-- Contrôle et Passage d'année : liste « Montant payé » sans « Tous les critères », « Frais encaissés », PDF sous la croix, passage sans rechargement inutile, PDF d'arriérés avec Classe et Option
+- Horaires : CTEB et Secondaire préparés, vérifiés et publiés comme un seul horaire « CTEB + Secondaire »
 
 ## [1.79.8] — 2026-12-17 — Correction
 - Fenêtres et formulaires : Parents défile en entier, « Sections * », Partager dans la Bibliothèque, classes divisées hors des titulaires, cartes « Élèves actifs » et « Parents avec un enfant actif »

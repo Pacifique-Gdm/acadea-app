@@ -17,8 +17,10 @@ export const BLOCKED_HOUR_LABEL = "Heure réservée";
 type TimeRange = { startTime: string; endTime: string };
 
 /** Blocages qui concernent une section : les siens et ceux de toute l'école. */
-export function blocksForSection(blocks: readonly BlockedHours[] | undefined, section?: SchoolSection): BlockedHours[] {
-  return (blocks ?? []).filter((block) => !section || !block.section || block.section === section);
+export function blocksForSection(blocks: readonly BlockedHours[] | undefined, section?: SchoolSection | readonly SchoolSection[]): BlockedHours[] {
+  // Lot 4 : plusieurs sections (groupe CTEB + Secondaire) = blocages de l'école et de chacune d'elles.
+  const sections = section === undefined ? [] : typeof section === "string" ? [section] : section;
+  return (blocks ?? []).filter((block) => !sections.length || !block.section || sections.includes(block.section));
 }
 
 /** Ajoute les blocages au problème, seulement s'il y en a (empreinte et contrôles inchangés sinon). */
