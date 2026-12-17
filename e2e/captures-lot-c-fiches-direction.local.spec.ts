@@ -71,6 +71,7 @@ test("lot C : fiches de visite et notes de suivi écrites par la Direction (capt
     // 1. Préfet : nouvelle fiche de visite, puis la liste avec « Créé par ».
     {
       const { page, context } = await f.session(browser, "prefet", handlers);
+      await page.waitForTimeout(3000);
       await openTool(page, "classVisits");
       const dialog = page.getByRole("dialog").last();
       await expect(dialog.getByText("Vos fiches de visite et celles du Conseiller pédagogique")).toBeVisible({ timeout: 60_000 });
@@ -96,9 +97,9 @@ test("lot C : fiches de visite et notes de suivi écrites par la Direction (capt
       await openTool(page, "orientationNotes");
       const dialog = page.getByRole("dialog").last();
       await dialog.getByRole("button", { name: "Nouvelle note de suivi" }).click();
-      await dialog.getByLabel("Élève").fill("Kalombo");
+      await dialog.getByLabel("Élève", { exact: true }).fill("Kalombo");
       await dialog.getByRole("button", { name: /Kalombo/ }).first().click();
-      await dialog.getByLabel("Note").fill("Entretien : souhaite poursuivre en sciences.");
+      await dialog.getByLabel("Note", { exact: true }).fill("Entretien : souhaite poursuivre en sciences.");
       await shoot(page, "prefet-nouvelle-note");
       await dialog.getByRole("button", { name: "Enregistrer la note" }).click();
       await expect(dialog.getByText("Créé par Ilunga Mbayo Patrick, Préfet d'études")).toBeVisible({ timeout: 60_000 });
