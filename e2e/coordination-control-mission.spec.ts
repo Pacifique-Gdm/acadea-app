@@ -222,8 +222,8 @@ test("Dashboards, Contrôle et retrait Coordination — Staging final", async ({
             await expect(page.getByRole("button", { name: "Retour au contrôle", exact: true })).toBeVisible();
             await expect(page.getByRole("button", { name: /Retour à la liste/ })).toHaveCount(0);
             await expect(page.locator("main article img")).toHaveCount(0);
-            await page.getByRole("button", { name: "Imprimer PDF", exact: true }).click(); await savePdf(page, `${role}-control`);
-          } else await expect(page.getByRole("button", { name: "Imprimer PDF", exact: true })).toHaveCount(0);
+            await page.getByRole("button", { name: "PDF", exact: true }).click(); await savePdf(page, `${role}-control`);
+          } else await expect(page.getByRole("button", { name: "PDF", exact: true })).toHaveCount(0);
           await responsive(page, `${role}-${tab}-detail`);
         }
         await page.getByRole("button", { name: "Contrôle", exact: true }).last().click();

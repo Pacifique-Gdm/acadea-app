@@ -107,7 +107,7 @@ try {
         ['Montant officiel', '$600,00'],
         ['Réductions et exonérations', '$400,00'],
         ['Montant net exigible', '$200,00'],
-        ["Frais de l'année encaissés", '$50,00'],
+        ["Frais encaissés", '$50,00'],
         ['Montant restant à payer', '$150,00'],
       ]) {
         const card = page.locator('article').filter({ has: page.getByText(label, { exact: true }) });

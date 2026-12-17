@@ -1,0 +1,3 @@
+/* Seule exception à « les messages sont alignés à gauche » (demande de Pacifique, 16/12/2026) :
+   le texte bleu d'explication du Passage d'année est justifié. Règle hors couche, donc plus forte que .acadea-notice__text. */
+.passage-explication-justifiee .acadea-notice__text { text-align: justify; -webkit-hyphens: auto; hyphens: auto; }

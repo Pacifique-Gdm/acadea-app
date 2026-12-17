@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.10] — 2026-12-17 — Correction
+- Contrôle et Passage d'année : liste « Montant payé » sans « Tous les critères », « Frais encaissés », PDF sous la croix, passage sans rechargement inutile, PDF d'arriérés avec Classe et Option
+
 ## [1.79.9] — 2026-12-17 — Correction
 - Horaires : CTEB et Secondaire préparés, vérifiés et publiés comme un seul horaire « CTEB + Secondaire »
 
