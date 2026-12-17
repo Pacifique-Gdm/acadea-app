@@ -147,15 +147,15 @@ export function AdminDrawer({
         aria-labelledby={titleId}
       >
         {/* 1.75.0 : titre sur fond plein avec une limite nette ; le contenu défile jusqu'à cette limite (plus de bande à moitié coupée qui flotte sous le titre). */}
-        <div className={`flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950" : ""}`}>
+        <div data-drawer-head className={`flex min-w-0 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white pb-3${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950" : ""}`}>
           <h2 id={titleId} className={`min-w-0 break-words text-lg font-bold text-ink${adaptiveTheme ? " dark:text-slate-100" : ""}`}>{title}</h2>
           <button ref={closeButtonRef} onClick={onClose} disabled={blocked} className={`rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50${adaptiveTheme ? " dark:bg-slate-800 dark:text-slate-100" : ""}`} aria-label={closeLabel} type="button">
             <X className="h-4 w-4" />
           </button>
         </div>
-        {toolbar && <div className="min-w-0 shrink-0 border-b border-slate-100 py-3">{toolbar}</div>}
-        <div className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{children}</DrawerLevelContext.Provider></div>
-        {footer && <div className="mt-3 min-w-0 shrink-0 border-t border-slate-100 pt-3">{footer}</div>}
+        {toolbar && <div data-drawer-toolbar className="min-w-0 shrink-0 border-b border-slate-100 py-3">{toolbar}</div>}
+        <div data-drawer-body className={`min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto pr-1 scrollbar-thin ${toolbar ? "pt-3" : "pt-4"}`}><DrawerLevelContext.Provider value={registry}>{children}</DrawerLevelContext.Provider></div>
+        {footer && <div data-drawer-foot className="mt-3 min-w-0 shrink-0 border-t border-slate-100 pt-3">{footer}</div>}
         {pendingClose && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-4">
             <div role="alertdialog" aria-label="Abandonner la saisie ?" className={`grid w-full max-w-sm gap-3 rounded bg-white p-4 shadow-2xl${adaptiveTheme ? " dark:bg-slate-900" : ""}`}>
