@@ -21,7 +21,7 @@ describe("dashboard cards consistency", () => {
   it("uses the shared Accueil spheres for every study-director metric", () => {
     const source = readFileSync(new URL("../studies/StudyDirectorPortal.tsx", import.meta.url), "utf8");
     expect(source).toContain("<SphereGrid items={dashboardCards.map(");
-    expect(source).toContain("dashboardCards.map(([label, value, tone]) => ({ label, value: data.generationReady || data.error ? value : undefined, tone }))");
+    expect(source).toContain("dashboardCards.map(([label, value, tone]) => ({ label, value: data.generationReady || data.error ? value : undefined, tone, icon: studyDashboardCardIcons[label] }))");
     expect(readFileSync(new URL("../../styles.css", import.meta.url), "utf8")).toContain(".sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));");
     expect((source.match(/const dashboardCards = \[([\s\S]*?)\] as const;/)?.[1].match(/^\s*\["/gm) ?? []).length).toBe(9);
   });

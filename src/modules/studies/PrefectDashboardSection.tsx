@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ErrorNotice, SphereGrid } from "../../components/ui";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { useAdvisorData, type ClassVisit, type OrientationNote } from "../advisors/advisorService";
-import { emptyClassesLabel } from "../../utils/operationalClasses.js";
+import { CalendarX, ClipboardCheck, GraduationCap, NotebookPen, TrendingDown, UserCheck } from "lucide-react";
 import { cachedPrefectDashboard, loadPrefectDashboard, prefectDashboardNeedsLoad, type PrefectDashboard } from "./prefectDashboard";
 
 // Lot P1 : « Pilotage de mes sections », affiché seulement pour le Préfet d'études.
@@ -40,19 +40,15 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
   return <section aria-label={title} className="grid min-w-0 gap-3">
     <h2 className="text-base font-bold text-ink">{title}</h2>
     <ErrorNotice error={error} fallback="Tableau de pilotage indisponible." onRetry={() => setRetry((value) => value + 1)} load="Le pilotage n'a pas pu être chargé" />
+    {/* 16/12/2026 (Pacifique) : petites icônes, 3 par rangée ; plus aucun petit texte sous les cartes (avant « Situation des paiements »). */}
     {(dashboard || loading) && <SphereGrid items={[
-      { label: "Effectifs", value: dashboard?.enrollment.students, tone: "bleu", detail: dashboard && `élèves · ${dashboard.enrollment.classes} classe${dashboard.enrollment.classes > 1 ? "s" : ""}${dashboard.enrollment.emptyClasses ? ` (${emptyClassesLabel(dashboard.enrollment.emptyClasses)})` : ""}` },
-      { label: "Présence aujourd'hui", value: dashboard && (presence?.rate === null || presence?.rate === undefined ? "—" : `${presence.rate} %`), tone: "vert",
-        detail: presence && presence.recorded ? `${presence.absent} absent${presence.absent > 1 ? "s" : ""} sur ${presence.recorded} élèves pointés` : "Aucune présence enregistrée aujourd'hui" },
-      { label: "Élèves en difficulté", value: dashboard && (difficulty?.slot ? difficulty.count : "—"), tone: "ambre",
-        detail: difficulty?.slot ? `moyenne < ${difficulty.threshold} % (${difficulty.slotLabel}) · ${difficulty.evaluated} élèves évalués` : "Aucune période complète pour le moment" },
+      { label: "Effectifs", value: dashboard?.enrollment.students, tone: "bleu", icon: GraduationCap },
+      { label: "Présence aujourd'hui", value: dashboard && (presence?.rate === null || presence?.rate === undefined ? "—" : `${presence.rate} %`), tone: "vert", icon: UserCheck },
+      { label: "Élèves en difficulté", value: dashboard && (difficulty?.slot ? difficulty.count : "—"), tone: "ambre", icon: TrendingDown },
       // Nom affiché choisi par Pacifique (7/12/2026) ; même calcul : indisponibilités d'enseignants approuvées pour aujourd'hui.
-      { label: "Absences du jour", value: dashboard && (absences?.count ?? 0), tone: "corail",
-        detail: absences && absences.items.length > 0
-          ? absences.items.map((item) => `${item.teacherName} · ${item.requestType === "TIME_RANGE" ? `${item.startTime} – ${item.endTime}` : "journée entière"}`).join(" ; ")
-          : "Indisponibilités d'enseignants approuvées pour aujourd'hui" },
-      { label: "Fiches de visite", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", detail: visits.error ? "Indisponible pour le moment" : "des conseillers pédagogiques · cette année", onClick: onOpenClassVisits },
-      { label: "Notes de suivi (orientation)", value: notes.value?.notes.length ?? (notes.error ? "—" : undefined), tone: "rose", detail: notes.error ? "Indisponible pour le moment" : "des conseillers d'orientation · cette année", onClick: onOpenOrientationNotes },
+      { label: "Absences du jour", value: dashboard && (absences?.count ?? 0), tone: "corail", icon: CalendarX },
+      { label: "Fiches de visite", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", icon: ClipboardCheck, onClick: onOpenClassVisits },
+      { label: "Notes de suivi (orientation)", value: notes.value?.notes.length ?? (notes.error ? "—" : undefined), tone: "rose", icon: NotebookPen, onClick: onOpenOrientationNotes },
     ]} />}
   </section>;
 }
