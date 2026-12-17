@@ -21,6 +21,8 @@ function fitPhoneAmounts(box: HTMLElement) {
   for (const value of values) value.style.fontSize = "";
   delete box.dataset.colonnes;
   if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 639px)").matches) return;
+  // Lot 5 : à l'horizontale (menu latéral), affichage ordinateur.
+  if (document.documentElement.classList.contains("acadea-lateral")) return;
   // On mesure toute la ligne (chiffre et monnaie), qui ne se coupe jamais.
   const fits = () => values.every((value) => value.scrollWidth <= value.clientWidth + 0.5);
   for (const columns of PHONE_COLUMNS) {

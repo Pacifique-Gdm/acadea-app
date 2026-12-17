@@ -11,10 +11,13 @@ import { initAppearance } from "./utils/appearance";
 import { PhoneBackHost } from "./components/layout/PhoneBackHost";
 import "./styles.css";
 import "./styles/lot2-fenetres.css";
-import "./styles/paysage.css";
+import "./styles/lateral.css";
+import { startLateralLayout } from "./utils/affichageLateral";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).
 initAppearance();
+// Lot 5 : appareil à l'horizontale = affichage ordinateur (classe posée avant le premier rendu).
+startLateralLayout();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -1,5 +1,6 @@
 // Petit lot 3 (11/12/2026) : « petit téléphone » = moins de 400 px de large (seuil commun aux écrans de ce lot).
 import { useEffect, useState } from "react";
+import { useLateralLayout } from "../utils/affichageLateral";
 
 export const SMALL_PHONE_QUERY = "(max-width: 399px)";
 
@@ -11,9 +12,12 @@ export function useSmallPhone() {
   return useScreenMatches(SMALL_PHONE_QUERY);
 }
 
-/** Vrai sur téléphone ; faux sur tablette, ordinateur et pendant le rendu côté serveur. */
+/** Vrai sur téléphone ; faux sur tablette, ordinateur et pendant le rendu côté serveur.
+ * Lot 5 (17/12/2026) : faux aussi à l'horizontale dès 600 px (affichage ordinateur, menu latéral). */
 export function usePhone() {
-  return useScreenMatches(PHONE_QUERY);
+  const narrow = useScreenMatches(PHONE_QUERY);
+  const lateral = useLateralLayout();
+  return narrow && !lateral;
 }
 
 function useScreenMatches(screenQuery: string) {
