@@ -4,6 +4,12 @@ import type { AppUser, SchoolSection, SchoolYear } from "../../types";
 import { canManageSections, type SectionAuthority } from "../../utils/sectionAuthority";
 import { userSectionIds } from "../../utils/userSections";
 import { calendarEventSections, validateCalendarEvent, type CalendarPdfSource, type SchoolCalendar, type SchoolCalendarEvent } from "./schoolCalendar";
+import { alreadyModifiedMessage } from "../../services/staffLabels";
+
+/** 17/12/2026 : le calendrier a été changé par quelqu'un d'autre depuis son affichage : rien n'est écrit. */
+class CalendarAlreadyModified extends Error {
+  constructor(readonly updatedBy?: string) { super("Déjà modifié par une autre personne, rechargez."); }
+}
 
 function calendarRef(yearId: string) {
   if (!db) throw new Error("Service indisponible. Veuillez réessayer.");
@@ -122,9 +128,10 @@ export async function saveSchoolCalendar(input: { user: AppUser; schoolId: strin
   }
   if (!db) throw new Error("Service indisponible. Veuillez réessayer.");
   const reference = calendarRef(input.year.id);
-  await runTransaction(db as unknown as Firestore, async (transaction) => {
+  try { await runTransaction(db as unknown as Firestore, async (transaction) => {
     const current = await transaction.get(reference);
-    if ((current.exists() ? current.data().updatedAt : undefined) !== input.expectedUpdatedAt) throw new Error("Le calendrier a changé dans une autre session. Rechargez-le avant de réessayer.");
+    // Aucun changement écrasé en silence (Directeur des études et Préfet d'études règlent la même section).
+    if ((current.exists() ? current.data().updatedAt : undefined) !== input.expectedUpdatedAt) throw new CalendarAlreadyModified(current.exists() && typeof current.data().updatedBy === "string" ? current.data().updatedBy : undefined);
     if (current.exists() && (current.data().schoolId !== input.schoolId || current.data().schoolYearId !== input.year.id)) throw new Error("Calendrier hors périmètre.");
     if (current.exists() && current.data().sourcePdf && current.data().sourcePdf.path !== input.sourcePdf?.path) throw new Error("Le document PDF du calendrier ne peut pas être remplacé.");
     if (limited && !current.exists() && input.sourcePdf) throw new Error("Import PDF réservé à un compte qui agit pour toute l'école.");
@@ -156,5 +163,8 @@ export async function saveSchoolCalendar(input: { user: AppUser; schoolId: strin
       if (!ownEvent(event)) continue;
       transaction.set(doc(calendarEventsRef(input.year.id), event.id), eventDocument(event, input.schoolId, input.year.id));
     }
-  });
+  }); } catch (error) {
+    if (error instanceof CalendarAlreadyModified) throw new Error(await alreadyModifiedMessage(input.schoolId, error.updatedBy));
+    throw error;
+  }
 }
