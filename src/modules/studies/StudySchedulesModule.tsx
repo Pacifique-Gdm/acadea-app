@@ -46,7 +46,7 @@ const stepButton = "min-w-0 justify-center whitespace-nowrap px-1 disabled:curso
 type ShownTimetable = Timetable & { memberIds?: string[] };
 /** Périmètre d'une version : groupe, section, ou "" pour toute l'école. */
 const versionScope = (item: Timetable) => timetableGroup(item) ?? timetableSection(item) ?? "";
-const versionScopeText = (item: Timetable) => { const scope = versionScope(item); return scope ? ` · Section ${timetableScopeLabel(scope)}` : ""; };
+const versionScopeText = (item: Timetable) => { const scope = versionScope(item); return scope === CTEB_SECONDAIRE ? " · CTEB + Secondaire" : scope ? ` · Section ${scope}` : ""; };
 
 /** Lot 4 : les deux documents d'une même version du groupe, montrés comme UNE version. */
 function mergeGroupVersion(members: readonly Timetable[]): ShownTimetable {
