@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.12] — 2026-12-17 — Correction
+- Parents actifs (avec un élève actif) partout, écran de chargement officiel, classes divisées masquées des listes, « Classes et vacations par jour »
+
 ## [1.79.11] — 2026-12-17 — Correction
 - Direction des études : plus de case « responsable de section » ; le Directeur et le Préfet d'une section règlent ensemble calendrier, heures réservées et horaire, avec « Modifié par »
 
