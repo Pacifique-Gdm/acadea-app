@@ -47,7 +47,7 @@ import { formatCount } from "../../utils/numberFormat";
 import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { compareStudentsForPdfByClass, formatStudentPdfClassName } from "../../utils/studentPdf";
 import { filterControlStudentRows } from "../../utils/controlStudentSearch";
-import { usePhone } from "../../hooks/useSmallPhone";
+import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { historicalArrearsPdfSection } from "./historicalArrearsPdf";
 import type { AppData, AppUser, AuditLog, CashInflow, Expense, FeeType, ParentProfile, Payment, PersonnelPayment, School, SchoolYear, Student } from "../../types";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
@@ -184,6 +184,8 @@ export function ControlModule({
   const [controlPage, setControlPage] = useState(1);
   const arrearsFilter = useMemo(() => arrearsFilterForCriterion(deferredAmountComparator, deferredAmountThreshold), [deferredAmountComparator, deferredAmountThreshold]);
   const phone = usePhone();
+  // Lot 5 : à l'horizontale, mêmes boutons compacts qu'au téléphone (Réinitialiser à entonnoir, triangle seul).
+  const compact = useCompactControls();
   const [filterArrears, setFilterArrears] = useState<ArrearsTotals>({});
   const [filterArrearsLoading, setFilterArrearsLoading] = useState(false);
   const [filterArrearsError, setFilterArrearsError] = useState("");
@@ -1555,16 +1557,16 @@ export function ControlModule({
                   value={controlStudentSearch}
                   onChange={(event) => setControlStudentSearch(event.target.value)}
                   className="min-w-0 flex-1 bg-transparent outline-none"
-                  placeholder={phone ? "Rechercher" : "Nom, prénom ou matricule"}
+                  placeholder={compact ? "Rechercher" : "Nom, prénom ou matricule"}
                   aria-label="Rechercher un élève dans le contrôle"
                 />
               </label>
               {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule). */}
-              {phone ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
+              {compact ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
               {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" style={phoneCell} type="button" title="Avertissement" aria-label="Avertissement">
                 {/* Téléphone (décision de Pacifique, 16/12/2026) : le triangle d'avertissement seul, pas la cloche (déjà celle des
                     notifications en haut) ; le nom « Avertissement » reste annoncé par aria-label. Ordinateur inchangé. */}
-                {phone ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" />} <span className="max-sm:hidden">Avertissement</span>
+                {compact ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" />} <span className="max-sm:hidden" data-compact-hide>Avertissement</span>
               </button>}
               <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneCell} type="button">
                 Historique

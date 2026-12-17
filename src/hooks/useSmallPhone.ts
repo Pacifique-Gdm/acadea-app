@@ -20,6 +20,14 @@ export function usePhone() {
   return narrow && !lateral;
 }
 
+/** Boutons et libellés compacts (icône + mot court) : au téléphone ET à l'horizontale (lot 5, 17/12/2026), pour que
+ * les filtres d'un écran tiennent sur une ligne (deux au plus) à côté du menu latéral. Ordinateur inchangé. */
+export function useCompactControls() {
+  const narrow = useScreenMatches(PHONE_QUERY);
+  const lateral = useLateralLayout();
+  return narrow || lateral;
+}
+
 function useScreenMatches(screenQuery: string) {
   const [small, setSmall] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(screenQuery).matches);
   useEffect(() => {

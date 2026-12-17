@@ -92,8 +92,30 @@ describe("Menu latéral étroit (600 à 1023 px)", () => {
     expect(css).toContain("html.acadea-lateral [data-environment-banner] { height: 4px;");
     // Toutes les règles de la feuille dépendent de la classe : sans elle, rien ne change.
     for (const selector of css.split("}").map((block) => block.split("{")[0].trim()).filter(Boolean)) {
-      for (const part of selector.split(",")) expect(part.trim().startsWith("html.acadea-lateral"), part).toBe(true);
+      // Virgules hors parenthèses seulement (« :is(a, b) » reste un seul sélecteur).
+      for (const part of selector.split(/,(?![^(]*\))/)) expect(part.trim().startsWith("html.acadea-lateral"), part).toBe(true);
     }
     expect(css).not.toMatch(/Actualiser/);
+  });
+});
+
+describe("Contenu en disposition ordinateur à l'horizontale (lot 5, 17/12/2026)", () => {
+  const css = readFileSync(new URL("../styles/lateral.css", import.meta.url), "utf8");
+  it("une barre de filtres commune : une ligne, deux au plus, boutons compacts, sans trou", () => {
+    expect(css).toContain("html.acadea-lateral div[data-page-line] { display: flex; flex-wrap: wrap;");
+    expect(css).toMatch(/html\.acadea-lateral div\[data-page-line\] > \* \{ flex: 1 1 5\.5rem; min-width: 0; height: 2\.25rem;/);
+    expect(css).toMatch(/\[data-compact-hide\] \{ display: none; \}/);
+    expect(css).toMatch(/svg\[data-compact-show\] \{ display: inline-block; \}/);
+  });
+  it("en-tête et titre de page compacts", () => {
+    expect(css).toContain("html.acadea-lateral main [data-section-title] > h1 { font-size: 1.125rem;");
+    expect(css).toContain("html.acadea-lateral [data-testid=\"compact-header\"] > button[aria-label=\"Fiche de l'école\"] { width: 2rem; height: 2rem; }");
+  });
+  it("boutons compacts au téléphone ET à l'horizontale, ordinateur inchangé", () => {
+    const hook = readFileSync(new URL("../hooks/useSmallPhone.ts", import.meta.url), "utf8");
+    expect(hook).toMatch(/export function useCompactControls\(\) \{[\s\S]*?return narrow \|\| lateral;/);
+    const reset = readFileSync(new URL("../components/ui/ResetFiltersButton.tsx", import.meta.url), "utf8");
+    expect(reset).toContain('className="h-4 w-4 sm:hidden" data-compact-show');
+    expect(reset).toContain('<span className="hidden sm:inline" data-compact-hide>Réinitialiser</span>');
   });
 });
