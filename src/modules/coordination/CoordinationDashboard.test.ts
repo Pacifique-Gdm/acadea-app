@@ -101,7 +101,8 @@ describe("alignement du Dashboard Coordination", () => {
     expect(dashboard).toContain("displayVerified && hasUnknownFinancialCurrency");
     expect(dashboard).toContain("disabled={!scopedSchools.length || pdfExportBlocked}");
     // 30/11/2026 : le PDF n'attend plus le calcul des arriérés (carte retirée).
-    expect(dashboard).toContain('pdfExportBlocked = financialExportBlocked || noCountedSchool;');
+    // 17/12/2026 (lot A) : le PDF attend aussi le nombre « Parents actifs » calculé par le serveur (jamais un chiffre faux).
+    expect(dashboard).toContain('pdfExportBlocked = financialExportBlocked || noCountedSchool || typeof activeParentsTotal !== "number";');
     expect(adminDashboard).toContain("expenseResolution.status === \"loading\"");
     expect(adminDashboard).toContain("financialVerificationReady && hasUnreliableFinancialCurrency");
   });

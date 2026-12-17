@@ -10,6 +10,8 @@ import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import coordinationSchoolYearsHandler, { COORDINATION_SCHOOL_YEARS_ROUTE } from "./_lib/coordinationSchoolYearsHandler.js";
 import { publishAllocationTemplate, readAllocationEditorState, readAllocationTemplate, saveAllocationDraft } from "./_lib/coordinationAllocationTemplate.js";
 import { readCoordinationModelStatus } from "./_lib/feeAllocationModelLink.js";
+import { activeParentCountsBySection } from "../src/utils/activeParentsRule.js";
+import { getClassSection } from "../src/utils/studentYearTransition.js";
 
 export const maxDuration = 300;
 
@@ -364,6 +366,30 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { classes });
     }
     if (action === "transfer-personnel") return await transferPersonnel({ res, auth, db, token, input });
+    if (action === "active-parent-counts") {
+      // Lot A (17/12/2026, choix de la session mère) : « Parents actifs » de la Coordination calculés ICI, avec la
+      // même règle que l'Accueil (activeParentsRule.js). Réponse : des NOMBRES seulement, jamais un nom ni un contact.
+      const caller = await requireActiveCoordinationActor(auth, db, token);
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.active-parent-counts", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
+      const scope = await resolveCoordinationSchoolScope(db, caller);
+      const allowed = new Set(scope);
+      const requested = input.schoolIds === undefined ? scope : validateSchoolIds(input.schoolIds);
+      if (requested.some((schoolId) => !allowed.has(schoolId))) throw coordinationHttpError(403, "permission-denied", "École hors de votre coordination.");
+      const counts = {};
+      await Promise.all(requested.map(async (schoolId) => {
+        const school = await db.doc(`schools/${schoolId}`).get();
+        const yearId = school.exists ? text(school.data().activeSchoolYearId) : "";
+        if (!yearId) return;
+        const [studentRows, parentRows] = await Promise.all([
+          db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId).select("parentId", "status", "deletedAt", "className").get(),
+          db.collection("parents").where("schoolId", "==", schoolId).select("userId", "studentIds", "status").get(),
+        ]);
+        const students = studentRows.docs.map((item) => ({ id: item.id, ...item.data() }));
+        const parents = parentRows.docs.map((item) => ({ id: item.id, ...item.data() }));
+        counts[schoolId] = { schoolYearId: yearId, ...activeParentCountsBySection(parents, students, (className) => getClassSection(String(className ?? ""))) };
+      }));
+      return sendJson(res, 200, { counts });
+    }
     if (action === "read-student-parent") {
       const caller = await requireActiveCoordinationActor(auth, db, token);
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.coordinationId, action: "coordination.read-student-parent", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });

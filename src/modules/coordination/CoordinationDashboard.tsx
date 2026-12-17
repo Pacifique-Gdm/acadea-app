@@ -18,6 +18,7 @@ import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { formatCount } from "../../utils/numberFormat";
 import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
+import { loadCoordinationActiveParentCounts, type CoordinationActiveParentCounts } from "../../services/coordinationActiveParents";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import {
   FinancialFeeShareChart,
@@ -162,7 +163,30 @@ export function CoordinationDashboard({
       && payment.currency !== "CDF" && payment.currency !== "USD");
   const financialExportBlocked = !financialVerificationReady || hasUnknownFinancialCurrency;
   const financialDisplayBlocked = !displayVerified || hasUnknownFinancialCurrency;
-  const pdfExportBlocked = financialExportBlocked || noCountedSchool;
+  // Lot A (17/12/2026, choix de la session mère) : « Parents actifs » calculés par le serveur avec la règle de l'Accueil
+  // (compte non désactivé ET au moins un élève actif lié, une fois par compte) ; seuls des nombres arrivent ici.
+  // Relu à chaque nouveau modèle chargé ; en attendant, la carte montre l'écran de chargement officiel.
+  const [parentCounts, setParentCounts] = useState<{ model: CoordinationDashboardReadModel; counts?: CoordinationActiveParentCounts; failed?: boolean } | null>(null);
+  useEffect(() => {
+    if (loadingProp || loadError) return;
+    let active = true;
+    loadCoordinationActiveParentCounts()
+      .then((counts) => { if (active) setParentCounts({ model, counts }); })
+      .catch((error) => { console.warn("Nombre de parents actifs indisponible.", error); if (active) setParentCounts({ model, failed: true }); });
+    return () => { active = false; };
+  }, [loadError, loadingProp, model]);
+  const activeParentsTotal = useMemo(() => {
+    if (!parentCounts?.counts) return parentCounts?.failed ? "—" : undefined;
+    let total = 0;
+    for (const school of scopedSchools.filter((item) => stats.alignedSchoolIds.includes(item.id))) {
+      const counts = parentCounts.counts[school.id];
+      if (!counts || counts.schoolYearId !== school.activeSchoolYearId) return "—";
+      total += sectionFilter === "all" ? counts.all : counts[sectionFilter];
+    }
+    return total;
+  }, [parentCounts, scopedSchools, sectionFilter, stats.alignedSchoolIds]);
+  const shownStats = useMemo(() => ({ ...stats, totalParents: typeof activeParentsTotal === "number" ? activeParentsTotal : stats.totalParents }), [activeParentsTotal, stats]);
+  const pdfExportBlocked = financialExportBlocked || noCountedSchool || typeof activeParentsTotal !== "number";
   const hasCrossCurrencyHistory = summaryFigures ? summaryFigures.crossCurrency : [...stats.payments, ...stats.expenses, ...stats.cashInflows].some((operation) => operation.currency
     && operation.currency !== resolveSchoolCurrency(schoolById.get(operation.schoolId) ?? {}));
   const studentsByKey = useMemo(() => new Map(transactionScope.students.map((student) => [`${student.schoolId}:${student.id}`, student])), [transactionScope.students]);
@@ -223,7 +247,7 @@ export function CoordinationDashboard({
     { label: "Élèves actifs", value: stats.totalStudents, tone: "bleu" },
     // La Coordination ne lit pas les classes des écoles : ce chiffre vient des élèves, l'explication le dit (14/12/2026).
     { label: "Nombre de classes", value: stats.totalClasses, tone: "vert", detail: "classes avec élèves" },
-    { label: ACTIVE_PARENTS_LABEL, value: stats.totalParents, detail: ACTIVE_PARENTS_DETAIL, tone: "violet" },
+    { label: ACTIVE_PARENTS_LABEL, value: activeParentsTotal, detail: ACTIVE_PARENTS_DETAIL, tone: "violet" },
     { label: "Administrateurs", value: stats.administrators, tone: "orange" },
     { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
     { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },
@@ -251,7 +275,7 @@ export function CoordinationDashboard({
     setPdfExportError("");
     try {
       await exportCoordinationDashboardPdf({
-        coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections, cashOf,
+        coordination, schools: scopedSchools, selectedSchoolId, stats: shownStats, arrearsCollections, cashOf,
         exclusions: exclusionsKnown ? exclusions : [],
         schoolsLabel: selectedSchoolId ? (schools.find((school) => school.id === selectedSchoolId)?.name ?? selectedSchoolId) : `${user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})`,
         sectionLabel: sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter],

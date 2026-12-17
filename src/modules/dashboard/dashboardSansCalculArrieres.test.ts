@@ -80,7 +80,8 @@ describe("Dashboard : aucun calcul des arriérés à l'ouverture ni pour le PDF"
     const school = readFileSync(resolve(src, "modules/dashboard/Dashboard.tsx"), "utf8");
     const coordination = readFileSync(resolve(src, "modules/coordination/CoordinationDashboard.tsx"), "utf8");
     expect(school).toContain("const pdfExportBlocked = financialExportBlocked || refreshing || Boolean(refreshError);");
-    expect(coordination).toContain("const pdfExportBlocked = financialExportBlocked || noCountedSchool;");
+    // 17/12/2026 (lot A) : seule attente ajoutée, le nombre « Parents actifs » du serveur (aucune lecture d'arriérés).
+    expect(coordination).toContain('const pdfExportBlocked = financialExportBlocked || noCountedSchool || typeof activeParentsTotal !== "number";');
     expect(school).not.toContain("les arriérés historiques ne sont pas vérifiés");
     expect(coordination).not.toContain("les arriérés historiques ne sont pas vérifiés");
   });
