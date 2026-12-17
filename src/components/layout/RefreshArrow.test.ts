@@ -64,6 +64,18 @@ describe("en-têtes et messages de toute l'application", () => {
       if (/SecretaryCorrespondenceModule/.test(path)) continue; // Courrier officiel imprimé, pas un message.
       expect(source, path).not.toMatch(/text-justify|textAlign:\s*"justify"/);
     }
-    expect(read("src/styles.css")).not.toMatch(/text-align:\s*justify/);
+    // Aucune feuille de style ne justifie un texte, sauf UNE exception nommée : le texte bleu du Passage d'année
+    // (demande de Pacifique, 16/12/2026), dans le CSS de son module et pour cette seule classe.
+    const sheets = (readdirSync("src", { recursive: true }) as string[]).map((path) => `src/${path.replace(/\\/g, "/")}`).filter((path) => path.endsWith(".css"));
+    expect(sheets).toContain("src/styles.css");
+    const exception = "src/components/students/passageExplication.css";
+    for (const path of sheets) {
+      const rules = withoutComments(read(path)).split("}").filter((rule) => /text-align:\s*justify/.test(rule));
+      if (path !== exception) { expect(rules, path).toEqual([]); continue; }
+      expect(rules.map((rule) => rule.split("{")[0].trim())).toEqual([".passage-explication-justifiee .acadea-notice__text"]);
+    }
+    const usages = screens.filter((path) => read(path).includes("passage-explication-justifiee"));
+    expect(usages).toEqual(["src/components/students/ArchivedStudentsImportDrawer.tsx"]);
+    expect(read(usages[0]).match(/passage-explication-justifiee/g)).toHaveLength(1);
   });
 });
