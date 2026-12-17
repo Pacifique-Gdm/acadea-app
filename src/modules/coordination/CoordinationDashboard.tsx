@@ -219,10 +219,10 @@ export function CoordinationDashboard({
   });
 
   const cards: SphereItem[] = [
-    { label: "Nombre total d'élèves", value: stats.totalStudents, tone: "bleu" },
+    { label: "Élèves actifs", value: stats.totalStudents, tone: "bleu" },
     // La Coordination ne lit pas les classes des écoles : ce chiffre vient des élèves, l'explication le dit (14/12/2026).
     { label: "Nombre de classes", value: stats.totalClasses, tone: "vert", detail: "classes avec élèves" },
-    { label: "Nombre total de parents", value: stats.totalParents, tone: "violet" },
+    { label: "Parents avec un enfant actif", value: stats.totalParents, tone: "violet" },
     { label: "Administrateurs", value: stats.administrators, tone: "orange" },
     { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
     { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },

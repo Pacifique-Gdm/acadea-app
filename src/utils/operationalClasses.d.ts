@@ -8,5 +8,6 @@ export declare function schoolClassOptionKey(parentClassId: string, option: stri
 export declare function operationalSchoolClasses<T extends OperationalClass>(classes: readonly T[], schoolId: string, schoolYearId: string, allowedSections?: readonly SchoolSection[]): T[];
 export declare function canonicalOperationalClasses(classes: readonly SchoolClassRecord[], students: readonly Student[], schoolId: string, schoolYearId: string, allowedSections?: readonly SchoolSection[]): OperationalClass[];
 export declare function studentBelongsToOperationalClass(student: EnrolledStudentClassReference & { classOptionKey?: string; option?: string }, schoolClass: OperationalClass): boolean;
+export declare function withoutSubdividedClasses<T extends OperationalClass>(classes: readonly T[], records?: readonly OperationalClass[]): T[];
 export declare function openClassCount(classes: readonly OperationalClass[], students: readonly Student[]): { total: number; empty: number };
 export declare function emptyClassesLabel(empty: number): string;

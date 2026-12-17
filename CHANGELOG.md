@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.79.8] — 2026-12-17 — Correction
+- Fenêtres et formulaires : Parents défile en entier, « Sections * », Partager dans la Bibliothèque, classes divisées hors des titulaires, cartes « Élèves actifs » et « Parents avec un enfant actif »
+
 ## [1.79.7] — 2026-12-16 — Correction
 - Conseillers et Préfet : Accueils en cartes à icônes 3 par rangée, tableau Classe | Cours | Périodes, filtres Classe/Section/Option et PDF des Élèves
 

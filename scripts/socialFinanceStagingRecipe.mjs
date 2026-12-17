@@ -103,7 +103,7 @@ try {
       await expect(page.getByText('Réductions et exonérations', { exact:true })).toBeVisible();
       await expect(page.getByText('Net exigible', { exact:true }).first()).toBeVisible();
       for (const [label, value] of [
-        ["Nombre total d'élèves", '2'],
+        ["Élèves actifs", '2'],
         ['Montant officiel', '$600,00'],
         ['Réductions et exonérations', '$400,00'],
         ['Montant net exigible', '$200,00'],
