@@ -9,7 +9,8 @@ const pdf = readFileSync(new URL("./coordinationDashboardPdf.ts", import.meta.ur
 
 describe("alignement du Dashboard Coordination", () => {
   it("reprend les six cartes Administrateur dans l'ordre exact, sans les cartes financières retirées", () => {
-    const labels = ["Nombre total d'élèves", "Nombre de classes", "Nombre total de parents", "Administrateurs", "Caissiers", "Directeurs de discipline"];
+    // 16/12/2026 (décision de Pacifique) : « Élèves actifs » et « Parents avec un enfant actif », aucun calcul changé.
+    const labels = ["Élèves actifs", "Nombre de classes", "Parents avec un enfant actif", "Administrateurs", "Caissiers", "Directeurs de discipline"];
     for (const source of [dashboard, adminDashboard]) {
       let cursor = -1;
       labels.forEach((label) => {

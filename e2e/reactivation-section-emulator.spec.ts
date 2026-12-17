@@ -67,7 +67,12 @@ test("réactiver un Caissier sans section : la section est demandée, puis enreg
       await expect(dialog.getByRole("button", { name: "Désarchiver", exact: true })).toBeDisabled();
       await shots(page, dialog, "1-reactivation-section-demandee");
       await page.setViewportSize({ width: 1440, height: 900 });
-      await dialog.getByRole("button", { name: "Toutes les sections" }).click();
+      // 16/12/2026 (Pacifique) : plus de bouton « Toutes les sections » ; les quatre sections sont cochées dans la liste.
+      await expect(dialog.getByText("Sections *", { exact: true })).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Toutes les sections" })).toHaveCount(0);
+      await dialog.locator('button[aria-haspopup="listbox"]').click();
+      for (const name of ["Maternelle", "Primaire", "CTEB", "Secondaire"]) await page.getByRole("option", { name }).click();
+      await page.keyboard.press("Escape").catch(() => undefined);
       await expect(dialog.getByRole("button", { name: "Désarchiver", exact: true })).toBeEnabled();
       await shots(page, dialog, "2-reactivation-section-choisie");
       await dialog.getByRole("button", { name: "Désarchiver", exact: true }).click();
