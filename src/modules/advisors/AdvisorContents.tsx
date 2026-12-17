@@ -9,7 +9,7 @@ import { sexLabel } from "../../utils/sexLabel";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterKinds, advisorStudentFilterSummary, applyAdvisorStudentFilter, type AdvisorStudentFilter, type AdvisorStudentFilterKind } from "./advisorStudentsFilter";
 import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
 import type { AppUser, School, SchoolYear } from "../../types";
-import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { ButtonLoading, ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { useSchoolCalendar } from "../studies/useSchoolCalendar";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
 
@@ -84,7 +84,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
         {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
       </select>
       <button type="button" className="pdf-export-button h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()}>
-        <Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {pdfBusy ? "Chargement…" : "PDF"}
+        {pdfBusy ? <ButtonLoading label="Génération du PDF…" /> : <><Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {"PDF"}</>}
       </button>
     </div>
     <ErrorNotice error={pdfError} fallback="Le PDF n'a pas pu être créé." onRetry={() => void printPdf()} />

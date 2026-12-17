@@ -13,7 +13,7 @@ export { LogoutButton, logoutButtonClassName } from "./LogoutButton";
 export { PasswordField } from "./PasswordField";
 export { SectionTitle } from "./SectionTitle";
 export { AcadeaSplash } from "./AcadeaSplash";
-export { BlockSkeleton, FinancialKpiSkeleton, LoadingSkeleton } from "./Skeleton";
+export { BlockSkeleton, ButtonLoading, FinancialKpiSkeleton, LoadingSkeleton } from "./Skeleton";
 export { ErrorNotice } from "./ErrorNotice";
 export { RECONNECT_EVENT, requestReconnect } from "./reconnect";
 export { PersonNameFields } from "./PersonNameFields";

@@ -4,7 +4,7 @@ import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, TriangleAlert, X } from "lucide-react";
-import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
+import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton, ButtonLoading } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../../components/AllocationSubRubricSelect";
@@ -1318,7 +1318,7 @@ export function ControlModule({
             className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
           >
-            {paymentHistory.isLoadingMore ? "Chargement..." : "Charger plus"}
+            {paymentHistory.isLoadingMore ? <ButtonLoading label="Chargement des paiements…" /> : "Charger plus"}
           </button>
         )}
       </>
