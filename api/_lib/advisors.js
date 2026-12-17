@@ -69,8 +69,8 @@ export function computeAdvisorOverview({ sections, teachers, teacherUsers = [], 
     .map((id) => ({ id, name: textField(students.find((student) => student.classId === id || student.subClassId === id)?.className) || canonicalClassNameFromRecordId(id) || "Classe" }));
   const classes = [...classRecords, ...virtualClasses];
   const sectionOfClass = classSectionIn(classes, students);
-  // 17/12/2026 : une classe divisée en sous-classes (A, B…) est masquée ; ses sous-classes restent.
-  const scopedClasses = new Map(withoutSubdividedClasses(classes).filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item)).map((item) => [item.id, item]));
+  // 17/12/2026 : une classe divisée en sous-classes (A, B…) est masquée, sauf si un élève n'a pas de sous-classe ouverte.
+  const scopedClasses = new Map(withoutSubdividedClasses(classes, classes, students.filter((student) => !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE")).filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item)).map((item) => [item.id, item]));
   const classSectionById = new Map(classes.map((item) => [item.id, sectionOfClass(item)]));
   const subjectName = new Map(subjects.map((item) => [item.id, textField(item.name)]));
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
@@ -128,8 +128,9 @@ export function advisorReports({ sections, students, classes, subjects, assignme
   const scopedStudents = students.filter((student) => !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE" && inSections(sections, student.section));
   const reports = [];
   const sectionOfClass = classSectionIn(classes, students);
-  // 17/12/2026 : une classe divisée en sous-classes (A, B…) n'a pas de bulletin à elle ; ses sous-classes en ont.
-  for (const schoolClass of withoutSubdividedClasses(classes).filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item))) {
+  // 17/12/2026 : une classe divisée en sous-classes (A, B…) n'a pas de bulletin à elle, sauf pour les élèves qui n'ont
+  // pas de sous-classe ouverte (personne ne disparaît).
+  for (const schoolClass of withoutSubdividedClasses(classes, classes, scopedStudents).filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item))) {
     try {
       const report = calculateConsolidatedReport({ classId: schoolClass.id, students: scopedStudents, classes, subjects, assignments, configs, entries });
       if (report.students.length) reports.push({ schoolClass, report });

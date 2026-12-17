@@ -145,7 +145,8 @@ export function canonicalOperationalClasses(classes, students, schoolId, schoolY
   });
   // 17/12/2026 : une classe divisée en sous-classes (A, B…) n'apparaît dans AUCUNE liste ; ses élèves gardent souvent
   // classId = classe mère et l'auraient fait revenir. On la MASQUE seulement : rien n'est supprimé dans la base.
-  const visible = withoutSubdividedClasses([...result.values()], scopedClasses);
+  const visible = withoutSubdividedClasses([...result.values()], scopedClasses,
+    students.filter((student) => !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE"));
   return [...result.entries()]
     .filter(([key, item]) => visible.includes(item) && sectionInScope(allowedSections, knownByKey.get(key)))
     .map(([, item]) => item)
@@ -178,10 +179,17 @@ export function studentBelongsToOperationalClass(student, schoolClass) {
  * comptent. `records` : autres fiches où chercher les sous-classes (par défaut, la liste elle-même).
  * Lot 2 (16/12/2026) : même règle pour « Nombre de classes » et pour « X classes sans titulaire ».
  */
-export function withoutSubdividedClasses(classes, records = classes) {
+export function withoutSubdividedClasses(classes, records = classes, students) {
   const subclasses = [...classes, ...records].filter((item) => item.subClassLabel && item.active !== false);
+  const openSubclassIds = new Set(subclasses.map((sub) => sub.id));
+  // 17/12/2026 : personne ne disparaît. Avec `students`, une classe divisée reste visible tant qu'au moins un de ses
+  // élèves n'a pas de sous-classe OUVERTE (pas de subClassId, ou une sous-classe fermée) : il est affiché dans la
+  // classe entière. Sans `students` (Nombre de classes, titulaires manquants) : comportement inchangé.
+  const keepsUnplacedStudent = (item) => Boolean(students?.some((student) => student.schoolId === item.schoolId && student.schoolYearId === item.schoolYearId
+    && (item.classOptionKey ? student.classOptionKey === item.classOptionKey : student.classId === item.id && !student.classOptionKey)
+    && !(student.subClassId && openSubclassIds.has(student.subClassId))));
   return classes.filter((item) => item.subClassLabel || !subclasses.some((sub) => (
-    item.classOptionKey ? sub.classOptionKey === item.classOptionKey : sub.parentClassId === item.id)));
+    item.classOptionKey ? sub.classOptionKey === item.classOptionKey : sub.parentClassId === item.id)) || keepsUnplacedStudent(item));
 }
 
 /**

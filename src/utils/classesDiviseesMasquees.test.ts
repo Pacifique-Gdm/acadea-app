@@ -108,3 +108,39 @@ describe("Classes divisées : aucun élève ne disparaît", () => {
     expect(Object.values(perClass).reduce((sum: number, count) => sum + (count as number), 0)).toBe(pupils.length);
   });
 });
+
+// Demande de la session mère (17/12/2026), même règle que `api/_lib/orientationResultatsSansDoublon.test.ts` :
+// la classe mère reste visible tant qu'au moins un élève n'a pas de sous-classe OUVERTE ; sinon elle est masquée.
+describe("Classes divisées : la classe mère reste pour les élèves sans sous-classe ouverte", () => {
+  const seul = eleve("seul", "7ème CTEB", "c7", { section: "CTEB" });
+  const inA = ["a1", "a2"].map((id) => eleve(id, "7ème CTEB", "c7", { subClassId: "c7-A", section: "CTEB" }));
+  const inB = eleve("b1", "7ème CTEB", "c7", { subClassId: "c7-B", section: "CTEB" });
+  const closedA = classes.map((item) => item.id === "c7-A" ? { ...item, active: false } : item);
+  const listed = (records: SchoolClassRecord[], pupils: Student[]) => canonicalOperationalClasses(records, pupils, "s", "y").map((item) => item.id).sort();
+  const members = (records: SchoolClassRecord[], pupils: Student[]) => {
+    const visible = canonicalOperationalClasses(records, pupils, "s", "y");
+    return Object.fromEntries(visible.map((item) => [item.id, pupils.filter((pupil) => studentBelongsToOperationalClass(pupil, item)).map((pupil) => pupil.id).sort()]));
+  };
+
+  it("élève sans sous-classe : la classe entière reste, avec lui ; A et B gardent les leurs", () => {
+    const pupils = [...inA, inB, seul];
+    expect(listed(classes, pupils)).toEqual(["c7", "c7-A", "c7-B", "c8"]);
+    expect(members(classes, pupils)).toEqual({ c7: ["seul"], "c7-A": ["a1", "a2"], "c7-B": ["b1"], c8: [] });
+  });
+
+  it("sous-classe A fermée : la classe entière reste visible pour a1 et a2", () => {
+    expect(listed(closedA, [...inA, inB])).toEqual(["c7", "c7-B", "c8"]);
+  });
+
+  it("élève sorti (non actif) sans sous-classe : il ne fait pas revenir la classe entière", () => {
+    expect(listed(classes, [...inA, inB, { ...seul, status: "TRANSFERRED" } as Student])).toEqual(["c7-A", "c7-B", "c8"]);
+  });
+
+  it("Conseillers (serveur) : même règle pour la liste des classes", () => {
+    const overview = (records: SchoolClassRecord[], pupils: Student[]) => computeAdvisorOverview({ sections: [], teachers: [], classes: records, subjects: [], assignments: [], students: pupils })
+      .classes.map((item: { id: string }) => item.id).sort();
+    expect(overview(classes, [...inA, inB, seul])).toEqual(["c7", "c7-A", "c7-B", "c8"]);
+    expect(overview(classes, [...inA, inB])).toEqual(["c7-A", "c7-B", "c8"]);
+    expect(overview(closedA, [...inA, inB])).toEqual(["c7", "c7-B", "c8"]);
+  });
+});
