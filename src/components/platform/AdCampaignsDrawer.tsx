@@ -42,6 +42,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 type View = "list" | "form" | "stats";
 
@@ -343,7 +344,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       {view === "list" && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-slate-500">{loading ? "Chargement…" : `${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>
+            {loading ? <LoadingSkeleton label="Chargement des campagnes…" shape="line" /> : <p className="text-sm text-slate-500">{`${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>}
             <button type="button" className="primary-button" onClick={openNew} disabled={busy}>Nouvelle campagne</button>
           </div>
 
@@ -504,7 +505,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             <h3 className="font-bold text-ink">{statsCampaign.brand}</h3>
             <p className="text-xs text-slate-500">Du {formatAdDay(statsCampaign.startDate)} au {formatAdDay(statsCampaign.endDate)} · chiffres arrêtés à la veille (envoi groupé une fois par jour)</p>
           </div>
-          {!stats ? <p className="text-sm text-slate-500">Chargement des statistiques…</p> : (
+          {!stats ? <LoadingSkeleton label="Chargement des statistiques…" shape="cards" count={3} /> : (
             <>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {[

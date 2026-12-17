@@ -305,7 +305,7 @@ export function StudentDetailPage({
           )}
         </FormPanel>
 
-        {showPayments && showPaymentSummary && (financialLoading ? <p role="status">Chargement des paiements…</p> : financialError ? <FinancialWaiting readiness={{ pending: true, error: financialError, retry: onFinancialRetry }} /> : <FormPanel title="Paiements">
+        {showPayments && showPaymentSummary && (financialLoading ? <LoadingSkeleton label="Chargement des paiements…" shape="cards" count={3} /> : financialError ? <FinancialWaiting readiness={{ pending: true, error: financialError, retry: onFinancialRetry }} /> : <FormPanel title="Paiements">
           <Metric label="Total frais" value={formatCurrencyMoney(balance.expected, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Total payé" value={formatCurrencyMoney(balance.paid, resolveSchoolYearCurrency(year, school))} />
           <Metric label="Solde" value={formatCurrencyMoney(balance.remaining, resolveSchoolYearCurrency(year, school))} />

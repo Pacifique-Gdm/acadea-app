@@ -88,7 +88,11 @@ describe("Dashboards — vérifications discrètes, sans bandeau temporaire", ()
     expect(pending).toContain('data-testid="financial-kpi-skeleton"');
     await resolvePendingExpenseCurrencies([payrollExpense], "user-a", usd);
     const ready = render(false);
-    expectNoSkeleton(ready);
+    // 17/12/2026 (lot A) : « Parents actifs » vient du serveur après l'affichage ; d'ici là, SA carte seule
+    // garde le squelette officiel (jamais un faux chiffre). Toutes les autres données prêtes s'affichent.
+    const parentsCard = ready.match(/<li class="sphere-item"[^>]*>(?:(?!<\/li>)[\s\S])*Parents actifs(?:(?!<\/li>)[\s\S])*<\/li>/)?.[0] ?? "";
+    expect(parentsCard).toContain('data-testid="value-skeleton"');
+    expectNoSkeleton(ready.replace(parentsCard, ""));
     expect(ready).toContain("Indicateurs financiers");
     expect(ready).toContain("40,00");
   });

@@ -1,17 +1,11 @@
-import type { AppUser, ParentProfile } from "../types";
+import type { AppUser } from "../types";
 import { isArchivedPersonnel } from "../services/personnel";
 
 const DASHBOARD_ROLES = ["school_admin", "cashier", "discipline_director"] as const;
 type DashboardRole = typeof DASHBOARD_ROLES[number];
 
-export function uniqueActiveParentCount(parents: readonly ParentProfile[]) {
-  const identities = new Set<string>();
-  parents.filter((parent) => parent.status !== "inactive").forEach((parent) => {
-    const identity = parent.userId?.trim() || parent.id;
-    if (identity) identities.add(identity);
-  });
-  return identities.size;
-}
+/** Règle unique « Parents actifs » : voir activeParentsRule.js (même fichier lu par le serveur). */
+export { activeParentCount, parentsWithActiveStudent, uniqueActiveParentCount } from "./activeParentsRule.js";
 
 export function activeDashboardPersonnelCounts(users: readonly AppUser[], schoolId: string) {
   const counts: Record<DashboardRole, number> = { school_admin: 0, cashier: 0, discipline_director: 0 };

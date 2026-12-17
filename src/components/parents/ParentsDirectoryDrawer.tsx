@@ -13,7 +13,7 @@ import {
 import { printParentsDirectoryPdf } from "../../utils/parentsDirectoryPdf";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { usePhone } from "../../hooks/useSmallPhone";
-import { uniqueActiveParentCount } from "../../utils/dashboardPopulationStats";
+import { activeParentCount } from "../../utils/dashboardPopulationStats";
 import { formatCount } from "../../utils/numberFormat";
 
 /** Lot 2 (16/12/2026) : toute la fenêtre défile ; on garde la position de la zone qui défile autour de la liste. */
@@ -53,8 +53,11 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   );
   const classChoices = useMemo(() => buildParentsDirectoryClassChoices(entries), [entries]);
   const filteredEntries = useMemo(() => filterParentsDirectory(entries, query, classFilter), [classFilter, entries, query]);
-  // Même règle que la carte « Parents avec un enfant actif » de l'Accueil.
-  const activeCount = useMemo(() => uniqueActiveParentCount(entries.map((entry) => entry.parent)), [entries]);
+  // Règle unique « Parents actifs » (comme l'Accueil) : compte non désactivé ET au moins un élève actif de cette année.
+  const activeCount = useMemo(() => activeParentCount(
+    entries.map((entry) => entry.parent),
+    students.filter((student) => student.schoolId === schoolId && student.schoolYearId === schoolYearId),
+  ), [entries, schoolId, schoolYearId, students]);
   const selectedEntry = entries.find((entry) => entry.parent.id === selectedParentId);
   useDrawerLevel({ back: selectedEntry ? () => setSelectedParentId("") : undefined });
 
@@ -242,7 +245,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
 
         <div className="flex min-w-0 items-center justify-between gap-3 rounded bg-slate-50 p-3">
           <p className="text-sm font-semibold text-slate-700">{countLabel(filteredEntries.length, "parent / tuteur", "parents / tuteurs")}</p>
-          <p className="text-right text-xs font-medium text-slate-500">{formatCount(entries.length)} au total, dont {formatCount(activeCount)} avec un enfant actif</p>
+          <p className="text-right text-xs font-medium text-slate-500">{formatCount(entries.length)} au total, dont {formatCount(activeCount)} {activeCount > 1 ? "actifs" : "actif"}</p>
         </div>
       </div>
 

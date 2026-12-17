@@ -564,7 +564,7 @@ export function ControlModule({
     const rubricMoney = (minor: number) => formatRubricAmount(minor, expenseSpend.options?.currency);
     const debit = Math.max(0, debitCents);
     return <section aria-label={rubric ? "Disponible de la rubrique" : "Solde de caisse"} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-      {rubric ? rubric.kind === "loading" ? <p role="status">Vérification de la répartition…</p>
+      {rubric ? rubric.kind === "loading" ? <LoadingSkeleton label="Vérification de la répartition…" shape="line" />
         : rubric.kind === "choose" ? <Notice tone="info" role="status">Choisissez la rubrique d'imputation pour voir son disponible.</Notice> : <>
         <p>Disponible de la rubrique «&nbsp;{rubric.rubric.name}&nbsp;»&nbsp;: <strong>{rubricMoney(rubric.availableMinor)}</strong></p>
         <p>{label} : <strong>{rubricMoney(debit)}</strong></p>
@@ -1424,7 +1424,7 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
           <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
-          {historyArrearsLoading && <p role="status" className="mt-2 text-sm text-slate-600">Chargement des dettes des années antérieures…</p>}
+          {historyArrearsLoading && <LoadingSkeleton label="Chargement des dettes des années antérieures…" shape="rows" count={2} className="mt-2" />}
           {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} load="Les dettes des années antérieures n'ont pas pu être chargées" />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
           <div className="mt-2 grid gap-2">
@@ -1657,7 +1657,7 @@ export function ControlModule({
                 {paymentArrears.map((debt) => <option key={debt.feeTypeId} value={debt.feeTypeId}>{debt.feeName} — Arriéré {debt.yearName} — Reste : {formatCurrencyMoney(debt.remaining, debt.currency)}</option>)}
               </optgroup>}
             </select>
-            {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
+            {arrearsLoading && <LoadingSkeleton label="Recherche des arriérés antérieurs…" shape="line" />}
             <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
             {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
             {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
@@ -1763,7 +1763,7 @@ export function ControlModule({
                   {paymentArrears.map((debt) => <option key={debt.feeTypeId} value={debt.feeTypeId}>{debt.feeName} — Arriéré {debt.yearName} — Reste : {formatCurrencyMoney(debt.remaining, debt.currency)}</option>)}
                 </optgroup>}
               </select>
-              {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
+              {arrearsLoading && <LoadingSkeleton label="Recherche des arriérés antérieurs…" shape="line" />}
               <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
               {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
               {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}

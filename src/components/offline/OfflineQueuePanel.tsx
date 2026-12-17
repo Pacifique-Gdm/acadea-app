@@ -20,6 +20,7 @@ import { OPERATIONS_CHANGED_EVENT } from "../../services/onlinePaymentGuard";
 import { offlineEnrollmentStudentName } from "../../utils/offlineFormChoices";
 import { Notice } from "../ui/Notice";
 import { useLoadFailure } from "../ui/loadFailures";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -218,7 +219,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
       <ErrorNotice error={action.error} />
       {authRequired && <Notice tone="wait" role="status" className="mt-2">Votre session doit être rétablie pour synchroniser les opérations en attente. Aucune opération n'a été supprimée.</Notice>}
       {unreadableCount > 0 && <Notice tone="error" role="alert" className="mt-2">{countLabel(unreadableCount, "opération ancienne ou illisible est conservée", "opérations anciennes ou illisibles sont conservées")} localement. Les autres opérations peuvent continuer ; contactez l'assistance avant toute manipulation du stockage.</Notice>}
-      {loading && <p role="status">Lecture des opérations locales…</p>}
+      {loading && <LoadingSkeleton label="Lecture des opérations locales…" shape="rows" count={2} />}
       {!loading && !error && !operations.length && unreadableCount === 0 && <p className="mt-3 text-sm">Aucune opération locale pour ce compte et cette année.</p>}
       <ul className="mt-3 grid gap-2">
         {(loading ? [] : operations).map((operation) => <li key={operation.id} className="rounded border border-slate-200 p-2 text-sm">

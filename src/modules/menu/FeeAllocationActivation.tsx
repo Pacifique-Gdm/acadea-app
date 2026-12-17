@@ -306,7 +306,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           </div>
           {proofMode === 'proof' ? <>
             <p>Choisissez un reçu ou une paie enregistrés par Acadéa. Le montant, la date et l’élève seront contrôlés.</p>
-            {actionBusy === 'proof-search' && busy && <p role="status">Chargement...</p>}
+            {actionBusy === 'proof-search' && busy && <LoadingSkeleton label="Recherche des preuves…" shape="line" />}
             <label>Preuve<select className="input" value={proofSelected} onChange={e => setProofSelected(e.target.value)}><option value="">Choisir une preuve</option>{proofs.map(p => <option key={p.type + '/' + p.id} value={p.type + '/' + p.id}>{p.nature} · {readableDate(p.createdAt)} · {p.currency ? formatCurrencyMoney(p.amount, p.currency) : 'Devise non justifiée'}{p.receiptNumber ? ' · reçu ' + p.receiptNumber : ''}</option>)}</select></label>
             {!proofs.length && !busy && <p>Aucune preuve Acadéa trouvée pour cette écriture. Choisissez « Motif écrit ».</p>}
             {proofCursor && <Action busy={busy && actionBusy === 'proof-search'} onClick={() => void findProofs(proofSource, proofCursor)}>Rechercher d’autres preuves</Action>}

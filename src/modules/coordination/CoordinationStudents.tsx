@@ -164,7 +164,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={!students.length || exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4"/> {exporting ? "Export…" : "PDF"}</button>
     </div>
     {classChoicesReady && options.length === 0 && <Notice tone="info" role="status">{classKey ? "Aucune option disponible pour la classe sélectionnée." : "Aucune option disponible pour les classes accessibles."}</Notice>}
-    {!classChoicesReady && !classMetadataError && <p role="status" className="text-sm text-slate-600">Chargement des choix de classes…</p>}
+    {!classChoicesReady && !classMetadataError && <LoadingSkeleton label="Chargement des choix de classes…" shape="line" />}
     {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
     {(yearsLoading || loading || (!classMetadataError && !classFilterReady)) && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
     <ErrorNotice error={yearsError} onRetry={retryYears} load="Les années scolaires n'ont pas pu être chargées" />

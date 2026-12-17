@@ -1,5 +1,5 @@
-// 12/12/2026 : « Toutes les classes » seulement pour un compte de toute l'école ; « Toutes mes classes » pour plusieurs
-// sections (ses classes seulement) ; rien pour une seule section.
+// 12/12/2026 : « Toutes les classes » pour un compte de toute l'école ; pour plusieurs sections aussi depuis le 17/12/2026
+// (avant « Toutes mes classes »), mais avec ses classes seulement ; rien pour une seule section.
 import { describe, expect, it } from "vitest";
 import { allClassesChoiceLabel } from "./allClassesChoice";
 import { visibilitySections } from "./sectionAuthority";
@@ -16,9 +16,9 @@ describe("choix « toutes les classes » selon les sections", () => {
     expect(allClassesChoiceLabel(scope)).toBe("Toutes les classes");
     expect(canonicalOperationalClasses(classes, [], "s", "y", scope as never)).toHaveLength(4);
   });
-  it("Directeur des études CTEB + Secondaire (C.S LUMBULA) : « Toutes mes classes », sans Primaire ni Maternelle", () => {
+  it("Directeur des études CTEB + Secondaire (C.S LUMBULA) : « Toutes les classes », sans Primaire ni Maternelle", () => {
     const scope = visibilitySections({ sectionIds: ["CTEB", "Secondaire"] }, school);
-    expect(allClassesChoiceLabel(scope)).toBe("Toutes mes classes");
+    expect(allClassesChoiceLabel(scope)).toBe("Toutes les classes");
     expect(canonicalOperationalClasses(classes, [], "s", "y", scope as never).map((item) => item.name).sort()).toEqual(["1ère Littéraire", "7ème CTEB - A"]);
   });
   it("compte à une seule section : aucun des deux choix", () => {

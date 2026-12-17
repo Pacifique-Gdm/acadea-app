@@ -23,7 +23,8 @@ import { hasCurrencyOutside } from "../../utils/operationCurrency";
 import { sumMoney } from "../../utils/money";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import { formatCount } from "../../utils/numberFormat";
-import { activeDashboardPersonnelCounts, uniqueActiveParentCount } from "../../utils/dashboardPopulationStats";
+import { activeDashboardPersonnelCounts, activeParentCount } from "../../utils/dashboardPopulationStats";
+import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
 import { canonicalOperationalClasses, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { emptyClassesLabel, openClassCount } from "../../utils/operationalClasses.js";
@@ -289,10 +290,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const activeStudents = usePersistentMemo(() => data.students.filter((student) => !isArchivedStudent(student)), [data.students], "dashboard.activeStudents");
   const filteredStudents = usePersistentMemo(() => activeStudents.filter((student) => sectionFilter === "all" || getClassSection(student.className) === sectionFilter), [activeStudents, sectionFilter], "dashboard.filteredStudents");
   const filteredStudentIds = usePersistentMemo(() => new Set(filteredStudents.map((student) => student.id)), [filteredStudents], "dashboard.filteredStudentIds");
-  const filteredParents = usePersistentMemo(() => {
-    const filteredParentIds = new Set(filteredStudents.map((student) => student.parentId).filter(Boolean));
-    return data.parents.filter((parent) => filteredParentIds.has(parent.id) || parent.studentIds.some((studentId) => filteredStudentIds.has(studentId)));
-  }, [data.parents, filteredStudentIds, filteredStudents], "dashboard.filteredParents");
+  // Règle unique « Parents actifs » (dashboardPopulationStats) : élève actif de la section choisie, compte non désactivé.
+  const totalUniqueParents = usePersistentMemo(() => activeParentCount(data.parents, filteredStudents), [data.parents, filteredStudents], "dashboard.totalUniqueParents");
   const filteredPayments = usePersistentMemo(
     () =>
       data.payments.filter((payment) => {
@@ -360,7 +359,6 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const recoveryTone = recoveryRate >= 80 ? "text-mint bg-mint/10" : recoveryRate >= 50 ? "text-amber-700 bg-amber-100" : "text-red-700 bg-red-50";
   const feeProgressRows = activeFinancialAggregates.feeProgressRows;
   const totalActiveStudents = filteredStudents.length;
-  const totalUniqueParents = usePersistentMemo(() => uniqueActiveParentCount(filteredParents), [filteredParents], "dashboard.totalUniqueParents");
   const personnelCounts = usePersistentMemo(() => activeDashboardPersonnelCounts(data.users, school.id), [data.users, school.id], "dashboard.personnelCounts");
   const openClasses = usePersistentMemo(() => openClassCount(canonicalOperationalClasses(
     schoolClasses,
@@ -463,7 +461,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const cards: SphereItem[] = [
     { label: "\u00c9l\u00e8ves actifs", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
     { label: "Nombre de classes", value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined, tone: "vert", icon: SchoolIcon },
-    { label: "Parents avec un enfant actif", value: totalUniqueParents, tone: "violet", icon: Users },
+    { label: ACTIVE_PARENTS_LABEL, value: totalUniqueParents, detail: ACTIVE_PARENTS_DETAIL, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
     { label: "Directeurs de discipline", value: personnelCounts.discipline_director, tone: "corail", icon: Gavel },

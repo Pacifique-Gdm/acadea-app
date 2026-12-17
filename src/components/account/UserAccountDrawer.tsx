@@ -9,6 +9,7 @@ import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
 import { Notice } from "../ui/Notice";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 const inputClass = "input min-w-0 w-full";
 
@@ -91,7 +92,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
     </div>}>
     <form className="grid min-w-0 gap-3" data-user-account-form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {subtitle && <p className="break-words text-sm text-slate-500">{subtitle}</p>}
-      {!detail && !loadError && <p role="status" className="text-sm text-slate-500">Chargement…</p>}
+      {!detail && !loadError && <LoadingSkeleton label="Chargement du compte…" shape="rows" count={3} />}
       <ErrorNotice error={loadError} />
       {detail && <>
         <PersonNameFields value={parts} disabled={saving} onChange={setParts} />

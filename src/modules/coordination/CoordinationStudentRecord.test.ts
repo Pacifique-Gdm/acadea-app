@@ -37,8 +37,9 @@ describe("Fiche Coordination — en-tête Contrôle", () => {
     expect(record).toContain('financialLoading={loading}');
     expect(record).toContain('parentLoading={parentLoading}');
     expect(record).toContain('disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)}');
-    expect(detail).toContain('financialLoading ? <p role="status">Chargement des paiements…');
-    expect(record).toContain('arrearsLoading ? <p role="status">Chargement des arriérés…');
+    // 17/12/2026 (demande de Pacifique) : écran de chargement officiel au lieu du texte seul, même texte.
+    expect(detail).toContain('financialLoading ? <LoadingSkeleton label="Chargement des paiements…"');
+    expect(record).toContain('arrearsLoading ? <LoadingSkeleton label="Chargement des arriérés…"');
     expect(record).toContain('if (!cancelled)');
   });
   it("réserve le résumé financier puis les arriérés au parcours Contrôle, avant les autres sections", () => {
