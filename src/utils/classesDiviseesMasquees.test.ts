@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { SchoolClassRecord, Student } from "../types";
-import { canonicalOperationalClasses, openClassCount } from "./operationalClasses.js";
+import { canonicalOperationalClasses, openClassCount, studentBelongsToOperationalClass } from "./operationalClasses.js";
 // @ts-expect-error fichier du serveur sans types
 import { computeAdvisorGrades, computeAdvisorOverview } from "../../api/_lib/advisors.js";
+import { calculateConsolidatedReport } from "../../api/_lib/consolidatedGrading.js";
 
 // 17/12/2026 (lot A, point 2) : une classe divisée en sous-classes (« 7ème CTEB » → A et B) n'apparaît dans AUCUNE
 // liste, même si ses élèves gardent classId = classe mère. On la masque seulement : rien n'est supprimé.
@@ -51,5 +52,59 @@ describe("Classes divisées : la classe mère est masquée partout", () => {
       entries: students.map((student) => ({ ...base, studentId: student.id, classId: student.subClassId ?? student.classId, subjectId: "m", gradingSlot: "period_1", status: "graded", score: 10, maxScoreSnapshot: 20 })),
     });
     expect(grades.classes.map((item: { classId: string }) => item.classId)).not.toContain("c7");
+  });
+});
+
+// Demande de la session mère (17/12/2026) : masquer la classe mère ne fait disparaître AUCUN élève. Les élèves de
+// « 7ème CTEB A » et « B » gardent classId = classe mère ; chacun reste dans sa sous-classe visible, même total.
+describe("Classes divisées : aucun élève ne disparaît", () => {
+  const pupils = [
+    ...["a1", "a2", "a3"].map((id) => eleve(id, "7ème CTEB", "c7", { subClassId: "c7-A", section: "CTEB" })),
+    ...["b1", "b2"].map((id) => eleve(id, "7ème CTEB", "c7", { subClassId: "c7-B", section: "CTEB" })),
+    eleve("h1", "8ème CTEB", "c8", { section: "CTEB" }),
+  ];
+  const visible = canonicalOperationalClasses(classes, pupils, "s", "y");
+  const expected = { "c7-A": ["a1", "a2", "a3"], "c7-B": ["b1", "b2"], c8: ["h1"] };
+  const study = {
+    subjects: [{ id: "m", ...base, name: "Maths" }],
+    // Cours donnés à la classe mère (ancienne affectation) ET aux sous-classes.
+    assignments: ["c7", "c7-A", "c7-B", "c8"].map((classId) => ({ id: `a-${classId}`, ...base, classId, subjectId: "m", teacherId: "t", active: true })),
+    configs: [],
+    entries: pupils.map((pupil) => ({ ...base, studentId: pupil.id, classId: pupil.subClassId ?? pupil.classId, subjectId: "m", gradingSlot: "period_1", status: "graded", score: 10, maxScoreSnapshot: 20 })),
+  };
+  const ids = (items: { id: string }[]) => items.map((item) => item.id).sort();
+
+  it("la classe mère est bien masquée, les sous-classes A et B sont visibles", () => {
+    expect(visible.map((item) => item.id).sort()).toEqual(["c7-A", "c7-B", "c8"]);
+  });
+
+  it("Présences : même regroupement que l'écran (premier groupe qui accepte l'élève), même total, A et B", () => {
+    const assigned = new Set<string>();
+    const groups = Object.fromEntries(visible.map((item) => {
+      const members = pupils.filter((pupil) => !assigned.has(pupil.id) && studentBelongsToOperationalClass(pupil, item));
+      members.forEach((pupil) => assigned.add(pupil.id));
+      return [item.id, ids(members)];
+    }));
+    expect(groups).toEqual(expected);
+    expect(assigned.size).toBe(pupils.length);
+  });
+
+  it("outils Élèves : chaque élève appartient à exactement une classe visible", () => {
+    for (const pupil of pupils) expect(visible.filter((item) => studentBelongsToOperationalClass(pupil, item))).toHaveLength(1);
+    const perClass = Object.fromEntries(visible.map((item) => [item.id, ids(pupils.filter((pupil) => studentBelongsToOperationalClass(pupil, item)))]));
+    expect(perClass).toEqual(expected);
+  });
+
+  it("Cotes (fiche consolidée) : chaque sous-classe garde ses élèves, même total", () => {
+    const perClass = Object.fromEntries(visible.map((item) => [item.id,
+      (calculateConsolidatedReport({ classId: item.id, students: pupils, classes, ...study } as never).students as { student: { id: string } }[]).map((row) => row.student.id).sort()]));
+    expect(perClass).toEqual(expected);
+  });
+
+  it("Cotes (lecture) des Conseillers : A et B avec leurs élèves, même total, pas de classe mère", () => {
+    const grades = computeAdvisorGrades({ sections: [], students: pupils, classes, ...study });
+    const perClass = Object.fromEntries(grades.classes.map((item: { classId: string; students: number }) => [item.classId, item.students]));
+    expect(perClass).toEqual({ "c7-A": 3, "c7-B": 2, c8: 1 });
+    expect(Object.values(perClass).reduce((sum: number, count) => sum + (count as number), 0)).toBe(pupils.length);
   });
 });
