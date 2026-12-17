@@ -143,8 +143,11 @@ export function canonicalOperationalClasses(classes, students, schoolId, schoolY
     if (item.parentClassId && (item.option || item.classOptionKey))
       result.delete(`class:${item.parentClassId}`);
   });
+  // 17/12/2026 : une classe divisée en sous-classes (A, B…) n'apparaît dans AUCUNE liste ; ses élèves gardent souvent
+  // classId = classe mère et l'auraient fait revenir. On la MASQUE seulement : rien n'est supprimé dans la base.
+  const visible = withoutSubdividedClasses([...result.values()], scopedClasses);
   return [...result.entries()]
-    .filter(([key]) => sectionInScope(allowedSections, knownByKey.get(key)))
+    .filter(([key, item]) => visible.includes(item) && sectionInScope(allowedSections, knownByKey.get(key)))
     .map(([, item]) => item)
     .sort((first, second) => first.name.localeCompare(second.name, "fr", { numeric: true, sensitivity: "base" }));
 }
