@@ -166,14 +166,25 @@ export function CoordinationDashboard({
   // Lot A (17/12/2026, choix de la session mère) : « Parents actifs » calculés par le serveur avec la règle de l'Accueil
   // (compte non désactivé ET au moins un élève actif lié, une fois par compte) ; seuls des nombres arrivent ici.
   // Relu à chaque nouveau modèle chargé ; en attendant, la carte montre l'écran de chargement officiel.
-  const [parentCounts, setParentCounts] = useState<{ model: CoordinationDashboardReadModel; counts?: CoordinationActiveParentCounts; failed?: boolean } | null>(null);
+  const [parentCounts, setParentCounts] = useState<{ counts?: CoordinationActiveParentCounts; failed?: boolean } | null>(null);
+  const parentCountsRequest = useRef(0);
+  const parentCountsShown = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (loadingProp || loadError) return;
-    let active = true;
+    // Les données changent souvent (temps réel) : une réponse s'affiche si elle est plus récente que celle affichée.
+    const request = ++parentCountsRequest.current;
     loadCoordinationActiveParentCounts()
-      .then((counts) => { if (active) setParentCounts({ model, counts }); })
-      .catch((error) => { console.warn("Nombre de parents actifs indisponible.", error); if (active) setParentCounts({ model, failed: true }); });
-    return () => { active = false; };
+      .then((counts) => {
+        if (!mounted.current || request < parentCountsShown.current) return;
+        parentCountsShown.current = request;
+        setParentCounts({ counts });
+      })
+      .catch((error) => {
+        console.warn("Nombre de parents actifs indisponible.", error);
+        if (mounted.current && request >= parentCountsShown.current) setParentCounts((previous) => previous?.counts ? previous : { failed: true });
+      });
   }, [loadError, loadingProp, model]);
   const activeParentsTotal = useMemo(() => {
     if (!parentCounts?.counts) return parentCounts?.failed ? "—" : undefined;
