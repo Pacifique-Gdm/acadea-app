@@ -25,7 +25,7 @@ describe("retour : la croix des tiroirs partout", () => {
     expect(at).toBeGreaterThan(-1);
     const button = source.slice(source.lastIndexOf("<button", at), source.indexOf("</button>", at));
     expect(button).toContain(`title="${label}"`);
-    expect(button).toContain("${closeButtonClass}");
+    expect(button).toMatch(/className=\{closeButtonClass\}|\$\{closeButtonClass\}/);
     expect(button).toContain('<X className="h-4 w-4" />');
     expect(button).toContain(destination);
   });

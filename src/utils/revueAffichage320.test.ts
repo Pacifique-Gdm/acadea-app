@@ -88,7 +88,12 @@ describe("revue à 320 px : composants", () => {
 
   it("Coordination : nom de l'élève entier, date d'archivage lisible, case à cocher à côté du nom", () => {
     const fiche = lire("../modules/coordination/CoordinationStudentRecord.tsx");
-    expect(fiche).toContain("max-[419px]:order-last max-[419px]:w-full");
+    // Le nom prend toute la place restante et passe à la ligne sans être coupé ; la croix et le bouton court « PDF »
+    // sont empilés dans une colonne étroite à droite (16/12/2026), donc le nom n'est plus serré à 320.
+    expect(fiche).toContain('<h1 className="min-w-0 flex-1 break-words');
+    expect(fiche).toContain('<div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>');
+    expect(fiche).toMatch(/<Download className="h-4 w-4" \/>PDF<\/button>/);
+    expect(fiche).not.toContain("truncate");
     expect(fiche).toContain("value ? formatDateAtHour(value)");
     expect(lire("../modules/coordination/CoordinationMessage.tsx")).toContain('className="mt-1 shrink-0"');
   });

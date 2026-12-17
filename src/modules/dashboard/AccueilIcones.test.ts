@@ -23,7 +23,7 @@ describe("Accueil de l'école : icônes des cartes", () => {
     expect(amounts).not.toMatch(/currentCurrency\), \w+\]/);
     expect(cardIcons).toHaveLength(6);
     expect(new Set(cardIcons).size).toBe(6);
-    for (const label of ["Officiel", "Réductions", "Net exigible", "Frais de l'année encaissés", "Dépenses", "Reste à payer"]) expect(amounts).toContain(label);
+    for (const label of ["Officiel", "Réductions", "Net exigible", "Frais encaissés", "Dépenses", "Reste à payer"]) expect(amounts).toContain(label);
   });
 
   it("le chiffre reste le même, l'icône est décorative ; sans icône, rien ne change", () => {
