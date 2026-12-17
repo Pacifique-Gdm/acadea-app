@@ -21,6 +21,7 @@ import { readPersonName } from "./_lib/personName.js";
 import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
+import { BiometricSyncError, assignBiometricNumber, readBiometricOverview } from "./_lib/biometricSync.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -987,6 +988,18 @@ export default async function handler(req, res) {
       if (!requestId) throw Object.assign(new Error("Identifiant de demande requis."), { statusCode: 400, code: "invalid-argument" });
       const result = await findProvisioningReceipt(db, requestId, caller.uid, "account", JSON.stringify([role, schoolId, schoolYearId, email]));
       sendJson(res, result ? 200 : 202, result ?? { status: "pending" });
+      return;
+    }
+    if (action === "biometric-overview" || action === "assign-biometric-number") {
+      // Acadéa-Sync étape 5 : numéros simples au terminal et passages du jour (Administrateur ; Secrétaire en lecture).
+      const write = action === "assign-biometric-number";
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId || "platform"), action: `biometrics.${action}`, ...(write ? API_RATE_LIMITS.PROVISION_ACCOUNT : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
+      try {
+        sendJson(res, 200, write ? await assignBiometricNumber({ db, caller, body }) : await readBiometricOverview({ db, caller, body }));
+      } catch (error) {
+        if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+        throw error;
+      }
       return;
     }
     if (action === "consult-year-passages") {
