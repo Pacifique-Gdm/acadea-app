@@ -65,7 +65,8 @@ describe("Lot 11 — Conseiller d'orientation (serveur)", () => {
     expect(updated.note.content).toBe("Corrigé");
     await expect(saveOrientationNote({ db, caller: caller("ori2", "orientation_advisor"), body: { ...body, noteId: created.note.id, note } })).rejects.toMatchObject({ status: 403 });
     await expect(saveOrientationNote({ db, caller: caller("ori", "orientation_advisor"), body: { ...body, note: { ...note, studentId: "e2" } } })).rejects.toMatchObject({ status: 403 });
-    for (const [uid, role] of [["ped", "pedagogical_advisor"], ["dirS", "study_director"], ["adm", "school_admin"], ["tch", "teacher"]]) {
+    // 17/12/2026 (lot C) : le Directeur des études écrit maintenant des notes, mais seulement pour SES sections (dirP = Primaire, e1 = Secondaire).
+    for (const [uid, role] of [["ped", "pedagogical_advisor"], ["dirP", "study_director"], ["adm", "school_admin"], ["tch", "teacher"]]) {
       await expect(saveOrientationNote({ db, caller: caller(uid, role), body: { ...body, note } })).rejects.toMatchObject({ status: 403 });
     }
   });
