@@ -1,4 +1,4 @@
-import { collection, doc, onSnapshot, query, runTransaction, setDoc, where } from "@firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, query, runTransaction, setDoc, where } from "@firebase/firestore";
 import type { Firestore } from "@firebase/firestore";
 import { db } from "../../firebase";
 import type { AppUser, AttendanceSettings, SchoolSection, Student } from "../../types";
@@ -234,10 +234,26 @@ export async function saveStudyClassDayVacations(input: { user: AppUser; classes
   await mutateStudyPeriods({action:"study-class-vacations",schoolId:first.schoolId,schoolYearId:first.schoolYearId,updates});
 }
 
-export async function saveGeneratedTimetable(input:{user:AppUser;schoolId:string;schoolYearId:string;version:number;entries:TimetableEntry[];existing:Timetable[];metadata:Timetable["generationMetadata"];sectionId?:SchoolSection;hourPlan?:TimetableHourPlan}){const database=requireScope(input.user,input.schoolId,input.schoolYearId);return persistGeneratedTimetable(database,input);}
+/**
+ * 17/12/2026 : Directeur des études et Préfet d'études préparent le même horaire. Si l'autre a déjà
+ * enregistré cette version entre-temps, la base refuse (rien n'est écrasé) et le message dit qui :
+ * « Déjà modifié par [nom, fonction], rechargez. ».
+ */
+async function withTimetableConflictMessage<T>(database: Firestore, input: { user: AppUser; schoolId: string }, ids: readonly string[], work: () => Promise<T>): Promise<T> {
+  try { return await work(); }
+  catch (error) {
+    const owners = await Promise.all(ids.map((id) => Promise.resolve().then(() => getDoc(doc(database, "timetables", id))).then((snapshot) => snapshot.exists() ? String(snapshot.data()?.createdBy ?? "") : null).catch(() => null)));
+    const other = owners.find((owner) => owner !== null && owner !== input.user.id);
+    if (other !== undefined) throw new Error(await alreadyModifiedMessage(input.schoolId, other || undefined));
+    throw error;
+  }
+}
+const generatedTimetableId = (input: { schoolId: string; schoolYearId: string; version: number }, sectionId?: SchoolSection) => sectionId ? `${input.schoolId}__${input.schoolYearId}__${sectionId}__v${input.version}` : `${input.schoolId}__${input.schoolYearId}__v${input.version}`;
+
+export async function saveGeneratedTimetable(input:{user:AppUser;schoolId:string;schoolYearId:string;version:number;entries:TimetableEntry[];existing:Timetable[];metadata:Timetable["generationMetadata"];sectionId?:SchoolSection;hourPlan?:TimetableHourPlan}){const database=requireScope(input.user,input.schoolId,input.schoolYearId);return withTimetableConflictMessage(database,input,[generatedTimetableId(input,input.sectionId)],()=>persistGeneratedTimetable(database,input));}
 
 /** Lot 4 : horaire CTEB + Secondaire (un document par section, activés ensemble). */
-export async function saveGeneratedGroupTimetable(input: Omit<PersistGroupTimetableInput, "user"> & { user: AppUser }) { const database = requireScope(input.user, input.schoolId, input.schoolYearId); return persistGroupTimetable(database, input); }
+export async function saveGeneratedGroupTimetable(input: Omit<PersistGroupTimetableInput, "user"> & { user: AppUser }) { const database = requireScope(input.user, input.schoolId, input.schoolYearId); return withTimetableConflictMessage(database, input, input.parts.map((part) => generatedTimetableId(input, part.sectionId)), () => persistGroupTimetable(database, input)); }
 
 export async function validateSavedTimetable(input:{user:AppUser;schedule:Timetable}) {
   requireScope(input.user,input.schedule.schoolId,input.schedule.schoolYearId);
