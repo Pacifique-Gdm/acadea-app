@@ -16,7 +16,7 @@ import type { AppData, AppUser, School, SchoolSection, SchoolYear, Student } fro
 import type { SchoolClassRecord } from "../../types";
 import { formatOperationalStudentClassName, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { canonicalAnnualClassName, isEligibleForAnnualTransition, isImmediatelyPreviousArchivedYear, studentImportKey } from "../../utils/studentYearTransition.js";
-import { usePhone } from "../../hooks/useSmallPhone";
+import { useCompactControls } from "../../hooks/useSmallPhone";
 import { useStudentPage } from "../../hooks/useStudentPage";
 import { countStudentStatusesWithFallback, loadAllStudentResults, STUDENT_SOURCE_PAGE_SIZE, studentQueryKey, type StudentArchiveFilter, type StudentQueryFilters } from "../../services/studentPagination";
 import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
@@ -66,7 +66,8 @@ export function StudentsModule({
   capabilities?: Partial<StudentModuleCapabilities>;
   allowedSections?: SchoolSection[];
 }) {
-  const phone = usePhone();
+  // Lot 5 : libellés courts au téléphone ET à l'horizontale (filtres sur une ligne à côté du menu latéral).
+  const phone = useCompactControls();
   const [query, setQuery] = useState("");
   const [sectionFilter, setSectionFilter] = useState<"all" | SchoolSection>("all");
   const [classFilter, setClassFilter] = useState("");
