@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.80.3] — 2026-12-18 — Correction
+- Chargement officiel partout
+
 ## [1.80.2] — 2026-12-18 — Correction
 - À l'horizontale (téléphone et tablette), affichage ordinateur : menu étroit sur le côté, filtres sur une ligne (deux au plus à 640 px), en-tête compact ; le vertical ne change pas
 
