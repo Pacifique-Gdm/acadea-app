@@ -1,0 +1,80 @@
+/* RÈGLE D'AFFICHAGE DÉFINITIVE, appareil à l'horizontale (lot 5, décision de Pacifique, 17/12/2026).
+   Menu latéral quand (vraie orientation paysage ET largeur ≥ 600 px) OU largeur ≥ 1024 px ; sinon affichage téléphone.
+   Entre 600 et 1023 px à l'horizontale, la page porte la classe acadea-lateral (src/utils/affichageLateral.ts) et reçoit
+   les styles de l'ordinateur (postcss.affichageLateral.js). Cette feuille ne règle que ce qui diffère de l'ordinateur :
+   menu latéral plus étroit (icône + nom court) qui défile si besoin, en-tête réduit, bande orange du site d'essai en fine
+   ligne, fenêtres plus serrées dont le contenu défile (croix toujours visible). Sans la classe : rien ne change. */
+
+/* Menu latéral étroit : 5,5 rem au lieu de 13 rem. */
+html.acadea-lateral body:has(.mobile-bottom-navigation) { padding-left: 5.5rem; }
+html.acadea-lateral .mobile-bottom-navigation { width: 5.5rem; padding: 0.375rem 0.25rem; }
+html.acadea-lateral .mobile-bottom-navigation__brand { margin: -0.375rem -0.25rem 0.375rem; padding: 0.25rem 0.375rem; }
+html.acadea-lateral .mobile-bottom-navigation__grid { gap: 0.25rem; }
+html.acadea-lateral .mobile-bottom-navigation__item {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.125rem;
+  min-height: 0;
+  padding: 0.375rem 0.125rem;
+  border-radius: 0.625rem;
+  font-size: 11px;
+  line-height: 0.875rem;
+  text-align: center;
+}
+html.acadea-lateral .mobile-bottom-navigation__item > svg,
+html.acadea-lateral .mobile-bottom-navigation__item > span[aria-hidden="true"]:first-child { width: 1.25rem; height: 1.25rem; font-size: 1.25rem; }
+/* Nom court (« Profs », « Horaire »…) quand le nom entier ne tient pas : jamais coupé au milieu d'un mot. */
+html.acadea-lateral .mobile-bottom-navigation__label { width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* « Installer Acadéa » rangé en bas du menu, sur deux lignes si besoin. */
+html.acadea-lateral .mobile-bottom-navigation [data-install-pwa] [data-install-label] { justify-content: center; text-align: center; }
+html.acadea-lateral .mobile-bottom-navigation [data-install-pwa] .mobile-bottom-navigation__label { white-space: normal; }
+
+/* Fenêtres et en-tête fixe : à droite du menu étroit. */
+html.acadea-lateral body:has(.mobile-bottom-navigation) [data-drawer-overlay] { left: 5.5rem; }
+html.acadea-lateral body:has(.mobile-bottom-navigation) header.fixed { left: 5.5rem; }
+
+/* Bande « ENVIRONNEMENT DE TEST » (site d'essai seulement) : une fine ligne orange. */
+html.acadea-lateral [data-environment-banner] { height: 4px; padding: 0; font-size: 0; line-height: 0; overflow: hidden; }
+html.acadea-lateral [data-environment-banner] + div { height: 4px; }
+html.acadea-lateral body:has([data-environment-banner]) .mobile-bottom-navigation { top: 4px; }
+html.acadea-lateral body:has(.mobile-bottom-navigation):has([data-environment-banner]) [data-drawer-overlay],
+html.acadea-lateral body:has([data-environment-banner]) [data-drawer-overlay] { top: 4px; }
+
+/* En-tête et titre de page compacts : la liste occupe la plus grande partie de la hauteur. */
+html.acadea-lateral header.sticky > div:has(> [data-testid="compact-header"]) { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+html.acadea-lateral [data-testid="compact-header"] > button[aria-label="Fiche de l'école"] { width: 2rem; height: 2rem; }
+html.acadea-lateral [data-testid="compact-header"] [data-header-rotation] { height: 2rem; }
+html.acadea-lateral [data-testid="compact-header"] [data-header-rotation] p.font-bold { font-size: 0.875rem; line-height: 1.125rem; }
+html.acadea-lateral [data-testid="compact-header"] [data-header-rotation] p.text-xs { font-size: 0.6875rem; line-height: 0.875rem; }
+html.acadea-lateral main.pb-28,
+html.acadea-lateral main.pb-24 { padding: 0.5rem 0.75rem 0.75rem; }
+html.acadea-lateral main [data-section-title] { margin-bottom: 0.375rem; }
+html.acadea-lateral main [data-section-title] > h1 { font-size: 1.125rem; line-height: 1.5rem; }
+html.acadea-lateral main [data-section-title] > p { font-size: 0.75rem; line-height: 1rem; }
+
+/* Fenêtres : marges réduites, titre et croix toujours visibles, le contenu défile à l'intérieur. */
+html.acadea-lateral [data-drawer-panel] { padding: 0.5rem 0.75rem; }
+html.acadea-lateral [data-drawer-panel] > [data-drawer-head] { padding-bottom: 0.375rem; }
+html.acadea-lateral [data-drawer-panel] > [data-drawer-head] > h2 { font-size: 1rem; line-height: 1.5rem; }
+html.acadea-lateral [data-drawer-panel] > [data-drawer-head] > button { padding: 0.375rem; }
+html.acadea-lateral [data-drawer-panel] > [data-drawer-toolbar] { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+html.acadea-lateral [data-drawer-panel] > [data-drawer-body] { padding-top: 0.5rem; }
+html.acadea-lateral [data-drawer-panel] > [data-drawer-foot] { margin-top: 0.5rem; padding-top: 0.5rem; }
+
+/* Barres de filtres (Accueil, Élèves, Contrôle et listes) : UNE ligne comme sur ordinateur, DEUX au plus si la place
+   manque ; même ordre. Boutons compacts (icône + mot court, « Réinitialiser » à entonnoir), cases plus basses ; les
+   éléments d'une rangée s'élargissent pour la remplir (jamais de trou), rien n'est coupé ni ne déborde. */
+html.acadea-lateral div[data-page-line] { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.375rem; }
+html.acadea-lateral div[data-page-line] > * { flex: 1 1 5.5rem; min-width: 0; height: 2.25rem; margin: 0; font-size: 0.8125rem; }
+html.acadea-lateral div[data-page-line] > :is(button, .pdf-export-button) { flex: 1 0 auto; width: auto; padding: 0 0.625rem; white-space: nowrap; }
+html.acadea-lateral div[data-page-line] > div > button { height: 100%; padding: 0 0.5rem; font-size: 0.8125rem; }
+html.acadea-lateral div[data-page-line] > :is(select, label) { flex-basis: 6.5rem; padding-top: 0; padding-bottom: 0; }
+html.acadea-lateral div[data-page-line] > label { flex-basis: 8rem; }
+html.acadea-lateral div[data-page-line] > .pdf-export-button { margin-left: 0; }
+html.acadea-lateral div[data-page-line] input { min-width: 0; text-overflow: ellipsis; }
+html.acadea-lateral div[data-accueil-filtres] { gap: 0.375rem; }
+html.acadea-lateral div[data-accueil-filtres] > * { height: 2.25rem; min-width: 0; font-size: 0.8125rem; }
+/* Boutons compacts : icône seule là où le téléphone la montre déjà (le nom reste lu et affiché au survol). */
+html.acadea-lateral :is(div[data-page-line], div[data-accueil-filtres]) [data-compact-hide] { display: none; }
+html.acadea-lateral :is(div[data-page-line], div[data-accueil-filtres]) svg[data-compact-show] { display: inline-block; }
+html.acadea-lateral div[data-accueil-filtres] > button:has(> svg[data-compact-show]) { padding-left: 0.75rem; padding-right: 0.75rem; }
