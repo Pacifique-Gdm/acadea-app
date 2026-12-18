@@ -13,11 +13,11 @@ import { formatDateAtHour } from "../../utils/roleLabels";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
-import { ButtonLoading } from "../../components/ui";
+import { ButtonLoading, LoadingSkeleton } from "../../components/ui";
 
 const ADD_CONFIRMATION = "AJOUTER CETTE ÉCOLE";
 const REMOVE_CONFIRMATION = "RETIRER CETTE ÉCOLE";
-type Props = { schools: School[]; coordinations: Coordination[]; coordinationError?: string; onSchoolUpdated: (school: School) => void };
+type Props = { schools: School[]; coordinations: Coordination[]; coordinationsLoaded?: boolean; coordinationError?: string; onSchoolUpdated: (school: School) => void };
 
 const coordinationStatusLabel = (status: Coordination["status"]) => status === "active" ? "Active" : status === "archived" ? "Archivée" : "Inactive";
 
@@ -27,9 +27,11 @@ function dateLabel(value?: string) {
   return Number.isFinite(date.getTime()) ? formatDateAtHour(date) : "—";
 }
 
-export function CoordinationManagement({ schools, coordinations, coordinationError = "", onSchoolUpdated }: Props) {
+export function CoordinationManagement({ schools, coordinations, coordinationsLoaded = true, coordinationError = "", onSchoolUpdated }: Props) {
   const [relations, setRelations] = useState<CoordinationSchool[]>([]);
   const [coordinators, setCoordinators] = useState<AppUser[]>([]);
+  // 18/12/2026 (chargement officiel partout) : « Aucun… » seulement une fois la liste reçue.
+  const [coordinatorsLoaded, setCoordinatorsLoaded] = useState(false);
   const [selectedId, setSelectedId] = useState("");
   const [pendingRelation, setPendingRelation] = useState<{ action: "add" | "remove"; school: Pick<School, "id" | "name"> } | null>(null);
   const [confirmation, setConfirmation] = useState("");
@@ -60,7 +62,7 @@ export function CoordinationManagement({ schools, coordinations, coordinationErr
   useEffect(() => {
     if (!db) return undefined;
     const stopRelations = onSnapshot(collection(db, "coordinationSchools"), (snapshot) => setRelations(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as CoordinationSchool))), (cause) => setErrorLoad(loadErrorMessage(cause)));
-    const stopCoordinators = onSnapshot(query(collection(db, "users"), where("role", "==", "coordination_admin")), (snapshot) => setCoordinators(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as AppUser))), (cause) => setErrorLoad(loadErrorMessage(cause)));
+    const stopCoordinators = onSnapshot(query(collection(db, "users"), where("role", "==", "coordination_admin")), (snapshot) => { setCoordinators(snapshot.docs.map((item) => ({ id: item.id, ...item.data() } as AppUser))); setCoordinatorsLoaded(true); }, (cause) => setErrorLoad(loadErrorMessage(cause)));
     return () => { stopRelations(); stopCoordinators(); };
   }, [errorLoadRetry.token]);
 
@@ -107,10 +109,10 @@ export function CoordinationManagement({ schools, coordinations, coordinationErr
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-blue-100 bg-blue-50 p-4"><div><h2 className="text-lg font-bold">Coordinations</h2><p className="text-sm text-slate-600">Périmètres multi-écoles administrés exclusivement par le Super Administrateur.</p></div></div>
     <div className="grid min-w-0 gap-4"><div className="grid content-start gap-2 rounded border bg-white p-3 shadow-sm">
-      {coordinations.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune Coordination.</p>}
+      {!coordinationsLoaded ? !coordinationError && <LoadingSkeleton label="Chargement des Coordinations…" shape="rows" count={3} /> : coordinations.length === 0 && <p className="p-4 text-sm text-slate-500">Aucune Coordination.</p>}
       {coordinations.map((item) => { const count = relations.filter((relation) => relation.coordinationId === item.id && relation.active).length; return <button key={item.id} type="button" onClick={() => { setSelectedId(item.id); cancelRelation(); }} className="flex min-w-0 items-center justify-between gap-3 rounded border border-slate-200 bg-white p-3 text-left hover:border-blue-400 hover:bg-blue-50"><span className="min-w-0"><strong className="block break-words">{item.name}</strong><span className="text-xs text-slate-500">{coordinationStatusLabel(item.status)} · {count} école{count > 1 ? "s" : ""}</span></span><ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button>; })}
     </div></div>
-    {selected && <CoordinationAdminActions key={selected.id} coordination={selected} coordinators={coordinators} onClose={() => { setSelectedId(""); cancelRelation(); }}><div className="grid min-w-0 gap-4">
+    {selected && <CoordinationAdminActions key={selected.id} coordination={selected} coordinators={coordinators} coordinatorsLoaded={coordinatorsLoaded} onClose={() => { setSelectedId(""); cancelRelation(); }}><div className="grid min-w-0 gap-4">
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les écoles des Coordinations n'ont pas pu être chargées" /><ErrorNotice error={error} />
       {message && <Notice tone="info" role="status">{message}</Notice>}
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="flex min-w-0 items-start gap-3">{selected.logoUrl && <img src={selected.logoUrl} alt={`Logo ${selected.name}`} className="h-12 w-12 rounded object-contain" />}<div><h3 className="text-xl font-bold">{selected.name}</h3><p className="text-sm text-slate-500">{selected.code || "Sans sigle"} · {coordinationStatusLabel(selected.status)}</p></div></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{coordinator?.name || selected.principalCoordinatorUserId || "Coordinateur non chargé"}</span></div>

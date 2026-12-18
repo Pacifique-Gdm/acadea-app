@@ -1497,7 +1497,7 @@ export function PlatformModule({
           )}
 
           <KeptTab id="coordinations" active={platformView} visited={visitedViews}>
-            <CoordinationManagement schools={visibleSchools} coordinations={coordinations} coordinationError={coordinationLoadError} onSchoolUpdated={(school) => updateData({ schools: data.schools.map((item) => item.id === school.id ? school : item) }, { persist: false })} />
+            <CoordinationManagement schools={visibleSchools} coordinations={coordinations} coordinationsLoaded={coordinationsLoaded} coordinationError={coordinationLoadError} onSchoolUpdated={(school) => updateData({ schools: data.schools.map((item) => item.id === school.id ? school : item) }, { persist: false })} />
           </KeptTab>
 
           <KeptTab id="messages" active={platformView} visited={visitedViews}>

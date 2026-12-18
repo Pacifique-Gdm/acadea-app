@@ -28,6 +28,7 @@ import { formatMessageAttachmentSize, MAX_MESSAGE_ATTACHMENTS_TOTAL_SIZE, MESSAG
 import { useSchoolMessageRecipients, useSchoolStaffChangeSignal } from "../../hooks/useSchoolMessageRecipients";
 import { userFacingError } from "../../utils/userFacingError";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui/ButtonLoading";
 
 type MessagesYearData = {
   parents: ParentProfile[];
@@ -687,7 +688,7 @@ export function MessagesModule({
             </Notice>
           )}
           <button onClick={sendMessage} disabled={!subject || !body || ((isSecureDirectoryCategory || isSecretary || isCashier || ((isDisciplineDirector || isStudyDirector) && recipientCategory === "parents")) ? isSendingAdministrative || resolvedSecureRecipientIds.length === 0 : isDisciplineDirector && selectedDisciplineParentIds.length === 0)} className="primary-button disabled:opacity-50">
-            <MessageSquare className="h-4 w-4" /> {isSendingAdministrative ? "Envoi en cours…" : "Envoyer"}
+            <ButtonLoading busy={isSendingAdministrative} label="Envoi du message…" shortLabel="Envoi…"><MessageSquare className="h-4 w-4" /> Envoyer</ButtonLoading>
           </button>
         </FormPanel>
       )}
