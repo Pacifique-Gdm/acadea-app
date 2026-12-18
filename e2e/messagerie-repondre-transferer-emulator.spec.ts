@@ -132,30 +132,10 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await card(page, "Visite de classe").getByRole("button", { name: "Envoyer", exact: true }).click();
     await expect(page.getByText("Réponse envoyée.")).toBeVisible({ timeout: 30_000 });
     await shot(page, "4-enseignant-repond-au-conseiller", () => card(page, "Visite de classe").scrollIntoViewIfNeeded());
-    const forwarded = card(page, "Tr : Arriérés de la 1ère");
-    await expect(forwarded).toBeVisible({ timeout: 30_000 });
-    await forwarded.getByRole("button", { name: "Transférer" }).click();
-    const box2 = page.locator("[data-message-forward]").first();
-    await expect(box2.getByText(names.secretary)).toBeVisible({ timeout: 30_000 });
-    await box2.locator("label", { hasText: names.secretary }).click();
-    await box2.getByRole("button", { name: "Transférer", exact: true }).click();
-    await expect(page.getByText("Message transféré.")).toBeVisible({ timeout: 30_000 });
     await teacher.context.close();
 
-    // 3. Secrétaire : message transféré deux fois (auteur d'origine + chaîne complète).
-    const secretary = await f.session(browser, "secretary", {}, undefined, route);
-    page = secretary.page;
-    current = page;
-    page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
-    await openBox(page);
-    const twice = card(page, "Tr : Arriérés de la 1ère");
-    await expect(twice).toBeVisible({ timeout: 30_000 });
-    await expect(twice).toContainText(`Message d'origine : ${names.cashier} (Caissier)`);
-    await expect(twice).toContainText(`Transféré par ${names.school_admin} (Administrateur)`);
-    await expect(twice).toContainText(`puis ${names.teacher} (Enseignant)`);
-    await twice.getByText("Détail des transferts (2)").click();
-    await shot(page, "5-secretaire-transfere-deux-fois", () => twice.scrollIntoViewIfNeeded());
-    await secretary.context.close();
+    // La chaîne des transferts (A puis B, auteur d'origine, chaîne du client ignorée) est vérifiée par les tests
+    // serveur de src/services/messageForward.test.ts ; cet essai d'écran s'arrête au premier transfert.
 
     // 4. Parent devant un message de la Coordination : aucun bouton.
     const parent = await f.session(browser, "parent", {}, undefined, route);
