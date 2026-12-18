@@ -65,8 +65,8 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await f.auth.createUser(f.accounts.parent);
     await f.auth.setCustomUserClaims(parentUid, { role: "parent", schoolId: f.school, parentId });
     await f.put(`users/${parentUid}`, { id: parentUid, role: "parent", schoolId: f.school, parentId, name: "Fanny Lukusa", email: f.accounts.parent.email, status: "active", active: true, activeSchoolYearId: f.year });
-    await f.put(`parents/${parentId}`, { id: parentId, schoolId: f.school, nom: "Lukusa", prenom: "Fanny", name: "Fanny Lukusa", userId: parentUid, studentIds: [studentId], createdAt: new Date().toISOString() });
-    await f.put(`students/${studentId}`, { id: studentId, schoolId: f.school, schoolYearId: f.year, parentId, nom: "Lukusa", prenom: "Gloire", classe: "1ère", section: "Secondaire", status: "ACTIVE", createdAt: new Date().toISOString() });
+    await f.put(`parents/${parentId}`, { id: parentId, schoolId: f.school, schoolYearId: f.year, userId: parentUid, fullName: "Fanny Lukusa", name: "Fanny Lukusa", lastName: "Lukusa", firstName: "Fanny", phone: "+243000000000", email: f.accounts.parent.email, studentIds: [studentId], active: true, createdAt: new Date().toISOString() });
+    await f.put(`students/${studentId}`, { id: studentId, schoolId: f.school, schoolYearId: f.year, parentId, matricule: "E2E-001", nom: "Lukusa", postnom: "Mbala", prenom: "Gloire", sexe: "M", birthDate: "2012-03-04", address: "Kinshasa", phone: "+243000000000", className: "1ère Secondaire", section: "Secondaire", status: "ACTIVE", createdAt: new Date().toISOString() });
 
     const message = (id: string, value: Record<string, unknown>) => f.put(`messages/${f.tag}-${id}`, {
       id: `${f.tag}-${id}`, schoolId: f.school, schoolYearId: f.year, recipientParentId: "school", threadId: `${f.tag}-${id}`, conversationId: `${f.tag}-${id}`, attachments: [], ...value,
@@ -81,7 +81,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const admin = await f.session(browser, "school_admin", handlers);
     let page = admin.page;
     current = page;
-    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
     await openBox(page);
     await expect(card(page, "Arriérés de la 1ère")).toBeVisible({ timeout: 30_000 });
     await expect(card(page, "Réunion du personnel")).toBeVisible();
@@ -110,7 +110,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const teacher = await f.session(browser, "teacher", handlers);
     page = teacher.page;
     current = page;
-    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
     await openBox(page);
     await expect(card(page, "Visite de classe")).toBeVisible({ timeout: 30_000 });
     await expect(card(page, "Visite de classe").getByRole("button", { name: "Répondre" })).toBeVisible();
@@ -133,7 +133,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const secretary = await f.session(browser, "secretary", handlers);
     page = secretary.page;
     current = page;
-    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
     await openBox(page);
     const twice = card(page, "Tr : Arriérés de la 1ère");
     await expect(twice).toBeVisible({ timeout: 30_000 });
@@ -148,7 +148,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const parent = await f.session(browser, "parent", handlers);
     page = parent.page;
     current = page;
-    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
     await openBox(page);
     const fromCoord = card(page, "Rentrée du deuxième trimestre");
     await expect(fromCoord).toBeVisible({ timeout: 30_000 });
