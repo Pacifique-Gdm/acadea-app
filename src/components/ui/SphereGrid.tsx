@@ -34,7 +34,7 @@ export function SphereGrid({ items }: { items: readonly SphereItem[] }) {
           const content = <>
             <span className="sphere-label">{Icon && <span className="sphere-icone" aria-hidden="true"><Icon /></span>}<span>{label}</span></span>
             {waiting
-              ? <><span className="sphere-wait" data-testid="value-skeleton" aria-hidden="true" /><span className="sr-only">Chargement du montant…</span></>
+              ? <><span className="sphere-wait" data-testid="value-skeleton" aria-hidden="true" /><span className="sr-only">{`Chargement : ${label}…`}</span></>
               : <span className="sphere-value">{typeof value === "number" ? formatCount(value) : value}{unit && <small>{unit}</small>}</span>}
             {detail && !waiting && <span className="sphere-detail">{detail}</span>}
           </>;

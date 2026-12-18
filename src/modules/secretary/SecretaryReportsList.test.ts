@@ -20,6 +20,6 @@ describe("liste des rapports du Secrétaire", () => {
     expect(source).toContain('<option value="all">Tous les types</option>');
     expect(source).toContain("filterSecretaryReports(reports, queryText, typeFilter || \"all\", labels)");
     expect(source).toContain("exportSecretaryReportListPdf({ rows: visible");
-    expect(source).toContain(': "PDF"}');
+    expect(source).toContain('{"PDF"}</ButtonLoading>'); // 18/12/2026 : chargement officiel dans le bouton PDF
   });
 });

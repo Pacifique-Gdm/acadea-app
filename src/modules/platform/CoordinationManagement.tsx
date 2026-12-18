@@ -27,7 +27,7 @@ function dateLabel(value?: string) {
   return Number.isFinite(date.getTime()) ? formatDateAtHour(date) : "—";
 }
 
-export function CoordinationManagement({ schools, coordinations, coordinationsLoaded = true, coordinationError = "", onSchoolUpdated }: Props) {
+export function CoordinationManagement({ schools, coordinations, coordinationError = "", coordinationsLoaded = true, onSchoolUpdated }: Props) {
   const [relations, setRelations] = useState<CoordinationSchool[]>([]);
   const [coordinators, setCoordinators] = useState<AppUser[]>([]);
   // 18/12/2026 (chargement officiel partout) : « Aucun… » seulement une fois la liste reçue.

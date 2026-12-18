@@ -58,10 +58,10 @@ export function SecretaryReportsModule({ user, school, year, people }: { user: A
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [pdfBusyId, setPdfBusyId] = useState("");
   const [exportBusy, setExportBusy] = useState(false);
-  // 18/12/2026 (chargement officiel partout) : « Aucun… » seulement une fois la liste reçue.
-  const [reportsLoaded, setReportsLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [loadToken, setLoadToken] = useState(0);
+  // 18/12/2026 (chargement officiel partout) : « Aucun… » seulement une fois la liste reçue.
+  const [reportsLoaded, setReportsLoaded] = useState(false);
   const retryLoad = () => { setLoadError(""); setLoadToken((value) => value + 1); };
   useEffect(() => subscribeToSecretaryReports({ user, schoolId: school.id, schoolYearId: year.id, onData: (rows) => { setReports(rows); setReportsLoaded(true); setLoadError(""); }, onError: (error) => setLoadError(refreshErrorMessage(error)) }), [school.id, user, year.id, loadToken]);
   const visible = useMemo(() => filterSecretaryReports(reports, queryText, typeFilter || "all", labels).filter((report) => archiveView === "archived" ? report.status === "archived" : report.status !== "archived"), [archiveView, queryText, reports, typeFilter]);

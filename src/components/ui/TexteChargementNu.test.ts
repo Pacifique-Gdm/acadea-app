@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(__dirname, "..", "..");
 
-const WORD = "(?:Chargement|Recherche|Vérification|Lecture|Préparation|Traitement|Enregistrement|Envoi|Génération|Suppression|Création|Publication|Connexion|Téléchargement|Actualisation|Patientez|patienter)(?![A-Za-zÀ-ÿ])";
+const WORD = "(?:Chargement|Recherche|Vérification|Lecture|Préparation|Traitement|Enregistrement|Envoi|Génération|Suppression|Création|Publication|Connexion|Téléchargement|Actualisation|Patientez|patienter|En cours|Mise à jour|Ajout|Activation|Validation|Approbation|Archivage|Désarchivage|Transfert|Importation|Analyse|Ouverture|Retrait|Réinitialisation|Désactivation|Déconnexion|Modification|Synchronisation|Sauvegarde)(?![A-Za-zÀ-ÿ])";
 const TEXT = `${WORD}[^"'\`<>{}\\n]*(?:…|\\.\\.\\.)`;
 /** Texte JSX entre deux balises : <p>Chargement…</p> (l'apostrophe y est permise). */
 const JSX_TEXT = new RegExp(`>\\s*(${WORD}[^<>{}\\n]*(?:…|\\.\\.\\.))\\s*<`, "g");
@@ -40,6 +40,13 @@ const EXCEPTIONS: Exception[] = [
   { file: "components/notifications/PushNotificationPrompt.tsx", text: "Vérification des notifications…", reason: "label de StatusLoading" },
   { file: "modules/menu/FeeAllocationActivation.tsx", text: "Vérification de la répartition…", reason: "busyLabel de ButtonLoading (PRIMARY_BUSY)" },
   { file: "modules/menu/FeeAllocationActivation.tsx", text: "Vérification…", reason: "busyShortLabel de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "modules/menu/FeeAllocationActivation.tsx", text: "Activation de la répartition…", reason: "description de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "modules/menu/FeeAllocationActivation.tsx", text: "Activation…", reason: "description de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "modules/menu/FeeAllocationActivation.tsx", text: "Validation du solde de départ…", reason: "description de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "modules/menu/FeeAllocationActivation.tsx", text: "Validation…", reason: "description de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "modules/menu/FeeAllocationActivation.tsx", text: "Approbation du solde de départ…", reason: "description de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "modules/menu/FeeAllocationActivation.tsx", text: "Approbation…", reason: "description de ButtonLoading (PRIMARY_BUSY)" },
+  { file: "components/students/ArchivedStudentsImportDrawer.tsx", text: "En cours…", reason: "passage d'année, autre lot" },
   // Texte passé au composant officiel (TeacherPortal : LoadingSkeleton label={dashboardMessage}).
   { file: "modules/teacher/TeacherPortal.tsx", text: "Chargement de l’année scolaire active…", reason: "label de LoadingSkeleton" },
   { file: "modules/teacher/TeacherPortal.tsx", text: "Chargement des cours…", reason: "label de LoadingSkeleton" },

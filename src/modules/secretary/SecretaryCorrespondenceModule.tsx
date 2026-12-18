@@ -47,8 +47,6 @@ function correspondenceErrorMessage(error: unknown) {
 
 export function SecretaryCorrespondenceModule({ user, users = [], school, year, people }: { user: AppUser; users?: AppUser[]; school: School; year: SchoolYear; people?: AiKnownPeople }) {
   const [items, setItems] = useState<Correspondence[]>([]);
-  // 18/12/2026 (chargement officiel partout) : « Aucun… » seulement une fois la liste reçue.
-  const [itemsLoaded, setItemsLoaded] = useState(false);
   const [queryText, setQueryText] = useState("");
   const [direction, setDirection] = useState<"all" | CorrespondenceDirection>("all");
   const [outgoingType, setOutgoingType] = useState("all");
@@ -68,6 +66,8 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
   const [exportBusy, setExportBusy] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [loadToken, setLoadToken] = useState(0);
+  // 18/12/2026 (chargement officiel partout) : « Aucun… » seulement une fois la liste reçue.
+  const [itemsLoaded, setItemsLoaded] = useState(false);
   const retryLoad = () => { setLoadError(""); setLoadToken((value) => value + 1); };
   const saveLock = useRef(false);
   const canManage = year.status === "active";

@@ -29,7 +29,7 @@ const deleteDialogSource = readFileSync(new URL("./SecretaryDocumentDeleteDialog
     expect(moduleSource).toContain('label="Afficher le PDF"');
     expect(moduleSource).toContain("showCorrespondencePdf(item)");
     expect(moduleSource).toContain("exportCorrespondenceListPdf({ rows: filtered");
-    expect(moduleSource).toContain(': "PDF"}');
+    expect(moduleSource).toContain('{"PDF"}</ButtonLoading>'); // 18/12/2026 : chargement officiel dans le bouton PDF
     expect(moduleSource).not.toContain("Tous les canaux");
   });
 

@@ -1474,7 +1474,7 @@ export function PlatformModule({
               </div>
 
               <div className="grid min-w-0 gap-3">
-                {schoolDrawerLoadingId && <Notice tone="info" role="status">Ouverture de l'école…</Notice>}
+                {schoolDrawerLoadingId && <StatusLoading label="Ouverture de l’école…" className="text-sm text-slate-600" />}
                 {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2" data-school-search-slow><StatusLoading inline label="Recherche des écoles…" /></span>}</p>}
                 <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} load="Les écoles recherchées n'ont pas pu être chargées" />
                 {listedSchools.length === 0 && !serverSearch.loading && (

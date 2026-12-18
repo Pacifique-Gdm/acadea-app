@@ -2,7 +2,7 @@ import { useTrackLoading } from "../../components/ui/loadFailures";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useReturnCount } from "./coordinationTabReturn";
 import { Download, RotateCcw } from "lucide-react";
-import { AdminDrawer, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
+import { AdminDrawer, Metric, MoneyInput, SectionTitle, LoadingSkeleton, ButtonLoading } from "../../components/ui";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
 import type { AppUser, CashInflow, Coordination, Expense, Payment, School, Student } from "../../types";
 import { generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
@@ -236,7 +236,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       <button type="button" className="secondary-button min-w-0 w-full justify-center lg:w-auto max-sm:hidden" onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }}><RotateCcw className="h-4 w-4"/> Réinitialiser</button>
       <ResetFiltersButton onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }} className="h-10 min-w-0 w-full sm:hidden" />
       <button type="button" className="secondary-button min-w-0 w-full justify-center lg:w-auto max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" onClick={() => { const today = defaultControlHistoryDate(); setHistoryStart(today); setHistoryEnd(today); setHistoryKind("payments"); }}>Historique</button>
-      <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" disabled={pdfExporting || loading || Boolean(loadError)} onClick={() => void runPdfExport(exportPdf)}><Download className="h-4 w-4"/> {pdfExporting ? "En cours..." : "PDF"}</button>
+      <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" disabled={pdfExporting || loading || Boolean(loadError)} onClick={() => void runPdfExport(exportPdf)}><Download className="h-4 w-4"/> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>
     </div>
     <div ref={resultsRef} aria-busy={loading} style={loading && resultsHeight ? { minHeight: resultsHeight } : undefined}>
     {loading && <LoadingSkeleton label={amountComparator && amountThreshold ? "Recherche des élèves…" : "Chargement du contrôle…"} shape="rows" />}
@@ -253,7 +253,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">École<select aria-label="École de l’historique" className="input" value={historySchoolId} onChange={(event) => setHistorySchoolId(event.target.value)}><option value="">Toutes les écoles du périmètre</option>{schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId).map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select></label>
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date début<input type="date" aria-label="Date début historique" className="input min-w-0" value={historyStart} onChange={(event) => setHistoryStart(event.target.value)}/></label>
         <label className="grid min-w-0 gap-1 text-sm lg:flex-1">Date fin<input type="date" aria-label="Date fin historique" className="input min-w-0" value={historyEnd} onChange={(event) => setHistoryEnd(event.target.value)}/></label>
-        <button type="button" className="pdf-export-button w-full min-w-0 justify-center lg:w-auto lg:shrink-0" disabled={pdfExporting || historyKind !== "payroll" && (historyLoading || Boolean(documentError))} onClick={() => void runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)}><Download className="h-4 w-4"/>{pdfExporting ? "En cours..." : "PDF"}</button>
+        <button type="button" className="pdf-export-button w-full min-w-0 justify-center lg:w-auto lg:shrink-0" disabled={pdfExporting || historyKind !== "payroll" && (historyLoading || Boolean(documentError))} onClick={() => void runPdfExport(historyKind === "payroll" ? exportPayrollHistory : exportHistory)}><Download className="h-4 w-4"/><ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>
       </div>
       {historyLoading && <LoadingSkeleton label="Chargement de l’historique…" shape="rows" />}
       <ErrorNotice error={documentErrorLoad} onRetry={documentErrorLoadRetry.retry} load="L'historique n'a pas pu être chargé" /><ErrorNotice error={documentError} />

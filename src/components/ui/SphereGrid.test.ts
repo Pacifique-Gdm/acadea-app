@@ -30,7 +30,8 @@ describe("sphères de l'Accueil", () => {
   it("chiffre pas encore arrivé : sphère d'attente, jamais un faux 0, et pas de petit texte", () => {
     const html = show([{ label: "Écoles", value: undefined, tone: "turquoise", detail: "198 actives" }]);
     expect(html).toContain('data-waiting="true"');
-    expect(html).toContain("Chargement…");
+    // 18/12/2026 (chargement officiel partout) : la description lue dit ce qui charge.
+    expect(html).toContain("Chargement : Écoles…");
     expect(html).not.toContain("sphere-value");
     expect(html).not.toContain("198 actives");
   });

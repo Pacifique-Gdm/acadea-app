@@ -427,7 +427,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
     await expect(exportButton).toBeEnabled();
     const baselineLoads = loadCalls;
     await exportButton.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
-    const loadingButton = teacher.page.getByRole("button", { name: "Chargement…" });
+    const loadingButton = teacher.page.getByRole("button", { name: "Génération du PDF…" }) /* 18/12/2026 : chargement officiel, description lue */;
     await expect(loadingButton).toBeDisabled();
     await expect(teacher.page.locator("[data-pdf-download]")).toHaveAttribute("aria-disabled", "false", { timeout: 30_000 });
     expect(loadCalls).toBe(baselineLoads + 1);
@@ -487,7 +487,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await drawer.getByRole("button", { name: "Revenir au formulaire" }).click();
       await expect(drawer.getByLabel("Cote de Deux")).toHaveValue("5");
       await drawer.getByRole("button", { name: "Enregistrer", exact: true }).evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
-      await expect(drawer.getByRole("button", { name: "Enregistrement…" })).toBeDisabled();
+      await expect(drawer.getByRole("button", { name: "Enregistrement des cotes…" }) /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
       await expect(drawer).toBeVisible();
       await expect.poll(() => saveCalls).toBe(1);
       releaseSave?.();
@@ -508,7 +508,7 @@ test.describe("Bibliothèque et horaires — navigateur local isolé", () => {
       await drawer.getByRole("button", { name: "Enregistrer", exact: true }).click();
       await drawer.getByLabel("Phrase de confirmation").fill("MODIFIER LA COTE");
       await drawer.getByRole("button", { name: "Confirmer" }).click();
-      await expect(drawer.getByRole("button", { name: "Enregistrement…" })).toBeDisabled();
+      await expect(drawer.getByRole("button", { name: "Enregistrement des cotes…" }) /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
       await expect.poll(() => saveCalls).toBe(3);
       releaseSave?.();
       await expect(drawer).not.toBeVisible();

@@ -1576,7 +1576,7 @@ export function ControlModule({
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
               <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" style={phoneLastPdf} type="button">
-                <Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "PDF"}
+                <Download className="h-4 w-4" /> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
               </button>
           </div>
         </div>

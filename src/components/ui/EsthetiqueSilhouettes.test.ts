@@ -70,7 +70,8 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     const app = read("../../App.tsx");
     expect(app.match(/<main><AcadeaSplash \/><\/main>/g)).toHaveLength(2);
     expect(app).toContain("publishLoadingPhrase(loadingPhrase({ route, role: user?.role, tab: activeTab,");
-    expect(app).toContain('fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}');
+    // 18/12/2026 (chargement officiel partout) : description précise au lieu de « Chargement… ».
+    expect(app).toContain('fallback={<LoadingSkeleton label="Chargement de l\'écran…" shape="screen" />}');
     expect(read("../../modules/teacher/TeacherPortal.tsx")).toContain('<AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />');
   });
 

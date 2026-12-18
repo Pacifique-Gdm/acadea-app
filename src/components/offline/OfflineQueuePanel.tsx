@@ -1,4 +1,5 @@
 import { countLabel } from "../../utils/plural";
+import { ButtonLoading } from "../ui/ButtonLoading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CircleAlert, CloudOff, X } from "lucide-react";
@@ -244,7 +245,7 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
           </div>}
         </li>)}
       </ul>
-      {(autoSync || initialOpen) && operations.some((item) => ["LOCAL_PENDING", "SYNCING", "RETRYABLE_ERROR"].includes(item.status)) && <button type="button" className="primary-button mt-3 justify-center" disabled={action.isPending("sync")} onClick={() => sync()}>{action.isPending("sync") ? "Synchronisation…" : "Réessayer la synchronisation"}</button>}
+      {(autoSync || initialOpen) && operations.some((item) => ["LOCAL_PENDING", "SYNCING", "RETRYABLE_ERROR"].includes(item.status)) && <button type="button" className="primary-button mt-3 justify-center" disabled={action.isPending("sync")} onClick={() => sync()}><ButtonLoading busy={action.isPending("sync")} label="Synchronisation des envois en attente…" shortLabel="Synchronisation…">{"Réessayer la synchronisation"}</ButtonLoading></button>}
       <OfflineDraftForms scope={stableScope} role={role} />
     </section>}
   </div>;
