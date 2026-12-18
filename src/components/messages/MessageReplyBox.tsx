@@ -54,7 +54,7 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
       else if (route === "platform" || route === "coordination") await sendMessageReply({ ...input, schoolYearId });
       else if (route === "coordination-to-school") await sendCoordinationMessage({ schoolId: message.schoolId, recipientIds: [message.senderId], subject, body: text, idempotencyKey: key });
       else if (route === "parent") await sendParentMessageWithQuota({ schoolYearId: schoolYearId ?? message.schoolYearId, recipientIds: [message.senderId], subject, body: text });
-      else await sendSchoolMessage({ schoolYearId: schoolYearId ?? message.schoolYearId, recipientRoles: [recipientRole], recipientIds: [message.senderId], subject, body: text, draftId: crypto.randomUUID(), attachments: [], idempotencyKey: key });
+      else await sendSchoolMessage({ schoolYearId: schoolYearId ?? message.schoolYearId, recipientRoles: [recipientRole], recipientIds: [message.senderId], subject, body: text, draftId: crypto.randomUUID(), attachments: [], idempotencyKey: key, replyToMessageId: message.id });
       attempt.current = null; setBody(""); setMode(""); setStatus({ tone: "info", text: "Réponse envoyée." });
     } catch (cause) {
       setStatus({ tone: "error", text: userFacingError(cause, "Réponse non envoyée.") });

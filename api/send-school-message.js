@@ -54,9 +54,27 @@ function stableId(prefix, ...values) {
   return `${prefix}-${createHash("sha256").update(values.join("\u001f")).digest("hex").slice(0, 24)}`;
 }
 
-export async function resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId) {
+/*
+ * 18/12/2026 (décision de Pacifique, « trou 1 ») : un Enseignant n'écrit pas de lui-même à un conseiller, mais il
+ * RÉPOND au conseiller qui lui a écrit. Vérifié ici sur le message enregistré : même école, l'Enseignant en est
+ * destinataire, l'expéditeur est un conseiller, et la réponse va à ce seul conseiller. Rien d'autre n'est ouvert.
+ */
+const ADVISOR_ROLES = new Set(["pedagogical_advisor", "orientation_advisor"]);
+export async function replyOnlyRecipientRoles(db, caller, replyToMessageId, recipientIds) {
+  const id = text(replyToMessageId, 160);
+  if (!id || id.includes("/") || normalizedRole(caller.role) !== "teacher") return new Set();
+  const snapshot = await db.doc(`messages/${id}`).get();
+  const original = snapshot.exists ? snapshot.data() : undefined;
+  const senderRole = normalizedRole(original?.senderRole);
+  if (!original || !ADVISOR_ROLES.has(senderRole) || original.schoolId !== caller.schoolId) return new Set();
+  if (!Array.isArray(original.recipientIds) || !original.recipientIds.includes(caller.uid)) return new Set();
+  if (recipientIds.length !== 1 || recipientIds[0] !== original.senderId) return new Set();
+  return new Set([senderRole]);
+}
+
+export async function resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId, replyOnlyRoles = new Set()) {
   const requestedRoles = [...new Set(recipientRoles.map(normalizedRole))];
-  const allowed = allowedRecipientRoles(caller.role);
+  const allowed = new Set([...allowedRecipientRoles(caller.role), ...replyOnlyRoles]);
   if (!requestedRoles.length || requestedRoles.some((role) => !allowed.has(role))) throw httpError(400, "invalid-recipient", "Destinataire non autorisé.");
   if (!recipientIds.length || recipientIds.length > 50) throw httpError(400, "invalid-recipient", "Sélection de destinataires invalide.");
   const snapshots = await db.getAll(...recipientIds.map((id) => db.doc(`users/${id}`)));
@@ -301,7 +319,8 @@ export default async function handler(req, res) {
     const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.map((item) => text(item, 128)).filter(Boolean))] : [];
     if (!schoolYearId || !subject || !messageBody || !draftId) throw httpError(400, "invalid-argument", "Année, objet, message et brouillon sont requis.");
     await requireActiveSchoolYear(db, caller.schoolId, schoolYearId);
-    const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId);
+    const replyOnlyRoles = body.replyToMessageId ? await replyOnlyRecipientRoles(db, caller, body.replyToMessageId, recipientIds) : new Set();
+    const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId, replyOnlyRoles);
     const idempotencyKey = text(req.headers["x-idempotency-key"], 128);
     if (!idempotencyKey) throw httpError(400, "invalid-argument", "Clé d'idempotence requise.");
     await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.schoolId, action: "school.message.send", idempotencyKey, ...API_RATE_LIMITS.SCHOOL_MESSAGE });

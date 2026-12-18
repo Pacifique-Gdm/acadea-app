@@ -4,6 +4,7 @@ const COORDINATION_ROLES = new Set(["coordination_admin", "sub_coordination_admi
 const SCHOOL_STAFF = new Set(["school_admin", "admin", "secretary", "cashier", "discipline_director", "study_director", "teacher"]);
 const SCHOOL_ADMIN_ROLES = new Set(["school_admin", "admin"]);
 const PLATFORM_REPLIERS = new Set(["school_admin", "admin", "coordination_admin", "sub_coordination_admin"]);
+const ADVISOR_ROLES = new Set(["pedagogical_advisor", "orientation_advisor"]);
 
 /**
  * Copie, pour l'écran, de « qui peut écrire à qui » du serveur (api/_lib/messageRecipients.js, RECIPIENTS_BY_ROLE).
@@ -60,6 +61,8 @@ export function replyRouteFor(message: ReplyMessage, user: ReplyUser, senderRole
   }
   // Dans l'école : seulement la même école, et seulement si ce rôle a le droit d'écrire au rôle de l'expéditeur.
   if (!user.schoolId || message.schoolId !== user.schoolId) return null;
+  // 18/12/2026 (« trou 1 », décision de Pacifique) : l'Enseignant répond au conseiller qui lui a écrit (le serveur revérifie).
+  if (userRole === "teacher" && ADVISOR_ROLES.has(senderRole)) return "school";
   if (!SCHOOL_RECIPIENTS_BY_ROLE[userRole]?.has(senderRole)) return null;
   return userRole === "parent" ? "parent" : "school";
 }

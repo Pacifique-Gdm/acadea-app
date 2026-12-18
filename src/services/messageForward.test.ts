@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 // @ts-expect-error Le point d'entrée Vercel est écrit en JavaScript.
-import { createForwardDocument, nextForwardChain, FORWARD_SENDER_ROLES as SERVER_SENDERS, FORWARD_TARGET_ROLES as SERVER_TARGETS, resolveForward } from "../../api/send-school-message.js";
+import { createForwardDocument, nextForwardChain, FORWARD_SENDER_ROLES as SERVER_SENDERS, FORWARD_TARGET_ROLES as SERVER_TARGETS, replyOnlyRecipientRoles, resolveForward, resolveRecipients } from "../../api/send-school-message.js";
 // @ts-expect-error Le module serveur est écrit en JavaScript.
 import { allowedRecipientRoles } from "../../api/_lib/messageRecipients.js";
 import { canForwardMessage, canReplyToMessage, FORWARD_SENDER_ROLES, FORWARD_TARGET_ROLES, forwardSubject, replyRouteFor, replySubject, SCHOOL_RECIPIENTS_BY_ROLE } from "../utils/messageReplies";
@@ -30,6 +30,8 @@ const messages: Record<string, Record<string, unknown>> = {
   complaint: { schoolId: "school-a", senderId: "parentA", senderName: "Parent A", senderRole: "parent", recipientIds: ["adminA"], participantIds: ["parentA", "adminA"], threadParentId: "pA", subject: "Réclamation", body: "Mon enfant a été puni.", createdAt: "2026-12-11T08:00:00.000Z" },
   otherSchool: { schoolId: "school-b", senderId: "teacherB", senderRole: "teacher", recipientIds: ["adminA"], subject: "x", body: "y" },
   toAdvisor: { schoolId: "school-a", senderId: "adminA", senderName: "Admin A", senderRole: "school_admin", recipientIds: ["advisorA"], participantIds: ["adminA", "advisorA"], subject: "Programme", body: "Programme du trimestre.", createdAt: "2026-12-12T08:00:00.000Z" },
+  fromAdvisor: { schoolId: "school-a", senderId: "advisorA", senderName: "Conseiller A", senderRole: "pedagogical_advisor", recipientIds: ["teacherA"], participantIds: ["advisorA", "teacherA"], subject: "Visite", body: "Visite de classe jeudi.", createdAt: "2026-12-13T08:00:00.000Z" },
+  advisorOtherSchool: { schoolId: "school-b", senderId: "advisorA", senderRole: "pedagogical_advisor", recipientIds: ["teacherA"], subject: "x", body: "y" },
   notMine: { schoolId: "school-a", senderId: "teacherA", senderRole: "teacher", recipientIds: ["secretaryA"], participantIds: ["teacherA", "secretaryA"], subject: "x", body: "y" },
 };
 
@@ -171,9 +173,17 @@ describe("Répondre : tous les messages reçus d'une vraie personne, selon les r
     expect(canReplyToMessage({ ...fromCashier, recipientIds: ["autre"] }, adminUser)).toBe(false);
   });
 
-  it("un parent ne répond pas à la Coordination ; l'Enseignant ne répond pas à un conseiller", () => {
-    expect(replyRouteFor({ senderId: "c", senderRole: "coordination_admin", recipientIds: ["p"], schoolId: school }, { id: "p", role: "parent", schoolId: school })).toBeNull();
-    expect(replyRouteFor({ senderId: "a", recipientIds: ["t"], schoolId: school }, { id: "t", role: "teacher", schoolId: school }, "pedagogical_advisor")).toBeNull();
+  it("trou 2 : un parent qui reçoit un message de la Coordination n'a pas de bouton (ni Répondre, ni Transférer)", () => {
+    const fromCoordination = { senderId: "c", senderRole: "coordination_admin" as const, recipientIds: ["p"], schoolId: school };
+    expect(replyRouteFor(fromCoordination, { id: "p", role: "parent", schoolId: school })).toBeNull();
+    expect(canForwardMessage(fromCoordination, { id: "p", role: "parent", schoolId: school })).toBe(false);
+  });
+
+  it("trou 1 : l'Enseignant répond au conseiller qui lui a écrit, mais ne lui écrit pas de lui-même", () => {
+    expect(replyRouteFor({ senderId: "a", recipientIds: ["t"], schoolId: school }, { id: "t", role: "teacher", schoolId: school }, "pedagogical_advisor")).toBe("school");
+    expect(replyRouteFor({ senderId: "a", senderRole: "orientation_advisor", recipientIds: ["t"], schoolId: school }, { id: "t", role: "teacher", schoolId: school })).toBe("school");
+    expect(replyRouteFor({ senderId: "a", senderRole: "pedagogical_advisor", recipientIds: ["t"], schoolId: "school-b" }, { id: "t", role: "teacher", schoolId: school })).toBeNull();
+    expect(SCHOOL_RECIPIENTS_BY_ROLE.teacher.has("pedagogical_advisor")).toBe(false);
   });
 
   it("la Coordination répond au personnel de ses écoles ; le personnel garde sa réponse à la Coordination et au Super admin", () => {
@@ -219,5 +229,43 @@ describe("Boîte à Messagerie : couleurs et boutons", () => {
     expect(content).toContain('<LoadingSkeleton label="Chargement des messages…"');
     expect(actions).toContain('<LoadingSkeleton label="Envoi du message…"');
     expect(actions).toContain('<LoadingSkeleton label="Transfert du message…"');
+  });
+});
+
+describe("Trou 1 : réponse de l'Enseignant au conseiller, vérifiée par le serveur", () => {
+  const teacher = { uid: "teacherA", role: "teacher", schoolId: "school-a", profile: users.teacherA };
+  const send = (caller: typeof teacher, replyTo: string | undefined, ids: string[]) => (async () => {
+    const extra = replyTo ? await replyOnlyRecipientRoles(database(), caller, replyTo, ids) : new Set();
+    return resolveRecipients(database(), caller, ["pedagogical_advisor"], ids, "year-a", extra);
+  })();
+
+  it("accepte la réponse au conseiller qui a écrit à l'Enseignant", async () => {
+    await expect(send(teacher, "fromAdvisor", ["advisorA"])).resolves.toMatchObject([{ id: "advisorA" }]);
+  });
+
+  it("refuse un message de l'Enseignant au conseiller sans réponse", async () => {
+    await expect(send(teacher, undefined, ["advisorA"])).rejects.toMatchObject({ code: "invalid-recipient" });
+  });
+
+  it("refuse une réponse à un message qui ne vient pas d'un conseiller", async () => {
+    await expect(send(teacher, "finance", ["advisorA"])).rejects.toMatchObject({ code: "invalid-recipient" });
+  });
+
+  it("refuse une réponse à un message qui n'était pas adressé à l'Enseignant", async () => {
+    await expect(send(teacher, "toAdvisor", ["advisorA"])).rejects.toMatchObject({ code: "invalid-recipient" });
+  });
+
+  it("refuse une réponse envoyée à quelqu'un d'autre que l'expéditeur, ou à plusieurs", async () => {
+    await expect(send(teacher, "fromAdvisor", ["adminA"])).rejects.toMatchObject({ code: "invalid-recipient" });
+    await expect(send(teacher, "fromAdvisor", ["advisorA", "adminA"])).rejects.toMatchObject({ code: "invalid-recipient" });
+  });
+
+  it("refuse une réponse à un message d'une autre école", async () => {
+    await expect(send(teacher, "advisorOtherSchool", ["advisorA"])).rejects.toMatchObject({ code: "invalid-recipient" });
+  });
+
+  it("seul l'Enseignant profite de ce chemin (un Caissier ne répond pas ainsi à un conseiller)", async () => {
+    const cashier = { uid: "cashierA", role: "cashier", schoolId: "school-a", profile: users.cashierA };
+    await expect(replyOnlyRecipientRoles(database(), cashier, "fromAdvisor", ["advisorA"])).resolves.toEqual(new Set());
   });
 });
