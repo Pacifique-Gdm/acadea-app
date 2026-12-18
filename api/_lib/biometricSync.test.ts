@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { dateHourText } from "../../src/utils/schoolTime.js";
 import {
-  acceptPassageTime, assignBiometricNumber, hashTerminalKey, ignorePassages, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
+  acceptPassageTime, assignBiometricNumber, countPastPassages, hashTerminalKey, ignorePassages, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
   receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
 } from "./biometricSync.js";
 
@@ -415,122 +415,211 @@ describe("heure et règle d'arrivée", () => {
   });
 });
 
-describe("numéros simples (étape 5)", () => {
-  const admin = { uid: "admin-a", role: "school_admin", schoolId: "school-a" };
-
-  it("attribue un numéro unique dans l'école, refuse un numéro déjà pris", async () => {
-    const data = seed();
-    data["students/stu-2"] = { schoolId: "school-a", schoolYearId: "year-a", status: "ACTIVE", className: "2ème année primaire" };
-    const { db, rows } = fakeDb(data);
-    await expect(assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "student", personId: "stu-2", number: "12" } })).rejects.toMatchObject({ statusCode: 409, code: "number-taken" });
-    await expect(assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "student", personId: "stu-2", number: "0013" } })).resolves.toMatchObject({ number: "13" });
-    await assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "student", personId: "stu-2", number: "14" } });
-    expect(rows.has("biometricPersonNumbers/school-a__13")).toBe(false);
-    expect(rows.get("biometricPersonNumbers/school-a__14")).toMatchObject({ personId: "stu-2" });
-    await assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "student", personId: "stu-2", number: "" } });
-    expect(rows.has("biometricPersonNumbers/school-a__14")).toBe(false);
-  });
-
-  it("chiffres seulement ; jamais pour une autre école ; le Secrétaire attribue aussi (décision du 18/12)", async () => {
-    const { db } = fakeDb(seed());
-    await expect(assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "student", personId: "stu-1", number: "12A" } })).rejects.toMatchObject({ statusCode: 400 });
-    await expect(assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-b", personType: "student", personId: "stu-b", number: "5" } })).rejects.toMatchObject({ statusCode: 403 });
-    await expect(assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "student", personId: "stu-b", number: "5" } })).rejects.toMatchObject({ statusCode: 404 });
-    await expect(assignBiometricNumber({ db, caller: { ...admin, role: "secretary" }, body: { schoolId: "school-a", personType: "student", personId: "stu-1", number: "5" } })).resolves.toMatchObject({ number: "5" });
-    await expect(readBiometricOverview({ db, caller: { ...admin, role: "secretary" }, body: { schoolId: "school-a", date: "2026-12-14" } })).resolves.toMatchObject({ numbers: expect.any(Array) });
-    await expect(readBiometricOverview({ db, caller: { uid: "sa", role: "super_admin" }, body: { schoolId: "school-a", date: "2026-12-14" } })).rejects.toMatchObject({ statusCode: 403 });
-  });
-
-  it("le tableau de l'école ne montre que ses numéros et passages, jamais la clé", async () => {
-    const { db } = fakeDb(seed());
-    await receive(db, KEY_A, body([event("v1", "2026-12-14T07:10:00+01:00")]));
-    const overview = await readBiometricOverview({ db, caller: admin, body: { schoolId: "school-a", date: "2026-12-14" } });
-    expect(overview.numbers.map((item: { number: string }) => item.number).sort()).toEqual(["12", "40"]);
-    expect(overview.passages).toHaveLength(1);
-    expect(overview.teachers).toEqual([{ id: "teacher-1", name: "Enseignant Fictif" }]);
-    expect(JSON.stringify(overview)).not.toMatch(/keyHash|acs_/);
-  });
-});
-
-describe("passages à traiter : accepter l'heure corrigée, attribuer, ignorer (décisions du 18/12)", () => {
+// ---------------------------------------------------------------------------
+// Droits de l'école (décision de Pacifique du 18/12/2026) : les droits dépendent de QUI a pointé.
+// Élèves : Directeur de discipline de leur section. Enseignants : Administrateur et Secrétaire.
+// ---------------------------------------------------------------------------
+describe("droits de l'école selon la personne qui a pointé", () => {
   const admin = { uid: "admin-a", role: "school_admin", schoolId: "school-a", name: "Administrateur Fictif" };
   const secretary = { uid: "sec-a", role: "secretary", schoolId: "school-a", name: "Secrétaire Fictif" };
-  const OTHER_ROLES = ["super_admin", "coordination_admin", "sub_coordination_admin", "cashier", "discipline_director", "study_director", "teacher", "parent", "pedagogical_advisor", "orientation_advisor"];
-  // Passage de l'élève n° 12 : le terminal avance de 10 min, il affiche 07:35 pour un passage réel à 07:25.
-  async function withToCheck(extraSeed: Record<string, Row> = {}) {
-    const { db, rows } = fakeDb({ ...seed(), ...extraSeed });
-    await receive(db, KEY_A, body([event("9", "2026-12-14T07:35:00+01:00", { clockDriftSeconds: 600 }), event("u1", "2026-12-14T07:41:00+01:00", { employeeNo: "88" })]));
-    const toCheck = byNo(rows, "9") as Row;
-    const unknown = byNo(rows, "u1") as Row;
-    return { db, rows, toCheckId: String(toCheck.id), unknownId: String(unknown.id) };
+  const ddPrimaire = { uid: "dd-prim", role: "discipline_director", schoolId: "school-a", name: "Directeur Primaire" };
+  const ddSecondaire = { uid: "dd-sec", role: "discipline_director", schoolId: "school-a", name: "Directeur Secondaire" };
+  const ddAll = { uid: "dd-all", role: "discipline_director", schoolId: "school-a", name: "Directeur toute l'école" };
+  const ddNone = { uid: "dd-none", role: "discipline_director", schoolId: "school-a", name: "Directeur sans section" };
+  const OTHER_ROLES = ["super_admin", "coordination_admin", "sub_coordination_admin", "cashier", "study_director", "teacher", "parent", "pedagogical_advisor", "orientation_advisor"];
+  const accounts: Record<string, Row> = {
+    "users/admin-a": { schoolId: "school-a", role: "school_admin", status: "active" },
+    "users/sec-a": { schoolId: "school-a", role: "secretary", status: "active" },
+    "users/dd-prim": { schoolId: "school-a", role: "discipline_director", status: "active", sectionIds: ["Primaire"] },
+    "users/dd-sec": { schoolId: "school-a", role: "discipline_director", status: "active", sectionIds: ["Secondaire"] },
+    "users/dd-all": { schoolId: "school-a", role: "discipline_director", status: "active", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
+    "users/dd-none": { schoolId: "school-a", role: "discipline_director", status: "active" },
+    "users/admin-b": { schoolId: "school-b", role: "school_admin", status: "active" },
+    "users/dd-b": { schoolId: "school-b", role: "discipline_director", status: "active", sectionIds: ["Primaire"] },
+    "students/stu-2": { schoolId: "school-a", schoolYearId: "year-a", status: "ACTIVE", className: "2ème année primaire" },
+    "students/stu-h": { schoolId: "school-a", schoolYearId: "year-a", status: "ACTIVE", className: "1ère Humanité" },
+  };
+  const other = (role: string) => ({ uid: `x-${role}`, role, schoolId: "school-a" });
+  const withOthers = () => Object.fromEntries(OTHER_ROLES.map((role) => [`users/x-${role}`, { schoolId: "school-a", role, status: "active" }]));
+  // Élève n° 12 (Primaire) « à vérifier » (terminal en avance de 10 min), enseignant n° 40 « à vérifier », numéro 88 inconnu.
+  async function setup(extraSeed: Record<string, Row> = {}) {
+    const { db, rows } = fakeDb({ ...seed(), ...accounts, ...withOthers(), ...extraSeed });
+    await receive(db, KEY_A, body([
+      event("9", "2026-12-14T07:35:00+01:00", { clockDriftSeconds: 600 }),
+      event("t9", "2026-12-14T07:45:00+01:00", { employeeNo: "40", clockDriftSeconds: 600 }),
+      event("u1", "2026-12-14T07:41:00+01:00", { employeeNo: "88" }),
+      event("u2", "2026-12-15T07:20:00+01:00", { employeeNo: "88" }),
+    ]), Date.parse("2026-12-15T12:00:00Z"));
+    const id = (no: string) => String((byNo(rows, no) as Row).id);
+    return { db, rows, student: id("9"), teacher: id("t9"), unknown: id("u1"), unknown2: id("u2") };
   }
   const audits = (rows: Map<string, Row>, eventType: string) => [...rows.values()].filter((row) => row.eventType === eventType);
+  const accept = (db: unknown, caller: Row, passageId: string, schoolId = "school-a") => acceptPassageTime({ db, caller, body: { schoolId, passageId }, nowMs: Date.parse("2026-12-14T10:00:00Z") });
+  const ignore = (db: unknown, caller: Row, passageIds: string[], schoolId = "school-a") => ignorePassages({ db, caller, body: { schoolId, passageIds }, nowMs: NOW });
+  const assign = (db: unknown, caller: Row, personType: string, personId: string, number: string, schoolId = "school-a") => assignBiometricNumber({ db, caller, body: { schoolId, personType, personId, number }, nowMs: NOW });
 
-  it("« Accepter 07 h 25 » crée la présence à l'heure acceptée, avec la trace écrite par le serveur", async () => {
-    const { db, rows, toCheckId } = await withToCheck();
+  it("Directeur de discipline, élève de SA section : accepter crée la présence avec la trace écrite par le serveur", async () => {
+    const { db, rows, student } = await setup();
     expect(rows.has(attendancePath)).toBe(false);
-    const result = await acceptPassageTime({ db, caller: admin, body: { schoolId: "school-a", passageId: toCheckId }, nowMs: Date.parse("2026-12-14T10:00:00Z") });
+    const result = await accept(db, ddPrimaire, student);
     expect(result).toMatchObject({ outcome: "present", attendanceWritten: true });
-    expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:25:00.000Z", source: "biometric", acceptedBy: "admin-a" });
-    expect(rows.get(`biometricPassages/${toCheckId}`)).toMatchObject({
+    expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:25:00.000Z", source: "biometric", acceptedBy: "dd-prim" });
+    expect(rows.get(`biometricPassages/${student}`)).toMatchObject({
       outcome: "to_check",
-      resolution: { action: "accepted", by: "admin-a", byRole: "school_admin", at: "2026-12-14T10:00:00.000Z", originalTerminalTime: "2026-12-14T07:35:00+01:00", originalLocalTime: "07:35", acceptedLocalTime: "07:25", acceptedAtUtc: "2026-12-14T06:25:00.000Z" },
+      resolution: { action: "accepted", by: "dd-prim", byRole: "discipline_director", at: "2026-12-14T10:00:00.000Z", originalTerminalTime: "2026-12-14T07:35:00+01:00", originalLocalTime: "07:35", acceptedLocalTime: "07:25", acceptedAtUtc: "2026-12-14T06:25:00.000Z" },
     });
-    expect(audits(rows, "biometric.passage_accepted")).toHaveLength(1);
-    // Une seule fois.
-    await expect(acceptPassageTime({ db, caller: admin, body: { schoolId: "school-a", passageId: toCheckId } })).rejects.toMatchObject({ statusCode: 409, code: "already-resolved" });
+    expect(audits(rows, "biometric.passage_accepted")).toEqual([expect.objectContaining({ actorId: "dd-prim", actorRole: "discipline_director" })]);
+    await expect(accept(db, ddPrimaire, student)).rejects.toMatchObject({ statusCode: 409, code: "already-resolved" });
+    // Un Directeur qui couvre toutes les sections agit sur toute l'école.
+    const all = await setup();
+    await expect(accept(all.db, ddAll, all.student)).resolves.toMatchObject({ attendanceWritten: true });
+  });
+
+  it("Directeur de discipline : élève d'une AUTRE section refusé, enseignant refusé, sans section refusé", async () => {
+    const { db, rows, student, teacher, unknown } = await setup();
+    await expect(accept(db, ddSecondaire, student)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(ignore(db, ddSecondaire, [student])).rejects.toMatchObject({ statusCode: 403 });
+    await expect(assign(db, ddSecondaire, "student", "stu-2", "15")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(accept(db, ddPrimaire, teacher)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(ignore(db, ddPrimaire, [teacher])).rejects.toMatchObject({ statusCode: 403 });
+    await expect(assign(db, ddPrimaire, "teacher", "teacher-1", "41")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(accept(db, ddNone, student)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(ignore(db, ddNone, [unknown])).rejects.toMatchObject({ statusCode: 403 });
+    expect(rows.has(attendancePath)).toBe(false);
+    // Élève du Secondaire : le Directeur du Secondaire, oui.
+    await expect(assign(db, ddSecondaire, "student", "stu-h", "15")).resolves.toMatchObject({ number: "15" });
+  });
+
+  it("Administrateur et Secrétaire, enseignant : accepter, ignorer et attribuer, chaque action tracée", async () => {
+    for (const caller of [admin, secretary]) {
+      const { db, rows, teacher } = await setup();
+      await expect(accept(db, caller, teacher)).resolves.toMatchObject({ outcome: "late", attendanceWritten: false });
+      expect(rows.get(`biometricPassages/${teacher}`)).toMatchObject({ resolution: { action: "accepted", by: caller.uid, byRole: caller.role, acceptedLocalTime: "07:35", originalLocalTime: "07:45" } });
+      expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
+      await assign(db, caller, "teacher", "teacher-1", "41");
+      expect(rows.get("biometricPersonNumbers/school-a__41")).toMatchObject({ personId: "teacher-1", assignedBy: caller.uid, assignedByRole: caller.role, assignedAt: new Date(NOW).toISOString() });
+      expect(audits(rows, "biometric.person_number")).toEqual([expect.objectContaining({ actorId: caller.uid, actorRole: caller.role, action: "Numéro de terminal 41 attribué", createdAt: new Date(NOW).toISOString() })]);
+    }
+    const { db, rows, teacher } = await setup();
+    await ignore(db, secretary, [teacher]);
+    expect(rows.get(`biometricPassages/${teacher}`)).toMatchObject({ resolution: { action: "ignored", by: "sec-a", byRole: "secretary", at: new Date(NOW).toISOString() } });
+    expect(audits(rows, "biometric.passages_ignored")).toEqual([expect.objectContaining({ actorId: "sec-a", createdAt: new Date(NOW).toISOString() })]);
+  });
+
+  it("Administrateur et Secrétaire, élève : refusé (accepter, ignorer, attribuer)", async () => {
+    const { db, rows, student } = await setup();
+    for (const caller of [admin, secretary]) {
+      await expect(accept(db, caller, student), caller.role).rejects.toMatchObject({ statusCode: 403 });
+      await expect(ignore(db, caller, [student]), caller.role).rejects.toMatchObject({ statusCode: 403 });
+      await expect(assign(db, caller, "student", "stu-2", "15"), caller.role).rejects.toMatchObject({ statusCode: 403 });
+    }
+    expect(rows.has(attendancePath)).toBe(false);
+    expect(rows.get(`biometricPassages/${student}`)?.resolution).toBeUndefined();
+  });
+
+  it("numéro inconnu : le Directeur de discipline, l'Administrateur et le Secrétaire peuvent l'ignorer", async () => {
+    for (const caller of [ddPrimaire, admin, secretary]) {
+      const { db, rows, unknown } = await setup();
+      await ignore(db, caller, [unknown]);
+      expect(rows.get(`biometricPassages/${unknown}`), caller.role).toMatchObject({ resolution: { action: "ignored", by: caller.uid } });
+    }
+  });
+
+  it("tous les autres rôles refusés (voir, accepter, ignorer, attribuer, les compter aussi)", async () => {
+    const { db, rows, student, teacher, unknown } = await setup();
+    for (const role of OTHER_ROLES) {
+      const caller = other(role);
+      await expect(readBiometricOverview({ db, caller, body: { schoolId: "school-a", date: "2026-12-14" } }), role).rejects.toMatchObject({ statusCode: 403 });
+      for (const passage of [student, teacher]) await expect(accept(db, caller, passage), role).rejects.toMatchObject({ statusCode: 403 });
+      await expect(ignore(db, caller, [unknown]), role).rejects.toMatchObject({ statusCode: 403 });
+      await expect(assign(db, caller, "teacher", "teacher-1", "41"), role).rejects.toMatchObject({ statusCode: 403 });
+      await expect(countPastPassages({ db, caller, body: { schoolId: "school-a", number: "12" } }), role).rejects.toMatchObject({ statusCode: 403 });
+    }
+    expect(rows.has(attendancePath)).toBe(false);
+    expect(audits(rows, "biometric.person_number")).toEqual([]);
+  });
+
+  it("autre école : toujours refusé, même pour le bon rôle", async () => {
+    const { db, rows, student, teacher, unknown } = await setup();
+    const adminB = { uid: "admin-b", role: "school_admin", schoolId: "school-b" };
+    const ddB = { uid: "dd-b", role: "discipline_director", schoolId: "school-b" };
+    // Demande au nom de l'école A par un compte de l'école B.
+    await expect(accept(db, ddB, student)).rejects.toMatchObject({ statusCode: 403 });
+    await expect(assign(db, adminB, "teacher", "teacher-1", "41")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(readBiometricOverview({ db, caller: adminB, body: { schoolId: "school-a", date: "2026-12-14" } })).rejects.toMatchObject({ statusCode: 403 });
+    // Demande au nom de sa propre école B sur un passage de l'école A : introuvable.
+    await expect(accept(db, ddB, student, "school-b")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(accept(db, adminB, teacher, "school-b")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(ignore(db, adminB, [unknown], "school-b")).rejects.toMatchObject({ statusCode: 404 });
+    // Élève de l'école B attribué depuis l'école A : introuvable.
+    await expect(assign(db, ddPrimaire, "student", "stu-b", "15")).rejects.toMatchObject({ statusCode: 404 });
+    expect(rows.has(attendancePath)).toBe(false);
   });
 
   it("accepter : refusé si une présence a été saisie à la main ce jour-là (jamais remplacée)", async () => {
-    const { db, rows, toCheckId } = await withToCheck({ [attendancePath]: { status: "absent", source: "manual", recordedAt: "2026-12-14T10:00:00.000Z" } });
-    await expect(acceptPassageTime({ db, caller: admin, body: { schoolId: "school-a", passageId: toCheckId } })).rejects.toMatchObject({ statusCode: 409, code: "manual-attendance" });
+    const { db, rows, student } = await setup({ [attendancePath]: { status: "absent", source: "manual", recordedAt: "2026-12-14T10:00:00.000Z" } });
+    await expect(accept(db, ddPrimaire, student)).rejects.toMatchObject({ statusCode: 409, code: "manual-attendance" });
     expect(rows.get(attendancePath)).toMatchObject({ status: "absent", source: "manual" });
-    expect(rows.get(`biometricPassages/${toCheckId}`)?.resolution).toBeUndefined();
+    expect(rows.get(`biometricPassages/${student}`)?.resolution).toBeUndefined();
   });
 
-  it("accepter : refusé pour une autre école, pour un numéro inconnu, et pour tout rôle autre que l'Administrateur", async () => {
-    const { db, rows, toCheckId, unknownId } = await withToCheck();
-    const adminB = { uid: "admin-b", role: "school_admin", schoolId: "school-b" };
-    await expect(acceptPassageTime({ db, caller: adminB, body: { schoolId: "school-b", passageId: toCheckId } })).rejects.toMatchObject({ statusCode: 404 });
-    await expect(acceptPassageTime({ db, caller: adminB, body: { schoolId: "school-a", passageId: toCheckId } })).rejects.toMatchObject({ statusCode: 403 });
-    await expect(acceptPassageTime({ db, caller: admin, body: { schoolId: "school-a", passageId: unknownId } })).rejects.toMatchObject({ statusCode: 409 });
-    for (const role of ["secretary", ...OTHER_ROLES]) {
-      await expect(acceptPassageTime({ db, caller: { ...admin, role }, body: { schoolId: "school-a", passageId: toCheckId } }), role).rejects.toMatchObject({ statusCode: 403 });
-    }
-    expect(rows.has(attendancePath)).toBe(false);
-  });
-
-  it("ignorer : Administrateur et Secrétaire, passage gardé et marqué (qui, quand), action tracée", async () => {
-    for (const caller of [admin, secretary]) {
-      const { db, rows, toCheckId, unknownId } = await withToCheck();
-      await ignorePassages({ db, caller, body: { schoolId: "school-a", passageIds: [toCheckId, unknownId] }, nowMs: NOW });
-      for (const id of [toCheckId, unknownId]) {
-        expect(rows.get(`biometricPassages/${id}`), caller.role).toMatchObject({ resolution: { action: "ignored", by: caller.uid, byRole: caller.role, at: new Date(NOW).toISOString() } });
-      }
-      expect(audits(rows, "biometric.passages_ignored")).toEqual([expect.objectContaining({ actorId: caller.uid, actorRole: caller.role, createdAt: new Date(NOW).toISOString() })]);
-      await expect(ignorePassages({ db, caller, body: { schoolId: "school-a", passageIds: [toCheckId] } })).rejects.toMatchObject({ statusCode: 409 });
+  it("« Les compter aussi » : après attribution, compte les anciens passages du numéro, tracé, sans remplacer une présence manuelle", async () => {
+    const manualDay15 = "attendance/attendance__school-a__year-a__stu-2__2026-12-15";
+    const { db, rows, unknown, unknown2 } = await setup({ [manualDay15]: { status: "absent", source: "manual", recordedAt: "2026-12-15T10:00:00.000Z" } });
+    await expect(countPastPassages({ db, caller: ddPrimaire, body: { schoolId: "school-a", number: "88" } })).rejects.toMatchObject({ statusCode: 409, code: "unknown-person" });
+    await assign(db, ddPrimaire, "student", "stu-2", "88");
+    const result = await countPastPassages({ db, caller: ddPrimaire, body: { schoolId: "school-a", number: "88" }, nowMs: Date.parse("2026-12-16T09:00:00Z") });
+    expect(result).toMatchObject({ counted: 2, attendanceWritten: 1, manualKept: 1, skipped: 0 });
+    // 14/12 à 07:41 : en retard (limite 07:30), présence créée à l'heure du passage.
+    expect(rows.get("attendance/attendance__school-a__year-a__stu-2__2026-12-14")).toMatchObject({ status: "late", recordedAt: "2026-12-14T06:41:00.000Z", source: "biometric", countedLaterBy: "dd-prim" });
+    // 15/12 : la présence saisie à la main reste intacte.
+    expect(rows.get(manualDay15)).toMatchObject({ status: "absent", source: "manual" });
+    expect(rows.get(`biometricPassages/${unknown}`)).toMatchObject({ personId: "stu-2", outcome: "late", countedLater: { by: "dd-prim", byRole: "discipline_director", at: "2026-12-16T09:00:00.000Z" } });
+    expect(rows.get(`biometricPassages/${unknown2}`)).toMatchObject({ personId: "stu-2", attendanceWritten: false, flags: ["late_rule_missing", "manual_kept"] });
+    expect(audits(rows, "biometric.passages_counted_later")).toEqual([expect.objectContaining({ actorId: "dd-prim", action: "N° 88 : 2 ancien(s) passage(s) compté(s)" })]);
+    // Une seconde fois : plus rien à compter.
+    await expect(countPastPassages({ db, caller: ddPrimaire, body: { schoolId: "school-a", number: "88" } })).resolves.toMatchObject({ counted: 0 });
+    // Le Directeur d'une autre section, l'Administrateur et le Secrétaire : refusés pour un élève.
+    for (const caller of [ddSecondaire, admin, secretary]) {
+      await expect(countPastPassages({ db, caller, body: { schoolId: "school-a", number: "88" } }), caller.uid).rejects.toMatchObject({ statusCode: 403 });
     }
   });
 
-  it("attribuer : le Secrétaire attribue, l'action est tracée (qui, quand, quoi)", async () => {
-    const { db, rows } = await withToCheck();
-    await assignBiometricNumber({ db, caller: secretary, body: { schoolId: "school-a", personType: "teacher", personId: "teacher-1", number: "88" }, nowMs: NOW });
-    expect(rows.get("biometricPersonNumbers/school-a__88")).toMatchObject({ personId: "teacher-1", assignedBy: "sec-a", assignedAt: new Date(NOW).toISOString() });
-    expect(audits(rows, "biometric.person_number")).toEqual([expect.objectContaining({ actorId: "sec-a", actorRole: "secretary", action: "Numéro de terminal 88 attribué", createdAt: new Date(NOW).toISOString() })]);
+  it("« Les compter aussi » pour un enseignant : Administrateur ou Secrétaire, sans fiche de présence élève", async () => {
+    const { db, rows, unknown } = await setup();
+    await assign(db, secretary, "teacher", "teacher-1", "88");
+    await expect(countPastPassages({ db, caller: ddAll, body: { schoolId: "school-a", number: "88" } })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(countPastPassages({ db, caller: admin, body: { schoolId: "school-a", number: "88" } })).resolves.toMatchObject({ counted: 2, attendanceWritten: 0 });
+    expect(rows.get(`biometricPassages/${unknown}`)).toMatchObject({ personType: "teacher", personId: "teacher-1", outcome: "late" });
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
   });
 
-  it("attribuer et ignorer : tout autre rôle refusé, et autre école refusée", async () => {
-    const { db, rows, toCheckId } = await withToCheck();
-    for (const role of OTHER_ROLES) {
-      const caller = { ...admin, role };
-      await expect(assignBiometricNumber({ db, caller, body: { schoolId: "school-a", personType: "student", personId: "stu-1", number: "5" } }), role).rejects.toMatchObject({ statusCode: 403 });
-      await expect(ignorePassages({ db, caller, body: { schoolId: "school-a", passageIds: [toCheckId] } }), role).rejects.toMatchObject({ statusCode: 403 });
-    }
-    const secretaryB = { uid: "sec-b", role: "secretary", schoolId: "school-b" };
-    await expect(assignBiometricNumber({ db, caller: secretaryB, body: { schoolId: "school-a", personType: "student", personId: "stu-1", number: "5" } })).rejects.toMatchObject({ statusCode: 403 });
-    await expect(ignorePassages({ db, caller: secretaryB, body: { schoolId: "school-a", passageIds: [toCheckId] } })).rejects.toMatchObject({ statusCode: 403 });
-    await expect(ignorePassages({ db, caller: secretaryB, body: { schoolId: "school-b", passageIds: [toCheckId] } })).rejects.toMatchObject({ statusCode: 404 });
-    expect(rows.get(`biometricPassages/${toCheckId}`)?.resolution).toBeUndefined();
-    expect(rows.get("biometricPersonNumbers/school-a__5")).toBeUndefined();
+  it("tableau du jour : chacun ne voit que ses passages et numéros, jamais la clé", async () => {
+    const { db } = await setup();
+    const forDd = await readBiometricOverview({ db, caller: ddPrimaire, body: { schoolId: "school-a", date: "2026-12-14" } });
+    expect(forDd.scope).toBe("students");
+    expect(forDd.numbers.map((item: { number: string }) => item.number).sort()).toEqual(["12"]);
+    expect(forDd.passages.map((item: { personNumber: string }) => item.personNumber).sort()).toEqual(["12", "88"]);
+    expect(forDd.teachers).toEqual([]);
+    const forSecondaire = await readBiometricOverview({ db, caller: ddSecondaire, body: { schoolId: "school-a", date: "2026-12-14" } });
+    expect(forSecondaire.passages.map((item: { personNumber: string }) => item.personNumber)).toEqual(["88"]);
+    const forAdmin = await readBiometricOverview({ db, caller: admin, body: { schoolId: "school-a", date: "2026-12-14" } });
+    expect(forAdmin.scope).toBe("teachers");
+    expect(forAdmin.numbers.map((item: { number: string }) => item.number)).toEqual(["40"]);
+    expect(forAdmin.passages.map((item: { personNumber: string }) => item.personNumber).sort()).toEqual(["40", "88"]);
+    expect(forAdmin.teachers).toContainEqual({ id: "teacher-1", name: "Enseignant Fictif" });
+    for (const overview of [forDd, forAdmin]) expect(JSON.stringify(overview)).not.toMatch(/keyHash|acs_/);
+  });
+
+  it("numéros : uniques dans l'école, chiffres seulement, retrait possible", async () => {
+    const { db, rows } = await setup();
+    await expect(assign(db, ddPrimaire, "student", "stu-2", "12")).rejects.toMatchObject({ statusCode: 409, code: "number-taken" });
+    await expect(assign(db, ddPrimaire, "student", "stu-2", "12A")).rejects.toMatchObject({ statusCode: 400 });
+    await expect(assign(db, ddPrimaire, "student", "stu-2", "0013")).resolves.toMatchObject({ number: "13" });
+    await assign(db, ddPrimaire, "student", "stu-2", "14");
+    expect(rows.has("biometricPersonNumbers/school-a__13")).toBe(false);
+    expect(rows.get("biometricPersonNumbers/school-a__14")).toMatchObject({ personId: "stu-2" });
+    await assign(db, ddPrimaire, "student", "stu-2", "");
+    expect(rows.has("biometricPersonNumbers/school-a__14")).toBe(false);
   });
 });
