@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { resolveApiUrl } from "../../config/apiUrl";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { getCurrentFirebaseIdToken } from "../../services/auth";
+import { alreadyModifiedMessage } from "../../services/staffLabels";
 import { userFacingError } from "../../utils/userFacingError";
 import type { SchoolSection } from "../../types";
 import { DEFAULT_FREE_HOUR_PLACEMENT, type FreeHourPlacement, type FreeHourPlacementSetting } from "./freeHourPlacement";
@@ -19,7 +20,9 @@ async function callHourPlan(body: Record<string, unknown>): Promise<{ blocks: Ma
   const response = await fetch(resolveApiUrl("/api/manage-teacher-grading"), {
     method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  const payload = await response.json() as { error?: string; blocks?: ManagedBlockedHours[]; placement?: ManagedFreeHourPlacement };
+  const payload = await response.json() as { error?: string; code?: string; modifiedBy?: string; blocks?: ManagedBlockedHours[]; placement?: ManagedFreeHourPlacement };
+  // 17/12/2026 : changement de l'autre (Directeur ou Préfet) jamais écrasé : « Déjà modifié par [nom, fonction], rechargez. ».
+  if (response.status === 409 && payload.code === "schedule-conflict" && typeof body.schoolId === "string") throw new Error(await alreadyModifiedMessage(body.schoolId, payload.modifiedBy));
   if (!response.ok || !Array.isArray(payload.blocks)) throw new Error(payload.error ?? "Les heures réservées sont indisponibles.");
   return { blocks: payload.blocks, placement: payload.placement ?? DEFAULT_MANAGED_PLACEMENT };
 }

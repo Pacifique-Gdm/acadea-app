@@ -3,7 +3,6 @@ import { createClassSectionResolver, sectionInScope } from "../../src/utils/clas
 import { GradingApiError } from "./teacherGrading.js";
 import { publicationReader, runPublicationTransaction } from "./publicationTransaction.js";
 import { canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
-import { SECTION_MANAGERS_COLLECTION, toAuthorityManagers } from "./sectionSettingsManagers.js";
 import { validateTimetable, logicalStudyClasses, userSectionIds, resolveAllAttendanceSchoolDays, classesWithSectionSchoolDays, timetableSection, activePublishedTimetables, sectionTimetableProblem, validateSectionTimetable, timetableHourPlan, withBlocks, timetableGroup, groupMembers, scopeSections, sectionScheduleProblem } from "./timetableValidationBundle.js";
 import { blocksDocumentPath, storedBlocks } from "./timetableBlocks.js";
 
@@ -15,10 +14,10 @@ const canonical = (value) => Array.isArray(value) ? value.map(canonical) : value
 const digest = (value) => createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
 
 /** Lot R5 : celui qui agit sur la section (règle unique des sections, fonction
- * commune de R4). Lot R6 : une section confiée à un responsable désigné n'est
- * réglée que par lui (`managers` : document sectionSettingsManagers de l'école). */
-function timetableAuthority(actor, uid, school, managers) {
-  return resolveSectionAuthority({ ...actor, id: uid, uid }, school, { sectionSettingsManagers: toAuthorityManagers(managers) });
+ * commune de R4). 17/12/2026 : plus de responsable désigné : le Directeur des études
+ * ET le Préfet d'études de la section la règlent tous les deux. */
+function timetableAuthority(actor, uid, school) {
+  return resolveSectionAuthority({ ...actor, id: uid, uid }, school);
 }
 
 /** Lot R5 : horaire publié des autres sections, lu dans la même transaction. */
@@ -47,10 +46,10 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
   const publishing = action === "timetable-publish";
   return runPublicationTransaction(db, async (transaction) => {
     const reader = publicationReader(db, transaction);
-    const [actorSnapshot, schoolSnapshot, yearSnapshot, scheduleSnapshot, stateSnapshot, managersSnapshot, blocksSnapshot] = await Promise.all([
+    const [actorSnapshot, schoolSnapshot, yearSnapshot, scheduleSnapshot, stateSnapshot, blocksSnapshot] = await Promise.all([
       reader.doc(`users/${caller.uid}`).get(), reader.doc(`schools/${schoolId}`).get(), reader.doc(`schoolYears/${schoolYearId}`).get(),
       reader.doc(`timetables/${scheduleId}`).get(), reader.doc(`timetablePublicationStates/${digest([schoolId, schoolYearId])}`).get(),
-      reader.doc(`${SECTION_MANAGERS_COLLECTION}/${schoolId}`).get(), reader.doc(blocksDocumentPath(schoolId, schoolYearId)).get(),
+      reader.doc(blocksDocumentPath(schoolId, schoolYearId)).get(),
     ]);
     const actor = actorSnapshot.data(), school = schoolSnapshot.data(), year = yearSnapshot.data(), schedule = scheduleSnapshot.data();
     if (!actor || actor.role !== "study_director" || actor.schoolId !== schoolId || actor.active === false || actor.status === "inactive"
@@ -74,8 +73,7 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     const sections = userSectionIds(actor);
     // Horaire de section : celui qui agit sur cette section le valide et le publie.
     // Horaire de toute l'école : réservé à un compte qui agit pour toute l'école.
-    const managersData = managersSnapshot?.exists ? managersSnapshot.data() : undefined;
-    const authority = timetableAuthority(actor, caller.uid, school, managersData?.schoolId === schoolId ? managersData.managers : undefined);
+    const authority = timetableAuthority(actor, caller.uid, school);
     if (group && !canManageSections(authority, groupSections)) fail(403, "permission-denied", "L’horaire CTEB + Secondaire se prépare par un compte qui a les deux sections.");
     if (!canManageSections(authority, section ? [section] : [])) fail(403, "permission-denied", section ? "Cet horaire concerne une section hors de votre périmètre." : "Votre périmètre ne couvre pas toutes les sections de cet horaire d’établissement.");
     // Groupe : les deux documents de la même version, dans le même état, complets.
@@ -98,7 +96,11 @@ export async function executeTimetableWorkflow({ db, caller, body }) {
     if (schedule[operationField] === requestId && schedule[`${operationField}Actor`] === caller.uid && schedule.status === targetStatus) {
       return { ok: true, status: schedule.status, replayed: true };
     }
-    if (schedule.status !== (publishing ? "VALID" : "DRAFT") || schedule.updatedAt !== expectedUpdatedAt) fail(409, "schedule-conflict", "La version a changé. Rechargez les horaires et réessayez.");
+    if (schedule.status !== (publishing ? "VALID" : "DRAFT") || schedule.updatedAt !== expectedUpdatedAt) {
+      // Aucun changement écrasé en silence : le refus dit qui a modifié en dernier (« Déjà modifié par … »).
+      const modifiedBy = schedule.publishedBy ?? schedule.validatedBy ?? schedule.createdBy;
+      throw Object.assign(new GradingApiError(409, "schedule-conflict", "La version a changé. Rechargez les horaires et réessayez."), typeof modifiedBy === "string" && modifiedBy ? { modifiedBy } : {});
+    }
     if (settings.length > 1) fail(409, "failed-precondition", "Plusieurs configurations de jours scolaires existent. Faites corriger cette ambiguïté.");
     const memberIds = group ? members.map((item) => item.id) : [scheduleId];
     const entries = [...allEntries, ...partnerEntries].filter((item) => memberIds.includes(item.scheduleId) && item.active !== false).sort((a, b) => a.id.localeCompare(b.id));

@@ -14,7 +14,6 @@ import { placeStudents } from "./_lib/studentSubclassPlacement.js";
 import { saveStudyAssignments, setStudyAssignmentActive } from "./_lib/studyAssignmentGrants.js";
 import { findProvisioningReceipt, provisioningReceipt, provisioningRequestId } from "./_lib/provisioningReceipt.js";
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
-import { prepareManagerCleanup, setSectionSettingsManager } from "./_lib/sectionSettingsManagers.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
 import { readPersonName } from "./_lib/personName.js";
@@ -803,14 +802,11 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
         const existing = profileSnapshot.data();
         let matricule = existing?.matricule;
         const counterSnapshot = matricule ? null : await transaction.get(counterRef);
-        // Lot R6 : une désignation « responsable des réglages » devenue invalide est retirée.
-        const managerCleanup = target.role === "study_director" ? await prepareManagerCleanup({ reader: transaction, db, schoolId, changedUser: { ...target, id: personnelId, section: sectionIds[0] ?? null, sectionIds } }) : null;
         if (!matricule) {
           const next = Number(counterSnapshot.data()?.lastNumber ?? 0) + 1;
           matricule = `PER-${String(next).padStart(6, "0")}`;
           transaction.set(counterRef, { lastNumber: next, updatedAt: now, updatedBy: caller.uid }, { merge: true });
         }
-        managerCleanup?.(transaction, now, caller.uid);
         const administrativeProfile = { id: personnelId, schoolId, personnelId, matricule, ...profile, createdAt: existing?.createdAt ?? now, createdBy: existing?.createdBy ?? caller.uid, updatedAt: now, updatedBy: caller.uid };
         // 10/12/2026 : les 3 cases du nom et le sexe de la fiche sont aussi gardés sur le compte (« Modifier l'utilisateur »).
         const nameFields = profile.lastName ? { lastName: profile.lastName, middleName: profile.middleName ?? "", firstName: profile.firstName ?? "", ...(profile.gender ? { gender: profile.gender } : {}) } : {};
@@ -894,10 +890,6 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
   if (resetWriteCount > 500) {
     throw Object.assign(new Error("Le contexte pédagogique est trop volumineux pour une réactivation atomique."), { statusCode: 409, code: "failed-precondition" });
   }
-  // Lot R6 : lu avant tout changement du compte ; une désignation « responsable des réglages » devenue invalide est retirée.
-  const managerCleanup = target.role === "study_director"
-    ? await prepareManagerCleanup({ reader: { get: (ref) => ref.get() }, db, schoolId, changedUser: { ...target, id: personnelId, status: archive ? "inactive" : "active", active: !archive } })
-    : null;
   const desiredAuthDisabled = archive && target.role !== "teacher";
   if (archive && userAlreadyInactive && authTarget.disabled === desiredAuthDisabled && teacherProfilesNeedingArchive.length === 0 && !teacherGrantNeedsClear && teacherContextRefs.length === 0 && assignmentLockRefs.length === 0) {
     return { user: { ...target, id: personnelId }, authStatus: target.role === "teacher" ? "suspended" : "disabled" };
@@ -912,7 +904,6 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
   if (target.role === "teacher") patch.storageAssignmentKeys = [];
   const batch = db.batch();
   if (!archive || !userAlreadyInactive || teacherGrantNeedsClear) batch.update(targetRef, patch);
-  managerCleanup?.(batch, now, caller.uid);
   if (!archive && claimsNeedRestore) await auth.setCustomUserClaims(personnelId, { role: target.role, schoolId });
   if (teacherReset) {
     teacherProfiles.forEach(({ snapshot }) => batch.update(snapshot.ref, { status: snapshot.id === activeTeacherProfile?.snapshot.id ? "active" : "inactive", active: snapshot.id === activeTeacherProfile?.snapshot.id, storageAssignmentIds: [], updatedAt: now, updatedBy: caller.uid }));
@@ -1097,8 +1088,10 @@ export default async function handler(req, res) {
       return;
     }
 
+    // 17/12/2026 (décision de Pacifique) : la case « Responsable des réglages de la section » n'existe plus.
+    // Les anciens choix (sectionSettingsManagers) restent enregistrés tels quels : rien n'est écrit ni effacé.
     if (action === "set-section-settings-manager") {
-      sendJson(res, 200, await setSectionSettingsManager({ db, caller, body }));
+      sendJson(res, 410, { code: "gone", error: "Cette case n'existe plus : le Directeur des études et le Préfet d'études règlent tous les deux leur section." });
       return;
     }
 

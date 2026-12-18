@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GradingApiError } from "./teacherGrading.js";
 import { SCHOOL_SECTIONS, canManageSections, resolveSectionAuthority } from "./sectionAuthority.js";
-import { SECTION_MANAGERS_COLLECTION, toAuthorityManagers } from "./sectionSettingsManagers.js";
 
 // Heures réservées (14/12/2026) : heures fixes sans cours, pour toute l'école ou une section.
 // Un seul document par école et par année, fermé au navigateur : tout passe par ce fichier.
@@ -18,6 +17,9 @@ const VACATIONS = new Set(["morning", "afternoon"]);
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const fail = (status, code, message) => { throw new GradingApiError(status, code, message); };
+// Aucun changement écrasé en silence : le refus dit qui a modifié (`modifiedBy`), l'écran affiche
+// « Déjà modifié par [nom, fonction], rechargez. ».
+const conflict = (message, modifiedBy) => { throw Object.assign(new GradingApiError(409, "schedule-conflict", message), typeof modifiedBy === "string" && modifiedBy ? { modifiedBy } : {}); };
 const validId = (value) => typeof value === "string" && value.length > 0 && value.length <= 300 && !value.includes("/");
 
 export const blocksDocumentPath = (schoolId, schoolYearId) => `${BLOCKS_COLLECTION}/${schoolId}__${schoolYearId}`;
@@ -74,19 +76,16 @@ export async function executeTimetableBlocks({ db, caller, body }) {
   if (caller.role !== "study_director" || caller.schoolId !== schoolId) fail(403, "permission-denied", "Périmètre pédagogique non autorisé.");
   return db.runTransaction(async (tx) => {
     const blocksRef = db.doc(blocksDocumentPath(schoolId, schoolYearId));
-    const [actorSnap, schoolSnap, yearSnap, managersSnap, blocksSnap] = await Promise.all([
-      tx.get(db.doc(`users/${caller.uid}`)), tx.get(db.doc(`schools/${schoolId}`)), tx.get(db.doc(`schoolYears/${schoolYearId}`)),
-      tx.get(db.doc(`${SECTION_MANAGERS_COLLECTION}/${schoolId}`)), tx.get(blocksRef),
+    const [actorSnap, schoolSnap, yearSnap, blocksSnap] = await Promise.all([
+      tx.get(db.doc(`users/${caller.uid}`)), tx.get(db.doc(`schools/${schoolId}`)), tx.get(db.doc(`schoolYears/${schoolYearId}`)), tx.get(blocksRef),
     ]);
     const actor = actorSnap.data(), school = schoolSnap.data(), year = yearSnap.data();
     if (!actor || actor.role !== "study_director" || actor.schoolId !== schoolId || actor.active === false || actor.status === "inactive"
       || !school || ["suspended", "inactive", "deleting"].includes(school.status)
       || !year || year.schoolId !== schoolId) fail(403, "permission-denied", "Compte, école ou année scolaire indisponible.");
-    const managersData = managersSnap?.exists ? managersSnap.data() : undefined;
-    const profile = { ...actor, id: caller.uid, uid: caller.uid };
-    const authority = resolveSectionAuthority(profile, school, { sectionSettingsManagers: toAuthorityManagers(managersData?.schoolId === schoolId ? managersData.managers : undefined) });
-    // Ce que le compte VOIT suit ses sections, même si l'une d'elles est réglée par un responsable désigné.
-    const ownSections = resolveSectionAuthority(profile, school).sections;
+    // 17/12/2026 : Directeur des études et Préfet d'études de la section la règlent tous les deux (plus de responsable désigné).
+    const authority = resolveSectionAuthority({ ...actor, id: caller.uid, uid: caller.uid }, school);
+    const ownSections = authority.sections;
     const blocks = storedBlocks(blocksSnap, schoolId, schoolYearId), placement = storedPlacement(blocksSnap, schoolId, schoolYearId);
     const answer = (rows, place = placement) => ({ ok: true, blocks: visibleBlocks(rows, authority, ownSections), placement: visiblePlacement(place, authority, ownSections) });
     if (action === "hour-blocks-list") return answer(blocks);
@@ -108,7 +107,7 @@ export async function executeTimetableBlocks({ db, caller, body }) {
       if (!(PLACEMENTS.has(body.placement) || (section && body.placement === "school"))) fail(400, "invalid-argument", "Choix de place invalide.");
       if (section && !ownSections.includes(section) && !authority.wholeSchool) fail(403, "permission-denied", "Cette section est hors de votre périmètre.");
       requireAuthority(section, "La place des heures libres de toute l’école est réservée à un compte qui couvre toute l’école.");
-      if ((placement.updatedAt ?? null) !== (body.expectedUpdatedAt ?? null)) fail(409, "schedule-conflict", "La place des heures libres a été changée entre-temps. Regardez le nouveau choix puis recommencez.");
+      if ((placement.updatedAt ?? null) !== (body.expectedUpdatedAt ?? null)) conflict("La place des heures libres a été changée entre-temps. Regardez le nouveau choix puis recommencez.", storedChoice?.updatedBy);
       const sections = { ...placement.sections };
       if (section) { if (body.placement === "school") delete sections[section]; else sections[section] = body.placement; }
       const next = { school: section ? placement.school : body.placement, sections, updatedAt: now, updatedBy: caller.uid };
@@ -121,7 +120,7 @@ export async function executeTimetableBlocks({ db, caller, body }) {
     if (blockId && (!previous || !visibleBlocks([previous], authority, ownSections).length)) fail(404, "not-found", "Cette heure réservée n’existe plus.");
     if (previous) {
       requireAuthority(previous.section);
-      if (previous.updatedAt !== body.expectedUpdatedAt) fail(409, "schedule-conflict", "Cette heure réservée a été changée entre-temps. Regardez la nouvelle valeur puis recommencez.");
+      if (previous.updatedAt !== body.expectedUpdatedAt) conflict("Cette heure réservée a été changée entre-temps. Regardez la nouvelle valeur puis recommencez.", previous.updatedBy);
     } else if (action === "hour-blocks-remove") fail(400, "invalid-argument", "Heure réservée invalide.");
 
     let next = blocks.filter((item) => item.id !== previous?.id);

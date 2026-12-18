@@ -2,6 +2,8 @@
 // - Conseiller d'orientation : crée et modifie SES notes.
 // - Direction des études (élèves de ses sections) et administrateur : lecture seule.
 // Jamais visibles par les enseignants ni par les parents (le serveur refuse).
+// 17/12/2026 (lot C) : le Préfet d'études et le Directeur des études écrivent aussi SES notes pour SES sections ;
+// chaque note dit « Créé par [nom, fonction] ».
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
@@ -14,7 +16,7 @@ import { hasTypedText } from "../../components/ui/typedFields";
 import { Notice } from "../../components/ui/Notice";
 import { Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useDrawerLevel } from "../../components/ui/drawerLevel";
-import { downloadOrientationNotePdf } from "./visitDisplay";
+import { createdByLabel, downloadOrientationNotePdf } from "./visitDisplay";
 import { DeleteQuestion, Pill, TwoButtons, VisitButton, visitArticle } from "./VisitUi";
 import type { VisitPdfContext } from "./ClassVisitsContent";
 
@@ -43,14 +45,24 @@ export function orientationPriorities(students: AdvisorStudent[] | undefined, re
   };
 }
 
-export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false, canDelete = false, pdf }: {
+/** Texte sous le titre de la liste, selon qui regarde. */
+export function orientationNotesIntro({ canWrite, canDelete = false, direction = false }: { canWrite: boolean; canDelete?: boolean; direction?: boolean }) {
+  if (canWrite && direction) return "Vos notes de suivi confidentielles et celles du Conseiller d'orientation de vos sections. Le Conseiller d'orientation et l'administrateur voient les vôtres\u00a0; jamais les enseignants ni les parents.";
+  if (canWrite) return "Vos notes de suivi confidentielles et celles de la Direction de vos sections. Visibles par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents.";
+  if (canDelete) return "Notes de suivi confidentielles des conseillers d'orientation et de la Direction. Vous pouvez les lire, les télécharger et les supprimer.";
+  return "Notes de suivi confidentielles des conseillers d'orientation et de la Direction, en lecture seule.";
+}
+
+export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false, canDelete = false, direction = false, pdf }: {
   scope: Scope; canWrite: boolean; readOnlyYear?: boolean;
+  /** 17/12/2026 (lot C) : Préfet ou Directeur des études qui écrit ses notes (textes d'aide adaptés). */
+  direction?: boolean;
   /** 15/12/2026 : l'Administrateur supprime aussi (décision de Pacifique) ; la Direction lit et télécharge seulement. */
   canDelete?: boolean;
   pdf?: VisitPdfContext;
 }) {
   const { value, loading, error, retry, reload } = useAdvisorData<{ notes: OrientationNote[] }>("orientation-notes-list", scope);
-  const students = useAdvisorData<{ students: AdvisorStudent[] }>("advisor-students", scope, canWrite);
+  const students = useAdvisorData<{ students: AdvisorStudent[] }>("advisor-students", scope, canWrite && !readOnlyYear);
   const [editing, setEditing] = useState<{ id?: string; input: OrientationNoteInput; studentLabel?: string }>();
   const [studentSearch, setStudentSearch] = useState("");
   const [saving, setSaving] = useState(false);
@@ -92,9 +104,11 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
   }
 
   if (editing) return <form className="relative grid gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-    {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. */}
-    <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={askCloseForm}><X className="h-4 w-4" /></button>
-    <Notice tone="wait">Note confidentielle · visible par vous, la direction des études et l'administrateur&nbsp;; jamais par les enseignants ni les parents.</Notice>
+    {/* Croix sur la ligne du titre de l'onglet, juste au-dessus du formulaire. Dans un tiroir (Direction), la croix du tiroir revient à la liste. */}
+    {!direction && <button type="button" className={`absolute -top-11 right-0 ${closeButtonClass}`} title="Retour aux notes" aria-label="Retour aux notes" onClick={askCloseForm}><X className="h-4 w-4" /></button>}
+    <Notice tone="wait">{direction
+      ? "Note confidentielle · visible par vous, le Conseiller d'orientation de la section et l'administrateur\u00a0; jamais par les enseignants ni les parents."
+      : "Note confidentielle · visible par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents."}</Notice>
     <ErrorNotice error={saveError} />
     {editing.id ? <p className="text-sm"><strong>Élève : </strong>{editing.studentLabel}</p> : <div className="grid gap-2">
       <label className={fieldClass}>Élève<input className="input" placeholder="Nom, matricule ou classe" value={studentSearch} onChange={(event) => { setStudentSearch(event.target.value); set({ studentId: "" }); }} /></label>
@@ -108,7 +122,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
   </form>;
 
   return <div className="grid gap-3">
-    <p className="text-left text-sm text-slate-600">{canWrite ? "Vos notes de suivi confidentielles. Visibles par vous, la direction des études et l'administrateur\u00a0; jamais par les enseignants ni les parents." : canDelete ? "Notes de suivi confidentielles des conseillers d'orientation. Vous pouvez les lire, les télécharger et les supprimer." : "Notes de suivi confidentielles des conseillers d'orientation, en lecture seule."}</p>
+    <p className="text-left text-sm text-slate-600">{orientationNotesIntro({ canWrite, canDelete, direction })}</p>
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
     {canWrite && !readOnlyYear && <VisitButton primary icon={Plus} onClick={() => { setNotice(""); setStudentSearch(""); setEditing({ input: { studentId: "", noteDate: localDateKey(), kind: "interview", content: "" } }); }}>Nouvelle note de suivi</VisitButton>}
     <ErrorNotice error={error} fallback="Notes de suivi indisponibles." onRetry={retry} load="Les notes de suivi n'ont pas pu être chargées" />
@@ -118,7 +132,8 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
       const ownWrite = canWrite && !readOnlyYear && note.authorId === scope.uid;
       return <article key={note.id} className={visitArticle} data-note-card>
         <p className="break-words font-semibold text-ink">{note.studentName}</p>
-        <p className="break-words text-xs text-slate-500">{note.className} · {kindLabel(note)} du {formatDay(note.noteDate)}{canWrite ? "" : ` · par ${note.authorName}`}</p>
+        <p className="break-words text-xs text-slate-500">{note.className} · {kindLabel(note)} du {formatDay(note.noteDate)}</p>
+        <p className="break-words text-xs font-medium text-slate-600" data-note-author>{createdByLabel(note, "Conseiller d'orientation")}</p>
         <Pill tone="ambre">confidentielle</Pill>
         <p className="whitespace-pre-line break-words text-left text-sm">{note.content}</p>
         {ownWrite

@@ -4,6 +4,7 @@ import { authoritySections, comparableSection, profileSections, teacherInSection
 import { requireActiveSchoolYear } from "./schoolYear.js";
 import { createClassSectionResolver, resolveClassSectionWithLookup, sectionInScope } from "../../src/utils/classSection.js";
 import { canonicalClassNameFromRecordId } from "../../src/utils/studentYearTransition.js";
+import { withoutSubdividedClasses } from "../../src/utils/operationalClasses.js";
 import { studentDisplayName, teacherDisplayName } from "../../src/utils/personDisplay.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
@@ -35,6 +36,31 @@ const teacherLabel = (teacher, teacherUser) => teacherDisplayName(teacher, teach
 // « Primaire » par défaut. Une classe de section inconnue n'est vue que par un compte de toute l'école.
 const classSectionIn = (classes, students = []) => createClassSectionResolver({ classes, students });
 const classInSections = (sections, sectionOfClass) => (item) => sectionInScope(sections, sectionOfClass(item));
+export const STUDY_DIRECTOR = "study_director";
+// 17/12/2026 (lot C) : fonctions de la Direction qui écrivent. Un compte sans fonction est un Directeur des études.
+export const DIRECTION_FUNCTION_LABELS = {
+  prefect_of_studies: "Préfet d'études", director_of_studies: "Directeur des études",
+  primary_director: "Directeur primaire", nursery_director: "Directrice maternelle",
+};
+export const VISIT_WRITER_FUNCTIONS = ["prefect_of_studies", "director_of_studies", "primary_director", "nursery_director"];
+export const NOTE_WRITER_FUNCTIONS = ["prefect_of_studies", "director_of_studies"];
+/** Fonction d'un compte de la Direction : vide = Directeur des études ; valeur inconnue = aucune (refus). */
+export const directionFunction = (profile) => {
+  const value = textField(profile?.studyFunction);
+  if (!value) return "director_of_studies";
+  return Object.hasOwn(DIRECTION_FUNCTION_LABELS, value) ? value : "";
+};
+export function requireDirectionWriter(profile, allowed, message) {
+  const fn = directionFunction(profile);
+  if (!allowed.includes(fn)) fail(403, message);
+  return fn;
+}
+/** Auteur écrit sur une nouvelle fiche ou note : nom, rôle et fonction affichée (« Créé par … »). */
+export function authorIdentity(role, profile, allowed, message, advisorLabel) {
+  if (role !== STUDY_DIRECTOR) return { authorName: textField(profile?.name) || advisorLabel, authorRole: role, authorFunction: advisorLabel };
+  const fn = requireDirectionWriter(profile, allowed, message);
+  return { authorName: textField(profile?.name) || DIRECTION_FUNCTION_LABELS[fn], authorRole: STUDY_DIRECTOR, authorFunction: DIRECTION_FUNCTION_LABELS[fn] };
+}
 const activeProfile = (profile, role, schoolId) => profile?.role === role && profile?.schoolId === schoolId && profile?.active !== false && profile?.status !== "inactive";
 
 /** Lit le compte, l'école et l'année ; refuse tout compte qui n'a pas un des rôles demandés. */
@@ -68,7 +94,8 @@ export function computeAdvisorOverview({ sections, teachers, teacherUsers = [], 
     .map((id) => ({ id, name: textField(students.find((student) => student.classId === id || student.subClassId === id)?.className) || canonicalClassNameFromRecordId(id) || "Classe" }));
   const classes = [...classRecords, ...virtualClasses];
   const sectionOfClass = classSectionIn(classes, students);
-  const scopedClasses = new Map(classes.filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item)).map((item) => [item.id, item]));
+  // 17/12/2026 : une classe divisée en sous-classes (A, B…) est masquée, sauf si un élève n'a pas de sous-classe ouverte.
+  const scopedClasses = new Map(withoutSubdividedClasses(classes, classes, students.filter((student) => !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE")).filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item)).map((item) => [item.id, item]));
   const classSectionById = new Map(classes.map((item) => [item.id, sectionOfClass(item)]));
   const subjectName = new Map(subjects.map((item) => [item.id, textField(item.name)]));
   const userById = new Map(teacherUsers.map((item) => [item.id, item]));
@@ -126,7 +153,9 @@ export function advisorReports({ sections, students, classes, subjects, assignme
   const scopedStudents = students.filter((student) => !student.deletedAt && (student.status ?? "ACTIVE") === "ACTIVE" && inSections(sections, student.section));
   const reports = [];
   const sectionOfClass = classSectionIn(classes, students);
-  for (const schoolClass of classes.filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item))) {
+  // 17/12/2026 : une classe divisée en sous-classes (A, B…) n'a pas de bulletin à elle, sauf pour les élèves qui n'ont
+  // pas de sous-classe ouverte (personne ne disparaît).
+  for (const schoolClass of withoutSubdividedClasses(classes, classes, scopedStudents).filter((item) => item.active !== false && classInSections(sections, sectionOfClass)(item))) {
     try {
       const report = calculateConsolidatedReport({ classId: schoolClass.id, students: scopedStudents, classes, subjects, assignments, configs, entries });
       if (report.students.length) reports.push({ schoolClass, report });
@@ -172,7 +201,9 @@ export async function loadGradingSources(db, schoolId, schoolYearId, sections) {
 
 export async function loadAdvisorOverview({ db, caller, body }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
-  const { sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, [PEDAGOGICAL_ADVISOR]);
+  // 17/12/2026 (lot C) : la Direction qui écrit des fiches de visite lit aussi les classes et enseignants de SES sections.
+  const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, [PEDAGOGICAL_ADVISOR, STUDY_DIRECTOR]);
+  if (caller.role === STUDY_DIRECTOR) requireDirectionWriter(profile, VISIT_WRITER_FUNCTIONS, "Votre fonction ne permet pas d'écrire des fiches de visite.");
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
   const [teachers, teacherUsers, classes, subjects, assignments, students] = await Promise.all([
     scoped("teachers").get().then(serialize),
@@ -185,9 +216,11 @@ export async function loadAdvisorOverview({ db, caller, body }) {
   return computeAdvisorOverview({ sections, teachers, teacherUsers, classes, subjects, assignments, students });
 }
 
-export async function listAdvisorStudents({ db, caller, body, roles = ADVISOR_ROLES }) {
+export async function listAdvisorStudents({ db, caller, body, roles = [...ADVISOR_ROLES, STUDY_DIRECTOR] }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
-  const { sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, roles);
+  const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, roles);
+  // 17/12/2026 (lot C) : la Direction ne lit cette liste que pour écrire une note de suivi (Préfet, Directeur des études).
+  if (caller.role === STUDY_DIRECTOR) requireDirectionWriter(profile, NOTE_WRITER_FUNCTIONS, "Votre fonction ne permet pas d'écrire des notes de suivi.");
   const students = serialize(await db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get());
   return { sections: [...sections], students: computeAdvisorStudents({ sections, students }) };
 }
@@ -201,7 +234,11 @@ export async function loadAdvisorGrades({ db, caller, body }) {
 // ---------- Fiches de visite de classe (lot 10) ----------
 // Écrites par le Conseiller pédagogique (ses fiches seulement) ; lues par lui, par la Direction des études
 // (fiches de ses sections, règle unique) et par l'administrateur de l'école. Collection fermée au navigateur.
+// 17/12/2026 (lot C, décision de Pacifique) : beaucoup d'écoles n'ont pas de conseiller. La Direction écrit aussi
+// SES fiches, pour SES sections : Préfet d'études, Directeur des études, Directeur primaire, Directrice maternelle.
+// Le Conseiller pédagogique voit ses fiches ET celles de la Direction de ses sections.
 export const VISIT_READER_ROLES = [PEDAGOGICAL_ADVISOR, "study_director", "school_admin", "admin"];
+export const VISIT_WRITER_ROLES = [PEDAGOGICAL_ADVISOR, STUDY_DIRECTOR];
 const date = (value, label, optional = false) => {
   const raw = textField(value);
   if (!raw && optional) return "";
@@ -233,7 +270,7 @@ export function normalizeVisitInput(input = {}) {
 /** Calcul pur : fiches visibles par un compte. */
 export function visibleVisits({ role, uid, sections, visits }) {
   return visits.filter((visit) => {
-    if (role === PEDAGOGICAL_ADVISOR) return visit.authorId === uid;
+    if (role === PEDAGOGICAL_ADVISOR) return visit.authorId === uid || (visit.authorRole === STUDY_DIRECTOR && inSections(sections, visit.section));
     // 15/12/2026 (décision de Pacifique) : l'enseignant voit SEULEMENT ses fiches, et seulement une fois envoyées.
     if (role === "teacher") return Boolean(uid) && visit.teacherUserId === uid && Boolean(visit.sentAt);
     if (role === "study_director") return inSections(sections, visit.section);
@@ -246,6 +283,8 @@ const visitView = (visit) => ({
   teacherId: visit.teacherId ?? "", teacherName: visit.teacherName ?? "", subjectId: visit.subjectId ?? "", subjectName: visit.subjectName ?? "",
   visitDate: visit.visitDate, strengths: visit.strengths ?? "", improvements: visit.improvements ?? "", advice: visit.advice ?? "",
   nextVisitDate: visit.nextVisitDate ?? "", authorId: visit.authorId, authorName: visit.authorName ?? "", createdAt: visit.createdAt, updatedAt: visit.updatedAt,
+  // 17/12/2026 : « Créé par [nom, fonction] ». Les anciennes fiches sont toutes du Conseiller pédagogique.
+  authorRole: visit.authorRole || PEDAGOGICAL_ADVISOR, authorFunction: textField(visit.authorFunction) || "Conseiller pédagogique",
   // 15/12/2026 : envoi à l'enseignant et sa réponse.
   sentAt: visit.sentAt ?? "", teacherReadAt: visit.teacherReadAt ?? "",
   replyText: visit.replyText ?? "", replySentAt: visit.replySentAt ?? "", replyUpdatedAt: visit.replyUpdatedAt ?? "",
@@ -254,15 +293,15 @@ const visitView = (visit) => ({
 export async function listClassVisits({ db, caller, body }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
   const { sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, VISIT_READER_ROLES, "Fiches de visite non autorisées.");
-  let query = db.collection("classVisits").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
-  if (caller.role === PEDAGOGICAL_ADVISOR) query = query.where("authorId", "==", caller.uid);
-  const visits = serialize(await query.get());
+  // Le Conseiller lit aussi les fiches de la Direction de ses sections : le tri se fait dans visibleVisits.
+  const visits = serialize(await db.collection("classVisits").where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId).get());
   return { visits: visibleVisits({ role: caller.role, uid: caller.uid, sections, visits }).map(visitView) };
 }
 
 export async function saveClassVisit({ db, caller, body, now = () => new Date().toISOString() }) {
   const schoolId = required(body.schoolId, "École"), schoolYearId = required(body.schoolYearId, "Année scolaire");
-  const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, [PEDAGOGICAL_ADVISOR], "Seul le Conseiller pédagogique écrit les fiches de visite.");
+  const { profile, sections } = await requireSchoolActor(db, caller, schoolId, schoolYearId, VISIT_WRITER_ROLES, "Seuls le Conseiller pédagogique et la Direction écrivent les fiches de visite.");
+  const author = authorIdentity(caller.role, profile, VISIT_WRITER_FUNCTIONS, "Votre fonction ne permet pas d'écrire des fiches de visite.", "Conseiller pédagogique");
   await requireActiveSchoolYear(db, schoolId, schoolYearId).catch((error) => fail(error?.statusCode === 409 ? 409 : 400, error?.message || "Année scolaire invalide."));
   const input = normalizeVisitInput(body.visit);
   const [classSnap, teacherSnap, subjectSnap] = await Promise.all([
@@ -302,7 +341,7 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
   const visitId = textField(body.visitId);
   if (!visitId) {
     const ref = db.collection("classVisits").doc();
-    const visit = { ...content, ...sending, schoolId, schoolYearId, authorId: caller.uid, authorName: textField(profile?.name) || "Conseiller pédagogique", createdAt: stamp };
+    const visit = { ...content, ...sending, schoolId, schoolYearId, authorId: caller.uid, ...author, createdAt: stamp };
     await ref.set(visit);
     return { visit: visitView({ id: ref.id, ...visit }) };
   }
@@ -324,7 +363,8 @@ export async function saveClassVisit({ db, caller, body, now = () => new Date().
 // ---------- 15/12/2026 : suppression, envoi à l'enseignant et réponse (décisions de Pacifique) ----------
 // Suppression : par l'auteur (Conseiller pédagogique) ET par l'administrateur de l'école ; notée dans l'Historique
 // (qui, quand, quelle fiche, quel enseignant) SANS le contenu. Année archivée : lecture et PDF seulement.
-export const VISIT_DELETER_ROLES = [PEDAGOGICAL_ADVISOR, "school_admin", "admin"];
+// 17/12/2026 : la Direction supprime aussi SES fiches (jamais celles d'un autre).
+export const VISIT_DELETER_ROLES = [PEDAGOGICAL_ADVISOR, STUDY_DIRECTOR, "school_admin", "admin"];
 const SCHOOL_ADMIN_ROLES = ["school_admin", "admin"];
 export const dayLabel = (value) => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? "")) ? String(value).split("-").reverse().join("/") : "";
 const activeYearOrFail = (db, schoolId, schoolYearId) => requireActiveSchoolYear(db, schoolId, schoolYearId)

@@ -1,4 +1,5 @@
 import type { School, SchoolYear } from "../types";
+import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "./activeParentsLabel";
 import type { DashboardFeeProgressRow } from "./dashboardStats";
 import { buildFinancialPies, financialPieMessage, PIE_HEIGHT, PIE_WIDTH, type FinancialCash, type FinancialPieAmounts } from "./financialPies";
 import { accueilPdfFilename } from "./accueilPdfFilename";
@@ -101,7 +102,7 @@ function recoveryColors(rate: number) {
 
 /** Un seul texte « anciens élèves », écrit une fois (écran et PDF). */
 export function formerStudentsNote(formattedAmount: string) {
-  return `Dont paiements d'anciens élèves : ${formattedAmount} (déjà compris dans « Net exigible » et dans « Frais de l'année encaissés »).`;
+  return `Dont paiements d'anciens élèves : ${formattedAmount} (déjà compris dans « Net exigible » et dans « Frais encaissés »).`;
 }
 
 export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduction, expected, paid, expenses, remaining, formerPaid = 0, overpaid = 0, cashInflows }: {
@@ -112,7 +113,7 @@ export function dashboardPdfKpi({ title, recoveryRate, currency, official, reduc
   const colors = recoveryColors(recoveryRate);
   const metrics = [
     ["Officiel", official], ["Réductions", reduction], ["Net exigible", expected],
-    ["Frais de l'année encaissés", paid], ["Dépenses", expenses], ["Reste à payer", remaining],
+    ["Frais encaissés", paid], ["Dépenses", expenses], ["Reste à payer", remaining],
   ] as const;
   return `<div class="dp-kpi">
     <div class="dp-kpi-head"><div>${title ? `<strong>${escapePdfHtml(title)}</strong>` : ""}<p>Recouvrement selon les filtres sélectionnés.</p></div><span class="dp-badge dp-nowrap" style="${colors.badge}">${escapePdfHtml(`${formatPercentFr(recoveryRate)} recouvré`)}</span></div>
@@ -255,7 +256,7 @@ export async function exportDashboardReportPdf({
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Élèves actifs", value: formatCount(activeStudents ?? totalStudents) },
         { label: emptyClasses > 0 ? `Nombre de classes (${emptyClassesLabel(emptyClasses)})` : "Nombre de classes", value: formatCount(totalClasses) },
-        { label: "Parents avec un enfant actif", value: formatCount(totalParents) },
+        { label: `${ACTIVE_PARENTS_LABEL} (${ACTIVE_PARENTS_DETAIL})`, value: formatCount(totalParents) },
         { label: "Administrateurs", value: formatCount(administrators) },
         { label: "Caissiers", value: formatCount(cashiers) },
         { label: "Directeurs de discipline", value: formatCount(disciplineDirectors) },

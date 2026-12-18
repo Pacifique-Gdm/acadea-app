@@ -25,21 +25,22 @@ describe("périmètre de réglage par section côté serveur", () => {
     }
   });
 
-  it("R6 : même résultat que l'écran avec un responsable désigné", () => {
+  it("17/12/2026 : même résultat que l'écran ; Directeur et Préfet de la section la règlent tous les deux", () => {
     const school = { educationLevels: ["Maternelle", "Primaire", "CTEB", "Secondaire"] } as never;
-    for (const sectionSettingsManagers of [{}, { Secondaire: "prefet" }, { CTEB: "directeur", Secondaire: "prefet" }]) {
-      for (const user of [{ id: "prefet", sectionIds: ["Secondaire"] }, { id: "directeur", sectionIds: ["CTEB", "Secondaire"] }, { id: "ancien" }, { uid: "prefet", sectionIds: ["Secondaire"] }]) {
-        const a = server.resolveSectionAuthority(user, school, { sectionSettingsManagers });
-        const b = screenAuthority({ ...user, id: (user as { id?: string; uid?: string }).id ?? (user as { uid?: string }).uid } as never, school, { sectionSettingsManagers });
-        expect(a).toEqual(b);
-        for (const sections of [[], ["Primaire"], ["Secondaire"], ["CTEB", "Secondaire"]]) {
-          expect(server.canManageSections(a, sections)).toBe(screenCanManage(b, sections as never));
-        }
+    for (const user of [{ id: "prefet", sectionIds: ["Secondaire"] }, { id: "directeur", sectionIds: ["CTEB", "Secondaire"] }, { id: "ancien" }, { uid: "prefet", sectionIds: ["Secondaire"] }]) {
+      const a = server.resolveSectionAuthority(user, school);
+      const b = screenAuthority({ ...user, id: (user as { id?: string; uid?: string }).id ?? (user as { uid?: string }).uid } as never, school);
+      expect(a).toEqual(b);
+      for (const sections of [[], ["Primaire"], ["Secondaire"], ["CTEB", "Secondaire"]]) {
+        expect(server.canManageSections(a, sections)).toBe(screenCanManage(b, sections as never));
       }
     }
-    const director = server.resolveSectionAuthority({ uid: "directeur", sectionIds: ["CTEB", "Secondaire"] }, school, { sectionSettingsManagers: { Secondaire: "prefet" } });
-    expect(server.canManageSections(director, ["Secondaire"])).toBe(false);
-    expect(server.canManageSections(director, ["CTEB"])).toBe(true);
+    const director = server.resolveSectionAuthority({ uid: "directeur", sectionIds: ["CTEB", "Secondaire"] }, school);
+    const prefect = server.resolveSectionAuthority({ uid: "prefet", sectionIds: ["Secondaire"] }, school);
+    expect(server.canManageSections(director, ["Secondaire"])).toBe(true);
+    expect(server.canManageSections(prefect, ["Secondaire"])).toBe(true);
+    expect(server.canManageSections(prefect, ["CTEB"])).toBe(false);
+    expect(server.canManageSections(director, ["Primaire"])).toBe(false);
   });
 
   it("supporte une école ou un compte absent sans planter", () => {

@@ -18,18 +18,18 @@ describe("Fiche Coordination — en-tête Contrôle", () => {
     const header = record.slice(record.indexOf('header={context === "control"'), record.indexOf('</header>'));
     expect(header).toContain('aria-label="Retour au contrôle"');
     expect(header).toContain('min-w-0 flex-1 break-words');
-    expect(header.indexOf('Imprimer PDF')).toBeGreaterThan(header.indexOf('</h1>'));
+    expect(header.indexOf('>PDF<')).toBeGreaterThan(header.indexOf('</h1>'));
     expect(header).not.toContain('<img');
     expect(header).not.toContain('Retour à la liste');
     expect(header).toContain('onClick={onBack}');
   });
   it("ne propose le PDF individuel que depuis Contrôle, jamais depuis Élèves", () => {
-    expect(record.match(/>Imprimer PDF</g)).toHaveLength(1);
+    expect(record.match(/>PDF</g)).toHaveLength(1);
     expect(record).toContain('context = "students"');
     expect(students).toContain('<CoordinationStudentRecord student=');
     expect(students).not.toContain('context="control"');
     const header = record.slice(record.indexOf('header={context === "control"'), record.indexOf('</header>'));
-    expect(header).toContain('>Imprimer PDF<');
+    expect(header).toContain('>PDF<');
   });
   it("affiche les informations connues sans attendre les arriérés, sans faux solde ni faux parent", () => {
     expect(record).not.toContain('Promise.all([loadCoordinationStudentFinancialDetails');
@@ -37,8 +37,9 @@ describe("Fiche Coordination — en-tête Contrôle", () => {
     expect(record).toContain('financialLoading={loading}');
     expect(record).toContain('parentLoading={parentLoading}');
     expect(record).toContain('disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)}');
-    expect(detail).toContain('financialLoading ? <p role="status">Chargement des paiements…');
-    expect(record).toContain('arrearsLoading ? <p role="status">Chargement des arriérés…');
+    // 17/12/2026 (demande de Pacifique) : écran de chargement officiel au lieu du texte seul, même texte.
+    expect(detail).toContain('financialLoading ? <LoadingSkeleton label="Chargement des paiements…"');
+    expect(record).toContain('arrearsLoading ? <LoadingSkeleton label="Chargement des arriérés…"');
     expect(record).toContain('if (!cancelled)');
   });
   it("réserve le résumé financier puis les arriérés au parcours Contrôle, avant les autres sections", () => {

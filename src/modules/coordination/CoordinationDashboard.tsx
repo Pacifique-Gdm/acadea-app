@@ -17,6 +17,8 @@ import { formatCurrencyMoney, resolveSchoolCurrency } from "../../utils/currency
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { formatCount } from "../../utils/numberFormat";
+import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
+import { loadCoordinationActiveParentCounts, type CoordinationActiveParentCounts } from "../../services/coordinationActiveParents";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import {
   FinancialFeeShareChart,
@@ -161,7 +163,41 @@ export function CoordinationDashboard({
       && payment.currency !== "CDF" && payment.currency !== "USD");
   const financialExportBlocked = !financialVerificationReady || hasUnknownFinancialCurrency;
   const financialDisplayBlocked = !displayVerified || hasUnknownFinancialCurrency;
-  const pdfExportBlocked = financialExportBlocked || noCountedSchool;
+  // Lot A (17/12/2026, choix de la session mère) : « Parents actifs » calculés par le serveur avec la règle de l'Accueil
+  // (compte non désactivé ET au moins un élève actif lié, une fois par compte) ; seuls des nombres arrivent ici.
+  // Relu à chaque nouveau modèle chargé ; en attendant, la carte montre l'écran de chargement officiel.
+  const [parentCounts, setParentCounts] = useState<{ counts?: CoordinationActiveParentCounts; failed?: boolean } | null>(null);
+  const parentCountsRequest = useRef(0);
+  const parentCountsShown = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => {
+    if (loadingProp || loadError) return;
+    // Les données changent souvent (temps réel) : une réponse s'affiche si elle est plus récente que celle affichée.
+    const request = ++parentCountsRequest.current;
+    loadCoordinationActiveParentCounts()
+      .then((counts) => {
+        if (!mounted.current || request < parentCountsShown.current) return;
+        parentCountsShown.current = request;
+        setParentCounts({ counts });
+      })
+      .catch((error) => {
+        console.warn("Nombre de parents actifs indisponible.", error);
+        if (mounted.current && request >= parentCountsShown.current) setParentCounts((previous) => previous?.counts ? previous : { failed: true });
+      });
+  }, [loadError, loadingProp, model]);
+  const activeParentsTotal = useMemo(() => {
+    if (!parentCounts?.counts) return parentCounts?.failed ? "—" : undefined;
+    let total = 0;
+    for (const school of scopedSchools.filter((item) => stats.alignedSchoolIds.includes(item.id))) {
+      const counts = parentCounts.counts[school.id];
+      if (!counts || counts.schoolYearId !== school.activeSchoolYearId) return "—";
+      total += sectionFilter === "all" ? counts.all : counts[sectionFilter];
+    }
+    return total;
+  }, [parentCounts, scopedSchools, sectionFilter, stats.alignedSchoolIds]);
+  const shownStats = useMemo(() => ({ ...stats, totalParents: typeof activeParentsTotal === "number" ? activeParentsTotal : stats.totalParents }), [activeParentsTotal, stats]);
+  const pdfExportBlocked = financialExportBlocked || noCountedSchool || typeof activeParentsTotal !== "number";
   const hasCrossCurrencyHistory = summaryFigures ? summaryFigures.crossCurrency : [...stats.payments, ...stats.expenses, ...stats.cashInflows].some((operation) => operation.currency
     && operation.currency !== resolveSchoolCurrency(schoolById.get(operation.schoolId) ?? {}));
   const studentsByKey = useMemo(() => new Map(transactionScope.students.map((student) => [`${student.schoolId}:${student.id}`, student])), [transactionScope.students]);
@@ -222,7 +258,7 @@ export function CoordinationDashboard({
     { label: "Élèves actifs", value: stats.totalStudents, tone: "bleu" },
     // La Coordination ne lit pas les classes des écoles : ce chiffre vient des élèves, l'explication le dit (14/12/2026).
     { label: "Nombre de classes", value: stats.totalClasses, tone: "vert", detail: "classes avec élèves" },
-    { label: "Parents avec un enfant actif", value: stats.totalParents, tone: "violet" },
+    { label: ACTIVE_PARENTS_LABEL, value: activeParentsTotal, detail: ACTIVE_PARENTS_DETAIL, tone: "violet" },
     { label: "Administrateurs", value: stats.administrators, tone: "orange" },
     { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
     { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },
@@ -250,7 +286,7 @@ export function CoordinationDashboard({
     setPdfExportError("");
     try {
       await exportCoordinationDashboardPdf({
-        coordination, schools: scopedSchools, selectedSchoolId, stats, arrearsCollections, cashOf,
+        coordination, schools: scopedSchools, selectedSchoolId, stats: shownStats, arrearsCollections, cashOf,
         exclusions: exclusionsKnown ? exclusions : [],
         schoolsLabel: selectedSchoolId ? (schools.find((school) => school.id === selectedSchoolId)?.name ?? selectedSchoolId) : `${user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} (${formatCount(schools.length)})`,
         sectionLabel: sectionFilter === "all" ? "Toutes les sections" : schoolSectionLabels[sectionFilter],
@@ -297,7 +333,7 @@ export function CoordinationDashboard({
       return <Fragment key={financial.currency}><div className="relief-bloc">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-bold text-ink">Indicateurs financiers{stats.financialGroups.length > 1 ? ` · ${financial.currency}` : ""}</h2><p className="text-sm text-slate-500">Recouvrement selon les filtres sélectionnés.</p></div><span className={`relief-etiquette text-sm font-bold ${recoveryTone}`}>{formatPercentFr(financial.recoveryRate)} recouvré</span></div>
         <div className="relief-creux mt-4"><div className={progressTone(financial.recoveryRate)} style={{ width: `${Math.min(100, financial.recoveryRate)}%` }} /></div>
-        <ReliefAmounts items={[["Officiel", amount(financial.official)], ["Réductions", amount(financial.reduction)], ["Net exigible", amount(financial.expected)], ["Frais de l'année encaissés", amount(financial.paid)], ["Dépenses", amount(financial.expenses)], ["Reste à payer", amount(financial.remaining)]]} />{(financial.formerPaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <Notice tone="wait" className="mt-3.5">Trop-perçu des élèves : {amount(financial.overpaid)}</Notice>}
+        <ReliefAmounts items={[["Officiel", amount(financial.official)], ["Réductions", amount(financial.reduction)], ["Net exigible", amount(financial.expected)], ["Frais encaissés", amount(financial.paid)], ["Dépenses", amount(financial.expenses)], ["Reste à payer", amount(financial.remaining)]]} />{(financial.formerPaid ?? 0) > 0 && <p className="mt-3.5 rounded bg-slate-100 px-2.5 py-1.5 text-sm text-slate-700">{formerStudentsNote(amount(financial.formerPaid ?? 0))}</p>}{financial.overpaid > 0 && <Notice tone="wait" className="mt-3.5">Trop-perçu des élèves : {amount(financial.overpaid)}</Notice>}
         <p className="mt-3 text-sm font-semibold">Autres entrées de caisse : {amount(financial.cashInflows)}</p>
         {financial.feeProgressRows.length !== 1 && <div className="relief-liste grid">{financial.feeProgressRows.map((row) => <div key={row.name} className="relief-frais"><div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"><div className="min-w-0"><p className="break-words text-sm font-semibold text-ink">{row.name}</p><p className="break-words text-xs text-slate-500">Toutes les classes confondues</p></div><span className={`shrink-0 self-start rounded px-2 py-1 text-xs font-bold ${feeRateLabelTone(row.rate)}`}>{formatPercentFr(row.rate)}</span></div><div className="relief-creux mt-3"><div className={progressTone(row.rate)} style={{ width: `${Math.min(100, row.rate)}%` }} /></div><div className="relief-frais-montants"><span className="text-slate-500">Officiel<strong className="text-ink">{amount(row.official ?? row.expected)}</strong></span><span className="text-slate-500">Réductions<strong className="text-ink">{amount(row.reduction ?? 0)}</strong></span><span className="text-slate-500">Net exigible<strong className="text-ink">{amount(row.expected)}</strong></span><span className="text-slate-500">Payé<strong className="text-ink">{amount(row.paid)}</strong></span><span className="text-slate-500">Solde<strong className="text-ink">{amount(row.remaining)}</strong></span></div></div>)}{financial.feeProgressRows.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">Aucun frais applicable pour les filtres sélectionnés.</p>}</div>}
         </div><FinancialFeeShareChart amounts={{ ...financial, cash: cashOf(financial.currency) }} formatAmount={amount} />

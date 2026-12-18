@@ -5,7 +5,7 @@ import { Download, RotateCcw } from "lucide-react";
 import { AdminDrawer, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { PersonnelPayrollHistory } from "../../components/personnel/PersonnelPayrollHistory";
 import type { AppUser, CashInflow, Coordination, Expense, Payment, School, Student } from "../../types";
-import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { generateExpensePdf, generateReceiptPdf, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { activityTimestamp } from "../../utils/activityHistory";
 import { historyDay } from "../../utils/auditLabels";
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
@@ -21,7 +21,7 @@ import { buildCoordinationAmountOptions, loadCoordinationControlHistory, loadCoo
 import { controlHistoryCurrency, defaultControlHistoryDate, matchesControlHistory } from "../../utils/coordinationControlHistory";
 import { formatCurrencyMoney, resolveSchoolCurrency, resolveSchoolYearCurrency } from "../../utils/currency";
 import { formatCount } from "../../utils/numberFormat";
-import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
+import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { loadCoordinationStudentArrearsDetailsBatch } from "../../services/coordinationService";
 import type { HistoricalDebt } from "../../services/financialTransactions";
 import { ResetFiltersButton } from "../../components/ui/ResetFiltersButton";
@@ -139,7 +139,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: historyDay(inflow.entryDate), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
       await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
-        { header: "École", render: (row) => escapePdfHtml(row.school) }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => escapePdfHtml(row.label) }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
+        { header: "École", render: (row) => row.school }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => row.label }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
       ], reportRows, "Aucune opération pour ces filtres."))] });
     } catch { setDocumentError("Impossible d’exporter l’historique."); }
   }
@@ -173,14 +173,17 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       await renderAcadPdfPreview({ filename: `controle-arrieres-${contextSchool.id}.pdf`, title: "Rapport d'arriérés", school: coordinationPdfInstitution(coordination, contextSchool),
         subtitle: `École : ${contextSchool.name} | Critère : Arriérés ${arrearsCriterion[2] === "gte" ? "≥" : "<"} ${amountThreshold ? formatCurrencyMoney(Number(amountThreshold), resolveSchoolCurrency(contextSchool)) : "tous"}`,
         studentCount: exportRows.length,
-        sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool)),
+        sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool), contextSchool),
       });
       return;
     }
     await renderAcadPdfPreview({ filename: `controle-coordination-${selectedSchoolId || "toutes"}.pdf`, title: "Contrôle", school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Classe : ${classChoices.find((item) => item.value === classKey)?.label ?? "Toutes"} | Montant : ${amountOptions.find((item) => item.value === amountComparator)?.label ?? "Tous"} ${amountThreshold}`.trim(), studentCount: exportRows.length, sections: [pdfSection("Suivi des paiements", pdfTable([
-      { header: "Élève", render: (row) => escapePdfHtml(`${row.student.nom} ${row.student.prenom}`) },
-      { header: "École", render: (row) => escapePdfHtml(schoolName(row.student.schoolId)) },
-      { header: "Classe", render: (row) => escapePdfHtml(formatStudentClassName(row.student)) },
+      // pdfTable protège déjà chaque cellule : une seconde protection affichait « &amp; » au lieu de « & » (17/12/2026).
+      { header: "Élève", render: (row) => `${row.student.nom} ${row.student.prenom}` },
+      { header: "École", render: (row) => schoolName(row.student.schoolId) },
+      // Classe et Option séparées, comme le « Rapport d’arriérés » (16/12/2026) ; « — » sans option.
+      { header: "Classe", render: (row) => row.student.className },
+      { header: "Option", render: (row) => arrearsPdfOption(row.student, schools.find((school) => school.id === row.student.schoolId)) },
       { header: "Prévu", render: (row) => rowMoney(row.student, row.balance.expected), align: "right" },
       { header: "Payé", render: (row) => rowMoney(row.student, row.balance.paid), align: "right" },
       { header: "Solde", render: (row) => rowMoney(row.student, row.balance.remaining), align: "right" },
@@ -221,7 +224,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       <label className={SCOPE_FILTER_LABEL}><span className="font-bold">École</span><select className={SCOPE_FILTER_SELECT} aria-label="Filtrer par école" value={selectedSchoolId} onChange={(event) => onSchoolChange(event.target.value)}><option value="">{user.role === "sub_coordination_admin" ? "Toutes mes écoles" : "Toutes les écoles"} ({schools.length})</option>{schools.map((school) => <option key={school.id} value={school.id}>{schoolChoiceLabel(school, schools)}</option>)}</select></label>
       <label className={SCOPE_FILTER_LABEL}><span className="font-bold">Année scolaire</span><select className={SCOPE_FILTER_SELECT} aria-label="Année scolaire" value={page.selectedYearId} onChange={(event) => page.setSelectedYearId(event.target.value)}><option value={COORDINATION_ACTIVE_YEAR}>{coordinationActiveYearLabel(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId))}</option>{coordinationYearChoices(page.years, schools.filter((school) => !selectedSchoolId || school.id === selectedSchoolId)).map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}</select></label>
     </div>
-    <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants en lecture seule."/>
+    <SectionTitle title="Contrôle" subtitle="Frais, paiements, historique et soldes (lecture seule)." compactSubtitle />
     {/* Téléphone (demande de Pacifique, 16/12/2026) : de « Tous » à « Réinitialiser », 3 par rangée en parts égales, puis « Historique » | « PDF » moitié-moitié. Rien ne change à partir de 640 px. */}
     <div className="grid w-full min-w-0 max-sm:grid-cols-4 max-sm:gap-x-1 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,.7fr)_repeat(3,max-content)] xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(7rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
       <select className="input min-w-0 w-full max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" aria-label="Statut des élèves" value={page.status} onChange={(event) => page.setStatus(event.target.value as CoordinationStudentStatus)}><option value="all">Tous</option><option value="active">Actifs</option><option value="archived">Archivés</option></select>

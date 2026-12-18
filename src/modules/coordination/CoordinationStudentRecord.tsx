@@ -20,6 +20,7 @@ import type { AppData, AppUser, Coordination, ParentProfile, School, SchoolYear,
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
+import { LoadingSkeleton } from "../../components/ui/Skeleton";
 
 function detailData(model: CoordinationDashboardReadModel, parents: ParentProfile[]): AppData {
   return { users: model.personnel, schools: [], schoolYears: model.schoolYears, students: model.students, parents, feeTypes: model.feeTypes, payments: model.payments, expenses: model.expenses, messages: [], notifications: [], auditLogs: [], valves: [], disciplineSanctions: [], attendance: [], attendanceSettings: [], biometricTerminals: [] };
@@ -84,21 +85,24 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
       ] });
     } catch { setDetailError("Impossible de générer le PDF."); }
   }
-  const arrearsCard = <section className="grid min-w-0 gap-3 rounded border border-amber-200 bg-amber-50 p-4"><h3 className="font-bold">Dettes des années antérieures</h3>{arrearsLoading ? <p role="status">Chargement des arriérés…</p> : arrearsError ? <ErrorNotice error={arrearsError} /> : <>{arrears.length === 0 && <p>Aucun arriéré pour cet élève.</p>}{arrears.map((debt) => <article key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded border bg-white p-3"><h4 className="break-words font-semibold">{debt.feeName} — {debt.yearName}</h4><div className="grid min-w-0 gap-2 sm:grid-cols-3"><p>Attendu : {formatCurrencyMoney(debt.expected, debt.currency)}</p><p>Payé : {formatCurrencyMoney(debt.paid, debt.currency)}</p><p>Restant : {formatCurrencyMoney(debt.remaining, debt.currency)}</p></div><p>{debt.remaining === 0 ? "Soldée" : "À payer"}</p></article>)}</>}</section>;
+  const arrearsCard = <section className="grid min-w-0 gap-3 rounded border border-amber-200 bg-amber-50 p-4"><h3 className="font-bold">Dettes des années antérieures</h3>{arrearsLoading ? <LoadingSkeleton label="Chargement des arriérés…" shape="rows" count={2} /> : arrearsError ? <ErrorNotice error={arrearsError} /> : <>{arrears.length === 0 && <p>Aucun arriéré pour cet élève.</p>}{arrears.map((debt) => <article key={`${debt.schoolYearId}:${debt.feeTypeId}`} className="min-w-0 rounded border bg-white p-3"><h4 className="break-words font-semibold">{debt.feeName} — {debt.yearName}</h4><div className="grid min-w-0 gap-2 sm:grid-cols-3"><p>Attendu : {formatCurrencyMoney(debt.expected, debt.currency)}</p><p>Payé : {formatCurrencyMoney(debt.paid, debt.currency)}</p><p>Restant : {formatCurrencyMoney(debt.remaining, debt.currency)}</p></div><p>{debt.remaining === 0 ? "Soldée" : "À payer"}</p></article>)}</>}</section>;
   const totals = getStudentFeeSummaries(student, financial.feeTypes, financial.payments).reduce((result, summary) => ({ expected: sumMoney([result.expected, summary.expected]), paid: sumMoney([result.paid, summary.paid]), remaining: sumMoney([result.remaining, summary.remaining]) }), { expected: 0, paid: 0, remaining: 0 });
   const overpaid = getStudentOverpaid(student, financial.feeTypes, financial.payments);
   const financialOverview = <>
-    {loading ? <p role="status">Chargement des paiements…</p> : detailError ? <ErrorNotice error={detailError} /> : <div className="grid min-w-0 grid-cols-3 divide-x divide-slate-200 rounded border border-slate-200 bg-slate-50 shadow-sm" aria-label="Résumé financier">
+    {loading ? <LoadingSkeleton label="Chargement des paiements…" shape="cards" count={3} /> : detailError ? <ErrorNotice error={detailError} /> : <div className="grid min-w-0 grid-cols-3 divide-x divide-slate-200 rounded border border-slate-200 bg-slate-50 shadow-sm" aria-label="Résumé financier">
       {([ ["Total attendu", totals.expected], ["Total payé", totals.paid], ["Total restant", totals.remaining] ] as const).map(([label, amount]) => <div key={label} className="min-w-0 px-1 py-2 text-center sm:px-3 sm:py-3"><p className="break-words text-[10px] leading-tight text-slate-600 sm:text-xs">{label}</p><p className="mt-1 min-w-0 break-words text-[11px] font-bold leading-tight text-ink sm:text-base">{formatCurrencyMoney(amount, resolveSchoolYearCurrency(year, school))}</p></div>)}
     </div>}
     {!loading && !detailError && overpaid > 0 && <Notice tone="wait">Trop-perçu : {formatCurrencyMoney(overpaid, resolveSchoolYearCurrency(year, school))} (payé au-delà des frais de sa classe actuelle)</Notice>}
     {arrearsCard}
   </>;
   return <div className="grid min-w-0 gap-3">
-    <StudentDetailPage studentId={student.id} user={user} data={data} yearData={{ students: data.students, parents: data.parents, feeTypes: data.feeTypes, payments: data.payments, auditLogs: [] }} year={year} school={school} schoolsById={schoolsById} updateData={() => undefined} onBack={onBack} createId={() => "read-only"} formatArchiveDate={(value) => value ? formatDateAtHour(value) : "Non renseignée"} canLinkParent={false} financialLoading={loading} financialError={detailError} parentLoading={parentLoading} parentError={parentError} beforeDetails={context === "control" ? financialOverview : undefined} showPaymentSummary={context !== "control"} header={context === "control" ? <header className="flex min-w-0 flex-wrap items-start gap-2 rounded border border-slate-200 bg-white p-3 sm:gap-3 sm:p-4">
-      <button type="button" aria-label="Retour au contrôle" title="Retour au contrôle" className={`order-last shrink-0 ${closeButtonClass}`} onClick={onBack}><X className="h-4 w-4" /></button>
+    <StudentDetailPage studentId={student.id} user={user} data={data} yearData={{ students: data.students, parents: data.parents, feeTypes: data.feeTypes, payments: data.payments, auditLogs: [] }} year={year} school={school} schoolsById={schoolsById} updateData={() => undefined} onBack={onBack} createId={() => "read-only"} formatArchiveDate={(value) => value ? formatDateAtHour(value) : "Non renseignée"} canLinkParent={false} financialLoading={loading} financialError={detailError} parentLoading={parentLoading} parentError={parentError} beforeDetails={context === "control" ? financialOverview : undefined} showPaymentSummary={context !== "control"} header={context === "control" ? <header className="flex min-w-0 items-start gap-2 rounded border border-slate-200 bg-white p-3 sm:gap-3 sm:p-4">
       <h1 className="min-w-0 flex-1 break-words text-lg font-bold text-ink sm:text-2xl">{student.nom} {student.postnom} {student.prenom}</h1>
-      <button type="button" className="pdf-export-button shrink-0 px-2 text-xs max-[419px]:order-last max-[419px]:w-full sm:text-sm" disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)} onClick={() => void printPdf()}><Download className="h-4 w-4" />Imprimer PDF</button>
+      {/* Croix en haut à droite, bouton « PDF » juste dessous, alignés à droite (16/12/2026). */}
+      <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
+        <button type="button" aria-label="Retour au contrôle" title="Retour au contrôle" className={closeButtonClass} onClick={onBack}><X className="h-4 w-4" /></button>
+        <button type="button" className="pdf-export-button shrink-0 px-3 text-xs sm:text-sm" disabled={loading || arrearsLoading || Boolean(detailError || arrearsError)} onClick={() => void printPdf()}><Download className="h-4 w-4" />PDF</button>
+      </div>
     </header> : undefined}/>
   </div>;
 }

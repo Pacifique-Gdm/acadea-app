@@ -72,7 +72,8 @@ describe("sphères de l'Accueil", () => {
 
 describe("sphères : chaque Accueil, lignes pleines", () => {
   const source = (path: string) => read(`../../modules/${path}`);
-  const itemsIn = (text: string) => (text.match(/\{ label: "/g) ?? []).length;
+  // 17/12/2026 : la carte « Parents actifs » prend son nom dans le texte partagé ACTIVE_PARENTS_LABEL.
+  const itemsIn = (text: string) => (text.match(/\{ label: (?:"|ACTIVE_PARENTS_LABEL\b)/g) ?? []).length;
 
   it("Super admin : 6 sphères ; les 2 nouvelles utilisent des chiffres déjà lus", () => {
     const platform = source("platform/PlatformModule.tsx");

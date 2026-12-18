@@ -46,10 +46,11 @@ describe("calendrier : sections invalides = compte limité", () => {
     expect(resolveSectionAuthority(user, complete, options)).toEqual(resolveSectionAuthority(user, complete));
   });
 
-  it("le responsable désigné reste pris en compte avec cette lecture", () => {
+  it("17/12/2026 : avec cette lecture, le Directeur règle ses deux sections (plus de responsable désigné), jamais les autres", () => {
     const user = { ...mergeRealtimeUserProfile(connected, { sectionIds: ["CTEB", "Secondaire"] }), id: "directeur" };
-    const authority = resolveSectionAuthority(user, complete, { ...options, sectionSettingsManagers: { Secondaire: "prefet" } });
-    expect(authority.sections).toEqual(["CTEB"]);
-    expect(canManageSections(authority, ["Secondaire"])).toBe(false);
+    const authority = resolveSectionAuthority(user, complete, options);
+    expect(authority.sections).toEqual(["CTEB", "Secondaire"]);
+    expect(canManageSections(authority, ["Secondaire"])).toBe(true);
+    expect(canManageSections(authority, ["Primaire"])).toBe(false);
   });
 });

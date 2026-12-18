@@ -1,4 +1,5 @@
 import { countLabel, isPluralCount } from "../../utils/plural";
+import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
 import type { Coordination, School } from "../../types";
 import type { CoordinationDashboardStats, DashboardCurrency } from "../../utils/coordinationDashboardStats";
 import { accueilPdfFilename } from "../../utils/accueilPdfFilename";
@@ -92,7 +93,7 @@ export async function exportCoordinationDashboardPdf({
       dashboardPdfBlock("Indicateurs", dashboardPdfSpheres([
         { label: "Élèves actifs", value: formatCount(stats.totalStudents) },
         { label: "Nombre de classes (classes avec élèves)", value: formatCount(stats.totalClasses) },
-        { label: "Parents avec un enfant actif", value: formatCount(stats.totalParents) },
+        { label: `${ACTIVE_PARENTS_LABEL} (${ACTIVE_PARENTS_DETAIL})`, value: formatCount(stats.totalParents) },
         { label: "Administrateurs", value: formatCount(stats.administrators) },
         { label: "Caissiers", value: formatCount(stats.cashiers) },
         { label: "Directeurs de discipline", value: formatCount(stats.disciplineDirectors) },

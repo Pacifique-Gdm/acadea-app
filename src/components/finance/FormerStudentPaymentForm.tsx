@@ -13,6 +13,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { usePaymentVerified } from "../../hooks/usePaymentVerified";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 /** Lot 21/22 — « Paiement anciens élèves » : seuls les élèves archivés ayant une
  * dette (année en cours ou années passées) apparaissent ; contrôle final côté serveur. */
@@ -114,8 +115,8 @@ export function FormerStudentPaymentForm({ userId, school, year, students, payme
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
         <input aria-label="Rechercher un ancien élève" value={query} disabled={busy} onChange={(event) => { setQuery(event.target.value); setSelectedId(""); setRecorded(null); }} className="min-w-0 flex-1 outline-none" placeholder="Rechercher par nom, postnom, prénom ou matricule" />
       </label>
-      {!selected && query.trim() === "" && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{loading ? "Chargement des anciens élèves…" : "Saisissez un nom ou un matricule pour afficher les anciens élèves."}</p>}
-      {!selected && query.trim() !== "" && results.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{loading ? "Chargement des anciens élèves…" : "Aucun ancien élève avec une dette trouvé."}</p>}
+      {!selected && query.trim() === "" && (loading ? <LoadingSkeleton label="Chargement des anciens élèves…" shape="rows" count={3} /> : <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Saisissez un nom ou un matricule pour afficher les anciens élèves.</p>)}
+      {!selected && query.trim() !== "" && results.length === 0 && (loading ? <LoadingSkeleton label="Recherche des anciens élèves…" shape="rows" count={3} /> : <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun ancien élève avec une dette trouvé.</p>)}
       {results.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto pr-1 scrollbar-thin">{results.map((student) => <button key={student.id} type="button" onClick={() => choose(student)} className="w-full rounded border border-slate-100 bg-slate-50 p-3 text-left text-sm transition hover:border-slate-200">
         <p className="break-words font-semibold text-ink">{student.name}</p>
         <p className="text-xs text-slate-500">{student.matricule} | {student.className}</p>

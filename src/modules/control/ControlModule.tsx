@@ -44,10 +44,10 @@ import { resolveSchoolCurrency } from "../../utils/currency";
 import { overpaidMoney, remainingMoney, sumMoney, toMoneyMinor } from "../../utils/money";
 import { showNoPaymentStudentFound } from "../../utils/paymentStudentSearch";
 import { formatCount } from "../../utils/numberFormat";
-import { controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
+import { arrearsPdfOption, controlArrearsPdfSections } from "../../utils/controlArrearsPdf";
 import { compareStudentsForPdfByClass, formatStudentPdfClassName } from "../../utils/studentPdf";
 import { filterControlStudentRows } from "../../utils/controlStudentSearch";
-import { usePhone } from "../../hooks/useSmallPhone";
+import { useCompactControls, usePhone } from "../../hooks/useSmallPhone";
 import { historicalArrearsPdfSection } from "./historicalArrearsPdf";
 import type { AppData, AppUser, AuditLog, CashInflow, Expense, FeeType, ParentProfile, Payment, PersonnelPayment, School, SchoolYear, Student } from "../../types";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
@@ -184,6 +184,8 @@ export function ControlModule({
   const [controlPage, setControlPage] = useState(1);
   const arrearsFilter = useMemo(() => arrearsFilterForCriterion(deferredAmountComparator, deferredAmountThreshold), [deferredAmountComparator, deferredAmountThreshold]);
   const phone = usePhone();
+  // Lot 5 : à l'horizontale, mêmes boutons compacts qu'au téléphone (Réinitialiser à entonnoir, triangle seul).
+  const compact = useCompactControls();
   const [filterArrears, setFilterArrears] = useState<ArrearsTotals>({});
   const [filterArrearsLoading, setFilterArrearsLoading] = useState(false);
   const [filterArrearsError, setFilterArrearsError] = useState("");
@@ -564,7 +566,7 @@ export function ControlModule({
     const rubricMoney = (minor: number) => formatRubricAmount(minor, expenseSpend.options?.currency);
     const debit = Math.max(0, debitCents);
     return <section aria-label={rubric ? "Disponible de la rubrique" : "Solde de caisse"} className="grid min-w-0 gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-sm">
-      {rubric ? rubric.kind === "loading" ? <p role="status">Vérification de la répartition…</p>
+      {rubric ? rubric.kind === "loading" ? <LoadingSkeleton label="Vérification de la répartition…" shape="line" />
         : rubric.kind === "choose" ? <Notice tone="info" role="status">Choisissez la rubrique d'imputation pour voir son disponible.</Notice> : <>
         <p>Disponible de la rubrique «&nbsp;{rubric.rubric.name}&nbsp;»&nbsp;: <strong>{rubricMoney(rubric.availableMinor)}</strong></p>
         <p>{label} : <strong>{rubricMoney(debit)}</strong></p>
@@ -1162,7 +1164,7 @@ export function ControlModule({
         filename: `controle-arrieres-${year.name}.pdf`, title: "Rapport d'arriérés", school, year,
         subtitle: `Critère : Arriérés ${amountComparator === "arrears-gte" ? "≥" : "<"} ${amountThreshold ? formatMoney(Number(amountThreshold)) : "tous"}`,
         studentCount: filteredStudents.length,
-        sections: controlArrearsPdfSections(filteredStudents, details, resolveSchoolCurrency(school)),
+        sections: controlArrearsPdfSections(filteredStudents, details, resolveSchoolCurrency(school), school),
       });
       return;
     }
@@ -1186,20 +1188,18 @@ export function ControlModule({
       const paid = sumMoney(selectedPdfFeeGroup.ids.map((feeId) => sumPaymentsForStudentFee(controlIndexes, row.student.id, feeId)));
       return { expected, paid, remaining: remainingMoney(expected, paid), overpaid: overpaidMoney(expected, paid) };
     };
-    const showOptionColumn = rows.some(({ student }) => Boolean(student.option));
     const studentPaymentColumns: PdfTableColumn<(typeof rows)[number]>[] = [
       { header: "Nom de l'élève", render: ({ student }) => `${student.nom} ${student.postnom} ${student.prenom}`.trim() },
       { header: "Matricule", render: ({ student }) => student.matricule },
       { header: "Classe", render: ({ student }) => formatStudentPdfClassName(student) },
+      // Option toujours présente, nom affiché par l’école, « — » sans option (16/12/2026).
+      { header: "Option", render: ({ student }) => arrearsPdfOption(student, school) },
       { header: "Montant prévu", render: (row) => formatMoney(pdfBalanceForRow(row).expected), align: "right" },
       { header: "Montant payé", render: (row) => formatMoney(pdfBalanceForRow(row).paid), align: "right" },
       { header: "Solde restant", render: (row) => formatMoney(pdfBalanceForRow(row).remaining), align: "right" },
     ];
     if (rows.some((row) => pdfBalanceForRow(row).overpaid > 0)) {
       studentPaymentColumns.push({ header: "Trop-perçu", render: (row) => formatMoney(pdfBalanceForRow(row).overpaid), align: "right" });
-    }
-    if (showOptionColumn) {
-      studentPaymentColumns.splice(3, 0, { header: "Option", render: ({ student }) => student.option || "-" });
     }
     await renderAcadPdfPreview({
       filename: `controle-paiements-${year.name}.pdf`,
@@ -1385,27 +1385,26 @@ export function ControlModule({
   if (selectedHistoryStudent) {
     return (
       <section className="grid min-w-0 gap-4">
-        <div className="relative flex min-w-0 flex-col gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-start sm:justify-between sm:pr-14">
-          <div className="flex min-w-0 items-start gap-3 pr-10 sm:pr-0">
+        {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le bouton « PDF », alignés à droite. */}
+        <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="min-w-0 flex-1">
+            <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
+            <p className="break-words text-sm text-slate-500">
+              {selectedHistoryStudent.matricule} | {formatStudentClassName(selectedHistoryStudent)}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
             <button
               onClick={askCloseHistoryStudent}
-              className={`absolute right-3 top-3 ${closeButtonClass}`}
+              className={closeButtonClass}
               aria-label="Retour au contrôle"
               title="Retour au contrôle"
               type="button"
             >
               <X className="h-4 w-4" />
             </button>
-            <div className="min-w-0">
-              <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
-              <p className="break-words text-sm text-slate-500">
-                {selectedHistoryStudent.matricule} | {formatStudentClassName(selectedHistoryStudent)}
-              </p>
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-wrap justify-center gap-2 sm:justify-start">
-            <button onClick={() => void createStudentHistoryPdf("print")} className="primary-button justify-center" type="button" disabled={historyPdfLoading || refreshing || Boolean(refreshError)}>
-              <Download className="h-4 w-4" /> {historyPdfLoading ? "Préparation du PDF…" : "Imprimer PDF"}
+            <button onClick={() => void createStudentHistoryPdf("print")} className="primary-button justify-center px-3" type="button" aria-label={historyPdfLoading ? "Préparation du PDF" : "PDF"} disabled={historyPdfLoading || refreshing || Boolean(refreshError)}>
+              <Download className="h-4 w-4" /> {historyPdfLoading ? "…" : "PDF"}
             </button>
           </div>
         </div>
@@ -1427,7 +1426,7 @@ export function ControlModule({
 
         <div className="min-w-0 rounded border border-amber-200 bg-amber-50 p-4 shadow-sm">
           <h2 className="text-lg font-bold text-ink">Dettes des années antérieures</h2>
-          {historyArrearsLoading && <p role="status" className="mt-2 text-sm text-slate-600">Chargement des dettes des années antérieures…</p>}
+          {historyArrearsLoading && <LoadingSkeleton label="Chargement des dettes des années antérieures…" shape="rows" count={2} className="mt-2" />}
           {!historyArrearsLoading && historyArrearsError && <ErrorNotice error={historyArrearsError} load="Les dettes des années antérieures n'ont pas pu être chargées" />}
           {!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0 && <p className="mt-2 text-sm text-slate-600">Aucune créance historique trouvée pour cet élève.</p>}
           <div className="mt-2 grid gap-2">
@@ -1538,7 +1537,7 @@ export function ControlModule({
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
-        <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." />
+        <SectionTitle title="Contrôle" subtitle="Frais scolaires, paiements, historique et soldes restants." compactSubtitle />
         <div className="mb-3 w-full min-w-0 max-w-full">
           <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
@@ -1558,16 +1557,16 @@ export function ControlModule({
                   value={controlStudentSearch}
                   onChange={(event) => setControlStudentSearch(event.target.value)}
                   className="min-w-0 flex-1 bg-transparent outline-none"
-                  placeholder={phone ? "Rechercher" : "Nom, prénom ou matricule"}
+                  placeholder={compact ? "Rechercher" : "Nom, prénom ou matricule"}
                   aria-label="Rechercher un élève dans le contrôle"
                 />
               </label>
               {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule). */}
-              {phone ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
+              {compact ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
               {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" style={phoneCell} type="button" title="Avertissement" aria-label="Avertissement">
                 {/* Téléphone (décision de Pacifique, 16/12/2026) : le triangle d'avertissement seul, pas la cloche (déjà celle des
                     notifications en haut) ; le nom « Avertissement » reste annoncé par aria-label. Ordinateur inchangé. */}
-                {phone ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" />} <span className="max-sm:hidden">Avertissement</span>
+                {compact ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" />} <span className="max-sm:hidden" data-compact-hide>Avertissement</span>
               </button>}
               <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneCell} type="button">
                 Historique
@@ -1660,7 +1659,7 @@ export function ControlModule({
                 {paymentArrears.map((debt) => <option key={debt.feeTypeId} value={debt.feeTypeId}>{debt.feeName} — Arriéré {debt.yearName} — Reste : {formatCurrencyMoney(debt.remaining, debt.currency)}</option>)}
               </optgroup>}
             </select>
-            {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
+            {arrearsLoading && <LoadingSkeleton label="Recherche des arriérés antérieurs…" shape="line" />}
             <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
             {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
             {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
@@ -1766,7 +1765,7 @@ export function ControlModule({
                   {paymentArrears.map((debt) => <option key={debt.feeTypeId} value={debt.feeTypeId}>{debt.feeName} — Arriéré {debt.yearName} — Reste : {formatCurrencyMoney(debt.remaining, debt.currency)}</option>)}
                 </optgroup>}
               </select>
-              {arrearsLoading && <p className="text-sm text-slate-500">Recherche des arriérés antérieurs…</p>}
+              {arrearsLoading && <LoadingSkeleton label="Recherche des arriérés antérieurs…" shape="line" />}
               <ErrorNotice error={arrearsErrorLoad} onRetry={arrearsErrorLoadRetry.retry} load="Les arriérés de l'élève n'ont pas pu être chargés" /><ErrorNotice error={arrearsError} />
               {selectedPaymentDebt && <Notice tone="wait">Créance de {selectedPaymentDebt.yearName} · encaissement en {year.name} · montant en {selectedPaymentDebt.currency}</Notice>}
               {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}

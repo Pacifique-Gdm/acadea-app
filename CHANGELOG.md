@@ -3,6 +3,21 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.80.2] — 2026-12-18 — Correction
+- À l'horizontale (téléphone et tablette), affichage ordinateur : menu étroit sur le côté, filtres sur une ligne (deux au plus à 640 px), en-tête compact ; le vertical ne change pas
+
+## [1.80.1] — 2026-12-17 — Correction
+- Parents actifs (avec un élève actif) partout, écran de chargement officiel, classes divisées masquées des listes sans faire disparaître d'élève, « Classes et vacations par jour »
+
+## [1.80.0] — 2026-12-17 — Fonctionnalité
+- Fiches de visite par la Direction (Préfet, Directeurs) et notes de suivi par le Préfet et le Directeur des études, dans leurs sections, avec « Créé par »
+
+## [1.79.11] — 2026-12-17 — Correction
+- Direction des études : plus de case « responsable de section » ; le Directeur et le Préfet d'une section règlent ensemble calendrier, heures réservées et horaire, avec « Modifié par »
+
+## [1.79.10] — 2026-12-17 — Correction
+- Contrôle et Passage d'année : liste « Montant payé » sans « Tous les critères », « Frais encaissés », PDF sous la croix, passage sans rechargement inutile, PDF d'arriérés avec Classe et Option
+
 ## [1.79.9] — 2026-12-17 — Correction
 - Horaires : CTEB et Secondaire préparés, vérifiés et publiés comme un seul horaire « CTEB + Secondaire »
 

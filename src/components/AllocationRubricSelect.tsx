@@ -3,6 +3,7 @@ import { allocationRequest } from "../services/feeAllocation";
 import { ErrorNotice } from "./ui/ErrorNotice";
 import { formatSignedCurrencyMoney } from "../utils/currency";
 import { loadErrorMessage } from "../utils/refreshErrors";
+import { LoadingSkeleton } from "./ui/Skeleton";
 
 export type SpendRubric = { id: string; name: string; availableMinor?: number };
 export type SpendOptions = { required: boolean; paused?: boolean; rubrics: SpendRubric[]; currency?: string; setupInProgress?: boolean };
@@ -65,7 +66,7 @@ export function AllocationRubricSelect({ schoolId, schoolYearId, value, onChange
   const own = useAllocationSpendOptions(schoolId, schoolYearId, !spend);
   const { options, error, reload } = spend ?? own;
   if (error) return <ErrorNotice error={error} onRetry={reload} load="Les rubriques n'ont pas pu être chargées" />;
-  if (!options) return <p role="status">Vérification de la répartition…</p>;
+  if (!options) return <LoadingSkeleton label="Vérification de la répartition…" shape="line" />;
   if (!options.required) return null;
   return <label className="grid gap-1 text-sm font-semibold">Rubrique d'imputation obligatoire
     <select required className="input" value={value} onChange={e => onChange(e.target.value)}>

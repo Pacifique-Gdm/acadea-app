@@ -61,8 +61,8 @@ describe("écran Contrôle : la section des dettes ne bloque rien", () => {
   const source = readFileSync(new URL("../modules/control/ControlModule.tsx", import.meta.url), "utf8");
   const section = source.slice(source.indexOf("Dettes des années antérieures</h2>"), source.indexOf("Règlements des arriérés encaissés cette année"));
   it("affiche un indicateur de chargement et une erreur propres à cette section", () => {
-    expect(section).toContain('role="status"');
-    expect(section).toContain("Chargement des dettes des années antérieures…");
+    // 17/12/2026 (demande de Pacifique) : écran de chargement officiel (LoadingSkeleton porte role="status").
+    expect(section).toContain('<LoadingSkeleton label="Chargement des dettes des années antérieures…"');
     expect(section).toContain("historyArrearsError");
     expect(section).toContain("!historyArrearsLoading && !historyArrearsError && historyArrears.length === 0");
   });

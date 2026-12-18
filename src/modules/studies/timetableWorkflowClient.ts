@@ -1,6 +1,7 @@
 import { getCurrentFirebaseIdToken } from "../../services/auth";
 import { resolveApiUrl } from "../../config/apiUrl";
 import type { ScheduleValidationReport, Timetable } from "./studyTypes";
+import { alreadyModifiedMessage } from "../../services/staffLabels";
 
 export class TimetableWorkflowError extends Error {
   constructor(message: string, public report?: ScheduleValidationReport) { super(message); }
@@ -18,7 +19,9 @@ export async function requestTimetableTransition(action: "timetable-validate" | 
       expectedUpdatedAt: schedule.updatedAt, requestId,
       expectedPublishedIds: existing.filter((item) => item.status === "PUBLISHED" && item.activePublished).map((item) => item.id).sort() }),
   });
-  const payload = await response.json() as { error?: string; report?: ScheduleValidationReport; status?: string };
+  const payload = await response.json() as { error?: string; code?: string; modifiedBy?: string; report?: ScheduleValidationReport; status?: string };
+  // 17/12/2026 : changement de l'autre (Directeur ou Préfet) jamais écrasé : « Déjà modifié par [nom, fonction], rechargez. ».
+  if (response.status === 409 && payload.code === "schedule-conflict") throw new TimetableWorkflowError(await alreadyModifiedMessage(schedule.schoolId, payload.modifiedBy));
   if (!response.ok) throw new TimetableWorkflowError(payload.error ?? "Opération d’horaire impossible.", payload.report);
   return payload;
 }

@@ -118,7 +118,7 @@ test("Coordination et sous-coordination : filtres, finance et responsive sur le 
           expect(summaryBox && arrearsBox && detailsBox).toBeTruthy();
           expect(summaryBox!.y + summaryBox!.height).toBeLessThan(arrearsBox!.y);
           expect(arrearsBox!.y).toBeLessThan(detailsBox!.y);
-          await expect(page.getByRole("button", { name: "Imprimer PDF" })).toBeVisible();
+          await expect(page.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
           for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 900 });
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -133,7 +133,7 @@ test("Coordination et sous-coordination : filtres, finance et responsive sur le 
         } else {
           await page.getByRole("row").filter({ hasText: "7ème CTEB" }).getByRole("button", { name: /Finance.*E2E.*Élève/ }).first().click();
           await expect(page.getByRole("heading", { name: "Dettes des années antérieures" })).toHaveCount(0);
-          await expect(page.getByRole("button", { name: "Imprimer PDF" })).toHaveCount(0);
+          await expect(page.getByRole("button", { name: "PDF", exact: true })).toHaveCount(0);
           for (const width of [1440, 768, 390]) {
             await page.setViewportSize({ width, height: 900 });
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

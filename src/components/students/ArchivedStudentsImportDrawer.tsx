@@ -16,6 +16,7 @@ import { Notice } from "../ui/Notice";
 import { traceLabel } from "./yearPassageTrace";
 import { yearWithPassageProgress } from "../../utils/yearPassageCard";
 import { YearPassageConsultation } from "./YearPassageConsultation";
+import "./passageExplication.css";
 export { traceLabel };
 
 /** Phrase à saisir, identique au bouton final (1.74.0). */
@@ -49,9 +50,16 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   const [repeaters, setRepeaters] = useState<Set<string>>(new Set());
   const [step, setStep] = useState(0);
   const [resumed, setResumed] = useState(false);
+  // Réouverture (16/12/2026) : les données déjà lues restent affichées, mais aucun bouton n'agit avant la nouvelle
+  // lecture du serveur (sinon « Reprendre » partait d'une étape et d'un repère périmés).
+  const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<"passage" | "consult">("passage");
   const inFlight = useRef(false);
   const contextVersion = useRef(0);
+  // Données déjà lues gardées entre deux ouvertures (16/12/2026) : pas de page vide, mise à jour discrète.
+  const lastContext = useRef("");
+  const statusRef = useRef(status);
+  statusRef.current = status;
   // Étape 4 (1.74.0) : Secrétaire ET Administrateur ; le serveur vérifie de nouveau le rôle et le compte.
   const canImport = (user.role === "secretary" || user.role === "school_admin") && user.status === "active" && user.schoolId === school.id
     && year.status === "active" && school.activeSchoolYearId === year.id;
@@ -59,9 +67,15 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   useEffect(() => {
     const version = ++contextVersion.current;
-    setStatus(undefined); setErrorLoad(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false);
-    if (!open || !sourceYearId || !canImport) { setChecking(false); return; }
-    setChecking(true);
+    const context = `${school.id}|${year.id}|${sourceYearId}|${canImport}`;
+    // Les choix non enregistrés repartent de zéro à chaque ouverture, comme avant ; seule la lecture du serveur est gardée.
+    setErrorLoad(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false);
+    if (context !== lastContext.current) { setStatus(undefined); statusRef.current = undefined; }
+    lastContext.current = context;
+    if (!open || !sourceYearId || !canImport) { setChecking(false); setRefreshing(false); return; }
+    const known = statusRef.current;
+    if (known?.decisionsLocked) { setDecisions(known.decisions ?? {}); setRetained(new Set(known.retainedStudentIds ?? [])); setRepeaters(new Set(known.repeaterStudentIds ?? [])); }
+    setChecking(!known); setRefreshing(Boolean(known));
     void requestArchivedStudentsImport({ schoolId: school.id, schoolYearId: year.id, sourceYearId, mode: "inspect" })
       .then((next) => {
         if (version !== contextVersion.current) return;
@@ -70,7 +84,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
         if (next.decisionsLocked) { setDecisions(next.decisions ?? {}); setRetained(new Set(next.retainedStudentIds ?? [])); setRepeaters(new Set(next.repeaterStudentIds ?? [])); }
       })
       .catch((caught) => { if (version === contextVersion.current) setErrorLoad(loadErrorMessage(caught)); })
-      .finally(() => { if (version === contextVersion.current) setChecking(false); });
+      .finally(() => { if (version === contextVersion.current) { setChecking(false); setRefreshing(false); } });
     return () => { contextVersion.current += 1; };
   }, [canImport, open, school.id, sourceYearId, year.id, errorLoadRetry.token]);
 
@@ -84,7 +98,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   /** Reprise d'un passage en cours (commencé par le Secrétaire ou l'Administrateur) : ses choix reviennent tels quels. */
   function resumeDraft() {
-    if (!status) return;
+    if (!status || checking || refreshing) return;
     setDecisions(status.decisions ?? {}); setRepeaters(new Set(status.repeaterStudentIds ?? [])); setRetained(new Set(status.retainedStudentIds ?? []));
     setStep(Math.min(STEPS.length - 1, Math.max(0, status.draft?.step ?? 0))); setResumed(true);
   }
@@ -100,7 +114,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   }
 
   async function goToStep(nextStep: number) {
-    if (busy || checking) return;
+    if (busy || checking || refreshing) return;
     const version = contextVersion.current;
     setError(""); setChecking(true);
     try {
@@ -126,7 +140,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   /** Après l'étape Redoublants : le serveur recalcule les classes suivantes sans les redoublants. */
   async function continueAfterRepeaters() {
-    if (!canImport || !sourceYearId || checking || busy) return;
+    if (!canImport || !sourceYearId || checking || refreshing || busy) return;
     if (status?.decisionsLocked) { setStep(1); return; }
     const version = contextVersion.current;
     const nextRetained = new Set(pendingFinalistIds(status, repeaters));
@@ -144,7 +158,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   }
 
   async function importStudents() {
-    if (!canImport || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE) || !sourceYearId || checking || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
+    if (!canImport || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE) || !sourceYearId || checking || refreshing || inFlight.current || status?.complete || !status?.sourceCount || review.missing.length) return;
     inFlight.current = true; setBusy(true); setError("");
     const version = contextVersion.current;
     try {
@@ -170,7 +184,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
 
   function close() {
     if (inFlight.current) return;
-    setSourceYearId(""); setConfirmation(""); setStatus(undefined); setError(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false); onClose();
+    setConfirmation(""); setError(""); setFinished(false); setDecisions({}); setRetained(new Set()); setRepeaters(new Set()); setStep(0); setResumed(false); onClose();
   }
   const locked = Boolean(status?.decisionsLocked) || busy;
   const toggleRepeater = (id: string) => setRepeaters((current) => {
@@ -190,7 +204,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
       </div>
       {view === "consult" && <YearPassageConsultation school={school} years={data.schoolYears.filter((item) => item.schoolId === school.id)} />}
       {view === "passage" && <>
-      <Notice tone="info">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
+      <Notice tone="info" className="passage-explication-justifiee">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>
       {!canImport ? <Notice tone="error" role="alert">Le passage d'année nécessite un Secrétaire ou un Administrateur actif et l'année active de son école. Les archives restent en lecture seule.</Notice>
         : archivedYears.length === 0 ? <p>Aucune année archivée disponible pour le passage d'année.</p>
           : <>
@@ -207,7 +221,7 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {waitingResume && status && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3 text-sm" role="status">
               <p>Passage d'année en cours par {traceLabel(status.startedBy)}.</p>
               {(status.history?.length ?? 0) > 1 && <p className="text-xs">Dernière étape enregistrée par {traceLabel(status.history?.at(-1))}.</p>}
-              <button className="primary-button justify-center" type="button" onClick={resumeDraft}>Reprendre ce passage</button>
+              <button className="primary-button justify-center" type="button" disabled={checking || refreshing} onClick={resumeDraft}>Reprendre ce passage</button>
             </div>}
             {status?.complete && status.completedBy && <Notice tone="info" role="status">Passage d'année déjà fait par {traceLabel(status.completedBy)}. Il ne peut pas être refait.</Notice>}
             {working && <ol className="equal-row text-xs" aria-label="Étapes du passage d'année">
@@ -221,20 +235,20 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
             {status?.complete || !working ? status?.complete && <p role="status" className="rounded bg-mint/10 p-3 text-sm">{finished ? `Passage d'année terminé : ${countLabel(status.promotedCount ?? status.importedCount ?? 0, "élève promu", "élèves promus")}, ${countLabel(status.repeatedCount ?? 0, "redoublant")}, ${countLabel(status.examPendingCount ?? status.terminalExitCount ?? 0, "élève")} en attente de l'Examen d'État, ${countLabel(status.schoolCycleExitCount ?? 0, "fin")} de cycle dans l'école, ${countLabel(status.skippedCount ?? 0, "élève non réimporté", "élèves non réimportés")}.` : `Passage d'année déjà fait vers ${year.name}.`}</p> : <>
               {(status?.status === "legacy-incomplete" || status?.status === "partial") && <p role="status">Passage d'année commencé mais pas terminé. La reprise garde les élèves déjà présents et leurs données.</p>}
               {step < STEPS.length - 1 && <div className="grid grid-cols-2 gap-2">
-                <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={step === 0 || busy || checking} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>
-                <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking || (step === 1 && review.missing.length > 0)} onClick={() => { if (step === 0) void continueAfterRepeaters(); else void goToStep(step + 1); }}>Continuer</button>
+                <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={step === 0 || busy || checking || refreshing} onClick={() => void goToStep(Math.max(0, step - 1))}>Retour</button>
+                <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking || refreshing || (step === 1 && review.missing.length > 0)} onClick={() => { if (step === 0) void continueAfterRepeaters(); else void goToStep(step + 1); }}>Continuer</button>
               </div>}
               {step === STEPS.length - 1 && <>
               <label className="grid min-w-0 gap-1 text-sm font-semibold">Phrase de confirmation
                 <span className="break-words text-xs font-normal text-slate-600">Saisissez : {YEAR_PASSAGE_PHRASE}</span>
                 {/* Deux lignes possibles : la phrase entière reste lisible même à 320 px. */}
-                <textarea className="input min-h-0 resize-none whitespace-pre-wrap break-words leading-snug" rows={2} spellCheck={false} aria-label="Phrase de confirmation" placeholder="CONFIRMER LE PASSAGE D'ANNÉE" value={confirmation} disabled={busy || checking}
+                <textarea className="input min-h-0 resize-none whitespace-pre-wrap break-words leading-snug" rows={2} spellCheck={false} aria-label="Phrase de confirmation" placeholder="CONFIRMER LE PASSAGE D'ANNÉE" value={confirmation} disabled={busy || checking || refreshing}
                   onChange={(event) => setConfirmation(event.target.value.replace(/[\r\n]+/g, " "))}
                   onKeyDown={(event) => { if (event.key === "Enter") event.preventDefault(); }} />
               </label>
               <div className="grid grid-cols-2 gap-2">
-              <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking} onClick={() => void goToStep(step - 1)}>Annuler</button>
-              <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" aria-label="Confirmer le passage d'année" onClick={() => void importStudents()} disabled={busy || checking || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
+              <button className="secondary-button justify-center px-3 disabled:opacity-50" type="button" disabled={busy || checking || refreshing} onClick={() => void goToStep(step - 1)}>Annuler</button>
+              <button className="primary-button justify-center px-3 disabled:opacity-50" type="button" aria-label="Confirmer le passage d'année" onClick={() => void importStudents()} disabled={busy || checking || refreshing || !status?.sourceCount || review.missing.length > 0 || !confirmationMatches(confirmation, YEAR_PASSAGE_PHRASE)}>
                 {busy ? "En cours…" : "Confirmer"}
               </button>
               </div>

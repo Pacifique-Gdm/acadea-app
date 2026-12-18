@@ -8,6 +8,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import type { FeeType } from "../../types";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { LoadingSkeleton } from "../../components/ui/Skeleton";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
 
@@ -93,7 +94,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
       <div className="grid gap-0.5 border-t border-dashed border-slate-200 pt-1.5 text-xs text-slate-500" data-testid="fee-arrears-history">
         <span className="font-semibold">Historique</span>
         {historyError && <span>{historyError}</span>}
-        {!historyError && entries === null && <span>Chargement…</span>}
+        {!historyError && entries === null && <LoadingSkeleton label="Chargement de l'historique des arriérés…" shape="line" />}
         {entries && describeArrearsHistory(entries).map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}
       </div>
       {dialogOpen && (
