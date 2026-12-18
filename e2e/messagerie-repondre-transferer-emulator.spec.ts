@@ -3,13 +3,26 @@
 // Captures 320, 430 et 1440, en clair et en sombre, gardées dans les preuves de GitHub (test-results).
 import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fixture, type Handler } from "./support/emulatorRecipe";
 import messageRecipients from "../api/message-recipients.js";
 import sendSchoolMessage from "../api/send-school-message.js";
 
 const capturesDir = () => process.env.ESSAI_CAPTURES || test.info().outputPath("captures-messagerie");
 const handlers: Record<string, Handler> = { "/api/message-recipients": messageRecipients as Handler, "/api/send-school-message": sendSchoolMessage as Handler };
+// Les vrais handlers reçoivent TOUS les en-têtes (dont X-Idempotency-Key, exigée pour envoyer et transférer).
+async function route(context: BrowserContext) {
+  await context.route("**/api/**", async (r) => {
+    const request = r.request(), url = new URL(request.url());
+    const handler = handlers[url.pathname];
+    if (!handler || request.resourceType() === "script") return r.fallback();
+    let status = 200, body = "{}";
+    await handler({ method: request.method(), headers: request.headers(), query: Object.fromEntries(url.searchParams), body: request.postData() ? request.postDataJSON() : {} }, {
+      set statusCode(value: number) { status = value; }, get statusCode() { return status; }, setHeader() {}, end(value: string) { body = value; },
+    });
+    return r.fulfill({ status, contentType: "application/json", body });
+  });
+}
 
 async function shot(page: Page, name: string, locate?: () => Promise<void>) {
   const captures = capturesDir();
@@ -78,7 +91,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await f.put(`messages/${f.tag}-m4`, { id: `${f.tag}-m4`, schoolId: f.school, schoolYearId: f.year, senderId: `${f.tag}-coord`, senderName: "Coordination fictive", senderRole: "coordination_admin", recipientIds: [parentUid], participantIds: [`${f.tag}-coord`, parentUid], recipientParentId: parentId, threadParentId: parentId, parentId, subject: "Rentrée du deuxième trimestre", body: "La rentrée du deuxième trimestre aura lieu le 5 janvier.", attachments: [], createdAt: "2026-12-18T05:00:00.000Z" });
 
     // 1. Administrateur : carte reçue (Répondre + Transférer), carte envoyée, fenêtre Transférer.
-    const admin = await f.session(browser, "school_admin", handlers);
+    const admin = await f.session(browser, "school_admin", {}, undefined, route);
     let page = admin.page;
     current = page;
     page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
@@ -107,7 +120,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await admin.context.close();
 
     // 2. Enseignant : répond au conseiller qui lui a écrit (trou 1) et retransfère au Secrétaire.
-    const teacher = await f.session(browser, "teacher", handlers);
+    const teacher = await f.session(browser, "teacher", {}, undefined, route);
     page = teacher.page;
     current = page;
     page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
@@ -130,7 +143,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await teacher.context.close();
 
     // 3. Secrétaire : message transféré deux fois (auteur d'origine + chaîne complète).
-    const secretary = await f.session(browser, "secretary", handlers);
+    const secretary = await f.session(browser, "secretary", {}, undefined, route);
     page = secretary.page;
     current = page;
     page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
@@ -145,7 +158,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await secretary.context.close();
 
     // 4. Parent devant un message de la Coordination : aucun bouton.
-    const parent = await f.session(browser, "parent", handlers);
+    const parent = await f.session(browser, "parent", {}, undefined, route);
     page = parent.page;
     current = page;
     page.on("pageerror", (error) => pageErrors.push(error.stack ?? error.message));
