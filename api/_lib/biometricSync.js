@@ -44,8 +44,14 @@ const KEY_REFUSED = "Clé du terminal refusée.";
 const safeId = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 export const hashTerminalKey = (key) => createHash("sha256").update(String(key)).digest("hex");
 export const generateTerminalKey = () => `acs_${randomBytes(32).toString("base64url")}`;
-/** Identifiant du passage : terminal + idempotencyKey (le même passage renvoyé tombe sur la même fiche). */
-export const passageId = (terminalId, idempotencyKey) => `bp__${safeId(terminalId)}__${createHash("sha256").update(String(idempotencyKey)).digest("hex").slice(0, 40)}`;
+/** Heure exacte du passage telle que le terminal l'a gardée (« 2026-12-14T07:25:00 »), sans étiquette de fuseau. */
+export const terminalWallTime = (terminalTime) => String(terminalTime).slice(0, 19);
+/**
+ * Identifiant du passage = terminal + numéro de la personne + heure exacte (à la seconde).
+ * Pas le numéro d'événement : après une remise à zéro du terminal, ses numéros repartent de 1,
+ * et un nouveau passage ne doit jamais être pris pour un ancien.
+ */
+export const passageId = (terminalId, personNumber, terminalTime) => `bp__${safeId(terminalId)}__${createHash("sha256").update(`${personNumber}|${terminalWallTime(terminalTime)}`).digest("hex").slice(0, 40)}`;
 export const personNumberId = (schoolId, number) => `${safeId(schoolId)}__${number}`;
 const attendanceId = (schoolId, schoolYearId, studentId, date) => `attendance__${[schoolId, schoolYearId, studentId, date].map(safeId).join("__")}`;
 const attendanceSettingsId = (schoolId, schoolYearId) => `attendance-settings__${[schoolId, schoolYearId].map(safeId).join("__")}`;
@@ -330,9 +336,10 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
     return person;
   }
 
-  for (const event of payload.passages) {
-    if (seenInBatch.has(event.idempotencyKey)) { summary.duplicates += 1; results.push({ idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
-    seenInBatch.add(event.idempotencyKey);
+  for (const [index, event] of payload.passages.entries()) {
+    const id = passageId(terminal.id, event.employeeNo, event.terminalTime);
+    if (seenInBatch.has(id)) { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
+    seenInBatch.add(id);
     // Arrêt propre avant la limite de temps : les passages restants sont à renvoyer, rien n'est perdu.
     if (clock() - startedAt > timeBudgetMs) { notProcessed.push(event.idempotencyKey); continue; }
 
@@ -368,7 +375,7 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
       }
     }
 
-    const passageRef = db.doc(`biometricPassages/${passageId(terminal.id, event.idempotencyKey)}`);
+    const passageRef = db.doc(`biometricPassages/${id}`);
     const passage = {
       id: passageRef.path.split("/")[1], schoolId, schoolYearId, terminalId: terminal.id, serialNumber: terminal.serialNumber,
       idempotencyKey: event.idempotencyKey, eventNo: event.eventNo, personNumber: event.employeeNo, personType: person?.type ?? null, personId: person?.id ?? null,
@@ -410,14 +417,14 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
       transaction.create(passageRef, { ...passage, flags: flagsOut, attendanceWritten });
       return attendanceWritten ? "saved+attendance" : "saved";
     });
-    if (result === "duplicate") { summary.duplicates += 1; results.push({ idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
+    if (result === "duplicate") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
     summary.saved += 1;
     if (result === "saved+attendance") summary.attendanceWritten += 1;
     if (outcome === "to_check") summary.toCheck += 1;
     if (outcome === "unknown_person") summary.unknownPerson += 1;
     if (outcome === "incomplete") summary.incomplete += 1;
     if (outcome === "not_school_day") summary.notSchoolDay += 1;
-    results.push({ idempotencyKey: event.idempotencyKey, status: "saved", outcome });
+    results.push({ index, idempotencyKey: event.idempotencyKey, status: "saved", outcome });
   }
 
   const clockNeedsCheck = lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS;

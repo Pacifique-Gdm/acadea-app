@@ -1,5 +1,6 @@
 // Acadéa-Sync étapes 4 et 5 : réception des passages, clés des terminaux, numéros simples.
 import { describe, expect, it } from "vitest";
+import { dateHourText } from "../../src/utils/schoolTime.js";
 import {
   assignBiometricNumber, hashTerminalKey, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
   receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
@@ -91,7 +92,9 @@ const event = (eventNo: string, eventTime: string, extra: Row = {}) => {
 const body = (passages: Row[], extra: Row = {}) => ({ terminalSerial: "SN-A-001", passages, ...extra });
 const receive = (db: unknown, key: string, payload: unknown, nowMs = NOW) => receiveTerminalPassages({ db, key, body: payload, nowMs, rateLimit: noLimit });
 const attendancePath = "attendance/attendance__school-a__year-a__stu-1__2026-12-14";
-const pid = (eventNo: string) => passageId("term-a", `hikvision:SN-A-001:${eventNo}`);
+// Retrouve la fiche d'un passage par son numéro d'événement (l'identifiant vient de personne + heure exacte).
+const byNo = (rows: Map<string, Row>, eventNo: string) => [...rows.entries()]
+  .find(([key, value]) => key.startsWith("biometricPassages/") && value.idempotencyKey === `hikvision:SN-A-001:${eventNo}`)?.[1];
 const passageKeys = (rows: Map<string, Row>) => [...rows.keys()].filter((key) => key.startsWith("biometricPassages/"));
 
 describe("réception des passages : clé et terminal", () => {
@@ -210,20 +213,20 @@ describe("réception des passages : contenu", () => {
     expect(first).toMatchObject({ saved: 1, duplicates: 1 });
     const again = await receive(db, KEY_A, body([event("55", "2026-12-14T07:25:00+01:00")]));
     expect(again).toMatchObject({ ok: true, saved: 0, duplicates: 1, results: [{ idempotencyKey: "hikvision:SN-A-001:55", status: "duplicate" }] });
-    expect(passageKeys(rows)).toEqual([`biometricPassages/${pid("55")}`]);
+    expect(passageKeys(rows)).toEqual([`biometricPassages/${passageId("term-a", "12", "2026-12-14T07:25:00+01:00")}`]);
   });
 
   it("heure du passage gardée : un pointage de 7 h envoyé à 9 h compte pour 7 h", async () => {
     const { db, rows } = fakeDb(seed());
     await receive(db, KEY_A, body([event("70", "2026-12-14T07:00:00+01:00")]), Date.parse("2026-12-14T08:00:00Z"));
-    expect(rows.get(`biometricPassages/${pid("70")}`)).toMatchObject({ localTime: "07:00", occurredAt: "2026-12-14T06:00:00.000Z", receivedAt: "2026-12-14T08:00:00.000Z", outcome: "present", terminalTime: "2026-12-14T07:00:00+01:00" });
+    expect(byNo(rows, "70")).toMatchObject({ localTime: "07:00", occurredAt: "2026-12-14T06:00:00.000Z", receivedAt: "2026-12-14T08:00:00.000Z", outcome: "present", terminalTime: "2026-12-14T07:00:00+01:00" });
     expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:00:00.000Z" });
   });
 
   it("fuseau +08:00 avec écart de moins de 2 min : heure de l'école, marqué « fuseau du terminal différent »", async () => {
     const { db, rows } = fakeDb(seed());
     await receive(db, KEY_A, body([event("8", "2026-12-14T07:25:00+08:00", { clockDriftSeconds: 119 })]));
-    const passage = rows.get(`biometricPassages/${pid("8")}`);
+    const passage = byNo(rows, "8");
     expect(passage).toMatchObject({ localTime: "07:25", outcome: "present", occurredAt: "2026-12-14T06:25:00.000Z", flags: ["timezone_mismatch"], terminalOffsetLabel: "+08:00" });
     expect(rows.get(attendancePath)).toMatchObject({ status: "present" });
     expect(rows.get("biometricTerminals/term-a")).toMatchObject({ timeZoneMismatch: true });
@@ -234,7 +237,7 @@ describe("réception des passages : contenu", () => {
     // Le terminal avance de 10 minutes : il affiche 07:35 pour un passage réel à 07:25.
     const result = await receive(db, KEY_A, body([event("9", "2026-12-14T07:35:00+08:00", { clockDriftSeconds: 600 })]));
     expect(result).toMatchObject({ saved: 1, toCheck: 1, attendanceWritten: 0, results: [{ status: "saved", outcome: "to_check" }] });
-    expect(rows.get(`biometricPassages/${pid("9")}`)).toMatchObject({
+    expect(byNo(rows, "9")).toMatchObject({
       outcome: "to_check", localTime: "07:35", correctedLocalTime: "07:25", correctedLocalDate: "2026-12-14",
       terminalTime: "2026-12-14T07:35:00+08:00", clockDriftSeconds: 600, flags: ["timezone_mismatch", "clock_drift"],
     });
@@ -251,7 +254,7 @@ describe("réception des passages : contenu", () => {
     const { db, rows } = fakeDb(seed());
     const result = await receive(db, KEY_A, body([event("v", "2026-12-14T07:10:00+01:00", { verification: "combination" })]));
     expect(result).toMatchObject({ toCheck: 1, attendanceWritten: 0 });
-    expect(rows.get(`biometricPassages/${pid("v")}`)).toMatchObject({ outcome: "to_check", flags: ["verification_combination"] });
+    expect(byNo(rows, "v")).toMatchObject({ outcome: "to_check", flags: ["verification_combination"] });
   });
 
   it("« Carte et empreinte » réglé par le Super admin : seul « card_and_fingerprint » compte, le reste est « incomplet »", async () => {
@@ -260,9 +263,9 @@ describe("réception des passages : contenu", () => {
     await setTerminalVerificationRule({ db, caller: { uid: "sa", role: "super_admin" }, terminalId: "term-a", rule: "card_and_fingerprint", nowMs: NOW });
     const result = await receive(db, KEY_A, body([event("a", "2026-12-14T07:10:00+01:00", { verification: "fingerprint" })]));
     expect(result).toMatchObject({ incomplete: 1, attendanceWritten: 0, verificationRule: "card_and_fingerprint" });
-    expect(rows.get(`biometricPassages/${pid("a")}`)).toMatchObject({ outcome: "incomplete", flags: ["terminal_mode_differs"] });
+    expect(byNo(rows, "a")).toMatchObject({ outcome: "incomplete", flags: ["terminal_mode_differs"] });
     await receive(db, KEY_A, body([event("b", "2026-12-14T07:12:00+01:00", { verification: "card_and_fingerprint", terminalVerifyMode: "fpAndCard" })]));
-    expect(rows.get(`biometricPassages/${pid("b")}`)).toMatchObject({ outcome: "present", flags: [] });
+    expect(byNo(rows, "b")).toMatchObject({ outcome: "present", flags: [] });
     expect(rows.get(attendancePath)).toMatchObject({ status: "present" });
   });
 
@@ -283,7 +286,7 @@ describe("réception des passages : contenu", () => {
     const { db, rows } = fakeDb(data);
     await receive(db, KEY_A, body([event("m1", "2026-12-14T07:10:00+01:00")]));
     expect(rows.get(attendancePath)).toMatchObject({ status: "absent", source: "manual" });
-    expect(rows.get(`biometricPassages/${pid("m1")}`)).toMatchObject({ flags: ["manual_kept"] });
+    expect(byNo(rows, "m1")).toMatchObject({ flags: ["manual_kept"] });
   });
 
   it("numéro inconnu : mis de côté et signalé, jamais attribué (même s'il existe dans une autre école)", async () => {
@@ -296,13 +299,13 @@ describe("réception des passages : contenu", () => {
     expect(result).toMatchObject({ saved: 3, unknownPerson: 3, attendanceWritten: 0 });
     expect(result.results.map((item: { outcome: string }) => item.outcome)).toEqual(["unknown_person", "unknown_person", "unknown_person"]);
     expect([...rows.keys()].some((key) => key.startsWith("attendance/"))).toBe(false);
-    expect(rows.get(`biometricPassages/${pid("o1")}`)).toMatchObject({ schoolId: "school-a", personNumber: "77", personId: null, outcome: "unknown_person" });
+    expect(byNo(rows, "o1")).toMatchObject({ schoolId: "school-a", personNumber: "77", personId: null, outcome: "unknown_person" });
   });
 
   it("enseignant : passage gardé avec la règle générale de l'école, sans fiche de présence élève", async () => {
     const { db, rows } = fakeDb(seed());
     await receive(db, KEY_A, body([event("e1", "2026-12-14T07:40:00+01:00", { employeeNo: "40" })]));
-    expect(rows.get(`biometricPassages/${pid("e1")}`)).toMatchObject({ personType: "teacher", outcome: "late", lateAfter: "07:30" });
+    expect(byNo(rows, "e1")).toMatchObject({ personType: "teacher", outcome: "late", lateAfter: "07:30" });
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
   });
 
@@ -311,7 +314,45 @@ describe("réception des passages : contenu", () => {
     delete data["attendanceSettings/attendance-settings__school-a__year-a"];
     const { db, rows } = fakeDb(data);
     await receive(db, KEY_A, body([event("r1", "2026-12-14T09:10:00+01:00")]));
-    expect(rows.get(`biometricPassages/${pid("r1")}`)).toMatchObject({ outcome: "present", flags: ["late_rule_missing"] });
+    expect(byNo(rows, "r1")).toMatchObject({ outcome: "present", flags: ["late_rule_missing"] });
+  });
+});
+
+describe("heure de bout en bout : envoyée, enregistrée, affichée", () => {
+  const NBSP = "\u00a0";
+  // Un élève passe à 7 h 25 à Kinshasa (UTC+1). Le terminal (horloge juste, écart 4 s) envoie son heure avec trois étiquettes possibles.
+  for (const [label, terminalTime] of [["+01:00 (juste)", "2026-12-14T07:25:00+01:00"], ["+08:00 (fuseau faux observé)", "2026-12-14T07:25:00+08:00"], ["Z", "2026-12-14T07:25:00Z"]]) {
+    it(`passage à 7 h 25 à Kinshasa, étiquette ${label} : enregistré 06:25 UTC, affiché « 07 h 25 » à l'école`, async () => {
+      const { db, rows } = fakeDb(seed());
+      // Envoyé à 9 h 00 de Kinshasa : l'heure d'envoi ne compte jamais.
+      await receive(db, KEY_A, body([event("725", "2026-12-14T07:25:00+01:00", { terminalTime, terminalOffset: terminalTime.endsWith("Z") ? "Z" : terminalTime.slice(-6), clockDriftSeconds: 4 })]), Date.parse("2026-12-14T08:00:00Z"));
+      const passage = byNo(rows, "725");
+      expect(passage).toMatchObject({ terminalTime, occurredAt: "2026-12-14T06:25:00.000Z", localDate: "2026-12-14", localTime: "07:25", outcome: "present" });
+      const attendance = rows.get(attendancePath);
+      expect(attendance).toMatchObject({ recordedAt: "2026-12-14T06:25:00.000Z", status: "present" });
+      // Ce que l'écran de l'école affiche (même outil que les autres écrans, fuseau de l'école).
+      expect(dateHourText(String(attendance?.recordedAt), "Africa/Kinshasa")).toBe(`le${NBSP}14/12/2026 à${NBSP}07${NBSP}h${NBSP}25`);
+      expect(dateHourText(String(passage?.occurredAt), "Africa/Kinshasa")).toContain(`07${NBSP}h${NBSP}25`);
+    });
+  }
+});
+
+describe("doublons après remise à zéro du terminal", () => {
+  it("même numéro d'événement, autre personne ou autre heure : NOUVEAU passage, jamais refusé", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00")]));
+    // Terminal remis à zéro : son événement n° 1 est maintenant un autre passage.
+    const after = await receive(db, KEY_A, body([event("1", "2026-12-15T07:20:00+01:00"), event("2", "2026-12-15T07:21:00+01:00", { employeeNo: "40" })]));
+    expect(after).toMatchObject({ saved: 2, duplicates: 0 });
+    expect(passageKeys(rows)).toHaveLength(3);
+  });
+
+  it("même personne, même heure exacte, autre numéro d'événement : doublon compté une fois", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("5", "2026-12-14T07:10:00+01:00")]));
+    const again = await receive(db, KEY_A, body([event("900", "2026-12-14T07:10:00+01:00")]));
+    expect(again).toMatchObject({ saved: 0, duplicates: 1, results: [{ index: 0, idempotencyKey: "hikvision:SN-A-001:900", status: "duplicate" }] });
+    expect(passageKeys(rows)).toHaveLength(1);
   });
 });
 
@@ -330,8 +371,8 @@ describe("paquets", () => {
     expect(result).toMatchObject({ received: 68, saved: 68, duplicates: 0, unknownPerson: 17, notProcessed: [] });
     expect(result.results).toHaveLength(68);
     expect(passageKeys(rows)).toHaveLength(68);
-    expect(rows.get(`biometricPassages/${pid("272")}`)).toMatchObject({ localDate: "2026-12-14", localTime: "07:05" });
-    expect(rows.get(`biometricPassages/${pid("339")}`)).toMatchObject({ localDate: "2026-12-17", localTime: "07:53" });
+    expect(byNo(rows, "272")).toMatchObject({ localDate: "2026-12-14", localTime: "07:05" });
+    expect(byNo(rows, "339")).toMatchObject({ localDate: "2026-12-17", localTime: "07:53" });
     // Une présence par élève et par jour, à la PREMIÈRE heure du jour (lundi 14 au jeudi 17).
     expect(rows.get(attendancePath)).toMatchObject({ recordedAt: "2026-12-14T06:05:00.000Z", status: "present" });
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toHaveLength(4);
@@ -356,8 +397,12 @@ describe("paquets", () => {
 
 describe("heure et règle d'arrivée", () => {
   it("lit l'heure au fuseau de l'école", () => {
-    // Étiquette « Z » différente du fuseau de l'école : l'heure affichée par le terminal est lue à l'heure de Kinshasa.
-    expect(interpretTerminalTime({ occurredAt: "2026-12-14T06:25:00Z", clockOffsetSeconds: 0, schoolTimeZone: "" })).toMatchObject({ localTime: "06:25", timeZoneMismatch: true });
+    // Règle de Pacifique : un passage à 7 h 25 à Kinshasa est 7 h 25, quelle que soit l'étiquette de fuseau du terminal
+    // (horloge du terminal juste : écart 0). Étiquette « Z » ou « +08:00 » fausse : l'heure affichée est lue à Kinshasa.
+    for (const occurredAt of ["2026-12-14T07:25:00+01:00", "2026-12-14T07:25:00+08:00", "2026-12-14T07:25:00Z"]) {
+      expect(interpretTerminalTime({ occurredAt, clockOffsetSeconds: 0, schoolTimeZone: "" }), occurredAt).toMatchObject({ localTime: "07:25", occurredAtUtc: "2026-12-14T06:25:00.000Z" });
+    }
+    expect(interpretTerminalTime({ occurredAt: "2026-12-14T07:25:00Z", clockOffsetSeconds: 0, schoolTimeZone: "" })).toMatchObject({ timeZoneMismatch: true });
     expect(interpretTerminalTime({ occurredAt: "2026-12-14T07:25:00+01:00", clockOffsetSeconds: 0, schoolTimeZone: "Africa/Kinshasa" })).toMatchObject({ localDate: "2026-12-14", schoolDay: "monday", timeZoneMismatch: false, needsReview: false });
   });
 
