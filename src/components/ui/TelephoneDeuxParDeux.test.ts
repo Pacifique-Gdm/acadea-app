@@ -35,6 +35,8 @@ describe("Élèves et Contrôle sur téléphone", () => {
   it("garde l'ordre demandé dans Contrôle, avec un texte d'aide court au téléphone seulement", () => {
     const control = bar("src/modules/control/ControlModule.tsx");
     inOrder(control, ['aria-label="Classe"', "<PaidAmountDropdown", 'placeholder="Filtre"', "Rechercher", "Réinitialiser", "Avertissement", "Historique", "pdf-export-button"]);
-    expect(control).toContain('placeholder={phone ? "Rechercher" : "Nom, prénom ou matricule"}');
+    // Lot 5 (17/12/2026, demande de Pacifique) : texte d'aide court au téléphone ET à l'horizontale (compact) ; ordinateur inchangé.
+    expect(control).toContain('placeholder={compact ? "Rechercher" : "Nom, prénom ou matricule"}');
+    expect(readFileSync(new URL("../../modules/control/ControlModule.tsx", import.meta.url), "utf8")).toContain("const compact = useCompactControls();");
   });
 });
