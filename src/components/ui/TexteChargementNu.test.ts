@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = join(__dirname, "..", "..");
 
-const WORD = "(?:Chargement|Recherche|Vérification|Lecture|Préparation|Traitement)(?![A-Za-zÀ-ÿ])";
+const WORD = "(?:Chargement|Recherche|Vérification|Lecture|Préparation|Traitement|Enregistrement|Envoi|Génération|Suppression|Création|Publication|Connexion|Téléchargement|Actualisation|Patientez|patienter)(?![A-Za-zÀ-ÿ])";
 const TEXT = `${WORD}[^"'\`<>{}\\n]*(?:…|\\.\\.\\.)`;
 /** Texte JSX entre deux balises : <p>Chargement…</p> (l'apostrophe y est permise). */
 const JSX_TEXT = new RegExp(`>\\s*(${WORD}[^<>{}\\n]*(?:…|\\.\\.\\.))\\s*<`, "g");
@@ -58,13 +58,11 @@ function loadingTexts(source: string) {
   for (const match of source.matchAll(JSX_TEXT)) {
     const line = source.slice(source.lastIndexOf("\n", match.index) + 1, match.index);
     const after = source.slice((match.index ?? 0) + match[0].length - 1);
-    if (IN_BUTTON.test(after)) continue;
     if (!line.includes("sr-only") && !line.trimStart().startsWith("//") && !line.trimStart().startsWith("*")) found.push(match[1]);
   }
   for (const match of source.matchAll(LITERAL)) {
     const line = source.slice(source.lastIndexOf("\n", match.index) + 1, (match.index ?? 0) + match[1].length);
     const after = source.slice((match.index ?? 0) + match[0].length);
-    if (IN_BUTTON.test(after)) continue;
     if (NOT_DISPLAYED.test(line) || line.trimStart().startsWith("//") || line.trimStart().startsWith("*")) continue;
     found.push(match[2]);
   }
