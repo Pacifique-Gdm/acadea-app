@@ -20,7 +20,7 @@ import { readPersonName } from "./_lib/personName.js";
 import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
-import { BiometricSyncError, assignBiometricNumber, readBiometricOverview } from "./_lib/biometricSync.js";
+import { BiometricSyncError, acceptPassageTime, assignBiometricNumber, ignorePassages, readBiometricOverview } from "./_lib/biometricSync.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -981,12 +981,14 @@ export default async function handler(req, res) {
       sendJson(res, result ? 200 : 202, result ?? { status: "pending" });
       return;
     }
-    if (action === "biometric-overview" || action === "assign-biometric-number") {
-      // Acadéa-Sync étape 5 : numéros simples au terminal et passages du jour (Administrateur ; Secrétaire en lecture).
-      const write = action === "assign-biometric-number";
+    if (action === "biometric-overview" || action === "assign-biometric-number" || action === "accept-biometric-passage" || action === "ignore-biometric-passages") {
+      // Acadéa-Sync étape 5 : numéros simples, passages du jour, passages à traiter (Administrateur et Secrétaire ;
+      // accepter une heure corrigée : Administrateur seul). Rôles vérifiés dans biometricSync.js.
+      const write = action !== "biometric-overview";
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId || "platform"), action: `biometrics.${action}`, ...(write ? API_RATE_LIMITS.PROVISION_ACCOUNT : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
       try {
-        sendJson(res, 200, write ? await assignBiometricNumber({ db, caller, body }) : await readBiometricOverview({ db, caller, body }));
+        const run = { "assign-biometric-number": assignBiometricNumber, "accept-biometric-passage": acceptPassageTime, "ignore-biometric-passages": ignorePassages, "biometric-overview": readBiometricOverview }[action];
+        sendJson(res, 200, await run({ db, caller, body }));
       } catch (error) {
         if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
         throw error;

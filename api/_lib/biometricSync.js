@@ -500,16 +500,21 @@ export async function setTerminalVerificationRule({ db, caller, terminalId, rule
 // ---------------------------------------------------------------------------
 // Étape 5 : numéros simples et passages vus par l'école.
 // ---------------------------------------------------------------------------
-function requireSchoolActor(caller, schoolId, { write }) {
-  const allowed = write ? caller?.role === "school_admin" : caller?.role === "school_admin" || caller?.role === "secretary";
-  if (!allowed) throw refuse(403, "permission-denied", write ? "Seul l'Administrateur attribue les numéros." : "Écran réservé à l'Administrateur et au Secrétaire.");
+// Décision de Pacifique (18/12/2026) : attribuer un numéro et ignorer un passage = Administrateur ET Secrétaire
+// de l'école, chaque action tracée. Accepter une heure corrigée (crée une présence) : Administrateur seul
+// tant que Pacifique n'a pas dit autre chose. Tous les autres rôles sont refusés.
+const SCHOOL_DESK_ROLES = ["school_admin", "secretary"];
+function requireSchoolActor(caller, schoolId, roles = SCHOOL_DESK_ROLES) {
+  if (!roles.includes(caller?.role)) {
+    throw refuse(403, "permission-denied", roles.length === 1 ? "Action réservée à l'Administrateur de l'école." : "Action réservée à l'Administrateur et au Secrétaire de l'école.");
+  }
   if (typeof schoolId !== "string" || !schoolId || caller.schoolId !== schoolId) throw refuse(403, "permission-denied", "Action refusée pour cette école.");
 }
 
 /** Attribue (ou retire si number est vide) le numéro d'un élève ou d'un enseignant. Unique dans l'école. */
 export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now() }) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
-  requireSchoolActor(caller, schoolId, { write: true });
+  requireSchoolActor(caller, schoolId);
   const personType = body?.personType;
   const personId = typeof body?.personId === "string" ? body.personId.trim() : "";
   if (!["student", "teacher"].includes(personType) || !/^[A-Za-z0-9_-]{1,160}$/.test(personId)) throw refuse(400, "invalid-argument", "Personne invalide.");
@@ -549,7 +554,7 @@ export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now
 /** Numéros de l'école, enseignants, passages d'un jour et état des terminaux (jamais la clé ni son hash). */
 export async function readBiometricOverview({ db, caller, body }) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
-  requireSchoolActor(caller, schoolId, { write: false });
+  requireSchoolActor(caller, schoolId);
   const date = typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
   if (!date) throw refuse(400, "invalid-argument", "Date invalide.");
   const [numbers, teachers, passages, terminals] = await Promise.all([
@@ -564,9 +569,116 @@ export async function readBiometricOverview({ db, caller, body }) {
       .filter((user) => user.status !== "inactive" && user.active !== false)
       .map((user) => ({ id: user.id, name: typeof user.name === "string" ? user.name : "" })),
     passages: passages.docs.map((doc) => doc.data())
-      .map(({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification, outcome, flags, lateAfter, terminalId, terminalTime, clockDriftSeconds, correctedLocalTime }) => ({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification: verification ?? null, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId, terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null }))
+      .map(({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification, outcome, flags, lateAfter, terminalId, terminalTime, clockDriftSeconds, correctedLocalTime, resolution }) => ({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification: verification ?? null, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId, terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null, resolution: resolution ? { action: resolution.action, byName: resolution.byName ?? null, at: resolution.at ?? null } : null }))
       .sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     terminals: terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
       .map(({ id, name, location, status, lastSyncAt, timeZoneMismatch, clockNeedsCheck, replacedByTerminalId, verificationRule }) => ({ id, name: name ?? "", location: location ?? "", status: status ?? "unconfigured", lastSyncAt: lastSyncAt ?? null, timeZoneMismatch: timeZoneMismatch === true, clockNeedsCheck: clockNeedsCheck === true, replaced: Boolean(replacedByTerminalId), verificationRule: VERIFICATION_RULES.includes(verificationRule) ? verificationRule : DEFAULT_VERIFICATION_RULE })),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Passages à traiter : accepter l'heure corrigée, ignorer (décisions de Pacifique du 18/12/2026).
+// ---------------------------------------------------------------------------
+const PENDING_OUTCOMES = new Set(["to_check", "unknown_person", "incomplete"]);
+const validPassageId = (value) => typeof value === "string" && /^bp__[A-Za-z0-9_-]{1,200}$/.test(value);
+
+async function readSchoolForAction(db, schoolId) {
+  const snapshot = await db.doc(`schools/${schoolId}`).get();
+  const school = snapshot.exists ? snapshot.data() : null;
+  if (!school || school.status !== "active") throw refuse(409, "failed-precondition", "École inactive.");
+  return school;
+}
+
+/**
+ * « Accepter 07 h 25 » : crée la présence à l'heure corrigée proposée par le serveur, avec la trace
+ * (qui, quand, heure d'origine, heure acceptée). Une présence saisie à la main n'est jamais remplacée.
+ */
+export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }) {
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
+  requireSchoolActor(caller, schoolId, ["school_admin"]);
+  if (!validPassageId(body?.passageId)) throw refuse(400, "invalid-argument", "Passage invalide.");
+  const school = await readSchoolForAction(db, schoolId);
+  const timeZone = resolveSchoolTimeZone(school.timeZone);
+  const nowIso = new Date(nowMs).toISOString();
+  const passageRef = db.doc(`biometricPassages/${body.passageId}`);
+
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(passageRef);
+    const passage = snapshot.exists ? snapshot.data() : null;
+    // Passage absent ou d'une autre école : même réponse (rien à deviner).
+    if (!passage || passage.schoolId !== schoolId) throw refuse(404, "not-found", "Passage introuvable dans cette école.");
+    if (passage.resolution) throw refuse(409, "already-resolved", "Ce passage a déjà été traité.");
+    if (passage.outcome !== "to_check" || !passage.correctedLocalTime || !passage.correctedLocalDate) throw refuse(409, "failed-precondition", "Ce passage n'a pas d'heure corrigée à accepter.");
+    if (!passage.personId || !passage.personType) throw refuse(409, "unknown-person", "Numéro inconnu : attribuez d'abord le numéro à une personne.");
+
+    const [hour, minute] = String(passage.correctedLocalTime).split(":").map(Number);
+    const [year, month, day] = String(passage.correctedLocalDate).split("-").map(Number);
+    const acceptedInstant = wallTimeToInstant({ year, month, day, hour, minute, second: 0 }, timeZone);
+    const acceptedAtUtc = new Date(acceptedInstant).toISOString();
+    const weekday = SCHOOL_DAYS[new Date(`${passage.correctedLocalDate}T12:00:00Z`).getUTCDay()] ?? null;
+
+    let person = null;
+    if (passage.personType === "student") {
+      const studentSnapshot = await transaction.get(db.doc(`students/${passage.personId}`));
+      const student = studentSnapshot.exists ? studentSnapshot.data() : null;
+      if (!student || student.schoolId !== schoolId || student.schoolYearId !== passage.schoolYearId || student.deletedAt) throw refuse(404, "not-found", "Élève introuvable dans cette école.");
+      person = { className: student.className, option: student.option };
+    }
+    const settingsSnapshot = await transaction.get(db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, passage.schoolYearId)}`));
+    const rule = resolveArrivalRule(settingsSnapshot.exists ? settingsSnapshot.data() : undefined, person, weekday);
+    const outcome = rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
+
+    let attendanceWritten = false;
+    if (passage.personType === "student" && (outcome === "present" || outcome === "late")) {
+      const attendanceRef = db.doc(`attendance/${attendanceId(schoolId, passage.schoolYearId, passage.personId, passage.correctedLocalDate)}`);
+      const existingSnapshot = await transaction.get(attendanceRef);
+      const existing = existingSnapshot.exists ? existingSnapshot.data() : null;
+      if (existing && existing.source !== "biometric") throw refuse(409, "manual-attendance", "Une présence a déjà été saisie à la main pour ce jour : elle n'est jamais remplacée.");
+      if (!existing || (typeof existing.recordedAt === "string" && existing.recordedAt > acceptedAtUtc)) {
+        transaction.set(attendanceRef, {
+          id: attendanceRef.path.split("/")[1], schoolId, schoolYearId: passage.schoolYearId, studentId: passage.personId, attendanceDate: passage.correctedLocalDate,
+          status: outcome, recordedAt: acceptedAtUtc, recordedBy: `terminal:${passage.terminalId}`, source: "biometric", biometricPassageId: passage.id,
+          acceptedBy: caller.uid, acceptedAt: nowIso,
+        });
+        attendanceWritten = true;
+      }
+    }
+    const resolution = {
+      action: "accepted", by: caller.uid, byRole: caller.role, byName: caller.name ?? caller.uid, at: nowIso,
+      originalTerminalTime: passage.terminalTime ?? null, originalLocalTime: passage.localTime ?? null,
+      acceptedLocalDate: passage.correctedLocalDate, acceptedLocalTime: passage.correctedLocalTime, acceptedAtUtc,
+    };
+    transaction.update(passageRef, { resolution, acceptedOutcome: outcome, attendanceWritten: passage.attendanceWritten === true || attendanceWritten });
+    const auditRef = db.collection("auditLogs").doc();
+    transaction.set(auditRef, { id: auditRef.id, eventType: "biometric.passage_accepted", schoolId, actorId: caller.uid, actorRole: caller.role, actorName: caller.name ?? caller.uid,
+      action: `Heure corrigée acceptée : ${passage.localTime ?? "?"} → ${passage.correctedLocalTime} (n° ${passage.personNumber})`, resourceType: "biometricPassage", resourceId: passage.id, source: "server", createdAt: nowIso });
+    return { passageId: passage.id, outcome, attendanceWritten, resolution };
+  });
+}
+
+/** « Ignorer » : le passage reste gardé (rien n'est effacé), marqué ignoré avec qui et quand. 100 au plus. */
+export async function ignorePassages({ db, caller, body, nowMs = Date.now() }) {
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
+  requireSchoolActor(caller, schoolId);
+  const ids = Array.isArray(body?.passageIds) ? [...new Set(body.passageIds)] : [];
+  if (!ids.length || ids.length > 100 || !ids.every(validPassageId)) throw refuse(400, "invalid-argument", "Liste de passages invalide (1 à 100).");
+  await readSchoolForAction(db, schoolId);
+  const nowIso = new Date(nowMs).toISOString();
+  return db.runTransaction(async (transaction) => {
+    const refs = ids.map((id) => db.doc(`biometricPassages/${id}`));
+    const snapshots = [];
+    for (const ref of refs) snapshots.push(await transaction.get(ref));
+    snapshots.forEach((snapshot) => {
+      const passage = snapshot.exists ? snapshot.data() : null;
+      if (!passage || passage.schoolId !== schoolId) throw refuse(404, "not-found", "Passage introuvable dans cette école.");
+      if (passage.resolution) throw refuse(409, "already-resolved", "Un de ces passages a déjà été traité.");
+      if (!PENDING_OUTCOMES.has(passage.outcome)) throw refuse(409, "failed-precondition", "Seuls les passages à traiter peuvent être ignorés.");
+    });
+    const resolution = { action: "ignored", by: caller.uid, byRole: caller.role, byName: caller.name ?? caller.uid, at: nowIso };
+    refs.forEach((ref) => transaction.update(ref, { resolution }));
+    const auditRef = db.collection("auditLogs").doc();
+    transaction.set(auditRef, { id: auditRef.id, eventType: "biometric.passages_ignored", schoolId, actorId: caller.uid, actorRole: caller.role, actorName: caller.name ?? caller.uid,
+      action: `${ids.length} passage(s) ignoré(s)`, resourceType: "biometricPassage", resourceId: ids.join(",").slice(0, 400), source: "server", createdAt: nowIso });
+    return { ignored: ids.length, resolution };
+  });
 }
