@@ -45,6 +45,7 @@ import { schoolSectionLabels } from "../../utils/schoolConfig";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { usePhoneBack } from "../ui/phoneBack";
 import { Notice } from "../ui/Notice";
+import { ButtonLoading, StatusLoading } from "../ui";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -488,7 +489,7 @@ export function ValvesDrawerContent({
     <div className="grid min-w-0 gap-4">
       {canManage && (
         <>
-        {isPublishing && <Notice tone="info">Publication en cours. Veuillez patienter...</Notice>}
+        {isPublishing && <StatusLoading label="Publication en cours, veuillez patienter…" className="text-sm text-slate-600" />}
         <fieldset disabled={isPublishing} aria-busy={isPublishing} data-form-grid="single" className={`grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3 transition ${isPublishing ? "pointer-events-none opacity-60 blur-[1px]" : ""}`}>
           <p className="text-sm font-bold text-ink">{editingId ? "Modifier la publication" : "Ajouter une publication"}</p>
           {feedback && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{feedback}</p>}
@@ -551,7 +552,7 @@ export function ValvesDrawerContent({
               Les nouvelles pièces jointes sont temporairement suspendues pour maîtriser les coûts de stockage.
             </Notice>
           )}
-          {isPreparingAttachment && <p className="text-sm font-semibold text-slate-600">Préparation du fichier...</p>}
+          {isPreparingAttachment && <StatusLoading label="Préparation du fichier…" className="text-sm font-semibold text-slate-600" />}
           {publishProgress && <p className="text-sm font-semibold text-slate-600">{publishProgress}</p>}
           <AttachmentsList attachments={attachments} onRemove={isPublishing || isPreparingAttachment ? undefined : removeAttachment} />
           {attachments.length > 0 && (
@@ -575,8 +576,8 @@ export function ValvesDrawerContent({
           )}
           <div className="flex flex-wrap gap-2">
             <button onClick={savePublication} type="button" className="primary-button w-full justify-center disabled:opacity-50" disabled={publishDisabled}>
-              <Upload className={`h-4 w-4 ${isPublishing ? "animate-spin" : ""}`} />
-              {isPublishing ? "Publication..." : isPreparingAttachment ? "Préparation..." : editingId ? "Enregistrer" : "Publier"}
+              <Upload className="h-4 w-4" />
+              <ButtonLoading busy={isPublishing || isPreparingAttachment} label={isPublishing ? "Publication de l'avis…" : "Préparation du fichier…"} shortLabel={isPublishing ? "Publication…" : "Préparation…"}>{editingId ? "Enregistrer" : "Publier"}</ButtonLoading>
             </button>
             {editingId && <button onClick={resetForm} type="button" className="secondary-button" disabled={isPublishing}>Annuler</button>}
           </div>
@@ -610,7 +611,7 @@ export function ValvesDrawerContent({
               {canManage && (
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <button onClick={() => void refreshPublicationAudience(publication)} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" title="Mettre à jour le public" aria-label="Mettre à jour le public" disabled={Boolean(refreshingAudienceId)}>
-                    <Users className={`h-4 w-4 ${refreshingAudienceId === publication.id ? "animate-pulse" : ""}`} />
+                    <ButtonLoading busy={refreshingAudienceId === publication.id} label="Mise à jour du public de l'avis…" shortLabel="Mise à jour…"><Users className="h-4 w-4" /></ButtonLoading>
                   </button>
                   <button onClick={() => editPublication(publication)} type="button" className="rounded bg-slate-100 p-2 text-slate-700" title="Modifier">
                     <Edit3 className="h-4 w-4" />

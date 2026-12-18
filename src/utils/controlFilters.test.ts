@@ -111,9 +111,10 @@ describe("filtres du Contrôle", () => {
     expect(source).toContain('{ value: "arrears-lt", label: "Arriérés <" }');
     expect(source).toContain('return matchesAllFeesPaidFilter(row.feeSummaries, deferredAmountComparator, thresholdMinor);');
     expect(adminBar).toContain('className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0"');
-    expect(adminBar).toContain('<Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "PDF"}');
+    // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton PDF.
+    expect(adminBar).toContain('<Download className="h-4 w-4" /> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>');
     expect(adminBar.indexOf('<PaidAmountDropdown')).toBeLessThan(adminBar.indexOf('<MoneyInput value={amountThreshold}'));
-    expect(adminBar.indexOf('<MoneyInput value={amountThreshold}')).toBeLessThan(adminBar.indexOf(': "PDF"}'));
+    expect(adminBar.indexOf('<MoneyInput value={amountThreshold}')).toBeLessThan(adminBar.indexOf('{"PDF"}</ButtonLoading>')); // 18/12/2026 : chargement officiel
     expect(adminBar).toContain('title="Réinitialiser" aria-label="Réinitialiser"');
     expect(adminBar).toContain('title="Avertissement" aria-label="Avertissement"');
     expect(adminBar).not.toContain(" /> Imprimer");

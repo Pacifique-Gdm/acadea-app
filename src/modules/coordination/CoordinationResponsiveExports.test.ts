@@ -13,7 +13,7 @@ describe("responsive et exports Coordination", () => {
       expect(source).not.toContain("Télécharger les paiements PDF");
       expect(source).not.toContain("Télécharger les dépenses PDF");
       expect(source).not.toContain("exportCoordinationFinancialTransactions");
-      expect(source).toContain(': "PDF"}');
+      expect(source).toContain('{"PDF"}</ButtonLoading>'); // 18/12/2026 : chargement officiel dans le bouton PDF
       expect(source).not.toContain("createPaymentTransaction");
       expect(source).not.toContain("createExpenseTransaction");
     }

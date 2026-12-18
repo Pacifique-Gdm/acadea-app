@@ -4,7 +4,7 @@ import { useAdSuppression } from "../../services/adSuppression";
 import { supportBalance } from "../../../api/_lib/socialSupportMath.js";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bell, Download, Edit3, Plus, RotateCcw, Search, Trash2, TriangleAlert, X } from "lucide-react";
-import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton } from "../../components/ui";
+import { AdminDrawer, Field, FormPanel, Metric, MoneyInput, SectionTitle, LoadingSkeleton, ButtonLoading } from "../../components/ui";
 import { PersonnelPaymentForm } from "../../components/personnel/PersonnelPaymentForm";
 import { ALLOCATION_SETUP_BANNER, AllocationRubricSelect, formatRubricAmount, rubricSpendCheck, useAllocationSpendOptions } from "../../components/AllocationRubricSelect";
 import { AllocationSubRubricSelect, subRubricBlocks, subRubricSpendCheck, subRubricSpendError } from "../../components/AllocationSubRubricSelect";
@@ -66,6 +66,7 @@ import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { StatusLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 
 type ControlYearData = {
@@ -1321,7 +1322,7 @@ export function ControlModule({
             className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
           >
-            {paymentHistory.isLoadingMore ? "Chargement..." : "Charger plus"}
+            <ButtonLoading busy={paymentHistory.isLoadingMore} label="Chargement des paiements…" shortLabel="Chargement…">Charger plus</ButtonLoading>
           </button>
         )}
       </>
@@ -1376,7 +1377,7 @@ export function ControlModule({
             className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50"
             type="button"
           >
-            {expenseHistory.isLoadingMore ? "Chargement..." : "Charger plus"}
+            <ButtonLoading busy={expenseHistory.isLoadingMore} label="Chargement des dépenses…" shortLabel="Chargement…">{"Charger plus"}</ButtonLoading>
           </button>
         )}
       </div>
@@ -1543,7 +1544,7 @@ export function ControlModule({
           <ErrorNotice error={filterArrearsError} onRetry={filterArrearsErrorRetry.retry} load="Les arriérés n'ont pas pu être chargés" />
           <ErrorNotice error={pdfExportError} onRetry={() => void printFilteredStudents()} />
           <ErrorNotice error={receiptAction.error} />
-          {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
+          {receiptAction.pending.length > 0 && <StatusLoading label="Préparation du reçu PDF…" />}
           <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center lg:gap-1.5" data-page-line style={phone ? { gridTemplateColumns: "repeat(4, minmax(0, 1fr))", columnGap: "0.25rem" } : undefined}>
               <select value={controlClassKey} onChange={(event) => setControlClassKey(event.target.value)} className="h-10 min-w-0 w-full rounded border border-slate-200 bg-white px-2 text-sm lg:flex-1 lg:basis-0" style={phoneCell} aria-label="Classe">
                 <option value="" disabled hidden>Classe</option>
@@ -1576,7 +1577,7 @@ export function ControlModule({
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
               <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" style={phoneLastPdf} type="button">
-                <Download className="h-4 w-4" /> {pdfExporting ? "En cours..." : "PDF"}
+                <Download className="h-4 w-4" /> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
               </button>
           </div>
         </div>
@@ -1666,7 +1667,7 @@ export function ControlModule({
             {selectedPaymentFee && selectedPaymentFeeRemaining === 0 && <Notice tone="wait">Ce type de frais est déjà soldé.</Notice>}
             <MoneyInput value={amount} onChange={setAmount} max={selectedPaymentFeeRemaining} disabled={isPaymentEntryDisabled} className="input disabled:opacity-60" />
             <textarea value={paymentNote} onChange={(event) => setPaymentNote(event.target.value)} maxLength={1000} className="input min-h-20" placeholder="Description du paiement (facultatif)" />
-            <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button justify-center disabled:opacity-50"><Plus className="h-4 w-4" /> {paymentSubmitting ? "Enregistrement…" : "Enregistrer"}</button>
+            <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button justify-center disabled:opacity-50"><Plus className="h-4 w-4" /> <ButtonLoading busy={paymentSubmitting} label="Enregistrement du paiement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
           </FormPanel>
         )}
         {canPay && (
@@ -1684,7 +1685,7 @@ export function ControlModule({
             <AllocationSubRubricSelect spend={expenseSpend} rubricId={allocationRubricId} value={allocationSubRubricId} onChange={setAllocationSubRubricId} debitMinor={expenseDebitCents}/>
             {renderExpenseCashBalance(expenseDebitCents, "Montant à décaisser", true)}
             <textarea value={expenseDescription} onChange={(event) => setExpenseDescription(event.target.value)} className="input min-h-24" placeholder="Description" />
-            <button onClick={saveExpense} disabled={isExpenseEntryIncomplete || expenseRubricBlocked || expenseSubmitting || expenseCashLoading || !expenseCashBalance || expenseCashInsufficient} className="primary-button justify-center"><Plus className="h-4 w-4" /> {expenseSubmitting ? "Enregistrement…" : "Enregistrer"}</button>
+            <button onClick={saveExpense} disabled={isExpenseEntryIncomplete || expenseRubricBlocked || expenseSubmitting || expenseCashLoading || !expenseCashBalance || expenseCashInsufficient} className="primary-button justify-center"><Plus className="h-4 w-4" /> <ButtonLoading busy={expenseSubmitting} label="Enregistrement de la dépense…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
           </FormPanel>
         )}
       </div>
@@ -1692,7 +1693,7 @@ export function ControlModule({
       {user.role === "cashier" && cashierControlDrawer && (
         <AdminDrawer title={cashierDrawerTitle} onClose={() => setCashierControlDrawer(null)} closeLabel={`Fermer ${cashierDrawerTitle}`}>
           <ErrorNotice error={receiptAction.error} />
-          {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
+          {receiptAction.pending.length > 0 && <StatusLoading label="Préparation du reçu PDF…" />}
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
             Type d'enregistrement
             <select aria-label="Type d'enregistrement" className="input min-w-0 w-full" value={cashierControlDrawer} onChange={(event) => setCashierControlDrawer(event.target.value as "payment" | "expense" | "personnel" | "inflow" | "former")}>
@@ -1777,7 +1778,7 @@ export function ControlModule({
               </label>
               <div className={paymentStudentRecordRights.canCreate ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"}>
                 {paymentStudentRecordRights.canCreate && <button type="button" onClick={() => setPaymentStudentRecord({ mode: "create" })} disabled={paymentSubmitting} className="secondary-button min-w-0 justify-center gap-1 whitespace-nowrap px-2 text-[13px] sm:text-sm disabled:opacity-50"><Plus className="h-4 w-4 shrink-0" aria-hidden="true" /> Ajouter un élève</button>}
-                <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-0 w-full justify-center whitespace-normal" type="button"><Plus className="h-4 w-4 shrink-0" /> {paymentSubmitting ? "Enregistrement…" : "Enregistrer"}</button>
+                <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-0 w-full justify-center whitespace-normal" type="button"><Plus className="h-4 w-4 shrink-0" /> <ButtonLoading busy={paymentSubmitting} label="Enregistrement du paiement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
               </div>
               {paymentStudentRecord && (paymentStudentRecordRights.canCreate || paymentStudentRecordRights.canEdit) && (
                 <StudentRecordDrawer
@@ -1873,7 +1874,7 @@ export function ControlModule({
                 placeholder="Référence / pièce (facultatif)"
               />
               <ErrorNotice error={expenseError} onRetry={() => void saveExpense()} />
-              <button onClick={saveExpense} disabled={isExpenseEntryIncomplete || expenseRubricBlocked || expenseSubmitting || expenseCashLoading || !expenseCashBalance || expenseCashInsufficient} className="primary-button w-full justify-center" type="button"><Plus className="h-4 w-4" /> {expenseSubmitting ? "Enregistrement…" : "Enregistrer"}</button>
+              <button onClick={saveExpense} disabled={isExpenseEntryIncomplete || expenseRubricBlocked || expenseSubmitting || expenseCashLoading || !expenseCashBalance || expenseCashInsufficient} className="primary-button w-full justify-center" type="button"><Plus className="h-4 w-4" /> <ButtonLoading busy={expenseSubmitting} label="Enregistrement de la dépense…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
             </>
           )}
         </AdminDrawer>
@@ -1887,7 +1888,7 @@ export function ControlModule({
         <AdminDrawer title="Historique" onClose={() => setHistoryOpen(false)} closeLabel="Fermer l'historique">
           <DrawerVerticalScrollBar />
           <ErrorNotice error={receiptAction.error} />
-          {receiptAction.pending.length > 0 && <p role="status">Préparation du PDF…</p>}
+          {receiptAction.pending.length > 0 && <StatusLoading label="Préparation du reçu PDF…" />}
           {/* Ordinateur : le type et la recherche sur une seule ligne (data-drawer-line, styles.css). Téléphone : un par ligne. */}
           <div className="space-y-3" data-drawer-line>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list-wide">
@@ -2003,7 +2004,7 @@ export function ControlModule({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button onClick={closeEditExpense} className="secondary-button justify-center" type="button">Annuler</button>
             <button onClick={updateExpense} disabled={!canManageExpenses || financialMutationId === expenseEditTarget.id || expenseEditDeltaCents > 0 && (expenseCashLoading || !expenseCashBalance || expenseEditCashInsufficient)} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
-              {financialMutationId === expenseEditTarget.id ? "Enregistrement…" : "Enregistrer"}
+              <ButtonLoading busy={financialMutationId === expenseEditTarget.id} label="Enregistrement de la dépense…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
             </button>
           </div>
         </AdminDrawer>

@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { ErrorNotice } from "../../components/ui";
 import { VISIT_TONE_CLASS, type VisitTone } from "./visitDisplay";
+import { ButtonLoading } from "../../components/ui";
 
 export const visitCard = "grid min-w-0 content-start gap-2 rounded border border-slate-200 bg-white p-3 shadow-sm";
 export const visitArticle = "flex h-full min-w-0 flex-col items-stretch gap-2 rounded border border-slate-200 bg-white p-3 text-left shadow-sm";
@@ -41,7 +42,7 @@ export function DeleteQuestion({ title, summary, warning, busy, error, onCancel,
       <ErrorNotice error={error} />
       <TwoButtons>
         <VisitButton onClick={onCancel} disabled={busy}>Annuler</VisitButton>
-        <VisitButton primary danger icon={Trash2} onClick={onConfirm} disabled={busy}>{busy ? "Suppression…" : "Supprimer"}</VisitButton>
+        <VisitButton primary danger icon={Trash2} onClick={onConfirm} disabled={busy}><ButtonLoading busy={busy} label="Suppression de la fiche…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading></VisitButton>
       </TwoButtons>
     </div>
   </div>;

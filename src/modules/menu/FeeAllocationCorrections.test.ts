@@ -25,7 +25,8 @@ describe("1. mise à jour seulement s'il y a un changement", () => {
   });
   it("aucun message pour une mise à jour normale : seulement au-delà de 2 secondes", () => {
     expect(drawer).toContain("setTimeout(() => setSlowCheck(true), 2000)");
-    expect(drawer).toContain("{slowCheck && checking && !loading && <p role=\"status\"");
+    // 18/12/2026 (chargement officiel partout) : « Mise à jour… » nu remplacé par le chargement officiel décrit.
+    expect(drawer).toContain('{slowCheck && checking && !loading && <div className="grid gap-1 text-xs text-slate-600"><StatusLoading label="Vérification des montants…" />');
   });
 });
 

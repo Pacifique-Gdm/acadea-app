@@ -9,6 +9,7 @@ import { useSchoolLogo } from "../../hooks/useSchoolLogo";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 export function SchoolInformationEditDrawer({
   school,
@@ -43,7 +44,7 @@ export function SchoolInformationEditDrawer({
             Annuler
           </button>
           <button type="button" className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!canSave} onClick={() => onSave(draft, confirmation)}>
-            {saving ? "Enregistrement…" : "Enregistrer"}
+            <ButtonLoading busy={saving} label="Enregistrement des informations…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
           </button>
         </div>
       )}

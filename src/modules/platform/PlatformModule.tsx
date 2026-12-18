@@ -71,6 +71,8 @@ import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
+import { StatusLoading } from "../../components/ui";
 
 /** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
 const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
@@ -1293,7 +1295,7 @@ export function PlatformModule({
           <input aria-label="Phrase de confirmation du logo" value={platformLogoConfirmation} onChange={(event) => setPlatformLogoConfirmation(event.target.value)} className="input" autoComplete="off" disabled={platformLogoSaving} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={platformLogoSaving} onClick={() => { setPlatformLogoAction(null); setPlatformLogoConfirmation(""); }}>Annuler</button>
-            <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={platformLogoSaving || platformLogoConfirmation !== (platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO")} onClick={() => void savePlatformLogo(platformLogoAction === "delete" ? "" : platformLogoDraft)}>{platformLogoSaving ? "Enregistrement…" : "Confirmer"}</button>
+            <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={platformLogoSaving || platformLogoConfirmation !== (platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO")} onClick={() => void savePlatformLogo(platformLogoAction === "delete" ? "" : platformLogoDraft)}><ButtonLoading busy={platformLogoSaving} label="Enregistrement du logo…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
           </div>
         </div>}
         <button onClick={() => { if (platformLogoDraft) { setPlatformLogoAction("save"); setPlatformLogoConfirmation(""); setPlatformLogoError(""); } }} className="primary-button w-full justify-center" type="button" disabled={platformLogoSaving || !platformLogoDraft || platformLogoDraft === platformLogoUrl}>
@@ -1373,7 +1375,7 @@ export function PlatformModule({
           className="primary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
         >
-          <Plus className="h-4 w-4" /> {provisioningLoading ? "Création..." : "Créer"}
+          <Plus className="h-4 w-4" /> <ButtonLoading busy={provisioningLoading} label="Création de l'école…" shortLabel="Création…">{"Créer"}</ButtonLoading>
         </button>
       </>
     );
@@ -1472,8 +1474,8 @@ export function PlatformModule({
               </div>
 
               <div className="grid min-w-0 gap-3">
-                {schoolDrawerLoadingId && <Notice tone="info" role="status">Ouverture de l'école…</Notice>}
-                {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2 inline-block h-2 w-2 animate-pulse rounded-full bg-slate-400 align-middle" aria-label="Recherche en cours" data-school-search-slow />}</p>}
+                {schoolDrawerLoadingId && <StatusLoading label="Ouverture de l’école…" className="text-sm text-slate-600" />}
+                {serverSearch.schools && <p className="text-sm text-slate-600" role="status" data-school-search-total>{schoolCountLabel(serverSearch.total)}{searchIsSlow && <span className="ml-2" data-school-search-slow><StatusLoading inline label="Recherche des écoles…" /></span>}</p>}
                 <ErrorNotice error={serverSearch.error} onRetry={serverSearch.retry} load="Les écoles recherchées n'ont pas pu être chargées" />
                 {listedSchools.length === 0 && !serverSearch.loading && (
                   <div className="rounded border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
@@ -1489,13 +1491,13 @@ export function PlatformModule({
                     onSelect={() => openSchoolDrawer(school.id)}
                   />
                 ))}
-                {serverSearch.hasMore && <button type="button" className="secondary-button justify-center" disabled={serverSearch.loading} onClick={serverSearch.loadMore}>{serverSearch.loading ? "Chargement…" : `Voir plus (${countLabel(serverSearch.total - (serverSearch.schools?.length ?? 0), "restante")})`}</button>}
+                {serverSearch.hasMore && <button type="button" className="secondary-button justify-center" disabled={serverSearch.loading} onClick={serverSearch.loadMore}><ButtonLoading busy={serverSearch.loading} label="Chargement des écoles…" shortLabel="Chargement…">{`Voir plus (${countLabel(serverSearch.total - (serverSearch.schools?.length ?? 0), "restante")})`}</ButtonLoading></button>}
               </div>
             </section>
           )}
 
           <KeptTab id="coordinations" active={platformView} visited={visitedViews}>
-            <CoordinationManagement schools={visibleSchools} coordinations={coordinations} coordinationError={coordinationLoadError} onSchoolUpdated={(school) => updateData({ schools: data.schools.map((item) => item.id === school.id ? school : item) }, { persist: false })} />
+            <CoordinationManagement schools={visibleSchools} coordinations={coordinations} coordinationsLoaded={coordinationsLoaded} coordinationError={coordinationLoadError} onSchoolUpdated={(school) => updateData({ schools: data.schools.map((item) => item.id === school.id ? school : item) }, { persist: false })} />
           </KeptTab>
 
           <KeptTab id="messages" active={platformView} visited={visitedViews}>
@@ -1666,16 +1668,16 @@ export function PlatformModule({
                       disabled={aiAssistantSaving || !validateSchoolAiMonthlyLimit(Number(aiAssistantMonthlyLimit))}
                       onClick={() => void saveSchoolAiMonthlyLimit(drawerSchool)}
                     >
-                      {aiAssistantSaving ? "Enregistrement…" : "Enregistrer"}
+                      <ButtonLoading busy={aiAssistantSaving} label="Enregistrement de l'assistant…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
                     </button>
                   </div>
                   <div className="flex items-center justify-between gap-3 rounded border border-slate-200 bg-white p-3 text-sm text-slate-700">
                     <span><strong>Utilisation ce mois</strong><br />{drawerAiUsage.monthlyUsage} / {drawerAiUsage.monthlyLimit}</span>
                     <IconHintButton label="Remettre à zéro" disabled={aiAssistantSaving || drawerAiUsage.monthlyUsage === 0} onClick={() => setAiQuotaResetTarget(drawerSchool)}><BackToZeroIcon /></IconHintButton>
                   </div>
-                  {aiQuotaLoading && <Notice tone="info" role="status">Actualisation du quota…</Notice>}
+                  {aiQuotaLoading && <StatusLoading label="Actualisation du quota…" className="text-sm text-slate-600" />}
                   {aiQuotaWarning && <Notice tone="wait" role="alert">{aiQuotaWarning} Fermez puis rouvrez cette fenêtre pour réessayer.</Notice>}
-                  {aiAssistantSaving && <p className="text-sm text-slate-500">Enregistrement en cours…</p>}
+                  {aiAssistantSaving && <StatusLoading label="Enregistrement de l'assistant…" className="text-sm text-slate-500" />}
                   {aiAssistantMessage && <Notice tone="info" role="status">{aiAssistantMessage}</Notice>}
                   <ErrorNotice error={aiAssistantError} />
                 </section>
@@ -1801,7 +1803,7 @@ export function PlatformModule({
                 <ErrorNotice error={historyError} onRetry={loadMoreSchoolHistory} load="L'historique de l'école n'a pas pu être chargé" />
                 {drawerData?.history.hasMore && (
                   <button type="button" className="secondary-button justify-center" disabled={historyLoading} onClick={loadMoreSchoolHistory} data-school-history-more>
-                    {historyLoading ? "Chargement…" : "Voir plus"}
+                    <ButtonLoading busy={historyLoading} label="Chargement de l'historique…" shortLabel="Chargement…">{"Voir plus"}</ButtonLoading>
                   </button>
                 )}
               </div>
@@ -1985,7 +1987,7 @@ export function PlatformModule({
                 disabled={aiAssistantSaving || !canConfirmAiAssistantChange(aiAssistantConfirmation, aiAssistantChangeTarget.enabled)}
                 onClick={() => void confirmSchoolAiAssistantChange()}
               >
-                {aiAssistantSaving ? "Enregistrement…" : "Confirmer"}
+                <ButtonLoading busy={aiAssistantSaving} label="Enregistrement de l'assistant…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
               </button>
             </div>
           </div>
@@ -2008,7 +2010,7 @@ export function PlatformModule({
             <p className="text-sm text-slate-700">La limite mensuelle et l’état d’activation de l’Assistant IA resteront inchangés. Aucune autre école ne sera affectée.</p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button type="button" className="secondary-button justify-center" disabled={aiAssistantSaving} onClick={() => setAiQuotaResetTarget(null)}>Annuler</button>
-              <button type="button" className="primary-button justify-center disabled:cursor-wait disabled:opacity-50" disabled={aiAssistantSaving} onClick={() => void confirmSchoolAiQuotaReset()}>{aiAssistantSaving ? "Réinitialisation…" : "Confirmer la réinitialisation"}</button>
+              <button type="button" className="primary-button justify-center disabled:cursor-wait disabled:opacity-50" disabled={aiAssistantSaving} onClick={() => void confirmSchoolAiQuotaReset()}><ButtonLoading busy={aiAssistantSaving} label="Réinitialisation du quota…" shortLabel="Réinitialisation…">{"Confirmer la réinitialisation"}</ButtonLoading></button>
             </div>
           </div>
         </AdminDrawer>
@@ -2026,7 +2028,7 @@ export function PlatformModule({
             <ErrorNotice error={schoolActionError} />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
-              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}>{schoolStatusSaving ? "Enregistrement…" : "Confirmer"}</button>
+              <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}><ButtonLoading busy={schoolStatusSaving} label="Mise à jour du statut de l'école…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>
             </div>
           </div>
         </AdminDrawer>
@@ -2065,7 +2067,7 @@ export function PlatformModule({
               className="inline-flex min-w-0 items-center justify-center rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               type="button"
             >
-              {schoolDeleteLoading ? "Suppression..." : "Supprimer"}
+              <ButtonLoading busy={schoolDeleteLoading} label="Suppression de l'école…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
             </button>
           </div>
         </AdminDrawer>
@@ -2098,7 +2100,7 @@ export function PlatformModule({
               )}
               <ErrorNotice error={adminSaveError} onRetry={() => void saveAdmin()} />
               <button disabled={!adminFormValid || adminSaving} onClick={saveAdmin} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50">
-                <CheckCircle2 className="h-4 w-4" /> {adminSaving ? "Enregistrement…" : "Enregistrer"}
+                <CheckCircle2 className="h-4 w-4" /> <ButtonLoading busy={adminSaving} label="Enregistrement de l'administrateur…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
               </button>
             </div>
           </section>
@@ -2133,7 +2135,7 @@ export function PlatformModule({
               onClick={() => void confirmCurrencyChange()}
               disabled={currencyChangeLoading || currencyChangeConfirmation !== "CHANGER LA DEVISE"}
             >
-              {currencyChangeLoading ? "Enregistrement..." : "Confirmer"}
+              <ButtonLoading busy={currencyChangeLoading} label="Enregistrement de la monnaie…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
             </button>
           </div>
         </AdminDrawer>
@@ -2172,7 +2174,7 @@ export function PlatformModule({
                 className="inline-flex items-center justify-center rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                 type="button"
               >
-                {adminRemovalLoading ? "Suppression..." : "Confirmer la suppression"}
+                <ButtonLoading busy={adminRemovalLoading} label="Suppression de l'administrateur…" shortLabel="Suppression…">{"Confirmer la suppression"}</ButtonLoading>
               </button>
             </div>
           </div>

@@ -15,6 +15,7 @@ import { GradeNotice } from "./GradeValidationContent";
 import { designateTitular, loadClassesStatus, loadTitularCandidates, type ClassPublicationStatus } from "./gradeValidation";
 import type { StudyClass, StudySubject } from "./studyTypes";
 import { studyClassSection } from "./teacherAssignmentScope";
+import { ButtonLoading } from "../../components/ui";
 
 /** Période et section gardées quand on revient de la fiche ou des options. */
 export type PublicationPlace = { slot: EditableGradingSlot; section?: SchoolSection };
@@ -70,7 +71,7 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
         <div className="grid min-w-0 gap-1">
           <h3 className="break-words font-bold">{item.name}</h3>
           {item.option && <p className="text-sm text-slate-600">Option : {schoolOptionDisplayName(school, item.option)}</p>}
-          {state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement…" shape="rows" count={1} />}
+          {state ? <><span className={`w-fit max-w-full rounded px-2 py-0.5 text-xs font-bold ${state.tone}`}>{state.chip}</span><p className="text-xs text-slate-500">{state.detail}</p></> : !error && !statuses && <LoadingSkeleton label="Chargement de l'état de la classe…" shape="rows" count={1} />}
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
         <div className="grid gap-2">
@@ -109,10 +110,10 @@ export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: {
     <GradeNotice tone="warning" title="Cette classe n'a pas de titulaire.">Dès qu'un titulaire est désigné, lui seul valide les cotes.</GradeNotice>
     <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
       <h3 className="break-words font-bold">{schoolClass.name}</h3>
-      {!candidates ? !loadError && <LoadingSkeleton label="Chargement…" shape="rows" count={1} />
+      {!candidates ? !loadError && <LoadingSkeleton label="Chargement des enseignants de la classe…" shape="rows" count={1} />
         : candidates.length ? <><ChoiceList label="Titulaire" placeholder="Choisir parmi les enseignants de la classe" value={teacherId} options={candidates.map((item) => ({ value: item.id, label: item.name }))} onChange={setTeacherId} /><p className="text-xs text-slate-500">Seuls les enseignants qui ont un cours dans cette classe sont proposés.</p></>
         : <p className="text-slate-600">Aucun enseignant n'a encore de cours dans cette classe. Faites d'abord les affectations.</p>}
     </section>
-    <div className="button-pair"><button type="button" className="secondary-button" onClick={onCancel}>Annuler</button><button type="button" className="primary-button" disabled={busy || !teacherId} onClick={() => void save()}>{busy ? "Chargement…" : "Désigner le titulaire"}</button></div>
+    <div className="button-pair"><button type="button" className="secondary-button" onClick={onCancel}>Annuler</button><button type="button" className="primary-button" disabled={busy || !teacherId} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du titulaire…" shortLabel="Enregistrement…">{"Désigner le titulaire"}</ButtonLoading></button></div>
   </div>;
 }

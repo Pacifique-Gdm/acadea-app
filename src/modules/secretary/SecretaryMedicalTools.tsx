@@ -16,6 +16,7 @@ import { buildSecretaryStatistics, filterSecretaryStatisticsStudents, secretaryS
 import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { withPhotoForPdf } from "../../services/studentPhotoStorage";
 import { loneHalfIndexes } from "../../components/ui/formGridLoneFields";
+import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 
 const statusPresentation = {
@@ -146,7 +147,7 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
       <form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <MedicalRecordFields mode="edit" input={input} onChange={setInput} />
         {message && <p className="rounded border bg-white p-3 text-sm">{message}</p>}
-        <button className="primary-button justify-center" type="submit" disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</button>
+        <button className="primary-button justify-center" type="submit" disabled={saving}><ButtonLoading busy={saving} label="Enregistrement de la fiche médicale…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
       </form>
     </AdminDrawer>}
     {viewingStudent && <AdminDrawer title={`Fiche médicale · ${viewingStudent.nom} ${viewingStudent.prenom}`} onClose={() => setViewingStudent(null)} closeLabel="Fermer">

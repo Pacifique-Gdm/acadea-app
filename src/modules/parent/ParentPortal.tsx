@@ -48,6 +48,8 @@ import { childProgressBarTone, childProgressLabelTone } from "../../utils/childP
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
+import { StatusLoading } from "../../components/ui";
 
 type ParentTab = "children" | "messages" | "menu";
 
@@ -389,7 +391,7 @@ export function ParentPortal({
     <div className="flex h-screen flex-col overflow-hidden bg-[#f6f8fb]">
       {renderEnvironmentBanner()}
       <ErrorNotice error={receiptAction.error} />
-      {receiptAction.pending.length > 0 && <p role="status">Préparation du reçu PDF…</p>}
+      {receiptAction.pending.length > 0 && <StatusLoading label="Préparation du reçu PDF…" />}
       {renderHeader({
         unreadNotifications: unread,
         notificationsOpen: parentMessageDrawerOpen,
@@ -590,7 +592,7 @@ export function ParentPortal({
                 <div className="grid gap-1 rounded bg-slate-50 p-3 text-sm text-slate-600">
                   <p className="font-semibold">
                     Messages envoyés sur 12 heures : {parentMessageQuota ? parentMessageQuota.messageCount : 0}/3
-                    {isParentMessageQuotaLoading ? " · Chargement..." : ""}
+                    {isParentMessageQuotaLoading ? <> · <StatusLoading inline label="Chargement du quota…" /></> : ""}
                   </p>
                   {parentMessageQuotaReached && (
                     <Notice tone="error">Vous avez atteint la limite de 3 messages pour 12 heures. L'envoi sera de nouveau possible à la fin de cette période.</Notice>
@@ -601,7 +603,7 @@ export function ParentPortal({
                   disabled={!isParentMessageFormComplete || parentMessageQuotaReached || isSendingParentMessage}
                   className="primary-button transition disabled:cursor-not-allowed disabled:opacity-50 disabled:blur-[0.2px]"
                 >
-                  <MessageSquare className="h-4 w-4" /> {isSendingParentMessage ? "Envoi..." : "Envoyer"}
+                  <MessageSquare className="h-4 w-4" /> <ButtonLoading busy={isSendingParentMessage} label="Envoi du message…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading>
                 </button>
               </form>
             </FormPanel>

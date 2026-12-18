@@ -24,6 +24,7 @@ import { HeaderRotation } from "./HeaderRotation";
 import { RefreshArrow } from "./RefreshArrow";
 import { usePhoneBack } from "../ui/phoneBack";
 import { userInitials } from "../../utils/userInitials";
+import { ButtonLoading } from "../ui";
 
 type HeaderYearData = Pick<AppData, "auditLogs" | "messages" | "notifications" | "parents" | "students" | "users">;
 
@@ -176,7 +177,7 @@ export function Header({
           className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50"
           type="button"
         >
-          {notificationHistory.isLoadingMore ? "Chargement..." : "Charger plus de notifications"}
+          <ButtonLoading busy={notificationHistory.isLoadingMore} label="Chargement des notifications…" shortLabel="Chargement…">{"Charger plus de notifications"}</ButtonLoading>
         </button>
       )}
     </div>

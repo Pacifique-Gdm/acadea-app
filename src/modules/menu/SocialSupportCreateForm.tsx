@@ -15,6 +15,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { supportNatures, supportReasons, supportResponsibleLabel } from "./socialSupportRows";
 import { supportPersonFonction, toSupportPeople } from "./supportPersonnel";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 type Person = { id: string; name: string; role?: string; kind?: "service"; jobTitle?: string };
 type Nature = "full" | "percent" | "fixed";
@@ -370,7 +371,7 @@ export function SocialSupportCreateForm({
       </section>
       <div className="grid gap-1">
         <button type="button" className="primary-button w-full" aria-busy={busy} disabled={busy || !!missing} onClick={() => void confirm()}>
-          {busy ? "Enregistrement…" : "Confirmer la prise en charge"}
+          <ButtonLoading busy={busy} label="Enregistrement de la prise en charge…" shortLabel="Enregistrement…">{"Confirmer la prise en charge"}</ButtonLoading>
         </button>
         {missing && <Notice tone="error" role="status" aria-live="polite" data-testid="support-missing">{missing}</Notice>}
       </div>

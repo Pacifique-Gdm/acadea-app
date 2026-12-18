@@ -17,6 +17,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 export function StudyTeacherCreateContent({ user, school, year, appData, updateData }: {
   user: AppUser;
@@ -133,7 +134,7 @@ export function StudyTeacherCreateContent({ user, school, year, appData, updateD
     <Field label="E-mail" value={email} onChange={(value) => { setEmail(value); setEmailEdited(true); }} />
     <PasswordField label="Mot de passe temporaire" value={password} onChange={(value) => { setPassword(value); setPasswordEdited(true); }} visible={passwordVisible} onToggle={() => setPasswordVisible((current) => !current)} />
     <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={busy || !accountsLoaded || sectionIds.length === 0 || Boolean(personNameDraftProblem(nameDraft)) || !email.trim() || !phone.trim() || !password} onClick={() => void submit()}>
-      <UserRound className="h-4 w-4" /> {busy ? "Création…" : "Créer l’enseignant"}
+      <UserRound className="h-4 w-4" /> <ButtonLoading busy={busy} label="Création de l'enseignant…" shortLabel="Création…">{"Créer l’enseignant"}</ButtonLoading>
     </button>
   </div>;
 }

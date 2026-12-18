@@ -15,6 +15,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { activeParentCount } from "../../utils/dashboardPopulationStats";
 import { formatCount } from "../../utils/numberFormat";
+import { ButtonLoading } from "../ui";
 
 /** Lot 2 (16/12/2026) : toute la fenêtre défile ; on garde la position de la zone qui défile autour de la liste. */
 function scrollParentOf(element: HTMLElement | null): HTMLElement | null {
@@ -236,7 +237,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
             type="button"
             className="primary-button w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <Download className="h-4 w-4" /> {printing ? "Préparation..." : "Imprimer"}
+            <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…">{"Imprimer"}</ButtonLoading>
           </button>
         </div>
         </div>

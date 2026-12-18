@@ -78,9 +78,13 @@ describe("à 320 px", () => {
     expect(source("modules/platform/PlatformModule.tsx")).toContain('placeholder="SUPPRIMER ADMINISTRATEUR"');
     expect(source("components/platform/AdCampaignsDrawer.tsx")).toContain('placeholder="Rechercher une école…"');
   });
-  it("bouton étroit « PDF » : le mot caché « Chargement... » ne le fait plus déborder", () => {
-    const html = renderToStaticMarkup(createElement(AllocationActionButton, { children: "PDF" }));
+  // 17/12/2026 (demande de Pacifique) : le mot caché « Chargement... » est remplacé par le chargement officiel en petit,
+  // posé sur « PDF » qui garde sa place ; aucun mot coupé (« PDF… » ou la pastille seule si la place manque).
+  it("bouton étroit « PDF » : le chargement ne le fait pas déborder et ne coupe aucun mot", () => {
+    const html = renderToStaticMarkup(createElement(AllocationActionButton, { children: "PDF", busy: true, busyLabel: "Génération du PDF…", busyShortLabel: "PDF…" }));
     expect(html).toContain("grid-cols-[minmax(0,auto)]");
-    expect(html).toMatch(/<span class="min-w-0 max-w-full truncate"[^>]*>Chargement\.\.\.</);
+    expect(html).toContain('data-testid="button-loading"');
+    expect(html).not.toContain("Chargement...");
+    expect(html).not.toContain("truncate");
   });
 });

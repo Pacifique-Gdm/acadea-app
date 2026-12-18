@@ -39,6 +39,7 @@ describe("disposition des filtres Coordination et Sous-coordination", () => {
     expect(control).toContain('amountComparator && amountThreshold ? "Recherche des élèves…" : "Chargement du contrôle…"');
     expect(control).toContain("if (pdfExportingRef.current) return;");
     expect(control).toContain("finally { pdfExportingRef.current = false; setPdfExporting(false); }");
-    expect(control).toContain('pdfExporting ? "En cours..." : "PDF"');
+    // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton PDF.
+    expect(control).toContain('<ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>');
   });
 });

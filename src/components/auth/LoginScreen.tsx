@@ -8,6 +8,7 @@ import { markAuthStep } from "../../utils/authPerformance";
 import { userFacingError } from "../../utils/userFacingError";
 import { ARCHIVED_TEACHER_LOGIN_MARKER } from "../../services/auth";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { ButtonLoading } from "../ui";
 
 // Textes de la proposition B : slogan sur la photo et 4 avantages.
 export const LOGIN_SLOGAN = "La gestion scolaire dans ma poche"; // le même que ACADEA_SLOGAN (un test le vérifie)
@@ -313,7 +314,7 @@ export function LoginScreen({
             disabled={loading}
             className="mt-0.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[#1d4ed8] font-semibold text-white transition duration-200 hover:bg-[#1e40af] active:scale-[0.98] active:bg-[#1e40af] disabled:cursor-not-allowed disabled:bg-[#4a6bd0] lg:mt-1 lg:h-14 lg:shadow-[0_16px_34px_rgba(20,33,61,0.22)]"
           >
-            {loading ? "Connexion..." : "Se connecter"}
+            <ButtonLoading busy={loading} label="Connexion en cours…" shortLabel="Connexion…">{"Se connecter"}</ButtonLoading>
           </button>
         </form>
 

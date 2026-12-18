@@ -28,6 +28,7 @@ import { sexLabel } from "../../utils/sexLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { LoadErrorCard } from "../../components/finance/FinancialReadiness";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 
 export interface StudentModuleCapabilities {
@@ -366,7 +367,7 @@ export function StudentsModule({
             ))}
           </select>
           <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0">
-            <Download className="h-4 w-4" /> {isExporting ? "Chargement…" : "PDF"}
+            <Download className="h-4 w-4" /> <ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
           </button>
           </div>
         </div>
@@ -602,7 +603,7 @@ export function StudentsModule({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={terminalBusy} onClick={() => setTerminalStudent(undefined)}>Annuler</button>
-              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}>{terminalBusy ? "Enregistrement…" : terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</button>
+              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}><ButtonLoading busy={terminalBusy} label="Enregistrement de la décision…" shortLabel="Enregistrement…">{terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</ButtonLoading></button>
             </div>
           </div>
         </AdminDrawer>

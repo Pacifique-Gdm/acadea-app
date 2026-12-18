@@ -5,6 +5,7 @@ import { validateOtherSanctionDescriptions } from "../../utils/disciplineValidat
 import { frenchLongDate } from "../../utils/frenchDate";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
+import { ButtonLoading } from "../ui";
 import { Matricule } from "../ui/Matricule";
 
 type NewSanctionInput = {
@@ -322,7 +323,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
         <div className="grid gap-2 sm:grid-cols-2">
           <button onClick={onCancel} className="secondary-button justify-center" type="button">Annuler</button>
           <button onClick={submit} disabled={!canSave} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
-            {isSaving ? "Enregistrement..." : "Enregistrer"}
+            <ButtonLoading busy={isSaving} label="Enregistrement de la sanction…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
           </button>
         </div>
       </div>

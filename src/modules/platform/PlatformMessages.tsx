@@ -15,6 +15,8 @@ import { LoadingSkeleton } from "../../components/ui";
 import { recipientCountLabel, SEND_TO_LABEL } from "../messages/administrativeRecipientSelection";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
+import { StatusLoading } from "../../components/ui";
 
 const roleLabels: Record<PlatformRecipientRole, string> = { coordination_admin: "Coordinations", sub_coordination_admin: "Sous-coordinations", school_admin: "Administrateurs d'école" };
 const searchPlaceholders: Record<PlatformRecipientRole, string> = {
@@ -178,7 +180,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         <legend className="px-1 text-sm font-semibold">{recipientQuestions[role]}</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           {/* Petit lot 3 : rien n'est annoncé (« 1 destinataire trouvé ») avant la première saisie. */}
-          <span data-recipient-count>{!found.loaded ? "Chargement…" : search.trim() ? foundLabel : ""}</span>
+          <span data-recipient-count>{!found.loaded ? <StatusLoading inline label="Chargement des destinataires…" /> : search.trim() ? foundLabel : ""}</span>
         </div>
         {found.recipients.map((recipient) => <label key={recipient.uid} className="flex min-w-0 items-center gap-2 text-sm">
           <input type="checkbox" checked={selectedIds.includes(recipient.uid)} disabled={!selectedIds.includes(recipient.uid) && selected.length >= MAX_PLATFORM_RECIPIENTS} onChange={() => toggle(recipient)} />
@@ -187,13 +189,13 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         {found.emptySchools.map((school) => <p key={school.id} className="text-xs text-slate-400">{school.name} : aucun administrateur actif</p>)}
         {found.loaded && found.recipients.length === 0 && found.emptySchools.length === 0 && <p className="text-sm text-slate-500">Aucun destinataire trouvé.</p>}
         <ErrorNotice error={found.error} onRetry={found.retry} load="Les destinataires n'ont pas pu être chargés" />
-        {found.hasMore && <button type="button" className="secondary-button justify-center" disabled={found.loading} onClick={found.loadMore}>{found.loading ? "Chargement…" : "Voir plus"}</button>}
+        {found.hasMore && <button type="button" className="secondary-button justify-center" disabled={found.loading} onClick={found.loadMore}><ButtonLoading busy={found.loading} label="Chargement des destinataires…" shortLabel="Chargement…">{"Voir plus"}</ButtonLoading></button>}
       </fieldset>
       <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{recipientCountLabel(chosenPlaces, recipientWords[role][0], recipientWords[role][1])}</p>
       {selected.length >= MAX_PLATFORM_RECIPIENTS && <p className="text-xs text-slate-500">200 destinataires au plus par envoi.</p>}
       <input className="input" placeholder="Objet" value={subject} onChange={(event) => setSubject(event.target.value)} />
       <textarea className="input min-h-32" placeholder="Message" value={body} onChange={(event) => setBody(event.target.value)} />
-      <button type="button" className="primary-button justify-center" disabled={sending || !selectedIds.length || !subject.trim() || !body.trim()} onClick={() => void submit()}>{sending ? "Envoi en cours…" : "Envoyer"}</button>
+      <button type="button" className="primary-button justify-center" disabled={sending || !selectedIds.length || !subject.trim() || !body.trim()} onClick={() => void submit()}><ButtonLoading busy={sending} label="Envoi du message…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></button>
       {status && <Notice tone="info" role="status">{status}</Notice>}
     </div>}
     {section === "inbox" && <div className="grid gap-2 rounded border bg-white p-5 shadow-sm">
@@ -201,7 +203,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         <h2 className="text-lg font-bold">Messages et réponses</h2>
         {notifications.length > 0 && <button type="button" className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => void markRead()}>{notifications.length} non {plural(notifications.length, "lu")} · marquer comme lus</button>}
       </div>
-      {inbox?.messages === null && <LoadingSkeleton label="Chargement…" shape="rows" count={3} />}
+      {inbox?.messages === null && <LoadingSkeleton label="Chargement des messages…" shape="rows" count={3} />}
       {inbox?.messages && sorted.length === 0 && <p className="text-sm text-slate-500">Aucun message.</p>}
       {sorted.map((message) => {
         const sender = administrativeSenderDetails(message);
