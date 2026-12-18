@@ -10,7 +10,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
  * - AUCUN MOT COUPÉ : on mesure la place et on montre la description longue (« Chargement des
  *   paiements… ») si elle tient en entier, sinon la courte (« PDF… »), sinon la pastille seule ;
  * - jamais de « … » de coupure (pas de text-overflow) ;
- * - la description longue est toujours lue par les lecteurs d'écran. */
+ * - la description longue est toujours lue par les lecteurs d'écran : elle devient le nom du bouton
+ *   (pas de zone « status » dans un bouton : les navigateurs l'ignorent pour le nom, 18/12/2026). */
 export type ButtonLoadingMode = "long" | "short" | "dot";
 
 /** Largeur de la pastille (w-5) et de l'espace qui la suit (gap-1.5), en pixels. */
@@ -72,7 +73,7 @@ export function ButtonLoading({ busy = true, label, shortLabel, children }: Prop
     <span ref={wrapRef} data-testid="button-loading" data-mode={mode} className="relative inline-flex min-w-0 max-w-full items-center justify-center [gap:inherit]">
       <span aria-hidden="true" className="invisible inline-flex min-w-0 max-w-full items-center justify-center [gap:inherit]">{children}</span>
       <span aria-hidden="true" className="pointer-events-none invisible absolute left-0 top-0 h-0 w-0 overflow-hidden whitespace-nowrap"><span ref={longRef} className="inline-block">{label}</span><span ref={shortRef} className="inline-block">{shortLabel}</span></span>
-      <span role="status" aria-live="polite" className="absolute inset-y-0 flex items-center justify-center gap-1.5 whitespace-nowrap" style={box ? { left: box.left, width: box.width } : { left: 0, right: 0 }}>
+      <span data-button-loading-text="" className="absolute inset-y-0 flex items-center justify-center gap-1.5 whitespace-nowrap" style={box ? { left: box.left, width: box.width } : { left: 0, right: 0 }}>
         <span className="sr-only">{label}</span>
         <LoadingPill />
         {text && <span aria-hidden="true">{text}</span>}
