@@ -9,6 +9,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
   - Répondre à l'expéditeur seul (objet « Re : … ») sur tout message reçu d'une vraie personne ; l'enseignant répond au conseiller qui lui a écrit ; le parent ne répond pas à la Coordination
   - Transférer au personnel de la même école (jamais Super admin, parents, Coordination) ; auteur d'origine et chaîne des transferts écrits par le serveur
 
+## [1.80.3] — 2026-12-18 — Correction
+- Règle de reprise : si le PC n'a pas les textes, les lire depuis le dépôt privé
+
 ## [1.80.2] — 2026-12-18 — Correction
 - À l'horizontale (téléphone et tablette), affichage ordinateur : menu étroit sur le côté, filtres sur une ligne (deux au plus à 640 px), en-tête compact ; le vertical ne change pas
 
