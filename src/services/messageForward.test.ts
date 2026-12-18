@@ -181,8 +181,8 @@ describe("Répondre : tous les messages reçus d'une vraie personne, selon les r
 
   it("trou 1 : l'Enseignant répond au conseiller qui lui a écrit, mais ne lui écrit pas de lui-même", () => {
     expect(replyRouteFor({ senderId: "a", recipientIds: ["t"], schoolId: school }, { id: "t", role: "teacher", schoolId: school }, "pedagogical_advisor")).toBe("school");
-    expect(replyRouteFor({ senderId: "a", senderRole: "orientation_advisor", recipientIds: ["t"], schoolId: school }, { id: "t", role: "teacher", schoolId: school })).toBe("school");
-    expect(replyRouteFor({ senderId: "a", senderRole: "pedagogical_advisor", recipientIds: ["t"], schoolId: "school-b" }, { id: "t", role: "teacher", schoolId: school })).toBeNull();
+    expect(replyRouteFor({ senderId: "a", recipientIds: ["t"], schoolId: school }, { id: "t", role: "teacher", schoolId: school }, "orientation_advisor")).toBe("school");
+    expect(replyRouteFor({ senderId: "a", recipientIds: ["t"], schoolId: "school-b" }, { id: "t", role: "teacher", schoolId: school }, "pedagogical_advisor")).toBeNull();
     expect(SCHOOL_RECIPIENTS_BY_ROLE.teacher.has("pedagogical_advisor")).toBe(false);
   });
 
