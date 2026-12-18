@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assignBiometricNumber, hashTerminalKey, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
-  receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, validateSyncPayload,
+  receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
 } from "./biometricSync.js";
 
 type Row = Record<string, unknown>;
@@ -78,19 +78,44 @@ function seed(): Record<string, Row> {
 }
 
 const noLimit = async () => undefined;
-const event = (eventId: string, occurredAt: string, extra: Row = {}) => ({ eventId, personNumber: "12", occurredAt, verifyMode: "fingerprint", ...extra });
-const body = (events: Row[], extra: Row = {}) => ({ serialNumber: "SN-A-001", clockOffsetSeconds: 3, events, ...extra });
+// Un passage exactement comme Acadéa Sync l'envoie (toAcadeaJson). Heure de Kinshasa : +01:00.
+const event = (eventNo: string, eventTime: string, extra: Row = {}) => {
+  const utc = new Date(eventTime).toISOString();
+  return {
+    idempotencyKey: `hikvision:SN-A-001:${eventNo}`, terminalSerial: "SN-A-001", employeeNo: "12",
+    eventTime, eventTimeUtc: utc, schoolTimeZone: "Africa/Kinshasa", terminalTime: eventTime, terminalOffset: eventTime.slice(-6),
+    eventNo: /^\d+$/.test(eventNo) ? Number(eventNo) : null, verification: "fingerprint", terminalVerifyMode: "cardOrFp",
+    clockDriftSeconds: 3, flags: [], readAtUtc: "2026-12-14T08:59:00.000Z", ...extra,
+  };
+};
+const body = (passages: Row[], extra: Row = {}) => ({ terminalSerial: "SN-A-001", passages, ...extra });
 const receive = (db: unknown, key: string, payload: unknown, nowMs = NOW) => receiveTerminalPassages({ db, key, body: payload, nowMs, rateLimit: noLimit });
 const attendancePath = "attendance/attendance__school-a__year-a__stu-1__2026-12-14";
+const pid = (eventNo: string) => passageId("term-a", `hikvision:SN-A-001:${eventNo}`);
+const passageKeys = (rows: Map<string, Row>) => [...rows.keys()].filter((key) => key.startsWith("biometricPassages/"));
 
 describe("réception des passages : clé et terminal", () => {
-  it("refuse sans clé, avec une fausse clé et avec la clé d'un autre terminal", async () => {
+  it("refus : sans clé, fausse clé, clé d'un autre terminal (autre école) — rien n'est enregistré", async () => {
     const { db, rows } = fakeDb(seed());
     for (const key of ["", "acs_inconnue", KEY_B]) {
       await expect(receive(db, key, body([event("1", "2026-12-14T07:10:00+01:00")]))).rejects.toMatchObject({ statusCode: 401, code: "unauthenticated" });
     }
-    await expect(receive(db, KEY_A, body([], { serialNumber: "SN-INCONNU" }))).rejects.toMatchObject({ statusCode: 401 });
-    expect([...rows.keys()].some((key) => key.startsWith("biometricPassages/"))).toBe(false);
+    await expect(receive(db, KEY_A, body([], { terminalSerial: "SN-INCONNU" }))).rejects.toMatchObject({ statusCode: 401 });
+    expect(passageKeys(rows)).toEqual([]);
+  });
+
+  it("refus « autre école » : la clé de l'école A ne peut pas envoyer pour le terminal de l'école B", async () => {
+    const { db, rows } = fakeDb(seed());
+    const forB = body([event("1", "2026-12-14T07:10:00+01:00", { terminalSerial: "SN-B-001", employeeNo: "77" })], { terminalSerial: "SN-B-001" });
+    await expect(receive(db, KEY_A, forB)).rejects.toMatchObject({ statusCode: 401 });
+    // Un passage d'un autre terminal glissé dans le paquet de A : paquet entier refusé.
+    await expect(receive(db, KEY_A, body([event("2", "2026-12-14T07:10:00+01:00", { terminalSerial: "SN-B-001" })]))).rejects.toMatchObject({ statusCode: 400, code: "serial-mismatch" });
+    // Terminal passé dans une autre école : son ancienne clé ne vaut plus rien.
+    const moved = seed();
+    moved["biometricTerminals/term-a"].schoolId = "school-b";
+    await expect(receive(fakeDb(moved).db, KEY_A, body([]))).rejects.toMatchObject({ statusCode: 401 });
+    expect(passageKeys(rows)).toEqual([]);
+    expect([...rows.keys()].some((key) => key.startsWith("attendance/"))).toBe(false);
   });
 
   it("refuse une clé révoquée par le Super admin", async () => {
@@ -121,7 +146,7 @@ describe("réception des passages : clé et terminal", () => {
 
   it("met à jour la dernière synchronisation et l'état « connecté »", async () => {
     const { db, rows } = fakeDb(seed());
-    await receive(db, KEY_A, body([]));
+    await receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00")]));
     expect(rows.get("biometricTerminals/term-a")).toMatchObject({ status: "connected", lastSyncAt: new Date(NOW).toISOString(), lastClockOffsetSeconds: 3, clockNeedsCheck: false });
   });
 
@@ -136,60 +161,109 @@ describe("réception des passages : clé et terminal", () => {
 });
 
 describe("réception des passages : contenu", () => {
-  it("refuse tout champ interdit (empreinte, photo, nom, école)", () => {
-    for (const extra of [{ fingerprintTemplate: "AAAA" }, { photo: "data:image/png" }, { name: "Élève" }]) {
+  it("refus « empreinte envoyée » : tout champ interdit (empreinte, photo, nom, école) refuse le paquet entier", async () => {
+    for (const extra of [{ fingerprintTemplate: "AAAA" }, { fingerprint: "AAAA" }, { photo: "data:image/png" }, { name: "Élève" }, { schoolId: "school-b" }]) {
       expect(() => validateSyncPayload(body([event("1", "2026-12-14T07:10:00+01:00", extra)]))).toThrow(/Champ refusé/);
     }
     expect(() => validateSyncPayload(body([], { schoolId: "school-b" }))).toThrow(/Champ refusé/);
-    expect(() => validateSyncPayload(body([event("1", "2026-12-14T07:10:00")]))).toThrow(/fuseau/);
-    expect(() => validateSyncPayload(body([event("1", "2026-12-14T07:10:00+01:00", { personNumber: "12a" })]))).toThrow(/chiffres/);
+    const { db, rows } = fakeDb(seed());
+    await expect(receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00"), event("2", "2026-12-14T07:11:00+01:00", { fingerprintTemplate: "AAAA" })])))
+      .rejects.toMatchObject({ statusCode: 400, code: "forbidden-field" });
+    expect(passageKeys(rows)).toEqual([]);
   });
 
-  it("présent avant l'heure limite, en retard après, au fuseau de l'école", async () => {
+  it("refus « champ manquant » : chaque champ obligatoire, et rien n'est enregistré", async () => {
+    for (const field of ["idempotencyKey", "terminalSerial", "employeeNo", "eventTime", "eventTimeUtc", "terminalTime", "verification", "clockDriftSeconds"]) {
+      const passage: Row = event("1", "2026-12-14T07:10:00+01:00");
+      delete passage[field];
+      expect(() => validateSyncPayload(body([passage])), field).toThrow(new RegExp(`Champ manquant : ${field}`));
+    }
+    expect(() => validateSyncPayload({ passages: [] })).toThrow(/terminalSerial/);
+    expect(() => validateSyncPayload({ terminalSerial: "SN-A-001" })).toThrow(/passages/);
+    expect(() => validateSyncPayload(body([event("1", "2026-12-14T07:10:00")]))).toThrow(/fuseau/);
+    expect(() => validateSyncPayload(body([event("1", "2026-12-14T07:10:00+01:00", { verification: "code" })]))).toThrow(/Vérification invalide/);
+    const { db, rows } = fakeDb(seed());
+    const broken: Row = event("2", "2026-12-14T07:10:00+01:00");
+    delete broken.terminalTime;
+    await expect(receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00"), broken]))).rejects.toMatchObject({ statusCode: 400, code: "missing-field" });
+    expect(passageKeys(rows)).toEqual([]);
+  });
+
+  it("une fausse clé est refusée avant de lire le contenu (rien n'est révélé)", async () => {
+    const { db } = fakeDb(seed());
+    await expect(receive(db, "acs_inconnue", body([event("1", "2026-12-14T07:10:00+01:00", { fingerprintTemplate: "AAAA" })]))).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it("présent avant l'heure limite, en retard après, au fuseau de l'école ; réponse par passage", async () => {
     const { db, rows } = fakeDb(seed());
     const result = await receive(db, KEY_A, body([event("1", "2026-12-14T07:25:00+01:00")]));
-    expect(result).toMatchObject({ saved: 1, attendanceWritten: 1 });
+    expect(result).toMatchObject({ saved: 1, attendanceWritten: 1, notProcessed: [], results: [{ idempotencyKey: "hikvision:SN-A-001:1", status: "saved", outcome: "present" }] });
     expect(rows.get(attendancePath)).toMatchObject({ status: "present", source: "biometric", recordedAt: "2026-12-14T06:25:00.000Z" });
     const late = fakeDb(seed());
     await receive(late.db, KEY_A, body([event("2", "2026-12-14T07:45:00+01:00")]));
     expect(late.rows.get(attendancePath)).toMatchObject({ status: "late" });
   });
 
-  it("doublon : même terminal et même numéro d'événement = ignoré sans erreur", async () => {
+  it("doublon : le même passage envoyé deux fois (ou deux fois dans un paquet) n'est compté qu'une fois", async () => {
     const { db, rows } = fakeDb(seed());
-    await receive(db, KEY_A, body([event("55", "2026-12-14T07:25:00+01:00")]));
+    const first = await receive(db, KEY_A, body([event("55", "2026-12-14T07:25:00+01:00"), event("55", "2026-12-14T07:25:00+01:00")]));
+    expect(first).toMatchObject({ saved: 1, duplicates: 1 });
     const again = await receive(db, KEY_A, body([event("55", "2026-12-14T07:25:00+01:00")]));
-    expect(again).toMatchObject({ ok: true, saved: 0, duplicates: 1 });
-    expect([...rows.keys()].filter((key) => key.startsWith("biometricPassages/"))).toEqual([`biometricPassages/${passageId("term-a", "55")}`]);
+    expect(again).toMatchObject({ ok: true, saved: 0, duplicates: 1, results: [{ idempotencyKey: "hikvision:SN-A-001:55", status: "duplicate" }] });
+    expect(passageKeys(rows)).toEqual([`biometricPassages/${pid("55")}`]);
+  });
+
+  it("heure du passage gardée : un pointage de 7 h envoyé à 9 h compte pour 7 h", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("70", "2026-12-14T07:00:00+01:00")]), Date.parse("2026-12-14T08:00:00Z"));
+    expect(rows.get(`biometricPassages/${pid("70")}`)).toMatchObject({ localTime: "07:00", occurredAt: "2026-12-14T06:00:00.000Z", receivedAt: "2026-12-14T08:00:00.000Z", outcome: "present", terminalTime: "2026-12-14T07:00:00+01:00" });
+    expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:00:00.000Z" });
   });
 
   it("fuseau +08:00 avec écart de moins de 2 min : heure de l'école, marqué « fuseau du terminal différent »", async () => {
     const { db, rows } = fakeDb(seed());
-    await receive(db, KEY_A, body([event("8", "2026-12-14T07:25:00+08:00")], { clockOffsetSeconds: 119 }));
-    const passage = rows.get(`biometricPassages/${passageId("term-a", "8")}`);
-    expect(passage).toMatchObject({ localTime: "07:25", outcome: "present", occurredAt: "2026-12-14T06:25:00.000Z", flags: ["timezone_mismatch"] });
+    await receive(db, KEY_A, body([event("8", "2026-12-14T07:25:00+08:00", { clockDriftSeconds: 119 })]));
+    const passage = rows.get(`biometricPassages/${pid("8")}`);
+    expect(passage).toMatchObject({ localTime: "07:25", outcome: "present", occurredAt: "2026-12-14T06:25:00.000Z", flags: ["timezone_mismatch"], terminalOffsetLabel: "+08:00" });
     expect(rows.get(attendancePath)).toMatchObject({ status: "present" });
     expect(rows.get("biometricTerminals/term-a")).toMatchObject({ timeZoneMismatch: true });
   });
 
-  it("fuseau +08:00 avec écart de 2 min ou plus : « à vérifier », pas de présence automatique", async () => {
+  it("heure du terminal fausse (écart de 2 min ou plus) : « à vérifier », correction proposée et tracée, pas de présence automatique", async () => {
     const { db, rows } = fakeDb(seed());
-    const result = await receive(db, KEY_A, body([event("9", "2026-12-14T07:25:00+08:00")], { clockOffsetSeconds: -120 }));
-    expect(result).toMatchObject({ saved: 1, toCheck: 1, attendanceWritten: 0 });
-    expect(rows.get(`biometricPassages/${passageId("term-a", "9")}`)).toMatchObject({ outcome: "to_check" });
+    // Le terminal avance de 10 minutes : il affiche 07:35 pour un passage réel à 07:25.
+    const result = await receive(db, KEY_A, body([event("9", "2026-12-14T07:35:00+08:00", { clockDriftSeconds: 600 })]));
+    expect(result).toMatchObject({ saved: 1, toCheck: 1, attendanceWritten: 0, results: [{ status: "saved", outcome: "to_check" }] });
+    expect(rows.get(`biometricPassages/${pid("9")}`)).toMatchObject({
+      outcome: "to_check", localTime: "07:35", correctedLocalTime: "07:25", correctedLocalDate: "2026-12-14",
+      terminalTime: "2026-12-14T07:35:00+08:00", clockDriftSeconds: 600, flags: ["timezone_mismatch", "clock_drift"],
+    });
     expect(rows.has(attendancePath)).toBe(false);
     expect(rows.get("biometricTerminals/term-a")).toMatchObject({ clockNeedsCheck: true });
   });
 
-  it("code personnel seul exclu ; sans numéro de personne exclu ; carte comptée", async () => {
+  it("« Carte ou empreinte » (par défaut) : carte, empreinte, carte + empreinte comptent ; « combination » à vérifier", async () => {
+    for (const verification of ["card", "fingerprint", "card_and_fingerprint"]) {
+      const { db, rows } = fakeDb(seed());
+      await receive(db, KEY_A, body([event("v", "2026-12-14T07:10:00+01:00", { verification })]));
+      expect(rows.get(attendancePath), verification).toMatchObject({ status: "present" });
+    }
     const { db, rows } = fakeDb(seed());
-    const result = await receive(db, KEY_A, body([
-      event("c1", "2026-12-14T07:10:00+01:00", { verifyMode: "code" }),
-      event("c2", "2026-12-14T07:11:00+01:00", { personNumber: undefined }),
-      event("c3", "2026-12-14T07:12:00+01:00", { verifyMode: "card+code" }),
-    ]));
-    expect(result).toMatchObject({ received: 3, excluded: 2, saved: 1 });
-    expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:12:00.000Z" });
+    const result = await receive(db, KEY_A, body([event("v", "2026-12-14T07:10:00+01:00", { verification: "combination" })]));
+    expect(result).toMatchObject({ toCheck: 1, attendanceWritten: 0 });
+    expect(rows.get(`biometricPassages/${pid("v")}`)).toMatchObject({ outcome: "to_check", flags: ["verification_combination"] });
+  });
+
+  it("« Carte et empreinte » réglé par le Super admin : seul « card_and_fingerprint » compte, le reste est « incomplet »", async () => {
+    const { db, rows } = fakeDb(seed());
+    await expect(setTerminalVerificationRule({ db, caller: { uid: "x", role: "school_admin" }, terminalId: "term-a", rule: "card_and_fingerprint" })).rejects.toMatchObject({ statusCode: 403 });
+    await setTerminalVerificationRule({ db, caller: { uid: "sa", role: "super_admin" }, terminalId: "term-a", rule: "card_and_fingerprint", nowMs: NOW });
+    const result = await receive(db, KEY_A, body([event("a", "2026-12-14T07:10:00+01:00", { verification: "fingerprint" })]));
+    expect(result).toMatchObject({ incomplete: 1, attendanceWritten: 0, verificationRule: "card_and_fingerprint" });
+    expect(rows.get(`biometricPassages/${pid("a")}`)).toMatchObject({ outcome: "incomplete", flags: ["terminal_mode_differs"] });
+    await receive(db, KEY_A, body([event("b", "2026-12-14T07:12:00+01:00", { verification: "card_and_fingerprint", terminalVerifyMode: "fpAndCard" })]));
+    expect(rows.get(`biometricPassages/${pid("b")}`)).toMatchObject({ outcome: "present", flags: [] });
+    expect(rows.get(attendancePath)).toMatchObject({ status: "present" });
   });
 
   it("passage envoyé plus tard : compte à son heure réelle, même le lendemain", async () => {
@@ -209,21 +283,26 @@ describe("réception des passages : contenu", () => {
     const { db, rows } = fakeDb(data);
     await receive(db, KEY_A, body([event("m1", "2026-12-14T07:10:00+01:00")]));
     expect(rows.get(attendancePath)).toMatchObject({ status: "absent", source: "manual" });
-    expect(rows.get(`biometricPassages/${passageId("term-a", "m1")}`)).toMatchObject({ flags: ["manual_kept"] });
+    expect(rows.get(`biometricPassages/${pid("m1")}`)).toMatchObject({ flags: ["manual_kept"] });
   });
 
-  it("autre école : un numéro d'une autre école ne touche jamais ses élèves", async () => {
+  it("numéro inconnu : mis de côté et signalé, jamais attribué (même s'il existe dans une autre école)", async () => {
     const { db, rows } = fakeDb(seed());
-    const result = await receive(db, KEY_A, body([event("o1", "2026-12-14T07:10:00+01:00", { personNumber: "77" })]));
-    expect(result).toMatchObject({ unknownPerson: 1, attendanceWritten: 0 });
-    expect([...rows.keys()].some((key) => key.includes("school-b") && key.startsWith("attendance/"))).toBe(false);
-    expect(rows.get(`biometricPassages/${passageId("term-a", "o1")}`)).toMatchObject({ schoolId: "school-a", personId: null, outcome: "unknown_person" });
+    const result = await receive(db, KEY_A, body([
+      event("o1", "2026-12-14T07:10:00+01:00", { employeeNo: "77" }),
+      event("o2", "2026-12-14T07:11:00+01:00", { employeeNo: "1" }),
+      event("o3", "2026-12-14T07:12:00+01:00", { employeeNo: "ADMIN" }),
+    ]));
+    expect(result).toMatchObject({ saved: 3, unknownPerson: 3, attendanceWritten: 0 });
+    expect(result.results.map((item: { outcome: string }) => item.outcome)).toEqual(["unknown_person", "unknown_person", "unknown_person"]);
+    expect([...rows.keys()].some((key) => key.startsWith("attendance/"))).toBe(false);
+    expect(rows.get(`biometricPassages/${pid("o1")}`)).toMatchObject({ schoolId: "school-a", personNumber: "77", personId: null, outcome: "unknown_person" });
   });
 
   it("enseignant : passage gardé avec la règle générale de l'école, sans fiche de présence élève", async () => {
     const { db, rows } = fakeDb(seed());
-    await receive(db, KEY_A, body([event("e1", "2026-12-14T07:40:00+01:00", { personNumber: "40" })]));
-    expect(rows.get(`biometricPassages/${passageId("term-a", "e1")}`)).toMatchObject({ personType: "teacher", outcome: "late", lateAfter: "07:30" });
+    await receive(db, KEY_A, body([event("e1", "2026-12-14T07:40:00+01:00", { employeeNo: "40" })]));
+    expect(rows.get(`biometricPassages/${pid("e1")}`)).toMatchObject({ personType: "teacher", outcome: "late", lateAfter: "07:30" });
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
   });
 
@@ -232,13 +311,53 @@ describe("réception des passages : contenu", () => {
     delete data["attendanceSettings/attendance-settings__school-a__year-a"];
     const { db, rows } = fakeDb(data);
     await receive(db, KEY_A, body([event("r1", "2026-12-14T09:10:00+01:00")]));
-    expect(rows.get(`biometricPassages/${passageId("term-a", "r1")}`)).toMatchObject({ outcome: "present", flags: ["late_rule_missing"] });
+    expect(rows.get(`biometricPassages/${pid("r1")}`)).toMatchObject({ outcome: "present", flags: ["late_rule_missing"] });
+  });
+});
+
+describe("paquets", () => {
+  // Les 68 passages en attente sur le téléphone (n° 272 à 339), chacun à sa vraie heure, sur 4 jours.
+  const pending = () => Array.from({ length: 68 }, (_, index) => {
+    const eventNo = String(272 + index);
+    const day = 14 + Math.floor(index / 17);
+    const minute = 5 + (index % 17) * 3;
+    return event(eventNo, `2026-12-${day}T07:${String(minute).padStart(2, "0")}:00+01:00`, { employeeNo: index % 4 === 3 ? "1" : "12" });
+  });
+
+  it("paquet de 68 : tout reçu en un seul envoi, chacun à son heure, et le renvoi ne compte rien deux fois", async () => {
+    const { db, rows } = fakeDb(seed());
+    const result = await receive(db, KEY_A, body(pending()), Date.parse("2026-12-18T09:00:00Z"));
+    expect(result).toMatchObject({ received: 68, saved: 68, duplicates: 0, unknownPerson: 17, notProcessed: [] });
+    expect(result.results).toHaveLength(68);
+    expect(passageKeys(rows)).toHaveLength(68);
+    expect(rows.get(`biometricPassages/${pid("272")}`)).toMatchObject({ localDate: "2026-12-14", localTime: "07:05" });
+    expect(rows.get(`biometricPassages/${pid("339")}`)).toMatchObject({ localDate: "2026-12-17", localTime: "07:53" });
+    // Une présence par élève et par jour, à la PREMIÈRE heure du jour (lundi 14 au jeudi 17).
+    expect(rows.get(attendancePath)).toMatchObject({ recordedAt: "2026-12-14T06:05:00.000Z", status: "present" });
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toHaveLength(4);
+    const again = await receive(db, KEY_A, body(pending()), Date.parse("2026-12-18T09:05:00Z"));
+    expect(again).toMatchObject({ saved: 0, duplicates: 68 });
+    expect(passageKeys(rows)).toHaveLength(68);
+  });
+
+  it("plus de 100 passages : paquet refusé, à couper", () => {
+    expect(() => validateSyncPayload(body(Array.from({ length: 101 }, (_, index) => event(String(index), "2026-12-14T07:10:00+01:00"))))).toThrow(/100 passages au plus/);
+  });
+
+  it("serveur trop lent : arrêt propre, les passages non traités sont listés pour être renvoyés", async () => {
+    const { db } = fakeDb(seed());
+    let ticks = 0;
+    const result = await receiveTerminalPassages({ db, key: KEY_A, body: body(pending()), nowMs: NOW, rateLimit: noLimit, timeBudgetMs: 10, clock: () => (ticks++ > 20 ? 1_000 : 0) });
+    expect(result.saved + result.notProcessed.length).toBe(68);
+    expect(result.notProcessed.length).toBeGreaterThan(0);
+    expect(result.results.map((item: { idempotencyKey: string }) => item.idempotencyKey)).not.toContain(result.notProcessed[0]);
   });
 });
 
 describe("heure et règle d'arrivée", () => {
   it("lit l'heure au fuseau de l'école", () => {
-    expect(interpretTerminalTime({ occurredAt: "2026-12-14T06:25:00Z", clockOffsetSeconds: 0, schoolTimeZone: "" })).toMatchObject({ localTime: "07:25", timeZoneMismatch: true });
+    // Étiquette « Z » différente du fuseau de l'école : l'heure affichée par le terminal est lue à l'heure de Kinshasa.
+    expect(interpretTerminalTime({ occurredAt: "2026-12-14T06:25:00Z", clockOffsetSeconds: 0, schoolTimeZone: "" })).toMatchObject({ localTime: "06:25", timeZoneMismatch: true });
     expect(interpretTerminalTime({ occurredAt: "2026-12-14T07:25:00+01:00", clockOffsetSeconds: 0, schoolTimeZone: "Africa/Kinshasa" })).toMatchObject({ localDate: "2026-12-14", schoolDay: "monday", timeZoneMismatch: false, needsReview: false });
   });
 

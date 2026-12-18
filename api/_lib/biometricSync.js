@@ -1,12 +1,13 @@
-// Acadéa-Sync, étapes 4 et 5 (17/12/2026) : réception des passages du terminal d'empreintes,
-// clés des terminaux et numéros simples des élèves et enseignants.
+// Acadéa-Sync, étapes 4 et 5 (17/12/2026, format repris le 18/12/2026) : réception des passages du
+// terminal d'empreintes, clés des terminaux et numéros simples des élèves et enseignants.
 //
-// Ce que le programme de l'école envoie, et rien d'autre :
-//   en-tête  x-acadea-terminal-key : la clé du terminal (gardée sur le PC de l'école) ;
-//   corps    { serialNumber, clockOffsetSeconds, events: [{ eventId, personNumber, occurredAt, verifyMode }] }.
+// Ce que le programme de l'école (Acadéa Sync) envoie, et rien d'autre :
+//   en-tête  x-acadea-terminal-key : la clé du terminal (gardée sur l'appareil de l'école) ;
+//   corps    { terminalSerial, passages: [ un passage = l'objet toAcadeaJson() d'Acadéa Sync ] }.
 // Jamais d'empreinte, de photo ni de nom : tout autre champ fait refuser l'envoi entier.
 // Le serveur ne garde que l'empreinte numérique (sha256) de la clé, dans « biometricTerminalKeys »,
 // collection fermée à tous les écrans (règle générale « tout refuser » de firestore.rules).
+// L'école vient TOUJOURS de la fiche du terminal reconnu par sa clé, jamais de l'envoi.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getClassSection } from "./timetableValidationBundle.js";
 
@@ -14,16 +15,23 @@ export const TERMINAL_KEY_HEADER = "x-acadea-terminal-key";
 export const DEFAULT_SCHOOL_TIME_ZONE = "Africa/Kinshasa";
 /** Écart d'horloge à partir duquel un passage n'est plus compté tout seul (2 minutes). */
 export const CLOCK_REVIEW_SECONDS = 120;
-export const MAX_EVENTS_PER_SYNC = 100;
+/** Taille maximum d'un paquet : 100 passages (les 68 passages en attente passent en un seul envoi). */
+export const MAX_PASSAGES_PER_SYNC = 100;
+/** Au-delà de ce temps de travail, le serveur s'arrête proprement et dit quels passages n'ont pas été traités. */
+export const SYNC_TIME_BUDGET_MS = 20_000;
 /** Limite de demandes par terminal : 30 envois par minute. */
 export const TERMINAL_RATE_LIMIT = Object.freeze({ limit: 30, windowMs: 60_000 });
 /** Avant la vérification de la clé : 60 essais par minute pour un même numéro de série. */
 export const SERIAL_RATE_LIMIT = Object.freeze({ limit: 60, windowMs: 60_000 });
+/** Réglage du Super admin, terminal par terminal (décision de Pacifique du 17/12/2026). */
+export const VERIFICATION_RULES = Object.freeze(["card_or_fingerprint", "card_and_fingerprint"]);
+export const DEFAULT_VERIFICATION_RULE = "card_or_fingerprint";
 
-const TOP_LEVEL_FIELDS = new Set(["serialNumber", "clockOffsetSeconds", "events"]);
-const EVENT_FIELDS = new Set(["eventId", "personNumber", "occurredAt", "verifyMode"]);
-const VERIFY_TOKENS = new Set(["fingerprint", "card", "code", "face", "palm"]);
-const COUNTED_TOKENS = new Set(["fingerprint", "card"]);
+const TOP_LEVEL_FIELDS = new Set(["terminalSerial", "passages"]);
+const REQUIRED_PASSAGE_FIELDS = ["idempotencyKey", "terminalSerial", "employeeNo", "eventTime", "eventTimeUtc", "terminalTime", "verification", "clockDriftSeconds"];
+const OPTIONAL_PASSAGE_FIELDS = ["schoolTimeZone", "terminalOffset", "eventNo", "terminalVerifyMode", "flags", "readAtUtc"];
+const PASSAGE_FIELDS = new Set([...REQUIRED_PASSAGE_FIELDS, ...OPTIONAL_PASSAGE_FIELDS]);
+const VERIFICATIONS = new Set(["fingerprint", "card", "card_and_fingerprint", "combination"]);
 const SCHOOL_DAYS = { 1: "monday", 2: "tuesday", 3: "wednesday", 4: "thursday", 5: "friday", 6: "saturday" };
 const ALL_SCHOOL_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
@@ -36,7 +44,8 @@ const KEY_REFUSED = "Clé du terminal refusée.";
 const safeId = (value) => String(value).replace(/[^a-zA-Z0-9_-]/g, "_");
 export const hashTerminalKey = (key) => createHash("sha256").update(String(key)).digest("hex");
 export const generateTerminalKey = () => `acs_${randomBytes(32).toString("base64url")}`;
-export const passageId = (terminalId, eventId) => `bp__${safeId(terminalId)}__${createHash("sha256").update(String(eventId)).digest("hex").slice(0, 40)}`;
+/** Identifiant du passage : terminal + idempotencyKey (le même passage renvoyé tombe sur la même fiche). */
+export const passageId = (terminalId, idempotencyKey) => `bp__${safeId(terminalId)}__${createHash("sha256").update(String(idempotencyKey)).digest("hex").slice(0, 40)}`;
 export const personNumberId = (schoolId, number) => `${safeId(schoolId)}__${number}`;
 const attendanceId = (schoolId, schoolYearId, studentId, date) => `attendance__${[schoolId, schoolYearId, studentId, date].map(safeId).join("__")}`;
 const attendanceSettingsId = (schoolId, schoolYearId) => `attendance-settings__${[schoolId, schoolYearId].map(safeId).join("__")}`;
@@ -49,49 +58,63 @@ export function normalizePersonNumber(value) {
   return number === "0" ? null : number;
 }
 
+/** Numéro tel qu'envoyé par le terminal : un numéro simple, sinon gardé tel quel (il sera « inconnu »). */
+function terminalPersonNumber(value, index) {
+  const simple = normalizePersonNumber(value);
+  if (simple) return simple;
+  const raw = typeof value === "number" && Number.isInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(raw)) throw refuse(400, "invalid-argument", `Numéro de personne invalide (passage n° ${index + 1}).`);
+  return raw;
+}
+
 // ---------------------------------------------------------------------------
-// Contrôle du corps envoyé par le programme.
+// Contrôle du corps envoyé par Acadéa Sync. Tout le paquet est contrôlé AVANT d'écrire quoi que ce soit :
+// un paquet refusé n'enregistre rien.
 // ---------------------------------------------------------------------------
 const OCCURRED_AT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/;
+const validTime = (value) => typeof value === "string" && OCCURRED_AT.test(value) && !Number.isNaN(Date.parse(value));
 
 export function validateSyncPayload(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw refuse(400, "invalid-argument", "Envoi invalide.");
   const extra = Object.keys(body).filter((key) => !TOP_LEVEL_FIELDS.has(key));
-  if (extra.length) throw refuse(400, "forbidden-field", `Champ refusé : ${extra[0].slice(0, 40)}. Le programme envoie seulement le numéro de série, l'écart d'horloge et les passages.`);
-  const serialNumber = typeof body.serialNumber === "string" ? body.serialNumber.trim() : "";
-  if (!/^[A-Za-z0-9._-]{3,64}$/.test(serialNumber)) throw refuse(400, "invalid-argument", "Numéro de série invalide.");
-  const clockOffsetSeconds = body.clockOffsetSeconds;
-  if (typeof clockOffsetSeconds !== "number" || !Number.isFinite(clockOffsetSeconds) || Math.abs(clockOffsetSeconds) > 7 * 24 * 3600) {
-    throw refuse(400, "invalid-argument", "Écart d'horloge invalide.");
-  }
-  if (!Array.isArray(body.events) || body.events.length > MAX_EVENTS_PER_SYNC) {
-    throw refuse(400, "invalid-argument", `Liste de passages invalide (${MAX_EVENTS_PER_SYNC} au plus par envoi).`);
-  }
-  const events = body.events.map((event, index) => {
-    if (!event || typeof event !== "object" || Array.isArray(event)) throw refuse(400, "invalid-argument", `Passage n° ${index + 1} invalide.`);
-    const extraEvent = Object.keys(event).filter((key) => !EVENT_FIELDS.has(key));
-    if (extraEvent.length) throw refuse(400, "forbidden-field", `Champ refusé dans un passage : ${extraEvent[0].slice(0, 40)}. Jamais d'empreinte, de photo ni de nom.`);
-    const eventId = typeof event.eventId === "number" && Number.isInteger(event.eventId) && event.eventId >= 0 ? String(event.eventId)
-      : typeof event.eventId === "string" && /^[A-Za-z0-9._:-]{1,80}$/.test(event.eventId) ? event.eventId : null;
-    if (!eventId) throw refuse(400, "invalid-argument", `Numéro d'événement invalide (passage n° ${index + 1}).`);
-    if (typeof event.occurredAt !== "string" || !OCCURRED_AT.test(event.occurredAt) || Number.isNaN(Date.parse(event.occurredAt))) {
-      throw refuse(400, "invalid-argument", `Heure invalide (passage n° ${index + 1}) : l'heure doit porter son fuseau, par exemple 2026-12-17T07:42:10+01:00.`);
+  if (extra.length) throw refuse(400, "forbidden-field", `Champ refusé : ${extra[0].slice(0, 40)}. L'envoi contient seulement terminalSerial et passages.`);
+  const terminalSerial = typeof body.terminalSerial === "string" ? body.terminalSerial.trim() : "";
+  if (!/^[A-Za-z0-9._-]{3,64}$/.test(terminalSerial)) throw refuse(400, "missing-field", "Numéro de série du terminal manquant ou invalide (terminalSerial).");
+  if (!Array.isArray(body.passages)) throw refuse(400, "missing-field", "Liste des passages manquante (passages).");
+  if (body.passages.length > MAX_PASSAGES_PER_SYNC) throw refuse(413, "too-many-passages", `Paquet trop grand : ${MAX_PASSAGES_PER_SYNC} passages au plus par envoi.`);
+
+  const passages = body.passages.map((passage, index) => {
+    const where = `(passage n° ${index + 1})`;
+    if (!passage || typeof passage !== "object" || Array.isArray(passage)) throw refuse(400, "invalid-argument", `Passage invalide ${where}.`);
+    const extraField = Object.keys(passage).find((key) => !PASSAGE_FIELDS.has(key));
+    if (extraField) throw refuse(400, "forbidden-field", `Champ refusé dans un passage : ${extraField.slice(0, 40)} ${where}. Jamais d'empreinte, de photo ni de nom.`);
+    const missing = REQUIRED_PASSAGE_FIELDS.find((key) => passage[key] === undefined || passage[key] === null || passage[key] === "");
+    if (missing) throw refuse(400, "missing-field", `Champ manquant : ${missing} ${where}.`);
+    const idempotencyKey = typeof passage.idempotencyKey === "string" ? passage.idempotencyKey.trim() : "";
+    if (!/^[A-Za-z0-9._:+-]{1,160}$/.test(idempotencyKey)) throw refuse(400, "invalid-argument", `Identifiant du passage invalide (idempotencyKey) ${where}.`);
+    if (String(passage.terminalSerial).trim() !== terminalSerial) throw refuse(400, "serial-mismatch", `Le passage vient d'un autre terminal que celui de l'envoi ${where}.`);
+    for (const field of ["terminalTime", "eventTime", "eventTimeUtc"]) {
+      if (!validTime(passage[field])) throw refuse(400, "invalid-argument", `Heure invalide (${field}) ${where} : l'heure doit porter son fuseau, par exemple 2026-12-17T07:00:00+01:00.`);
     }
-    const tokens = typeof event.verifyMode === "string" ? event.verifyMode.trim().toLowerCase().split("+") : [];
-    if (!tokens.length || tokens.some((token) => !VERIFY_TOKENS.has(token))) throw refuse(400, "invalid-argument", `Mode de vérification invalide (passage n° ${index + 1}).`);
-    let personNumber = null;
-    if (event.personNumber !== undefined && event.personNumber !== null && event.personNumber !== "") {
-      personNumber = normalizePersonNumber(event.personNumber);
-      if (!personNumber) throw refuse(400, "invalid-argument", `Numéro de personne invalide (passage n° ${index + 1}) : chiffres seulement.`);
-    }
-    return { eventId, personNumber, occurredAt: event.occurredAt, verifyMode: [...new Set(tokens)].sort().join("+"), counted: tokens.some((token) => COUNTED_TOKENS.has(token)) };
+    if (passage.readAtUtc !== undefined && passage.readAtUtc !== null && !validTime(passage.readAtUtc)) throw refuse(400, "invalid-argument", `Heure de lecture invalide (readAtUtc) ${where}.`);
+    if (!VERIFICATIONS.has(passage.verification)) throw refuse(400, "invalid-argument", `Vérification invalide ${where} : card, fingerprint, card_and_fingerprint ou combination.`);
+    const drift = passage.clockDriftSeconds;
+    if (typeof drift !== "number" || !Number.isInteger(drift) || Math.abs(drift) > 10 * 365 * 24 * 3600) throw refuse(400, "invalid-argument", `Écart d'horloge invalide (clockDriftSeconds) ${where}.`);
+    const eventNo = passage.eventNo ?? null;
+    if (eventNo !== null && !(Number.isInteger(eventNo) && eventNo >= 0)) throw refuse(400, "invalid-argument", `Numéro d'événement invalide (eventNo) ${where}.`);
+    const terminalVerifyMode = passage.terminalVerifyMode ?? null;
+    if (terminalVerifyMode !== null && !(typeof terminalVerifyMode === "string" && /^[A-Za-z]{1,32}$/.test(terminalVerifyMode))) throw refuse(400, "invalid-argument", `Réglage du terminal invalide (terminalVerifyMode) ${where}.`);
+    const flags = passage.flags ?? [];
+    if (!Array.isArray(flags) || flags.length > 5 || flags.some((flag) => typeof flag !== "string" || flag.length > 60)) throw refuse(400, "invalid-argument", `Marques invalides (flags) ${where}.`);
+    if (passage.schoolTimeZone !== undefined && passage.schoolTimeZone !== null && (typeof passage.schoolTimeZone !== "string" || passage.schoolTimeZone.length > 64)) throw refuse(400, "invalid-argument", `Fuseau invalide (schoolTimeZone) ${where}.`);
+    if (passage.terminalOffset !== undefined && passage.terminalOffset !== null && !(typeof passage.terminalOffset === "string" && /^(Z|[+-]\d{2}:\d{2})$/.test(passage.terminalOffset))) throw refuse(400, "invalid-argument", `Étiquette de fuseau invalide (terminalOffset) ${where}.`);
+    return {
+      idempotencyKey, employeeNo: terminalPersonNumber(passage.employeeNo, index), terminalTime: passage.terminalTime,
+      eventTime: passage.eventTime, eventTimeUtc: new Date(passage.eventTimeUtc).toISOString(), verification: passage.verification,
+      terminalVerifyMode, clockDriftSeconds: drift, eventNo, syncFlags: flags, readAtUtc: passage.readAtUtc ? new Date(passage.readAtUtc).toISOString() : null,
+    };
   });
-  const seen = new Set();
-  for (const event of events) {
-    if (seen.has(event.eventId)) throw refuse(400, "invalid-argument", "Le même numéro d'événement apparaît deux fois dans l'envoi.");
-    seen.add(event.eventId);
-  }
-  return { serialNumber, clockOffsetSeconds, events };
+  return { terminalSerial, passages };
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +170,11 @@ export function interpretTerminalTime({ occurredAt, clockOffsetSeconds, schoolTi
   const localDate = `${local.year}-${local.month}-${local.day}`;
   const localTime = `${local.hour}:${local.minute}`;
   const weekdayIndex = new Date(`${localDate}T12:00:00Z`).getUTCDay();
+  // Correction proposée (tracée, jamais appliquée seule) : heure du terminal moins son écart d'horloge.
+  const corrected = zoneParts(instantMs - Math.trunc(clockOffsetSeconds) * 1000, timeZone);
   return {
+    correctedLocalDate: `${corrected.year}-${corrected.month}-${corrected.day}`,
+    correctedLocalTime: `${corrected.hour}:${corrected.minute}`,
     occurredAtUtc: new Date(instantMs).toISOString(), localDate, localTime,
     minutes: Number(local.hour) * 60 + Number(local.minute),
     schoolDay: SCHOOL_DAYS[weekdayIndex] ?? null,
@@ -218,27 +245,44 @@ function keyMatches(storedHash, key) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+/** Le réglage du terminal (lu par Acadéa Sync) correspond-il au réglage du Super admin ? */
+function terminalModeMatchesRule(terminalVerifyMode, rule) {
+  if (!terminalVerifyMode) return true;
+  const mode = terminalVerifyMode.toLowerCase();
+  return rule === "card_and_fingerprint" ? mode === "fpandcard" || mode === "cardandfp" : mode === "cardorfp";
+}
+
 /**
- * @param {{ db: any, key: string, body: any, nowMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
+ * Reçoit un paquet de passages. Réponse : un résultat par passage (results), pour qu'Acadéa Sync
+ * retire de sa file exactement les passages confirmés ; ceux de « notProcessed » sont à renvoyer.
+ * @param {{ db: any, key: string, body: any, nowMs?: number, clock?: () => number, timeBudgetMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
  */
-export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(), rateLimit }) {
-  const payload = validateSyncPayload(body);
-  const serialHash = createHash("sha256").update(payload.serialNumber).digest("hex").slice(0, 32);
+export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(), clock = Date.now, timeBudgetMs = SYNC_TIME_BUDGET_MS, rateLimit }) {
+  const startedAt = clock();
+  // 1. Le terminal et sa clé d'abord : sans bonne clé, on ne dit rien du contenu.
+  const serialNumber = body && typeof body === "object" && typeof body.terminalSerial === "string" ? body.terminalSerial.trim() : "";
+  if (!/^[A-Za-z0-9._-]{3,64}$/.test(serialNumber)) throw refuse(400, "missing-field", "Numéro de série du terminal manquant ou invalide (terminalSerial).");
+  const serialHash = createHash("sha256").update(serialNumber).digest("hex").slice(0, 32);
   await rateLimit({ actorId: `serial:${serialHash}`, schoolId: "biometric-sync", action: "biometric.sync.serial", ...SERIAL_RATE_LIMIT });
   if (typeof key !== "string" || !key.trim()) throw refuse(401, "unauthenticated", KEY_REFUSED);
 
-  const terminals = await db.collection("biometricTerminals").where("serialNumber", "==", payload.serialNumber).get();
+  const terminals = await db.collection("biometricTerminals").where("serialNumber", "==", serialNumber).get();
   const candidates = terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   let terminal = null;
   for (const candidate of candidates) {
     const keySnapshot = await db.doc(`biometricTerminalKeys/${candidate.id}`).get();
     const keyData = keySnapshot.exists ? keySnapshot.data() : null;
-    if (keyData && keyData.status === "active" && keyData.terminalId === candidate.id && keyMatches(keyData.keyHash, key.trim())) { terminal = candidate; break; }
+    // La clé est liée à un terminal ET à son école : un terminal passé dans une autre école perd sa clé.
+    if (keyData && keyData.status === "active" && keyData.terminalId === candidate.id && keyData.schoolId === candidate.schoolId
+      && keyMatches(keyData.keyHash, key.trim())) { terminal = candidate; break; }
   }
-  // Numéro de série inconnu, clé absente, fausse ou révoquée : même réponse (rien à deviner).
+  // Numéro de série inconnu, clé absente, fausse, révoquée ou d'une autre école : même réponse (rien à deviner).
   if (!terminal) throw refuse(401, "unauthenticated", KEY_REFUSED);
   if (terminal.replacedByTerminalId || terminal.status === "disabled") throw refuse(403, "terminal-disabled", "Terminal remplacé ou désactivé : passages refusés.");
   await rateLimit({ actorId: `terminal:${terminal.id}`, schoolId: String(terminal.schoolId), action: "biometric.sync", ...TERMINAL_RATE_LIMIT });
+
+  // 2. Tout le paquet est contrôlé avant la moindre écriture.
+  const payload = validateSyncPayload(body);
 
   const schoolId = String(terminal.schoolId ?? "");
   const schoolSnapshot = schoolId ? await db.doc(`schools/${schoolId}`).get() : null;
@@ -247,31 +291,38 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
   const schoolYearId = typeof school.activeSchoolYearId === "string" ? school.activeSchoolYearId : "";
   if (!schoolYearId) throw refuse(409, "failed-precondition", "Aucune année scolaire active pour cette école.");
   const timeZone = resolveSchoolTimeZone(school.timeZone);
+  const verificationRule = VERIFICATION_RULES.includes(terminal.verificationRule) ? terminal.verificationRule : DEFAULT_VERIFICATION_RULE;
   const settingsSnapshot = await db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, schoolYearId)}`).get();
   const settings = settingsSnapshot.exists ? settingsSnapshot.data() : undefined;
 
   const nowIso = new Date(nowMs).toISOString();
-  const summary = { received: payload.events.length, saved: 0, duplicates: 0, excluded: 0, toCheck: 0, unknownPerson: 0, attendanceWritten: 0 };
+  const summary = { received: payload.passages.length, saved: 0, duplicates: 0, toCheck: 0, unknownPerson: 0, incomplete: 0, notSchoolDay: 0, attendanceWritten: 0 };
+  const results = [];
+  const notProcessed = [];
   let sawMismatch = false;
+  let lastDrift = null;
   const personCache = new Map();
+  const seenInBatch = new Set();
 
   async function resolvePerson(number) {
     if (personCache.has(number)) return personCache.get(number);
     let person = null;
-    const mapping = await db.doc(`biometricPersonNumbers/${personNumberId(schoolId, number)}`).get();
-    const data = mapping.exists ? mapping.data() : null;
-    if (data && data.schoolId === schoolId) {
-      if (data.personType === "student") {
-        const student = await db.doc(`students/${data.personId}`).get();
-        const value = student.exists ? student.data() : null;
-        if (value && value.schoolId === schoolId && value.schoolYearId === schoolYearId && value.status === "ACTIVE" && !value.deletedAt) {
-          person = { type: "student", id: data.personId, className: value.className, option: value.option };
-        }
-      } else if (data.personType === "teacher") {
-        const user = await db.doc(`users/${data.personId}`).get();
-        const value = user.exists ? user.data() : null;
-        if (value && value.schoolId === schoolId && value.role === "teacher" && value.status !== "inactive" && value.active !== false) {
-          person = { type: "teacher", id: data.personId };
+    if (normalizePersonNumber(number) === number) {
+      const mapping = await db.doc(`biometricPersonNumbers/${personNumberId(schoolId, number)}`).get();
+      const data = mapping.exists ? mapping.data() : null;
+      if (data && data.schoolId === schoolId) {
+        if (data.personType === "student") {
+          const student = await db.doc(`students/${data.personId}`).get();
+          const value = student.exists ? student.data() : null;
+          if (value && value.schoolId === schoolId && value.schoolYearId === schoolYearId && value.status === "ACTIVE" && !value.deletedAt) {
+            person = { type: "student", id: data.personId, className: value.className, option: value.option };
+          }
+        } else if (data.personType === "teacher") {
+          const user = await db.doc(`users/${data.personId}`).get();
+          const value = user.exists ? user.data() : null;
+          if (value && value.schoolId === schoolId && value.role === "teacher" && value.status !== "inactive" && value.active !== false) {
+            person = { type: "teacher", id: data.personId };
+          }
         }
       }
     }
@@ -279,21 +330,33 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
     return person;
   }
 
-  for (const event of payload.events) {
-    // Seuls comptent : numéro de personne ET carte ou empreinte reconnue. Le code personnel seul est exclu.
-    if (!event.personNumber || !event.counted) { summary.excluded += 1; continue; }
-    const time = interpretTerminalTime({ occurredAt: event.occurredAt, clockOffsetSeconds: payload.clockOffsetSeconds, schoolTimeZone: timeZone });
+  for (const event of payload.passages) {
+    if (seenInBatch.has(event.idempotencyKey)) { summary.duplicates += 1; results.push({ idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
+    seenInBatch.add(event.idempotencyKey);
+    // Arrêt propre avant la limite de temps : les passages restants sont à renvoyer, rien n'est perdu.
+    if (clock() - startedAt > timeBudgetMs) { notProcessed.push(event.idempotencyKey); continue; }
+
+    lastDrift = event.clockDriftSeconds;
+    const time = interpretTerminalTime({ occurredAt: event.terminalTime, clockOffsetSeconds: event.clockDriftSeconds, schoolTimeZone: timeZone });
     if (time.timeZoneMismatch) sawMismatch = true;
     const inFuture = Date.parse(time.occurredAtUtc) > nowMs + 5 * 60_000;
-    const person = await resolvePerson(event.personNumber);
+    const person = await resolvePerson(event.employeeNo);
     const flags = [];
     if (time.timeZoneMismatch) flags.push("timezone_mismatch");
+    if (time.needsReview) flags.push("clock_drift");
     if (inFuture) flags.push("future_time");
+    if (!terminalModeMatchesRule(event.terminalVerifyMode, verificationRule)) flags.push("terminal_mode_differs");
+    // Carte ou empreinte : compte si carte, empreinte, ou les deux. Carte et empreinte : seulement les deux ensemble.
+    const verificationOk = verificationRule === "card_and_fingerprint"
+      ? event.verification === "card_and_fingerprint"
+      : event.verification !== "combination";
+    if (event.verification === "combination" && verificationRule === "card_or_fingerprint") flags.push("verification_combination");
     let outcome;
     let rule = { schoolDay: true, lateAfter: null };
     let status = null;
     if (time.needsReview || inFuture) outcome = "to_check";
     else if (!person) outcome = "unknown_person";
+    else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
       rule = resolveArrivalRule(settings, person.type === "student" ? person : null, time.schoolDay);
       if (!rule.schoolDay) outcome = "not_school_day";
@@ -305,12 +368,17 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
       }
     }
 
-    const passageRef = db.doc(`biometricPassages/${passageId(terminal.id, event.eventId)}`);
+    const passageRef = db.doc(`biometricPassages/${passageId(terminal.id, event.idempotencyKey)}`);
     const passage = {
       id: passageRef.path.split("/")[1], schoolId, schoolYearId, terminalId: terminal.id, serialNumber: terminal.serialNumber,
-      eventId: event.eventId, personNumber: event.personNumber, personType: person?.type ?? null, personId: person?.id ?? null,
-      occurredAt: time.occurredAtUtc, terminalTime: event.occurredAt, terminalOffsetLabel: time.terminalOffsetLabel, schoolTimeZone: timeZone,
-      localDate: time.localDate, localTime: time.localTime, verifyMode: event.verifyMode, clockOffsetSeconds: payload.clockOffsetSeconds,
+      idempotencyKey: event.idempotencyKey, eventNo: event.eventNo, personNumber: event.employeeNo, personType: person?.type ?? null, personId: person?.id ?? null,
+      // Heure qui compte : celle du passage (jamais celle de l'envoi), lue au fuseau de l'école.
+      occurredAt: time.occurredAtUtc, localDate: time.localDate, localTime: time.localTime, schoolTimeZone: timeZone,
+      // Traçabilité de l'heure : heure brute du terminal, son étiquette, son écart, et l'heure calculée par Acadéa Sync.
+      terminalTime: event.terminalTime, terminalOffsetLabel: time.terminalOffsetLabel, clockDriftSeconds: event.clockDriftSeconds,
+      syncEventTime: event.eventTime, syncEventTimeUtc: event.eventTimeUtc, syncFlags: event.syncFlags, readAtUtc: event.readAtUtc,
+      ...(time.needsReview ? { correctedLocalDate: time.correctedLocalDate, correctedLocalTime: time.correctedLocalTime } : {}),
+      verification: event.verification, terminalVerifyMode: event.terminalVerifyMode, verificationRule,
       outcome, lateAfter: rule.lateAfter, flags, receivedAt: nowIso,
     };
 
@@ -342,21 +410,24 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
       transaction.create(passageRef, { ...passage, flags: flagsOut, attendanceWritten });
       return attendanceWritten ? "saved+attendance" : "saved";
     });
-    if (result === "duplicate") { summary.duplicates += 1; continue; }
+    if (result === "duplicate") { summary.duplicates += 1; results.push({ idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
     summary.saved += 1;
     if (result === "saved+attendance") summary.attendanceWritten += 1;
     if (outcome === "to_check") summary.toCheck += 1;
     if (outcome === "unknown_person") summary.unknownPerson += 1;
+    if (outcome === "incomplete") summary.incomplete += 1;
+    if (outcome === "not_school_day") summary.notSchoolDay += 1;
+    results.push({ idempotencyKey: event.idempotencyKey, status: "saved", outcome });
   }
 
+  const clockNeedsCheck = lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS;
   const terminalPatch = {
-    lastSyncAt: nowIso, updatedAt: nowIso, lastClockOffsetSeconds: payload.clockOffsetSeconds,
-    clockNeedsCheck: Math.abs(payload.clockOffsetSeconds) >= CLOCK_REVIEW_SECONDS,
-    ...(payload.events.length ? { timeZoneMismatch: sawMismatch } : {}),
+    lastSyncAt: nowIso, updatedAt: nowIso, clockNeedsCheck,
+    ...(lastDrift === null ? {} : { lastClockOffsetSeconds: lastDrift, timeZoneMismatch: sawMismatch }),
     ...(terminal.status === "disabled" ? {} : { status: "connected" }),
   };
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
-  return { ok: true, terminalId: terminal.id, ...summary, timeZone, clockNeedsCheck: terminalPatch.clockNeedsCheck };
+  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck };
 }
 
 // ---------------------------------------------------------------------------
@@ -403,6 +474,20 @@ export async function revokeTerminalKey({ db, caller, terminalId, nowMs = Date.n
   batch.set(auditRef, audit);
   await batch.commit();
   return { terminalId: terminal.id, keyStatus: "revoked", revokedAt: nowIso };
+}
+
+/** Réglage du Super admin, terminal par terminal : « Carte ou empreinte » (par défaut) ou « Carte et empreinte ». */
+export async function setTerminalVerificationRule({ db, caller, terminalId, rule, nowMs = Date.now() }) {
+  if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Action réservée au super administrateur.");
+  if (!VERIFICATION_RULES.includes(rule)) throw refuse(400, "invalid-argument", "Réglage invalide : « Carte ou empreinte » ou « Carte et empreinte ».");
+  const terminal = await readTerminalForKey(db, terminalId);
+  const nowIso = new Date(nowMs).toISOString();
+  const batch = db.batch();
+  batch.update(db.doc(`biometricTerminals/${terminal.id}`), { verificationRule: rule, updatedAt: nowIso, updatedBy: caller.uid });
+  const [auditRef, audit] = keyAudit(db, caller, terminal, rule === "card_and_fingerprint" ? "Vérification réglée sur « Carte et empreinte »" : "Vérification réglée sur « Carte ou empreinte »", nowIso);
+  batch.set(auditRef, audit);
+  await batch.commit();
+  return { terminalId: terminal.id, verificationRule: rule };
 }
 
 // ---------------------------------------------------------------------------
@@ -472,9 +557,9 @@ export async function readBiometricOverview({ db, caller, body }) {
       .filter((user) => user.status !== "inactive" && user.active !== false)
       .map((user) => ({ id: user.id, name: typeof user.name === "string" ? user.name : "" })),
     passages: passages.docs.map((doc) => doc.data())
-      .map(({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verifyMode, outcome, flags, lateAfter, terminalId }) => ({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verifyMode, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId }))
+      .map(({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification, outcome, flags, lateAfter, terminalId, terminalTime, clockDriftSeconds, correctedLocalTime }) => ({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification: verification ?? null, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId, terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null }))
       .sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     terminals: terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
-      .map(({ id, name, location, status, lastSyncAt, timeZoneMismatch, clockNeedsCheck, replacedByTerminalId }) => ({ id, name: name ?? "", location: location ?? "", status: status ?? "unconfigured", lastSyncAt: lastSyncAt ?? null, timeZoneMismatch: timeZoneMismatch === true, clockNeedsCheck: clockNeedsCheck === true, replaced: Boolean(replacedByTerminalId) })),
+      .map(({ id, name, location, status, lastSyncAt, timeZoneMismatch, clockNeedsCheck, replacedByTerminalId, verificationRule }) => ({ id, name: name ?? "", location: location ?? "", status: status ?? "unconfigured", lastSyncAt: lastSyncAt ?? null, timeZoneMismatch: timeZoneMismatch === true, clockNeedsCheck: clockNeedsCheck === true, replaced: Boolean(replacedByTerminalId), verificationRule: VERIFICATION_RULES.includes(verificationRule) ? verificationRule : DEFAULT_VERIFICATION_RULE })),
   };
 }
