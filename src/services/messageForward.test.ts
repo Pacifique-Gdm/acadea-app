@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 // @ts-expect-error Le point d'entrée Vercel est écrit en JavaScript.
-import { createForwardDocument, FORWARD_SENDER_ROLES as SERVER_SENDERS, FORWARD_TARGET_ROLES as SERVER_TARGETS, resolveForward } from "../../api/send-school-message.js";
+import { createForwardDocument, nextForwardChain, FORWARD_SENDER_ROLES as SERVER_SENDERS, FORWARD_TARGET_ROLES as SERVER_TARGETS, resolveForward } from "../../api/send-school-message.js";
 // @ts-expect-error Le module serveur est écrit en JavaScript.
 import { allowedRecipientRoles } from "../../api/_lib/messageRecipients.js";
 import { canForwardMessage, canReplyToMessage, FORWARD_SENDER_ROLES, FORWARD_TARGET_ROLES, forwardSubject, replyRouteFor, replySubject, SCHOOL_RECIPIENTS_BY_ROLE } from "../utils/messageReplies";
@@ -19,6 +19,8 @@ const users: Record<string, Record<string, unknown>> = {
   superAdmin: { name: "Super", role: "super_admin", status: "active" },
   coordinator: { name: "Coordinateur", role: "coordination_admin", coordinationId: "coord-1", status: "active" },
   teacherB: { name: "Enseignant B", role: "teacher", schoolId: "school-b", status: "active" },
+  studentA: { name: "Élève A", role: "student", schoolId: "school-a", status: "active" },
+  advisorA: { name: "Conseiller A", role: "pedagogical_advisor", schoolId: "school-a", status: "active" },
 };
 
 const messages: Record<string, Record<string, unknown>> = {
@@ -27,6 +29,7 @@ const messages: Record<string, Record<string, unknown>> = {
   // Réclamation d'un parent, reçue par l'Administrateur.
   complaint: { schoolId: "school-a", senderId: "parentA", senderName: "Parent A", senderRole: "parent", recipientIds: ["adminA"], participantIds: ["parentA", "adminA"], threadParentId: "pA", subject: "Réclamation", body: "Mon enfant a été puni.", createdAt: "2026-12-11T08:00:00.000Z" },
   otherSchool: { schoolId: "school-b", senderId: "teacherB", senderRole: "teacher", recipientIds: ["adminA"], subject: "x", body: "y" },
+  toAdvisor: { schoolId: "school-a", senderId: "adminA", senderName: "Admin A", senderRole: "school_admin", recipientIds: ["advisorA"], participantIds: ["adminA", "advisorA"], subject: "Programme", body: "Programme du trimestre.", createdAt: "2026-12-12T08:00:00.000Z" },
   notMine: { schoolId: "school-a", senderId: "teacherA", senderRole: "teacher", recipientIds: ["secretaryA"], participantIds: ["teacherA", "secretaryA"], subject: "x", body: "y" },
 };
 
@@ -65,9 +68,20 @@ describe("Transférer : protections vérifiées par le serveur", () => {
     await expect(forward(admin, "finance", ["teacher"], ["parentA"])).rejects.toMatchObject({ statusCode: 403 });
   });
 
-  it("(ii) parents et conseillers ne transfèrent pas", async () => {
+  it("(ii) les parents, la Coordination et le Super admin ne transfèrent pas ; les conseillers oui (oui de Pacifique)", async () => {
     await expect(forward({ ...admin, uid: "parentA", role: "parent" }, "complaint", ["teacher"], ["teacherA"])).rejects.toMatchObject({ code: "forward-forbidden" });
-    await expect(forward({ ...admin, uid: "x", role: "pedagogical_advisor" }, "finance", ["teacher"], ["teacherA"])).rejects.toMatchObject({ code: "forward-forbidden" });
+    await expect(forward({ ...admin, uid: "coordinator", role: "coordination_admin" }, "complaint", ["teacher"], ["teacherA"])).rejects.toMatchObject({ code: "forward-forbidden" });
+    await expect(forward({ ...admin, uid: "superAdmin", role: "super_admin" }, "complaint", ["teacher"], ["teacherA"])).rejects.toMatchObject({ code: "forward-forbidden" });
+    const advisor = { uid: "advisorA", role: "pedagogical_advisor", schoolId: "school-a", profile: users.advisorA };
+    await expect(forward(advisor, "toAdvisor", ["teacher"], ["teacherA"])).resolves.toMatchObject({ recipients: [{ id: "teacherA" }] });
+    // Un conseiller ne voit pas un message de finances qui ne lui est pas adressé.
+    await expect(forward(advisor, "finance", ["teacher"], ["teacherA"])).rejects.toMatchObject({ code: "forward-forbidden" });
+  });
+
+  it("refuse l'élève et le transfert à soi-même", async () => {
+    await expect(forward(admin, "complaint", ["student"], ["studentA"])).rejects.toMatchObject({ code: "forward-forbidden" });
+    await expect(forward(admin, "complaint", ["teacher"], ["studentA"])).rejects.toMatchObject({ statusCode: 403 });
+    await expect(forward(admin, "complaint", ["school_admin"], ["adminA"])).rejects.toMatchObject({ code: "forward-forbidden" });
   });
 
   it("(iii) réclamations de parents et informations d'élèves ne sortent pas de l'école", async () => {
@@ -93,6 +107,31 @@ describe("Transférer : protections vérifiées par le serveur", () => {
     // Un nouveau transfert garde le tout premier auteur et n'empile pas « Tr : ».
     const again = createForwardDocument({ messageId: "fwd-2", caller: admin, schoolYearId: "year-a", recipients, original: { ...document, id: "fwd-1" }, createdAt: "2026-12-17T11:00:00.000Z" });
     expect(again).toMatchObject({ subject: "Tr : Réclamation", forwardedFromMessageId: "complaint", forwardedOriginalSenderName: "Parent A" });
+  });
+
+  it("transfert en chaîne : le serveur garde la chaîne complète et l'auteur d'origine", () => {
+    const step1 = createForwardDocument({ messageId: "f1", caller: admin, schoolYearId: "year-a", recipients: [{ id: "teacherA", role: "teacher", name: "Enseignant A" }], original: { id: "complaint", ...messages.complaint }, createdAt: "2026-12-17T10:00:00.000Z" });
+    const teacher = { uid: "teacherA", role: "teacher", schoolId: "school-a", profile: users.teacherA };
+    const step2 = createForwardDocument({ messageId: "f2", caller: teacher, schoolYearId: "year-a", recipients: [{ id: "adminA", role: "school_admin", name: "Admin A" }], original: { ...step1, id: "f1" }, createdAt: "2026-12-17T11:00:00.000Z" });
+    // Renvoyer à quelqu'un déjà dans la chaîne est permis (geste manuel, pas de boucle automatique).
+    const step3 = createForwardDocument({ messageId: "f3", caller: admin, schoolYearId: "year-a", recipients: [{ id: "teacherA", role: "teacher", name: "Enseignant A" }], original: { ...step2, id: "f2" }, createdAt: "2026-12-17T12:00:00.000Z" });
+    expect(step3.forwardChain).toEqual([
+      { userId: "adminA", name: "Admin A", role: "school_admin", forwardedAt: "2026-12-17T10:00:00.000Z" },
+      { userId: "teacherA", name: "Enseignant A", role: "teacher", forwardedAt: "2026-12-17T11:00:00.000Z" },
+      { userId: "adminA", name: "Admin A", role: "school_admin", forwardedAt: "2026-12-17T12:00:00.000Z" },
+    ]);
+    expect(step3).toMatchObject({ forwardedFromMessageId: "complaint", forwardedOriginalSenderName: "Parent A", forwardedOriginalSenderRole: "parent", subject: "Tr : Réclamation" });
+  });
+
+  it("une chaîne envoyée par le client est ignorée : le serveur la reconstruit depuis le message enregistré", async () => {
+    const fausse = [{ userId: "superAdmin", name: "Faux", role: "super_admin", forwardedAt: "2020-01-01" }];
+    const { original } = await resolveForward(database(), admin, { forwardMessageId: "complaint", recipientRoles: ["teacher"], recipientIds: ["teacherA"], schoolYearId: "year-a", forwardChain: fausse, forwardedOriginalSenderName: "Faux auteur" });
+    const document = createForwardDocument({ messageId: "f9", caller: admin, schoolYearId: "year-a", recipients: [{ id: "teacherA", role: "teacher" }], original, createdAt: "2026-12-17T10:00:00.000Z" });
+    expect(document.forwardChain).toEqual([{ userId: "adminA", name: "Admin A", role: "school_admin", forwardedAt: "2026-12-17T10:00:00.000Z" }]);
+    expect(document.forwardedOriginalSenderName).toBe("Parent A");
+    expect(nextForwardChain({}, admin, "t")).toHaveLength(1);
+    const source = readFileSync(new URL("../../api/send-school-message.js", import.meta.url), "utf8");
+    expect(source).not.toMatch(/input\.forwardChain|body\.forwardChain/);
   });
 
   it("l'écran et le serveur ont les mêmes listes", () => {
@@ -155,6 +194,7 @@ describe("Répondre : tous les messages reçus d'une vraie personne, selon les r
     const message = { senderId: "cashierA", schoolId: school };
     expect(canForwardMessage(message, { id: "adminA", role: "school_admin", schoolId: school })).toBe(true);
     expect(canForwardMessage(message, { id: "p", role: "parent", schoolId: school })).toBe(false);
+    expect(canForwardMessage(message, { id: "cp", role: "pedagogical_advisor", schoolId: school })).toBe(true);
     expect(canForwardMessage(message, { id: "c", role: "coordination_admin" })).toBe(false);
     expect(canForwardMessage(message, { id: "adminB", role: "school_admin", schoolId: "school-b" })).toBe(false);
   });

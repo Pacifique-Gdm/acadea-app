@@ -23,8 +23,8 @@ export const SCHOOL_RECIPIENTS_BY_ROLE: Readonly<Record<string, ReadonlySet<stri
 
 /** Destinataires d'un transfert : le personnel de la même école seulement (jamais parent, Coordination ni Super admin). */
 export const FORWARD_TARGET_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor"]);
-/** Rôles qui peuvent transférer : le personnel de l'école (pas les parents, les conseillers, la Coordination ni le Super admin). */
-export const FORWARD_SENDER_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher"]);
+/** Rôles qui peuvent transférer : le personnel de l'école, conseillers compris (pas les parents, la Coordination ni le Super admin). */
+export const FORWARD_SENDER_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 
 const normalizedRole = (value?: string) => (value === "admin" ? "school_admin" : String(value ?? ""));
 

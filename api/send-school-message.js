@@ -155,13 +155,17 @@ export function createSchoolMessageDocument({ messageId, caller, schoolYearId, r
 /*
  * 17/12/2026 (demande de Pacifique) : « Transférer » un message.
  * Protections vérifiées ici, par le serveur (l'écran ne fait que les refléter) :
- * - seul le personnel de l'école transfère (pas les parents, les conseillers, la Coordination ni le Super admin) ;
+ * - seul le personnel de l'école transfère, conseillers compris (pas les parents, la Coordination ni le Super admin) ;
+ * - transfert en chaîne sans limite : la chaîne (forwardChain) est TOUJOURS reconstruite ici, à partir du message source
+ *   enregistré ; une chaîne envoyée par le client est ignorée. Seul le transfert à soi-même est refusé ;
  * - seulement un message de SA propre école, qu'il a reçu, envoyé, ou qu'il voit par sa fonction (règles de lecture) ;
  * - destinataires = personnel de la MÊME école à qui il a déjà le droit d'écrire : jamais un parent, jamais la
  *   Coordination ou la Sous-coordination, jamais le Super administrateur (aucune finance d'école ne sort ainsi) ;
  * - les pièces jointes ne sont pas transférées ; l'auteur d'origine est gardé.
  */
-export const FORWARD_SENDER_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher"]);
+// 17/12/2026 : oui de Pacifique, les conseillers transfèrent aussi (vers le personnel de la même école seulement).
+export const FORWARD_SENDER_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor"]);
+const MAX_FORWARD_CHAIN = 200;
 export const FORWARD_TARGET_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 
 function forwardSubjectText(subject) {
@@ -191,6 +195,7 @@ export async function resolveForward(db, caller, input) {
   if (!original || original.schoolId !== caller.schoolId || !callerSeesOriginal(caller, original)) throw httpError(403, "forward-forbidden", "Ce message ne peut pas être transféré.");
   const recipientRoles = Array.isArray(input.recipientRoles) ? [...new Set(input.recipientRoles.map((item) => normalizedRole(text(item, 40))))] : [];
   const recipientIds = Array.isArray(input.recipientIds) ? [...new Set(input.recipientIds.map((item) => text(item, 128)).filter(Boolean))] : [];
+  if (recipientIds.includes(caller.uid)) throw httpError(403, "forward-forbidden", "Vous ne pouvez pas vous transférer un message à vous-même.");
   if (recipientRoles.includes("parent")) throw httpError(403, "forward-forbidden", "Un message transféré ne peut pas être envoyé à un parent.");
   if (recipientRoles.some((role) => !FORWARD_TARGET_ROLES.has(role))) throw httpError(403, "forward-forbidden", "Un message transféré reste dans l'école : destinataire non autorisé.");
   const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, text(input.schoolYearId, 120));
@@ -201,6 +206,16 @@ export async function resolveForward(db, caller, input) {
     }
   }
   return { original: { id: originalId, ...original }, recipients };
+}
+
+/** Chaîne des transferts relue dans le message source enregistré (jamais dans la requête), puis complétée. */
+export function nextForwardChain(original, caller, createdAt) {
+  const previous = Array.isArray(original.forwardChain) ? original.forwardChain : [];
+  const cleaned = previous
+    .filter((step) => step && typeof step === "object" && typeof step.userId === "string")
+    .map((step) => ({ userId: text(step.userId, 128), name: text(step.name, 160) || "Utilisateur", role: text(step.role, 40), forwardedAt: text(step.forwardedAt, 40) }));
+  const identity = messagingSenderIdentity(caller);
+  return [...cleaned, { userId: caller.uid, name: identity.senderName, role: identity.senderRole, forwardedAt: createdAt }].slice(-MAX_FORWARD_CHAIN);
 }
 
 export function createForwardDocument({ messageId, caller, schoolYearId, recipients, original, createdAt }) {
@@ -225,6 +240,7 @@ export function createForwardDocument({ messageId, caller, schoolYearId, recipie
     forwardedOriginalSenderName: text(original.forwardedOriginalSenderName ?? original.senderName, 160) || "Expéditeur inconnu",
     forwardedOriginalSenderRole: text(original.forwardedOriginalSenderRole ?? original.senderRole, 40),
     forwardedOriginalCreatedAt: text(original.forwardedOriginalCreatedAt ?? original.createdAt, 40),
+    forwardChain: nextForwardChain(original, caller, createdAt),
     createdAt,
   };
 }

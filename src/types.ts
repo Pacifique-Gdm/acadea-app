@@ -530,6 +530,8 @@ export interface Message {
   forwardedOriginalSenderName?: string;
   forwardedOriginalSenderRole?: string;
   forwardedOriginalCreatedAt?: string;
+  /** Transfert en chaîne : qui a transféré, dans l'ordre (écrit par le serveur seulement). */
+  forwardChain?: { userId: string; name: string; role: string; forwardedAt: string }[];
   participantIds?: string[];
   recipientIds?: string[];
   recipientParentId: string | "all" | "school";

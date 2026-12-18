@@ -241,6 +241,18 @@ export function MessageDrawerContent({
     return role ? labels[role] ?? "" : "";
   }
 
+  type ForwardStep = NonNullable<Message["forwardChain"]>[number];
+  function forwardStepLabel(step: ForwardStep) {
+    const role = forwardedRoleLabel(step.role);
+    return `${step.name}${role ? ` (${role})` : ""} le ${formatFeedDate(step.forwardedAt)}`;
+  }
+
+  /** « Transféré par A le …, puis B le … » ; chaîne longue : « … » puis les deux derniers. */
+  function forwardChainSummary(chain: ForwardStep[]) {
+    const shown = chain.length > 2 ? chain.slice(-2) : chain;
+    return `Transféré par ${chain.length > 2 ? "…, puis " : ""}${shown.map(forwardStepLabel).join(", puis ")}`;
+  }
+
   function senderRoleOf(message: Message) {
     const sender = data.users.find((item) => item.id === message.senderId) ?? yearData.users.find((item) => item.id === message.senderId);
     return message.senderRole ?? sender?.role;
@@ -258,12 +270,15 @@ export function MessageDrawerContent({
     const messageCardClassName = parentDisciplineMessage ? "msg-carte-discipline" : sent ? "msg-carte-envoyee" : "msg-carte-recue";
     const forwarded = Boolean(message.forwardedFromMessageId);
     const originalRole = forwardedRoleLabel(message.forwardedOriginalSenderRole);
+    // Chaîne écrite par le serveur ; un ancien message transféré sans chaîne montre son expéditeur.
+    const forwardChain = message.forwardChain?.length ? message.forwardChain
+      : forwarded ? [{ userId: message.senderId, name: message.senderName ?? "Utilisateur", role: String(message.senderRole ?? ""), forwardedAt: message.createdAt }] : [];
     return (
       <article className={`msg-carte rounded p-3 text-sm ${messageCardClassName}`} data-message-direction={sent ? "envoye" : "recu"}>
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="msg-texte-fort break-words font-semibold">
-              {forwarded ? "Transféré par " : ""}{sender.role === "École" || !sender.role ? sender.name : sender.type === "school" ? `${sender.name} — ${sender.role}` : `${sender.role} : ${sender.name}`}
+              {sender.role === "École" || !sender.role ? sender.name : sender.type === "school" ? `${sender.name} — ${sender.role}` : `${sender.role} : ${sender.name}`}
             </p>
             {sender.children.length > 0 && (
               <p className="msg-texte-doux break-words text-xs font-semibold">
@@ -279,9 +294,18 @@ export function MessageDrawerContent({
           <p className="msg-texte-doux mt-1 break-words text-xs font-semibold">À : {sentMessageRecipientLabel(message, [...data.users, ...yearData.users])}</p>
         )}
         {forwarded && (
-          <p className="msg-transfert msg-texte-doux mt-2 break-words text-xs font-semibold">
-            Message d'origine : {message.forwardedOriginalSenderName || "Expéditeur inconnu"}{originalRole ? ` (${originalRole})` : ""}{message.forwardedOriginalCreatedAt ? ` · ${formatFeedDate(message.forwardedOriginalCreatedAt)}` : ""}
-          </p>
+          <div className="msg-transfert msg-texte-doux mt-2 grid min-w-0 gap-1 break-words text-xs font-semibold" data-forward-chain>
+            <p>Message d'origine : {message.forwardedOriginalSenderName || "Expéditeur inconnu"}{originalRole ? ` (${originalRole})` : ""}{message.forwardedOriginalCreatedAt ? ` · ${formatFeedDate(message.forwardedOriginalCreatedAt)}` : ""}</p>
+            <p>{forwardChainSummary(forwardChain)}</p>
+            {forwardChain.length > 1 && (
+              <details className="min-w-0">
+                <summary className="cursor-pointer underline">Détail des transferts ({forwardChain.length})</summary>
+                <ol className="mt-1 grid list-decimal gap-0.5 pl-5 font-normal">
+                  {forwardChain.map((step, index) => <li key={`${step.userId}-${index}`} className="break-words">{forwardStepLabel(step)}</li>)}
+                </ol>
+              </details>
+            )}
+          </div>
         )}
         <p className="msg-texte mt-3 break-words text-sm font-semibold">
           {senderIsParent || parentDisciplineMessage ? `Objet : ${messageSubject}` : messageSubject}
