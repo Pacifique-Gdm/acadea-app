@@ -7,7 +7,10 @@
 // ajoutée ici avec sa raison ; une exception qui n'existe plus doit être retirée de la liste.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { ArrearsSkeleton, BlockSkeleton, FinancialKpiSkeleton, LoadingSkeleton, PaymentListSkeleton } from "./Skeleton";
 
 const SRC = join(__dirname, "..", "..");
 
@@ -125,5 +128,45 @@ describe("écran de chargement officiel partout (lot A)", () => {
       const source = files.find((entry) => entry.file === file)?.source ?? "";
       expect(source, file).toContain(`<LoadingSkeleton label="${label}"`);
     }
+  });
+
+  // 18/12/2026 (demande de Pacifique, après la 1.80.4) : un rectangle gris SANS brève description visible est refusé.
+  // Chaque rectangle gris passe par Skeleton.tsx ; chaque silhouette y montre sa description à l'œil (pas cachée),
+  // une seule fois pour les lecteurs d'écran, et chaque appel donne une description qui commence par le travail en cours.
+  it("aucun rectangle gris sans brève description visible", () => {
+    const shapes = ["rows", "cards", "screen", "line"] as const;
+    const rendered = [
+      ...shapes.map((shape) => renderToStaticMarkup(createElement(LoadingSkeleton, { label: "Chargement des élèves…", shape }))),
+      renderToStaticMarkup(createElement(BlockSkeleton, { label: "Chargement des élèves par classe…" })),
+      renderToStaticMarkup(createElement(BlockSkeleton)),
+      renderToStaticMarkup(createElement(FinancialKpiSkeleton)),
+      renderToStaticMarkup(createElement(ArrearsSkeleton)),
+      renderToStaticMarkup(createElement(PaymentListSkeleton)),
+    ];
+    for (const html of rendered) {
+      const blocks = html.split("acadea-shimmer").length - 1;
+      const captions = [...html.matchAll(/data-testid="loading-caption"[^>]*>([^<]+)</g)].map((match) => match[1]);
+      expect(blocks, html).toBeGreaterThan(0);
+      expect(captions.length, html).toBe(blocks);
+      for (const caption of captions) expect(caption, html).toMatch(/^(?:Chargement|Recherche|Vérification|Préparation|Lecture)\b.*…$/);
+      expect(html, "description cachée à l'œil").not.toContain("sr-only");
+      // Lue une seule fois : la description de la zone annoncée n'est pas répétée ailleurs pour les lecteurs d'écran.
+      const status = html.match(/role="status"[^>]*>(?:<[^>]+>)*?<span data-testid="loading-caption"[^>]*>([^<]+)</)?.[1];
+      expect(status, html).toBeTruthy();
+      expect(html.split(`>${status}<`).length - 1, html).toBe(1);
+    }
+  });
+
+  it("aucun rectangle gris en dehors du composant officiel, et chaque appel a sa description", () => {
+    const offenders = files.flatMap(({ file, source }) => [
+      ...(source.includes("acadea-shimmer") && !["components/ui/Skeleton.tsx", "components/ui/ButtonLoading.tsx"].includes(file) ? [`${file} :: reflet hors de Skeleton.tsx`] : []),
+      ...[...source.matchAll(/<(LoadingSkeleton|BlockSkeleton)\b([^>]*)>/g)]
+        .filter((match) => !/\blabel=\{?["'`]?\s*\S/.test(match[2]))
+        .map((match) => `${file} :: <${match[1]}> sans label`),
+      ...[...source.matchAll(/<(?:LoadingSkeleton|BlockSkeleton)\b[^>]*\blabel="([^"]*)"/g)]
+        .filter((match) => !/^(?:Chargement|Recherche|Vérification|Préparation|Lecture)\b.*…$/.test(match[1]))
+        .map((match) => `${file} :: description « ${match[1]} » qui ne dit pas le travail en cours`),
+    ]);
+    expect(offenders).toEqual([]);
   });
 });

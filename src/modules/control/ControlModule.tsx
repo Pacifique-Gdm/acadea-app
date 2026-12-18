@@ -1312,7 +1312,7 @@ export function ControlModule({
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Recherche appliquée aux paiements déjà chargés. Utilisez Charger plus pour afficher les pages suivantes.
         </p>
-        {paymentHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
+        {paymentHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique…" shape="rows" />}
         <ErrorNotice error={paymentHistory.loadError} onRetry={paymentHistory.loadFirstPage} load="Les paiements n'ont pas pu être chargés" />
         {paymentHistory.hasMore && (
           <button
@@ -1334,7 +1334,7 @@ export function ControlModule({
         <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
           Historique chargé par pages de 50 éléments, du plus récent au plus ancien.
         </p>
-        {expenseHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique..." shape="rows" />}
+        {expenseHistory.isInitialLoading && <LoadingSkeleton label="Chargement de l'historique…" shape="rows" />}
         <ErrorNotice error={expenseHistory.loadError} onRetry={expenseHistory.loadFirstPage} load="Les dépenses n'ont pas pu être chargées" />
         {sortedExpenses.length === 0 && !expenseHistory.isInitialLoading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">{normalizedExpenseQuery ? "Aucune dépense trouvée." : "Aucune dépense enregistrée."}</p>}
         {sortedExpenses.map((expense) => {
