@@ -14,6 +14,7 @@ import { usePaymentVerified } from "../../hooks/usePaymentVerified";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { Matricule } from "../ui/Matricule";
 
 /** Lot 21/22 — « Paiement anciens élèves » : seuls les élèves archivés ayant une
  * dette (année en cours ou années passées) apparaissent ; contrôle final côté serveur. */
@@ -119,7 +120,7 @@ export function FormerStudentPaymentForm({ userId, school, year, students, payme
       {!selected && query.trim() !== "" && results.length === 0 && (loading ? <LoadingSkeleton label="Recherche des anciens élèves…" shape="rows" count={3} /> : <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun ancien élève avec une dette trouvé.</p>)}
       {results.length > 0 && <div className="max-h-64 space-y-2 overflow-y-auto pr-1 scrollbar-thin">{results.map((student) => <button key={student.id} type="button" onClick={() => choose(student)} className="w-full rounded border border-slate-100 bg-slate-50 p-3 text-left text-sm transition hover:border-slate-200">
         <p className="break-words font-semibold text-ink">{student.name}</p>
-        <p className="text-xs text-slate-500">{student.matricule} | {student.className}</p>
+        <p className="text-xs text-slate-500"><Matricule value={student.matricule} /> | {student.className}</p>
         <Notice tone="wait">Dette : {(["USD", "CDF"] as const).filter((currency) => student.totals[currency] > 0).map((currency) => formatCurrencyMoney(student.totals[currency], currency)).join(" + ")}</Notice>
       </button>)}</div>}
       {selected && <div className="flex min-w-0 items-center gap-2 rounded bg-mint/10 py-1.5 pl-3 pr-1.5 text-sm font-semibold text-mint">

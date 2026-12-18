@@ -66,6 +66,7 @@ import { usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText } from "../../components/ui/typedFields";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { Matricule } from "../../components/ui/Matricule";
 
 type ControlYearData = {
   students: Student[];
@@ -1390,7 +1391,7 @@ export function ControlModule({
           <div className="min-w-0 flex-1">
             <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
             <p className="break-words text-sm text-slate-500">
-              {selectedHistoryStudent.matricule} | {formatStudentClassName(selectedHistoryStudent)}
+              <Matricule value={selectedHistoryStudent.matricule} /> | {formatStudentClassName(selectedHistoryStudent)}
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
@@ -1598,7 +1599,7 @@ export function ControlModule({
                   >
                     {student.nom} {student.prenom}
                   </button>
-                  <p className="break-words text-sm text-slate-500">{student.matricule} | {formatStudentClassName(student)}</p>
+                  <p className="break-words text-sm text-slate-500"><Matricule value={student.matricule} /> | {formatStudentClassName(student)}</p>
                 </div>
                 <span className={`shrink-0 rounded px-2 py-1 text-xs font-semibold ${isStudentPaymentComplete(balance) ? "bg-mint/10 text-mint" : "bg-amber-100 text-amber-700"}`}>
                   {isStudentPaymentComplete(balance) ? "En ordre" : "Non en ordre"}
@@ -1737,7 +1738,7 @@ export function ControlModule({
                         type="button"
                       >
                         <p className="break-words font-semibold text-ink">{student.nom} {student.postnom} {student.prenom}</p>
-                        <p className="text-xs text-slate-500">{student.matricule} | {formatStudentClassName(student)}</p>
+                        <p className="text-xs text-slate-500"><Matricule value={student.matricule} /> | {formatStudentClassName(student)}</p>
                       </button>
                     ))}
                   </div>

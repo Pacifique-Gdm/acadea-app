@@ -44,6 +44,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { Matricule } from "../../components/ui/Matricule";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -912,7 +913,7 @@ export function SocialSupportDrawer({
               return (
               <article className="grid min-w-0 gap-2 rounded border p-3" key={d.id}>
                 <strong className="min-w-0 break-words">
-                  {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — {d.matricule} — {d.className}
+                  {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — <Matricule value={d.matricule} /> — {d.className}
                 </strong>
                 <div className="flex min-w-0 flex-wrap gap-1 text-xs font-semibold">
                   <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportReasonLabel(d)}</span>
