@@ -227,8 +227,9 @@ describe("Boîte à Messagerie : couleurs et boutons", () => {
   });
   it("écran de chargement officiel avec description", () => {
     expect(content).toContain('<LoadingSkeleton label="Chargement des messages…"');
-    expect(actions).toContain('<LoadingSkeleton label="Envoi du message…"');
-    expect(actions).toContain('<LoadingSkeleton label="Transfert du message…"');
+    expect(actions).toContain('<LoadingSkeleton label="Chargement des destinataires…"');
+    expect(actions).toContain('<ButtonLoading busy={sending} label="Envoi de la réponse…" shortLabel="Envoi…">');
+    expect(actions).toContain('<ButtonLoading busy={sending} label="Transfert du message…" shortLabel="Transfert…">');
   });
 });
 

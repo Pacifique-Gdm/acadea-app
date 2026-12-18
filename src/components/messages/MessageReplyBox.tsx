@@ -7,6 +7,7 @@ import { sendParentMessageWithQuota } from "../../services/parentMessaging";
 import { canForwardMessage, FORWARD_TARGET_ROLES, replyRouteFor, replySubject } from "../../utils/messageReplies";
 import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui/ButtonLoading";
 import { Notice } from "../ui/Notice";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -99,9 +100,8 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
     {mode === "reply" && <div className="grid min-w-0 gap-2" data-message-reply>
       <p className="break-words text-xs font-semibold text-slate-600">Réponse à {message.senderName?.trim() || "l'expéditeur"} · {replySubject(message.subject)}</p>
       <textarea aria-label="Votre réponse" className="input min-h-20 w-full min-w-0" value={body} maxLength={5000} onChange={(event) => setBody(event.target.value)} disabled={sending} />
-      {sending && <LoadingSkeleton label="Envoi du message…" shape="line" />}
       <div className="grid min-w-0 grid-cols-2 gap-2">
-        <button type="button" className="primary-button w-full min-w-0" disabled={sending || !body.trim()} onClick={() => void submitReply()}>{sending ? "Envoi…" : "Envoyer"}</button>
+        <button type="button" className="primary-button w-full min-w-0" disabled={sending || !body.trim()} onClick={() => void submitReply()}><ButtonLoading busy={sending} label="Envoi de la réponse…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full min-w-0" disabled={sending} onClick={() => setMode("")}>Annuler</button>
       </div>
     </div>}
@@ -122,9 +122,8 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
         </div>
       </>}
       {recipients && <p className="text-xs font-semibold text-slate-600">{selected.length === 0 ? "Aucun destinataire choisi." : selected.length === 1 ? "1 destinataire choisi." : `${selected.length} destinataires choisis.`}</p>}
-      {sending && <LoadingSkeleton label="Transfert du message…" shape="line" />}
       <div className="grid min-w-0 grid-cols-2 gap-2">
-        <button type="button" className="primary-button w-full min-w-0" disabled={sending || !selected.length} onClick={() => void submitForward()}>{sending ? "Envoi…" : "Transférer"}</button>
+        <button type="button" className="primary-button w-full min-w-0" disabled={sending || !selected.length} onClick={() => void submitForward()}><ButtonLoading busy={sending} label="Transfert du message…" shortLabel="Transfert…">{"Transférer"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full min-w-0" disabled={sending} onClick={() => setMode("")}>Annuler</button>
       </div>
     </div>}
