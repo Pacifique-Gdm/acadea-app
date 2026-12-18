@@ -6,6 +6,7 @@ import { cashInflowCategoryLabel } from "../../utils/cashInflowCategory";
 import type { CashInflow, SchoolYear } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { ButtonLoading } from "../ui";
 
 const categories: CashInflow["category"][] = ["Subvention", "Don", "Autres"];
 
@@ -82,6 +83,6 @@ export function OtherCashInflowForm({ year, onRecorded }: { year: SchoolYear; on
       <input aria-label="Référence de l'opération" className="input w-full" maxLength={160} value={reference} onChange={(event) => setReference(event.target.value)} disabled={saving} />
     </label>
     <ErrorNotice error={error} />
-    <button type="submit" disabled={saving || year.status !== "active"} className="primary-button w-full justify-center disabled:opacity-50">{saving ? "Enregistrement…" : "Enregistrer cette entrée"}</button>
+    <button type="submit" disabled={saving || year.status !== "active"} className="primary-button w-full justify-center disabled:opacity-50"><ButtonLoading busy={saving} label="Enregistrement de l'entrée…" shortLabel="Enregistrement…">{"Enregistrer cette entrée"}</ButtonLoading></button>
   </form>;
 }

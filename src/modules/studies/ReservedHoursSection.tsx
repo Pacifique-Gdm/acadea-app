@@ -6,6 +6,7 @@ import { resolveSectionAuthority } from "../../utils/sectionAuthority";
 import { BlockedHoursDrawer } from "./BlockedHoursDrawer";
 import { useHourBlocks } from "./hourBlocksClient";
 import type { useStudyData } from "./useStudyData";
+import { ButtonLoading } from "../../components/ui";
 
 /** Heures réservées (récréation…), réglées dans « Périodes & tranches horaires » avec les mêmes droits par section. */
 export function ReservedHoursSection({ user, school, year, data, refreshToken, onChanged }: {
@@ -21,7 +22,7 @@ export function ReservedHoursSection({ user, school, year, data, refreshToken, o
     <h2 className="font-bold">Heures réservées</h2>
     <p className="text-sm text-slate-600">Heures fixes de chaque semaine, sans cours : la récréation.</p>
     {hourBlocks.error && <p role="alert" className="text-sm text-red-700">{hourBlocks.error}</p>}
-    <button type="button" className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!hourBlocks.ready} onClick={() => setOpen(true)}>{hourBlocks.ready || hourBlocks.error ? `Heures réservées${hourBlocks.blocks.length ? ` (${hourBlocks.blocks.length})` : ""}` : "Chargement…"}</button>
+    <button type="button" className="secondary-button w-full justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={!hourBlocks.ready} onClick={() => setOpen(true)}><ButtonLoading busy={!(hourBlocks.ready || hourBlocks.error)} label="Chargement des heures réservées…" shortLabel="Chargement…">{`Heures réservées${hourBlocks.blocks.length ? ` (${hourBlocks.blocks.length})` : ""}`}</ButtonLoading></button>
     {lastChange?.updatedBy && <ModifiedBy userId={lastChange.updatedBy} schoolId={school.id} at={lastChange.updatedAt} />}
     {open && <BlockedHoursDrawer schoolId={school.id} schoolYearId={year.id} blocks={hourBlocks.blocks} onBlocks={(blocks) => { hourBlocks.setBlocks(blocks); onChanged(); }} authority={authority} periods={data.periods} classes={classes} days={resolveAllAttendanceSchoolDays(data.attendanceSettings)} onClose={() => setOpen(false)} />}
   </div>;

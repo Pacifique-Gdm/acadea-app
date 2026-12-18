@@ -25,6 +25,7 @@ import { sexLabel } from "../../utils/sexLabel";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 const emptyPage: CoordinationStudentPage = { students: [], fetchedDocuments: 0, queryCount: 0 };
 
@@ -161,7 +162,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
       <select aria-label="Statut des élèves" className="input min-w-0 w-full" value={status} onChange={(event) => setStatus(event.target.value as CoordinationStudentStatus)}>{studentStatusChoices.map((choice) => <option key={choice} value={choice}>{studentStatusLabel(choice, statusCounts)}</option>)}</select>
       <select aria-label="Classe" className="input min-w-0 w-full" value={classKey} disabled={!classChoicesReady} onChange={(event) => { setClassKey(event.target.value); setOptionKey(""); }}><option value="">Toutes les classes</option>{classes.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
       <select aria-label="Option" className="input min-w-0 w-full" value={optionKey} disabled={!classChoicesReady || options.length === 0} onChange={(event) => setOptionKey(event.target.value)}><option value="">{options.length ? "Toutes les options" : "Aucune option disponible"}</option>{options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
-      <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={!students.length || exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4"/> {exporting ? "Export…" : "PDF"}</button>
+      <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={!students.length || exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4"/> <ButtonLoading busy={exporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>
     </div>
     {classChoicesReady && options.length === 0 && <Notice tone="info" role="status">{classKey ? "Aucune option disponible pour la classe sélectionnée." : "Aucune option disponible pour les classes accessibles."}</Notice>}
     {!classChoicesReady && !classMetadataError && <LoadingSkeleton label="Chargement des choix de classes…" shape="line" />}

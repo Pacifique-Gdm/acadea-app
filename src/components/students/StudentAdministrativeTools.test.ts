@@ -13,7 +13,8 @@ describe("outils administratifs Élèves partagés", () => {
     expect(studentsModule).not.toContain("Tableau d'homogénéité d'âge");
     expect(studentsModule).toContain("Ajouter un élève");
     expect(studentsModule).toContain('className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0"');
-    expect(studentsModule).toContain('{isExporting ? "Chargement…" : "PDF"}');
+    // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton, avec sa description.
+    expect(studentsModule).toContain('<ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…">{"PDF"}</ButtonLoading>');
     expect(studentsModule).toContain('<Download className="h-4 w-4" />');
     expect(studentsModule).toContain("lg:flex-1 lg:basis-0");
     expect(studentsModule).toContain("grid-cols-1 items-stretch");

@@ -14,6 +14,7 @@ import {
 } from "../../services/loginImage";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui";
 
 type Draft = { dataUrl: string; bytes: number; blurDataUrl: string };
 type Pending = "save" | "reset" | null;
@@ -163,7 +164,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
           </p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => setPending(null)}>Annuler</button>
-            <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={saving} onClick={() => void confirm()}>{saving ? "Enregistrement…" : "Confirmer"}</button>
+            <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={saving} onClick={() => void confirm()}><ButtonLoading busy={saving} label="Enregistrement de l'image…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
           </div>
         </div>
       )}

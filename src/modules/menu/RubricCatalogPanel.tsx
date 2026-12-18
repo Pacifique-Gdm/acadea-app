@@ -3,6 +3,7 @@ import { deleteRubric, loadRubricCatalog, renameRubric, type AllocationCatalogRu
 import { BUTTON_ROW, HandTypedPhraseField, RENAME_PHRASE, ShareRubricButton } from "./FeeAllocationSharing";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { LoadingSkeleton } from "../../components/ui";
 
 const message = (cause: unknown) => userFacingError(cause, "Rubriques indisponibles.");
 
@@ -44,7 +45,7 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
     <summary className="cursor-pointer font-semibold">Rubriques de l'année</summary>
     <p className="mt-2 text-left text-xs text-slate-600">Une rubrique réutilisée sur plusieurs frais additionne ses montants. Une nouvelle rubrique se crée par «&nbsp;+&nbsp;Ajouter&nbsp;», puis «&nbsp;+&nbsp;Nouvelle rubrique…&nbsp;». «&nbsp;Partager&nbsp;» la montre, en lecture seule, au personnel choisi.</p>
     <ErrorNotice error={error} onRetry={refresh} load="Les rubriques n'ont pas pu être chargées" />
-    {!rubrics && !error && <div aria-hidden className="mt-2 h-16 animate-pulse rounded bg-slate-100" />}
+    {!rubrics && !error && <LoadingSkeleton label="Chargement des rubriques…" shape="rows" count={2} className="mt-2" />}
     <ul className="mt-2 grid gap-2">{sorted.map((rubric) => <li key={rubric.id} className="grid gap-2 rounded border p-2">
       {editing?.id === rubric.id
         ? <span className="grid gap-2"><input className="input w-full" aria-label="Nouveau nom" maxLength={80} value={editing.name} onChange={(event) => setEditing({ id: rubric.id, name: event.target.value })}/>

@@ -1,4 +1,4 @@
-import { Download, LoaderCircle, Paperclip } from "lucide-react";
+import { Download, Paperclip } from "lucide-react";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { useState } from "react";
 import { app } from "../../firebase";
@@ -6,6 +6,7 @@ import type { Message } from "../../types";
 import { formatMessageAttachmentSize } from "../../utils/messageAttachments";
 import { getDisplayableMessageAttachments } from "../../utils/messageAttachmentDisplay";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { ButtonLoading } from "../ui/ButtonLoading";
 
 export function MessageAttachments({ message, inverse = false }: { message: Message; inverse?: boolean }) {
   const attachments = getDisplayableMessageAttachments(message);
@@ -52,7 +53,7 @@ export function MessageAttachments({ message, inverse = false }: { message: Mess
               </div>
             </div>
             <button type="button" onClick={() => void download(attachment.path, attachment.name)} disabled={Boolean(loadingPath)} aria-label={`Télécharger ${attachment.name}`} className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded focus:outline-none focus:ring-2 focus:ring-mint disabled:opacity-50 ${inverse ? "bg-slate-600 text-white hover:bg-slate-500" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
-              {loading ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <Download aria-hidden="true" className="h-4 w-4" />}
+              <ButtonLoading busy={loading} label={`Téléchargement de ${attachment.name}…`} shortLabel="Téléchargement…"><Download aria-hidden="true" className="h-4 w-4" /></ButtonLoading>
             </button>
           </div>
         );

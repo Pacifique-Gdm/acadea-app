@@ -12,7 +12,7 @@ import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.j
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
 import { ArchivedStudentsImportDrawer } from "../../components/students/ArchivedStudentsImportDrawer";
-import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, RefreshCw, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
+import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
@@ -64,6 +64,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { historyDay } from "../../utils/auditLabels";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -991,7 +992,7 @@ export function MenuModule({
                 <div className="grid min-w-0 grid-cols-2 gap-2">
                   <button type="button" className="secondary-button min-w-0 w-full justify-center" onClick={closeSchoolSectionConfirmation} disabled={schoolSectionSaving}>Annuler</button>
                   <button type="button" className="primary-button min-w-0 w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void confirmSchoolSectionChange()} disabled={!isSchoolSectionConfirmation(schoolSectionPending.action, schoolSectionConfirmation) || schoolSectionSaving}>
-                    {schoolSectionSaving ? "Enregistrement..." : "Confirmer"}
+                    <ButtonLoading busy={schoolSectionSaving} label="Enregistrement des sections…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
                   </button>
                 </div>
               </div>
@@ -1050,9 +1051,8 @@ export function MenuModule({
           {schoolSaveStatus === "error" && <Notice tone="error">{schoolSaveMessage}</Notice>}
           {canAdmin && (
             <button onClick={saveSchool} disabled={schoolSaving || schoolSectionSaving || Boolean(schoolSectionPending)} className="primary-button disabled:cursor-not-allowed disabled:opacity-60" type="button">
-              <RefreshCw className={`h-4 w-4 ${schoolSaving ? "animate-spin" : "hidden"}`} />
-              {!schoolSaving && <Settings className="h-4 w-4" />}
-              {schoolSaving ? "Enregistrement..." : "Enregistrer"}
+              <Settings className="h-4 w-4" />
+              <ButtonLoading busy={schoolSaving} label="Enregistrement de l'école…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
             </button>
           )}
         </div>
@@ -1216,7 +1216,7 @@ export function MenuModule({
           />
           {studyFunctionMissing && <Notice tone="wait" data-testid="study-function-missing">À compléter : Fonction</Notice>}
           <button onClick={saveSchoolUser} disabled={schoolUserSubmitting || advisorNeedsSection || studyFunctionMissing || (schoolUserRole === "teacher" && !teacherAccountsLoaded) || Boolean(personNameDraftProblem(schoolUserNameDraft)) || !cashierEmail.trim() || !cashierPhone.trim() || !cashierPassword} className="primary-button disabled:opacity-50" type="button">
-            <UserRound className="h-4 w-4" /> {schoolUserSubmitting ? "Création..." : "Créer le personnel"}
+            <UserRound className="h-4 w-4" /> <ButtonLoading busy={schoolUserSubmitting} label="Création du personnel…" shortLabel="Création…">{"Créer le personnel"}</ButtonLoading>
           </button>
           </>}
         </div>
@@ -1288,7 +1288,7 @@ export function MenuModule({
               onChanged={(feeTypeId, carryArrears) => updateData({ feeTypes: data.feeTypes.map((item) => item.id === feeTypeId ? { ...item, carryArrears } : item) }, { persist: false })} />
             <div className={editingFeeId ? "grid min-w-0 grid-cols-2 gap-2" : "grid min-w-0"} data-testid="fee-editor-actions">
               {editingFeeId && <button onClick={cancelFeeEdit} disabled={feeSubmitting || feePendingConfirmation} className="secondary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">Annuler</button>}
-              <button onClick={() => void saveFee()} disabled={(feeClassNames.length === 0 && !feePendingConfirmation) || feeSubmitting} className="primary-button w-full min-w-0 justify-center disabled:opacity-50" type="button">{feeSubmitting ? "Enregistrement…" : feePendingConfirmation ? "Vérifier l'enregistrement" : "Enregistrer"}</button>
+              <button onClick={() => void saveFee()} disabled={(feeClassNames.length === 0 && !feePendingConfirmation) || feeSubmitting} className="primary-button w-full min-w-0 justify-center disabled:opacity-50" type="button"><ButtonLoading busy={feeSubmitting} label="Enregistrement du frais…" shortLabel="Enregistrement…">{feePendingConfirmation ? "Vérifier l'enregistrement" : "Enregistrer"}</ButtonLoading></button>
             </div>
           </div>
           {showNewFeeForm && (
@@ -1308,7 +1308,7 @@ export function MenuModule({
                   placeholder="Nom du frais"
                 />
                 <button onClick={() => void addFeeKind()} disabled={newFeeSaving || !newFeeName.trim()} type="button" className="primary-button w-full justify-center sm:w-auto disabled:opacity-50">
-                  <Plus className="h-4 w-4" /> {newFeeSaving ? "Enregistrement…" : newFeePending ? "Vérifier l'ajout" : "Ajouter le frais"}
+                  <Plus className="h-4 w-4" /> <ButtonLoading busy={newFeeSaving} label="Ajout du frais…" shortLabel="Ajout…">{newFeePending ? "Vérifier l'ajout" : "Ajouter le frais"}</ButtonLoading>
                 </button>
               </div>
             </div>
@@ -1339,7 +1339,7 @@ export function MenuModule({
                   {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</Notice>}
                   <div className="grid grid-cols-2 gap-2">
                     <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
-                    <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer la modification"}</button>
+                    <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50"><ButtonLoading busy={feeSubmitting} label="Enregistrement du frais…" shortLabel="Enregistrement…">{"Confirmer la modification"}</ButtonLoading></button>
                   </div>
                 </div>
               </section>
@@ -1387,7 +1387,7 @@ export function MenuModule({
                       type="button"
                       className="inline-flex items-center justify-center gap-2 rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                       <Trash2 className="h-4 w-4" /> {feeDeleteSaving ? "Suppression…" : "Supprimer"}
+                       <Trash2 className="h-4 w-4" /> <ButtonLoading busy={feeDeleteSaving} label="Suppression du frais…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
                     </button>
                   </div>
                 </div>
@@ -1407,7 +1407,7 @@ export function MenuModule({
                   {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</Notice>}
                   <div className="grid gap-2 sm:grid-cols-2">
                     <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
-                    <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50">{feeSubmitting ? "Enregistrement…" : "Confirmer l'ajout"}</button>
+                    <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50"><ButtonLoading busy={feeSubmitting} label="Ajout du frais…" shortLabel="Ajout…">{"Confirmer l'ajout"}</ButtonLoading></button>
                   </div>
                 </div>
               </section>
@@ -1565,7 +1565,7 @@ export function MenuModule({
                 disabled={!parentDeleteTarget || parentDeleteConfirmation !== "SUPPRIMER LE PARENT" || parentDeleteSaving}
                 className="inline-flex items-center justify-center gap-2 rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Trash2 className="h-4 w-4" /> {parentDeleteSaving ? "Suppression..." : "Supprimer"}
+                <Trash2 className="h-4 w-4" /> <ButtonLoading busy={parentDeleteSaving} label="Suppression du parent…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
               </button>
             </div>
           </div>

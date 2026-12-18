@@ -9,6 +9,7 @@ import { listHourBlocks, removeHourBlock, saveHourBlock, type ManagedBlockedHour
 import { STUDY_DAYS, studyDayLabel } from "./studySchedule";
 import { studyClassSection, studyVacationLabels } from "./studyScope";
 import type { SchedulePeriod, StudyClass, StudyDay, StudyVacation } from "./studyTypes";
+import { ButtonLoading } from "../../components/ui";
 
 const RECESS = "Récréation";
 type Range = { startTime: string; endTime: string };
@@ -105,7 +106,7 @@ export function BlockedHoursDrawer({ schoolId, schoolYearId, blocks, onBlocks, a
       <div className="grid gap-3 rounded border border-slate-200 bg-white p-3"><h3 className="font-bold">Quelles heures ?</h3>{ranges.length ? <div className="grid gap-2 sm:grid-cols-2">{ranges.map((range) => { const selected = draft.ranges.some((item) => rangeKey(item) === rangeKey(range)); return <button key={rangeKey(range)} type="button" aria-pressed={selected} className={choice(selected)} onClick={() => toggleRange(range)}><span>{selected ? "✓ " : ""}{rangeLabel(range)}{range.rest ? " (pause)" : ""}</span></button>; })}</div> : <p className="text-sm text-slate-600">Aucune période n’existe encore ici. Créez d’abord les périodes, dans « Périodes & tranches horaires ».</p>}</div>
       <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><p className="font-bold">L’horaire publié ne change pas.</p><p>L’heure réservée s’appliquera au prochain horaire que vous générerez.</p></div>
       <ErrorNotice error={error} />
-      <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setDraft(undefined); setError(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={save}>{busy ? "Enregistrement…" : "Enregistrer"}</button></div>
+      <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setDraft(undefined); setError(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={save}><ButtonLoading busy={busy} label="Enregistrement des heures bloquées…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
     </div> : <div className="grid min-w-0 gap-3 text-left">
       <p className="text-sm text-slate-600">Heures fixes de chaque semaine : aucun cours n’y est placé.</p>
       {success && <p role="status" className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">{success}</p>}
@@ -118,7 +119,7 @@ export function BlockedHoursDrawer({ schoolId, schoolYearId, blocks, onBlocks, a
         <p className="text-sm">{daysLabel(item.days)} · {rangesLabel(item.ranges)}</p>
         <p className="text-sm text-slate-600">{item.section ? `Section ${item.section}` : "Toute l’école"}{item.vacation ? ` · ${studyVacationLabels[item.vacation]}` : ""}</p>
         {!item.canManage ? <p className="text-sm text-slate-600">{item.section ? "Réglée par le responsable de la section." : "Réglée pour toute l’école : vous ne pouvez pas la changer."}</p>
-          : removing === item.id ? <div className="grid gap-2 rounded border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold">Retirer « {item.label} » ? L’horaire publié ne change pas.</p><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRemoving(undefined)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void run(() => removeHourBlock(scope, item), "Heure réservée retirée.")}>{busy ? "Retrait…" : "Retirer"}</button></div></div>
+          : removing === item.id ? <div className="grid gap-2 rounded border border-red-200 bg-red-50 p-3"><p className="text-sm font-semibold">Retirer « {item.label} » ? L’horaire publié ne change pas.</p><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => setRemoving(undefined)}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void run(() => removeHourBlock(scope, item), "Heure réservée retirée.")}><ButtonLoading busy={busy} label="Retrait de l'heure bloquée…" shortLabel="Retrait…">{"Retirer"}</ButtonLoading></button></div></div>
             : <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => open(item)}>Modifier</button><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => { setRemoving(item.id); setSuccess(""); setError(""); }}>Retirer</button></div>}
       </article>)}
       {!shown.length && <p className="rounded border border-slate-200 bg-white p-4 text-sm text-slate-500">Aucune heure réservée{sectionView ? ` pour la section ${sectionView}` : ""}.</p>}

@@ -51,7 +51,7 @@ export function AllocationModelCard({ model, onUse, onKept }: { model: SchoolAll
       <p className="mt-1 text-sm text-slate-600">Votre copie reste telle quelle tant que vous ne choisissez rien.</p>
       <button type="button" className="secondary-button mt-2 w-full justify-center" aria-expanded={differences} onClick={() => setDifferences((open) => !open)}>Voir les différences</button>
       <div className={twoButtons}>
-        <Action busy={busy} className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2" onClick={() => void keep()}>Garder ma version</Action>
+        <Action busy={busy} busyLabel="Enregistrement de votre version…" busyShortLabel="Enregistrement…" className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2" onClick={() => void keep()}>Garder ma version</Action>
         <button type="button" className="primary-button w-full min-w-0 justify-center whitespace-normal px-2" disabled={busy} onClick={onUse}>Appliquer à ma copie</button>
       </div>
       <ErrorNotice error={error} />
@@ -203,7 +203,7 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions
       style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
       <button type="button" className="secondary-button w-full justify-center whitespace-nowrap px-2 max-[359px]:text-xs" disabled={busy} onClick={onClose}>Annuler</button>
-      <Action className="primary-button w-full justify-items-center px-2 max-[359px]:text-xs" busy={busy} disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
+      <Action className="primary-button w-full justify-items-center px-2 max-[359px]:text-xs" busy={busy} busyLabel="Enregistrement du modèle…" busyShortLabel="Enregistrement…" disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
     </div>
   </div>;
 }

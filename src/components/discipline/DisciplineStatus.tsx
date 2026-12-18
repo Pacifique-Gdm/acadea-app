@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { DisciplineSanction, Student } from "../../types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { ButtonLoading } from "../ui";
 
 type DisciplineStatusProps = {
   sanctions: DisciplineSanction[];
@@ -121,7 +122,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
             {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
           <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button w-full lg:w-auto" type="button">
-            <Download className="h-4 w-4" /> {pdf.isPending("export") ? "Préparation du PDF…" : "PDF"}
+            <Download className="h-4 w-4" /> <ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
           </button>
         </div>
       </div>
