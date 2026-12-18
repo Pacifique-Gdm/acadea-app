@@ -10,7 +10,8 @@ describe("Ajout local d’un cours", () => {
   it("rend l’action pleine largeur avec un état pressé accessible au tactile", () => {
     expect(source).toContain("secondary-button w-full justify-center active:translate-y-px active:scale-[0.99] motion-reduce:transform-none");
     expect(source).toContain('disabled={busy || !newSubject.trim()}');
-    expect(source).toContain('busy ? "Ajout en cours…" : "Ajouter un cours"');
+    // 18/12/2026 (chargement officiel partout) : chargement officiel décrit dans le bouton.
+    expect(source).toContain('<ButtonLoading busy={busy} label="Ajout du cours…" shortLabel="Ajout…">{"Ajouter un cours"}</ButtonLoading>');
   });
 
   it("n’affiche le succès local qu’après la résolution du service", () => {

@@ -1,20 +1,41 @@
-/** Squelettes gris : ils gardent la place d'une donnée pas encore prête, pour
- * que la page ne saute pas quand la valeur arrive. Aucun texte visible. */
+/** Places gardées pour une donnée pas encore prête, pour que la page ne saute pas quand la valeur arrive.
+ * 18/12/2026 (demande de Pacifique, « chargement officiel partout ») : plus de rectangle gris qui clignote ;
+ * même reflet que l'écran de chargement officiel (LoadingSkeleton), description lue par les lecteurs d'écran. */
 
-/** Remplace un bloc entier (carte « Indicateurs financiers », bande, graphique). */
+const blockBar = "block rounded bg-slate-200";
+const DEFAULT_BLOCK_LABEL = "Chargement des données…";
+
+/** Remplace un bloc entier (bande des arriérés encaissés, graphique, tableau). */
 export function BlockSkeleton({ className = "h-24", label, height }: { className?: string; label?: string; height?: number }) {
-  return <div data-testid="block-skeleton" aria-busy="true" aria-label={label} style={height ? { height } : undefined} className={`min-w-0 animate-pulse rounded border border-slate-200 bg-slate-100 ${className}`} />;
+  return <div role="status" aria-live="polite" data-testid="block-skeleton" aria-busy="true" style={height ? { height } : undefined} className={`min-w-0 overflow-hidden rounded border border-slate-200 bg-white ${className}`}>
+    <span className="sr-only">{loadingDescription(label)}</span>
+    <div aria-hidden="true" className="acadea-shimmer grid h-full min-w-0 content-start gap-2 p-3">
+      <span className={`${blockBar} h-4 w-48 max-w-full`} />
+      <span className={`${blockBar} h-3 w-2/3`} />
+      <span className={`${blockBar} h-3 w-1/2`} />
+    </div>
+  </div>;
+}
+
+/** « Élèves par classe » → « Chargement : Élèves par classe… » ; une description déjà complète reste telle quelle. */
+function loadingDescription(label?: string) {
+  if (!label) return DEFAULT_BLOCK_LABEL;
+  if (/^(?:Chargement|Recherche|Vérification|Préparation)\b/.test(label)) return label.endsWith("…") ? label : `${label}…`;
+  return `Chargement : ${label}…`;
 }
 
 /** Place gardée pour les blocs « Indicateurs financiers » (en-tête, barre, 6 montants) et camemberts de l'Accueil. */
 export function FinancialKpiSkeleton() {
   return (<>
-    <div data-testid="financial-kpi-skeleton" aria-busy="true" aria-label="Indicateurs financiers" className="relief-bloc animate-pulse">
-      <div className="flex items-center justify-between gap-3"><span className="h-10 w-48 rounded bg-slate-200" /><span className="h-9 w-28 rounded bg-slate-200" /></div>
-      <div className="mt-4 h-2.5 rounded-full bg-slate-200" />
-      <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded bg-slate-200" />)}</div>
+    <div role="status" aria-live="polite" data-testid="financial-kpi-skeleton" aria-busy="true" className="relief-bloc">
+      <span className="sr-only">Chargement des indicateurs financiers…</span>
+      <div aria-hidden="true" className="acadea-shimmer min-w-0">
+        <div className="flex items-center justify-between gap-3"><span className="h-10 w-48 max-w-[60%] rounded bg-slate-200" /><span className="h-9 w-28 max-w-[35%] rounded bg-slate-200" /></div>
+        <div className="mt-4 h-2.5 rounded-full bg-slate-200" />
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-4">{Array.from({ length: 6 }, (_, index) => <span key={index} className="h-16 rounded bg-slate-200" />)}</div>
+      </div>
     </div>
-    <div aria-hidden="true" className="relief-camemberts animate-pulse">{[0, 1].map((index) => <div key={index} className="relief-bloc"><div className="h-72 rounded bg-slate-200" /></div>)}</div>
+    <div aria-hidden="true" className="relief-camemberts">{[0, 1].map((index) => <div key={index} className="relief-bloc"><div className="acadea-shimmer h-72 rounded bg-slate-200" /></div>)}</div>
   </>);
 }
 
@@ -80,7 +101,7 @@ function SkeletonCards({ count }: { count: number }) {
   ))}</div>;
 }
 
-export function LoadingSkeleton({ label = "Chargement…", shape = "rows", count, className = "" }: { label?: string; shape?: LoadingShape; count?: number; className?: string }) {
+export function LoadingSkeleton({ label, shape = "rows", count, className = "" }: { label: string; shape?: LoadingShape; count?: number; className?: string }) {
   return (
     <div role="status" aria-live="polite" data-testid="loading-skeleton" data-shape={shape} className={`min-w-0 ${className}`}>
       <span className="sr-only">{label}</span>
@@ -97,3 +118,4 @@ export function LoadingSkeleton({ label = "Chargement…", shape = "rows", count
     </div>
   );
 }
+

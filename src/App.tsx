@@ -46,7 +46,7 @@ import { Dashboard } from "./modules/dashboard/Dashboard";
 import { MenuModule } from "./modules/menu/MenuModule";
 import { ReportsModule } from "./modules/reports/ReportsModule";
 import { FinancialReportPage } from "./modules/reports/FinancialReportPage";
-import { AcadeaSplash, AdminDrawer, LoadingSkeleton } from "./components/ui";
+import { AcadeaSplash, AdminDrawer, LoadingSkeleton, StatusLoading } from "./components/ui";
 import { useBillingControls } from "./hooks/useBillingControls";
 import { reconcileRealtimeValves, useRealtimeValves } from "./hooks/useRealtimeValves";
 import { reconcileRealtimeFeeTypes, useRealtimeFeeTypes } from "./hooks/useRealtimeFeeTypes";
@@ -125,7 +125,7 @@ const BiometricStudentsPage = lazy(loadScreen(() => import("./modules/biometrics
 // onglets du secrétariat) attend sur place : sans cela, toute l'application était
 // masquée le temps du chargement et le panneau ouvert se refermait.
 const NestedScreen = ({ children }: { children: ReactNode }) => (
-  <Suspense fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}>{children}</Suspense>
+  <Suspense fallback={<LoadingSkeleton label="Chargement de l'écran…" shape="screen" />}>{children}</Suspense>
 );
 
 type Tab = "dashboard" | "students" | "parents" | "control" | "reports" | "messages" | "children" | "menu";
@@ -1163,7 +1163,7 @@ export default function App() {
       <main className="grid min-h-screen place-items-center bg-[#F5F7FB] px-4 text-center">
         <div>
           <PlatformLogoSlot logoUrl={platformLogoUrl} compact />
-          <p className="font-semibold text-ink">Déconnexion en cours...</p>
+          <StatusLoading label="Déconnexion en cours…" className="justify-center font-semibold text-ink" />
         </div>
       </main>
     );

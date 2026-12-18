@@ -38,7 +38,7 @@ test("Contrôle : recherche réelle et export PDF exclusif dans les quatre rôle
       await expect(page.locator("article button").filter({ hasText: "Finance Élève" })).toBeVisible();
       const exportButton = page.getByRole("button", { name: "PDF", exact: true });
       await exportButton.click();
-      const busy = page.getByRole("button", { name: "En cours...", exact: true });
+      const busy = page.getByRole("button", { name: "Génération du PDF…", exact: true }); // 18/12/2026 : chargement officiel
       await expect(busy).toBeDisabled();
       await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 120_000 });
       await expect(exportButton).toBeEnabled();

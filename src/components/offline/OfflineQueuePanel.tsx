@@ -21,6 +21,7 @@ import { offlineEnrollmentStudentName } from "../../utils/offlineFormChoices";
 import { Notice } from "../ui/Notice";
 import { useLoadFailure } from "../ui/loadFailures";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -238,12 +239,12 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
                 value={confirmation} onChange={(event) => setConfirmation(event.target.value)} />
               <button type="button" className="secondary-button justify-center" disabled={action.isPending(operation.id)} onClick={() => {
                 void run(operation.id, async () => { await abandonFailedOfflineOperation(stableScope, operation.id, confirmation); setAbandonId(""); setConfirmation(""); refresh(); });
-              }}>{action.isPending(operation.id) ? "Traitement…" : "Confirmer l'abandon"}</button>
+              }}><ButtonLoading busy={action.isPending(operation.id)} label="Abandon de l'opération…" shortLabel="Abandon…">{"Confirmer l'abandon"}</ButtonLoading></button>
             </> : <button type="button" className="secondary-button justify-center" onClick={() => setAbandonId(operation.id)}>Abandonner après vérification</button>}
           </div>}
         </li>)}
       </ul>
-      {(autoSync || initialOpen) && operations.some((item) => ["LOCAL_PENDING", "SYNCING", "RETRYABLE_ERROR"].includes(item.status)) && <button type="button" className="primary-button mt-3 justify-center" disabled={action.isPending("sync")} onClick={() => sync()}>{action.isPending("sync") ? "Synchronisation…" : "Réessayer la synchronisation"}</button>}
+      {(autoSync || initialOpen) && operations.some((item) => ["LOCAL_PENDING", "SYNCING", "RETRYABLE_ERROR"].includes(item.status)) && <button type="button" className="primary-button mt-3 justify-center" disabled={action.isPending("sync")} onClick={() => sync()}><ButtonLoading busy={action.isPending("sync")} label="Synchronisation des envois en attente…" shortLabel="Synchronisation…">{"Réessayer la synchronisation"}</ButtonLoading></button>}
       <OfflineDraftForms scope={stableScope} role={role} />
     </section>}
   </div>;

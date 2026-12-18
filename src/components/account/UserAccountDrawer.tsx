@@ -10,6 +10,7 @@ import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui";
 
 const inputClass = "input min-w-0 w-full";
 
@@ -87,7 +88,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
     footer={<div className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" className="secondary-button w-full min-w-0 justify-center" disabled={saving} onClick={onClose}>Annuler</button>
       <button type="button" className="primary-button w-full min-w-0 justify-center" disabled={!detail || saving || Boolean(problem) || !dirty} onClick={() => void save()} data-user-account-save>
-        <CheckCircle2 className="h-4 w-4 shrink-0" /> {saving ? "Enregistrement…" : "Enregistrer"}
+        <CheckCircle2 className="h-4 w-4 shrink-0" /> <ButtonLoading busy={saving} label="Enregistrement du compte…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
       </button>
     </div>}>
     <form className="grid min-w-0 gap-3" data-user-account-form onSubmit={(event) => { event.preventDefault(); void save(); }}>

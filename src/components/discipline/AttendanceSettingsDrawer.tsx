@@ -14,6 +14,7 @@ import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAt
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -450,7 +451,7 @@ export function AttendanceSettingsDrawer({
 
 
       <button onClick={saveSettings} disabled={saving || !scopeReady} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
-        <CheckCircle2 className="h-4 w-4" /> {saving ? "Enregistrement..." : "Enregistrer les paramètres"}
+        <CheckCircle2 className="h-4 w-4" /> <ButtonLoading busy={saving} label="Enregistrement des paramètres…" shortLabel="Enregistrement…">{"Enregistrer les paramètres"}</ButtonLoading>
       </button>
     </div>
   );

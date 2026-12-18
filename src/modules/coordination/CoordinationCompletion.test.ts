@@ -72,7 +72,7 @@ describe("finalisation du module Coordination", () => {
     for (const kind of ["fees", "finance", "personnel", "years", "history"]) expect(menu).toContain(`exportPdf("${kind}")`);
     expect(portal).toContain("<CoordinationDashboard");
     expect(dashboard).toContain("exportCoordinationDashboardPdf");
-    expect(students).toContain(': "PDF"}');
+    expect(students).toContain('{"PDF"}</ButtonLoading>'); // 18/12/2026 : chargement officiel dans le bouton PDF
     expect(menu).not.toContain("Créer un paiement");
     expect(menu).not.toContain("Ajouter une dépense");
     expect(menu).toContain('aria-label="Filtrer par rôle"');

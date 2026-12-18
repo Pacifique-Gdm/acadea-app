@@ -14,6 +14,7 @@ export { PasswordField } from "./PasswordField";
 export { SectionTitle } from "./SectionTitle";
 export { AcadeaSplash } from "./AcadeaSplash";
 export { BlockSkeleton, FinancialKpiSkeleton, LoadingSkeleton } from "./Skeleton";
+export { ButtonLoading, chooseButtonLoadingMode, StatusLoading, ValueLoading } from "./ButtonLoading";
 export { ErrorNotice } from "./ErrorNotice";
 export { RECONNECT_EVENT, requestReconnect } from "./reconnect";
 export { PersonNameFields } from "./PersonNameFields";

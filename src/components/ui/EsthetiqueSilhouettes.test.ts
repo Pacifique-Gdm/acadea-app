@@ -20,15 +20,15 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
   });
 
   it("forme de l'écran attendu : lignes de tableau, cartes, écran entier, ligne courte", () => {
-    const rows = renderToStaticMarkup(createElement(LoadingSkeleton, { shape: "rows", count: 5 }));
+    const rows = renderToStaticMarkup(createElement(LoadingSkeleton, { label: "Chargement des élèves…", shape: "rows", count: 5 }));
     expect(rows.match(/rounded-full/g)).toHaveLength(5);
-    const cards = renderToStaticMarkup(createElement(LoadingSkeleton, { shape: "cards", count: 6 }));
+    const cards = renderToStaticMarkup(createElement(LoadingSkeleton, { label: "Chargement des cartes…", shape: "cards", count: 6 }));
     expect(cards.match(/h-9 w-9/g)).toHaveLength(6);
-    const screen = renderToStaticMarkup(createElement(LoadingSkeleton, { shape: "screen" }));
+    const screen = renderToStaticMarkup(createElement(LoadingSkeleton, { label: "Chargement de l'écran…", shape: "screen" }));
     expect(screen).toContain('data-shape="screen"');
     expect(screen.match(/h-9 w-9/g)).toHaveLength(3);
     expect(screen.match(/rounded-full/g)).toHaveLength(4);
-    expect(renderToStaticMarkup(createElement(LoadingSkeleton, { shape: "line" }))).toContain("h-4 w-48");
+    expect(renderToStaticMarkup(createElement(LoadingSkeleton, { label: "Chargement du solde…", shape: "line" }))).toContain("h-4 w-48");
   });
 
   it("reflet qui passe sur les silhouettes ; fixe si l'appareil demande moins d'animations ; discret sur fond sombre", () => {
@@ -70,7 +70,8 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
     const app = read("../../App.tsx");
     expect(app.match(/<main><AcadeaSplash \/><\/main>/g)).toHaveLength(2);
     expect(app).toContain("publishLoadingPhrase(loadingPhrase({ route, role: user?.role, tab: activeTab,");
-    expect(app).toContain('fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}');
+    // 18/12/2026 (chargement officiel partout) : description précise au lieu de « Chargement… ».
+    expect(app).toContain('fallback={<LoadingSkeleton label="Chargement de l\'écran…" shape="screen" />}');
     expect(read("../../modules/teacher/TeacherPortal.tsx")).toContain('<AcadeaSplash label="Chargement de votre espace Enseignant…" fullScreen={false} />');
   });
 

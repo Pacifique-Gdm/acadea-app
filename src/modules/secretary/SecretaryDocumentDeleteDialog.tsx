@@ -1,5 +1,6 @@
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 export type SecretaryDeletableDocumentKind = "correspondence" | "report";
 
@@ -24,7 +25,7 @@ export function SecretaryDocumentDeleteDialog({ kind, value, busy, onValueChange
       <p id="secretary-delete-description" className="mt-3 text-sm text-slate-700">Cette action supprimera définitivement ce {label}. Pour confirmer, saisissez exactement :<br /><strong>{expected}</strong></p>
       <label className="mt-4 grid gap-1 text-sm font-semibold">Texte de confirmation<input autoFocus className="input" value={value} disabled={busy} aria-invalid={Boolean(value && value !== expected)} onChange={(event) => onValueChange(event.target.value)} /></label>
       {value && value !== expected && <Notice tone="error" role="alert" className="mt-2">Le texte de confirmation est incorrect.</Notice>}
-      <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={askCancel}>Annuler</button><button type="submit" className="rounded bg-red-700 px-4 py-2 font-semibold text-white transition hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || value !== expected}>{busy ? "Suppression…" : "Supprimer"}</button></div>
+      <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={askCancel}>Annuler</button><button type="submit" className="rounded bg-red-700 px-4 py-2 font-semibold text-white transition hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || value !== expected}><ButtonLoading busy={busy} label="Suppression du document…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading></button></div>
     </form>
   </div>;
 }

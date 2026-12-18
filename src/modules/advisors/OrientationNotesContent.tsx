@@ -19,6 +19,7 @@ import { useDrawerLevel } from "../../components/ui/drawerLevel";
 import { createdByLabel, downloadOrientationNotePdf } from "./visitDisplay";
 import { DeleteQuestion, Pill, TwoButtons, VisitButton, visitArticle } from "./VisitUi";
 import type { VisitPdfContext } from "./ClassVisitsContent";
+import { ButtonLoading } from "../../components/ui";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -118,7 +119,7 @@ export function OrientationNotesContent({ scope, canWrite, readOnlyYear = false,
     <label className={fieldClass}>Date<input className="input" type="date" required value={editing.input.noteDate} onChange={(event) => set({ noteDate: event.target.value })} /></label>
     <label className={fieldClass}>Type<select className="input" value={editing.input.kind} onChange={(event) => set({ kind: event.target.value as OrientationNoteInput["kind"] })}>{Object.entries(NOTE_KIND_LABELS).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}</select></label>
     <label className={fieldClass}>Note<textarea className="input min-h-32" required maxLength={4000} value={editing.input.content} onChange={(event) => set({ content: event.target.value })} /></label>
-    <button type="submit" className="primary-button justify-center disabled:opacity-50" disabled={saving || !editing.input.studentId || !editing.input.content.trim()}>{saving ? "Enregistrement…" : "Enregistrer la note"}</button>
+    <button type="submit" className="primary-button justify-center disabled:opacity-50" disabled={saving || !editing.input.studentId || !editing.input.content.trim()}><ButtonLoading busy={saving} label="Enregistrement de la note…" shortLabel="Enregistrement…">{"Enregistrer la note"}</ButtonLoading></button>
   </form>;
 
   return <div className="grid gap-3">

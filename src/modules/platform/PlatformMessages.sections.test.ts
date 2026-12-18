@@ -39,7 +39,8 @@ describe("lot SA-6 : destinataires cherchés et messagerie chargée une seule fo
     const markup = renderToStaticMarkup(createElement(PlatformMessages, { user, section: "compose" }));
     expect(markup).toContain('aria-label="Rechercher un destinataire"');
     expect(markup).toContain("Rechercher un nom ou une coordination…");
-    expect(markup).toContain("Chargement…");
+    // 18/12/2026 (chargement officiel partout) : chargement officiel décrit au lieu de « Chargement… » nu.
+    expect(markup).toContain("Chargement des destinataires…");
     const source = readFileSync(new URL("./PlatformMessages.tsx", import.meta.url), "utf8");
     expect(source).not.toContain("loadPlatformRecipients");
     expect(source).toContain("searchPlatformRecipients(role, text, page)");
@@ -59,7 +60,7 @@ describe("lot SA-6 : destinataires cherchés et messagerie chargée une seule fo
   });
 
   it("la boîte affiche « Chargement… » à la toute première ouverture, puis les messages gardés", () => {
-    expect(renderToStaticMarkup(createElement(PlatformMessages, { user, section: "inbox", inbox: inbox(null) }))).toContain("Chargement…");
+    expect(renderToStaticMarkup(createElement(PlatformMessages, { user, section: "inbox", inbox: inbox(null) }))).toContain("Chargement des messages…"); // 18/12/2026 : chargement officiel décrit
     const kept = [{ id: "m1", senderId: "admin-1", senderName: "Marie", senderRole: "school_admin", subject: "Bonjour", body: "Réponse", createdAt: "2026-11-20T08:00:00.000Z" } as unknown as Message];
     const markup = renderToStaticMarkup(createElement(PlatformMessages, { user, section: "inbox", inbox: inbox(kept) }));
     expect(markup).toContain("Bonjour");

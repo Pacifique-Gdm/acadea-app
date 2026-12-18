@@ -18,6 +18,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { LoadingSkeleton } from "../../components/ui";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 type Options = Awaited<ReturnType<typeof loadGradePublicationOptions>>;
 type Screen = "classes" | "report" | "options" | "titular" | "validation";
@@ -121,11 +122,11 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
     {screen === "classes" && <GradePublicationClasses school={school} year={year} classes={classes} subjects={subjects} place={place} onPlace={setPlace} onReport={(id) => void showReport(id)} onPublish={openOptions} onTitular={(id) => { setClassId(id); setError(""); setScreen("titular"); }} onValidate={(id) => { setClassId(id); setError(""); setScreen("validation"); }} />}
     {screen === "validation" && selectedClass && <GradeValidationContent school={school} year={year} direction={selectedClass} initialSlot={slot} />}
     {screen === "titular" && selectedClass && <TitularChoice school={school} year={year} schoolClass={selectedClass} onCancel={() => setScreen("classes")} onDone={() => setScreen("classes")} />}
-    {screen === "report" && (loading ? <LoadingSkeleton label="Chargement…" shape="rows" /> : report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selectedClass?.name ?? "Classe"} /> : !error ? <p>Aucune fiche disponible.</p> : null)}
+    {screen === "report" && (loading ? <LoadingSkeleton label="Chargement du relevé des cotes…" shape="rows" /> : report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selectedClass?.name ?? "Classe"} /> : !error ? <p>Aucune fiche disponible.</p> : null)}
     {screen === "options" && <div className="grid gap-4">
       <p className="font-bold">{selectedClass?.name ?? "Classe"} · <span className="whitespace-nowrap">{year.name}</span></p>
       <label className="grid gap-1 text-sm font-semibold">Période<select className="input" value={slot} onChange={(event) => { setPlace({ ...place, slot: event.target.value as EditableGradingSlot }); changeCriteria(); }}>{editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}</select></label>
-      {!options && !errorLoad && <LoadingSkeleton label="Chargement…" shape="rows" />}
+      {!options && !errorLoad && <LoadingSkeleton label="Chargement des classes…" shape="rows" />}
       {alreadyPublished ? <section role="status" className="grid gap-3 rounded border border-amber-400 bg-white p-4 text-sm" data-already-published="true">
         <p className="font-bold">{alreadyDoneText("publié", { name: alreadyPublished.publishedByName, functionLabel: alreadyPublished.publishedByFunction, at: alreadyPublished.publishedAt, timeZone: school.timeZone })}</p>
         <p>Si vous continuez, les cotes sont publiées à nouveau. Les deux publications restent dans l'historique.</p>
@@ -140,7 +141,7 @@ export function GradePublicationDrawer({ school, year, classes, subjects, onClos
       <fieldset className="grid gap-1"><legend className="text-sm font-semibold">Type de frais</legend><div className="grid grid-cols-2 gap-2"><select className="input min-w-0" aria-label="Type de frais et comparaison" value={feeChoice} onChange={(event) => { setFeeChoice(event.target.value); changeCriteria(); }}><option value="">Aucun critère</option>{options?.feeTypes.flatMap((item) => ([<option key={`${item.id}-gte`} value={choiceValue(item.id, "gte")}>{item.name} ≥</option>, <option key={`${item.id}-lt`} value={choiceValue(item.id, "lt")}>{item.name} &lt;</option>]))}</select><div className="relative min-w-0"><input className="input w-full pr-14" inputMode="decimal" aria-label="Montant payé" value={amount} disabled={!feeChoice} onChange={(event) => { setAmount(formatMoneyInput(event.target.value)); changeCriteria(); }} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500">{options?.currency === "CDF" ? "CDF" : "USD"}</span></div></div></fieldset>
       {options && options.feeTypes.length === 0 && <Notice tone="info" role="status">Aucun type de frais applicable à cette classe n'est configuré.</Notice>}
       {published && <section role="status" className="rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800"><p>Publication confirmée : {countLabel(published.publishedCount, "élève")}, {countLabel(published.notificationCount, "notification")}.</p><label className="mt-3 grid gap-1">Pour retirer cette publication, saisissez RETIRER CETTE PUBLICATION<input className="input" value={withdrawText} onChange={(event) => setWithdrawText(event.target.value)} /></label><button className="secondary-button mt-2 w-full justify-center" type="button" disabled={publishing || withdrawText !== "RETIRER CETTE PUBLICATION"} onClick={() => void withdraw()}>Retirer cette publication</button></section>}
-      <button type="button" className="primary-button w-full justify-center" disabled={publishing || !options || year.status !== "active" || !validation?.validated} onClick={() => void submit()}>{publishing ? "Chargement…" : "Publier"}</button>
+      <button type="button" className="primary-button w-full justify-center" disabled={publishing || !options || year.status !== "active" || !validation?.validated} onClick={() => void submit()}><ButtonLoading busy={publishing} label="Publication des cotes…" shortLabel="Publication…">{"Publier"}</ButtonLoading></button>
       {year.status !== "active" && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
       </>}
     </div>}
