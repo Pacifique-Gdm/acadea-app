@@ -2,7 +2,7 @@
 // Émulateurs demo-acadea seulement, comptes et messages fictifs, aucun service distant.
 // Captures 320, 430 et 1440, en clair et en sombre, gardées dans les preuves de GitHub (test-results).
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { fixture, type Handler } from "./support/emulatorRecipe";
 import messageRecipients from "../api/message-recipients.js";
@@ -39,6 +39,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
   test.setTimeout(900_000);
   mkdirSync(capturesDir(), { recursive: true });
   const f = fixture();
+  let current: Page | undefined;
   try {
     await f.seed(["school_admin", "cashier", "teacher", "secretary", "pedagogical_advisor"]);
     const names: Record<string, string> = { school_admin: "Amani Mukendi", cashier: "Bahati Kasongo", teacher: "Chantal Ilunga", secretary: "Daniel Tshibola", pedagogical_advisor: "Esther Mbuyi" };
@@ -66,6 +67,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     // 1. Administrateur : carte reçue (Répondre + Transférer), carte envoyée, fenêtre Transférer.
     const admin = await f.session(browser, "school_admin", handlers);
     let page = admin.page;
+    current = page;
     await openBox(page);
     await expect(card(page, "Arriérés de la 1ère")).toBeVisible({ timeout: 30_000 });
     await expect(card(page, "Réunion du personnel")).toBeVisible();
@@ -93,6 +95,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     // 2. Enseignant : répond au conseiller qui lui a écrit (trou 1) et retransfère au Secrétaire.
     const teacher = await f.session(browser, "teacher", handlers);
     page = teacher.page;
+    current = page;
     await openBox(page);
     await expect(card(page, "Visite de classe")).toBeVisible({ timeout: 30_000 });
     await expect(card(page, "Visite de classe").getByRole("button", { name: "Répondre" })).toBeVisible();
@@ -114,6 +117,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     // 3. Secrétaire : message transféré deux fois (auteur d'origine + chaîne complète).
     const secretary = await f.session(browser, "secretary", handlers);
     page = secretary.page;
+    current = page;
     await openBox(page);
     const twice = card(page, "Tr : Arriérés de la 1ère");
     await expect(twice).toBeVisible({ timeout: 30_000 });
@@ -127,12 +131,20 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     // 4. Parent devant un message de la Coordination : aucun bouton.
     const parent = await f.session(browser, "parent", handlers);
     page = parent.page;
+    current = page;
     await openBox(page);
     const fromCoord = card(page, "Rentrée du deuxième trimestre");
     await expect(fromCoord).toBeVisible({ timeout: 30_000 });
     await expect(fromCoord.getByRole("button")).toHaveCount(0);
     await shot(page, "6-parent-coordination-sans-bouton", () => fromCoord.scrollIntoViewIfNeeded());
     await parent.context.close();
+  } catch (error) {
+    // Preuve en cas d'échec : image et texte de la page (comptes fictifs seulement).
+    if (current && !current.isClosed()) {
+      await current.screenshot({ path: test.info().outputPath("echec.png"), fullPage: true }).catch(() => undefined);
+      writeFileSync(test.info().outputPath("echec.html"), await current.evaluate(() => document.body.innerText).catch(() => ""));
+    }
+    throw error;
   } finally {
     await f.cleanup();
   }
