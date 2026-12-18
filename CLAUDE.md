@@ -7,6 +7,8 @@
 4. Vérifier **en lecture seule** l'état réel : version en ligne, règles de la base, PR ouvertes, mise en ligne à moitié faite, autre session mère active, mémoire libre, limites.
 5. Faire le **point en 5 lignes** à Pacifique, puis reprendre la file.
 
+Si le PC n’a pas ces deux textes (autre ordinateur, session dans le nuage) : lire `TEXTE-DE-REPRISE.md` puis la fin de `PASSATION.md` depuis le dépôt GitHub **PRIVÉ** `Pacifique-Gdm/acadea-reprise` (par exemple `gh api repos/Pacifique-Gdm/acadea-reprise/contents/TEXTE-DE-REPRISE.md -H "Accept: application/vnd.github.raw"`). Ce dépôt est une copie : le PC reste la référence ; après une mise à jour des textes sur le PC, relancer `node outil/copier.mjs` dans `Documents\Acadea-reprise-prive`. Ne jamais recopier ces textes dans ce dépôt-ci, qui est PUBLIC.
+
 Une sous-session lancée par la session mère suit seulement sa consigne : elle ne fait pas ces étapes. Le texte de reprise est remis à jour **dans son fichier** après chaque étape importante et à chaque arrêt, pas seulement dans les messages.
 
 RÈGLE ABSOLUE : écrire UNIQUEMENT en français, chaque phrase sans exception (messages, notes courtes entre deux actions, explications d'erreur, résumés de mesure, messages de commit, descriptions de PR). Vérifier chaque phrase avant de l'écrire ; une phrase sortie en anglais est réécrite aussitôt en français.
