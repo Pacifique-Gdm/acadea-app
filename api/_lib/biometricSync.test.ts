@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { dateHourText } from "../../src/utils/schoolTime.js";
 import {
-  acceptPassageTime, assignBiometricNumber, countPastPassages, hashTerminalKey, ignorePassages, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
+  acceptPassageTime, assignBiometricNumber, countPastPassages, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
   receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
 } from "./biometricSync.js";
 
@@ -611,15 +611,109 @@ describe("droits de l'école selon la personne qui a pointé", () => {
     for (const overview of [forDd, forAdmin]) expect(JSON.stringify(overview)).not.toMatch(/keyHash|acs_/);
   });
 
-  it("numéros : uniques dans l'école, chiffres seulement, retrait possible", async () => {
+  it("numéros attribués à la main : uniques dans l'école, lettres et chiffres sans tiret, jamais un matricule, retrait possible", async () => {
     const { db, rows } = await setup();
     await expect(assign(db, ddPrimaire, "student", "stu-2", "12")).rejects.toMatchObject({ statusCode: 409, code: "number-taken" });
-    await expect(assign(db, ddPrimaire, "student", "stu-2", "12A")).rejects.toMatchObject({ statusCode: 400 });
+    await expect(assign(db, ddPrimaire, "student", "stu-2", "12-A")).rejects.toMatchObject({ statusCode: 400 });
+    await expect(assign(db, ddPrimaire, "student", "stu-2", "ACD270162")).rejects.toThrow(/matricule/);
+    await expect(assign(db, ddPrimaire, "student", "stu-2", "per000123")).rejects.toThrow(/matricule/);
     await expect(assign(db, ddPrimaire, "student", "stu-2", "0013")).resolves.toMatchObject({ number: "13" });
     await assign(db, ddPrimaire, "student", "stu-2", "14");
     expect(rows.has("biometricPersonNumbers/school-a__13")).toBe(false);
     expect(rows.get("biometricPersonNumbers/school-a__14")).toMatchObject({ personId: "stu-2" });
     await assign(db, ddPrimaire, "student", "stu-2", "");
     expect(rows.has("biometricPersonNumbers/school-a__14")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Numéro sur le terminal = MATRICULE sans tirets (décision de Pacifique du 18/12/2026).
+// ---------------------------------------------------------------------------
+describe("numéro sur le terminal = matricule sans tirets", () => {
+  const matriculeSeed = (): Record<string, Row> => ({
+    ...seed(),
+    "students/stu-1": { schoolId: "school-a", schoolYearId: "year-a", status: "ACTIVE", className: "1ère année primaire", matricule: "ACD-27-0162" },
+    // Ancienne fiche de la même élève (année passée) : jamais prise.
+    "students/stu-1-old": { schoolId: "school-a", schoolYearId: "year-old", status: "ACTIVE", className: "Maternelle 3", matricule: "ACD-27-0162" },
+    // École B : MÊMES matricules, jamais reconnus pour l'école A.
+    "students/stu-b": { schoolId: "school-b", schoolYearId: "year-b", status: "ACTIVE", className: "1ère année primaire", matricule: "ACD-27-0500" },
+    "personnelProfiles/teacher-1": { schoolId: "school-a", personnelId: "teacher-1", matricule: "PER-000123" },
+    "personnelProfiles/service-1": { schoolId: "school-a", personnelId: "service-1", kind: "service", matricule: "PER-000124", status: "active" },
+    "personnelProfiles/sans-matricule": { schoolId: "school-a", personnelId: "sans-matricule" },
+    "users/teacher-b": { schoolId: "school-b", role: "teacher", status: "active" },
+    "personnelProfiles/teacher-b": { schoolId: "school-b", personnelId: "teacher-b", matricule: "PER-000777" },
+  });
+
+  it("élève reconnu par « ACD270162 » : présence écrite pour l'élève de l'année active", async () => {
+    const { db, rows } = fakeDb(matriculeSeed());
+    const result = await receive(db, KEY_A, body([event("m1", "2026-12-14T07:10:00+01:00", { employeeNo: "ACD270162" })]));
+    expect(result).toMatchObject({ saved: 1, unknownPerson: 0, attendanceWritten: 1, results: [{ outcome: "present" }] });
+    expect(byNo(rows, "m1")).toMatchObject({ personNumber: "ACD270162", personType: "student", personId: "stu-1" });
+    expect(rows.get(attendancePath)).toMatchObject({ status: "present", studentId: "stu-1" });
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([attendancePath]);
+  });
+
+  it("personnel reconnu par « PER000123 » (enseignant) et « PER000124 » (autre membre du personnel), sans fiche de présence élève", async () => {
+    const { db, rows } = fakeDb(matriculeSeed());
+    await receive(db, KEY_A, body([
+      event("p1", "2026-12-14T07:40:00+01:00", { employeeNo: "PER000123" }),
+      event("p2", "2026-12-14T07:20:00+01:00", { employeeNo: "PER000124" }),
+    ]));
+    expect(byNo(rows, "p1")).toMatchObject({ personNumber: "PER000123", personType: "teacher", personId: "teacher-1", outcome: "late" });
+    expect(byNo(rows, "p2")).toMatchObject({ personNumber: "PER000124", personType: "staff", personId: "service-1", outcome: "present" });
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
+  });
+
+  it("matricule avec tirets accepté aussi : même personne, et même passage (pas compté deux fois)", async () => {
+    const { db, rows } = fakeDb(matriculeSeed());
+    await receive(db, KEY_A, body([event("d1", "2026-12-14T07:10:00+01:00", { employeeNo: "ACD-27-0162" })]));
+    expect(byNo(rows, "d1")).toMatchObject({ personNumber: "ACD270162", personId: "stu-1" });
+    const again = await receive(db, KEY_A, body([event("d2", "2026-12-14T07:10:00+01:00", { employeeNo: "acd270162" })]));
+    expect(again).toMatchObject({ saved: 0, duplicates: 1 });
+    await receive(db, KEY_A, body([event("d3", "2026-12-14T07:30:00+01:00", { employeeNo: "PER-000123" })]));
+    expect(byNo(rows, "d3")).toMatchObject({ personNumber: "PER000123", personId: "teacher-1" });
+  });
+
+  it("numéro inconnu mis de côté : matricule absent, personnel sans matricule, autre numéro", async () => {
+    const { db, rows } = fakeDb(matriculeSeed());
+    const result = await receive(db, KEY_A, body([
+      event("i1", "2026-12-14T07:10:00+01:00", { employeeNo: "ACD279999" }),
+      event("i2", "2026-12-14T07:11:00+01:00", { employeeNo: "PER000999" }),
+      event("i3", "2026-12-14T07:12:00+01:00", { employeeNo: "ADMIN" }),
+    ]));
+    expect(result).toMatchObject({ saved: 3, unknownPerson: 3, attendanceWritten: 0 });
+    for (const no of ["i1", "i2", "i3"]) expect(byNo(rows, no), no).toMatchObject({ outcome: "unknown_person", personId: null });
+  });
+
+  it("matricule d'une AUTRE école jamais reconnu, même identique", async () => {
+    const { db, rows } = fakeDb(matriculeSeed());
+    const result = await receive(db, KEY_A, body([
+      event("o1", "2026-12-14T07:10:00+01:00", { employeeNo: "ACD270500" }),
+      event("o2", "2026-12-14T07:11:00+01:00", { employeeNo: "PER000777" }),
+    ]));
+    expect(result).toMatchObject({ unknownPerson: 2, attendanceWritten: 0 });
+    expect(byNo(rows, "o1")).toMatchObject({ schoolId: "school-a", personId: null });
+    expect([...rows.keys()].some((key) => key.startsWith("attendance/") && key.includes("stu-b"))).toBe(false);
+  });
+
+  it("personnel qui reçoit son matricule plus tard : « Les compter aussi » relie ses anciens passages", async () => {
+    const data = matriculeSeed();
+    data["users/admin-a"] = { schoolId: "school-a", role: "school_admin", status: "active" };
+    const { db, rows } = fakeDb(data);
+    await receive(db, KEY_A, body([event("l1", "2026-12-14T07:15:00+01:00", { employeeNo: "PER000125" })]));
+    expect(byNo(rows, "l1")).toMatchObject({ outcome: "unknown_person" });
+    rows.set("personnelProfiles/sans-matricule", { schoolId: "school-a", personnelId: "sans-matricule", matricule: "PER-000125" });
+    const admin = { uid: "admin-a", role: "school_admin", schoolId: "school-a" };
+    await expect(countPastPassages({ db, caller: admin, body: { schoolId: "school-a", number: "PER000125" } })).resolves.toMatchObject({ counted: 1, attendanceWritten: 0 });
+    expect(byNo(rows, "l1")).toMatchObject({ personType: "staff", personId: "sans-matricule", outcome: "present" });
+  });
+
+  it("« Numéro pour le terminal » : le matricule sans tirets, sans rien changer au matricule", () => {
+    expect(matriculeToTerminalNumber("ACD-27-0162")).toBe("ACD270162");
+    expect(matriculeToTerminalNumber("PER-000123")).toBe("PER000123");
+    expect(terminalNumberToMatricule("ACD270162")).toEqual({ kind: "student", matricule: "ACD-27-0162", terminalNumber: "ACD270162" });
+    expect(terminalNumberToMatricule("PER000123")).toEqual({ kind: "staff", matricule: "PER-000123", terminalNumber: "PER000123" });
+    expect(terminalNumberToMatricule("ADMIN")).toBeNull();
+    expect(matriculeToTerminalNumber("ACD-27-0162").length).toBeLessThanOrEqual(32);
   });
 });

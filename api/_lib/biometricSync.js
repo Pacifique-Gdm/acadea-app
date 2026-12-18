@@ -65,13 +65,90 @@ export function normalizePersonNumber(value) {
   return number === "0" ? null : number;
 }
 
-/** Numéro tel qu'envoyé par le terminal : un numéro simple, sinon gardé tel quel (il sera « inconnu »). */
-function terminalPersonNumber(value, index) {
+// Décision de Pacifique (18/12/2026) : le numéro de la personne sur le terminal = son MATRICULE Acadéa
+// SANS les tirets (le terminal refuse les tirets). Élève ACD-27-0162 → « ACD270162 » ; personnel
+// PER-000123 → « PER000123 ». Les matricules ne changent pas dans Acadéa : seule la porte remet les tirets.
+const STUDENT_MATRICULE = /^ACD-?(\d{2})-?(\d{4,})$/;
+const STAFF_MATRICULE = /^PER-?(\d{6,})$/;
+
+/** « ACD270162 » ou « ACD-27-0162 » → { kind: "student", matricule: "ACD-27-0162", terminalNumber: "ACD270162" } ; sinon null. */
+export function terminalNumberToMatricule(value) {
+  const raw = typeof value === "string" ? value.trim().toUpperCase() : "";
+  let match = STUDENT_MATRICULE.exec(raw);
+  if (match) return { kind: "student", matricule: `ACD-${match[1]}-${match[2]}`, terminalNumber: `ACD${match[1]}${match[2]}` };
+  match = STAFF_MATRICULE.exec(raw);
+  if (match) return { kind: "staff", matricule: `PER-${match[1]}`, terminalNumber: `PER${match[1]}` };
+  return null;
+}
+
+/** « Numéro pour le terminal » à afficher à côté de chaque personne : le matricule sans les tirets. */
+export const matriculeToTerminalNumber = (matricule) => (typeof matricule === "string" ? matricule.replace(/-/g, "").trim().toUpperCase() : "");
+
+/**
+ * Numéro qu'on peut attribuer à la main (seulement pour un numéro inconnu) : chiffres (« 0012 » → « 12 »)
+ * ou lettres et chiffres, 32 au plus. Jamais une forme de matricule : celle-là est reconnue toute seule.
+ */
+export function normalizeAssignableNumber(value) {
   const simple = normalizePersonNumber(value);
   if (simple) return simple;
+  const raw = typeof value === "string" ? value.trim().toUpperCase() : "";
+  if (!/^[A-Z0-9]{1,32}$/.test(raw) || /^\d+$/.test(raw) || terminalNumberToMatricule(raw)) return null;
+  return raw;
+}
+
+/** Numéro tel qu'envoyé par le terminal, sous une seule forme (un passage renvoyé avec ou sans tirets reste le même). */
+function terminalPersonNumber(value, index) {
   const raw = typeof value === "number" && Number.isInteger(value) ? String(value) : typeof value === "string" ? value.trim() : "";
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(raw)) throw refuse(400, "invalid-argument", `Numéro de personne invalide (passage n° ${index + 1}).`);
-  return raw;
+  const matricule = terminalNumberToMatricule(raw);
+  if (matricule) return matricule.terminalNumber;
+  return normalizeAssignableNumber(raw) ?? raw.toUpperCase();
+}
+
+/**
+ * Trouve la personne d'un numéro, TOUJOURS dans l'école de la clé (jamais une autre école, même matricule identique) :
+ *  - forme de matricule élève (ACD…) : l'élève actif de l'année active qui porte ce matricule ;
+ *  - forme de matricule du personnel (PER…) : la fiche du personnel actif qui porte ce matricule
+ *    (enseignant → « teacher », autre membre du personnel → « staff ») ; sans matricule = inconnu ;
+ *  - autre numéro : seulement s'il a été attribué à la main (numéro inconnu attribué).
+ * Plusieurs personnes pour un même matricule (ne devrait jamais arriver) : inconnu, jamais au hasard.
+ */
+export async function findPersonByNumber(db, schoolId, schoolYearId, number) {
+  const matricule = terminalNumberToMatricule(number);
+  if (matricule?.kind === "student") {
+    const found = await db.collection("students").where("schoolId", "==", schoolId).where("matricule", "==", matricule.matricule).get();
+    const active = found.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+      .filter((student) => student.schoolId === schoolId && student.schoolYearId === schoolYearId && student.status === "ACTIVE" && !student.deletedAt);
+    return active.length === 1 ? { type: "student", id: active[0].id, className: active[0].className, option: active[0].option, schoolYearId: active[0].schoolYearId, matricule: matricule.matricule } : null;
+  }
+  if (matricule?.kind === "staff") {
+    const found = await db.collection("personnelProfiles").where("schoolId", "==", schoolId).where("matricule", "==", matricule.matricule).get();
+    const active = found.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+      .filter((profile) => profile.schoolId === schoolId && profile.status !== "inactive" && profile.active !== false && !profile.deletedAt);
+    if (active.length !== 1) return null;
+    const personId = String(active[0].personnelId ?? active[0].id);
+    const userSnapshot = await db.doc(`users/${personId}`).get();
+    const user = userSnapshot.exists ? userSnapshot.data() : null;
+    if (user && (user.schoolId !== schoolId || user.status === "inactive" || user.active === false)) return null;
+    return { type: user?.role === "teacher" ? "teacher" : "staff", id: personId, matricule: matricule.matricule };
+  }
+  const simple = normalizeAssignableNumber(number);
+  if (!simple || simple !== number) return null;
+  const mapping = await db.doc(`biometricPersonNumbers/${personNumberId(schoolId, simple)}`).get();
+  const data = mapping.exists ? mapping.data() : null;
+  if (!data || data.schoolId !== schoolId) return null;
+  if (data.personType === "student") {
+    const student = await db.doc(`students/${data.personId}`).get();
+    const value = student.exists ? student.data() : null;
+    if (value && value.schoolId === schoolId && value.schoolYearId === schoolYearId && value.status === "ACTIVE" && !value.deletedAt) {
+      return { type: "student", id: data.personId, className: value.className, option: value.option, schoolYearId: value.schoolYearId };
+    }
+  } else if (data.personType === "teacher") {
+    const user = await db.doc(`users/${data.personId}`).get();
+    const value = user.exists ? user.data() : null;
+    if (value && value.schoolId === schoolId && value.role === "teacher" && value.status !== "inactive" && value.active !== false) return { type: "teacher", id: data.personId };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -312,29 +389,8 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
   const seenInBatch = new Set();
 
   async function resolvePerson(number) {
-    if (personCache.has(number)) return personCache.get(number);
-    let person = null;
-    if (normalizePersonNumber(number) === number) {
-      const mapping = await db.doc(`biometricPersonNumbers/${personNumberId(schoolId, number)}`).get();
-      const data = mapping.exists ? mapping.data() : null;
-      if (data && data.schoolId === schoolId) {
-        if (data.personType === "student") {
-          const student = await db.doc(`students/${data.personId}`).get();
-          const value = student.exists ? student.data() : null;
-          if (value && value.schoolId === schoolId && value.schoolYearId === schoolYearId && value.status === "ACTIVE" && !value.deletedAt) {
-            person = { type: "student", id: data.personId, className: value.className, option: value.option };
-          }
-        } else if (data.personType === "teacher") {
-          const user = await db.doc(`users/${data.personId}`).get();
-          const value = user.exists ? user.data() : null;
-          if (value && value.schoolId === schoolId && value.role === "teacher" && value.status !== "inactive" && value.active !== false) {
-            person = { type: "teacher", id: data.personId };
-          }
-        }
-      }
-    }
-    personCache.set(number, person);
-    return person;
+    if (!personCache.has(number)) personCache.set(number, await findPersonByNumber(db, schoolId, schoolYearId, number));
+    return personCache.get(number);
   }
 
   for (const [index, event] of payload.passages.entries()) {
@@ -541,7 +597,7 @@ async function resolveDeskActor(db, caller, schoolId) {
 
 const notAllowed = (what) => refuse(403, "permission-denied", what);
 function assertCanActOn(actor, personType, student) {
-  if (personType === "teacher" && !actor.teachers) throw notAllowed("Les passages des enseignants sont traités par l'Administrateur et le Secrétaire.");
+  if ((personType === "teacher" || personType === "staff") && !actor.teachers) throw notAllowed("Les passages du personnel sont traités par l'Administrateur et le Secrétaire.");
   if (personType === "student" && !actor.coversStudent(student)) {
     throw notAllowed(actor.role === STUDENT_DESK_ROLE ? "Cet élève n'est pas dans vos sections." : "Les passages des élèves sont traités par le Directeur de discipline.");
   }
@@ -562,8 +618,12 @@ export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now
   if (!["student", "teacher"].includes(personType) || !/^[A-Za-z0-9_-]{1,160}$/.test(personId)) throw refuse(400, "invalid-argument", "Personne invalide.");
   if (personType === "teacher") assertCanActOn(actor, "teacher");
   const removing = body?.number === null || body?.number === "";
-  const number = removing ? null : normalizePersonNumber(body?.number);
-  if (!removing && !number) throw refuse(400, "invalid-argument", "Le numéro doit contenir seulement des chiffres (1 à 9 chiffres, pas 0).");
+  const number = removing ? null : normalizeAssignableNumber(body?.number);
+  if (!removing && !number) {
+    throw refuse(400, "invalid-argument", terminalNumberToMatricule(String(body?.number ?? ""))
+      ? "Ce numéro est un matricule : il est reconnu tout seul, il ne s'attribue pas."
+      : "Numéro invalide : lettres et chiffres seulement (32 au plus), sans tiret.");
+  }
   const nowIso = new Date(nowMs).toISOString();
   const personRef = db.doc(personType === "student" ? `students/${personId}` : `users/${personId}`);
   const existingForPerson = await db.collection("biometricPersonNumbers").where("schoolId", "==", schoolId).where("personId", "==", personId).get();
@@ -608,7 +668,7 @@ export async function readBiometricOverview({ db, caller, body }) {
   const studentCache = new Map();
   async function visible(personType, personId) {
     if (!personType) return actor.hasScope;
-    if (personType === "teacher") return actor.teachers;
+    if (personType === "teacher" || personType === "staff") return actor.teachers;
     if (actor.role !== STUDENT_DESK_ROLE) return false;
     if (!studentCache.has(personId)) {
       const snapshot = await db.doc(`students/${personId}`).get();
@@ -658,7 +718,7 @@ async function checkPassagePerson(db, transaction, actor, passage) {
     if (!actor.hasScope) throw notAllowed("Aucune section ne vous est attribuée.");
     return null;
   }
-  if (passage.personType === "teacher") { assertCanActOn(actor, "teacher"); return null; }
+  if (passage.personType === "teacher" || passage.personType === "staff") { assertCanActOn(actor, passage.personType); return null; }
   const snapshot = await transaction.get(db.doc(`students/${passage.personId}`));
   const student = snapshot.exists ? snapshot.data() : null;
   if (!student || student.schoolId !== passage.schoolId) throw refuse(404, "not-found", "Élève introuvable dans cette école.");
@@ -762,22 +822,20 @@ export async function ignorePassages({ db, caller, body, nowMs = Date.now() }) {
 export async function countPastPassages({ db, caller, body, nowMs = Date.now() }) {
   const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
   const actor = await resolveDeskActor(db, caller, schoolId);
-  const number = normalizePersonNumber(body?.number);
+  const matricule = terminalNumberToMatricule(String(body?.number ?? ""));
+  const number = matricule ? matricule.terminalNumber : normalizeAssignableNumber(body?.number);
   if (!number) throw refuse(400, "invalid-argument", "Numéro invalide.");
-  const mappingSnapshot = await db.doc(`biometricPersonNumbers/${personNumberId(schoolId, number)}`).get();
-  const mapping = mappingSnapshot.exists ? mappingSnapshot.data() : null;
-  if (!mapping || mapping.schoolId !== schoolId) throw refuse(409, "unknown-person", "Attribuez d'abord ce numéro à une personne.");
+  const person = await findPersonByNumber(db, schoolId, actor.school.activeSchoolYearId, number);
+  if (!person) throw refuse(409, "unknown-person", "Ce numéro n'est encore relié à personne dans l'école.");
+  const mapping = { personType: person.type, personId: person.id };
   let student = null;
-  if (mapping.personType === "student") {
-    const snapshot = await db.doc(`students/${mapping.personId}`).get();
+  if (person.type === "student") {
+    const snapshot = await db.doc(`students/${person.id}`).get();
     student = snapshot.exists ? snapshot.data() : null;
     if (!student || student.schoolId !== schoolId || student.deletedAt) throw refuse(404, "not-found", "Élève introuvable dans cette école.");
     assertCanActOn(actor, "student", student);
   } else {
-    assertCanActOn(actor, "teacher");
-    const snapshot = await db.doc(`users/${mapping.personId}`).get();
-    const teacher = snapshot.exists ? snapshot.data() : null;
-    if (!teacher || teacher.schoolId !== schoolId || teacher.role !== "teacher") throw refuse(404, "not-found", "Enseignant introuvable dans l'école.");
+    assertCanActOn(actor, person.type);
   }
   const nowIso = new Date(nowMs).toISOString();
   const found = await db.collection("biometricPassages").where("schoolId", "==", schoolId).where("personNumber", "==", number).get();
