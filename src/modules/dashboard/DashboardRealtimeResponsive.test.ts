@@ -23,7 +23,7 @@ describe("Dashboard Admin/Caissier — temps réel et iPhone", () => {
     expect(source).toContain("subscribeToSchoolClasses(");
     expect(source).toContain("canonicalOperationalClasses(");
     expect(source).toContain("activeDashboardPersonnelCounts(data.users, school.id)");
-    expect(source).toContain("uniqueActiveParentCount(filteredParents)");
+    expect(source).toContain("activeParentCount(data.parents, filteredStudents)");
   });
 
   it("conserve le snapshot personnel temps réel hors du chargement annuel tardif", () => {

@@ -13,6 +13,7 @@ import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../s
 import { attendanceSettingsScopeNeedsLoad, cachedAttendanceSettingsScope, loadAttendanceSettingsScope, saveAttendanceSettingsOnServer, type AttendanceSettingsScope } from "../../services/attendanceSettingsScope";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -283,7 +284,7 @@ export function AttendanceSettingsDrawer({
           {feedback}
         </Notice>
       )}
-      {usesServer && !scope && !scopeError && <p className="rounded border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-600">Vérification de vos droits sur les réglages…</p>}
+      {usesServer && !scope && !scopeError && <LoadingSkeleton label="Vérification de vos droits sur les réglages…" shape="rows" count={2} />}
       {usesServer && !scope && scopeError && (
         <ErrorNotice error={scopeError} load="Vos droits sur ces réglages n'ont pas pu être chargés" />
       )}

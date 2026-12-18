@@ -152,17 +152,17 @@ async function visitRoles(browser: import("@playwright/test").Browser, f: Return
       await check(page, tokens, `${prefix}-${key}-publication-cotes`, ambiguous && !wholeSchool);
       await closeDrawer(page);
       await openMenuDrawer(page, "Périodes & tranches horaires");
-      // 12/12/2026 (décision de Pacifique) : toute l'école → « Toutes les classes » ; plusieurs sections → « Toutes mes
-      // classes » (ses classes seulement) ; une seule section → aucun des deux.
+      // 12/12/2026 (décision de Pacifique) : plusieurs sections → un bouton qui choisit ses classes seulement ; une seule
+      // section → aucun. 17/12/2026 (demande de Pacifique) : ce bouton s'appelle « Toutes les classes » dans tous les cas
+      // (« Toutes mes classes » n'existe plus). La limite à ses sections reste vérifiée par check() juste après.
       const drawer = page.getByRole("dialog").last();
       const everyClass = drawer.getByRole("button", { name: "Toutes les classes", exact: true });
-      const myClasses = drawer.getByRole("button", { name: "Toutes mes classes", exact: true });
+      const oldLabel = drawer.getByRole("button", { name: "Toutes mes classes", exact: true });
       await expect(drawer.getByRole("button", { name: "Aucune classe", exact: true })).toBeVisible({ timeout: 60_000 });
       const count = new Set(extra.sectionIds).size;
-      await expect(everyClass).toHaveCount(count === 4 ? 1 : 0);
-      await expect(myClasses).toHaveCount(count === 2 ? 1 : 0);
-      if (count === 4) await everyClass.click();
-      if (count === 2) await myClasses.click();
+      await expect(everyClass).toHaveCount(count >= 2 ? 1 : 0);
+      await expect(oldLabel).toHaveCount(0);
+      if (count >= 2) await everyClass.click();
       await check(page, tokens, `${prefix}-${key}-periodes`, ambiguous && !wholeSchool);
       await closeDrawer(page);
     } finally { await context.close(); }

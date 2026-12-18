@@ -7,6 +7,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { historyDay } from "../../utils/auditLabels";
 import { Notice } from "../ui/Notice";
+import { LoadingSkeleton } from "../ui/Skeleton";
 
 export function YearScreen({
   user,
@@ -58,7 +59,7 @@ export function YearScreen({
           ))}
         </div>
         {user.role === "teacher" && !years.some((year) => year.status === "active") && <Notice tone="wait" role="status" className="mt-5">Aucune année scolaire active n'est définie pour cet établissement.</Notice>}
-        {governance?.loading && <p role="status" className="mt-5 rounded border border-slate-200 bg-white p-4">Vérification de la gouvernance des années scolaires…</p>}
+        {governance?.loading && <LoadingSkeleton label="Vérification de la gouvernance des années scolaires…" shape="rows" count={3} className="mt-5" />}
         {governance?.error && <ErrorNotice error={governance.error} />}
         {governance?.closed && <Notice tone="info" role="status" className="mt-5">Les années scolaires ont été clôturées par la Coordination. Veuillez demander au Coordinateur de créer une nouvelle année scolaire.</Notice>}
         {canEdit && (

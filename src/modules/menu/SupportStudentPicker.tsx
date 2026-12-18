@@ -2,6 +2,7 @@ import { countLabel } from "../../utils/plural";
 import { useDeferredValue, useRef } from "react";
 import type { Student } from "../../types";
 import { Notice } from "../../components/ui/Notice";
+import { LoadingSkeleton } from "../../components/ui/Skeleton";
 
 export function SupportStudentPicker({ students, selectedIds, onChange, query, onQuery, disabled, loading }: {
   students: Student[]; selectedIds: string[]; onChange: (ids: string[]) => void;
@@ -38,7 +39,7 @@ export function SupportStudentPicker({ students, selectedIds, onChange, query, o
       })}
     </ul>}
     <div id="support-student-results" role="listbox" aria-label="Résultats élèves" aria-multiselectable="true" ref={resultsRef} className="max-h-64 overflow-y-auto">
-      {pending ? <p role="status">Recherche…</p> : query.trim() && !results.length ? <p>Aucun élève trouvé.</p> : !pending && results.map((student) => <button
+      {pending ? <LoadingSkeleton label="Recherche des élèves…" shape="rows" count={3} /> : query.trim() && !results.length ? <p>Aucun élève trouvé.</p> : !pending && results.map((student) => <button
         type="button" role="option" aria-selected={selectedIds.includes(student.id)} key={student.id} disabled={disabled}
         className="block w-full break-words rounded border p-2 text-left text-sm"
         onKeyDown={(event) => {

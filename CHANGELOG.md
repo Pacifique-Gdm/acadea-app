@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.80.1] — 2026-12-17 — Correction
+- Parents actifs (avec un élève actif) partout, écran de chargement officiel, classes divisées masquées des listes sans faire disparaître d'élève, « Classes et vacations par jour »
+
 ## [1.80.0] — 2026-12-17 — Fonctionnalité
 - Fiches de visite par la Direction (Préfet, Directeurs) et notes de suivi par le Préfet et le Directeur des études, dans leurs sections, avec « Créé par »
 

@@ -9,18 +9,22 @@ const pdf = readFileSync(new URL("./coordinationDashboardPdf.ts", import.meta.ur
 
 describe("alignement du Dashboard Coordination", () => {
   it("reprend les six cartes Administrateur dans l'ordre exact, sans les cartes financières retirées", () => {
-    // 16/12/2026 (décision de Pacifique) : « Élèves actifs » et « Parents avec un enfant actif », aucun calcul changé.
-    const labels = ["Élèves actifs", "Nombre de classes", "Parents avec un enfant actif", "Administrateurs", "Caissiers", "Directeurs de discipline"];
+    // 16/12/2026 (décision de Pacifique) : « Élèves actifs », aucun calcul changé.
+    // 17/12/2026 (décision de Pacifique) : « Parents actifs » (texte partagé ACTIVE_PARENTS_LABEL, petite ligne « avec un élève actif »).
+    const labels = ["Élèves actifs", "Nombre de classes", "ACTIVE_PARENTS_LABEL", "Administrateurs", "Caissiers", "Directeurs de discipline"];
     for (const source of [dashboard, adminDashboard]) {
       let cursor = -1;
       labels.forEach((label) => {
         // Le Dashboard Administrateur écrit parfois les accents en \u00e9 : les deux écritures sont acceptées.
         const escaped = label.replace(/[^\x20-\x7e]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
-        const next = [label, escaped].map((text) => source.indexOf(`label: "${text}"`)).find((index) => index >= 0) ?? -1;
+        const next = label === "ACTIVE_PARENTS_LABEL"
+          ? source.indexOf("label: ACTIVE_PARENTS_LABEL")
+          : [label, escaped].map((text) => source.indexOf(`label: "${text}"`)).find((index) => index >= 0) ?? -1;
         expect(next).toBeGreaterThan(cursor);
         cursor = next;
       });
     }
+    for (const source of [dashboard, adminDashboard, pdf]) expect(source).not.toContain("Parents avec un enfant actif");
     // Décision du 30/11/2026 : ces 6 cartes ne sont plus sur aucun Dashboard (les 5 premiers chiffres restent dans « KPI financier »).
     for (const label of ["Montant officiel", "Réductions et exonérations", "Montant net exigible", "Frais encaissés", "Montant restant", "Arriérés"]) {
       expect(dashboard).not.toContain(`{ label: "${label}`);
@@ -97,7 +101,8 @@ describe("alignement du Dashboard Coordination", () => {
     expect(dashboard).toContain("displayVerified && hasUnknownFinancialCurrency");
     expect(dashboard).toContain("disabled={!scopedSchools.length || pdfExportBlocked}");
     // 30/11/2026 : le PDF n'attend plus le calcul des arriérés (carte retirée).
-    expect(dashboard).toContain('pdfExportBlocked = financialExportBlocked || noCountedSchool;');
+    // 17/12/2026 (lot A) : le PDF attend aussi le nombre « Parents actifs » calculé par le serveur (jamais un chiffre faux).
+    expect(dashboard).toContain('pdfExportBlocked = financialExportBlocked || noCountedSchool || typeof activeParentsTotal !== "number";');
     expect(adminDashboard).toContain("expenseResolution.status === \"loading\"");
     expect(adminDashboard).toContain("financialVerificationReady && hasUnreliableFinancialCurrency");
   });
