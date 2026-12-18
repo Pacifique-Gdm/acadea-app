@@ -28,6 +28,7 @@ import { personFunctionLabel } from "../../utils/roleLabels";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 const REACTIVATION_ADMIN_ONLY_MESSAGE = "Ce compte n'a aucune section : seul l'administrateur de l'école peut lui donner une section et le réactiver.";
 
@@ -208,7 +209,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
         <EditSection title="6. OBSERVATIONS"><label className="grid min-w-0 gap-1 text-sm font-semibold">Observations<textarea className="input min-h-32 min-w-0 resize-y" value={profileForm.observations ?? ""} onChange={(event) => setProfileForm((current) => ({ ...current, observations: event.target.value }))}/></label></EditSection>
         <EditSection title="7. INFORMATIONS SYSTÈME — LECTURE SEULE"><NativeField label="Date d’établissement de la fiche" value={dateShown(selected.createdAt)} readOnly/></EditSection>
         <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le personnel n'a pas pu être chargé" /><ErrorNotice error={error} />
-        <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={closeEdit}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void saveEdit()}>{busy ? "Enregistrement…" : "Enregistrer"}</button></div>
+        <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={closeEdit}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void saveEdit()}><ButtonLoading busy={busy} label="Enregistrement de la fiche du personnel…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
       </div>
     </AdminDrawer>}
 

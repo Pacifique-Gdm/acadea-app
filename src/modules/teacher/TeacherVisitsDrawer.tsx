@@ -12,6 +12,7 @@ import { markTeacherVisitRead, saveTeacherVisitReply, type ClassVisit, type Teac
 import { createdByLabel, downloadClassVisitPdf, teacherVisitStatus, visitDateLine, visitTitle } from "../advisors/visitDisplay";
 import { VisitBody } from "../advisors/ClassVisitsContent";
 import { Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "../advisors/VisitUi";
+import { ButtonLoading } from "../../components/ui";
 
 export type TeacherVisitsData = { value?: TeacherVisits; loading: boolean; error: unknown; retry: () => void; reload: () => void };
 
@@ -63,7 +64,7 @@ export function TeacherVisitsDrawer({ school, year, data, onClose }: { school: S
         <label className="grid min-w-0 gap-1 text-left text-sm font-medium text-slate-700">Votre réponse
           <textarea className="input min-h-28" maxLength={2000} value={draft} onChange={(event) => setDraft(event.target.value)} /></label>
         <p className="text-left text-xs text-slate-500">Visible par l'auteur de la fiche, la direction des études et l'administrateur. Jamais par les élèves ni les parents.</p>
-        <TwoButtons><VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton><VisitButton primary icon={Send} disabled={saving || !draft.trim()} onClick={() => void send()}>{saving ? "Envoi…" : "Envoyer"}</VisitButton></TwoButtons>
+        <TwoButtons><VisitButton icon={Download} onClick={() => pdf(selected)}>PDF</VisitButton><VisitButton primary icon={Send} disabled={saving || !draft.trim()} onClick={() => void send()}><ButtonLoading busy={saving} label="Envoi de la fiche de visite…" shortLabel="Envoi…">{"Envoyer"}</ButtonLoading></VisitButton></TwoButtons>
       </> : selected.replySentAt ? <>
         <p role="status" className="rounded border border-mint/30 bg-mint/10 p-3 text-left text-sm font-semibold text-mint">Réponse envoyée le {formatDateAtHour(selected.replySentAt)}{selected.replyUpdatedAt ? `, modifiée le ${formatDateAtHour(selected.replyUpdatedAt)}` : ""}. L'auteur de la fiche et la direction des études la voient.</p>
         <div className={visitCard}><p className="text-sm font-bold text-ink">Votre réponse</p><p className="whitespace-pre-line break-words text-left text-sm text-slate-700">{selected.replyText}</p></div>

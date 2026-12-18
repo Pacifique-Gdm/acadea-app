@@ -7,6 +7,7 @@ import { createCoordinator, setCoordinatorStatus, updateCoordinationAsSuperAdmin
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 export function CoordinationAdminActions({ coordination, coordinators, children, onClose }: { coordination: Coordination; coordinators: AppUser[]; children: ReactNode; onClose: () => void }) {
   const [panel, setPanel] = useState<"edit" | "coordinators" | "add-coordinator" | null>(null);
@@ -56,7 +57,7 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
     {message && <Notice tone="info" role="status">{message}</Notice>}
     {panel === "edit" && <form className="grid min-w-0 gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void run(() => updateCoordinationAsSuperAdmin(coordination.id, values), "Coordination modifiée.").then((saved) => { if (saved) setPanel(null); }); }}>
       {([ ["name", "Nom"], ["code", "Code / sigle"], ["phone", "Téléphone"], ["email", "E-mail institutionnel"], ["address", "Adresse"] ] as const).map(([key, label]) => <label key={key} className={`grid min-w-0 gap-1 text-sm${key === "address" ? " col-span-full" : ""}`}>{label}<input className="input min-w-0" disabled={busy} required={key === "name"} type={key === "email" ? "email" : "text"} value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })}/></label>)}
-      <button type="submit" disabled={busy} className="primary-button justify-center">{busy ? "Enregistrement…" : "Enregistrer la Coordination"}</button>
+      <button type="submit" disabled={busy} className="primary-button justify-center"><ButtonLoading busy={busy} label="Enregistrement de la Coordination…" shortLabel="Enregistrement…">{"Enregistrer la Coordination"}</ButtonLoading></button>
     </form>}
     {passwordTarget && <UserAccountDrawer key={passwordTarget} userId={passwordTarget} context={coordination.name} onClose={() => setPasswordTarget("")} onSaved={() => setMessage("Compte du Coordinateur modifié.")} />}
     {panel === "coordinators" && <div className="grid min-w-0 gap-3">

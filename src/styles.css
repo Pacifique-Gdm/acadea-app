@@ -286,6 +286,10 @@ html.dark .acadea-shimmer::after {
   .acadea-shimmer::after { animation: none; display: none; }
 }
 
+/* Chargement officiel dans un bouton (ButtonLoading, 17/12/2026) : l'icône posée à côté est cachée
+   pendant l'action, mais garde sa place ; le bouton ne change donc pas de taille. */
+[data-button-loading-host] > :not([data-testid="button-loading"]) { visibility: hidden; }
+
 /* Onglets à gauche (demande de Pacifique, 4/12/2026) : à partir de 1024 px de large (ordinateur, tablette couchée),
    la barre du bas devient une colonne fixe à gauche : « Acadéa » en haut, les onglets (icône + nom en entier) puis
    « Installer Acadéa » tout en bas. L'en-tête et le contenu sont décalés à droite de la colonne, sur toute la hauteur.

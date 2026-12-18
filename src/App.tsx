@@ -125,7 +125,7 @@ const BiometricStudentsPage = lazy(loadScreen(() => import("./modules/biometrics
 // onglets du secrétariat) attend sur place : sans cela, toute l'application était
 // masquée le temps du chargement et le panneau ouvert se refermait.
 const NestedScreen = ({ children }: { children: ReactNode }) => (
-  <Suspense fallback={<LoadingSkeleton label="Chargement…" shape="screen" />}>{children}</Suspense>
+  <Suspense fallback={<LoadingSkeleton label="Chargement de l'écran…" shape="screen" />}>{children}</Suspense>
 );
 
 type Tab = "dashboard" | "students" | "parents" | "control" | "reports" | "messages" | "children" | "menu";

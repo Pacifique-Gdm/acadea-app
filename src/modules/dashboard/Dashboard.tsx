@@ -38,6 +38,7 @@ import { ReliefAmounts, ReliefTable } from "./AccueilRelief";
 import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
+import { ValueLoading } from "../../components/ui";
 
 type DashboardData = {
   students: Student[];
@@ -661,7 +662,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
               <span className={transaction.amount >= 0 ? "shrink-0 font-bold text-mint" : "shrink-0 font-bold text-red-600"}>
                 {transaction.currency === "CDF" || transaction.currency === "USD"
                   ? (transaction.amount >= 0 ? "+" : "-") + formatCurrencyMoney(Math.abs(transaction.amount), transaction.currency)
-                  : currencyPending ? <span data-testid="value-skeleton" aria-hidden="true" className="inline-block h-5 w-20 animate-pulse rounded bg-slate-200 align-middle" /> : "Monnaie inconnue"}
+                  : currencyPending ? <ValueLoading label="Chargement de la monnaie…" shortLabel="Monnaie…" /> : "Monnaie inconnue"}
               </span>
             </div>
           ))}

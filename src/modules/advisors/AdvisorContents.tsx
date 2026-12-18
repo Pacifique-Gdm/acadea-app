@@ -84,7 +84,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
         {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
       </select>
       <button type="button" className="pdf-export-button h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()}>
-        {pdfBusy ? <ButtonLoading label="Génération du PDF…" /> : <><Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {"PDF"}</>}
+        <ButtonLoading busy={pdfBusy} label="Génération du PDF…" shortLabel="PDF…"><Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {"PDF"}</ButtonLoading>
       </button>
     </div>
     <ErrorNotice error={pdfError} fallback="Le PDF n'a pas pu être créé." onRetry={() => void printPdf()} />

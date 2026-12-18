@@ -14,6 +14,7 @@ import { groupRestText, groupTotalText, visibleCategories, visibleSections } fro
 import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -287,7 +288,7 @@ export function AllocationTemplateEditor() {
       </div>
       : <div {...(draftAt ? twoButtons : { className: "grid min-w-0" })} data-template-actions>
         {draftAt && <button type="button" className={`secondary-button ${pairButton}`} disabled={busy} onClick={() => setConfirmDiscard(true)}>Abandonner le brouillon</button>}
-        <button type="button" className={`primary-button ${pairButton}`} disabled={busy || problems.length > 0 || !confirmed} onClick={() => void publish()}>{busy ? "Publication…" : `Publier la version ${nextVersion}`}</button>
+        <button type="button" className={`primary-button ${pairButton}`} disabled={busy || problems.length > 0 || !confirmed} onClick={() => void publish()}><ButtonLoading busy={busy} label="Publication du modèle…" shortLabel="Publication…">{`Publier la version ${nextVersion}`}</ButtonLoading></button>
       </div>}
   </div>;
 }

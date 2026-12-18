@@ -1,10 +1,12 @@
 import type { ButtonHTMLAttributes } from 'react';
+import { ButtonLoading } from '../../components/ui/ButtonLoading';
 
-/** Reserve both labels so an asynchronous response cannot move controls.
- * Bouton étroit (« PDF » à 320 px) : le mot caché « Chargement... » ne le fait plus déborder (14/12/2026). */
-export function AllocationActionButton({ busy = false, children, disabled, className = 'secondary-button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean; children: string }) {
-  return <button {...props} type="button" disabled={disabled || busy} aria-busy={busy} aria-label={busy ? 'Chargement...' : children} className={`${className} inline-grid grid-cols-[minmax(0,auto)] min-h-11 shrink-0 items-center whitespace-nowrap`}>
-    <span style={{ gridArea: '1 / 1', visibility: busy ? 'hidden' : 'visible' }} aria-hidden={busy}>{children}</span>
-    <span className="min-w-0 max-w-full truncate" style={{ gridArea: '1 / 1', visibility: busy ? 'visible' : 'hidden' }} aria-hidden={!busy}>Chargement...</span>
+/** Bouton d'action de la répartition : pendant l'action, le chargement officiel en petit (ButtonLoading)
+ * se pose sur le libellé, qui garde sa place ; le bouton ne bouge donc jamais.
+ * Description longue (« Génération du PDF… ») si elle tient en entier, sinon le mot court (« PDF… »),
+ * sinon la pastille seule : jamais de mot coupé (17/12/2026). */
+export function AllocationActionButton({ busy = false, busyLabel, busyShortLabel, children, disabled, className = 'secondary-button', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean; busyLabel: string; busyShortLabel: string; children: string }) {
+  return <button {...props} type="button" disabled={disabled || busy} aria-busy={busy} className={`${className} inline-grid grid-cols-[minmax(0,auto)] min-h-11 shrink-0 items-center whitespace-nowrap`}>
+    <ButtonLoading busy={busy} label={busyLabel} shortLabel={busyShortLabel}>{children}</ButtonLoading>
   </button>;
 }

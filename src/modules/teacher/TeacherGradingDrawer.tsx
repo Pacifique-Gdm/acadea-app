@@ -41,6 +41,7 @@ import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -265,7 +266,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
       <p>Des cotes modifiées ne sont pas enregistrées. Voulez-vous abandonner ces modifications ?</p>
       <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={() => setPendingTransition(null)}>Revenir au formulaire</button><button type="button" className="primary-button justify-center" onClick={() => { const next = pendingTransition; setPendingTransition(null); applyTransition(next); }}>Abandonner les modifications</button></div>
     </section>}
-    {loading && <LoadingSkeleton label="Chargement…" shape="rows" />}
+    {loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}
     <ErrorNotice error={error} onRetry={loadFailed ? reloadRetry.retry : undefined} load={loadFailed ? "Les cotations n'ont pas pu être chargées" : undefined} />
     <ErrorNotice error={rosterError} onRetry={retryRoster} load="Les élèves du cours n'ont pas pu être chargés" />
     {success && <Notice tone="info" role="status">{success}</Notice>}
@@ -282,7 +283,7 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
         {!config ? <Notice tone="wait">Définissez la cote maximale de ce cours avant de commencer la cotation.</Notice> : students.length === 0 ? <p className="rounded bg-slate-50 p-3">Aucun élève actif n’est inscrit dans cette classe.</p> : <div className="grid gap-2">{students.map((student) => {
           const value = drafts[student.id] ?? { score: "", status: "not_graded" as const };
           return <article key={student.id} className="grid gap-2 rounded border bg-white p-3 sm:grid-cols-[minmax(0,1fr)_120px_130px] sm:items-center"><span className="font-semibold">{student.nom} {student.postnom} {student.prenom}</span><input aria-label={`Cote de ${student.nom}`} className="input" type="number" min="0" max={config.maxScore} step="0.01" value={value.score} disabled={saving || confirmation === "grade" || value.status === "absent"} onChange={(event) => setDrafts((current) => ({ ...current, [student.id]: { ...value, score: event.target.value, status: event.target.value === "" ? "not_graded" : "graded" } }))} /><select aria-label={`Statut de ${student.nom}`} className="input" value={value.status} disabled={saving || confirmation === "grade"} onChange={(event) => setDrafts((current) => ({ ...current, [student.id]: { score: event.target.value === "graded" ? value.score : "", status: event.target.value === "graded" && value.score === "" ? "not_graded" : event.target.value as GradeEntry["status"] } }))}>{value.status === "absent" && <option value="absent" disabled>Absent (historique)</option>}<option value="not_graded">Non coté</option><option value="graded" disabled={value.score === ""}>Coté</option></select></article>;
-        })}<div><div className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void saveEntries()}>{saving ? "Enregistrement…" : "Enregistrer"}</button><button type="button" className="pdf-export-button justify-center" disabled={saving || exportingPdf} aria-busy={exportingPdf} onClick={() => void exportPdf()}><Download className="h-4 w-4" /> {exportingPdf ? "Chargement…" : "PDF"}</button></div>{confirmationPanel("grade")}</div></div>}
+        })}<div><div className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" disabled={saving} onClick={() => void saveEntries()}><ButtonLoading busy={saving} label="Enregistrement des cotes…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button><button type="button" className="pdf-export-button justify-center" disabled={saving || exportingPdf} aria-busy={exportingPdf} onClick={() => void exportPdf()}><Download className="h-4 w-4" /> <ButtonLoading busy={exportingPdf} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button></div>{confirmationPanel("grade")}</div></div>}
       </>}
     </div>}
   </AdminDrawer>}

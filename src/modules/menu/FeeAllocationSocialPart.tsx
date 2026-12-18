@@ -16,6 +16,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { LoadingSkeleton } from "../../components/ui";
 
 /** Phrase tapée par l'Administrateur pour publier une partie 2 (identique au serveur). */
 export const SOCIAL_PUBLISH_PHRASE = "PUBLIER LA PARTIE DEUX";
@@ -155,7 +156,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
   const locked = !canPublish || busy || uncertain;
   const ready = (!!modified.length || !!modifiedSubs.length) && !invalid.length && !invalidSubs.length && confirmation === SOCIAL_PUBLISH_PHRASE;
   return <AdminDrawer title="Partie 2 — cas sociaux" closeLabel="Fermer la partie 2" width="wide" onClose={() => { if (!busy) onClose(); }}><div className="text-left" data-justified>
-    {loading && <div aria-hidden className="h-40 animate-pulse rounded bg-slate-100" />}
+    {loading && <LoadingSkeleton label="Chargement des cas sociaux…" shape="rows" count={3} />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="La répartition des cas sociaux n'a pas pu être chargée" />
     {!loading && !errorLoad && !items.length && <Notice tone="info" role="status">Publiez d'abord la partie 1 d'au moins un frais.</Notice>}
     {item && <>
@@ -196,7 +197,7 @@ export function SocialPartEditor({ schoolId, initialFeeTypeId, currency, canPubl
       {/* Version 1.20.1 : « Annuler » (ferme sans rien publier) et « Publier la partie 2 », moitié-moitié. */}
       <div className="grid w-full grid-cols-2 gap-2" data-social-publish-actions>
         <button type="button" className="secondary-button min-h-11 w-full px-2" disabled={busy} onClick={onClose}>Annuler</button>
-        <Action className="primary-button w-full min-w-0 justify-items-center px-2 text-xs sm:text-sm" busy={busy} disabled={!uncertain && !ready} onClick={() => void publish()}>{uncertain ? "Vérifier la même demande" : "Publier la partie 2"}</Action></div>
+        <Action className="primary-button w-full min-w-0 justify-items-center px-2 text-xs sm:text-sm" busy={busy} busyLabel="Publication de la partie sociale…" busyShortLabel="Publication…" disabled={!uncertain && !ready} onClick={() => void publish()}>{uncertain ? "Vérifier la même demande" : "Publier la partie 2"}</Action></div>
     </div>}
   </div></AdminDrawer>;
 }

@@ -7,6 +7,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import type { ClassHours } from "./blockedHours";
 import { FREE_HOUR_PLACEMENTS, placementForSection, placementTitle, type FreeHourPlacement } from "./freeHourPlacement";
 import { saveFreeHourPlacement, type ManagedFreeHourPlacement } from "./hourBlocksClient";
+import { ButtonLoading } from "../../components/ui";
 
 const choice = (selected: boolean) => `secondary-button min-w-0 justify-center px-1 ${selected ? "horaire-choisi" : ""}`;
 /** « du Primaire », « de la Maternelle ». */
@@ -62,7 +63,7 @@ export function FreeHourPlacementDrawer({ schoolId, schoolYearId, placement, ini
         {section ? <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><p className="font-bold">L’horaire publié ne change pas.</p><p>Ce choix servira au prochain horaire que vous générerez pour le {section}.</p></div>
           : <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900"><p className="font-bold">Les disponibilités des enseignants passent toujours en premier.</p><p>Si votre choix n’est pas possible pour une heure, Acadéa la place autrement et vous le dit.</p></div>}
         <ErrorNotice error={error} />
-        <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}>{busy ? "Enregistrement…" : "Enregistrer"}</button></div>
+        <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du placement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
       </>}
       {!canEdit && <button type="button" className="secondary-button w-full justify-center" onClick={onClose}>Fermer</button>}
     </div>

@@ -4,6 +4,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { ButtonLoading } from "../ui";
 
 type BillingControlsDrawerProps = {
   controls: BillingControls;
@@ -107,7 +108,7 @@ export function BillingControlsDrawer({
             disabled={actionDisabled}
             onClick={() => void confirmAction()}
           >
-            {saving ? "Enregistrement..." : mode === "suspend" ? "Confirmer la suspension" : "Confirmer la réactivation"}
+            <ButtonLoading busy={saving} label="Enregistrement du changement…" shortLabel="Enregistrement…">{mode === "suspend" ? "Confirmer la suspension" : "Confirmer la réactivation"}</ButtonLoading>
           </button>
         </div>
       )}

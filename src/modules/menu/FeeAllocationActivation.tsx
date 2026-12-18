@@ -272,14 +272,23 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
   // Petit lot 1.53.4 : plus de bouton rond « Actualiser » à côté de « Active » : la flèche ronde de l'en-tête recharge.
   // Lot du 21/11 : l'icône « Actualiser » passe à l'extrémité droite de la ligne du statut.
   const actionRow = (node: ReactNode) => <div className="flex min-w-0 flex-wrap items-center gap-2" data-allocation-action-row>{node}</div>;
-  const primary = (key: string, text: string, click: () => void, disabled = false) => <Action busy={busy && actionBusy === key} disabled={fieldsLocked || disabled} className="primary-button justify-self-start" onClick={click}>{text}</Action>;
+  // Description du chargement de chaque action principale (bouton de la répartition).
+  const PRIMARY_BUSY: Record<string, [string, string]> = {
+    'continue': ['Vérification de la répartition…', 'Vérification…'],
+    'start-reconciliation': ['Vérification de la répartition…', 'Vérification…'],
+    'activate-without-history': ['Activation de la répartition…', 'Activation…'],
+    'activate': ['Activation de la répartition…', 'Activation…'],
+    'validate-opening': ['Validation du solde de départ…', 'Validation…'],
+    'approve-opening': ['Approbation du solde de départ…', 'Approbation…'],
+  };
+  const primary = (key: string, text: string, click: () => void, disabled = false) => <Action busy={busy && actionBusy === key} busyLabel={PRIMARY_BUSY[key]?.[0] ?? 'Traitement de la demande…'} busyShortLabel={PRIMARY_BUSY[key]?.[1] ?? 'Traitement…'} disabled={fieldsLocked || disabled} className="primary-button justify-self-start" onClick={click}>{text}</Action>;
   return <section className="grid min-w-0 gap-3 rounded border p-3" aria-label="Activation par établissement">
     <div className="flex min-w-0 items-center justify-between gap-2" data-allocation-status-row><h3 className="min-w-0 font-bold">{view ? <AllocationStatusBadge active={allocationIsActive(view.status)} /> : actionBusy === 'initial' ? 'État de la répartition' : 'État à vérifier'}</h3></div>
-    {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement..." shape="rows" />}
+    {!view && actionBusy === 'initial' && <LoadingSkeleton label="Chargement de l'activation…" shape="rows" />}
     {!view && actionBusy !== 'initial' && <ErrorNotice error={error} onRetry={() => void refresh()} load="L'état de la répartition n'a pas pu être chargé" />}
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="L'état de la répartition n'a pas pu être chargé" />{view && <ErrorNotice error={error} />}
     {notice && <Notice tone="info" role="status">{notice}</Notice>}
-    {uncertain && <Notice tone="wait" role="status" action={<Action busy={busy && actionBusy === 'retry'} disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action>}><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p></Notice>}
+    {uncertain && <Notice tone="wait" role="status" action={<Action busy={busy && actionBusy === 'retry'} busyLabel="Vérification de la demande…" busyShortLabel="Vérification…" disabled={busy} onClick={() => { if (pending.current) void mutate(pending.current.action, pending.current.body); }}>Vérifier la même demande</Action>}><p>Réponse incertaine : vérifiez la même demande, sans recréer l’opération.</p></Notice>}
     {view && <>
       {run && <p role="status" className="text-sm">{run.scanned} écritures examinées · {run.blockedCount ? payrollOnly ? '1 paiement de personnel à vérifier' : countLabel(run.blockedCount, 'écriture') + ' à vérifier' : 'aucune écriture signalée'}. {run.stale ? 'Les écritures ont changé : vérification à actualiser.' : run.status === 'COMPLETE' ? 'Vérification terminée.' : run.status === 'RUNNING' ? 'Vérification en cours.' : run.reason}</p>}
       {view.status === 'EN_PREPARATION' ? <>
@@ -297,7 +306,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
         {evidenceOpen && <div className="grid gap-2 rounded border p-3 text-sm" aria-label="Pièces examinées"><p>{blockedOnly ? 'Écritures à justifier.' : 'Vérifier une ancienne écriture ne l’affecte pas à une rubrique et ne valide pas le solde.'}</p>
           {rows.map(row => <article key={row.collection + '/' + row.id} className="rounded border p-2"><p className="font-semibold">{label(row)}</p><p>{row.reason ?? 'Pièce vérifiée'}</p>{row.reason && <button className="secondary-button mt-2" type="button" disabled={fieldsLocked} onClick={() => void findProofs(row)}>Justifier</button>}</article>)}
           {!rows.length && <p>Aucune pièce {blockedOnly ? 'à justifier ' : ''}dans cette page.</p>}
-          <div className="flex flex-wrap gap-2">{!blockedOnly && (view.evidencePage?.page ?? 0) > 0 && <Action busy={busy && actionBusy === 'previous'} disabled={fieldsLocked} onClick={() => void refresh(view.evidencePage!.page - 1, false, 'previous')}>Pièces précédentes</Action>}{view.evidencePage?.hasNext && <Action busy={busy && actionBusy === 'next'} disabled={fieldsLocked} onClick={() => void refresh(view.evidencePage!.page + 1, blockedOnly, 'next')}>Pièces suivantes</Action>}</div>
+          <div className="flex flex-wrap gap-2">{!blockedOnly && (view.evidencePage?.page ?? 0) > 0 && <Action busy={busy && actionBusy === 'previous'} busyLabel="Chargement des pièces…" busyShortLabel="Chargement…" disabled={fieldsLocked} onClick={() => void refresh(view.evidencePage!.page - 1, false, 'previous')}>Pièces précédentes</Action>}{view.evidencePage?.hasNext && <Action busy={busy && actionBusy === 'next'} busyLabel="Chargement des pièces…" busyShortLabel="Chargement…" disabled={fieldsLocked} onClick={() => void refresh(view.evidencePage!.page + 1, blockedOnly, 'next')}>Pièces suivantes</Action>}</div>
         </div>}
         {proofSource && <fieldset className="grid gap-2 rounded border p-3 text-left text-sm" disabled={fieldsLocked} aria-label="Justifier une écriture"><legend>Justifier : {proofSource.nature}</legend><p>{label(proofSource)}</p><p>{proofSource.reason}</p>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Type de justification">
@@ -309,16 +318,16 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
             {actionBusy === 'proof-search' && busy && <LoadingSkeleton label="Recherche des preuves…" shape="line" />}
             <label>Preuve<select className="input" value={proofSelected} onChange={e => setProofSelected(e.target.value)}><option value="">Choisir une preuve</option>{proofs.map(p => <option key={p.type + '/' + p.id} value={p.type + '/' + p.id}>{p.nature} · {readableDate(p.createdAt)} · {p.currency ? formatCurrencyMoney(p.amount, p.currency) : 'Devise non justifiée'}{p.receiptNumber ? ' · reçu ' + p.receiptNumber : ''}</option>)}</select></label>
             {!proofs.length && !busy && <p>Aucune preuve Acadéa trouvée pour cette écriture. Choisissez « Motif écrit ».</p>}
-            {proofCursor && <Action busy={busy && actionBusy === 'proof-search'} onClick={() => void findProofs(proofSource, proofCursor)}>Rechercher d’autres preuves</Action>}
+            {proofCursor && <Action busy={busy && actionBusy === 'proof-search'} busyLabel="Recherche des preuves…" busyShortLabel="Recherche…" onClick={() => void findProofs(proofSource, proofCursor)}>Rechercher d’autres preuves</Action>}
             <label>Motif de justification<textarea className="input" maxLength={500} value={proofReason} onChange={e => setProofReason(e.target.value)}/></label>
-            <Action busy={busy && actionBusy === 'justify-history'} disabled={!proofSelected || proofReason.trim().length < 10} onClick={() => { const p = proofs.find(p => p.type + '/' + p.id === proofSelected); if (p) void mutate('justify-history', { collection: proofSource.collection, sourceId: proofSource.id, evidenceType: p.type, evidenceId: p.id, reason: proofReason }); }}>Vérifier la preuve</Action>
+            <Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!proofSelected || proofReason.trim().length < 10} onClick={() => { const p = proofs.find(p => p.type + '/' + p.id === proofSelected); if (p) void mutate('justify-history', { collection: proofSource.collection, sourceId: proofSource.id, evidenceType: p.type, evidenceId: p.id, reason: proofReason }); }}>Vérifier la preuve</Action>
           </> : <>
             <p>Expliquez d’où vient cette écriture (par exemple : ancien cahier de caisse, reçu papier n° 12). Votre motif est gardé dans l’historique ; le montant ne change pas.</p>
             <label>Motif écrit (10 caractères au moins)<textarea className="input" maxLength={500} value={proofReason} onChange={e => setProofReason(e.target.value)} data-declaration-reason/></label>
             {!proofSource.currency && <label>Devise de l’écriture<select className="input" value={declarationCurrency} onChange={e => setDeclarationCurrency(e.target.value)}><option value="">Choisir la devise</option><option value="USD">Dollar (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>}
             <label>Photo de la pièce (facultative)<input className="input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} data-declaration-photo/></label>
             {photo && proofPhotoProblem(photo) && <Notice tone="error" role="alert">{proofPhotoProblem(photo)}</Notice>}
-            <Action busy={busy && actionBusy === 'justify-history'} disabled={!reasonReady(proofReason) || (!proofSource.currency && !declarationCurrency) || (!!photo && !!proofPhotoProblem(photo))} onClick={() => void submitDeclaration()}>Enregistrer la justification</Action>
+            <Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!reasonReady(proofReason) || (!proofSource.currency && !declarationCurrency) || (!!photo && !!proofPhotoProblem(photo))} onClick={() => void submitDeclaration()}>Enregistrer la justification</Action>
           </>}
           <button className="secondary-button" type="button" onClick={() => setProofSource(null)}>Fermer la justification</button>
         </fieldset>}
@@ -359,19 +368,19 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
           <button className="secondary-button justify-self-start" type="button" disabled={fieldsLocked} onClick={() => setCancelOpen(v => !v)} data-cancel-opening>Annuler ce solde</button>
           {cancelOpen && <div className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-2"><p>Le solde sera annulé ; vous pourrez en saisir un nouveau. Rien n’est encore réparti.</p>
             <PhraseField phrase={CANCEL_OPENING_PHRASE} value={cancelPhrase} onChange={setCancelPhrase} disabled={fieldsLocked}/>
-            <Action busy={busy && actionBusy === 'cancel-opening'} disabled={fieldsLocked || !confirmationMatches(cancelPhrase, CANCEL_OPENING_PHRASE)} className="secondary-button justify-self-start" onClick={() => void mutate('cancel-opening', { openingId: opening.id, confirmation: cancelPhrase })}>Confirmer l’annulation</Action></div>}
+            <Action busy={busy && actionBusy === 'cancel-opening'} busyLabel="Annulation du solde de départ…" busyShortLabel="Annulation…" disabled={fieldsLocked || !confirmationMatches(cancelPhrase, CANCEL_OPENING_PHRASE)} className="secondary-button justify-self-start" onClick={() => void mutate('cancel-opening', { openingId: opening.id, confirmation: cancelPhrase })}>Confirmer l’annulation</Action></div>}
         </fieldset>}
         <details className="text-sm"><summary className="cursor-pointer">Voir les étapes d’activation</summary><ActivationSteps /><p className="mt-2">Avant « Activer la répartition » : {missing}</p><p>Une configuration publiée ou un solde validé n’est pas une activation.</p></details>
         <AllocationJustifications load={loadJustifications} />
         {!!view.versions.length && <details className="text-sm"><summary>Voir les configurations</summary>{view.versions.map(v => <p key={v.id}>{workspace.fees.find(f => f.id === v.feeTypeId)?.name ?? 'Frais historique'} — {workspace.fees.find(f => f.id === v.feeTypeId)?.className} · version {v.version} · {v.status === 'published' ? 'publiée' : 'préparée'}</p>)}</details>}
-        {!!run?.pageCount && <Action busy={busy && actionBusy === 'evidence'} disabled={fieldsLocked} className="secondary-button justify-self-start" onClick={() => { setEvidenceOpen(v => !v); if (!evidenceOpen && blockedOnly) void refresh(0, false, 'evidence'); }}>{evidenceOpen ? 'Masquer les pièces' : 'Voir les pièces vérifiées'}</Action>}
+        {!!run?.pageCount && <Action busy={busy && actionBusy === 'evidence'} busyLabel="Chargement des pièces…" busyShortLabel="Chargement…" disabled={fieldsLocked} className="secondary-button justify-self-start" onClick={() => { setEvidenceOpen(v => !v); if (!evidenceOpen && blockedOnly) void refresh(0, false, 'evidence'); }}>{evidenceOpen ? 'Masquer les pièces' : 'Voir les pièces vérifiées'}</Action>}
       </> : <>
         {actionRow(planCount ? primary('publish-all', planCount > 1 ? `Publier les nouveaux frais (${planCount} classes)` : 'Publier le nouveau frais', () => void publishAll(), socialMissing) : null)}
         {planBlock}
         {plan.locked > 0 && !planCount && <p className="text-left text-sm" data-draft-locked>{DRAFT_LOCKED_TEXT}</p>}
         <AllocationJustifications load={loadJustifications} />
         {planCount > 0 && <p className="text-left text-sm">La publication explicite concernera uniquement les nouveaux encaissements confirmés ensuite. Les anciens paiements et le solde de départ restent inchangés.</p>}
-        {view.status === 'PAUSED' && <><button className="secondary-button justify-self-start" type="button" disabled={fieldsLocked} onClick={() => setPauseForm(v => !v)}>Reprendre la répartition</button>{pauseForm && <fieldset className="grid gap-2" disabled={fieldsLocked}><label>Motif audité<textarea className="input" value={reason} maxLength={500} onChange={e => setReason(e.target.value)}/></label><Action busy={busy && actionBusy === 'resume'} disabled={reason.trim().length < 5} onClick={() => void mutate('resume', { reason })}>Confirmer la reprise</Action></fieldset>}</>}
+        {view.status === 'PAUSED' && <><button className="secondary-button justify-self-start" type="button" disabled={fieldsLocked} onClick={() => setPauseForm(v => !v)}>Reprendre la répartition</button>{pauseForm && <fieldset className="grid gap-2" disabled={fieldsLocked}><label>Motif audité<textarea className="input" value={reason} maxLength={500} onChange={e => setReason(e.target.value)}/></label><Action busy={busy && actionBusy === 'resume'} busyLabel="Reprise de la répartition…" busyShortLabel="Reprise…" disabled={reason.trim().length < 5} onClick={() => void mutate('resume', { reason })}>Confirmer la reprise</Action></fieldset>}</>}
       </>}
     </>}
   </section>;

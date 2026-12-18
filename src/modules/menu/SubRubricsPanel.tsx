@@ -7,6 +7,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { SUB_REST_NAME } from "../../utils/feeAllocationView";
 import { BUTTON_ROW, HandTypedPhraseField } from "./FeeAllocationSharing";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { ButtonLoading } from "../../components/ui";
 
 /** Lots 5 et 6 : sous-rubriques d'une rubrique (Administrateur). Une seule répartition pour tous les frais.
  * Montant fixe = par élève et par frais payé, converti en % ; ce qui n'est pas réparti va dans « Reste ».
@@ -99,7 +100,7 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
     <ErrorNotice error={error} />
     <div className={BUTTON_ROW}>
       <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => { setLines(saved.map(toLine)); setTyped(""); setError(""); }}>Annuler</button>
-      <button type="button" className="primary-button w-full justify-center" disabled={busy || !("subRubrics" in payload) || (changed && typed !== SUB_RUBRICS_PHRASE)} onClick={() => void save()}>{busy ? "Enregistrement…" : "Enregistrer les sous-rubriques"}</button>
+      <button type="button" className="primary-button w-full justify-center" disabled={busy || !("subRubrics" in payload) || (changed && typed !== SUB_RUBRICS_PHRASE)} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement des sous-rubriques…" shortLabel="Enregistrement…">{"Enregistrer les sous-rubriques"}</ButtonLoading></button>
     </div>
   </section>;
 }
@@ -131,6 +132,6 @@ export function RubricSubRubricsAccess({ schoolId, rubricId, active, onChanged }
     <ErrorNotice error={error} onRetry={refresh} load="Les sous-rubriques n'ont pas pu être chargées" />
     {rubric && <SubRubricsSection schoolId={schoolId} rubric={rubric} currency={currency} open={open} onToggle={() => setOpen(!open)} onSaved={() => { void refresh(); onChanged(); }} />}
     {/* 1.42.5 : le bouton est là dès l'ouverture, à sa place définitive, grisé tant que la liste n'est pas reçue. */}
-    {rubric === undefined && !error && <span className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" disabled aria-busy="true" data-sub-rubrics-loading>Chargement…</button></span>}
+    {rubric === undefined && !error && <span className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" disabled aria-busy="true" data-sub-rubrics-loading><ButtonLoading label="Chargement des sous-rubriques…" shortLabel="Chargement…">{"Sous-rubriques"}</ButtonLoading></button></span>}
   </div>;
 }

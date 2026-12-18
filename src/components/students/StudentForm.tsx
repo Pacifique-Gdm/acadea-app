@@ -13,6 +13,7 @@ import { isSchoolOptionAddConfirmation, SCHOOL_OPTION_ADD_CONFIRMATION } from ".
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
+import { ButtonLoading } from "../ui";
 
 export function StudentForm({
   form,
@@ -396,7 +397,7 @@ export function StudentForm({
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving} data-perd-saisie>Réinitialiser</button>
         <button className="primary-button" type="submit" disabled={isSaving}>
-          <CheckCircle2 className="h-4 w-4" /> {isSaving ? "Enregistrement…" : "Sauver"}
+          <CheckCircle2 className="h-4 w-4" /> <ButtonLoading busy={isSaving} label="Enregistrement de la fiche…" shortLabel="Enregistrement…">{"Sauver"}</ButtonLoading>
         </button>
       </div>
     </form>

@@ -14,6 +14,7 @@ import { usePaymentVerified } from "../../hooks/usePaymentVerified";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui";
 
 /** Lot 21/22 — « Paiement anciens élèves » : seuls les élèves archivés ayant une
  * dette (année en cours ou années passées) apparaissent ; contrôle final côté serveur. */
@@ -136,7 +137,7 @@ export function FormerStudentPaymentForm({ userId, school, year, students, payme
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">Description
         <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} className="input min-h-16" />
       </label>
-      <button type="button" className="primary-button w-full justify-center" disabled={busy || !amount} onClick={() => void submit()}>{busy ? "Enregistrement…" : "Enregistrer"}</button>
+      <button type="button" className="primary-button w-full justify-center" disabled={busy || !amount} onClick={() => void submit()}><ButtonLoading busy={busy} label="Enregistrement du paiement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
     </div>}
     {recorded && <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">
       <span>Paiement enregistré : reçu {recorded.payment.receiptNumber}</span>

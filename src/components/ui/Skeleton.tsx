@@ -80,7 +80,7 @@ function SkeletonCards({ count }: { count: number }) {
   ))}</div>;
 }
 
-export function LoadingSkeleton({ label = "Chargement…", shape = "rows", count, className = "" }: { label?: string; shape?: LoadingShape; count?: number; className?: string }) {
+export function LoadingSkeleton({ label, shape = "rows", count, className = "" }: { label: string; shape?: LoadingShape; count?: number; className?: string }) {
   return (
     <div role="status" aria-live="polite" data-testid="loading-skeleton" data-shape={shape} className={`min-w-0 ${className}`}>
       <span className="sr-only">{label}</span>
@@ -98,17 +98,3 @@ export function LoadingSkeleton({ label = "Chargement…", shape = "rows", count
   );
 }
 
-/** Chargement officiel en petit, à l'intérieur d'un bouton (décision de Pacifique, 17/12/2026) :
- * même reflet que l'écran de chargement, posé sur une pastille de la couleur du texte, avec la brève
- * description de l'action (« Chargement des paiements… », « Génération du PDF… »).
- * Jamais plus haut qu'une ligne de texte et jamais plus large que le bouton : si la description ne tient
- * pas (bouton étroit sur un petit téléphone), elle finit par « … » et reste lue en entier par les
- * lecteurs d'écran. Le bouton garde donc exactement sa taille. */
-export function ButtonLoading({ label }: { label: string }) {
-  return (
-    <span role="status" aria-live="polite" data-testid="button-loading" title={label} className="inline-flex min-w-0 max-w-full items-center gap-1.5 leading-[inherit]">
-      <span aria-hidden="true" className="acadea-shimmer inline-block h-2.5 w-5 shrink-0 rounded-full" style={{ backgroundColor: "color-mix(in srgb, currentColor 22%, transparent)" }} />
-      <span className="min-w-0 truncate">{label}</span>
-    </span>
-  );
-}
