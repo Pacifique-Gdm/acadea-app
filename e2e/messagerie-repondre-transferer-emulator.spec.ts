@@ -29,10 +29,22 @@ async function shot(page: Page, name: string, locate?: () => Promise<void>) {
 }
 
 const card = (page: Page, text: string) => page.locator("article.msg-carte", { hasText: text }).first();
+// Le serveur Vite de test prépare parfois de nouveaux modules à la première ouverture de la boîte et recharge
+// la page (même cas que « Préparation à l'avance » dans authenticated-emulator-ci.yml) : on rouvre alors la boîte.
 async function openBox(page: Page) {
-  const bell = page.getByRole("button", { name: "Boîte à Messagerie" }).first();
-  await expect(bell).toBeVisible({ timeout: 60_000 });
-  await bell.click();
+  const feed = page.getByText("Messages et notifications").first();
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const bell = page.getByRole("button", { name: "Boîte à Messagerie" }).first();
+    await expect(bell).toBeVisible({ timeout: 60_000 });
+    await bell.click();
+    const opened = await feed.waitFor({ state: "visible", timeout: 20_000 }).then(() => true, () => false);
+    if (opened) {
+      await page.waitForTimeout(3_000);
+      if (await feed.isVisible()) return;
+    }
+    await page.waitForLoadState("load").catch(() => undefined);
+  }
+  throw new Error("La Boîte à Messagerie ne s'ouvre pas.");
 }
 
 test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }) => {
@@ -40,6 +52,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
   mkdirSync(capturesDir(), { recursive: true });
   const f = fixture();
   let current: Page | undefined;
+  const pageErrors: string[] = [];
   try {
     await f.seed(["school_admin", "cashier", "teacher", "secretary", "pedagogical_advisor"]);
     const names: Record<string, string> = { school_admin: "Amani Mukendi", cashier: "Bahati Kasongo", teacher: "Chantal Ilunga", secretary: "Daniel Tshibola", pedagogical_advisor: "Esther Mbuyi" };
@@ -68,6 +81,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const admin = await f.session(browser, "school_admin", handlers);
     let page = admin.page;
     current = page;
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await openBox(page);
     await expect(card(page, "Arriérés de la 1ère")).toBeVisible({ timeout: 30_000 });
     await expect(card(page, "Réunion du personnel")).toBeVisible();
@@ -96,6 +110,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const teacher = await f.session(browser, "teacher", handlers);
     page = teacher.page;
     current = page;
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await openBox(page);
     await expect(card(page, "Visite de classe")).toBeVisible({ timeout: 30_000 });
     await expect(card(page, "Visite de classe").getByRole("button", { name: "Répondre" })).toBeVisible();
@@ -118,6 +133,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const secretary = await f.session(browser, "secretary", handlers);
     page = secretary.page;
     current = page;
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await openBox(page);
     const twice = card(page, "Tr : Arriérés de la 1ère");
     await expect(twice).toBeVisible({ timeout: 30_000 });
@@ -132,6 +148,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     const parent = await f.session(browser, "parent", handlers);
     page = parent.page;
     current = page;
+    page.on("pageerror", (error) => pageErrors.push(error.message));
     await openBox(page);
     const fromCoord = card(page, "Rentrée du deuxième trimestre");
     await expect(fromCoord).toBeVisible({ timeout: 30_000 });
@@ -142,7 +159,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     // Preuve en cas d'échec : image et texte de la page (comptes fictifs seulement).
     if (current && !current.isClosed()) {
       await current.screenshot({ path: test.info().outputPath("echec.png"), fullPage: true }).catch(() => undefined);
-      writeFileSync(test.info().outputPath("echec.html"), await current.evaluate(() => document.body.innerText).catch(() => ""));
+      writeFileSync(test.info().outputPath("echec.html"), `${pageErrors.join("\n")}\n----\n${await current.evaluate(() => document.body.innerText).catch(() => "")}`);
     }
     throw error;
   } finally {
