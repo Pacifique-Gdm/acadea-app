@@ -17,6 +17,7 @@ import { StudentPhoto } from "../../components/students/StudentPhoto";
 import { withPhotoForPdf } from "../../services/studentPhotoStorage";
 import { loneHalfIndexes } from "../../components/ui/formGridLoneFields";
 import { ButtonLoading } from "../../components/ui";
+import { Matricule } from "../../components/ui/Matricule";
 
 const statusPresentation = {
   complete: { label: "Complète", className: "bg-emerald-100 text-emerald-800" },
@@ -134,7 +135,7 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
             // Petit lot 10/12/2026 : sur téléphone aussi, la photo reste à gauche du nom (plus de ligne vide sous la photo).
             return <article key={student.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 rounded border bg-white p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center" data-medical-student-row>
               <StudentPhoto student={student} className="h-12 w-12 rounded-full object-cover" fallback={<div className="grid h-12 w-12 place-items-center rounded-full bg-slate-100 font-bold text-slate-600">{student.prenom?.[0] ?? student.nom?.[0] ?? "É"}</div>} />
-              <div className="min-w-0"><button type="button" onClick={() => setViewingStudent(student)} className="rounded text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Consulter la fiche médicale de ${student.nom} ${student.postnom} ${student.prenom}`}>{student.nom} {student.postnom} {student.prenom}</button><p className="text-sm text-slate-500">{student.matricule} · {formatStudentClassName(student)}</p><div className="mt-2"><MedicalStatusBadge record={record} /></div></div>
+              <div className="min-w-0"><button type="button" onClick={() => setViewingStudent(student)} className="rounded text-left font-bold text-ink underline decoration-slate-300 underline-offset-4 transition hover:text-blue-700 hover:decoration-blue-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2" aria-label={`Consulter la fiche médicale de ${student.nom} ${student.postnom} ${student.prenom}`}>{student.nom} {student.postnom} {student.prenom}</button><p className="text-sm text-slate-500"><Matricule value={student.matricule} /> · {formatStudentClassName(student)}</p><div className="mt-2"><MedicalStatusBadge record={record} /></div></div>
               {canEditMedicalRecords && !record && !savedStudentIds.has(student.id) && <div className="col-start-2 flex flex-wrap gap-2 sm:col-start-auto"><button className="primary-button" type="button" onClick={() => openForm(student)}><Pencil className="h-4 w-4" /> Créer</button></div>}
             </article>;
           })}

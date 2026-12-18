@@ -68,7 +68,10 @@ describe("Paiement du caissier : bouton « Ajouter un élève »", () => {
     expect(button).toContain("whitespace-nowrap");
     expect(button).not.toContain("whitespace-normal");
     expect(button).toContain("<Plus ");
-    expect(students).toContain('<Plus className="h-4 w-4" /> Ajouter un élève');
+    // 18/12/2026 (accord de la session mère, demande de Pacifique) : « Ajouter » seul à l'horizontale et sur tablette ;
+    // nom complet gardé pour les lecteurs d'écran, ordinateur et vertical affichent toujours « Ajouter un élève ».
+    expect(students).toContain('<Plus className="h-4 w-4" /> Ajouter<span data-compact-hide> un élève</span>');
+    expect(students).toContain('aria-label="Ajouter un élève"');
     expect(control).not.toContain("UserPlus");
   });
 });

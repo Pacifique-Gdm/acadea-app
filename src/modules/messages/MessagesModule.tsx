@@ -1,6 +1,6 @@
 import { countLabel } from "../../utils/plural";
 import { isAdvisorRole } from "../../utils/advisorRoles";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, MessageSquare, Search, X } from "lucide-react";
 import { FormPanel } from "../../components/ui";
 import { db } from "../../firebase";
@@ -29,6 +29,7 @@ import { useSchoolMessageRecipients, useSchoolStaffChangeSignal } from "../../ho
 import { userFacingError } from "../../utils/userFacingError";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
+import { Matricule } from "../../components/ui/Matricule";
 
 type MessagesYearData = {
   parents: ParentProfile[];
@@ -536,7 +537,7 @@ export function MessagesModule({
                               <p className="text-xs text-slate-500">{parent.phone || "Téléphone non renseigné"} | {parent.email || "E-mail non renseigné"}</p>
                               <p className="text-xs text-slate-500">
                                 {children.length
-                                  ? children.map((student) => `${student.nom} ${student.prenom}${student.matricule ? ` | ${student.matricule}` : ""}`).join(" • ")
+                                  ? children.map((student, index) => <Fragment key={student.id}>{index ? " • " : ""}{student.nom} {student.prenom}{student.matricule ? <> | <Matricule value={student.matricule} /></> : ""}</Fragment>)
                                   : "Aucun enfant associé"}
                               </p>
                             </button>
@@ -621,7 +622,7 @@ export function MessagesModule({
                         <p className="font-semibold text-ink">{parent.fullName}</p>
                         <p className="text-xs text-slate-500">
                           {children.length
-                            ? children.map((student) => `${student.nom} ${student.prenom}${student.matricule ? ` | ${student.matricule}` : ""} | ${formatStudentClassName(student)}`).join(" • ")
+                            ? children.map((student, index) => <Fragment key={student.id}>{index ? " • " : ""}{student.nom} {student.prenom}{student.matricule ? <> | <Matricule value={student.matricule} /></> : ""} | {formatStudentClassName(student)}</Fragment>)
                             : "Aucun enfant associé"}
                         </p>
                       </button>

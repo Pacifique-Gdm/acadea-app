@@ -3,6 +3,7 @@ import { useDeferredValue, useRef } from "react";
 import type { Student } from "../../types";
 import { Notice } from "../../components/ui/Notice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
+import { Matricule } from "../../components/ui/Matricule";
 
 export function SupportStudentPicker({ students, selectedIds, onChange, query, onQuery, disabled, loading }: {
   students: Student[]; selectedIds: string[]; onChange: (ids: string[]) => void;
@@ -30,7 +31,7 @@ export function SupportStudentPicker({ students, selectedIds, onChange, query, o
         return <li key={id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_2rem] items-center gap-2 border-b px-3 py-2 last:border-b-0">
           <span className="min-w-0 break-words">
             <b className="text-ink">{name}</b>
-            {student && <span className="block text-xs text-slate-500">{student.className} · {student.matricule}</span>}
+            {student && <span className="block text-xs text-slate-500">{student.className} · <Matricule value={student.matricule} /></span>}
           </span>
           <button type="button" disabled={disabled} aria-label={`Retirer ${name}`} title="Retirer"
             className="flex h-8 w-8 items-center justify-center rounded border border-red-200 bg-red-50 font-bold text-red-700"
@@ -49,7 +50,7 @@ export function SupportStudentPicker({ students, selectedIds, onChange, query, o
           if (event.key === "Escape") onQuery("");
         }}
         onClick={() => { if (!selectedIds.includes(student.id)) onChange([...selectedIds, student.id]); }}>
-        {student.nom} {student.postnom} {student.prenom} — {student.className} — {student.matricule}{selectedIds.includes(student.id) ? " ✓" : ""}
+        {student.nom} {student.postnom} {student.prenom} — {student.className} — <Matricule value={student.matricule} />{selectedIds.includes(student.id) ? " ✓" : ""}
       </button>)}
     </div>
   </div>;
