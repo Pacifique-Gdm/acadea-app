@@ -62,7 +62,6 @@ export function FinancialWaiting({ readiness, label = "Chargement des paiementsâ
   }
   return (
     <div data-testid="financial-waiting" className="grid min-w-0 gap-3">
-      <p role="status" className="text-sm font-semibold text-slate-600">{label}</p>
       <LoadingSkeleton label={label} shape="cards" />
     </div>
   );

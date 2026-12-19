@@ -643,7 +643,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       </div>
       <FinancialFeeShareChart amounts={{ expected: dashboardFinancialStats.expected, paid: totalPayments, remaining, expenses: totalExpenses, cash }} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />
       </>}
-      {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Arriérés encaissés" height={collectedArrearsBandHeight(arrearsCollections.length)} />
+      {refreshing ? arrearsCollections.length > 0 && <BlockSkeleton label="Chargement des arriérés encaissés…" height={collectedArrearsBandHeight(arrearsCollections.length)} />
         : refreshError ? <Notice tone="error" role="alert">Arriérés encaissés non confirmés.</Notice>
         : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-3 text-sm">
         <p className="font-semibold">Arriérés encaissés pendant la période, hors recouvrement des frais de l'année</p>
@@ -669,7 +669,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           {transactions.length === 0 && <p className="relief-ligne p-3 text-sm text-slate-500">{"Aucune transaction pour cette p\u00e9riode."}</p>}
         </div>
       </div>
-      {currencyPending ? <div className="relief-bloc"><BlockSkeleton className="h-64" label="Entrées et sorties" /></div> : !financialExportBlocked &&
+      {currencyPending ? <div className="relief-bloc"><BlockSkeleton className="h-64" label="Chargement des entrées et sorties…" /></div> : !financialExportBlocked &&
         <TransactionComboChart rows={transactionChartRows} period={transactionPeriod} onPeriodChange={setTransactionPeriod} currency={currentCurrency} formatAmount={(value) => formatCurrencyMoney(value, currentCurrency)} />}
 
       <div className="relief-bloc">

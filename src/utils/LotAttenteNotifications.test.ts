@@ -17,7 +17,7 @@ describe("Coordination : attente tant que les écoles et les chiffres ne sont pa
 
   it("le tableau « Élèves par classe » montre une attente au premier chargement, pas des totaux à 0", () => {
     const dashboard = read("../modules/coordination/CoordinationDashboard.tsx");
-    expect(dashboard).toContain('{firstLoad ? <BlockSkeleton className="mt-3 h-24" label="Élèves par classe" /> : <div className="mt-3 overflow-x-auto">');
+    expect(dashboard).toContain('{firstLoad ? <BlockSkeleton className="mt-3 h-24" label="Chargement des élèves par classe…" /> : <div className="mt-3 overflow-x-auto">');
   });
 });
 
