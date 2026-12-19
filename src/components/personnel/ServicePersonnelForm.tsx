@@ -39,8 +39,8 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     try {
       const result = await createServicePersonnel({ schoolId, name: personNameOf(nameDraft), ...personNamePayload(nameDraft), phone: phone.trim(), jobTitle, otherJobTitle: jobTitle === "Autre fonction" ? otherJobTitle.trim() : undefined });
       setNameDraft(emptyPersonName()); setPhone(""); setJobTitle(SERVICE_PERSONNEL_FUNCTIONS[0]); setOtherJobTitle("");
-      setSuccess("Fiche du personnel créée sans compte Acadéa.");
       const personnel = (result as { personnel?: { id?: string; matricule?: string } } | undefined)?.personnel;
+      setSuccess(personnel?.matricule ? `Membre enregistré · matricule ${personnel.matricule}. Son numéro pour le terminal est ci-dessous.` : "Membre enregistré.");
       if (personnel?.id) setCreated({ id: personnel.id, matricule: personnel.matricule ?? null });
       onCreated?.();
     } catch (cause) {
@@ -48,7 +48,10 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     } finally { setBusy(false); }
   }
 
-  return <form onSubmit={(event) => void submit(event)} className="grid min-w-0 gap-4" data-form-grid>
+  // Une nouvelle saisie commence : le numéro du membre précédent n'est plus montré (« Donné dès l'enregistrement »).
+  const startNew = () => { if (created) { setCreated(null); setSuccess(""); } };
+  return <form onSubmit={(event) => void submit(event)} onInput={startNew} className="grid min-w-0 gap-4" data-form-grid>
+    <Notice tone="info">Ce membre du personnel n’aura pas de compte Acadéa.</Notice>
     <PersonNameFields value={nameDraft} onChange={setNameDraft} />
     <Field label="Téléphone" value={phone} onChange={setPhone}/>
     <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Fonction professionnelle
@@ -57,7 +60,8 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     {jobTitle === "Autre fonction" && <Field label="Préciser la fonction" value={otherJobTitle} onChange={setOtherJobTitle}/>}
     <ErrorNotice error={error} />
     {success && <Notice tone="info" role="status">{success}</Notice>}
-    {created && <TerminalEnrollmentPanel schoolId={schoolId} personType="personnel" personId={created.id} matricule={created.matricule} />}
+    {/* Maquette E3 : avant l'enregistrement « Donné dès l'enregistrement » ; après, le numéro du membre créé. */}
+    <TerminalEnrollmentPanel key={created?.id ?? "nouveau"} schoolId={schoolId} personType="personnel" personId={created?.id ?? null} matricule={created?.matricule ?? null} />
     <button type="submit" className="primary-button justify-center" disabled={busy}><ButtonLoading busy={busy} label="Création du personnel…" shortLabel="Création…">{"Créer le personnel sans compte"}</ButtonLoading></button>
   </form>;
 }

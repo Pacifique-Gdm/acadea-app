@@ -199,7 +199,11 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       <div className="grid min-w-0 gap-4">
         <EditSection title="1. IDENTIFICATION">
           {profile?.photoUrl && <img src={profile.photoUrl} alt={`Photo actuelle de ${selected.name}`} className="mx-auto h-32 w-28 rounded border object-contain"/>}
-          <label className="grid min-w-0 gap-1 text-sm font-semibold">Photo<input className="input min-w-0" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0])}/></label>
+          <div className="grid min-w-0 gap-1 text-sm font-semibold">Photo
+            {/* 19/12/2026 (Pacifique) : « Choisir une photo » en français, jamais « Choose File / No file chosen ». */}
+            <label className="secondary-button w-full min-w-0 cursor-pointer justify-center" data-choisir-photo>Choisir une photo
+              <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0])}/></label>
+            <span className="break-words text-xs font-normal text-slate-500">{photoFile ? photoFile.name : "Aucune photo choisie"}</span></div>
           <NativeField label="Matricule (automatique — lecture seule)" value={profile?.matricule || "Attribué automatiquement à l’enregistrement"} readOnly/>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2"><div className="col-span-full min-w-0"><PersonNameFields value={{ lastName: profileForm.lastName ?? "", middleName: profileForm.middleName ?? "", firstName: profileForm.firstName ?? "", gender: profileForm.gender ?? "" }} onChange={(next) => setProfileForm((current) => ({ ...current, lastName: next.lastName, middleName: next.middleName, firstName: next.firstName, gender: (next.gender || undefined) as PersonnelProfile["gender"] }))}/></div><NativeField label="Date de naissance" type="date" value={profileForm.birthDate ?? ""} onChange={(birthDate) => setProfileForm((current) => ({ ...current, birthDate }))}/><Field label="Lieu de naissance" value={profileForm.birthPlace ?? ""} onChange={(birthPlace) => setProfileForm((current) => ({ ...current, birthPlace }))}/></div>
         </EditSection>
