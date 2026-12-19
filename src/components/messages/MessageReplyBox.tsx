@@ -108,7 +108,6 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
 
     {mode === "forward" && <div className="grid min-w-0 gap-2" data-message-forward>
       <p className="break-words text-xs font-semibold text-slate-600">Transférer au personnel de l'école.{message.attachments?.length ? " Les pièces jointes ne sont pas transférées." : ""}</p>
-      <p className="break-words text-xs text-slate-600" data-forward-responsibility>En transférant, vous assumez la responsabilité de ce message.</p>
       {!recipients && !recipientsError && <LoadingSkeleton label="Chargement des destinataires…" shape="rows" count={3} />}
       {recipientsError && <Notice tone="error" role="alert">{recipientsError}</Notice>}
       {recipients && <>

@@ -250,9 +250,7 @@ export function MessageDrawerContent({
   /** « Transféré par A le …, puis B le … » ; chaîne longue : « … » puis les deux derniers. */
   function forwardChainSummary(chain: ForwardStep[]) {
     const shown = chain.length > 2 ? chain.slice(-2) : chain;
-    // Décision de Pacifique : « celui qui transfère assume ».
-    const assumes = chain.length > 1 ? " — qui en assument le transfert" : " — qui en assume le transfert";
-    return `Transféré par ${chain.length > 2 ? "…, puis " : ""}${shown.map(forwardStepLabel).join(", puis ")}${assumes}`;
+    return `Transféré par ${chain.length > 2 ? "…, puis " : ""}${shown.map(forwardStepLabel).join(", puis ")}`;
   }
 
   function senderRoleOf(message: Message) {
