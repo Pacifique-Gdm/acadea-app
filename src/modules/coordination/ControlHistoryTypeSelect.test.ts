@@ -19,7 +19,7 @@ describe("Historique du contrôle : liste déroulante et filtres", () => {
     expect(coordination).toContain('setHistoryKind("payments")');
   });
   it("ordre : liste, École, Date début, Date fin, PDF ; une ligne à l'ordinateur, un par ligne au téléphone", () => {
-    const order = ["Type d'historique", "École de l’historique", "Date début historique", "Date fin historique", ': "PDF"}'].map((label) => filters.indexOf(label));
+    const order = ["Type d'historique", "École de l’historique", "Date début historique", "Date fin historique", '{"PDF"}</ButtonLoading>'].map((label) => filters.indexOf(label)); // 18/12/2026 : chargement officiel dans le bouton PDF
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     // « lg:flex » sans retour à la ligne : tout tient sur une ligne à l'ordinateur ; « lg:pr-2 » : 8 px entre le bouton et la barre verticale.

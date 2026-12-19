@@ -41,7 +41,7 @@ export function AllocationJustifications({ load, refreshToken = 0 }: { load: () 
   return <details className="text-sm" data-justifications onToggle={(event) => { if ((event.target as HTMLDetailsElement).open && !busy) void refresh(); }}>
     <summary className="cursor-pointer">Voir les justifications</summary>
     <div className="mt-2 grid gap-2 text-left">
-      {busy && <LoadingSkeleton label="Chargement..." shape="rows" count={3} />}
+      {busy && <LoadingSkeleton label="Chargement des justifications…" shape="rows" count={3} />}
       <ErrorNotice error={error} onRetry={refresh} load="Les justifications n'ont pas pu être chargées" />
       {result && !result.rows.length && <p>Aucune justification enregistrée pour cette année.</p>}
       {result?.rows.map((row) => <article key={row.id} className="grid gap-1 rounded border p-2" data-justification>

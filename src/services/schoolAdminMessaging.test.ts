@@ -90,7 +90,11 @@ describe("« Répondre » entre Administrateurs", () => {
     expect(canReplyToMessage({ ...message, senderId: "adminA1" }, { id: "adminA1", role: "school_admin", schoolId: "school-a" })).toBe(false);
   });
 
-  it("un message d'Administrateur à un autre rôle n'ouvre pas ce chemin de réponse", () => {
-    expect(canReplyToMessage({ ...message, recipientIds: ["cashierA"] }, { id: "cashierA", role: "cashier", schoolId: "school-a" })).toBe(false);
+  // 17/12/2026 (demande de Pacifique) : « Répondre » sur tout message reçu d'une vraie personne. Le Caissier répond
+  // donc à l'Administrateur de SA école (il a déjà le droit de lui écrire), jamais depuis une autre école.
+  it("un message d'Administrateur à un autre rôle de la même école permet la réponse normale, jamais d'une autre école", () => {
+    expect(isSchoolAdminToSchoolAdmin(message, { role: "cashier", schoolId: "school-a" })).toBe(false);
+    expect(canReplyToMessage({ ...message, recipientIds: ["cashierA"] }, { id: "cashierA", role: "cashier", schoolId: "school-a" })).toBe(true);
+    expect(canReplyToMessage({ ...message, recipientIds: ["cashierA"] }, { id: "cashierA", role: "cashier", schoolId: "school-b" })).toBe(false);
   });
 });

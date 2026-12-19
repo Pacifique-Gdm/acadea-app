@@ -19,6 +19,7 @@ import { Notice } from "../../components/ui/Notice";
 import type { School, SchoolYear } from "../../types";
 import { createdByLabel, day, downloadClassVisitPdf, replyStampLabel, visitDateLine, visitStatus, visitTitle } from "./visitDisplay";
 import { DeleteQuestion, PageTitle, Pill, TwoButtons, VisitButton, visitArticle, visitCard } from "./VisitUi";
+import { ButtonLoading } from "../../components/ui";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -155,8 +156,8 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
       {!alreadySent && !editing.input.teacherId && <p className="text-left text-xs text-slate-500">Choisissez l'enseignant pour pouvoir envoyer la fiche.</p>}
       <TwoButtons>
         {alreadySent
-          ? <><VisitButton onClick={askCloseForm} disabled={saving}>Annuler</VisitButton><VisitButton primary type="submit" disabled={saving || !editing.input.classId}>{saving ? "Enregistrement…" : "Enregistrer"}</VisitButton></>
-          : <><VisitButton type="submit" disabled={saving || !editing.input.classId}>{saving ? "Enregistrement…" : "Enregistrer"}</VisitButton><VisitButton primary icon={Send} disabled={saving || !editing.input.classId || !editing.input.teacherId} onClick={() => void submit(true)}>Envoyer</VisitButton></>}
+          ? <><VisitButton onClick={askCloseForm} disabled={saving}>Annuler</VisitButton><VisitButton primary type="submit" disabled={saving || !editing.input.classId}><ButtonLoading busy={saving} label="Enregistrement de la fiche de visite…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></VisitButton></>
+          : <><VisitButton type="submit" disabled={saving || !editing.input.classId}><ButtonLoading busy={saving} label="Enregistrement de la fiche de visite…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></VisitButton><VisitButton primary icon={Send} disabled={saving || !editing.input.classId || !editing.input.teacherId} onClick={() => void submit(true)}>Envoyer</VisitButton></>}
       </TwoButtons>
     </form>;
   }

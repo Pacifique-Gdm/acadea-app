@@ -104,7 +104,7 @@ export function OutgoingCorrespondenceForm({ user, school, year, people, current
       <FormSection title="8. Copies pour information"><DynamicCopies value={outgoing.copies} onChange={(value) => set("copies", value)} /></FormSection>
     </fieldset>
     <PdfSettingsFields value={pdfSettings} onChange={(settings) => { setDirty(true); setPdfSettings(settings); }} disabled={Boolean(locked) || busy} />
-    <SecretaryDocumentFormActions generateLabel={current ? "Enregistrer" : "Générer courrier"} busyLabel={current ? "Enregistrement en cours…" : "Génération en cours…"} busy={busy} disabled={Boolean(locked)} onCancel={cancel} onGenerate={() => void (current ? act(current.status) : generate())} />
+    <SecretaryDocumentFormActions generateLabel={current ? "Enregistrer" : "Générer courrier"} busyLabel={current ? "Enregistrement du courrier…" : "Génération du courrier…"} busyShortLabel={current ? "Enregistrement…" : "Génération…"} busy={busy} disabled={Boolean(locked)} onCancel={cancel} onGenerate={() => void (current ? act(current.status) : generate())} />
   </form>;
 }
 

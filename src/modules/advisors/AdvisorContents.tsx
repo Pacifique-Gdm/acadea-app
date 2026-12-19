@@ -2,16 +2,17 @@ import { countLabel } from "../../utils/plural";
 import { formatCount } from "../../utils/numberFormat";
 // Lots 10 et 11 : écrans des conseillers. Tout est en LECTURE SEULE, sauf les fiches de visite
 // (Conseiller pédagogique). Aucune donnée d'argent n'est demandée au serveur ni affichée.
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { usePhone } from "../../hooks/useSmallPhone";
 import { sexLabel } from "../../utils/sexLabel";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterKinds, advisorStudentFilterSummary, applyAdvisorStudentFilter, type AdvisorStudentFilter, type AdvisorStudentFilterKind } from "./advisorStudentsFilter";
 import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
 import type { AppUser, School, SchoolYear } from "../../types";
-import { ErrorNotice, LoadingSkeleton } from "../../components/ui";
+import { ButtonLoading, ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { useSchoolCalendar } from "../studies/useSchoolCalendar";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
+import { Matricule } from "../../components/ui/Matricule";
 
 type Scope = { uid: string; schoolId: string; schoolYearId: string };
 const card = "rounded border border-slate-200 bg-white p-3 shadow-sm";
@@ -84,7 +85,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
         {choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
       </select>
       <button type="button" className="pdf-export-button h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" disabled={!pdf || !value || pdfBusy} onClick={() => void printPdf()}>
-        <Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {pdfBusy ? "Chargement…" : "PDF"}
+        <ButtonLoading busy={pdfBusy} label="Génération du PDF…" shortLabel="PDF…"><Download className="h-4 w-4 shrink-0" aria-hidden="true" /> {"PDF"}</ButtonLoading>
       </button>
     </div>
     <ErrorNotice error={pdfError} fallback="Le PDF n'a pas pu être créé." onRetry={() => void printPdf()} />
@@ -93,7 +94,7 @@ export function AdvisorStudentsContent({ scope, pdf }: { scope: Scope; pdf?: { s
     {value && <p className="text-xs text-slate-500">{countLabel(shown.length, "élève")}</p>}
     {shown.slice(0, 300).map((student) => <article key={student.id} className={card}>
       <p className="font-semibold text-ink">{student.name}</p>
-      <p className="text-sm text-slate-600">{[student.className, student.section, student.option, student.matricule && `Matricule ${student.matricule}`, sexLabel(student.gender)].filter(Boolean).join(" · ")}</p>
+      <p className="text-sm text-slate-600">{[student.className, student.section, student.option, student.matricule && <>Matricule <Matricule value={student.matricule} /></>, sexLabel(student.gender)].filter(Boolean).map((part, index) => <Fragment key={index}>{index ? " · " : ""}{part}</Fragment>)}</p>
     </article>)}
     {shown.length > 300 && <p className="text-xs text-slate-500">Seuls les 300 premiers élèves sont affichés : précisez la recherche.</p>}
   </div>;

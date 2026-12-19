@@ -19,7 +19,7 @@ test("Study director: grouped class/day saves, failure and retry", async ({ page
   await view.getByRole("textbox", { name: /REMPLACER LES VACATIONS/ }).fill("REMPLACER LES VACATIONS");
   const save = view.getByRole("button", { name: "Enregistrer les vacations sélectionnées" });
   await save.click();
-  await expect(view.getByRole("button", { name: "Enregistrement…" })).toBeDisabled();
+  await expect(view.getByRole("button", { name: "Enregistrement des vacations…" }) /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
   await settle(page, "class-a,class-b", undefined, "Sauvegarde refusée (test)");
   await expect(view.getByRole("alert")).toContainText("Sauvegarde refusée");
   await save.click();
@@ -51,12 +51,12 @@ test("Teacher documents: loading, error, retry, download and archive locks", asy
   const download = view.getByRole("button", { name: "Voir / télécharger" });
   await download.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
   expect(await calls(page, "download")).toBe(1);
-  await expect(view.getByRole("button", { name: "Traitement…" }).first()).toBeDisabled();
+  await expect(view.getByRole("button", { name: "Ouverture du document…" }).first() /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
   await settle(page, "download", undefined, "Téléchargement refusé (test)");
   await expect(view.getByRole("alert")).toContainText("Téléchargement refusé");
   await download.click(); await settle(page, "download");
   await view.getByRole("button", { name: "Archiver", exact: true }).click();
-  await expect(view.getByRole("button", { name: "Traitement…" }).last()).toBeDisabled();
+  await expect(view.getByRole("button", { name: "Archivage du document…" }).last() /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
   await settle(page, "archive", undefined, "Archivage refusé (test)");
   await expect(view.getByRole("alert")).toContainText("Archivage refusé");
   await view.getByRole("button", { name: "Archiver", exact: true }).click(); await settle(page, "archive");
@@ -75,7 +75,7 @@ for (const role of ["school_admin", "secretary"]) test(`${role}: student PDF awa
       const button = page.getByRole("button", { name: "PDF", exact: true });
       await button.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
       await expect.poll(() => calls(page, "student-pdf")).toBe(1);
-      await expect(page.getByRole("button", { name: "Chargement…", exact: true })).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Génération du PDF des élèves…", exact: true }) /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
       await settle(page, "student-pdf", undefined, "Génération PDF refusée (test)");
       await expect(page.getByText("Génération PDF refusée (test)")).toBeVisible();
       await expect(button).toBeEnabled();
@@ -150,7 +150,7 @@ test("offline panel: pending reads are not empty, failed synchronization retains
   await expect(view.getByRole("alert")).not.toContainText("Network unavailable");
   await expect(view.getByText("En attente de reprise automatique", { exact: true })).toBeVisible();
   await view.getByRole("button", { name: "Réessayer la synchronisation" }).click();
-  await expect(view.getByRole("button", { name: "Synchronisation…", exact: true })).toBeDisabled();
+  await expect(view.getByRole("button", { name: "Synchronisation des envois en attente…", exact: true }) /* 18/12/2026 : chargement officiel */).toBeDisabled();
   await settle(page, "queue-sync");
   await expect(view.getByRole("alert")).toHaveCount(0);
   // A successful transport without a server receipt must not invent confirmation.

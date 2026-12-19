@@ -38,6 +38,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
 
 type Drawer = "fees" | "finance" | "personnel" | "years" | "settings" | "history" | "subCoordinations" | "socialSupport" | "templates";
 const emptyModel: CoordinationReadModel = { students: [], feeTypes: [], payments: [], expenses: [], personnel: [], schoolYears: [], auditLogs: [] };
@@ -287,7 +288,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     return null;
   }
   function drawerFooter(): ReactNode {
-    if (drawer === "settings" && user.role === "coordination_admin" && !subCoordination) return <button type="button" className="primary-button w-full justify-center" disabled={settingsBusy || !settingsForm.name.trim()} onClick={() => void saveSettings()}>{settingsBusy ? "Enregistrement…" : "Enregistrer les paramètres"}</button>;
+    if (drawer === "settings" && user.role === "coordination_admin" && !subCoordination) return <button type="button" className="primary-button w-full justify-center" disabled={settingsBusy || !settingsForm.name.trim()} onClick={() => void saveSettings()}><ButtonLoading busy={settingsBusy} label="Enregistrement des paramètres…" shortLabel="Enregistrement…">{"Enregistrer les paramètres"}</ButtonLoading></button>;
     if (drawer === "years" && user.role === "coordination_admin") return <div className="grid min-w-0 gap-2 sm:grid-cols-2"><button className="secondary-button w-full justify-center" disabled={yearBusy || !yearStatusReady} type="button" onClick={() => { setError(""); setYearConfirmation({ action: yearGovernance?.status === "closed" ? "reactivate" : "close", value: "", requestId: crypto.randomUUID() }); }}>{yearGovernance?.status === "closed" ? "Réactiver les années scolaires" : "Clôturer les années scolaires"}</button><button className="primary-button w-full justify-center" disabled={yearBusy || !yearStatusReady || !schoolYearDatesFromName(yearName)} type="button" onClick={() => void mutateYears("open")}>Ouvrir la nouvelle année</button></div>;
     return null;
   }
@@ -318,7 +319,7 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
     myOwnSpaceFamily({ user }),
   ]}>
     {drawer && <AdminDrawer width={drawer === "settings" ? "default" : "wide"} title={items.find(([id]) => id === drawer)?.[1] ?? "Coordination"} closeLabel="Fermer" toolbar={drawerToolbar()} footer={drawerFooter()} onClose={() => { if (yearLock.current) return; setDrawer(null); setYearConfirmation(null); setSelectedPersonnel(undefined); setTransferOpen(false); }}>{drawer !== "templates" && <><ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les données de cette rubrique n'ont pas pu être chargées" /><ErrorNotice error={error} />{loading && <LoadingSkeleton label="Chargement de la rubrique…" shape="rows" count={3} />}</>}{drawerContent()}</AdminDrawer>}
-    {drawer === "years" && yearConfirmation && <AdminDrawer title={yearConfirmation.action === "close" ? "Confirmer la clôture des années scolaires" : "Confirmer la réactivation des années scolaires"} closeLabel="Annuler" onClose={() => { if (!yearLock.current) setYearConfirmation(null); }} footer={<button type="button" className="primary-button w-full justify-center" disabled={yearBusy || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[yearConfirmation.action])} onClick={() => void mutateYears(yearConfirmation.action)}>{yearBusy ? "Traitement…" : "Confirmer"}</button>}>
+    {drawer === "years" && yearConfirmation && <AdminDrawer title={yearConfirmation.action === "close" ? "Confirmer la clôture des années scolaires" : "Confirmer la réactivation des années scolaires"} closeLabel="Annuler" onClose={() => { if (!yearLock.current) setYearConfirmation(null); }} footer={<button type="button" className="primary-button w-full justify-center" disabled={yearBusy || !confirmationMatches(yearConfirmation.value, YEAR_CONFIRMATIONS[yearConfirmation.action])} onClick={() => void mutateYears(yearConfirmation.action)}><ButtonLoading busy={yearBusy} label="Mise à jour des années scolaires…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>}>
       <p className="text-sm text-slate-600">Cette opération concerne toutes les écoles du périmètre de la Coordination, indépendamment du filtre d’affichage. Les données historiques sont conservées.</p>
       <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Les données de cette rubrique n'ont pas pu être chargées" /><ErrorNotice error={error} />
       <label className="grid gap-2 text-sm font-semibold">Saisissez exactement «&nbsp;{YEAR_CONFIRMATIONS[yearConfirmation.action]}&nbsp;»<input className="input w-full min-w-0" autoComplete="off" spellCheck={false} disabled={yearBusy} value={yearConfirmation.value} onChange={(event) => setYearConfirmation({ ...yearConfirmation, value: event.target.value })} /></label>

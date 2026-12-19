@@ -13,6 +13,7 @@ import { loadDirectorConsolidatedReport } from "../teacher/gradePublicationServi
 import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
 import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { cancelGradeValidation, loadGradeValidationStatus, loadTitularClasses, loadTitularReport, missingCoursesText, validateGrades, type TitularClass, type TitularValidationStatus } from "./gradeValidation";
+import { ButtonLoading } from "../../components/ui";
 
 const tones = {
   warning: "border-amber-200 bg-amber-50 text-amber-900",
@@ -89,7 +90,7 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
   const archived = year.status !== "active";
   return <div className="grid gap-4">
     <ErrorNotice error={loadError} onRetry={retry.retry} load={classes ? "L'état de la validation n'a pas pu être chargé" : "Vos classes n'ont pas pu être chargées"} /><ErrorNotice error={error} load={showReport && !report ? "La fiche n'a pas pu être chargée" : undefined} />
-    {!classes && !loadError && <LoadingSkeleton label="Chargement…" shape="rows" />}
+    {!classes && !loadError && <LoadingSkeleton label="Chargement des classes…" shape="rows" />}
     {classes?.length === 0 && <p role="status" className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Vous n'êtes titulaire d'aucune classe. Seul le titulaire valide les cotes de sa classe.</p>}
     {selected && <>
       {status && <p className="text-sm text-slate-600">{status.titular ? `${status.titular.name}, titulaire de la classe ${selected.name}` : `${selected.name} · classe sans titulaire`}</p>}
@@ -110,7 +111,7 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
           {editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}
         </select></label>
       </div>
-      {!status && !loadError && <LoadingSkeleton label="Chargement…" shape="rows" />}
+      {!status && !loadError && <LoadingSkeleton label="Chargement de l'état des cotes…" shape="rows" />}
       {status && courses.length > 0 && <section className="grid gap-2 rounded border border-slate-200 bg-white p-3 text-sm">
         <h3 className="font-bold">Cours de la classe · {courses.length - missing.length} sur {courses.length} encodés</h3>
         <ul className="grid gap-2 sm:grid-cols-2">{courses.map((course, index) => <li key={`${course.name}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded border border-slate-200 p-2">
@@ -124,7 +125,7 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
         <button type="button" className="secondary-button" onClick={() => void openReport()}>Voir la fiche</button>
         {state?.validated
           ? <button type="button" className="secondary-button" disabled={busy || archived} onClick={() => void act("cancel")}>Annuler la validation</button>
-          : <button type="button" className="primary-button" disabled={busy || archived || !state || !period?.canValidate} onClick={() => void act("validate")}>{busy ? "Chargement…" : "Valider"}</button>}
+          : <button type="button" className="primary-button" disabled={busy || archived || !state || !period?.canValidate} onClick={() => void act("validate")}><ButtonLoading busy={busy} label="Validation des cotes…" shortLabel="Validation…">{"Valider"}</ButtonLoading></button>}
       </div>}
       {showReport && (report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selected.name} /> : !error && <LoadingSkeleton label="Chargement de la fiche…" shape="rows" />)}
     </>}

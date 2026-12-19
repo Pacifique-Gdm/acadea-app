@@ -18,7 +18,7 @@ describe("bouton « PDF »", () => {
     for (const path of ["src/modules/control/ControlModule.tsx", "src/modules/students/StudentsModule.tsx"]) {
       const source = read(path);
       const bar = source.slice(source.indexOf("data-page-line"));
-      expect(bar.slice(0, bar.indexOf("</div>\n        </div>")).trimEnd(), path).toMatch(/: "PDF"\}\n\s*<\/button>$/);
+      expect(bar.slice(0, bar.indexOf("</div>\n        </div>")).trimEnd(), path).toMatch(/\{"PDF"\}<\/ButtonLoading>\n\s*<\/button>$/); // 18/12/2026 : chargement officiel dans le bouton
     }
   });
   it("a la même bordure (invisible) que les champs et les boutons voisins, donc la même hauteur", () => {

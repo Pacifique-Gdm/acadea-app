@@ -3,6 +3,21 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.81.0] — 2026-12-18 — Fonctionnalité
+- Messagerie : Répondre et Transférer
+  - Couleurs : message reçu en bleu clair, envoyé en gris clair, discipline en rouge, en clair et en sombre ; fin de la carte foncée des messages de parents
+  - Répondre à l'expéditeur seul (objet « Re : … ») sur tout message reçu d'une vraie personne ; l'enseignant répond au conseiller qui lui a écrit ; le parent ne répond pas à la Coordination
+  - Transférer au personnel de la même école (jamais Super admin, parents, Coordination) ; auteur d'origine et chaîne des transferts écrits par le serveur
+
+## [1.80.5] — 2026-12-18 — Correction
+- Barre du haut sur une ligne à l'horizontale, matricule jamais coupé
+
+## [1.80.4] — 2026-12-18 — Correction
+- Chargement officiel partout
+
+## [1.80.3] — 2026-12-18 — Correction
+- Règle de reprise : si le PC n'a pas les textes, les lire depuis le dépôt privé
+
 ## [1.80.2] — 2026-12-18 — Correction
 - À l'horizontale (téléphone et tablette), affichage ordinateur : menu étroit sur le côté, filtres sur une ligne (deux au plus à 640 px), en-tête compact ; le vertical ne change pas
 

@@ -7,6 +7,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
+import { LoadingSkeleton } from "../../components/ui";
 
 /** Lot « Deux onglets et partage des rubriques » (maquette validée le 19/11). */
 const message = (cause: unknown) => userFacingError(cause, "Partage indisponible.");
@@ -121,7 +123,7 @@ export function ShareRubricButton({ schoolId, rubric, rubrics, shares, onChanged
       <PhraseField phrase={SHARE_PHRASE} value={typed} onChange={setTyped} />
       <ErrorNotice error={error} onRetry={() => void save()} />
       <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setOpen(false)}>Annuler</button>
-        <button type="button" className="primary-button w-full justify-center" disabled={busy || typed !== SHARE_PHRASE} onClick={() => void save()}>{busy ? "Enregistrement…" : "Partager"}</button></div>
+        <button type="button" className="primary-button w-full justify-center" disabled={busy || typed !== SHARE_PHRASE} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du partage…" shortLabel="Enregistrement…">{"Partager"}</ButtonLoading></button></div>
       </div>
     </AdminDrawer>}
   </span>;
@@ -133,7 +135,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
   const [whole, setWhole] = useState(true), [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false), [failure, setFailure] = useState(""), [typed, setTyped] = useState("");
   if (error) return <ErrorNotice error={error} />;
-  if (!shares) return <div aria-hidden className="h-32 animate-pulse rounded bg-slate-100" />;
+  if (!shares) return <LoadingSkeleton label="Chargement des partages…" shape="rows" count={2} />;
   const viewers = allocationViewers(shares, names);
   async function revoke(viewer: Viewer) {
     if (busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE) return;
@@ -157,7 +159,7 @@ export function SharingTab({ schoolId, shares, error, names, onChanged }: { scho
           <PhraseField phrase={REVOKE_PHRASE} value={typed} onChange={setTyped} />
           <ErrorNotice error={failure} />
           <div className={`mt-3 ${BUTTON_ROW}`}><button type="button" className="secondary-button w-full justify-center" onClick={() => setRevoking(null)}>Annuler</button>
-            <button type="button" className="primary-button w-full justify-center" disabled={busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE} onClick={() => void revoke(viewer)}>{busy ? "Retrait…" : "Retirer"}</button></div>
+            <button type="button" className="primary-button w-full justify-center" disabled={busy || (!whole && !picked.length) || typed !== REVOKE_PHRASE} onClick={() => void revoke(viewer)}><ButtonLoading busy={busy} label="Retrait du partage…" shortLabel="Retrait…">{"Retirer"}</ButtonLoading></button></div>
         </SidePopover>}</span>
     </div>)}
     <p className="text-xs text-slate-600">S'il ne reste aucune rubrique partagée avec une personne, le drawer disparaît de son Menu.</p>

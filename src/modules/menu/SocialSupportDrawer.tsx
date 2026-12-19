@@ -44,6 +44,8 @@ import { userFacingError } from "../../utils/userFacingError";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
+import { Matricule } from "../../components/ui/Matricule";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -739,7 +741,7 @@ export function SocialSupportDrawer({
               });
             }}
           >
-            {busy ? "Enregistrement…" : editing ? (confirmEditOpen ? "Confirmer la modification" : "Modifier") : "Confirmer la prise en charge"}
+            <ButtonLoading busy={busy} label="Enregistrement de la prise en charge…" shortLabel="Enregistrement…">{editing ? (confirmEditOpen ? "Confirmer la modification" : "Modifier") : "Confirmer la prise en charge"}</ButtonLoading>
           </button>
         </>
       ) : tab !== "Nouveau" || readOnly ? (
@@ -875,7 +877,7 @@ export function SocialSupportDrawer({
             ].map((item, index) => item.value && <button key={index} className="rounded bg-slate-100 px-2 py-1" onClick={item.clear} aria-label={`Retirer le filtre ${item.label}`}>{item.label || "Filtre actif"} ×</button>)}
           </div>
           {loading ? (
-            <LoadingSkeleton label="Chargement…" shape="rows" />
+            <LoadingSkeleton label="Chargement des prises en charge…" shape="rows" />
           ) : tab === "Historique" ? (
             history.map(({ decision, event }) => (
               <article className="min-w-0 rounded border p-3" key={event.id} data-testid="support-history-event">
@@ -912,7 +914,7 @@ export function SocialSupportDrawer({
               return (
               <article className="grid min-w-0 gap-2 rounded border p-3" key={d.id}>
                 <strong className="min-w-0 break-words">
-                  {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — {d.matricule} — {d.className}
+                  {scopedSchools.length > 1 && `${scopedSchools.find((item) => item.id === d.schoolId)?.name ?? d.schoolId} — `}{d.studentName} — <Matricule value={d.matricule} /> — {d.className}
                 </strong>
                 <div className="flex min-w-0 flex-wrap gap-1 text-xs font-semibold">
                   <span className="max-w-full break-words rounded-full bg-teal-50 px-2 py-0.5">{supportReasonLabel(d)}</span>

@@ -82,7 +82,7 @@ test("real discipline export component locks double clicks and exposes failure/r
   const container = page.locator("#fluidity-test");
   const button = container.getByRole("button", { name: "PDF", exact: true });
   await button.evaluate((element: HTMLButtonElement) => { element.click(); element.click(); });
-  await expect(container.getByRole("button", { name: "Préparation du PDF…" })).toBeDisabled();
+  await expect(container.getByRole("button", { name: "Génération du PDF…" }) /* 18/12/2026 : chargement officiel, description lue */).toBeDisabled();
   expect(await page.evaluate(() => (window as unknown as { fluidityTest: { calls: number } }).fluidityTest.calls)).toBe(1);
   await page.evaluate(() => (window as unknown as { fluidityTest: { reject: () => void } }).fluidityTest.reject());
   await expect(container.getByRole("alert")).toHaveText("PDF fictif indisponible");

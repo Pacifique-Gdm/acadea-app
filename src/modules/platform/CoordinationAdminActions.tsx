@@ -7,8 +7,9 @@ import { createCoordinator, setCoordinatorStatus, updateCoordinationAsSuperAdmin
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading, LoadingSkeleton } from "../../components/ui";
 
-export function CoordinationAdminActions({ coordination, coordinators, children, onClose }: { coordination: Coordination; coordinators: AppUser[]; children: ReactNode; onClose: () => void }) {
+export function CoordinationAdminActions({ coordination, coordinators, coordinatorsLoaded = true, children, onClose }: { coordination: Coordination; coordinators: AppUser[]; coordinatorsLoaded?: boolean; children: ReactNode; onClose: () => void }) {
   const [panel, setPanel] = useState<"edit" | "coordinators" | "add-coordinator" | null>(null);
   const [values, setValues] = useState({ name: "", code: "", phone: "", email: "", address: "" });
   const [editor, setEditor] = useState<"new" | AppUser | null>(null);
@@ -56,12 +57,12 @@ export function CoordinationAdminActions({ coordination, coordinators, children,
     {message && <Notice tone="info" role="status">{message}</Notice>}
     {panel === "edit" && <form className="grid min-w-0 gap-3" data-form-grid onSubmit={(event) => { event.preventDefault(); void run(() => updateCoordinationAsSuperAdmin(coordination.id, values), "Coordination modifiée.").then((saved) => { if (saved) setPanel(null); }); }}>
       {([ ["name", "Nom"], ["code", "Code / sigle"], ["phone", "Téléphone"], ["email", "E-mail institutionnel"], ["address", "Adresse"] ] as const).map(([key, label]) => <label key={key} className={`grid min-w-0 gap-1 text-sm${key === "address" ? " col-span-full" : ""}`}>{label}<input className="input min-w-0" disabled={busy} required={key === "name"} type={key === "email" ? "email" : "text"} value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })}/></label>)}
-      <button type="submit" disabled={busy} className="primary-button justify-center">{busy ? "Enregistrement…" : "Enregistrer la Coordination"}</button>
+      <button type="submit" disabled={busy} className="primary-button justify-center"><ButtonLoading busy={busy} label="Enregistrement de la Coordination…" shortLabel="Enregistrement…">{"Enregistrer la Coordination"}</ButtonLoading></button>
     </form>}
     {passwordTarget && <UserAccountDrawer key={passwordTarget} userId={passwordTarget} context={coordination.name} onClose={() => setPasswordTarget("")} onSaved={() => setMessage("Compte du Coordinateur modifié.")} />}
     {panel === "coordinators" && <div className="grid min-w-0 gap-3">
       <button type="button" disabled={busy || coordination.status !== "active"} className="primary-button w-full min-w-0 justify-center" onClick={() => { editUser("new"); setPanel("add-coordinator"); }}>Ajouter coordinateur</button>
-      {users.length === 0 && <p>Aucun Coordinateur.</p>}
+      {!coordinatorsLoaded ? <LoadingSkeleton label="Chargement des Coordinateurs…" shape="rows" count={2} /> : users.length === 0 && <p>Aucun Coordinateur.</p>}
       {users.map((user) => <article key={user.id} className="grid min-w-0 gap-2 rounded border p-3" aria-label={`Coordinateur ${user.name}`}><strong className="break-words">{user.name}</strong><p className="break-all text-sm">{user.email}</p><p className="text-sm">{user.phone || "—"} · {user.status === "inactive" || user.active === false ? "Suspendu" : "Actif"}</p><div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3">
         <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center" onClick={() => editUser(user)}>Modifier</button>
         <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center" onClick={() => void run(() => setCoordinatorStatus(coordination.id, user.id, user.status === "inactive" || user.active === false ? "reactivate-coordinator" : "suspend-coordinator"), "État du Coordinateur mis à jour.")}>{user.status === "inactive" || user.active === false ? "Réactiver" : "Suspendre"}</button>

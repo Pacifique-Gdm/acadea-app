@@ -16,6 +16,7 @@ import { Notice } from "../ui/Notice";
 import { traceLabel } from "./yearPassageTrace";
 import { yearWithPassageProgress } from "../../utils/yearPassageCard";
 import { YearPassageConsultation } from "./YearPassageConsultation";
+import { Matricule } from "../ui/Matricule";
 import "./passageExplication.css";
 export { traceLabel };
 
@@ -416,7 +417,7 @@ export function AnnualRepeaters({ status, repeaters, locked, onToggle, decisions
       <legend className="px-1 font-semibold">{className} ({students.length})</legend>
       {students.map((student) => <label key={student.id} className="flex min-w-0 items-start gap-2 py-1">
         <input type="checkbox" className="mt-1" checked={!student.terminalDecision && repeaters.has(student.id)} disabled={locked || Boolean(student.terminalDecision)} onChange={() => onToggle(student.id)} />
-        <span className="min-w-0 break-words">{student.name} <span className="text-xs text-slate-500">{student.matricule}{student.option ? ` · ${student.option}` : ""}{student.subClassLabel ? ` · ${student.subClassLabel}` : ""}</span>
+        <span className="min-w-0 break-words">{student.name} <span className="text-xs text-slate-500"><Matricule value={student.matricule} />{student.option ? ` · ${student.option}` : ""}{student.subClassLabel ? ` · ${student.subClassLabel}` : ""}</span>
           <br /><span className="text-xs text-slate-600">{outcomeLabel(outcomes.get(student.id) ?? "promoted", student)}</span></span>
       </label>)}
     </fieldset>)}
@@ -441,7 +442,7 @@ export function AnnualDecisions({ status, decisions, locked, onDecide }: {
         {!group.canOpen && group.openBlockedReason && <p className="text-xs">{group.openBlockedReason}</p>}
         <label className="flex items-center gap-2"><input type="radio" name={`decision-${group.key}`} checked={decision === "leave"} disabled={locked} onChange={() => onDecide(group.key, "leave")} />Les élèves quittent l'école</label>
         <ul className="grid gap-1">{group.students.map((student) => <li key={student.id} className="min-w-0 break-words">
-          {student.name} <span className="text-xs text-slate-500">{student.matricule}</span>
+          {student.name} <span className="text-xs text-slate-500"><Matricule value={student.matricule} /></span>
         </li>)}</ul>
       </fieldset>;
     })}
@@ -449,7 +450,7 @@ export function AnnualDecisions({ status, decisions, locked, onDecide }: {
       <p className="font-semibold">{PENDING_LABEL} ({finalists.length})</p>
       <p className="text-xs text-slate-600">Ils restent dans l'ancienne année, sans aucun frais, et apparaissent dans « Élèves à placer » jusqu'aux résultats.</p>
       <ul className="grid gap-1">{finalists.map((student) => <li key={student.id} className="min-w-0 break-words">
-        {student.name} <span className="text-xs text-slate-500">{student.matricule}</span>
+        {student.name} <span className="text-xs text-slate-500"><Matricule value={student.matricule} /></span>
       </li>)}</ul>
     </div>}
   </div>;

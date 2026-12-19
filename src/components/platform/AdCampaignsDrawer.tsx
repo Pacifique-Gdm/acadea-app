@@ -43,6 +43,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonLoading } from "../ui";
 
 type View = "list" | "form" | "stats";
 
@@ -494,7 +495,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
             <button type="button" className="secondary-button" onClick={() => leaveForm("list")} disabled={busy}>Annuler</button>
             <button type="button" className="secondary-button" onClick={() => void persist("draft")} disabled={busy}>Enregistrer en brouillon</button>
-            <button type="submit" className="primary-button" disabled={busy}>{busy ? "Enregistrement…" : "Programmer la campagne"}</button>
+            <button type="submit" className="primary-button" disabled={busy}><ButtonLoading busy={busy} label="Enregistrement de la campagne…" shortLabel="Enregistrement…">{"Programmer la campagne"}</ButtonLoading></button>
           </div>
         </form>
       )}

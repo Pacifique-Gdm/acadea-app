@@ -28,6 +28,8 @@ import { sexLabel } from "../../utils/sexLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { LoadErrorCard } from "../../components/finance/FinancialReadiness";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonLoading } from "../../components/ui";
+import { Matricule } from "../../components/ui/Matricule";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -324,8 +326,9 @@ export function StudentsModule({
         <div className="mb-3 w-full min-w-0 max-w-full">
           <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
           {studentCapabilities.canCreate && (
-            <button onClick={openAddStudentForm} type="button" className="primary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
-              <Plus className="h-4 w-4" /> Ajouter un élève
+            <button onClick={openAddStudentForm} type="button" aria-label="Ajouter un élève" className="primary-button min-w-0 justify-center whitespace-normal sm:whitespace-nowrap lg:flex-1 lg:basis-0">
+              {/* À l'horizontale et sur tablette (18/12/2026) : « Ajouter » seul, pour que la barre tienne sur une ligne. */}
+              <Plus className="h-4 w-4" /> Ajouter<span data-compact-hide> un élève</span>
             </button>
           )}
           <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
@@ -364,7 +367,7 @@ export function StudentsModule({
             ))}
           </select>
           <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0">
-            <Download className="h-4 w-4" /> {isExporting ? "Chargement…" : "PDF"}
+            <Download className="h-4 w-4" /> <ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
           </button>
           </div>
         </div>
@@ -393,7 +396,7 @@ export function StudentsModule({
                 const archived = isArchivedStudent(student);
                 return (
                 <tr key={student.id} className={`border-t border-slate-100 ${archived ? "bg-slate-50/70" : ""}`}>
-                  <td className="px-3 py-3 font-semibold text-ink">{student.matricule}</td>
+                  <td className="px-3 py-3 font-semibold text-ink whitespace-nowrap"><Matricule value={student.matricule} /></td>
                   <td className="px-3 py-3">
                     <button onClick={() => onOpenStudent(student.id)} className="text-left font-semibold text-ink hover:text-blue-700 hover:underline">
                       {student.nom} {student.postnom} {student.prenom}
@@ -600,7 +603,7 @@ export function StudentsModule({
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={terminalBusy} onClick={() => setTerminalStudent(undefined)}>Annuler</button>
-              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}>{terminalBusy ? "Enregistrement…" : terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</button>
+              <button type="button" className="primary-button justify-center" disabled={terminalBusy || !terminalExamConfirmed || !confirmationMatches(terminalConfirmation, (terminalAction === "complete" ? "CONFIRMER LA FIN DE SCOLARITÉ" : "RÉINSCRIRE CET ÉLÈVE"))} onClick={() => void decideTerminal()}><ButtonLoading busy={terminalBusy} label="Enregistrement de la décision…" shortLabel="Enregistrement…">{terminalAction === "complete" ? "Confirmer la fin de scolarité" : "Réinscrire"}</ButtonLoading></button>
             </div>
           </div>
         </AdminDrawer>

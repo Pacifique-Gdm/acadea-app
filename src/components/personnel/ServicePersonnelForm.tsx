@@ -5,6 +5,7 @@ import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
+import { ButtonLoading } from "../ui";
 
 export const SERVICE_PERSONNEL_FUNCTIONS = [
   "Vigile", "Gardien", "Agent de sécurité", "Agent d'entretien", "Personnel de ménage",
@@ -51,6 +52,6 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     {jobTitle === "Autre fonction" && <Field label="Préciser la fonction" value={otherJobTitle} onChange={setOtherJobTitle}/>}
     <ErrorNotice error={error} />
     {success && <Notice tone="info" role="status">{success}</Notice>}
-    <button type="submit" className="primary-button justify-center" disabled={busy}>{busy ? "Création…" : "Créer le personnel sans compte"}</button>
+    <button type="submit" className="primary-button justify-center" disabled={busy}><ButtonLoading busy={busy} label="Création du personnel…" shortLabel="Création…">{"Créer le personnel sans compte"}</ButtonLoading></button>
   </form>;
 }

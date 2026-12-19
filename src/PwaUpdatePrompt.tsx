@@ -6,6 +6,7 @@ import { preparePwaUpdate, versionCheck } from "./pwa";
 import { persistenceStatus } from "./services/persistenceStatus";
 import { hasWriteInProgress } from "./services/serverRequest";
 import type { VersionState } from "./utils/versionCheck";
+import { ButtonLoading } from "./components/ui";
 
 export const VERSION_NOTICES = Object.freeze({
   outdated: "Nouvelle version d'Acadéa disponible.",
@@ -36,7 +37,7 @@ export function VersionNotice({ status, feedback, busy, onLater, onAct }: {
             {outdated ? "Plus tard" : "Masquer"}
           </button>
           <button type="button" onClick={onAct} disabled={busy} className="primary-button justify-center disabled:opacity-50">
-            {outdated ? (busy ? "Téléchargement…" : "Mettre à jour") : (busy ? "Vérification…" : "Vérifier")}
+            <ButtonLoading busy={busy} label={outdated ? "Téléchargement de la mise à jour…" : "Vérification de la version…"} shortLabel={outdated ? "Téléchargement…" : "Vérification…"}>{outdated ? "Mettre à jour" : "Vérifier"}</ButtonLoading>
           </button>
         </div>
       </div>

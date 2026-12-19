@@ -7,6 +7,7 @@ import { CheckCircle2, KeyRound } from "lucide-react";
 import { AdminDrawer, ErrorNotice, PasswordField } from "../ui";
 import { changeOwnPassword, ownPasswordProblem, PASSWORD_MIN_LENGTH } from "../../services/userAccounts";
 import { Notice } from "../ui/Notice";
+import { ButtonLoading } from "../ui";
 
 export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?: MenuToolTrigger }) {
   const [open, setOpen] = useState(false);
@@ -55,7 +56,7 @@ export function OwnPasswordEntry({ email, trigger }: { email?: string; trigger?:
         : <div className="grid min-w-0 grid-cols-2 gap-2">
             <button type="button" className="secondary-button w-full min-w-0 justify-center" disabled={saving} onClick={close}>Annuler</button>
             <button type="button" className="primary-button w-full min-w-0 justify-center" disabled={saving || Boolean(problem)} onClick={() => void save()} data-own-password-save>
-              <CheckCircle2 className="h-4 w-4 shrink-0" /> {saving ? "Enregistrement…" : "Enregistrer"}
+              <CheckCircle2 className="h-4 w-4 shrink-0" /> <ButtonLoading busy={saving} label="Enregistrement du mot de passe…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
             </button>
           </div>}>
       <form className="grid min-w-0 gap-3" data-own-password-form onSubmit={(event) => { event.preventDefault(); void save(); }}>
