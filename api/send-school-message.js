@@ -54,9 +54,27 @@ function stableId(prefix, ...values) {
   return `${prefix}-${createHash("sha256").update(values.join("\u001f")).digest("hex").slice(0, 24)}`;
 }
 
-export async function resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId) {
+/*
+ * 18/12/2026 (décision de Pacifique, « trou 1 ») : un Enseignant n'écrit pas de lui-même à un conseiller, mais il
+ * RÉPOND au conseiller qui lui a écrit. Vérifié ici sur le message enregistré : même école, l'Enseignant en est
+ * destinataire, l'expéditeur est un conseiller, et la réponse va à ce seul conseiller. Rien d'autre n'est ouvert.
+ */
+const ADVISOR_ROLES = new Set(["pedagogical_advisor", "orientation_advisor"]);
+export async function replyOnlyRecipientRoles(db, caller, replyToMessageId, recipientIds) {
+  const id = text(replyToMessageId, 160);
+  if (!id || id.includes("/") || normalizedRole(caller.role) !== "teacher") return new Set();
+  const snapshot = await db.doc(`messages/${id}`).get();
+  const original = snapshot.exists ? snapshot.data() : undefined;
+  const senderRole = normalizedRole(original?.senderRole);
+  if (!original || !ADVISOR_ROLES.has(senderRole) || original.schoolId !== caller.schoolId) return new Set();
+  if (!Array.isArray(original.recipientIds) || !original.recipientIds.includes(caller.uid)) return new Set();
+  if (recipientIds.length !== 1 || recipientIds[0] !== original.senderId) return new Set();
+  return new Set([senderRole]);
+}
+
+export async function resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId, replyOnlyRoles = new Set()) {
   const requestedRoles = [...new Set(recipientRoles.map(normalizedRole))];
-  const allowed = allowedRecipientRoles(caller.role);
+  const allowed = new Set([...allowedRecipientRoles(caller.role), ...replyOnlyRoles]);
   if (!requestedRoles.length || requestedRoles.some((role) => !allowed.has(role))) throw httpError(400, "invalid-recipient", "Destinataire non autorisé.");
   if (!recipientIds.length || recipientIds.length > 50) throw httpError(400, "invalid-recipient", "Sélection de destinataires invalide.");
   const snapshots = await db.getAll(...recipientIds.map((id) => db.doc(`users/${id}`)));
@@ -152,6 +170,121 @@ export function createSchoolMessageDocument({ messageId, caller, schoolYearId, r
   };
 }
 
+/*
+ * 17/12/2026 (demande de Pacifique) : « Transférer » un message.
+ * Protections vérifiées ici, par le serveur (l'écran ne fait que les refléter) :
+ * - seul le personnel de l'école transfère, conseillers compris (pas les parents, la Coordination ni le Super admin) ;
+ * - transfert en chaîne sans limite : la chaîne (forwardChain) est TOUJOURS reconstruite ici, à partir du message source
+ *   enregistré ; une chaîne envoyée par le client est ignorée. Seul le transfert à soi-même est refusé ;
+ * - seulement un message de SA propre école, qu'il a reçu, envoyé, ou qu'il voit par sa fonction (règles de lecture) ;
+ * - destinataires = personnel de la MÊME école à qui il a déjà le droit d'écrire : jamais un parent, jamais la
+ *   Coordination ou la Sous-coordination, jamais le Super administrateur (aucune finance d'école ne sort ainsi) ;
+ * - les pièces jointes ne sont pas transférées ; l'auteur d'origine est gardé.
+ */
+// 17/12/2026 : oui de Pacifique, les conseillers transfèrent aussi (vers le personnel de la même école seulement).
+export const FORWARD_SENDER_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor"]);
+const MAX_FORWARD_CHAIN = 200;
+export const FORWARD_TARGET_ROLES = new Set(["school_admin", "cashier", "secretary", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor"]);
+
+function forwardSubjectText(subject) {
+  const base = text(subject, 190).replace(/^(\s*tr\s*:\s*)+/i, "").trim();
+  return `Tr : ${base || "Sans objet"}`.slice(0, 200);
+}
+
+function callerSeesOriginal(caller, original) {
+  const uid = caller.uid;
+  if (original.senderId === uid) return true;
+  if (Array.isArray(original.recipientIds) && original.recipientIds.includes(uid)) return true;
+  if (Array.isArray(original.participantIds) && original.participantIds.includes(uid)) return true;
+  // Mêmes droits de lecture que firestore.rules (messages adressés à une fonction de l'école).
+  const role = normalizedRole(caller.role);
+  if (role === "school_admin") return ["admin", "both"].includes(original.schoolRecipient);
+  if (role === "cashier") return ["cashier", "both"].includes(original.schoolRecipient);
+  if (role === "discipline_director") return original.schoolRecipient === "discipline";
+  return false;
+}
+
+export async function resolveForward(db, caller, input) {
+  if (!FORWARD_SENDER_ROLES.has(normalizedRole(caller.role))) throw httpError(403, "forward-forbidden", "Votre rôle ne permet pas de transférer un message.");
+  const originalId = text(input.forwardMessageId, 160);
+  if (!originalId || originalId.includes("/")) throw httpError(400, "invalid-argument", "Message à transférer invalide.");
+  const snapshot = await db.doc(`messages/${originalId}`).get();
+  const original = snapshot.exists ? snapshot.data() : undefined;
+  if (!original || original.schoolId !== caller.schoolId || !callerSeesOriginal(caller, original)) throw httpError(403, "forward-forbidden", "Ce message ne peut pas être transféré.");
+  const recipientRoles = Array.isArray(input.recipientRoles) ? [...new Set(input.recipientRoles.map((item) => normalizedRole(text(item, 40))))] : [];
+  const recipientIds = Array.isArray(input.recipientIds) ? [...new Set(input.recipientIds.map((item) => text(item, 128)).filter(Boolean))] : [];
+  if (recipientIds.includes(caller.uid)) throw httpError(403, "forward-forbidden", "Vous ne pouvez pas vous transférer un message à vous-même.");
+  if (recipientRoles.includes("parent")) throw httpError(403, "forward-forbidden", "Un message transféré ne peut pas être envoyé à un parent.");
+  if (recipientRoles.some((role) => !FORWARD_TARGET_ROLES.has(role))) throw httpError(403, "forward-forbidden", "Un message transféré reste dans l'école : destinataire non autorisé.");
+  const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, text(input.schoolYearId, 120));
+  for (const recipient of recipients) {
+    // Double contrôle sur le compte réel : même école, personnel seulement (jamais parent, Coordination, Super admin).
+    if (recipient.schoolId !== caller.schoolId || !FORWARD_TARGET_ROLES.has(normalizedRole(recipient.role)) || recipient.id === caller.uid) {
+      throw httpError(403, "forward-forbidden", "Un message transféré reste dans l'école : destinataire non autorisé.");
+    }
+  }
+  return { original: { id: originalId, ...original }, recipients };
+}
+
+/** Chaîne des transferts relue dans le message source enregistré (jamais dans la requête), puis complétée. */
+export function nextForwardChain(original, caller, createdAt) {
+  const previous = Array.isArray(original.forwardChain) ? original.forwardChain : [];
+  const cleaned = previous
+    .filter((step) => step && typeof step === "object" && typeof step.userId === "string")
+    .map((step) => ({ userId: text(step.userId, 128), name: text(step.name, 160) || "Utilisateur", role: text(step.role, 40), forwardedAt: text(step.forwardedAt, 40) }));
+  const identity = messagingSenderIdentity(caller);
+  return [...cleaned, { userId: caller.uid, name: identity.senderName, role: identity.senderRole, forwardedAt: createdAt }].slice(-MAX_FORWARD_CHAIN);
+}
+
+export function createForwardDocument({ messageId, caller, schoolYearId, recipients, original, createdAt }) {
+  const participantIds = [...new Set([caller.uid, ...recipients.map((recipient) => recipient.id)])];
+  return {
+    id: messageId,
+    schoolId: caller.schoolId,
+    schoolYearId,
+    senderId: caller.uid,
+    ...messagingSenderIdentity(caller),
+    recipientIds: recipients.map((recipient) => recipient.id),
+    recipientLabel: recipientsLabel(recipients),
+    participantIds,
+    recipientParentId: "school",
+    threadId: messageId,
+    conversationId: messageId,
+    subject: forwardSubjectText(original.subject),
+    body: text(original.body, 5000),
+    attachments: [],
+    // Auteur d'origine gardé ; un message déjà transféré garde son tout premier auteur.
+    forwardedFromMessageId: original.forwardedFromMessageId ?? original.id,
+    forwardedOriginalSenderName: text(original.forwardedOriginalSenderName ?? original.senderName, 160) || "Expéditeur inconnu",
+    forwardedOriginalSenderRole: text(original.forwardedOriginalSenderRole ?? original.senderRole, 40),
+    forwardedOriginalCreatedAt: text(original.forwardedOriginalCreatedAt ?? original.createdAt, 40),
+    forwardChain: nextForwardChain(original, caller, createdAt),
+    createdAt,
+  };
+}
+
+async function handleForward(res, db, caller, body, idempotencyKey) {
+  if (!idempotencyKey) throw httpError(400, "invalid-argument", "Clé d'idempotence requise.");
+  const schoolYearId = text(body.schoolYearId, 120);
+  if (!schoolYearId) throw httpError(400, "invalid-argument", "Année scolaire requise.");
+  await requireActiveSchoolYear(db, caller.schoolId, schoolYearId);
+  const { original, recipients } = await resolveForward(db, caller, body);
+  await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.schoolId, action: "school.message.send", idempotencyKey, ...API_RATE_LIMITS.SCHOOL_MESSAGE });
+  const messageId = stableId("fwd", caller.uid, idempotencyKey);
+  const existing = await db.doc(`messages/${messageId}`).get();
+  if (existing.exists) return sendJson(res, 200, { message: existing.data(), idempotent: true });
+  const createdAt = new Date().toISOString();
+  const savedMessage = createForwardDocument({ messageId, caller, schoolYearId, recipients, original, createdAt });
+  const batch = db.batch();
+  batch.set(db.doc(`messages/${messageId}`), savedMessage);
+  recipients.forEach((recipient) => {
+    const notificationId = stableId("notif", messageId, recipient.id);
+    batch.set(db.doc(`notifications/${notificationId}`), { id: notificationId, schoolId: caller.schoolId, schoolYearId, recipientUserId: recipient.id, audienceRoles: [normalizedRole(recipient.role)], messageId, type: "message", title: `Message transféré par ${personLabel({ name: savedMessage.senderName }, savedMessage.senderRole)}`, body: savedMessage.subject, createdAt, read: false });
+  });
+  await batch.commit();
+  return sendJson(res, 200, { message: savedMessage });
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") return sendJson(res, 405, { error: "method-not-allowed", message: "Méthode non autorisée." });
   let temporaryPaths = [];
@@ -163,6 +296,10 @@ export default async function handler(req, res) {
     const { auth, db, bucket } = initAdmin();
     const caller = await requireMessagingCaller(auth, db, token);
     const body = await readBody(req);
+    if (body.forwardMessageId) {
+      await handleForward(res, db, caller, body, text(req.headers["x-idempotency-key"], 128));
+      return;
+    }
     // Seules les réponses à la Coordination ou au Super administrateur prennent ce chemin ;
     // une réponse entre membres de l'école garde l'envoi normal (régression corrigée).
     if (body.replyToMessageId && await replyRoute(db, body.replyToMessageId)) {
@@ -182,7 +319,8 @@ export default async function handler(req, res) {
     const recipientIds = Array.isArray(body.recipientIds) ? [...new Set(body.recipientIds.map((item) => text(item, 128)).filter(Boolean))] : [];
     if (!schoolYearId || !subject || !messageBody || !draftId) throw httpError(400, "invalid-argument", "Année, objet, message et brouillon sont requis.");
     await requireActiveSchoolYear(db, caller.schoolId, schoolYearId);
-    const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId);
+    const replyOnlyRoles = body.replyToMessageId ? await replyOnlyRecipientRoles(db, caller, body.replyToMessageId, recipientIds) : new Set();
+    const recipients = await resolveRecipients(db, caller, recipientRoles, recipientIds, schoolYearId, replyOnlyRoles);
     const idempotencyKey = text(req.headers["x-idempotency-key"], 128);
     if (!idempotencyKey) throw httpError(400, "invalid-argument", "Clé d'idempotence requise.");
     await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: caller.schoolId, action: "school.message.send", idempotencyKey, ...API_RATE_LIMITS.SCHOOL_MESSAGE });

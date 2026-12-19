@@ -164,9 +164,6 @@ export function Header({
 
   const notificationPagination = (
     <div className="grid gap-2">
-      <p className="rounded bg-slate-50 p-3 text-xs font-semibold text-slate-500">
-        Notifications chargées par pages de 30 éléments, du plus récent au plus ancien.
-      </p>
       {notificationHistory.isInitialLoading && <LoadingSkeleton label="Chargement des notifications..." shape="rows" />}
       <ErrorNotice error={notificationHistory.loadError} onRetry={notificationHistory.loadFirstPage} load="Les notifications n'ont pas pu être chargées" />
       {realtimeMessages.error && <Notice tone="wait">{userFacingError(realtimeMessages.error, realtimeMessages.error)}</Notice>}
