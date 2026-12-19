@@ -113,6 +113,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     // Jamais un parent, la Coordination, le Super admin ni soi-même dans la liste.
     await expect(forwardBox.getByText("Fanny Lukusa")).toHaveCount(0);
     await expect(forwardBox.getByText(names.school_admin)).toHaveCount(0);
+    await expect(forwardBox.getByText("En transférant, vous assumez la responsabilité de ce message.")).toBeVisible();
     await forwardBox.locator("label", { hasText: names.teacher }).click();
     await shot(page, "3-admin-fenetre-transferer", () => forwardBox.scrollIntoViewIfNeeded());
     await forwardBox.getByRole("button", { name: "Transférer", exact: true }).click();
@@ -137,6 +138,7 @@ test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }
     await expect(forwarded).toBeVisible({ timeout: 30_000 });
     await expect(forwarded).toContainText(`Message d'origine : ${names.cashier} (Caissier)`);
     await expect(forwarded).toContainText(`Transféré par ${names.school_admin} (Administrateur)`);
+    await expect(forwarded).toContainText("qui en assume le transfert");
     await expect(forwarded).toContainText("Trois élèves de la 1ère ont encore des arriérés du premier trimestre.");
     await expect(page.locator("article.msg-carte", { hasText: "Tr : Re :" })).toHaveCount(0);
     await shot(page, "4b-enseignant-message-transfere-recu", () => forwarded.scrollIntoViewIfNeeded());

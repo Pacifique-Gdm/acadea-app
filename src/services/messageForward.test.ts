@@ -225,6 +225,10 @@ describe("Boîte à Messagerie : couleurs et boutons", () => {
   it("Répondre et Transférer côte à côte (50/50), un seul bouton prend toute la largeur", () => {
     expect(actions).toContain('route && canForward ? "grid-cols-2" : "grid-cols-1"');
   });
+  it("« celui qui transfère assume » : écrit dans la fenêtre Transférer et sur la carte reçue", () => {
+    expect(actions).toContain("En transférant, vous assumez la responsabilité de ce message.");
+    expect(content).toContain("qui en assume le transfert");
+  });
   it("écran de chargement officiel avec description", () => {
     expect(content).toContain('<LoadingSkeleton label="Chargement des messages…"');
     expect(actions).toContain('<LoadingSkeleton label="Chargement des destinataires…"');
