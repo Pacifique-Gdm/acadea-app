@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 describe("formulaire Élève partagé", () => {
   const form = readFileSync(new URL("./StudentForm.tsx", import.meta.url), "utf8");
   const upload = readFileSync(new URL("../ui/ImageUploadField.tsx", import.meta.url), "utf8");
-  it("partage la photo pleine largeur et rapproche l'UID de son champ", () => {
+  // 19/12/2026 (maquettes E1 et E2 validées par Pacifique) : la partie « Empreinte et carte » remplace l'ancienne
+  // « Identification biométrique » ; le numéro (UID) de la carte n'est plus montré dans le formulaire.
+  it("partage la photo pleine largeur ; plus de champ UID, la partie « Empreinte et carte » à la place", () => {
     expect(upload).toContain("secondary-button w-full cursor-pointer justify-center");
-    expect(form).toContain('className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-700"');
-    expect(form).toContain('>UID</span><input className="input min-w-0 flex-1"');
+    expect(form).not.toContain(">UID</span>");
+    expect(form).toContain("<TerminalEnrollmentPanel");
   });
 });

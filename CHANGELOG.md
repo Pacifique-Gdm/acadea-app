@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.82.0] — 2026-12-19 — Fonctionnalité
+- Empreinte et carte : numéro pour le terminal (matricule sans tirets) et état empreinte / carte dans les formulaires élève, personnel et administrateur ; réception des passages du terminal
+
 ## [1.81.0] — 2026-12-18 — Fonctionnalité
 - Messagerie : Répondre et Transférer
   - Couleurs : message reçu en bleu clair, envoyé en gris clair, discipline en rouge, en clair et en sombre ; fin de la carte foncée des messages de parents
