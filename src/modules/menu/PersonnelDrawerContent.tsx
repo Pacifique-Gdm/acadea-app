@@ -19,6 +19,7 @@ import { personnelInSectionScope } from "./personnelSectionScope";
 import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import { printPersonnelListPdf, printPersonnelProfilePdf } from "../../utils/personnelPdf";
 import { PersonnelProfileReadOnly } from "../../components/personnel/PersonnelProfileReadOnly";
+import { TerminalEnrollmentPanel } from "../../components/biometrics/TerminalEnrollmentPanel";
 import { PersonnelPaymentHistory } from "../../components/personnel/PersonnelPaymentHistory";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -194,7 +195,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     </AdminDrawer>}
     {payrollOpen && selected && user.role === "school_admin" && <PersonnelPaymentHistory beneficiaryId={selected.id} school={school} onClose={() => setPayrollOpen(false)} />}
 
-    {!readOnly && editing && selected && <AdminDrawer title="Modifier le personnel" closeLabel="Fermer la modification" onClose={closeEdit}>
+    {!readOnly && editing && selected && <AdminDrawer title="Modifier le personnel" width="full" closeLabel="Fermer la modification" onClose={closeEdit}>
       <div className="grid min-w-0 gap-4">
         <EditSection title="1. IDENTIFICATION">
           {profile?.photoUrl && <img src={profile.photoUrl} alt={`Photo actuelle de ${selected.name}`} className="mx-auto h-32 w-28 rounded border object-contain"/>}
@@ -208,6 +209,8 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
         <EditSection title="5. INFORMATIONS COMPLÉMENTAIRES"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Personne à contacter" value={profileForm.emergencyContactName ?? ""} onChange={(emergencyContactName) => setProfileForm((current) => ({ ...current, emergencyContactName }))}/><Field label="Lien avec la personne" value={profileForm.emergencyContactRelationship ?? ""} onChange={(emergencyContactRelationship) => setProfileForm((current) => ({ ...current, emergencyContactRelationship }))}/><Field label="Téléphone de la personne à contacter" value={profileForm.emergencyContactPhone ?? ""} onChange={(emergencyContactPhone) => setProfileForm((current) => ({ ...current, emergencyContactPhone }))}/></div></EditSection>
         <EditSection title="6. OBSERVATIONS"><label className="grid min-w-0 gap-1 text-sm font-semibold">Observations<textarea className="input min-h-32 min-w-0 resize-y" value={profileForm.observations ?? ""} onChange={(event) => setProfileForm((current) => ({ ...current, observations: event.target.value }))}/></label></EditSection>
         <EditSection title="7. INFORMATIONS SYSTÈME — LECTURE SEULE"><NativeField label="Date d’établissement de la fiche" value={dateShown(selected.createdAt)} readOnly/></EditSection>
+        {/* Maquette E4 (19/12/2026) : « Empreinte et carte » sous la fiche ; le numéro est le matricule sans tirets. */}
+        <TerminalEnrollmentPanel schoolId={school.id} personType="personnel" personId={selected.id} />
         <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le personnel n'a pas pu être chargé" /><ErrorNotice error={error} />
         <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={closeEdit}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void saveEdit()}><ButtonLoading busy={busy} label="Enregistrement de la fiche du personnel…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
       </div>

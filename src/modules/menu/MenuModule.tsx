@@ -1492,7 +1492,7 @@ export function MenuModule({
         </AdminDrawer>
       )}
       {createPersonnelOpen && activeMenuSection === "personnel" && canAdmin && (
-        <AdminDrawer title="Créer un personnel" onClose={() => { if (!schoolUserSubmitting) setCreatePersonnelOpen(false); }} closeLabel="Fermer la création de personnel">
+        <AdminDrawer title="Créer un personnel" width="full" onClose={() => { if (!schoolUserSubmitting) setCreatePersonnelOpen(false); }} closeLabel="Fermer la création de personnel">
           {renderMenuSectionForm("accounts")}
         </AdminDrawer>
       )}

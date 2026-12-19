@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CheckCircle2, Fingerprint, Plus, Radio, X } from "lucide-react";
+import { CheckCircle2, Plus, X } from "lucide-react";
 import { Field, ImageUploadField, PasswordField, PersonNameFields, emptyPersonName, personNameOf, type PersonNameDraft } from "../ui";
-import { cardStatusLabels, fingerprintStatusLabels, resolveStudentBiometric } from "../../utils/biometrics";
+import { TerminalEnrollmentPanel } from "../biometrics/TerminalEnrollmentPanel";
 import { getClassSection } from "../../utils/studentClasses";
 import { resolveStudentParentClass, schoolClassRecordId, secondarySubclassesForOption, studentSchoolClassOptionKey, validateSubclassCreation } from "../../services/schoolSubclasses";
 import { nextSubclassLetters } from "../../utils/subclassLetters.js";
@@ -71,10 +71,6 @@ export function StudentForm({
   const [optionAddConfirmation, setOptionAddConfirmation] = useState("");
   const [optionAddSaving, setOptionAddSaving] = useState(false);
   const [showQuickParentPassword, setShowQuickParentPassword] = useState(false);
-  const [showFingerprintMessage, setShowFingerprintMessage] = useState(false);
-  const [showCardMessage, setShowCardMessage] = useState(false);
-  const [fingerprintMessageTrigger, setFingerprintMessageTrigger] = useState(0);
-  const [cardMessageTrigger, setCardMessageTrigger] = useState(0);
   const [birthDateInput, setBirthDateInput] = useState(() => formatStudentBirthDateInput(form.birthDate));
   const [birthDateError, setBirthDateError] = useState("");
   const birthDateRef = useRef<HTMLInputElement>(null);
@@ -119,7 +115,6 @@ export function StudentForm({
     && item.active !== false && (item.classOptionKey ?? "") === (selectedOptionKey ?? ""))
     .map((item) => item.subClassLabel ?? "") : [];
   const canAddSubclass = Boolean(selectedClass && onAddSubclasses && (!isSecondaryClass || selectedOptionKey));
-  const biometric = resolveStudentBiometric(form);
 
   const resetSubclassContext = useCallback(() => {
     setSubclassMode(null);
@@ -174,18 +169,6 @@ export function StudentForm({
     const timer = window.setTimeout(() => setShowEmptySubclassMessage(false), 4000);
     return () => window.clearTimeout(timer);
   }, [emptySubclassMessageTrigger]);
-
-  useEffect(() => {
-    if (fingerprintMessageTrigger === 0) return undefined;
-    const timer = window.setTimeout(() => setShowFingerprintMessage(false), 4000);
-    return () => window.clearTimeout(timer);
-  }, [fingerprintMessageTrigger]);
-
-  useEffect(() => {
-    if (cardMessageTrigger === 0) return undefined;
-    const timer = window.setTimeout(() => setShowCardMessage(false), 4000);
-    return () => window.clearTimeout(timer);
-  }, [cardMessageTrigger]);
 
   async function submitOption() {
     const trimmed = newOption.trim();
@@ -367,32 +350,8 @@ export function StudentForm({
           <button onClick={onCreateParent} className="primary-button" type="button"><Plus className="h-4 w-4" /> Créer et sélectionner</button>
         </div>
       </div>}
-      <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4">
-        <h3 className="break-words text-base font-bold text-ink">Identification biométrique</h3>
-        <div className="grid min-w-0 gap-3">
-          <div className="grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3">
-            <div className="flex items-center gap-2 font-semibold text-ink"><Fingerprint className="h-4 w-4" /> Empreinte</div>
-            <p className="text-sm text-slate-600">Statut : <span className="font-semibold text-ink">{fingerprintStatusLabels[biometric.fingerprintStatus]}</span></p>
-            <div className={`grid transition-all duration-300 ${showFingerprintMessage ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!showFingerprintMessage}>
-              <Notice tone="error"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></Notice>
-            </div>
-            <button type="button" className="secondary-button justify-center" onClick={() => { setShowFingerprintMessage(true); setFingerprintMessageTrigger((trigger) => trigger + 1); }}>
-              <Fingerprint className="h-4 w-4" /> Enregistrer l’empreinte
-            </button>
-          </div>
-          <div className="grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3">
-            <div className="flex items-center gap-2 font-semibold text-ink"><Radio className="h-4 w-4" /> Carte RFID</div>
-            <p className="text-sm text-slate-600">Statut : <span className="font-semibold text-ink">{cardStatusLabels[biometric.cardStatus]}</span></p>
-            <label className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-700"><span className="shrink-0 font-semibold">UID</span><input className="input min-w-0 flex-1" value={biometric.cardUid ?? "Non attribué"} disabled readOnly /></label>
-            <div className={`grid transition-all duration-300 ${showCardMessage ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!showCardMessage}>
-              <Notice tone="error"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></Notice>
-            </div>
-            <button type="button" className="secondary-button justify-center" onClick={() => { setShowCardMessage(true); setCardMessageTrigger((trigger) => trigger + 1); }}>
-              <Radio className="h-4 w-4" /> Associer une carte
-            </button>
-          </div>
-        </div>
-      </section>
+      {/* 19/12/2026 (maquettes E1 et E2 validées) : l'empreinte et la carte s'enregistrent sur le terminal ; ici, le numéro à taper. */}
+      <TerminalEnrollmentPanel schoolId={form.schoolId} personType="student" personId={form.id && !form.id.startsWith("new") ? form.id : null} matricule={form.matricule || null} />
       <ErrorNotice error={errorMessage} />
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving} data-perd-saisie>Réinitialiser</button>

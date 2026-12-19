@@ -14,6 +14,7 @@ import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_li
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { listSchoolAccounts, readUserAccount, updateUserAccount } from "./_lib/userAccountAdmin.js";
+import { BiometricSyncError, TERMINAL_KEY_HEADER, issueTerminalKey, receiveTerminalPassages, revokeTerminalKey, setTerminalVerificationRule } from "./_lib/biometricSync.js";
 
 export const YEAR_CURRENCY_LOCKED_MESSAGE = "La monnaie ne peut plus changer : cette année a déjà des paiements, des dépenses ou des entrées de caisse.";
 
@@ -150,7 +151,34 @@ async function sendPublicLoginImage(res) {
   }
 }
 
+// Acadéa-Sync (17/12/2026) : le programme du PC de l'école envoie ici les passages du terminal.
+// Pas de connexion Acadéa : la clé du terminal arrive dans l'en-tête, le serveur n'en garde que le hash.
+export const BIOMETRIC_SYNC_ROUTE = "biometric-sync";
+
+async function receiveBiometricSync(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.method !== "POST") return sendJson(res, 405, { error: "Méthode non autorisée." });
+  try {
+    const { db } = initAdmin();
+    const rawKey = req.headers?.[TERMINAL_KEY_HEADER];
+    const key = typeof rawKey === "string" ? rawKey : "";
+    const body = await readBody(req);
+    const result = await receiveTerminalPassages({ db, key, body, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
+    sendJson(res, 200, result);
+  } catch (error) {
+    if (sendRateLimitError(res, error)) return;
+    if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    if (error?.statusCode === 400) return sendJson(res, 400, { error: "Corps JSON invalide.", code: "invalid-argument" });
+    const diagnostic = firebaseAdminPublicError(error, "biometric-sync");
+    sendJson(res, 500, { error: diagnostic.message, code: diagnostic.code, ...(diagnostic.correlationId ? { correlationId: diagnostic.correlationId } : {}) });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.query?.route === BIOMETRIC_SYNC_ROUTE || requestedQueryAction(req) === BIOMETRIC_SYNC_ROUTE) {
+    await receiveBiometricSync(req, res);
+    return;
+  }
   // Regroupement lot 3 : l’ancienne adresse /api/provision-school-admin arrive ici (vercel.json).
   // Le repère « route » est retiré avant l’appel : l’ancien code reçoit exactement la même demande qu’avant.
   if (req.query?.route === PROVISION_SCHOOL_ADMIN_ROUTE) {
@@ -234,6 +262,21 @@ export default async function handler(req, res) {
           sendJson(res, error.statusCode, { error: error.message, code: error.code });
           return;
         }
+        throw error;
+      }
+      return;
+    }
+    if (requestedAction === "terminal-key-issue" || requestedAction === "terminal-key-revoke" || requestedAction === "terminal-verification-rule") {
+      // Acadéa-Sync : clé d'un terminal, montrée une seule fois au Super admin ; seul son hash est gardé.
+      // Réglage « Carte ou empreinte » / « Carte et empreinte », terminal par terminal.
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: `platform.${requestedAction}`, ...API_RATE_LIMITS.SCHOOL_ADMIN });
+      try {
+        const input = { db, caller, terminalId: normalizeText(body.terminalId) };
+        sendJson(res, 200, requestedAction === "terminal-key-issue" ? await issueTerminalKey(input)
+          : requestedAction === "terminal-key-revoke" ? await revokeTerminalKey(input)
+            : await setTerminalVerificationRule({ ...input, rule: body.verificationRule }));
+      } catch (error) {
+        if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
         throw error;
       }
       return;
