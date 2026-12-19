@@ -5,7 +5,7 @@
 // Placer un élève dans une sous-classe ne change JAMAIS className ni option : les frais
 // (rattachés par className + option) restent les mêmes, au centime.
 // Module sans Firebase : couvert par des tests unitaires.
-import { canonicalAnnualClassName, getClassSection } from "./studentYearTransition.js";
+import { CLASSES, canonicalAnnualClassName, getClassSection } from "./studentYearTransition.js";
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const normalized = (value) => text(value).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").toLocaleLowerCase();
@@ -73,6 +73,32 @@ export function studentPlacementError(classes, student) {
       subclasses,
       parentClassId: parent.id,
     };
+  }
+  return null;
+}
+
+/** 19/12/2026 (demande de Pacifique) : un élève n'est placé QUE dans une classe qui existe vraiment.
+ * - Le nom de classe est EXACTEMENT un nom officiel (CLASSES) : jamais « 1ère Sciences », « 4ème Commerciale »
+ *   ni un nom inventé ou ancien (l'option se choisit à part).
+ * - En Humanités, si la classe ou la clé d'option porte une option (« …::sciences »), c'est la même que l'option choisie.
+ * Vérifié seulement à l'inscription ou au changement de classe : un élève déjà mal placé n'est jamais bloqué pour le reste.
+ * code : "unknown-class" ou "option-mismatch" ; null si tout va bien. */
+export function officialClassPlacementError(student) {
+  if (!student) return null;
+  const className = text(student.className);
+  if (!CLASSES.includes(className)) {
+    return { code: "unknown-class", message: `La classe « ${className || "vide"} » n'existe pas. Choisissez une classe de la liste${isHumanitiesLevel(className) || getClassSection(className) === "Secondaire" ? ", puis son option" : ""}.` };
+  }
+  if (!className.includes("Humanité")) return null;
+  const option = normalized(student.option);
+  // Option absente : c'est l'erreur « missing-option » de studentPlacementError qui le dit.
+  if (!option) return null;
+  for (const reference of [student.classOptionKey, student.classId]) {
+    const value = text(reference);
+    if (!value.includes("::")) continue;
+    if (normalized(optionOfKey(value)) !== option) {
+      return { code: "option-mismatch", message: `L'option choisie ne correspond pas à la classe de la ${className}. Choisissez de nouveau la classe et son option.` };
+    }
   }
   return null;
 }
