@@ -428,7 +428,7 @@ export function StudentRecordDrawer({
   }
 
   return (
-    <AdminDrawer title={form.id.startsWith("new") ? "Ajouter un élève" : "Modifier l'élève"} onClose={() => { setQuickParentFeedback(""); onClose(); }} closeLabel="Fermer le formulaire élève">
+    <AdminDrawer title={form.id.startsWith("new") ? "Ajouter un élève" : "Modifier l'élève"} width="full" onClose={() => { setQuickParentFeedback(""); onClose(); }} closeLabel="Fermer le formulaire élève">
       {classPreview && (
         <Notice tone={classPreview.overpaidMinor ? "wait" : "info"} role="status" className="mb-3">
           {classPreview.message}

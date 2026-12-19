@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.82.0] — 2026-12-19 — Fonctionnalité
+- Empreinte et carte : numéro pour le terminal (matricule sans tirets) et état empreinte / carte dans les formulaires élève, personnel et administrateur ; réception des passages du terminal
+
 ## [1.81.1] — 2026-12-19 — Correction
 - Brève description sous les rectangles gris
 - Identification biométrique : « Bientôt disponible : l'empreinte et la carte s'enregistrent sur le terminal de l'école. », « Carte » au lieu de « Carte RFID », numéro UID caché pour l'instant

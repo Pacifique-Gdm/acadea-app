@@ -434,7 +434,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           pdfTable(
             [
               { header: "N°", render: (_student, studentIndex) => studentIndex + 1, align: "center" },
-              { header: "Nom et postnom", render: (student) => studentFullName(student) },
+              { header: "Nom et post-nom", render: (student) => studentFullName(student) },
               ...weekDateKeys.map((dateKey, dayIndex) => ({
                 header: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
                 render: (student: Student) => {
@@ -618,7 +618,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-3 py-3">N°</th>
-                    <th className="px-3 py-3">Nom et postnom</th>
+                    <th className="px-3 py-3">Nom et post-nom</th>
                     <th className="px-3 py-3">Classe</th>
                     <th className="px-3 py-3">Option</th>
                     {weekDates.map((date) => (

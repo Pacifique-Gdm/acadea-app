@@ -590,3 +590,17 @@ export async function manageSchool(input: ManageSchoolInput) {
 
   return payload;
 }
+
+/**
+ * 19/12/2026 (maquettes « Empreinte et carte » validées par Pacifique) : partie « Empreinte et carte » des formulaires.
+ * Le serveur donne le numéro pour le terminal (matricule sans tirets) et ce que les passages ont montré :
+ * date du premier passage avec empreinte, avec carte, et le dernier passage. Jamais d'empreinte ni de numéro de carte.
+ */
+export type BiometricLastPassage = { localDate: string | null; localTime: string | null; outcome: string | null };
+export type PersonBiometricStatus = {
+  personType: "student" | "teacher" | "staff"; personId: string; matricule: string | null; terminalNumber: string | null;
+  fingerprintAt: string | null; cardAt: string | null; last: BiometricLastPassage | null;
+};
+export async function requestPersonBiometricStatus(input: { schoolId: string; personType: "student" | "personnel"; personId: string }) {
+  return provisionSchoolAccount<PersonBiometricStatus>({ action: "person-biometric-status", ...input });
+}
