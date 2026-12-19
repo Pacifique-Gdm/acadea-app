@@ -13,6 +13,7 @@ const H1 = "school-a__year-a__1ere-humanite";
 const SCIENCES = `${H1}::sciences`;
 const H2 = "school-a__year-a__2eme-humanite";
 const H4 = "school-a__year-a__4eme-humanite";
+const HOTEL = `${H2}::hotellerie`;
 
 function fixture(extra = []) {
   const rows = new Map([
@@ -28,6 +29,8 @@ function fixture(extra = []) {
     [`classes/${SCIENCES}`, { ...scope, name: "1ère Sciences", section: "Secondaire" }],
     [`classes/${H2}`, { ...scope, name: "2ème Humanité", section: "Secondaire" }],
     [`classes/${H4}::commerciale`, { ...scope, name: "4ème Commerciale", section: "Secondaire" }],
+    // Ancienne fiche d'option d'une autre école (LTP Ngaliema) : nom « 2ème Hôtellerie ».
+    [`classes/${HOTEL}`, { ...scope, name: "2ème Hôtellerie", section: "Secondaire" }],
     ...extra,
   ]);
   const snapshot = (path) => ({ id: path.split("/").at(-1), ref: { path }, exists: rows.has(path), data: () => structuredClone(rows.get(path)) });
@@ -99,6 +102,29 @@ describe("seulement une classe officielle à l'inscription", () => {
     await expect(saveManualStudent({ db, caller: admin, body: { intent: "update", student: { ...old, phone: "0990000000" } } })).resolves.toBeTruthy();
     const { db: other } = fixture([[`students/${id("k")}`, { ...old, classId: H2, className: "2ème Humanité", option: "Commerciale et Gestion" }]]);
     await expect(saveManualStudent({ db: other, caller: admin, body: { intent: "update", student: { ...old } } })).rejects.toMatchObject({ code: "unknown-class" });
+  });
+});
+
+describe("ancienne fiche d'option « 2ème Hôtellerie » (19/12/2026)", () => {
+  it("accepte « 2ème Humanité » + Hôtellerie rattaché à cette fiche (même niveau, même option)", async () => {
+    const { db } = fixture();
+    const { student } = await create(db, pupil("l", { classId: HOTEL, className: "2ème Humanité", option: "Hôtellerie", classOptionKey: HOTEL }));
+    expect(student).toMatchObject({ className: "2ème Humanité", option: "Hôtellerie", classId: HOTEL });
+  });
+
+  it("refuse un niveau différent (« 1ère Humanité » + Hôtellerie sur la fiche de 2ème) et une autre option", async () => {
+    const { db } = fixture();
+    await expect(create(db, pupil("m", { classId: HOTEL, className: "1ère Humanité", option: "Hôtellerie", classOptionKey: HOTEL })))
+      .rejects.toMatchObject({ code: "option-mismatch" });
+    await expect(create(db, pupil("n", { classId: HOTEL, className: "2ème Humanité", option: "Sciences" })))
+      .rejects.toMatchObject({ code: "option-mismatch" });
+    // Le nom de l'ancienne fiche n'est jamais un nom de classe accepté.
+    await expect(create(db, pupil("o", { classId: HOTEL, className: "2ème Hôtellerie", option: "Hôtellerie" }))).rejects.toMatchObject({ code: "unknown-class" });
+  });
+
+  it("identifiant de classe sans niveau reconnaissable : seule l'option est comparée", () => {
+    expect(officialClassPlacementError({ className: "3ème Humanité", option: "Littéraire", classOptionKey: "Xy7Rq2::litteraire" })).toBeNull();
+    expect(officialClassPlacementError({ className: "3ème Humanité", option: "Littéraire", classOptionKey: "Xy7Rq2::sciences" })?.code).toBe("option-mismatch");
   });
 });
 

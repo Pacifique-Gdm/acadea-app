@@ -10,6 +10,7 @@ import { CLASSES, canonicalAnnualClassName, getClassSection } from "./studentYea
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const normalized = (value) => text(value).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").toLocaleLowerCase();
 const optionOfKey = (key) => text(key).split("::").at(-1) ?? "";
+const classSlug = (value) => normalized(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Niveau des Humanités (1ère à 4ème Humanité). */
 export function isHumanitiesLevel(className) {
@@ -96,7 +97,11 @@ export function officialClassPlacementError(student) {
   for (const reference of [student.classOptionKey, student.classId]) {
     const value = text(reference);
     if (!value.includes("::")) continue;
-    if (normalized(optionOfKey(value)) !== option) {
+    // Fiche d'option « …__2eme-humanite::hotellerie » : même niveau que la classe choisie ET même option.
+    // Le niveau n'est comparé que si l'identifiant en porte un (identifiant aléatoire : option seulement).
+    const base = normalized(value.split("::")[0]);
+    const baseLevel = CLASSES.find((item) => base.endsWith(classSlug(item)));
+    if ((baseLevel && baseLevel !== className) || normalized(optionOfKey(value)) !== option) {
       return { code: "option-mismatch", message: `L'option choisie ne correspond pas à la classe de la ${className}. Choisissez de nouveau la classe et son option.` };
     }
   }

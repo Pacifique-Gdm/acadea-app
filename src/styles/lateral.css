@@ -78,3 +78,8 @@ html.acadea-lateral div[data-accueil-filtres] > * { height: 2.25rem; min-width: 
 html.acadea-lateral :is(div[data-page-line], div[data-accueil-filtres]) [data-compact-hide] { display: none; }
 html.acadea-lateral :is(div[data-page-line], div[data-accueil-filtres]) svg[data-compact-show] { display: inline-block; }
 html.acadea-lateral div[data-accueil-filtres] > button:has(> svg[data-compact-show]) { padding-left: 0.75rem; padding-right: 0.75rem; }
+
+/* 19/12/2026 (demande de Pacifique) : « Créer une école » en plein écran sur ordinateur, sans la colonne de gauche.
+   Seulement les fenêtres marquées data-drawer-plein-ecran (AdminDrawer coverNavigation). */
+body:has(.mobile-bottom-navigation) [data-drawer-overlay][data-drawer-plein-ecran],
+html.acadea-lateral body:has(.mobile-bottom-navigation) [data-drawer-overlay][data-drawer-plein-ecran] { left: 0; z-index: 80; }

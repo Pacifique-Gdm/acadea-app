@@ -1534,7 +1534,7 @@ export function PlatformModule({
       <MobileBottomNavigation ariaLabel="Navigation Super Administrateur" items={platformTabs} activeId={platformView} onSelect={setPlatformView} maxWidthClass="max-w-2xl" fitLabels trailingItem={showInstallButton ? <InstallPwaNavButton onInstall={onInstallPwa} /> : undefined} />
 
       {platformMenuDrawer === "create-school" && (
-        <AdminDrawer title="Créer une école" width="full" onClose={() => { setPlatformMenuDrawer(null); setCreatedSchool(null); }} closeLabel="Fermer la création d'école">
+        <AdminDrawer title="Créer une école" width="full" coverNavigation onClose={() => { setPlatformMenuDrawer(null); setCreatedSchool(null); }} closeLabel="Fermer la création d'école">
           {createdSchool ? <div className="grid min-w-0 gap-3" data-created-school>
             <Notice tone="info" role="status">École « {createdSchool.schoolName} » et administrateur principal créés et confirmés par le serveur.</Notice>
             <TerminalEnrollmentPanel schoolId={createdSchool.schoolId} personType="personnel" personId={createdSchool.adminId} administrator />
