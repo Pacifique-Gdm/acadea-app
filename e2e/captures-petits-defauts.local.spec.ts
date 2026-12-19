@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import provision from "../api/provision-school-account.js";
 import { fixture } from "./support/emulatorRecipe";
 
-// 19/12/2026 — lot « Petits défauts » (1.81.2) : captures FINALES, émulateur local seulement, données fictives.
+// 19/12/2026 — lot « Petits défauts » (1.83.1) : captures FINALES, émulateur local seulement, données fictives.
 // Messagerie (nom « Messagerie », texte justifié, parent sans « Parent : », nom puis fonction au téléphone),
 // formulaire du personnel (« Choisir une photo », dates « jj/mm/aaaa ») et barre du haut à l'horizontale (1.80.5)
 // pour l'Administrateur, le Caissier et la Coordination. Images dans ACADEA_CAPTURES_DIR (jamais dans Git).
@@ -79,7 +80,7 @@ test("petits défauts : messagerie, formulaire du personnel, barre horizontale (
   test.setTimeout(1_800_000);
   await mkdir(OUT, { recursive: true });
   const f = fixture();
-  await f.seed(["school_admin", "cashier", "coordination_admin"]);
+  await f.seed(["school_admin", "cashier", "coordination_admin", "super_admin"]);
   try {
     const base = { schoolId: f.school, schoolYearId: f.year };
     const uid = (role: string) => `${f.tag}-${role}`;
@@ -111,7 +112,7 @@ test("petits défauts : messagerie, formulaire du personnel, barre horizontale (
 
     // 1. Administrateur : Messagerie, formulaire du personnel, barre horizontale.
     {
-      const { page, context } = await f.session(browser, "school_admin", {});
+      const { page, context } = await f.session(browser, "school_admin", { "/api/provision-school-account": provision });
       try {
         await page.setViewportSize({ width: 1366, height: 768 });
         await page.waitForTimeout(3000);
@@ -144,7 +145,34 @@ test("petits défauts : messagerie, formulaire du personnel, barre horizontale (
           await expect(page.getByPlaceholder("jj/mm/aaaa").first()).toBeVisible();
           await page.getByLabel("Date de naissance").fill("09031990");
           await shoot(page, "3-admin-modifier-personnel", MAIN, () => photo.scrollIntoViewIfNeeded());
+          await page.keyboard.press("Escape").catch(() => undefined);
+          await page.waitForTimeout(800);
         }
+        // 1.83.1 : « Créer un personnel » sans compte — après « Créer », les cases se vident et le numéro du membre
+        // créé n'est plus dans « Empreinte et carte » (formulaire vide), seulement dans le message avec son nom.
+        await page.keyboard.press("Escape").catch(() => undefined);
+        await page.setViewportSize({ width: 1366, height: 768 });
+        const create = page.getByRole("button", { name: "Créer un personnel", exact: true }).first();
+        if (await create.count()) {
+          await create.click();
+          const drawer = page.getByRole("dialog", { name: "Créer un personnel" });
+          await drawer.getByLabel("Type de personnel").selectOption("service");
+          const fields = drawer.locator("[data-person-name-fields]").first();
+          await fields.locator("[data-person-name='lastName']").fill("Mbuyi");
+          await fields.locator("[data-person-name='firstName']").fill("Joseph");
+          await fields.locator("[data-person-name='gender']").selectOption("M");
+          await drawer.getByLabel("Téléphone").fill("+243990000001");
+          await shoot(page, "5-admin-creer-personnel-avant", [[320, 720], [1366, 768]]);
+          await drawer.getByRole("button", { name: "Créer le personnel sans compte" }).click();
+          await expect(drawer.getByRole("status")).toContainText("enregistré", { timeout: 60_000 });
+          await expect(drawer.locator("[data-terminal-number]")).toHaveCount(0);
+          await shoot(page, "6-admin-creer-personnel-apres", [[320, 720], [1366, 768]], () => drawer.getByRole("status").scrollIntoViewIfNeeded());
+          await page.keyboard.press("Escape").catch(() => undefined);
+        }
+        // Version visible (menu).
+        await nav(page, "Menu");
+        const version = page.getByLabel("Version de l'application").first();
+        if (await version.count()) { mesures.version = await version.textContent(); await shoot(page, "7-version", [[1366, 768]], () => version.scrollIntoViewIfNeeded()); }
       } finally { await context.close(); }
     }
     // 2. Caissier et Coordination : barre du haut à l'horizontale (1.80.5).
@@ -156,6 +184,21 @@ test("petits défauts : messagerie, formulaire du personnel, barre horizontale (
         if (await nav(page, "Élèves")) await shoot(page, `${prefix}-eleves`, HORIZONTAL);
         if (await nav(page, "Contrôle")) await shoot(page, `${prefix}-controle`, HORIZONTAL);
         if (key === "cashier") { await openBox(page); await shoot(page, "4-caissier-messagerie", [[320, 720], [1366, 768]]); }
+      } finally { await context.close(); }
+    }
+    // 3. Super admin : « Créer une école » en plein écran sur ordinateur (sans la colonne de gauche).
+    {
+      const { page, context } = await f.session(browser, "super_admin", {});
+      try {
+        await page.setViewportSize({ width: 1366, height: 768 });
+        await page.waitForTimeout(3000);
+        if (!page.url().includes("/platform")) await page.goto("/platform").catch(() => undefined);
+        const open = page.getByRole("button", { name: /Créer une école/ }).first();
+        await open.click({ timeout: 60_000 });
+        const dialog = page.getByRole("dialog", { name: "Créer une école" });
+        await expect(dialog).toBeVisible({ timeout: 30_000 });
+        mesures.creerEcole = await page.evaluate(() => { const o = document.querySelector("[data-drawer-overlay]"); const r = o?.getBoundingClientRect(); return { gauche: r?.left, largeur: r?.width, ecran: window.innerWidth }; });
+        await shoot(page, "8-super-admin-creer-ecole", [[1366, 768], [1024, 768], [320, 720]]);
       } finally { await context.close(); }
     }
   } finally {
