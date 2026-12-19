@@ -1613,7 +1613,7 @@ export function PlatformModule({
               </div>
             </div>
             {schoolDetailLoading && (
-              <LoadingSkeleton label="Chargement des données de cette école..." shape="cards" count={6} />
+              <LoadingSkeleton label="Chargement des données de cette école…" shape="cards" count={6} />
             )}
             <ErrorNotice error={schoolDetailError} load="Les données de l'école n'ont pas pu être chargées" />
 
