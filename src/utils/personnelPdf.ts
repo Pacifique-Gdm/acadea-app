@@ -5,6 +5,7 @@ import { personFunctionLabel } from "./roleLabels";
 import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "./pdf";
 import { sexLabel } from "./sexLabel";
 import { personnelSectionsLabel } from "./personnelSections";
+import { terminalNumber } from "./terminalNumber";
 
 function personnelDate(value: unknown) {
   if (!value) return "-";
@@ -41,6 +42,8 @@ export async function printPersonnelListPdf(school: School, personnel: Personnel
     filename: `liste-personnel-${archived ? "archive" : "actif"}.pdf`, title: `Liste du personnel ${archived ? "archivé" : "actif"}`, school, generatedAt: printedAt,
     sections: [pdfTable([
       { header: "Nom", render: (item) => item.name },
+      { header: "Matricule", render: (item) => item.matricule || "-" },
+      { header: "N° terminal", render: (item) => terminalNumber(item.matricule) || "-" },
       { header: "Fonction", render: (item) => isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item) },
       { header: "Sections", render: (item) => personnelSectionsLabel(item) || "Non renseignées" },
       { header: "Téléphone", render: (item) => item.phone || "Non renseigné" },
@@ -70,7 +73,8 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
     generatedAt: printedAt,
     sections: [
       pdfSection("IDENTIFICATION", `<div class="personnel-identification-layout"><div>${lines([
-        { label: "Matricule", value: profile?.matricule },
+        { label: "Matricule", value: profile?.matricule || personnel.matricule },
+        { label: "Numéro pour le terminal", value: terminalNumber(profile?.matricule || personnel.matricule) },
         { label: "Nom", value: identity.lastName },
         { label: "Post-nom", value: identity.middleName },
         { label: "Prénom", value: identity.firstName },
