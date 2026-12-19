@@ -73,6 +73,8 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const [assigning, setAssigning] = useState<{ number: string; personKey: string } | null>(null);
   const [assigned, setAssigned] = useState<{ number: string; name: string; count: number } | null>(null);
   const [filter, setFilter] = useState("");
+  /** « Plus tard » : le numéro attribué est replié jusqu'à la prochaine ouverture (rien ne change dans la base). */
+  const [later, setLater] = useState<string[]>([]);
   const [active, setActive] = useState<"numbers" | "passages" | "pending">("pending");
   const sections = useRef<Record<string, HTMLDivElement | null>>({});
   const today = schoolToday(overview?.timeZone);
@@ -93,6 +95,8 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
   const accepted = useMemo(() => acceptedPassages(passages), [passages]);
   const unknownNumbers = useMemo(() => groupUnknownNumbers(pending), [pending]);
+  // Numéro déjà attribué à la main mais anciens passages pas encore comptés : « Les compter aussi » reste proposé.
+  const assignedTo = useMemo(() => new Map((overview?.numbers ?? []).map((row) => [row.number, byKey.get(personKey(row.personType, row.personId))?.name ?? "une personne de l'école"])), [overview, byKey]);
   const pendingCount = toCheck.length + unknownNumbers.length;
   const groupOf = useCallback((person: BiometricDeskPerson) => students ? shortClassName(person.className) || "Sans classe" : functionGroup(person), [students]);
   const groups = useMemo(() => {
@@ -140,11 +144,11 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
       setAssigned({ number: group.number, name: person.name, count: group.count });
     });
   };
-  const countPast = () => assigned && run(`count:${assigned.number}`, async () => {
-    const result = await countPastBiometricPassagesRequest({ schoolId, number: assigned.number });
+  const countPast = (number: string) => run(`count:${number}`, async () => {
+    const result = await countPastBiometricPassagesRequest({ schoolId, number });
     setAssigned(null);
     const manual = result.manualKept ? ` ${result.manualKept} présence(s) saisie(s) à la main gardée(s).` : "";
-    return `${result.counted} passage(s) compté(s) pour le n° ${assigned.number}.${manual}`;
+    return `${result.counted} passage(s) compté(s) pour le n° ${number}.${manual}`;
   });
 
   const jump = (target: "numbers" | "passages" | "pending") => {
@@ -165,7 +169,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Parties de l'écran">
       {tabs.map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={active === tab.key} onClick={() => jump(tab.key)}
         className={`grid min-w-0 rounded border px-2 py-2 text-center text-sm font-bold ${active === tab.key ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-ink"}`}>
-        <span className="truncate">{tab.title}</span><small className={`truncate text-xs font-semibold ${active === tab.key ? "text-white/80" : "text-slate-500"}`}>{tab.detail}</small>
+        <span className="break-words">{tab.title}</span><small className={`break-words text-xs font-semibold ${active === tab.key ? "text-white/80" : "text-slate-500"}`}>{tab.detail}</small>
       </button>)}
     </div>
     {message && <Notice tone="info" role="status">{message}</Notice>}
@@ -201,16 +205,18 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
       </Card>
 
       <Card title="Numéros inconnus" description="Ce numéro n'est le matricule de personne dans l'école (ancien numéro, faute de frappe…). Il peut être un élève ou un membre du personnel.">
-        {unknownNumbers.length === 0 && !assigned && <p className="text-sm text-slate-500">Aucun numéro inconnu.</p>}
-        {assigned && <div className="grid min-w-0 gap-2 rounded border border-slate-200 p-3" data-assigned>
-          <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">N° {assigned.number} → {assigned.name}</b><Pill tone="ok">Attribué</Pill></div>
-          <p className="rounded bg-slate-50 p-2 text-sm text-slate-700">{assigned.count > 1 ? `${assigned.count} passages déjà reçus` : "1 passage déjà reçu"} avec ce numéro ne {assigned.count > 1 ? "comptent" : "compte"} pas encore. Une présence saisie à la main n'est jamais remplacée.</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void countPast()}><ButtonLoading busy={busy === `count:${assigned.number}`} label="Comptage…" shortLabel="Comptage…">Les compter aussi</ButtonLoading></button>
-            <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigned(null)}>Plus tard</button>
-          </div>
-        </div>}
+        {unknownNumbers.length === 0 && <p className="text-sm text-slate-500">Aucun numéro inconnu.</p>}
         {unknownNumbers.map((group) => {
+          const owner = assigned?.number === group.number ? assigned.name : assignedTo.get(group.number);
+          if (owner && later.includes(group.number)) return null;
+          if (owner) return <div key={group.number} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3" data-assigned={group.number}>
+            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">N° {group.number} → {owner}</b><Pill tone="ok">Attribué</Pill></div>
+            <p className="rounded bg-slate-50 p-2 text-sm text-slate-700">{group.count > 1 ? `${group.count} passages déjà reçus` : "1 passage déjà reçu"} avec ce numéro ne {group.count > 1 ? "comptent" : "compte"} pas encore. Une présence saisie à la main n'est jamais remplacée.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void countPast(group.number)}><ButtonLoading busy={busy === `count:${group.number}`} label="Comptage…" shortLabel="Comptage…">Les compter aussi</ButtonLoading></button>
+              <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => { setAssigned(null); setLater((list) => [...list, group.number]); }}>Plus tard</button>
+            </div>
+          </div>;
           const looksLikeMatricule = /^(ACD\d{6,}|PER\d{6,})$/.test(group.number);
           const open = assigning?.number === group.number;
           return <div key={group.number} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3" data-unknown-number={group.number}>
@@ -277,8 +283,8 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
             const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
             return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
               <div className="min-w-0"><b className="block break-words text-sm text-ink">{nameOf(passage)}</b>
-                <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.outcome === "to_check" ? "heure du terminal" : ""].filter(Boolean).join(" · ")}</small></div>
-              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></div>
+                <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.resolution?.action === "accepted" ? `heure acceptée (terminal ${hourText(passage.localTime)})` : passage.outcome === "to_check" ? "heure du terminal" : ""].filter(Boolean).join(" · ")}</small></div>
+              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></div>
             </div>;
           })}
         </div>
@@ -291,7 +297,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
               const person = byKey.get(personKey(passage.personType, passage.personId));
               const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
               return <tr key={passage.id} className="border-t border-slate-100">
-                <td className="whitespace-nowrap px-3 py-2 font-semibold">{hourText(passage.localTime)}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-semibold">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</td>
                 <td className="whitespace-nowrap px-3 py-2 font-mono">{passage.personNumber}</td>
                 <td className="px-3 py-2">{nameOf(passage)}</td>
                 <td className="px-3 py-2">{detailOf(passage) || "—"}</td>
