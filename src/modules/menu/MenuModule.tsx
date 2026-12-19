@@ -1,3 +1,5 @@
+import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
+import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { countLabel } from "../../utils/plural";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
@@ -98,7 +100,8 @@ type MenuModuleProps = {
   /** Bouton « Enfants » du personnel (administrateur), 3e de la liste du Menu. */
   renderStaffChildren?: () => ReactNode;
   maxValveDocumentBytes: number;
-  onOpenBiometrics: (mode: "fingerprints" | "cards") => void;
+  /** Anciennes listes Empreintes / Cartes (adresses /admin/empreintes et /admin/cartes) ; le Menu montre maintenant le lot 2 présence. */
+  onOpenBiometrics?: (mode: "fingerprints" | "cards") => void;
   initialBiometricsOpen?: boolean;
   /** Outil « Élèves à placer » (Administrateur de l'école, année active) : nombre et carte avec son tiroir. */
   studentsToPlaceTool?: { count: number; render: (trigger: MenuToolTrigger) => ReactNode };
@@ -136,13 +139,12 @@ export function MenuModule({
   renderActivityHistory,
   renderStaffChildren,
   maxValveDocumentBytes,
-  onOpenBiometrics,
   initialBiometricsOpen = false,
   studentsToPlaceTool,
 }: MenuModuleProps) {
   // Famille demandée par le rappel de l'Accueil (« Élèves à placer » → famille « Personnes » dépliée).
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
-  type MenuSection = "orientationNotes" | "classVisits" | "socialSupport" | "school" | "years" | "accounts" | "personnel" | "fees" | "financial" | "valves" | "library" | "parentsDirectory" | "history" | "biometrics" | "medicalRecords";
+  type MenuSection = "orientationNotes" | "classVisits" | "socialSupport" | "school" | "years" | "accounts" | "personnel" | "fees" | "financial" | "valves" | "library" | "parentsDirectory" | "history" | "biometrics" | "staffAttendance" | "medicalRecords";
   const [schoolForm, setSchoolForm] = useState(school);
   // Logo rangé à part : null = logo inchangé (il n'est pas réécrit).
   const [schoolLogoDraft, setSchoolLogoDraft] = useState<string | null>(null);
@@ -255,7 +257,8 @@ export function MenuModule({
     { id: "classVisits", title: "Fiches de visite", description: "Visites de classe des conseillers pédagogiques (lecture seule).", icon: BookOpen },
     // Lot 11 : notes de suivi confidentielles des conseillers d'orientation, en lecture seule.
     { id: "orientationNotes", title: "Notes de suivi (orientation)", description: "Notes confidentielles des conseillers d'orientation (lecture seule).", icon: BookOpen },
-    { id: "biometrics", title: "Empreintes et Cartes", description: "Préparation des identifiants biométriques des élèves.", icon: Fingerprint },
+    { id: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des enseignants et du personnel.", icon: Fingerprint },
+    { id: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint },
     { id: "years", title: "Années scolaires", description: "Année active, années archivées et contexte global.", icon: BookOpen },
     { id: "school", title: "Paramètres école", description: "Logo, coordonnées et informations de l'établissement.", icon: Settings },
     { id: "history", title: "Historique", description: canReadAdmin ? "Activités de tous les utilisateurs de l’école : élèves, paiements, dépenses, corrections…" : "Activités et messages enregistrés pour ce compte.", icon: Clock3 },
@@ -941,22 +944,10 @@ export function MenuModule({
     if (sectionId === "orientationNotes" && canReadAdmin) return <OrientationNotesContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext} pdf={{ school, year: selectedYear }} />;
     if (sectionId === "classVisits" && canReadAdmin) return <ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext} pdf={{ school, year: selectedYear }} />;
     if (sectionId === "socialSupport" && canViewSocialSupport) return <SocialSupportDrawer user={user} school={school} years={years} data={data} readOnly={isArchivedContext} />;
-    if (sectionId === "biometrics" && canReadAdmin) {
-      return (
-        <div className="grid gap-3">
-          <button type="button" className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint hover:bg-slate-50" onClick={() => onOpenBiometrics("fingerprints")}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><Fingerprint className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1"><span className="block font-bold text-ink">Empreintes</span><span className="mt-1 block break-words text-sm text-slate-500">Consulter les élèves avec une empreinte enregistrée.</span></span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-          <button type="button" className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint hover:bg-slate-50" onClick={() => onOpenBiometrics("cards")}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CreditCard className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1"><span className="block font-bold text-ink">Cartes</span><span className="mt-1 block break-words text-sm text-slate-500">Consulter les élèves avec une carte associée.</span></span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        </div>
-      );
-    }
+    // Lot 2 présence (maquette P2b validée par Pacifique) : enseignants et personnel, avec le Secrétaire.
+    if (sectionId === "biometrics" && canReadAdmin) return <PresenceDeskPage schoolId={school.id} scope="personnel" />;
+    // Lot 2 présence (maquette P3) : fiche de présence de TOUT le personnel de l'école.
+    if (sectionId === "staffAttendance" && canReadAdmin) return <StaffAttendanceSheet school={school} />;
     if (sectionId === "school") {
       return (
         <div className="grid min-w-0 gap-4">
@@ -1487,7 +1478,7 @@ export function MenuModule({
       {cashierArchiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={selectedYear} onClose={() => setCashierArchiveOpen(false)} />}
       {activeMenuSection === "library" && <LibraryDrawer audience={user.role === "cashier" ? "cashier" : "school_admin"} onClose={closeActiveMenuSection} />}
       {activeMenuSection && activeMenuSection !== "library" && activeMenuSectionConfig && !createPersonnelOpen && (
-        <AdminDrawer title={activeMenuSectionConfig.title} onClose={closeActiveMenuSection} closeLabel={`Fermer ${activeMenuSectionConfig.title}`}>
+        <AdminDrawer title={activeMenuSection === "biometrics" ? "Empreintes et Cartes · Enseignants et personnel" : activeMenuSectionConfig.title} width={activeMenuSection === "biometrics" || activeMenuSection === "staffAttendance" ? "full" : undefined} onClose={closeActiveMenuSection} closeLabel={`Fermer ${activeMenuSectionConfig.title}`}>
           {renderMenuSectionForm(activeMenuSection)}
         </AdminDrawer>
       )}
@@ -1595,6 +1586,7 @@ export function MenuModule({
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
         ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
         ...sectionTool("personnel"),
+        ...sectionTool("staffAttendance"),
         ...sectionTool("parentsDirectory"),
         ...sectionTool("medicalRecords"),
       ] },

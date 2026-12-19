@@ -2,7 +2,7 @@ import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Baby, Banknote, BarChart3, BookOpen, Building2, CalendarClock, CalendarRange, ChartPie, CircleUserRound, Clock3, Fingerprint, GraduationCap, HeartPulse, KeyRound, Library, Megaphone, Radio, SunMoon, Upload, UserPlus, Users, UsersRound, Wallet } from "lucide-react";
+import { Baby, Banknote, BarChart3, BookOpen, Building2, CalendarClock, CalendarRange, ChartPie, CircleUserRound, Clock3, Fingerprint, GraduationCap, HeartPulse, KeyRound, Library, Megaphone, SunMoon, Upload, UserPlus, Users, UsersRound, Wallet } from "lucide-react";
 import { ActivityHistoryContent } from "../../components/history/ActivityHistoryContent";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ParentFormEditor } from "../../components/parents/ParentFormEditor";
@@ -24,6 +24,8 @@ import { refreshErrorMessage } from "../../utils/refreshErrors";
 import { orderSchoolYears } from "../../utils/schoolYears";
 import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { BiometricStudentsPage } from "../biometrics/BiometricStudentsPage";
+import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
+import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
 import { SocialSupportDrawer } from "../menu/SocialSupportDrawer";
 import { SecretaryMedicalRecordsDrawer, SecretaryStatisticsDrawer } from "./SecretaryMedicalTools";
 import type { StudentMedicalRecord } from "./secretaryTypes";
@@ -86,6 +88,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const [parentDeleteConfirmation, setParentDeleteConfirmation] = useState("");
   const [parentDeleteError, setParentDeleteError] = useState("");
   const [parentDeleteBusy, setParentDeleteBusy] = useState(false);
+  const [staffAttendanceOpen, setStaffAttendanceOpen] = useState(false);
   const [biometricView, setBiometricView] = useState<SecretaryBiometricView | null>(initialBiometricView ?? null);
   const [medicalRecords, setMedicalRecords] = useState<StudentMedicalRecord[]>([]);
   const [medicalError, setMedicalError] = useState("");
@@ -133,13 +136,15 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
   const families: MenuFamily[] = [
     { id: "ecole", title: "École et organisation", subtitle: "Horaire, identifiants des élèves et années scolaires.", icon: Building2, colorClass: "bg-ink", tools: [
       ...(renderPublishedTimetable ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: () => renderPublishedTimetable() }] : []),
-      { key: "biometrics", title: "Empreintes et Cartes", description: "Préparation des identifiants biométriques des élèves.", icon: Fingerprint, onOpen: () => openBiometricView("menu") },
+      { key: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des enseignants et du personnel.", icon: Fingerprint, onOpen: () => openBiometricView("menu") },
       { key: "years", title: "Année scolaire", description: "Changer d’année et consulter les archives.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveDrawerOpen(true) },
       { key: "archivedImport", title: "Passage d'année", description: "Faire passer les élèves de l’année précédente, puis consulter ce qui a été fait.", icon: Upload, keywords: "importer eleves annee archivee redoublants passage", onOpen: () => setImportDrawerOpen(true) },
     ] },
     { id: "personnes", title: "Personnes", subtitle: "Familles, personnel et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
       ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
       { key: "parentsDirectory", title: "Parents / Tuteurs", description: "Annuaire interne des parents liés aux élèves.", icon: UsersRound, onOpen: () => setParentsDrawerOpen(true) },
+      // Lot 2 présence (maquette P3 validée par Pacifique) : même fiche que l'Administrateur, tout le personnel.
+      { key: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint, onOpen: () => setStaffAttendanceOpen(true) },
       ...(year.status === "active" ? [{ key: "servicePersonnel", title: "Créer un personnel", description: "Ajouter un membre du personnel de l’école.", icon: UserPlus, onOpen: () => setServicePersonnelOpen(true) }] : []),
       { key: "medicalRecords", title: "Fiches médicales", description: "Création, consultation et suivi des fiches médicales des élèves.", icon: HeartPulse, onOpen: () => setMedicalDrawerOpen(true) },
     ] },
@@ -192,11 +197,10 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
     {servicePersonnelOpen && year.status === "active" && <AdminDrawer title="Créer un personnel" width="full" onClose={() => setServicePersonnelOpen(false)} closeLabel="Fermer la création de personnel"><ServicePersonnelForm schoolId={school.id}/></AdminDrawer>}
     {year.status === "active" && parentFormRequest && <AdminDrawer title={parentFormRequest.parentId ? "Modifier le parent" : "Créer un parent"} onClose={() => { setParentFormRequest(null); setParentsDrawerOpen(true); }} closeLabel="Fermer le formulaire parent"><ParentFormEditor data={data} yearData={yearData} school={school} year={year} updateData={updateData} initialParentId={parentFormRequest.parentId} requestId={parentFormRequest.requestId} createId={createId} /></AdminDrawer>}
     {year.status === "active" && parentDeleteOpen && <AdminDrawer title="Supprimer un parent" onClose={() => { if (!parentDeleteBusy) { setParentDeleteOpen(false); setParentsDrawerOpen(true); } }} closeLabel="Fermer la suppression du parent" dirty={Boolean(parentDeleteId || parentDeleteConfirmation)} locked={parentDeleteBusy}><div className="grid gap-4"><label className="grid gap-1 text-sm font-semibold">Parent<select className="input" value={parentDeleteId} disabled={parentDeleteBusy} onChange={(event) => setParentDeleteId(event.target.value)}><option value="">Sélectionner</option>{yearData.parents.filter((parent) => parent.schoolId === school.id && parent.schoolYearId === year.id).map((parent) => <option key={parent.id} value={parent.id}>{parent.fullName}</option>)}</select></label><label className="grid gap-1 text-sm font-semibold">Confirmation<input className="input" value={parentDeleteConfirmation} disabled={parentDeleteBusy} placeholder="SUPPRIMER LE PARENT" onChange={(event) => setParentDeleteConfirmation(event.target.value)} /></label><ErrorNotice error={parentDeleteError} onRetry={() => void confirmParentDelete()} /><div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={parentDeleteBusy} onClick={() => setParentDeleteOpen(false)}>Annuler</button><button type="button" className="rounded bg-red-700 px-4 py-2 font-semibold text-white disabled:opacity-50" disabled={parentDeleteBusy || !parentDeleteId || parentDeleteConfirmation !== "SUPPRIMER LE PARENT"} onClick={() => void confirmParentDelete()}><ButtonLoading busy={parentDeleteBusy} label="Suppression du parent…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading></button></div></div></AdminDrawer>}
-    {biometricView && <AdminDrawer title="Empreintes et Cartes" onClose={closeBiometricView} closeLabel="Fermer Empreintes et Cartes">
-      {biometricView === "menu" ? <div className="grid gap-3 sm:grid-cols-2">
-        <button type="button" onClick={() => openBiometricView("fingerprints")} className="secondary-button justify-center"><Fingerprint className="h-4 w-4" /> Empreintes</button>
-        <button type="button" onClick={() => openBiometricView("cards")} className="secondary-button justify-center"><Radio className="h-4 w-4" /> Cartes</button>
-      </div> : <BiometricStudentsPage mode={biometricView} students={yearData.students} loading={false} error="" onBack={() => openBiometricView("menu")} />}
+    {/* Lot 2 présence (maquette P2b validée par Pacifique) : enseignants et personnel, avec l'Administrateur. */}
+    {staffAttendanceOpen && <AdminDrawer title="Fiche de présence" width="full" onClose={() => setStaffAttendanceOpen(false)} closeLabel="Fermer la fiche de présence"><StaffAttendanceSheet school={school} /></AdminDrawer>}
+    {biometricView && <AdminDrawer title={biometricView === "menu" ? "Empreintes et Cartes · Enseignants et personnel" : "Empreintes et Cartes"} width="full" onClose={closeBiometricView} closeLabel="Fermer Empreintes et Cartes">
+      {biometricView === "menu" ? <PresenceDeskPage schoolId={school.id} scope="personnel" /> : <BiometricStudentsPage mode={biometricView} students={yearData.students} loading={false} error="" onBack={() => openBiometricView("menu")} />}
     </AdminDrawer>}
   </section>;
 }

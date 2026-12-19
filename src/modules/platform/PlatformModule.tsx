@@ -1,3 +1,4 @@
+import { TerminalSyncPanel } from "./TerminalSyncPanel";
 import { beginLoad, trackLoad } from "../../components/ui/loadFailures";
 import { RefreshArrow } from "../../components/layout/RefreshArrow";
 import { countLabel, plural } from "../../utils/plural";
@@ -1841,7 +1842,7 @@ export function PlatformModule({
       {schoolAcronymTarget && <SchoolAcronymEditDrawer key={schoolAcronymTarget.id} school={schoolAcronymTarget} saving={schoolAcronymSaving} error={schoolAcronymError} onClose={() => !schoolAcronymSaving && setSchoolAcronymTargetId("")} onSave={(acronym, confirmation) => void saveSchoolAcronym(acronym, confirmation)} />}
 
       {biometricSchool && (
-        <AdminDrawer title="Terminal biométrique" onClose={closeBiometricDrawer} closeLabel="Fermer les terminaux biométriques">
+        <AdminDrawer title="Terminal biométrique" width="full" onClose={closeBiometricDrawer} closeLabel="Fermer les terminaux biométriques">
           <div className="grid min-w-0 gap-4">
             <div className="rounded border border-slate-200 bg-slate-50 p-4">
               <p className="text-sm font-semibold text-slate-500">École</p>
@@ -1942,6 +1943,8 @@ export function PlatformModule({
                       <InfoRow label="Dernière synchronisation" value={terminal.lastSyncAt ? formatDateAtHour(terminal.lastSyncAt) : "-"} />
                       {terminal.notes && <InfoRow label="Notes" value={terminal.notes} />}
                     </div>
+                    {/* Lot 2 présence (maquette P1 validée par Pacifique) : clé d'Acadéa Sync, vérification, heure du terminal. */}
+                    <TerminalSyncPanel terminal={terminal} timeZone={biometricSchool.timeZone} />
                   </article>
                 ))}
               </div>

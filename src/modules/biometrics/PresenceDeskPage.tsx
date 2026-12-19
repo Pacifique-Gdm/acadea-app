@@ -178,7 +178,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     </div>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
-    {loadError && <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être rechargés" onRetry={load} />}
+    {loadError ? <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être rechargés" onRetry={load} /> : null}
 
     <div ref={(node) => { sections.current.pending = node; }} className="grid min-w-0 scroll-mt-4 gap-4 lg:grid-cols-2">
       <Card title="À vérifier : heure du terminal" description={students ? "L'horloge du terminal était fausse : aucune présence n'a été écrite toute seule." : "L'horloge du terminal était fausse : rien n'a été compté tout seul."}>
@@ -194,10 +194,10 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
           {passage.correctedLocalTime && <Line label="Heure corrigée proposée"><span className="whitespace-nowrap">{hourText(passage.correctedLocalTime)}</span></Line>}
           <div className="mt-1 grid gap-2 sm:grid-cols-2">
             {passage.outcome === "to_check" && passage.correctedLocalTime && <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void accept(passage)}>
-              <ButtonLoading busy={busy === `accept:${passage.id}`} label="Acceptation…">{`Accepter ${hourText(passage.correctedLocalTime)}`}</ButtonLoading>
+              <ButtonLoading busy={busy === `accept:${passage.id}`} label="Acceptation…" shortLabel="Acceptation…">{`Accepter ${hourText(passage.correctedLocalTime)}`}</ButtonLoading>
             </button>}
             <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(passage.id, [passage.id])}>
-              <ButtonLoading busy={busy === `ignore:${passage.id}`} label="Ignorer…">Ignorer</ButtonLoading>
+              <ButtonLoading busy={busy === `ignore:${passage.id}`} label="Ignorer…" shortLabel="Ignorer…">Ignorer</ButtonLoading>
             </button>
           </div>
         </div>)}
@@ -214,7 +214,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
           <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">N° {assigned.number} → {assigned.name}</b><Pill tone="ok">Attribué</Pill></div>
           <p className="rounded bg-slate-50 p-2 text-sm text-slate-700">{assigned.count > 1 ? `${assigned.count} passages déjà reçus` : "1 passage déjà reçu"} avec ce numéro ne {assigned.count > 1 ? "comptent" : "compte"} pas encore. Une présence saisie à la main n'est jamais remplacée.</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void countPast()}><ButtonLoading busy={busy === `count:${assigned.number}`} label="Comptage…">Les compter aussi</ButtonLoading></button>
+            <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void countPast()}><ButtonLoading busy={busy === `count:${assigned.number}`} label="Comptage…" shortLabel="Comptage…">Les compter aussi</ButtonLoading></button>
             <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigned(null)}>Plus tard</button>
           </div>
         </div>}
@@ -233,11 +233,11 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
             </label>}
             <div className="grid gap-2 sm:grid-cols-2">
               {!looksLikeMatricule && (open
-                ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy) || !assigning.personKey} onClick={() => assign(group)}><ButtonLoading busy={busy === `assign:${group.number}`} label="Attribution…">Attribuer</ButtonLoading></button>
+                ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy) || !assigning.personKey} onClick={() => assign(group)}><ButtonLoading busy={busy === `assign:${group.number}`} label="Attribution…" shortLabel="Attribution…">Attribuer</ButtonLoading></button>
                 : <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigning({ number: group.number, personKey: "" })}>{students ? "Attribuer à un élève" : "Attribuer à un membre"}</button>)}
               {open
                 ? <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigning(null)}>Annuler</button>
-                : <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(group.number, group.passageIds)}><ButtonLoading busy={busy === `ignore:${group.number}`} label="Ignorer…">Ignorer</ButtonLoading></button>}
+                : <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(group.number, group.passageIds)}><ButtonLoading busy={busy === `ignore:${group.number}`} label="Ignorer…" shortLabel="Ignorer…">Ignorer</ButtonLoading></button>}
             </div>
           </div>;
         })}
@@ -277,7 +277,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     </div>
 
     <div ref={(node) => { sections.current.passages = node; }} className="scroll-mt-4">
-      <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi à ${hourText(dateHourText(lastSync, overview.timeZone).slice(-7).replace(/\u00a0/g, " ").replace(" h ", ":"))}` : "aucun envoi reçu"].filter(Boolean).join(" · ")}>
+      <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi ${dateHourText(lastSync, overview.timeZone)}` : "aucun envoi reçu"].filter(Boolean).join(" · ")}>
         {passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-passages-list>
           {passages.map((passage) => {
