@@ -23,7 +23,7 @@ export async function loadSchoolMessageRecipients(schoolYearId?: string): Promis
   return Array.isArray(payload.recipients) ? payload.recipients : [];
 }
 
-export async function sendSchoolMessage(input: { schoolYearId: string; recipientRoles: SchoolMessageRecipientRole[]; recipientIds: string[]; subject: string; body: string; draftId: string; attachments: PendingMessageAttachment[]; idempotencyKey: string }): Promise<Message> {
+export async function sendSchoolMessage(input: { schoolYearId: string; recipientRoles: SchoolMessageRecipientRole[]; recipientIds: string[]; subject: string; body: string; draftId: string; attachments: PendingMessageAttachment[]; idempotencyKey: string; replyToMessageId?: string }): Promise<Message> {
   const response = await authenticatedRequest("/api/send-school-message", { method: "POST", headers: { "Content-Type": "application/json", "X-Idempotency-Key": input.idempotencyKey }, body: JSON.stringify(input) });
   const payload = await response.json().catch(() => ({})) as { message?: Message | string; error?: string };
   if (!response.ok) throw Object.assign(new Error(typeof payload.message === "string" ? payload.message : "Message non envoyé. Veuillez réessayer."), { code: payload.error, status: response.status });
@@ -37,6 +37,15 @@ export async function sendMessageReply(input: { replyToMessageId: string; body: 
   const response = await authenticatedRequest("/api/send-school-message", { method: "POST", headers: { "Content-Type": "application/json", "X-Idempotency-Key": input.idempotencyKey }, body: JSON.stringify(input) });
   const payload = await response.json().catch(() => ({})) as { message?: Message | string; error?: string };
   if (!response.ok) throw Object.assign(new Error(typeof payload.message === "string" ? payload.message : "Réponse non envoyée. Veuillez réessayer."), { code: payload.error, status: response.status });
+  if (!payload.message || typeof payload.message === "string") throw new Error("Réponse serveur invalide.");
+  return payload.message;
+}
+
+/** 17/12/2026 : transfert d'un message au personnel de la même école (contrôle complet côté serveur). */
+export async function forwardSchoolMessage(input: { forwardMessageId: string; schoolYearId: string; recipientRoles: SchoolMessageRecipientRole[]; recipientIds: string[]; idempotencyKey: string }): Promise<Message> {
+  const response = await authenticatedRequest("/api/send-school-message", { method: "POST", headers: { "Content-Type": "application/json", "X-Idempotency-Key": input.idempotencyKey }, body: JSON.stringify(input) });
+  const payload = await response.json().catch(() => ({})) as { message?: Message | string; error?: string };
+  if (!response.ok) throw Object.assign(new Error(typeof payload.message === "string" ? payload.message : "Message non transféré. Veuillez réessayer."), { code: payload.error, status: response.status });
   if (!payload.message || typeof payload.message === "string") throw new Error("Réponse serveur invalide.");
   return payload.message;
 }

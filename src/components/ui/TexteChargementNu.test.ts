@@ -32,8 +32,6 @@ const EXCEPTIONS: Exception[] = [
   // Passage d'année : corrigé par une autre sous-session en même temps, fichiers à ne pas toucher dans ce lot.
   { file: "components/students/ArchivedStudentsImportDrawer.tsx", text: "Vérification des élèves et du passage d'année…", reason: "passage d'année, autre lot" },
   { file: "components/students/YearPassageConsultation.tsx", text: "Chargement des passages d'année…", reason: "passage d'année, autre lot" },
-  // Messagerie : fichier réécrit par une autre sous-session (PR 354) ; ses boutons passeront à ButtonLoading en réunissant main.
-  { file: "components/messages/MessageReplyBox.tsx", text: "Envoi…", reason: "messagerie, autre lot (PR 354)" },
   // Textes de boutons : reconnus tout seuls (la balise suivante ferme le bouton) ; ici ceux que le test ne peut pas reconnaître.
   { file: "modules/studies/StudySchedulesModule.tsx", text: "Traitement…", reason: "action en cours (Générer, Publier), pas un contenu qui charge" },
   // Message d'une action (PDF en préparation), pas un contenu qui charge.
