@@ -1,11 +1,12 @@
 // Lot 2 présence (maquettes P1, P2a, P2b, P3 validées par Pacifique le 19/12/2026) : règles d'affichage et de droits des écrans.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TerminalSyncPanel } from "../platform/TerminalSyncPanel";
-import { lastPassageText } from "./PresenceDeskPage";
+import { lastPassageText } from "./presenceDesk";
 import type { BiometricTerminal } from "../../types";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -83,7 +84,7 @@ describe("« Bientôt disponible » : en bleu (information), jamais en rouge", (
       if (statSync(path).isDirectory()) walk(path);
       else if (/\.tsx?$/.test(name) && !/\.test\./.test(name)) files.push(path);
     });
-    walk(new URL("../../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+    walk(fileURLToPath(new URL("../../", import.meta.url)));
     for (const file of files) {
       const source = readFileSync(file, "utf8");
       expect(source, file).not.toMatch(/tone="error"[^\n]{0,80}Bientôt disponible/);

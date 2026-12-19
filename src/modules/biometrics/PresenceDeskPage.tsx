@@ -15,8 +15,8 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, dayLateAfter, dayText, driftText, functionGroup, groupUnknownNumbers, outcomeLabel, outcomeTone, passagesToCheck, personFunction,
-  schoolToday, schoolZoneLabel, shortClassName, shortDayText, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
+  acceptedPassages, dayLateAfter, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, outcomeLabel, outcomeTone, passagesToCheck, personFunction,
+  schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 
 const TONE_CLASS: Record<Tone, string> = {
@@ -48,14 +48,6 @@ export function Line({ label, children }: { label: string; children: React.React
 }
 
 const personKey = (personType: string | null, personId: string | null) => `${personType}:${personId}`;
-
-/** « 18/12 à 07 h 25 », « 18/12, à vérifier » ou « aucun passage compté ». */
-export function lastPassageText(person: BiometricDeskPerson) {
-  const last = person.last;
-  if (!last?.localDate) return "aucun passage compté";
-  if (last.outcome === "to_check" || last.outcome === "incomplete") return `${shortDayText(last.localDate)}, à vérifier`;
-  return last.localTime ? `${shortDayText(last.localDate)} à ${hourText(last.localTime)}` : shortDayText(last.localDate);
-}
 
 function EnrollState({ label, at, inline = false }: { label: "Empreinte" | "Carte"; at: string | null; inline?: boolean }) {
   const text = at ? "enregistrée" : "pas encore";

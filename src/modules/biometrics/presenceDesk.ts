@@ -232,3 +232,12 @@ export function matchesSearch(person: BiometricDeskPerson, query: string) {
   if (!wanted) return true;
   return plain(`${person.name} ${person.terminalNumber ?? ""}`).includes(wanted);
 }
+
+/** « 18/12 à 07 h 25 », « 18/12, à vérifier » ou « aucun passage compté ». */
+export function lastPassageText(person: Pick<BiometricDeskPerson, "last">) {
+  const last = person.last;
+  if (!last?.localDate) return "aucun passage compté";
+  if (last.outcome === "to_check" || last.outcome === "incomplete") return `${shortDayText(last.localDate)}, à vérifier`;
+  return last.localTime ? `${shortDayText(last.localDate)} à ${hourText(last.localTime)}` : shortDayText(last.localDate);
+}
+

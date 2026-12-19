@@ -14,7 +14,7 @@ import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.j
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Fragment, type ReactNode } from "react";
 import { ArchivedStudentsImportDrawer } from "../../components/students/ArchivedStudentsImportDrawer";
-import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, ChevronRight, Clock3, CreditCard, Fingerprint, HeartPulse, Plus, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
+import { Banknote, Upload, BarChart3, BookOpen, CalendarRange, CheckCircle2, Clock3, Fingerprint, HeartPulse, Plus, Settings, Trash2, UserRound, UsersRound, X, Library } from "lucide-react";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, MoneyInput, MultiSelectDropdown, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../../components/ui";
 import { ParentsDirectoryDrawer } from "../../components/parents/ParentsDirectoryDrawer";
 import { ValvesDrawerContent } from "../../components/valves/ValvesDrawerContent";
