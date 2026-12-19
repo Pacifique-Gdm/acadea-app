@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { dateHourText } from "../../src/utils/schoolTime.js";
 import {
-  acceptPassageTime, assignBiometricNumber, countPastPassages, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview,
+  acceptPassageTime, assignBiometricNumber, countPastPassages, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview, readPersonEnrollment, enrollmentId,
   receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
 } from "./biometricSync.js";
 
@@ -715,5 +715,93 @@ describe("numéro sur le terminal = matricule sans tirets", () => {
     expect(terminalNumberToMatricule("PER000123")).toEqual({ kind: "staff", matricule: "PER-000123", terminalNumber: "PER000123" });
     expect(terminalNumberToMatricule("ADMIN")).toBeNull();
     expect(matriculeToTerminalNumber("ACD-27-0162").length).toBeLessThanOrEqual(32);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// « Empreinte et carte » (maquettes validées le 19/12/2026) : résumé par personne, lu par les formulaires et les listes.
+// ---------------------------------------------------------------------------
+describe("empreinte et carte : résumé par personne", () => {
+  const data = (): Record<string, Row> => ({
+    ...seed(),
+    "students/stu-1": { schoolId: "school-a", schoolYearId: "year-a", status: "ACTIVE", className: "1ère année primaire", matricule: "ACD-27-0162", nom: "Fictif", postnom: "Élève", prenom: "A" },
+    "students/stu-2": { schoolId: "school-a", schoolYearId: "year-a", status: "ACTIVE", className: "1ère Humanité", matricule: "ACD-27-0200", name: "Élève Secondaire" },
+    "schools/school-a": { status: "active", activeSchoolYearId: "year-a", timeZone: "Africa/Kinshasa" },
+    "users/dd-prim": { schoolId: "school-a", role: "discipline_director", status: "active", sectionIds: ["Primaire"] },
+    "users/admin-a": { schoolId: "school-a", role: "school_admin", status: "active", name: "Administrateur Fictif" },
+    "users/sec-a": { schoolId: "school-a", role: "secretary", status: "active", name: "Secrétaire Fictif" },
+    "users/cash-a": { schoolId: "school-a", role: "cashier", status: "active", name: "Caissier Fictif" },
+    "users/admin-b": { schoolId: "school-b", role: "school_admin", status: "active" },
+    "users/teacher-nomat": { schoolId: "school-a", role: "teacher", status: "active", name: "Enseignant Sans Matricule" },
+    "personnelProfiles/teacher-1": { schoolId: "school-a", personnelId: "teacher-1", matricule: "PER-000040" },
+    "personnelProfiles/admin-a": { schoolId: "school-a", personnelId: "admin-a", matricule: "PER-000001" },
+    "personnelProfiles/sec-a": { schoolId: "school-a", personnelId: "sec-a", matricule: "PER-000006" },
+    "personnelProfiles/service-1": { schoolId: "school-a", personnelId: "service-1", kind: "service", name: "Agent Fictif", jobTitle: "Sentinelle", matricule: "PER-000052", status: "active" },
+  });
+  const ddPrim = { uid: "dd-prim", role: "discipline_director", schoolId: "school-a" };
+  const admin = { uid: "admin-a", role: "school_admin", schoolId: "school-a" };
+  const secretary = { uid: "sec-a", role: "secretary", schoolId: "school-a" };
+  const status = (db: unknown, caller: Row, personType: string, personId: string, schoolId = "school-a") => readPersonEnrollment({ db, caller, body: { schoolId, personType, personId } });
+
+  it("empreinte puis carte : premières dates gardées, dernier passage à jour ; jamais d'empreinte ni de numéro de carte", async () => {
+    const { db, rows } = fakeDb(data());
+    await receive(db, KEY_A, body([
+      event("e2", "2026-12-14T07:25:00+01:00", { employeeNo: "ACD270162", verification: "card" }),
+      event("e1", "2026-12-14T07:05:00+01:00", { employeeNo: "ACD270162", verification: "fingerprint" }),
+    ]));
+    const summary = rows.get(`biometricPersonNumbers/${enrollmentId("school-a", "student", "stu-1")}`);
+    expect(summary).toMatchObject({ kind: "enrollment", schoolId: "school-a", personType: "student", personId: "stu-1", terminalNumber: "ACD270162",
+      firstFingerprintAt: "2026-12-14T06:05:00.000Z", firstCardAt: "2026-12-14T06:25:00.000Z", last: { localDate: "2026-12-14", localTime: "07:25" } });
+    expect(Object.keys(summary ?? {}).sort()).toEqual(["firstCardAt", "firstFingerprintAt", "kind", "last", "personId", "personType", "schoolId", "terminalNumber", "updatedAt"]);
+    await expect(status(db, admin, "student", "stu-1")).resolves.toMatchObject({ terminalNumber: "ACD270162", matricule: "ACD-27-0162", fingerprintAt: "2026-12-14T06:05:00.000Z", cardAt: "2026-12-14T06:25:00.000Z", last: { localTime: "07:25", outcome: "present" } });
+  });
+
+  it("formulaire : pas encore de passage = empreinte et carte « pas encore » ; personnel sans matricule = pas de numéro", async () => {
+    const { db } = fakeDb(data());
+    await expect(status(db, secretary, "student", "stu-2")).resolves.toMatchObject({ terminalNumber: "ACD270200", fingerprintAt: null, cardAt: null, last: null });
+    await expect(status(db, secretary, "personnel", "sec-a")).resolves.toMatchObject({ terminalNumber: "PER000006", personType: "staff" });
+    await expect(status(db, admin, "personnel", "teacher-1")).resolves.toMatchObject({ terminalNumber: "PER000040", personType: "teacher" });
+    await expect(status(db, admin, "personnel", "teacher-nomat")).resolves.toMatchObject({ terminalNumber: null, matricule: null });
+  });
+
+  it("formulaire : droits (accepté et refusés), jamais une autre école", async () => {
+    const { db } = fakeDb(data());
+    await expect(status(db, ddPrim, "student", "stu-1")).resolves.toMatchObject({ terminalNumber: "ACD270162" });
+    await expect(status(db, ddPrim, "student", "stu-2")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(status(db, ddPrim, "personnel", "sec-a")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(status(db, { uid: "cash-a", role: "cashier", schoolId: "school-a" }, "student", "stu-1")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(status(db, { uid: "admin-b", role: "school_admin", schoolId: "school-b" }, "student", "stu-1", "school-a")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(status(db, { uid: "admin-b", role: "school_admin", schoolId: "school-b" }, "student", "stu-1", "school-b")).rejects.toMatchObject({ statusCode: 404 });
+    const superAdmin = { uid: "sa", role: "super_admin", schoolId: null };
+    await expect(status(db, superAdmin, "personnel", "admin-a")).resolves.toMatchObject({ terminalNumber: "PER000001" });
+    await expect(status(db, superAdmin, "student", "stu-1")).rejects.toMatchObject({ statusCode: 403 });
+    await expect(status(db, superAdmin, "personnel", "admin-a", "school-b")).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("listes : le Directeur de discipline voit les élèves de SES sections ; l'Administrateur voit tout le personnel, « sans matricule » compris", async () => {
+    const { db } = fakeDb(data());
+    await receive(db, KEY_A, body([event("s1", "2026-12-14T07:10:00+01:00", { employeeNo: "PER000052", verification: "card" })]));
+    const forDd = await readBiometricOverview({ db, caller: ddPrim, body: { schoolId: "school-a", date: "2026-12-14" } });
+    expect(forDd.people.map((row: Row) => [row.personId, row.terminalNumber])).toEqual([["stu-1", "ACD270162"]]);
+    const forAdmin = await readBiometricOverview({ db, caller: admin, body: { schoolId: "school-a", date: "2026-12-14" } });
+    const byId = Object.fromEntries(forAdmin.people.map((row: Row) => [row.personId, row]));
+    expect(Object.keys(byId).sort()).toEqual(["admin-a", "cash-a", "dd-prim", "sec-a", "service-1", "teacher-1", "teacher-nomat"]);
+    expect(byId["service-1"]).toMatchObject({ personType: "staff", terminalNumber: "PER000052", jobTitle: "Sentinelle", cardAt: "2026-12-14T06:10:00.000Z", fingerprintAt: null });
+    expect(byId["teacher-nomat"]).toMatchObject({ terminalNumber: null });
+    expect(byId["cash-a"]).toMatchObject({ terminalNumber: null, role: "cashier" });
+    expect(forAdmin.numbers.every((row: Row) => row.number)).toBe(true);
+  });
+
+  it("attribuer un numéro à un membre du personnel (sans compte) ; le résumé de la personne n'est jamais effacé", async () => {
+    const { db, rows } = fakeDb(data());
+    await receive(db, KEY_A, body([event("t1", "2026-12-14T07:10:00+01:00", { employeeNo: "40" })]));
+    const summaryPath = `biometricPersonNumbers/${enrollmentId("school-a", "teacher", "teacher-1")}`;
+    expect(rows.has(summaryPath)).toBe(true);
+    await assignBiometricNumber({ db, caller: admin, body: { schoolId: "school-a", personType: "teacher", personId: "teacher-1", number: "41" } });
+    expect(rows.has(summaryPath)).toBe(true);
+    await expect(assignBiometricNumber({ db, caller: secretary, body: { schoolId: "school-a", personType: "staff", personId: "service-1", number: "1" } })).resolves.toMatchObject({ number: "1" });
+    await receive(db, KEY_A, body([event("t2", "2026-12-14T07:12:00+01:00", { employeeNo: "1" })]));
+    expect(byNo(rows, "t2")).toMatchObject({ personType: "staff", personId: "service-1" });
+    await expect(assignBiometricNumber({ db, caller: ddPrim, body: { schoolId: "school-a", personType: "staff", personId: "service-1", number: "2" } })).rejects.toMatchObject({ statusCode: 403 });
   });
 });

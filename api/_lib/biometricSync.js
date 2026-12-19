@@ -54,6 +54,30 @@ export const terminalWallTime = (terminalTime) => String(terminalTime).slice(0, 
  */
 export const passageId = (terminalId, personNumber, terminalTime) => `bp__${safeId(terminalId)}__${createHash("sha256").update(`${personNumber}|${terminalWallTime(terminalTime)}`).digest("hex").slice(0, 40)}`;
 export const personNumberId = (schoolId, number) => `${safeId(schoolId)}__${number}`;
+// « Empreinte et carte » (maquettes validées le 19/12/2026) : un petit résumé par personne, dans l'espace
+// « numéros sur le terminal », écrit par le serveur seul : premier passage avec empreinte, premier avec carte,
+// dernier passage. Jamais d'empreinte ni de numéro de carte : seulement des dates.
+export const enrollmentId = (schoolId, personType, personId) => `${safeId(schoolId)}__person__${safeId(personType)}__${safeId(personId)}`;
+const USES_FINGERPRINT = new Set(["fingerprint", "card_and_fingerprint"]);
+const USES_CARD = new Set(["card", "card_and_fingerprint"]);
+const earliest = (current, value) => (typeof current === "string" && current <= value ? current : value);
+
+/** Nouveau résumé après un passage d'une personne connue (null si rien ne change). */
+export function enrollmentAfterPassage(existing, { schoolId, personType, personId, personNumber, verification, occurredAt, localDate, localTime, outcome }, nowIso) {
+  const base = existing && existing.kind === "enrollment" ? existing : null;
+  const next = {
+    kind: "enrollment", schoolId, personType, personId, terminalNumber: personNumber,
+    firstFingerprintAt: base?.firstFingerprintAt ?? null, firstCardAt: base?.firstCardAt ?? null, last: base?.last ?? null,
+    updatedAt: nowIso,
+  };
+  if (USES_FINGERPRINT.has(verification)) next.firstFingerprintAt = earliest(base?.firstFingerprintAt, occurredAt);
+  if (USES_CARD.has(verification)) next.firstCardAt = earliest(base?.firstCardAt, occurredAt);
+  if (outcome !== "unknown_person" && (!base?.last?.occurredAt || base.last.occurredAt <= occurredAt)) next.last = { occurredAt, localDate, localTime, outcome };
+  const same = base && base.firstFingerprintAt === next.firstFingerprintAt && base.firstCardAt === next.firstCardAt
+    && base.terminalNumber === next.terminalNumber && JSON.stringify(base.last ?? null) === JSON.stringify(next.last ?? null);
+  return same ? null : next;
+}
+
 const attendanceId = (schoolId, schoolYearId, studentId, date) => `attendance__${[schoolId, schoolYearId, studentId, date].map(safeId).join("__")}`;
 const attendanceSettingsId = (schoolId, schoolYearId) => `attendance-settings__${[schoolId, schoolYearId].map(safeId).join("__")}`;
 
@@ -147,6 +171,10 @@ export async function findPersonByNumber(db, schoolId, schoolYearId, number) {
     const user = await db.doc(`users/${data.personId}`).get();
     const value = user.exists ? user.data() : null;
     if (value && value.schoolId === schoolId && value.role === "teacher" && value.status !== "inactive" && value.active !== false) return { type: "teacher", id: data.personId };
+  } else if (data.personType === "staff") {
+    const profile = await db.doc(`personnelProfiles/${data.personId}`).get();
+    const value = profile.exists ? profile.data() : null;
+    if (value && value.schoolId === schoolId && value.status !== "inactive" && value.active !== false && !value.deletedAt) return { type: "staff", id: data.personId };
   }
   return null;
 }
@@ -451,6 +479,8 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
       if (prior.exists) return "duplicate";
       let attendanceRef = null;
       let attendancePrior = null;
+      const enrollmentRef = person ? db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, person.type, person.id)}`) : null;
+      const enrollmentPrior = enrollmentRef ? await transaction.get(enrollmentRef) : null;
       if (person?.type === "student" && (status === "present" || status === "late")) {
         attendanceRef = db.doc(`attendance/${attendanceId(schoolId, schoolYearId, person.id, time.localDate)}`);
         attendancePrior = await transaction.get(attendanceRef);
@@ -472,6 +502,10 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
         }
       }
       transaction.create(passageRef, { ...passage, flags: flagsOut, attendanceWritten });
+      if (enrollmentRef) {
+        const enrollment = enrollmentAfterPassage(enrollmentPrior.exists ? enrollmentPrior.data() : null, { schoolId, personType: person.type, personId: person.id, ...passage }, nowIso);
+        if (enrollment) transaction.set(enrollmentRef, enrollment);
+      }
       return attendanceWritten ? "saved+attendance" : "saved";
     });
     if (result === "duplicate") { summary.duplicates += 1; results.push({ index, idempotencyKey: event.idempotencyKey, status: "duplicate" }); continue; }
@@ -615,8 +649,8 @@ export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now
   const actor = await resolveDeskActor(db, caller, schoolId);
   const personType = body?.personType;
   const personId = typeof body?.personId === "string" ? body.personId.trim() : "";
-  if (!["student", "teacher"].includes(personType) || !/^[A-Za-z0-9_-]{1,160}$/.test(personId)) throw refuse(400, "invalid-argument", "Personne invalide.");
-  if (personType === "teacher") assertCanActOn(actor, "teacher");
+  if (!["student", "teacher", "staff"].includes(personType) || !/^[A-Za-z0-9_-]{1,160}$/.test(personId)) throw refuse(400, "invalid-argument", "Personne invalide.");
+  if (personType !== "student") assertCanActOn(actor, personType);
   const removing = body?.number === null || body?.number === "";
   const number = removing ? null : normalizeAssignableNumber(body?.number);
   if (!removing && !number) {
@@ -625,7 +659,7 @@ export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now
       : "Numéro invalide : lettres et chiffres seulement (32 au plus), sans tiret.");
   }
   const nowIso = new Date(nowMs).toISOString();
-  const personRef = db.doc(personType === "student" ? `students/${personId}` : `users/${personId}`);
+  const personRef = db.doc(personType === "student" ? `students/${personId}` : personType === "staff" ? `personnelProfiles/${personId}` : `users/${personId}`);
   const existingForPerson = await db.collection("biometricPersonNumbers").where("schoolId", "==", schoolId).where("personId", "==", personId).get();
 
   return db.runTransaction(async (transaction) => {
@@ -633,13 +667,14 @@ export async function assignBiometricNumber({ db, caller, body, nowMs = Date.now
     const person = personSnapshot.exists ? personSnapshot.data() : null;
     const valid = person && person.schoolId === schoolId && (personType === "student"
       ? person.schoolYearId === actor.school.activeSchoolYearId && !person.deletedAt
-      : person.role === "teacher");
-    if (!valid) throw refuse(404, "not-found", personType === "student" ? "Élève introuvable dans l'année active de l'école." : "Enseignant introuvable dans l'école.");
+      : personType === "staff" ? person.status !== "inactive" && person.active !== false && !person.deletedAt : person.role === "teacher");
+    if (!valid) throw refuse(404, "not-found", personType === "student" ? "Élève introuvable dans l'année active de l'école." : "Membre du personnel introuvable dans l'école.");
     if (personType === "student") assertCanActOn(actor, "student", person);
     const targetRef = number ? db.doc(`biometricPersonNumbers/${personNumberId(schoolId, number)}`) : null;
     const target = targetRef ? await transaction.get(targetRef) : null;
     if (target?.exists && target.data()?.personId !== personId) throw refuse(409, "number-taken", `Le numéro ${number} est déjà attribué à une autre personne de l'école.`);
     for (const doc of existingForPerson.docs) {
+      if (doc.data()?.kind === "enrollment") continue; // le résumé « empreinte et carte » reste
       if (!targetRef || doc.ref.path !== targetRef.path) transaction.delete(doc.ref);
     }
     if (targetRef && !target?.exists) {
@@ -678,7 +713,9 @@ export async function readBiometricOverview({ db, caller, body }) {
     return studentCache.get(personId);
   }
   const numberRows = [];
-  for (const { number, personType, personId } of numbers.docs.map((doc) => doc.data())) {
+  const enrollments = new Map();
+  for (const { kind, number, personType, personId, ...rest } of numbers.docs.map((doc) => doc.data())) {
+    if (kind === "enrollment") { enrollments.set(`${personType}:${personId}`, rest); continue; }
     if (await visible(personType, personId)) numberRows.push({ number, personType, personId });
   }
   const passageRows = [];
@@ -689,6 +726,7 @@ export async function readBiometricOverview({ db, caller, body }) {
       terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null,
       resolution: resolution ? { action: resolution.action, byName: resolution.byName ?? null, at: resolution.at ?? null } : null });
   }
+  const people = await listDeskPeople(db, actor, schoolId, enrollments);
   let teachers = [];
   if (actor.teachers) {
     const snapshot = await db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get();
@@ -698,11 +736,111 @@ export async function readBiometricOverview({ db, caller, body }) {
   }
   return {
     scope: actor.role === STUDENT_DESK_ROLE ? "students" : "teachers",
-    numbers: numberRows, teachers,
+    numbers: numberRows, teachers, people,
     passages: passageRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     terminals: terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
       .map(({ id, name, location, status, lastSyncAt, timeZoneMismatch, clockNeedsCheck, replacedByTerminalId, verificationRule }) => ({ id, name: name ?? "", location: location ?? "", status: status ?? "unconfigured", lastSyncAt: lastSyncAt ?? null, timeZoneMismatch: timeZoneMismatch === true, clockNeedsCheck: clockNeedsCheck === true, replaced: Boolean(replacedByTerminalId), verificationRule: VERIFICATION_RULES.includes(verificationRule) ? verificationRule : DEFAULT_VERIFICATION_RULE })),
   };
+}
+
+// Comptes du personnel de l'école (tous sauf parents et élèves).
+const STAFF_ACCOUNT_ROLES = new Set(["school_admin", "secretary", "cashier", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor", "prefect", "librarian"]);
+const personName = (value) => {
+  if (!value) return "";
+  if (typeof value.name === "string" && value.name.trim()) return value.name.trim();
+  return [value.nom ?? value.lastName, value.postnom ?? value.middleName, value.prenom ?? value.firstName].filter((part) => typeof part === "string" && part.trim()).join(" ").trim();
+};
+const enrollmentView = (enrollment) => ({
+  fingerprintAt: enrollment?.firstFingerprintAt ?? null,
+  cardAt: enrollment?.firstCardAt ?? null,
+  last: enrollment?.last ? { localDate: enrollment.last.localDate ?? null, localTime: enrollment.last.localTime ?? null, outcome: enrollment.last.outcome ?? null } : null,
+});
+
+/**
+ * Liste « Numéro pour le terminal » : élèves des sections du Directeur de discipline (année active),
+ * ou tout le personnel pour l'Administrateur et le Secrétaire. Numéro = matricule sans tirets ;
+ * sans matricule : terminalNumber null (« Sans matricule »).
+ */
+async function listDeskPeople(db, actor, schoolId, enrollments) {
+  const rows = [];
+  if (actor.role === STUDENT_DESK_ROLE) {
+    if (!actor.hasScope || !actor.school.activeSchoolYearId) return rows;
+    const snapshot = await db.collection("students").where("schoolId", "==", schoolId).where("schoolYearId", "==", actor.school.activeSchoolYearId).get();
+    for (const doc of snapshot.docs) {
+      const student = doc.data();
+      if (student.schoolId !== schoolId || student.status !== "ACTIVE" || student.deletedAt || !actor.coversStudent(student)) continue;
+      rows.push({ personType: "student", personId: doc.id, name: personName(student), className: student.className ?? "", option: student.option ?? null,
+        terminalNumber: matriculeToTerminalNumber(student.matricule) || null, ...enrollmentView(enrollments.get(`student:${doc.id}`)) });
+    }
+  } else if (actor.teachers) {
+    const [profiles, users] = await Promise.all([
+      db.collection("personnelProfiles").where("schoolId", "==", schoolId).get(),
+      db.collection("users").where("schoolId", "==", schoolId).get(),
+    ]);
+    const usersById = new Map(users.docs.map((doc) => [doc.id, doc.data()]));
+    const seen = new Set();
+    for (const doc of profiles.docs) {
+      const profile = doc.data();
+      const id = String(profile.personnelId ?? doc.id);
+      const user = usersById.get(id);
+      if (profile.schoolId !== schoolId || profile.status === "inactive" || profile.active === false || profile.deletedAt) continue;
+      if (user && (user.schoolId !== schoolId || !activeAccount(user) || !STAFF_ACCOUNT_ROLES.has(user.role))) continue;
+      seen.add(id);
+      const personType = user?.role === "teacher" ? "teacher" : "staff";
+      rows.push({ personType, personId: id, name: personName(user) || personName(profile), role: user?.role ?? null, jobTitle: profile.jobTitle ?? null,
+        terminalNumber: matriculeToTerminalNumber(profile.matricule) || null, ...enrollmentView(enrollments.get(`${personType}:${id}`)) });
+    }
+    for (const [id, user] of usersById) {
+      if (seen.has(id) || user.schoolId !== schoolId || !activeAccount(user) || !STAFF_ACCOUNT_ROLES.has(user.role)) continue;
+      const personType = user.role === "teacher" ? "teacher" : "staff";
+      rows.push({ personType, personId: id, name: personName(user), role: user.role, jobTitle: null, terminalNumber: null, ...enrollmentView(enrollments.get(`${personType}:${id}`)) });
+    }
+  }
+  return rows.sort((left, right) => left.name.localeCompare(right.name, "fr"));
+}
+
+/**
+ * « Empreinte et carte » d'UNE personne, pour les formulaires (élève, personnel, administrateur) :
+ * numéro pour le terminal + empreinte / carte enregistrées (date du premier passage) + dernier passage.
+ * Élève : Administrateur, Secrétaire, ou Directeur de discipline de sa section. Personnel : Administrateur,
+ * Secrétaire. Super admin : l'administrateur d'une école (et tout le personnel). Jamais une autre école.
+ */
+export async function readPersonEnrollment({ db, caller, body }) {
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
+  const personId = typeof body?.personId === "string" ? body.personId.trim() : "";
+  const isStudent = body?.personType === "student";
+  if (!schoolId || !/^[A-Za-z0-9_-]{1,160}$/.test(personId) || !["student", "personnel"].includes(body?.personType)) throw refuse(400, "invalid-argument", "Personne invalide.");
+  if (caller?.role === "super_admin") {
+    if (isStudent) throw refuse(403, "permission-denied", "Action refusée.");
+  } else {
+    const allowed = isStudent ? ["school_admin", "secretary", STUDENT_DESK_ROLE] : TEACHER_DESK_ROLES;
+    if (!allowed.includes(caller?.role) || caller.schoolId !== schoolId) throw refuse(403, "permission-denied", "Action refusée pour cette école.");
+    const userSnapshot = await db.doc(`users/${caller.uid}`).get();
+    const user = userSnapshot.exists ? userSnapshot.data() : null;
+    if (!user || user.role !== caller.role || user.schoolId !== schoolId || !activeAccount(user)) throw refuse(403, "permission-denied", "Compte non autorisé.");
+  }
+  let personType; let matricule = null;
+  if (isStudent) {
+    const snapshot = await db.doc(`students/${personId}`).get();
+    const student = snapshot.exists ? snapshot.data() : null;
+    if (!student || student.schoolId !== schoolId || student.deletedAt) throw refuse(404, "not-found", "Élève introuvable dans cette école.");
+    if (caller.role === STUDENT_DESK_ROLE) {
+      const actor = await resolveDeskActor(db, caller, schoolId);
+      if (!actor.coversStudent(student)) throw refuse(403, "permission-denied", "Cet élève n'est pas dans vos sections.");
+    }
+    personType = "student"; matricule = typeof student.matricule === "string" ? student.matricule : null;
+  } else {
+    const [profileSnapshot, userSnapshot] = await Promise.all([db.doc(`personnelProfiles/${personId}`).get(), db.doc(`users/${personId}`).get()]);
+    const profile = profileSnapshot.exists ? profileSnapshot.data() : null;
+    const user = userSnapshot.exists ? userSnapshot.data() : null;
+    if ((!profile || profile.schoolId !== schoolId) && (!user || user.schoolId !== schoolId)) throw refuse(404, "not-found", "Membre du personnel introuvable dans cette école.");
+    if ((profile && profile.schoolId !== schoolId) || (user && user.schoolId !== schoolId)) throw refuse(404, "not-found", "Membre du personnel introuvable dans cette école.");
+    personType = user?.role === "teacher" ? "teacher" : "staff";
+    matricule = typeof profile?.matricule === "string" ? profile.matricule : null;
+  }
+  const enrollmentSnapshot = await db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, personType, personId)}`).get();
+  const enrollment = enrollmentSnapshot.exists ? enrollmentSnapshot.data() : null;
+  return { personType, personId, matricule, terminalNumber: matriculeToTerminalNumber(matricule) || null, ...enrollmentView(enrollment?.schoolId === schoolId ? enrollment : null) };
 }
 
 // ---------------------------------------------------------------------------
@@ -766,6 +904,8 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
     const outcome = rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
 
     let attendanceWritten = false;
+    const enrollmentRef = db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, passage.personType, passage.personId)}`);
+    const enrollmentPrior = await transaction.get(enrollmentRef);
     if (student && (outcome === "present" || outcome === "late")) {
       const attendanceRef = db.doc(`attendance/${attendanceId(schoolId, passage.schoolYearId, passage.personId, passage.correctedLocalDate)}`);
       const existingSnapshot = await transaction.get(attendanceRef);
@@ -783,6 +923,11 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
       acceptedLocalDate: passage.correctedLocalDate, acceptedLocalTime: passage.correctedLocalTime, acceptedAtUtc,
     };
     transaction.update(passageRef, { resolution, acceptedOutcome: outcome, attendanceWritten: passage.attendanceWritten === true || attendanceWritten });
+    const enrollment = enrollmentAfterPassage(enrollmentPrior.exists ? enrollmentPrior.data() : null, {
+      schoolId, personType: passage.personType, personId: passage.personId, personNumber: passage.personNumber, verification: passage.verification,
+      occurredAt: acceptedAtUtc, localDate: passage.correctedLocalDate, localTime: passage.correctedLocalTime, outcome,
+    }, nowIso);
+    if (enrollment) transaction.set(enrollmentRef, enrollment);
     deskAudit(db, transaction, actor, schoolId, "biometric.passage_accepted", `Heure corrigée acceptée : ${passage.localTime ?? "?"} → ${passage.correctedLocalTime} (n° ${passage.personNumber})`, "biometricPassage", passage.id, nowIso);
     return { passageId: passage.id, outcome, attendanceWritten, resolution };
   });
@@ -872,6 +1017,8 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
       const fresh = await transaction.get(passageRef);
       const current = fresh.exists ? fresh.data() : null;
       if (!current || current.outcome !== "unknown_person" || current.resolution) return "skipped";
+      const enrollmentRef = db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, mapping.personType, mapping.personId)}`);
+      const enrollmentPrior = await transaction.get(enrollmentRef);
       let written = false; let manualKept = false;
       if (student && (status === "present" || status === "late")) {
         const attendanceRef = db.doc(`attendance/${attendanceId(schoolId, passage.schoolYearId, mapping.personId, passage.localDate)}`);
@@ -886,6 +1033,9 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
         personType: mapping.personType, personId: mapping.personId, outcome, lateAfter: arrival.lateAfter,
         flags: manualKept ? [...flags, "manual_kept"] : flags, attendanceWritten: written, countedLater,
       });
+      const enrollment = enrollmentAfterPassage(enrollmentPrior.exists ? enrollmentPrior.data() : null,
+        { schoolId, personType: mapping.personType, personId: mapping.personId, ...passage, outcome }, nowIso);
+      if (enrollment) transaction.set(enrollmentRef, enrollment);
       return written ? "written" : manualKept ? "manual" : "counted";
     });
     if (result === "skipped") { summary.skipped += 1; continue; }
