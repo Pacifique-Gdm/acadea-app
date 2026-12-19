@@ -99,13 +99,31 @@ export function subscribeToSchoolPersonnel(input: { user: AppUser; schoolId: str
   return () => { stopStaff(); stopAdvisors(); };
 }
 
-export function subscribeToServicePersonnel(input: { user: AppUser; schoolId: string; onData: (personnel: ServicePersonnel[]) => void; onError: (error: Error) => void }) {
+// 19/12/2026 : la même lecture donne aussi le matricule de TOUS les comptes du personnel (onMatricules),
+// pour l'afficher dans la liste de l'Administrateur. Aucune lecture en plus, aucune règle changée.
+export function subscribeToServicePersonnel(input: { user: AppUser; schoolId: string; onData: (personnel: ServicePersonnel[]) => void; onError: (error: Error) => void; onMatricules?: (matricules: Record<string, string>) => void }) {
   if (!firebaseReady || !db || input.user.role !== "school_admin" || input.user.schoolId !== input.schoolId || input.user.status === "inactive" || input.user.active === false) return () => undefined;
   return onSnapshot(
     query(collection(db as unknown as Firestore, "personnelProfiles"), where("schoolId", "==", input.schoolId)),
-    (snapshot) => input.onData(snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as ServicePersonnel).filter((item) => item.kind === "service")),
+    (snapshot) => {
+      const profiles = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as ServicePersonnel);
+      input.onMatricules?.(personnelMatriculeMap(profiles));
+      input.onData(profiles.filter((item) => item.kind === "service"));
+    },
     input.onError,
   );
+}
+
+/** Fiches du personnel → { identifiant : matricule } (seulement celles qui ont un matricule). */
+export function personnelMatriculeMap(profiles: Array<{ id: string; personnelId?: string; matricule?: string }>) {
+  const map: Record<string, string> = {};
+  for (const profile of profiles) if (profile.matricule) map[profile.personnelId || profile.id] = profile.matricule;
+  return map;
+}
+
+/** Matricule d'un membre du personnel : celui du compte, sinon celui de sa fiche. */
+export function personnelMatricule(item: { id: string; matricule?: string }, matricules: Record<string, string> = {}, profile?: { matricule?: string }) {
+  return profile?.matricule || item.matricule || matricules[item.id] || "";
 }
 
 async function requestServicePersonnel(input: Record<string, unknown>) {

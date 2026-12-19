@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.83.0] — 2026-12-19 — Fonctionnalité
+- Matricule du personnel donné à la création et affiché partout
+
 ## [1.82.0] — 2026-12-19 — Fonctionnalité
 - Empreinte et carte : numéro pour le terminal (matricule sans tirets) et état empreinte / carte dans les formulaires élève, personnel et administrateur ; réception des passages du terminal
 

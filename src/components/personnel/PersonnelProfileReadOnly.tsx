@@ -5,6 +5,7 @@ import { studyFunctionLabel } from "../../utils/studyFunction";
 import type { AppUser } from "../../types";
 import { sexLabel } from "../../utils/sexLabel";
 import { personnelSectionsLabel } from "../../utils/personnelSections";
+import { terminalNumber } from "../../utils/terminalNumber";
 
 const shown = (value: unknown) => value === undefined || value === null || value === "" ? "Non renseigné" : String(value);
 const dateShown = (value: unknown) => {
@@ -17,8 +18,10 @@ const dateShown = (value: unknown) => {
 export function PersonnelProfileReadOnly({ personnel, profile, schoolName }: { personnel: PersonnelRecord; profile?: PersonnelProfile; schoolName?: string }) {
   const identity = personnelIdentity(personnel, profile);
   const service = isServicePersonnel(personnel);
+  // 19/12/2026 : matricule de la fiche, sinon celui du compte ; numéro pour le terminal = matricule sans tirets.
+  const matricule = profile?.matricule || personnel.matricule;
   const detailSections: Array<[string, Array<[string, unknown]>]> = [
-    ["IDENTIFICATION", [["Matricule", profile?.matricule], ["Nom", identity.lastName], ["Post-nom", identity.middleName], ["Prénom", identity.firstName], ["Sexe", sexLabel(profile?.gender)], ["Date de naissance", dateShown(profile?.birthDate)], ["Lieu de naissance", profile?.birthPlace]]],
+    ["IDENTIFICATION", [["Matricule", matricule], ["Numéro pour le terminal", terminalNumber(matricule)], ["Nom", identity.lastName], ["Post-nom", identity.middleName], ["Prénom", identity.firstName], ["Sexe", sexLabel(profile?.gender)], ["Date de naissance", dateShown(profile?.birthDate)], ["Lieu de naissance", profile?.birthPlace]]],
     ["COORDONNÉES", [["Téléphone", personnel.phone], ...(!service ? [["E-mail", personnel.email] as [string, unknown]] : []), ["Adresse", profile?.address ?? (service ? undefined : personnel.address)]]],
     ["SITUATION PROFESSIONNELLE", [["Fonction", !service && personnel.role === "study_director" ? studyFunctionLabel(personnel as AppUser) : profile?.jobTitle ?? (service ? personnel.jobTitle : studyFunctionLabel(personnel as AppUser) ?? personnelRoleLabels[personnel.role as keyof typeof personnelRoleLabels])], ...(schoolName ? [["École", schoolName] as [string, unknown]] : []), ["Date d’engagement", dateShown(profile?.engagementDate)], ["Type de contrat", profile?.contractType], ["Sections", personnelSectionsLabel(personnel)], ["Statut", isArchivedPersonnel(personnel) ? "Archivé" : "Actif"]]],
     ["FORMATION ET QUALIFICATIONS", [["Niveau d’études", profile?.educationLevel], ["Diplôme", profile?.diploma], ["Spécialité", profile?.specialty], ["Établissement de formation", profile?.trainingInstitution], ["Année d’obtention", profile?.graduationYear]]],

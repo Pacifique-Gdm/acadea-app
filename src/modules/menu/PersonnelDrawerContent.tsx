@@ -4,7 +4,7 @@ import { Archive, ArchiveRestore, ChevronDown, Pencil, Printer } from "lucide-re
 import { AdminDrawer, Field, MultiSelectDropdown, LoadingSkeleton, PersonNameFields, DEFAULT_PERSON_GENDER, personNameDraftProblem } from "../../components/ui";
 import {
   archivePersonnel, changeServicePersonnelStatus, isArchivedPersonnel, isServicePersonnel, personnelDisplayName, personnelIdentity, personnelRoleLabels,
-  reactivatePersonnel, subscribeToPersonnelProfile, subscribeToSchoolPersonnel, subscribeToServicePersonnel, updatePersonnel, updateServicePersonnel,
+  personnelMatricule, reactivatePersonnel, subscribeToPersonnelProfile, subscribeToSchoolPersonnel, subscribeToServicePersonnel, updatePersonnel, updateServicePersonnel,
 } from "../../services/personnel";
 import type { PersonnelRecord } from "../../services/personnel";
 import { deletePersonnelPhoto, uploadPersonnelPhoto } from "../../services/personnelPhotoStorage";
@@ -30,6 +30,8 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { TerminalNumberLine } from "../../components/personnel/TerminalNumberLine";
+import { matriculeMatches, searchText } from "../../utils/terminalNumber";
 
 const REACTIVATION_ADMIN_ONLY_MESSAGE = "Ce compte n'a aucune section : seul l'administrateur de l'école peut lui donner une section et le réactiver.";
 
@@ -50,9 +52,18 @@ function NativeField({ label, type = "text", value, onChange, readOnly = false }
   return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<input className="input min-w-0" type={type} value={value} readOnly={readOnly} onChange={(event) => onChange?.(event.target.value)} /></label>;
 }
 
+/** Recherche dans la liste du personnel : nom, téléphone, e-mail ou matricule (avec ou sans tirets). */
+export function personnelMatchesSearch(item: { name: string; phone?: string; email?: string; matricule?: string }, search: string) {
+  const wanted = searchText(search);
+  if (!wanted) return true;
+  return searchText(`${item.name} ${item.phone ?? ""} ${item.email ?? ""}`).includes(wanted) || matriculeMatches(search, item.matricule);
+}
+
 export function PersonnelDrawerContent({ user, school, readOnly = false, allowedRoles, onCreatePersonnel, createButtonLabel = "Créer un personnel" }: { user: AppUser; school: School; readOnly?: boolean; allowedRoles?: readonly Role[]; onCreatePersonnel?: () => void; createButtonLabel?: string }) {
   const [personnel, setPersonnel] = useState<AppUser[]>([]);
   const [servicePersonnel, setServicePersonnel] = useState<ServicePersonnel[]>([]);
+  const [matricules, setMatricules] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
   const [view, setView] = useState<"active" | "archived">("active");
   const [selected, setSelected] = useState<PersonnelRecord>();
   const [payrollOpen, setPayrollOpen] = useState(false);
@@ -94,7 +105,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     onError: (cause) => { setLoading(false); setErrorLoad(loadErrorMessage(cause)); },
   }), [school.id, user, errorLoadRetry.token, teacherScope]);
   useEffect(() => subscribeToServicePersonnel({
-    user, schoolId: school.id,
+    user, schoolId: school.id, onMatricules: setMatricules,
     onData: (items) => { setServicePersonnel(items); setSelected((current) => current && isServicePersonnel(current) ? items.find((item) => item.id === current.id) : current); setServiceLoading(false); },
     onError: (cause) => { setServiceLoading(false); setErrorLoad(loadErrorMessage(cause)); },
   }), [school.id, user, errorLoadRetry.token]);
@@ -116,11 +127,14 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
   }, [school.id, selectedId, user, errorLoadRetry.token]);
 
   // 14/12/2026 (oui de Pacifique) : Directeurs et Préfet ne voient que les enseignants de leurs sections.
+  // 19/12/2026 : chaque personne porte son matricule (compte ou fiche) ; la recherche le retrouve avec ou sans tirets.
   const visible = useMemo(() => ([...personnel, ...servicePersonnel] as PersonnelRecord[])
     .filter((item) => !allowedRoles || !isServicePersonnel(item) && allowedRoles.includes(item.role))
     .filter((item) => personnelInSectionScope(user, school, item))
     .filter((item) => view === "archived" ? isArchivedPersonnel(item) : !isArchivedPersonnel(item))
-    .sort((left, right) => left.name.localeCompare(right.name, "fr")), [allowedRoles, personnel, school, servicePersonnel, user, view]);
+    .map((item) => { const matricule = personnelMatricule(item, matricules); return (matricule ? { ...item, matricule } : item) as PersonnelRecord; })
+    .filter((item) => personnelMatchesSearch(item, search))
+    .sort((left, right) => left.name.localeCompare(right.name, "fr")), [allowedRoles, matricules, personnel, school, search, servicePersonnel, user, view]);
 
   function clearFeedback() { setError(""); setSuccess(""); }
   function closeSelected() { if (busy) return; setSelected(undefined); setEditing(false); setPayrollOpen(false); setConfirming(undefined); setStatusConfirmation(""); clearFeedback(); }
@@ -179,8 +193,9 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
 
   return <div className="grid gap-4">
     <div className={`grid min-w-0 ${onCreatePersonnel ? "grid-cols-3" : "grid-cols-2"} gap-2`}>{onCreatePersonnel && <button type="button" className="secondary-button min-w-0 w-full justify-center break-words px-1 text-center text-xs sm:px-3 sm:text-sm" onClick={onCreatePersonnel} >{createButtonLabel}</button>}<div ref={statusDropdownRef} className="relative min-w-0"><button type="button" className="secondary-button min-w-0 w-full justify-center break-words px-1 text-center text-xs sm:px-3 sm:text-sm" aria-haspopup="listbox" aria-expanded={statusOpen} onClick={() => setStatusOpen((current) => !current)}>Statut : {view === "active" ? "Actifs" : "Archivés"} <ChevronDown className="h-4 w-4 shrink-0"/></button>{statusOpen && <div role="listbox" aria-label="Filtrer les personnels" className="absolute left-0 right-0 top-full z-50 mt-1 grid rounded border border-slate-200 bg-white p-1 shadow-lg"><button role="option" aria-selected={view === "active"} type="button" className="min-h-10 rounded px-3 text-left hover:bg-slate-50" onClick={() => { setView("active"); setStatusOpen(false); }}>Actifs</button><button role="option" aria-selected={view === "archived"} type="button" className="min-h-10 rounded px-3 text-left hover:bg-slate-50" onClick={() => { setView("archived"); setStatusOpen(false); }}>Archivés</button></div>}</div><button type="button" className="primary-button min-w-0 w-full justify-center break-words px-1 text-center text-xs sm:px-3 sm:text-sm" disabled={loading || serviceLoading || visible.length === 0} onClick={() => void printPersonnelListPdf(school, visible, view)}><Printer className="h-4 w-4 shrink-0"/> Imprimer</button></div>
+    <label className="grid min-w-0 gap-1 text-sm font-semibold">Rechercher<input className="input min-w-0" type="search" value={search} placeholder="Nom, téléphone ou matricule (PER-000006 ou PER000006)" onChange={(event) => setSearch(event.target.value)} /></label>
     <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le personnel n'a pas pu être chargé" /><ErrorNotice error={error} />{success && <Notice tone="info" role="status" aria-live="polite">{success}</Notice>}
-    {loading || serviceLoading ? <LoadingSkeleton label="Chargement des personnels…" shape="rows" /> : <div className="grid gap-2">{visible.map((item) => <article key={item.id} className="grid gap-2 rounded border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><button type="button" className="break-words text-left font-semibold text-blue-700 hover:underline focus-visible:ring-2 focus-visible:ring-blue-600" onClick={() => { setSelected(item); setProfile(undefined); clearFeedback(); }}>{item.name}</button><p className="text-sm text-slate-600">{isServicePersonnel(item) ? item.jobTitle : studyFunctionLabel(item) ?? personnelRoleLabels[item.role as keyof typeof personnelRoleLabels]}</p><p className="break-all text-xs text-slate-500">{item.phone || "Non renseigné"}{!isServicePersonnel(item) && ` · ${item.email}`}</p></div><span className={`w-fit rounded-full px-2 py-1 text-xs font-semibold ${isArchivedPersonnel(item) ? "bg-slate-200 text-slate-700" : "bg-green-100 text-green-800"}`}>{isArchivedPersonnel(item) ? "Archivé" : "Actif"}</span></article>)}{visible.length === 0 && <p className="rounded bg-slate-50 p-6 text-sm text-slate-500">Aucun personnel {view === "active" ? "actif" : "archivé"}.</p>}</div>}
+    {loading || serviceLoading ? <LoadingSkeleton label="Chargement des personnels…" shape="rows" /> : <div className="grid gap-2">{visible.map((item) => <article key={item.id} className="grid gap-2 rounded border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"><div className="min-w-0"><button type="button" className="break-words text-left font-semibold text-blue-700 hover:underline focus-visible:ring-2 focus-visible:ring-blue-600" onClick={() => { setSelected(item); setProfile(undefined); clearFeedback(); }}>{item.name}</button><p className="text-sm text-slate-600">{isServicePersonnel(item) ? item.jobTitle : studyFunctionLabel(item) ?? personnelRoleLabels[item.role as keyof typeof personnelRoleLabels]}</p><p className="break-all text-xs text-slate-500">{item.phone || "Non renseigné"}{!isServicePersonnel(item) && ` · ${item.email}`}</p><TerminalNumberLine matricule={item.matricule} /></div><span className={`w-fit rounded-full px-2 py-1 text-xs font-semibold ${isArchivedPersonnel(item) ? "bg-slate-200 text-slate-700" : "bg-green-100 text-green-800"}`}>{isArchivedPersonnel(item) ? "Archivé" : "Actif"}</span></article>)}{visible.length === 0 && <p className="rounded bg-slate-50 p-6 text-sm text-slate-500">{search.trim() ? "Aucun personnel ne correspond à cette recherche." : `Aucun personnel ${view === "active" ? "actif" : "archivé"}.`}</p>}</div>}
 
     {selected && <AdminDrawer title={`Personnel — ${selected.name}`} closeLabel="Fermer la fiche Personnel" onClose={closeSelected}>
       {/* Administrateur, sur ordinateur : les 3 boutons sur une seule ligne (data-drawer-line, styles.css). */}
