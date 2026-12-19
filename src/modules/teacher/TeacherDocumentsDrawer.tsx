@@ -10,7 +10,7 @@ import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui";
-import { ButtonLoading } from "../../components/ui";
+import { ButtonLoading, FileChooserButton } from "../../components/ui";
 
 export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { user: AppUser; school: School; year: SchoolYear; data: TeacherPortalData; onClose: () => void }) {
   const learning = useTeacherLearning(user, school.id, year.id, data.teacher?.id);
@@ -57,7 +57,7 @@ export function TeacherDocumentsDrawer({ user, school, year, data, onClose }: { 
       <input className="input" placeholder="Titre *" value={title} onChange={(event) => setTitle(event.target.value)} />
       <input className="input" placeholder="Chapitre ou thème" value={chapter} onChange={(event) => setChapter(event.target.value)} />
       <textarea className="input min-h-20" placeholder="Description" value={description} onChange={(event) => setDescription(event.target.value)} />
-      <input className="input" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png" onChange={(event) => setFile(event.target.files?.[0])} />
+      <FileChooserButton aria-label="Fichier du document" buttonLabel="Choisir un fichier" chosenLabel={file?.name} accept=".pdf,.doc,.docx,.ppt,.pptx,.jpg,.jpeg,.png" onChange={(event) => setFile(event.target.files?.[0])} />
       <button type="button" className="primary-button justify-center" disabled={busy || !file || !title.trim()} onClick={() => void submit()}><ButtonLoading busy={busy} label="Envoi du document…" shortLabel="Envoi…">{"Ajouter le document"}</ButtonLoading></button>
     </div>}
     <div className="grid gap-2">{learning.documents.filter((item) => !item.archived).map((item) => <article key={item.id} className="rounded border border-slate-200 p-3">

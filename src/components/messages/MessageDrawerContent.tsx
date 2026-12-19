@@ -5,6 +5,7 @@ import { administrativeSenderDetails, sentMessageRecipientLabel } from "../../ut
 import { MessageReplyBox } from "./MessageReplyBox";
 import { MessageAttachments } from "./MessageAttachments";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { SenderNameAndFunction } from "./SenderNameAndFunction";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import "./messagerie.css";
 
@@ -277,8 +278,9 @@ export function MessageDrawerContent({
       <article className={`msg-carte rounded p-3 text-sm ${messageCardClassName}`} data-message-direction={sent ? "envoye" : "recu"}>
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="msg-texte-fort break-words font-semibold">
-              {sender.role === "École" || !sender.role ? sender.name : sender.type === "school" ? `${sender.name} — ${sender.role}` : `${sender.role} : ${sender.name}`}
+            <p className="msg-texte-fort min-w-0 break-words font-semibold">
+              {/* 19/12/2026 : plus de « Parent : » devant le nom d’un parent (« Parent de : » est dessous). */}
+              <SenderNameAndFunction name={sender.name} role={sender.role === "École" ? undefined : sender.type === "parent" ? (sender.children.length > 0 ? undefined : "Parent") : sender.role} />
             </p>
             {sender.children.length > 0 && (
               <p className="msg-texte-doux break-words text-xs font-semibold">
@@ -310,7 +312,7 @@ export function MessageDrawerContent({
         <p className="msg-texte mt-3 break-words text-sm font-semibold">
           {senderIsParent || parentDisciplineMessage ? `Objet : ${messageSubject}` : messageSubject}
         </p>
-        <p className="msg-texte mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
+        <p className="msg-texte msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-sm leading-6">{message.body}</p>
         <MessageAttachments message={message} />
         <MessageReplyBox message={message} user={user} schoolYearId={message.schoolYearId} senderRole={senderRoleOf(message)} />
         <p className="msg-texte-doux mt-2 text-xs">{formatFeedDate(message.createdAt)}</p>
@@ -328,7 +330,7 @@ export function MessageDrawerContent({
           </span>
         </div>
         {item.notificationSenderLabel && <p className="mt-1 break-words text-sm font-semibold text-slate-700">{item.notificationSenderLabel}</p>}
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
+        <p className="msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{item.preview}</p>
         {item.notification.type === "availability" && (user.role === "study_director" || user.role === "teacher") && onOpenAvailabilityRequests && (
           <button type="button" className="secondary-button mt-3" onClick={() => onOpenAvailabilityRequests(item.notification.requestId)}>
             Ouvrir la demande d’indisponibilité

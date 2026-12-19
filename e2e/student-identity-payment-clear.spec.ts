@@ -90,7 +90,7 @@ test("Admin/Secrétaire anti-doublon et Caissier A → × → B, fixtures Stagin
     }
     await target.setViewportSize({ width: 1440, height: 900 });
     await drawer.getByLabel("Nom", { exact: true }).fill(nom);
-    await drawer.getByLabel("Postnom", { exact: true }).fill(postnom);
+    await drawer.getByLabel("Post-nom", { exact: true }).fill(postnom);
     await drawer.getByLabel("Prénom", { exact: true }).fill(prenom);
     await drawer.getByPlaceholder("jj/mm/aaaa").pressSequentially("02042013");
     await drawer.getByRole("combobox", { name: "Classe", exact: true }).selectOption("1ère Primaire");

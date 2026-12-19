@@ -281,8 +281,8 @@ test.describe("Publication et archives : chaîne authentifiée isolée", () => {
       expect(notices.docs[0].data().body).not.toMatch(/80\s*%|100\s*CDF/);
       await fit(page);
       parent = await browserFor(browser, "parent");
-      await parent.page.getByRole("button", { name: "Boîte à Messagerie", exact: true }).click();
-      await expect(parent.page.getByRole("dialog", { name: "Boîte à Messagerie", exact: true })).toContainText("Publication des cotes");
+      await parent.page.getByRole("button", { name: "Messagerie", exact: true }).click();
+      await expect(parent.page.getByRole("dialog", { name: "Messagerie", exact: true })).toContainText("Publication des cotes");
       await parent.page.getByRole("button", { name: "Ouvrir les cotes de mon enfant", exact: true }).click();
       await expect(parent.page.getByRole("region", { name: "Cotes publiées de l'enfant" })).toContainText("32 / 40");
       await parent.page.getByRole("button", { name: "Fermer les cotes de mes enfants", exact: true }).click();

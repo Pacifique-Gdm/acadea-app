@@ -1401,7 +1401,7 @@ export function PlatformModule({
             ]} />
             {/* Lot 25 : actualisation et cloche, comme chez l'Administrateur. */}
             <RefreshArrow onRefresh={() => { setHeaderRefreshToken((value) => value + 1); onRefresh?.(); }} className="h-8 w-8 shrink-0" iconClassName="h-4 w-4" />
-            <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
+            <button type="button" onClick={() => { platformInbox.start(); setMessagingOpen(true); }} className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center text-slate-500 transition hover:text-ink" title="Messagerie" aria-label="Messagerie">
               <Bell className="h-4 w-4" />
               {platformUnread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">{platformUnread}</span>}
             </button>

@@ -219,7 +219,7 @@ export function StudentForm({
     >
       <Field label="Matricule" value={form.matricule || "Généré automatiquement"} onChange={() => undefined} disabled />
       <Field label="Nom" value={form.nom} onChange={(value) => setForm({ ...form, nom: value })} />
-      <Field label="Postnom" value={form.postnom} onChange={(value) => setForm({ ...form, postnom: value })} />
+      <Field label="Post-nom" value={form.postnom} onChange={(value) => setForm({ ...form, postnom: value })} />
       <Field label="Prénom" value={form.prenom} onChange={(value) => setForm({ ...form, prenom: value })} />
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Sexe

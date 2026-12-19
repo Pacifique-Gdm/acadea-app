@@ -141,7 +141,7 @@ describe("finalisation du module Coordination", () => {
     expect(portal).toContain('className="sticky top-0 z-20 w-full border-b');
     expect(portal).toContain('className="flex flex-wrap');
     expect(portal).toContain("<RefreshArrow onRefresh={refreshCoordination}");
-    expect(portal).toContain('aria-label="Boîte à Messagerie"');
+    expect(portal).toContain('aria-label="Messagerie"');
     expect(portal).toContain("useCoordinationInbox");
     expect(portal).toContain("inbox.unreadCount");
     expect(portal).toContain("<MessagingDrawerShell");

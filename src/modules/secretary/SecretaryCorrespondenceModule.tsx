@@ -18,7 +18,7 @@ import { CORRESPONDENCE_DELIVERY_MODES, correspondenceDeliveryModeLabel } from "
 import { SecretaryDocumentDeleteDialog } from "./SecretaryDocumentDeleteDialog";
 import { userFacingError } from "../../utils/userFacingError";
 import { frenchLongDate } from "../../utils/frenchDate";
-import { ButtonLoading, LoadingSkeleton } from "../../components/ui";
+import { ButtonLoading, FileChooserButton, LoadingSkeleton } from "../../components/ui";
 
 const initialInput = { direction: "incoming" as CorrespondenceDirection, date: new Date().toISOString().slice(0, 10), subject: "", sender: "", recipient: "", content: "", copiePourInformation: "", status: "received" as CorrespondenceStatus };
 
@@ -231,7 +231,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
       <input className="input" placeholder="Expéditeur" value={input.sender} disabled={readOnly} onChange={(event) => setInput({ ...input, sender: event.target.value })} />
       <input className="input" placeholder="Destinataire" value={input.recipient} disabled={readOnly} onChange={(event) => setInput({ ...input, recipient: event.target.value })} />
       {input.direction === "incoming" && <>
-        <input aria-label="Pièce jointe" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" disabled={readOnly} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        <FileChooserButton aria-label="Pièce jointe" buttonLabel="Choisir la pièce jointe" chosenLabel={file?.name} emptyLabel="Aucune pièce jointe choisie" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" disabled={readOnly} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
         {editing?.attachment && <button type="button" className="text-left text-blue-700 underline" onClick={() => void viewAttachment(editing)}>Voir la pièce jointe</button>}
       </>}
       {!readOnly && <button className="primary-button justify-center" disabled={busy} type="submit"><ButtonLoading busy={busy} label="Enregistrement du courrier…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>}

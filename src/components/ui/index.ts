@@ -19,3 +19,5 @@ export { ErrorNotice } from "./ErrorNotice";
 export { RECONNECT_EVENT, requestReconnect } from "./reconnect";
 export { PersonNameFields } from "./PersonNameFields";
 export { DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftFrom, personNameOf, personNameDraftProblem, personNamePayload, autoLoginEmail, type PersonNameDraft } from "./personNameDraft";
+export { FileChooserButton } from "./FileChooserButton";
+export { FrenchDateField, FRENCH_DATE_ERROR } from "./FrenchDateField";
