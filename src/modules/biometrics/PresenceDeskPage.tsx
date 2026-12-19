@@ -1,0 +1,315 @@
+// Lot 2 présence par empreintes : « Empreintes et Cartes » (maquettes P2a et P2b validées par Pacifique, 19/12/2026).
+// - P2a « Élèves » : le Directeur de discipline, pour les élèves de SES sections seulement ;
+// - P2b « Enseignants et personnel » : l'Administrateur et le Secrétaire, ensemble, pour tout le personnel.
+// Le serveur choisit ce que chacun voit et vérifie chaque action (jamais une autre école, tout est tracé,
+// une présence saisie à la main n'est jamais remplacée). Aucun écran ne lit la base directement.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Minus } from "lucide-react";
+import {
+  acceptBiometricPassageRequest, assignBiometricNumberRequest, countPastBiometricPassagesRequest, ignoreBiometricPassagesRequest, requestBiometricOverview,
+  type BiometricDeskPerson, type BiometricOverview, type BiometricPassageRow,
+} from "../../services/provisioning";
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { LoadingSkeleton } from "../../components/ui/Skeleton";
+import { ButtonLoading } from "../../components/ui/ButtonLoading";
+import { Notice } from "../../components/ui/Notice";
+import { dateHourText, hourText } from "../../utils/schoolTime.js";
+import {
+  acceptedPassages, dayLateAfter, dayText, driftText, functionGroup, groupUnknownNumbers, outcomeLabel, outcomeTone, passagesToCheck, personFunction,
+  schoolToday, schoolZoneLabel, shortClassName, shortDayText, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
+} from "./presenceDesk";
+
+const TONE_CLASS: Record<Tone, string> = {
+  ok: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  wait: "bg-amber-50 text-amber-900 border-amber-200",
+  grey: "bg-slate-100 text-slate-700 border-slate-200",
+  bad: "bg-red-50 text-red-800 border-red-200",
+};
+
+export function Pill({ tone, children }: { tone: Tone; children: React.ReactNode }) {
+  return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${TONE_CLASS[tone]}`}>{children}</span>;
+}
+
+export function Card({ title, description, children, wide = false, id }: { title: string; description?: React.ReactNode; children: React.ReactNode; wide?: boolean; id?: string }) {
+  return <section id={id} className={`grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4 ${wide ? "lg:col-span-2" : ""}`}>
+    <div className="min-w-0">
+      <h3 className="break-words text-base font-bold text-ink">{title}</h3>
+      {description && <p className="mt-1 break-words text-sm text-slate-600">{description}</p>}
+    </div>
+    {children}
+  </section>;
+}
+
+export function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 py-1.5 text-sm last:border-b-0">
+    <span className="min-w-0 text-slate-600">{label}</span>
+    <span className="min-w-0 text-right font-semibold text-ink">{children}</span>
+  </div>;
+}
+
+const personKey = (personType: string | null, personId: string | null) => `${personType}:${personId}`;
+
+/** « 18/12 à 07 h 25 », « 18/12, à vérifier » ou « aucun passage compté ». */
+export function lastPassageText(person: BiometricDeskPerson) {
+  const last = person.last;
+  if (!last?.localDate) return "aucun passage compté";
+  if (last.outcome === "to_check" || last.outcome === "incomplete") return `${shortDayText(last.localDate)}, à vérifier`;
+  return last.localTime ? `${shortDayText(last.localDate)} à ${hourText(last.localTime)}` : shortDayText(last.localDate);
+}
+
+function EnrollState({ label, at, inline = false }: { label: "Empreinte" | "Carte"; at: string | null; inline?: boolean }) {
+  const text = at ? "enregistrée" : "pas encore";
+  if (inline) return <Pill tone={at ? "ok" : "grey"}>{label} : {text}</Pill>;
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-ink">
+    {at ? <Check className="h-4 w-4 text-emerald-600" aria-hidden /> : <Minus className="h-4 w-4 text-slate-400" aria-hidden />}{at ? "Enregistrée" : "Pas encore"}
+  </span>;
+}
+
+function NumberCell({ person }: { person: BiometricDeskPerson }) {
+  return person.terminalNumber ? <span className="whitespace-nowrap font-mono font-bold text-ink">{person.terminalNumber}</span> : <Pill tone="wait">Sans matricule</Pill>;
+}
+
+type Props = { schoolId: string; scope: "students" | "personnel" };
+
+export function PresenceDeskPage({ schoolId, scope }: Props) {
+  const students = scope === "students";
+  const [overview, setOverview] = useState<BiometricOverview | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [actionError, setActionError] = useState<unknown>(null);
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [assigning, setAssigning] = useState<{ number: string; personKey: string } | null>(null);
+  const [assigned, setAssigned] = useState<{ number: string; name: string; count: number } | null>(null);
+  const [filter, setFilter] = useState("");
+  const [active, setActive] = useState<"numbers" | "passages" | "pending">("pending");
+  const sections = useRef<Record<string, HTMLDivElement | null>>({});
+  const today = schoolToday(overview?.timeZone);
+
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try { setOverview(await requestBiometricOverview({ schoolId, date: schoolToday(overview?.timeZone), withPending: true })); }
+    catch (error) { setLoadError(error); }
+  // Le fuseau vient de la première lecture ; on ne relit pas à chaque changement.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [schoolId]);
+  useEffect(() => { void load(); }, [load]);
+
+  const people = useMemo(() => overview?.people ?? [], [overview]);
+  const byKey = useMemo(() => new Map(people.map((person) => [personKey(person.personType, person.personId), person])), [people]);
+  const passages = useMemo(() => overview?.passages ?? [], [overview]);
+  const pending = useMemo(() => overview?.pending ?? [], [overview]);
+  const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
+  const accepted = useMemo(() => acceptedPassages(passages), [passages]);
+  const unknownNumbers = useMemo(() => groupUnknownNumbers(pending), [pending]);
+  const pendingCount = toCheck.length + unknownNumbers.length;
+  const groupOf = useCallback((person: BiometricDeskPerson) => students ? shortClassName(person.className) || "Sans classe" : functionGroup(person), [students]);
+  const groups = useMemo(() => {
+    const counts = new Map<string, number>();
+    people.forEach((person) => counts.set(groupOf(person), (counts.get(groupOf(person)) ?? 0) + 1));
+    return [...counts.entries()].sort((left, right) => left[0].localeCompare(right[0], "fr", { numeric: true }));
+  }, [people, groupOf]);
+  const shownPeople = filter ? people.filter((person) => groupOf(person) === filter) : people;
+  const lastSync = (overview?.terminals ?? []).map((terminal) => terminal.lastSyncAt).filter(Boolean).sort().pop() ?? null;
+  const lateAfter = dayLateAfter(passages);
+  const zone = schoolZoneLabel(overview?.timeZone);
+  const peopleWord = students ? (people.length > 1 ? "élèves" : "élève") : (people.length > 1 ? "membres" : "membre");
+
+  const nameOf = (passage: BiometricPassageRow) => byKey.get(personKey(passage.personType, passage.personId))?.name ?? (passage.personId ? "Personne de l'école" : "Numéro inconnu");
+  const detailOf = (passage: BiometricPassageRow) => {
+    const person = byKey.get(personKey(passage.personType, passage.personId));
+    if (!person) return "";
+    return students ? shortClassName(person.className) : personFunction(person);
+  };
+
+  async function run(key: string, action: () => Promise<string | void>) {
+    setBusy(key); setActionError(null); setMessage("");
+    try {
+      const done = await action();
+      if (done) setMessage(done);
+      await load();
+    } catch (error) { setActionError(error); }
+    finally { setBusy(""); }
+  }
+
+  const accept = (passage: BiometricPassageRow) => run(`accept:${passage.id}`, async () => {
+    await acceptBiometricPassageRequest({ schoolId, passageId: passage.id });
+    return `Heure ${hourText(passage.correctedLocalTime)} acceptée pour ${nameOf(passage)}.`;
+  });
+  const ignore = (key: string, passageIds: string[]) => run(`ignore:${key}`, async () => {
+    for (let start = 0; start < passageIds.length; start += 100) await ignoreBiometricPassagesRequest({ schoolId, passageIds: passageIds.slice(start, start + 100) });
+    return passageIds.length > 1 ? `${passageIds.length} passages ignorés (gardés dans l'historique).` : "Passage ignoré (gardé dans l'historique).";
+  });
+  const assign = (group: UnknownNumber) => {
+    const person = assigning ? byKey.get(assigning.personKey) : undefined;
+    if (!person) return;
+    void run(`assign:${group.number}`, async () => {
+      await assignBiometricNumberRequest({ schoolId, personType: person.personType, personId: person.personId, number: group.number });
+      setAssigning(null);
+      setAssigned({ number: group.number, name: person.name, count: group.count });
+    });
+  };
+  const countPast = () => assigned && run(`count:${assigned.number}`, async () => {
+    const result = await countPastBiometricPassagesRequest({ schoolId, number: assigned.number });
+    setAssigned(null);
+    const manual = result.manualKept ? ` ${result.manualKept} présence(s) saisie(s) à la main gardée(s).` : "";
+    return `${result.counted} passage(s) compté(s) pour le n° ${assigned.number}.${manual}`;
+  });
+
+  const jump = (target: "numbers" | "passages" | "pending") => {
+    setActive(target);
+    sections.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
+  if (!overview) return <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être chargés" onRetry={load} />;
+
+  const tabs = [
+    { key: "numbers" as const, title: "Numéros", detail: `${people.length} ${peopleWord}` },
+    { key: "passages" as const, title: "Passages", detail: `${passages.length} aujourd'hui` },
+    { key: "pending" as const, title: "À traiter", detail: String(pendingCount) },
+  ];
+
+  return <div className="grid min-w-0 gap-4" data-presence-desk={scope}>
+    <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Parties de l'écran">
+      {tabs.map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={active === tab.key} onClick={() => jump(tab.key)}
+        className={`grid min-w-0 rounded border px-2 py-2 text-center text-sm font-bold ${active === tab.key ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-ink"}`}>
+        <span className="truncate">{tab.title}</span><small className={`truncate text-xs font-semibold ${active === tab.key ? "text-white/80" : "text-slate-500"}`}>{tab.detail}</small>
+      </button>)}
+    </div>
+    {message && <Notice tone="info" role="status">{message}</Notice>}
+    <ErrorNotice error={actionError} />
+    {loadError && <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être rechargés" onRetry={load} />}
+
+    <div ref={(node) => { sections.current.pending = node; }} className="grid min-w-0 scroll-mt-4 gap-4 lg:grid-cols-2">
+      <Card title="À vérifier : heure du terminal" description={students ? "L'horloge du terminal était fausse : aucune présence n'a été écrite toute seule." : "L'horloge du terminal était fausse : rien n'a été compté tout seul."}>
+        {toCheck.length === 0 && accepted.length === 0 && <p className="text-sm text-slate-500">Aucun passage à vérifier.</p>}
+        {toCheck.map((passage) => <div key={passage.id} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" data-to-check>
+          <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{passage.personNumber} · {nameOf(passage)}</b><Pill tone="wait">{passage.outcome === "incomplete" ? "Incomplet" : "À vérifier"}</Pill></div>
+          {detailOf(passage) && <Line label={students ? "Classe" : "Fonction"}>{detailOf(passage)}</Line>}
+          {passage.localDate !== today && <Line label="Jour">{dayText(passage.localDate)}</Line>}
+          <Line label="Heure du terminal"><span className="whitespace-nowrap">{hourText(passage.localTime)}</span></Line>
+          {passage.outcome === "incomplete"
+            ? <Line label="Vérification">{verificationLabel(passage.verification)} seule (carte et empreinte exigées)</Line>
+            : <Line label="Écart d'horloge"><span className="whitespace-nowrap">{driftText(passage.clockDriftSeconds)}</span></Line>}
+          {passage.correctedLocalTime && <Line label="Heure corrigée proposée"><span className="whitespace-nowrap">{hourText(passage.correctedLocalTime)}</span></Line>}
+          <div className="mt-1 grid gap-2 sm:grid-cols-2">
+            {passage.outcome === "to_check" && passage.correctedLocalTime && <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void accept(passage)}>
+              <ButtonLoading busy={busy === `accept:${passage.id}`} label="Acceptation…">{`Accepter ${hourText(passage.correctedLocalTime)}`}</ButtonLoading>
+            </button>}
+            <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(passage.id, [passage.id])}>
+              <ButtonLoading busy={busy === `ignore:${passage.id}`} label="Ignorer…">Ignorer</ButtonLoading>
+            </button>
+          </div>
+        </div>)}
+        {accepted.map((passage) => <div key={passage.id} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" data-accepted>
+          <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{passage.personNumber} · {nameOf(passage)}</b><Pill tone="ok">Accepté</Pill></div>
+          <Line label="Heure acceptée"><span className="whitespace-nowrap">{hourText(passage.resolution?.acceptedLocalTime ?? passage.correctedLocalTime)}</span> (terminal : <span className="whitespace-nowrap">{hourText(passage.localTime)}</span>)</Line>
+          <Line label="Par">{passage.resolution?.byName ?? "—"}{passage.resolution?.at ? `, ${dateHourText(passage.resolution.at, overview.timeZone)}` : ""}</Line>
+        </div>)}
+      </Card>
+
+      <Card title="Numéros inconnus" description="Ce numéro n'est le matricule de personne dans l'école (ancien numéro, faute de frappe…). Il peut être un élève ou un membre du personnel.">
+        {unknownNumbers.length === 0 && !assigned && <p className="text-sm text-slate-500">Aucun numéro inconnu.</p>}
+        {assigned && <div className="grid min-w-0 gap-2 rounded border border-slate-200 p-3" data-assigned>
+          <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">N° {assigned.number} → {assigned.name}</b><Pill tone="ok">Attribué</Pill></div>
+          <p className="rounded bg-slate-50 p-2 text-sm text-slate-700">{assigned.count > 1 ? `${assigned.count} passages déjà reçus` : "1 passage déjà reçu"} avec ce numéro ne {assigned.count > 1 ? "comptent" : "compte"} pas encore. Une présence saisie à la main n'est jamais remplacée.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void countPast()}><ButtonLoading busy={busy === `count:${assigned.number}`} label="Comptage…">Les compter aussi</ButtonLoading></button>
+            <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigned(null)}>Plus tard</button>
+          </div>
+        </div>}
+        {unknownNumbers.map((group) => {
+          const looksLikeMatricule = /^(ACD\d{6,}|PER\d{6,})$/.test(group.number);
+          const open = assigning?.number === group.number;
+          return <div key={group.number} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3" data-unknown-number={group.number}>
+            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">N° {group.number}</b><Pill tone="grey">Inconnu</Pill></div>
+            <Line label="Passages">{unknownPassagesText(group)}</Line>
+            {looksLikeMatricule && <p className="break-words text-sm text-slate-600">Ce numéro a la forme d'un matricule qui n'existe pas dans l'école : vérifiez le numéro tapé sur le terminal.</p>}
+            {open && <label className="grid gap-1 text-sm font-semibold text-slate-700">{students ? "Élève" : "Membre du personnel"}
+              <select className="input" value={assigning.personKey} onChange={(event) => setAssigning({ number: group.number, personKey: event.target.value })}>
+                <option value="">Choisir</option>
+                {people.map((person) => <option key={personKey(person.personType, person.personId)} value={personKey(person.personType, person.personId)}>{person.name} · {groupOf(person)}</option>)}
+              </select>
+            </label>}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {!looksLikeMatricule && (open
+                ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy) || !assigning.personKey} onClick={() => assign(group)}><ButtonLoading busy={busy === `assign:${group.number}`} label="Attribution…">Attribuer</ButtonLoading></button>
+                : <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigning({ number: group.number, personKey: "" })}>{students ? "Attribuer à un élève" : "Attribuer à un membre"}</button>)}
+              {open
+                ? <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigning(null)}>Annuler</button>
+                : <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(group.number, group.passageIds)}><ButtonLoading busy={busy === `ignore:${group.number}`} label="Ignorer…">Ignorer</ButtonLoading></button>}
+            </div>
+          </div>;
+        })}
+      </Card>
+    </div>
+
+    <div ref={(node) => { sections.current.numbers = node; }} className="scroll-mt-4">
+      <Card title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
+        <select className="input" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
+          <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
+          {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
+        </select>
+        {shownPeople.length === 0 && <p className="text-sm text-slate-500">{students ? "Aucun élève dans vos sections." : "Aucun membre du personnel."}</p>}
+        <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-people-list>
+          {shownPeople.map((person) => <div key={personKey(person.personType, person.personId)} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3">
+            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{person.name}</b><NumberCell person={person} /></div>
+            <small className="break-words text-xs text-slate-600">{groupOf(person) === "Enseignants" ? personFunction(person) : groupOf(person)} · dernier passage : {lastPassageText(person)}</small>
+            <div className="flex flex-wrap gap-1"><EnrollState label="Empreinte" at={person.fingerprintAt} inline /><EnrollState label="Carte" at={person.cardAt} inline /></div>
+          </div>)}
+        </div>
+        {shownPeople.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-people-table>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-600"><tr>
+              {["Nom", "Numéro pour le terminal", students ? "Classe" : "Fonction", "Empreinte", "Carte", "Dernier passage"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
+            </tr></thead>
+            <tbody>{shownPeople.map((person) => <tr key={personKey(person.personType, person.personId)} className="border-t border-slate-100">
+              <td className="px-3 py-2 font-semibold text-ink">{person.name}</td>
+              <td className="px-3 py-2"><NumberCell person={person} /></td>
+              <td className="px-3 py-2">{students ? shortClassName(person.className) : personFunction(person)}</td>
+              <td className="px-3 py-2"><EnrollState label="Empreinte" at={person.fingerprintAt} /></td>
+              <td className="px-3 py-2"><EnrollState label="Carte" at={person.cardAt} /></td>
+              <td className="whitespace-nowrap px-3 py-2">{lastPassageText(person)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+      </Card>
+    </div>
+
+    <div ref={(node) => { sections.current.passages = node; }} className="scroll-mt-4">
+      <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi à ${hourText(dateHourText(lastSync, overview.timeZone).slice(-7).replace(/\u00a0/g, " ").replace(" h ", ":"))}` : "aucun envoi reçu"].filter(Boolean).join(" · ")}>
+        {passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
+        <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-passages-list>
+          {passages.map((passage) => {
+            const person = byKey.get(personKey(passage.personType, passage.personId));
+            const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
+            return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
+              <div className="min-w-0"><b className="block break-words text-sm text-ink">{nameOf(passage)}</b>
+                <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.outcome === "to_check" ? "heure du terminal" : ""].filter(Boolean).join(" · ")}</small></div>
+              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></div>
+            </div>;
+          })}
+        </div>
+        {passages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-600"><tr>
+              {["Heure", "Numéro pour le terminal", students ? "Élève" : "Membre", students ? "Classe" : "Fonction", "Vérification", "Résultat"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
+            </tr></thead>
+            <tbody>{passages.map((passage) => {
+              const person = byKey.get(personKey(passage.personType, passage.personId));
+              const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
+              return <tr key={passage.id} className="border-t border-slate-100">
+                <td className="whitespace-nowrap px-3 py-2 font-semibold">{hourText(passage.localTime)}</td>
+                <td className="whitespace-nowrap px-3 py-2 font-mono">{passage.personNumber}</td>
+                <td className="px-3 py-2">{nameOf(passage)}</td>
+                <td className="px-3 py-2">{detailOf(passage) || "—"}</td>
+                <td className="px-3 py-2">{verificationLabel(passage.verification)}</td>
+                <td className="px-3 py-2"><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>}
+      </Card>
+    </div>
+  </div>;
+}

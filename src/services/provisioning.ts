@@ -550,6 +550,8 @@ export async function setSchoolAdminStatus(input: { schoolId: string; adminId: s
 }
 
 type ManageSchoolAction = "update" | "change-acronym" | "change-currency" | "rename-option" | "suspend" | "reactivate" | "delete";
+// Lot 2 présence (19/12/2026) : clé et réglage d'un terminal, Super admin seulement (voir manageTerminal).
+type TerminalAction = "terminal-key-issue" | "terminal-key-revoke" | "terminal-verification-rule";
 
 type ManageSchoolInput = {
   action: ManageSchoolAction;
@@ -603,4 +605,62 @@ export type PersonBiometricStatus = {
 };
 export async function requestPersonBiometricStatus(input: { schoolId: string; personType: "student" | "personnel"; personId: string }) {
   return provisionSchoolAccount<PersonBiometricStatus>({ action: "person-biometric-status", ...input });
+}
+
+/**
+ * Lot 2 présence (maquettes P1 à P3 validées par Pacifique) : écrans « Empreintes et Cartes » et « Fiche de présence ».
+ * Tout passe par le serveur (règle de la base inchangée : ces espaces restent fermés aux écrans).
+ * Élèves : Directeur de discipline (ses sections) ; personnel : Administrateur et Secrétaire.
+ */
+export type BiometricOutcome = "present" | "late" | "to_check" | "unknown_person" | "incomplete" | "not_school_day";
+export type BiometricVerification = "fingerprint" | "card" | "card_and_fingerprint" | "combination";
+export type BiometricPassageRow = {
+  id: string; personNumber: string; personType: "student" | "teacher" | "staff" | null; personId: string | null;
+  localDate: string; localTime: string; occurredAt: string; verification: BiometricVerification | null; outcome: BiometricOutcome;
+  flags: string[]; lateAfter: string | null; terminalId: string; terminalTime: string | null; clockDriftSeconds: number | null; correctedLocalTime: string | null;
+  resolution: { action: "accepted" | "ignored"; byName: string | null; at: string | null; acceptedLocalTime?: string | null; acceptedOutcome?: string | null } | null;
+  countedLater?: { byName: string | null; at: string | null } | null;
+};
+export type BiometricDeskPerson = {
+  personType: "student" | "teacher" | "staff"; personId: string; name: string; gender?: "F" | "M" | null;
+  className?: string; option?: string | null; role?: string | null; jobTitle?: string | null;
+  terminalNumber: string | null; fingerprintAt: string | null; cardAt: string | null; last: BiometricLastPassage | null;
+};
+export type BiometricOverview = {
+  scope: "students" | "teachers";
+  numbers: { number: string; personType: string; personId: string }[];
+  people: BiometricDeskPerson[];
+  passages: BiometricPassageRow[];
+  pending?: BiometricPassageRow[];
+  timeZone?: string;
+  terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
+};
+export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean }) {
+  return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
+}
+export function assignBiometricNumberRequest(input: { schoolId: string; personType: "student" | "teacher" | "staff"; personId: string; number: string }) {
+  return provisionSchoolAccount<{ personType: string; personId: string; number: string | null }>({ action: "assign-biometric-number", ...input });
+}
+export function acceptBiometricPassageRequest(input: { schoolId: string; passageId: string }) {
+  return provisionSchoolAccount<{ passageId: string; outcome: string; attendanceWritten: boolean }>({ action: "accept-biometric-passage", ...input });
+}
+export function ignoreBiometricPassagesRequest(input: { schoolId: string; passageIds: string[] }) {
+  return provisionSchoolAccount<{ ignored: number }>({ action: "ignore-biometric-passages", ...input });
+}
+export function countPastBiometricPassagesRequest(input: { schoolId: string; number: string }) {
+  return provisionSchoolAccount<{ counted: number; attendanceWritten: number; manualKept: number; skipped: number }>({ action: "count-past-biometric-passages", ...input });
+}
+
+/** Clé d'un terminal (montrée une seule fois), annulation, réglage « Carte ou empreinte » / « Carte et empreinte ». */
+export type TerminalActionResponse = { terminalId: string; key?: string; issuedAt?: string; keyStatus?: string; revokedAt?: string; verificationRule?: string };
+export async function manageTerminal(input: { action: TerminalAction; terminalId: string; verificationRule?: "card_or_fingerprint" | "card_and_fingerprint" }) {
+  const token = await getCurrentFirebaseIdToken();
+  const response = await fetch(resolveApiUrl("/api/manage-school"), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const payload = (await response.json().catch(() => ({}))) as TerminalActionResponse & { error?: string };
+  if (!response.ok) throw new Error(apiErrorMessage(response.status, payload, "Action sur le terminal impossible."));
+  return payload;
 }

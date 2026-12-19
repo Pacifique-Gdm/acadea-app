@@ -22,6 +22,7 @@ function fakeDb(seed: Record<string, Row>) {
   function query(name: string, filters: Array<[string, unknown]>) {
     return {
       where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+      limit: () => query(name, filters),
       get: async () => ({
         docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && key.split("/").length === 2)
           .filter((key) => filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap),
@@ -609,6 +610,31 @@ describe("droits de l'école selon la personne qui a pointé", () => {
     expect(forAdmin.passages.map((item: { personNumber: string }) => item.personNumber).sort()).toEqual(["40", "88"]);
     expect(forAdmin.teachers).toContainEqual({ id: "teacher-1", name: "Enseignant Fictif" });
     for (const overview of [forDd, forAdmin]) expect(JSON.stringify(overview)).not.toMatch(/keyHash|acs_/);
+  });
+
+  it("lot 2 (écrans) : passages encore à traiter des autres jours, seulement ceux qu'on peut traiter, jamais ceux déjà traités", async () => {
+    const { db, rows, unknown, student } = await setup();
+    rows.set("biometricPassages/bp__ancien-traite", { id: "bp__ancien-traite", schoolId: "school-a", personNumber: "99", personType: null, personId: null, localDate: "2026-12-10", outcome: "unknown_person", resolution: { action: "ignored" } });
+    rows.set("biometricPassages/bp__autre-ecole", { id: "bp__autre-ecole", schoolId: "school-b", personNumber: "98", personType: null, personId: null, localDate: "2026-12-10", outcome: "unknown_person" });
+    const sans = await readBiometricOverview({ db, caller: ddPrimaire, body: { schoolId: "school-a", date: "2026-12-20" } });
+    expect(sans.pending).toEqual([]);
+    const forDd = await readBiometricOverview({ db, caller: ddPrimaire, body: { schoolId: "school-a", date: "2026-12-20", withPending: true } });
+    const ids = forDd.pending.map((row: Row) => row.id);
+    expect(ids).toContain(unknown);
+    expect(ids).toContain(student);
+    expect(ids).not.toContain("bp__ancien-traite");
+    expect(ids).not.toContain("bp__autre-ecole");
+    expect(forDd.timeZone).toBe("Africa/Kinshasa");
+    // Le Directeur d'une autre section ne voit pas l'élève à vérifier, seulement le numéro inconnu.
+    const forSecondaire = await readBiometricOverview({ db, caller: ddSecondaire, body: { schoolId: "school-a", date: "2026-12-20", withPending: true } });
+    expect(forSecondaire.pending.map((row: Row) => row.id)).not.toContain(student);
+    expect(forSecondaire.pending.map((row: Row) => row.id)).toContain(unknown);
+    // Accepté : il quitte « à traiter » et l'heure acceptée revient avec son résultat.
+    await accept(db, ddPrimaire, student);
+    const after = await readBiometricOverview({ db, caller: ddPrimaire, body: { schoolId: "school-a", date: "2026-12-14", withPending: true } });
+    expect(after.pending.map((row: Row) => row.id)).not.toContain(student);
+    const accepted = after.passages.find((row: Row) => row.id === student);
+    expect(accepted.resolution).toMatchObject({ action: "accepted", acceptedLocalTime: expect.any(String), acceptedOutcome: expect.any(String) });
   });
 
   it("numéros attribués à la main : uniques dans l'école, lettres et chiffres sans tiret, jamais un matricule, retrait possible", async () => {
