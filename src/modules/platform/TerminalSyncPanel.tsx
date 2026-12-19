@@ -101,7 +101,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
         {([["card_or_fingerprint", "Carte ou empreinte", "Par défaut. L'une des deux suffit."], ["card_and_fingerprint", "Carte et empreinte", "Les deux ensemble, sinon « incomplet »."]] as const).map(([value, label, hint]) =>
           <button key={value} type="button" role="radio" aria-checked={rule === value} disabled={Boolean(busy)} onClick={() => void choose(value)}
             className={`grid min-w-0 rounded border p-3 text-left ${rule === value ? "border-ink bg-slate-50 ring-1 ring-ink" : "border-slate-200 bg-white"}`}>
-            <b className="text-sm text-ink">{busy === `rule:${value}` ? "Enregistrement…" : label}</b><small className="text-xs text-slate-600">{hint}</small>
+            <b className="text-sm text-ink"><ButtonLoading busy={busy === `rule:${value}`} label="Enregistrement de la vérification exigée…" shortLabel="Enregistrement…">{label}</ButtonLoading></b><small className="text-xs text-slate-600">{hint}</small>
           </button>)}
       </div>
       <Notice tone="info">Le même réglage doit être fait sur le terminal.</Notice>
