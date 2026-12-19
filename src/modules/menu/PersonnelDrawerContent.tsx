@@ -19,6 +19,7 @@ import { personnelInSectionScope } from "./personnelSectionScope";
 import { useTeacherReadScope } from "../../hooks/useTeacherReadScope";
 import { printPersonnelListPdf, printPersonnelProfilePdf } from "../../utils/personnelPdf";
 import { PersonnelProfileReadOnly } from "../../components/personnel/PersonnelProfileReadOnly";
+import { TerminalEnrollmentPanel } from "../../components/biometrics/TerminalEnrollmentPanel";
 import { PersonnelPaymentHistory } from "../../components/personnel/PersonnelPaymentHistory";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -209,11 +210,15 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     </AdminDrawer>}
     {payrollOpen && selected && user.role === "school_admin" && <PersonnelPaymentHistory beneficiaryId={selected.id} school={school} onClose={() => setPayrollOpen(false)} />}
 
-    {!readOnly && editing && selected && <AdminDrawer title="Modifier le personnel" closeLabel="Fermer la modification" onClose={closeEdit}>
+    {!readOnly && editing && selected && <AdminDrawer title="Modifier le personnel" width="full" closeLabel="Fermer la modification" onClose={closeEdit}>
       <div className="grid min-w-0 gap-4">
         <EditSection title="1. IDENTIFICATION">
           {profile?.photoUrl && <img src={profile.photoUrl} alt={`Photo actuelle de ${selected.name}`} className="mx-auto h-32 w-28 rounded border object-contain"/>}
-          <label className="grid min-w-0 gap-1 text-sm font-semibold">Photo<input className="input min-w-0" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0])}/></label>
+          <div className="grid min-w-0 gap-1 text-sm font-semibold">Photo
+            {/* 19/12/2026 (Pacifique) : « Choisir une photo » en français, jamais « Choose File / No file chosen ». */}
+            <label className="secondary-button w-full min-w-0 cursor-pointer justify-center" data-choisir-photo>Choisir une photo
+              <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0])}/></label>
+            <span className="break-words text-xs font-normal text-slate-500">{photoFile ? photoFile.name : "Aucune photo choisie"}</span></div>
           <NativeField label="Matricule (automatique — lecture seule)" value={profile?.matricule || "Attribué automatiquement à l’enregistrement"} readOnly/>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2"><div className="col-span-full min-w-0"><PersonNameFields value={{ lastName: profileForm.lastName ?? "", middleName: profileForm.middleName ?? "", firstName: profileForm.firstName ?? "", gender: profileForm.gender ?? "" }} onChange={(next) => setProfileForm((current) => ({ ...current, lastName: next.lastName, middleName: next.middleName, firstName: next.firstName, gender: (next.gender || undefined) as PersonnelProfile["gender"] }))}/></div><NativeField label="Date de naissance" type="date" value={profileForm.birthDate ?? ""} onChange={(birthDate) => setProfileForm((current) => ({ ...current, birthDate }))}/><Field label="Lieu de naissance" value={profileForm.birthPlace ?? ""} onChange={(birthPlace) => setProfileForm((current) => ({ ...current, birthPlace }))}/></div>
         </EditSection>
@@ -223,6 +228,8 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
         <EditSection title="5. INFORMATIONS COMPLÉMENTAIRES"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Personne à contacter" value={profileForm.emergencyContactName ?? ""} onChange={(emergencyContactName) => setProfileForm((current) => ({ ...current, emergencyContactName }))}/><Field label="Lien avec la personne" value={profileForm.emergencyContactRelationship ?? ""} onChange={(emergencyContactRelationship) => setProfileForm((current) => ({ ...current, emergencyContactRelationship }))}/><Field label="Téléphone de la personne à contacter" value={profileForm.emergencyContactPhone ?? ""} onChange={(emergencyContactPhone) => setProfileForm((current) => ({ ...current, emergencyContactPhone }))}/></div></EditSection>
         <EditSection title="6. OBSERVATIONS"><label className="grid min-w-0 gap-1 text-sm font-semibold">Observations<textarea className="input min-h-32 min-w-0 resize-y" value={profileForm.observations ?? ""} onChange={(event) => setProfileForm((current) => ({ ...current, observations: event.target.value }))}/></label></EditSection>
         <EditSection title="7. INFORMATIONS SYSTÈME — LECTURE SEULE"><NativeField label="Date d’établissement de la fiche" value={dateShown(selected.createdAt)} readOnly/></EditSection>
+        {/* Maquette E4 (19/12/2026) : « Empreinte et carte » sous la fiche ; le numéro est le matricule sans tirets. */}
+        <TerminalEnrollmentPanel schoolId={school.id} personType="personnel" personId={selected.id} />
         <ErrorNotice error={errorLoad} onRetry={errorLoadRetry.retry} load="Le personnel n'a pas pu être chargé" /><ErrorNotice error={error} />
         <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={closeEdit}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void saveEdit()}><ButtonLoading busy={busy} label="Enregistrement de la fiche du personnel…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
       </div>

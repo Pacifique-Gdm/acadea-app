@@ -50,7 +50,7 @@ export function buildStudentChangeLog({ id, actor, previous, student, now }) {
 }
 
 const FIELD_LABELS = Object.freeze({
-  matricule: "Matricule", nom: "Nom", postnom: "Postnom", prenom: "Prénom", sexe: "Sexe", birthDate: "Date de naissance",
+  matricule: "Matricule", nom: "Nom", postnom: "Post-nom", prenom: "Prénom", sexe: "Sexe", birthDate: "Date de naissance",
   address: "Adresse", phone: "Téléphone", className: "Classe", classId: "Classe (référence)", subClassId: "Sous-classe",
   classOptionKey: "Option (référence)", section: "Section", option: "Option", parentId: "Parent", status: "Statut", photo: "Photo",
 });

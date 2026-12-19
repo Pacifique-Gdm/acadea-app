@@ -17,3 +17,8 @@ export function matriculeMatches(search: string, matricule?: string | null) {
 export function searchText(value: string) {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
+
+/** « ACD-27-0162 » → « ACD270162 » : le terminal refuse les tirets (décision de Pacifique du 18/12/2026). */
+export function terminalNumberOf(matricule?: string | null) {
+  return typeof matricule === "string" ? matricule.replace(/-/g, "").trim().toUpperCase() : "";
+}

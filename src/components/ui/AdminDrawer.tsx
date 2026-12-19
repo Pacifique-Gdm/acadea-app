@@ -32,7 +32,8 @@ export function AdminDrawer({
   footer?: ReactNode;
   onClose: () => void;
   closeLabel: string;
-  width?: "default" | "wide";
+  /** « full » : toute la largeur de l'interface, sur ordinateur aussi (demande de Pacifique du 19/12/2026). */
+  width?: "default" | "wide" | "full";
   adaptiveTheme?: boolean;
   /** Saisie en cours : la croix demande avant de l'abandonner. */
   dirty?: boolean;
@@ -138,7 +139,7 @@ export function AdminDrawer({
     <div className="fixed inset-0 z-50 bg-ink/30 p-3 backdrop-blur-sm" onMouseDown={onClose} role="presentation" data-drawer-overlay>
       <div
         ref={drawerRef}
-        className={`box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${width === "wide" ? "sm:max-w-3xl xl:max-w-4xl" : "sm:max-w-xl"}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" : ""}`}
+        className={`box-border ml-auto flex h-full min-h-0 w-full min-w-0 max-w-[calc(100vw-1.5rem)] flex-col rounded border border-slate-200 bg-white p-4 shadow-2xl relative ${width === "full" ? "" : width === "wide" ? "sm:max-w-3xl xl:max-w-4xl" : "sm:max-w-xl"}${adaptiveTheme ? " dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" : ""}`}
         onMouseDown={(event) => event.stopPropagation()}
         data-drawer-panel
         data-drawer-fresh
