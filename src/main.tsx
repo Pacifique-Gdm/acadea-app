@@ -12,6 +12,7 @@ import { PhoneBackHost } from "./components/layout/PhoneBackHost";
 import "./styles.css";
 import "./styles/lot2-fenetres.css";
 import "./styles/lateral.css";
+import "./styles/barreUneLigne.css";
 import { startLateralLayout } from "./utils/affichageLateral";
 
 // Esthétique 5 : apparence Clair / Sombre / Automatique (choix gardé sur l'appareil).
