@@ -951,7 +951,7 @@ export function MenuModule({
           </button>
           <button type="button" className="flex min-w-0 items-center gap-3 rounded border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-mint hover:bg-slate-50" onClick={() => onOpenBiometrics("cards")}>
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-slate-100 text-ink"><CreditCard className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1"><span className="block font-bold text-ink">Cartes</span><span className="mt-1 block break-words text-sm text-slate-500">Consulter les élèves avec une carte RFID associée.</span></span>
+            <span className="min-w-0 flex-1"><span className="block font-bold text-ink">Cartes</span><span className="mt-1 block break-words text-sm text-slate-500">Consulter les élèves avec une carte associée.</span></span>
             <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
           </button>
         </div>

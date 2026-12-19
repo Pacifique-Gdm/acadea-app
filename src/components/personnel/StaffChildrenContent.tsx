@@ -63,7 +63,7 @@ export function StaffChildrenContent({ school }: { school: School }) {
   }, [cacheKey, paymentSignal, headerRefresh]);
 
   return <section className="grid min-w-0 gap-4" data-staff-children>
-    {loading && !data && <BlockSkeleton className="h-32" label="Chargement de vos enfants" />}
+    {loading && !data && <BlockSkeleton className="h-32" label="Chargement de vos enfants…" />}
     {loading && !data && <PaymentListSkeleton />}
     <ErrorNotice error={error} onRetry={requestStaffChildrenRefresh} load="Vos enfants n'ont pas pu être chargés" />
     {!error && data && data.children.length === 0 && <Notice tone="info" role="status">{STAFF_NO_CHILDREN_MESSAGE}</Notice>}

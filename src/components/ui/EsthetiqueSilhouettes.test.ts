@@ -10,10 +10,12 @@ import { LoadingSkeleton } from "./Skeleton";
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 describe("Esthétique 2 — silhouettes de chargement", () => {
-  it("la silhouette est grise et animée ; le texte reste lu par les lecteurs d'écran, caché à l'œil", () => {
+  // 18/12/2026 (demande de Pacifique) : la brève description est maintenant visible sous la silhouette (plus cachée à l'œil).
+  it("la silhouette est grise et animée ; la brève description est visible et lue par les lecteurs d'écran", () => {
     const html = renderToStaticMarkup(createElement(LoadingSkeleton, { label: "Chargement des élèves…" }));
     expect(html).toContain('role="status"');
-    expect(html).toContain('<span class="sr-only">Chargement des élèves…</span>');
+    expect(html).toMatch(/<span data-testid="loading-caption" class="[^"]*">Chargement des élèves…<\/span>/);
+    expect(html).not.toContain("sr-only");
     expect(html).toContain("acadea-shimmer");
     expect(html).toContain("bg-slate-200");
     expect(html).toContain('aria-hidden="true"');
@@ -82,11 +84,11 @@ describe("Esthétique 2 — silhouettes de chargement", () => {
   it("les listes et tableaux principaux n'affichent plus un simple texte « Chargement… »", () => {
     for (const [path, label] of [
       ["../../modules/students/StudentsModule.tsx", "Chargement des élèves…"],
-      ["../../modules/control/ControlModule.tsx", "Chargement de l'historique..."],
-      ["../../components/layout/Header.tsx", "Chargement des notifications..."],
+      ["../../modules/control/ControlModule.tsx", "Chargement de l'historique…"],
+      ["../../components/layout/Header.tsx", "Chargement des notifications…"],
       ["../../modules/coordination/CoordinationStudents.tsx", "Chargement des élèves…"],
       ["../../modules/menu/PersonnelDrawerContent.tsx", "Chargement des personnels…"],
-      ["../../modules/platform/PlatformModule.tsx", "Chargement des données de cette école..."],
+      ["../../modules/platform/PlatformModule.tsx", "Chargement des données de cette école…"],
     ]) {
       const source = read(path);
       expect(source).toContain(`<LoadingSkeleton label="${label}"`);

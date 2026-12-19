@@ -3,7 +3,7 @@ import { ReliefTable } from "../dashboard/AccueilRelief";
 import { useMemo, useState } from "react";
 import { Ban, FileText, Fingerprint, Radio, RefreshCw } from "lucide-react";
 import { ActionSnackbar, AdminDrawer, FormPanel, SectionTitle, LoadingSkeleton } from "../../components/ui";
-import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssignedCard, hasEnrolledFingerprint, maskCardUid, resolveStudentBiometric } from "../../utils/biometrics";
+import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssignedCard, hasEnrolledFingerprint, maskCardUid, resolveStudentBiometric, SHOW_CARD_UID } from "../../utils/biometrics";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { Student } from "../../types";
 import { Notice } from "../../components/ui/Notice";
@@ -22,13 +22,13 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
     [isFingerprintMode, students],
   );
   const selectedStudent = visibleStudents.find((student) => student.id === selectedStudentId);
-  const unavailable = () => setMessage("Disponible après connexion d’un terminal ZKTeco via Acadéa Sync.");
+  const unavailable = () => setMessage("Bientôt disponible : l’empreinte et la carte s’enregistrent sur le terminal de l’école.");
 
   return (
     <section className="grid min-w-0 gap-4">
       <SectionTitle
         title={isFingerprintMode ? "Empreintes" : "Cartes"}
-        subtitle={isFingerprintMode ? "Élèves disposant d’une empreinte enregistrée." : "Élèves disposant d’une carte RFID associée."}
+        subtitle={isFingerprintMode ? "Élèves disposant d’une empreinte enregistrée." : "Élèves disposant d’une carte associée."}
       />
       {loading && <LoadingSkeleton label="Chargement des données biométriques…" shape="rows" />}
       {error && <Notice tone="error">{error}</Notice>}
@@ -45,7 +45,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
                 <th className="px-3 py-3">Nom</th>
                 <th className="px-3 py-3">Prénom</th>
                 <th className="px-3 py-3">Classe</th>
-                {!isFingerprintMode && <th className="px-3 py-3">UID</th>}
+                {!isFingerprintMode && SHOW_CARD_UID && <th className="px-3 py-3">UID</th>}
                 <th className="px-3 py-3">Statut</th>
                 <th className="px-3 py-3">Dernière mise à jour</th>
               </tr>
@@ -58,7 +58,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
                     <td className="px-3 py-3 font-semibold text-ink">{student.nom} {student.postnom}</td>
                     <td className="px-3 py-3">{student.prenom}</td>
                     <td className="px-3 py-3">{formatStudentClassName(student)}</td>
-                    {!isFingerprintMode && <td className="px-3 py-3 font-mono" title="UID masqué">{maskCardUid(biometric.cardUid)}</td>}
+                    {!isFingerprintMode && SHOW_CARD_UID && <td className="px-3 py-3 font-mono" title="UID masqué">{maskCardUid(biometric.cardUid)}</td>}
                     <td className="px-3 py-3">{isFingerprintMode ? fingerprintStatusLabels[biometric.fingerprintStatus] : cardStatusLabels[biometric.cardStatus]}</td>
                     <td className="px-3 py-3">{formatBiometricDate(isFingerprintMode ? biometric.fingerprintUpdatedAt : biometric.cardUpdatedAt)}</td>
                   </tr>
@@ -89,8 +89,8 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
           <div className="grid min-w-0 gap-4">
             <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
               <table className="min-w-[620px] w-full text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Date</th>{!isFingerprintMode && <th className="px-3 py-3">UID</th>}<th className="px-3 py-3">Action</th><th className="px-3 py-3">Utilisateur</th><th className="px-3 py-3">Terminal</th></tr></thead>
-                <tbody><tr className="border-t border-slate-100"><td colSpan={isFingerprintMode ? 4 : 5} className="px-3 py-8 text-center text-slate-500">Aucun historique disponible.</td></tr></tbody>
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-3 py-3">Date</th>{!isFingerprintMode && SHOW_CARD_UID && <th className="px-3 py-3">UID</th>}<th className="px-3 py-3">Action</th><th className="px-3 py-3">Utilisateur</th><th className="px-3 py-3">Terminal</th></tr></thead>
+                <tbody><tr className="border-t border-slate-100"><td colSpan={isFingerprintMode || !SHOW_CARD_UID ? 4 : 5} className="px-3 py-8 text-center text-slate-500">Aucun historique disponible.</td></tr></tbody>
               </table>
             </div></ReliefTable>
           </div>

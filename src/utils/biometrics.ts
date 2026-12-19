@@ -2,6 +2,9 @@ import type { CardStatus, FingerprintStatus, Student, StudentBiometric } from ".
 import { defaultStudentBiometric } from "./studentUtils";
 import { formatDateAtHour } from "./roleLabels";
 
+/** 18/12/2026 (demande de Pacifique) : le numéro (UID) de la carte est caché pour l'instant ; la donnée reste enregistrée. */
+export const SHOW_CARD_UID: boolean = false;
+
 export const fingerprintStatusLabels: Record<FingerprintStatus, string> = {
   not_enrolled: "Non enregistrée",
   enrolled: "Enregistrée",

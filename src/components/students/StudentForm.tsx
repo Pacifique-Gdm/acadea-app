@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CheckCircle2, Fingerprint, Plus, Radio, X } from "lucide-react";
 import { Field, ImageUploadField, PasswordField, PersonNameFields, emptyPersonName, personNameOf, type PersonNameDraft } from "../ui";
-import { cardStatusLabels, fingerprintStatusLabels, resolveStudentBiometric } from "../../utils/biometrics";
+import { cardStatusLabels, fingerprintStatusLabels, resolveStudentBiometric, SHOW_CARD_UID } from "../../utils/biometrics";
 import { getClassSection } from "../../utils/studentClasses";
 import { resolveStudentParentClass, schoolClassRecordId, secondarySubclassesForOption, studentSchoolClassOptionKey, validateSubclassCreation } from "../../services/schoolSubclasses";
 import { nextSubclassLetters } from "../../utils/subclassLetters.js";
@@ -374,18 +374,19 @@ export function StudentForm({
             <div className="flex items-center gap-2 font-semibold text-ink"><Fingerprint className="h-4 w-4" /> Empreinte</div>
             <p className="text-sm text-slate-600">Statut : <span className="font-semibold text-ink">{fingerprintStatusLabels[biometric.fingerprintStatus]}</span></p>
             <div className={`grid transition-all duration-300 ${showFingerprintMessage ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!showFingerprintMessage}>
-              <Notice tone="error"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></Notice>
+              <Notice tone="error"><span className="block py-3">Bientôt disponible : l’empreinte et la carte s’enregistrent sur le terminal de l’école.</span></Notice>
             </div>
             <button type="button" className="secondary-button justify-center" onClick={() => { setShowFingerprintMessage(true); setFingerprintMessageTrigger((trigger) => trigger + 1); }}>
               <Fingerprint className="h-4 w-4" /> Enregistrer l’empreinte
             </button>
           </div>
           <div className="grid min-w-0 gap-3 rounded border border-slate-100 bg-slate-50 p-3">
-            <div className="flex items-center gap-2 font-semibold text-ink"><Radio className="h-4 w-4" /> Carte RFID</div>
+            <div className="flex items-center gap-2 font-semibold text-ink"><Radio className="h-4 w-4" /> Carte</div>
             <p className="text-sm text-slate-600">Statut : <span className="font-semibold text-ink">{cardStatusLabels[biometric.cardStatus]}</span></p>
-            <label className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-700"><span className="shrink-0 font-semibold">UID</span><input className="input min-w-0 flex-1" value={biometric.cardUid ?? "Non attribué"} disabled readOnly /></label>
+            {/* 18/12/2026 (demande de Pacifique) : numéro de carte caché pour l'instant ; la donnée reste enregistrée. */}
+            {SHOW_CARD_UID && <label className="flex min-w-0 items-center gap-3 text-sm font-medium text-slate-700"><span className="shrink-0 font-semibold">UID</span><input className="input min-w-0 flex-1" value={biometric.cardUid ?? "Non attribué"} disabled readOnly /></label>}
             <div className={`grid transition-all duration-300 ${showCardMessage ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`} aria-hidden={!showCardMessage}>
-              <Notice tone="error"><span className="block py-3">Fonction disponible après connexion d’un terminal ZKTeco via Acadéa Sync.</span></Notice>
+              <Notice tone="error"><span className="block py-3">Bientôt disponible : l’empreinte et la carte s’enregistrent sur le terminal de l’école.</span></Notice>
             </div>
             <button type="button" className="secondary-button justify-center" onClick={() => { setShowCardMessage(true); setCardMessageTrigger((trigger) => trigger + 1); }}>
               <Radio className="h-4 w-4" /> Associer une carte
