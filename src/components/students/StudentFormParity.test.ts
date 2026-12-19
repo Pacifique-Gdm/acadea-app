@@ -12,3 +12,17 @@ describe("formulaire Élève partagé", () => {
     expect(form).toContain("<TerminalEnrollmentPanel");
   });
 });
+
+describe("Identification biométrique : textes simples (18/12/2026, demande de Pacifique)", () => {
+  const files = ["../students/StudentForm.tsx", "../../modules/biometrics/BiometricStudentsPage.tsx", "../../modules/menu/MenuModule.tsx"]
+    .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"));
+  it("plus de ZKTeco, d'Acadéa Sync ni de « RFID » affichés ; formulaire élève : la vraie partie « Empreinte et carte » remplace « Bientôt disponible »", () => {
+    for (const source of files) {
+      expect(source).not.toMatch(/ZKTeco|Acadéa Sync|RFID/);
+    }
+    // 19/12/2026 (Pacifique) : dans le formulaire élève, « Bientôt disponible » est remplacé par la partie « Empreinte et carte ».
+    expect(files[0]).not.toContain("Bientôt disponible");
+    expect(files[0]).toContain("<TerminalEnrollmentPanel");
+    expect(files[1]).toContain("Bientôt disponible : l’empreinte et la carte s’enregistrent sur le terminal de l’école.");
+  });
+});

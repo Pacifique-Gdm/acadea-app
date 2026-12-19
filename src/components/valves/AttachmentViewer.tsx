@@ -112,7 +112,7 @@ export function AttachmentViewer({
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto bg-slate-50 p-4">
-          {loading && <LoadingSkeleton label="Chargement du document..." shape="rows" count={3} />}
+          {loading && <LoadingSkeleton label="Chargement du document…" shape="rows" count={3} />}
           <ErrorNotice error={error} onRetry={errorRetry.retry} load="Le document n'a pas pu être chargé" />
 
           {referenceKind === "blocked" && <Notice tone="error" role="alert">Ce lien de pièce jointe est invalide ou non sécurisé.</Notice>}
