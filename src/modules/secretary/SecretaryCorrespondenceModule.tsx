@@ -18,7 +18,7 @@ import { CORRESPONDENCE_DELIVERY_MODES, correspondenceDeliveryModeLabel } from "
 import { SecretaryDocumentDeleteDialog } from "./SecretaryDocumentDeleteDialog";
 import { userFacingError } from "../../utils/userFacingError";
 import { frenchLongDate } from "../../utils/frenchDate";
-import { ButtonLoading, FileChooserButton, LoadingSkeleton } from "../../components/ui";
+import { ButtonLoading, LoadingSkeleton } from "../../components/ui";
 
 const initialInput = { direction: "incoming" as CorrespondenceDirection, date: new Date().toISOString().slice(0, 10), subject: "", sender: "", recipient: "", content: "", copiePourInformation: "", status: "received" as CorrespondenceStatus };
 
@@ -231,7 +231,8 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
       <input className="input" placeholder="Expéditeur" value={input.sender} disabled={readOnly} onChange={(event) => setInput({ ...input, sender: event.target.value })} />
       <input className="input" placeholder="Destinataire" value={input.recipient} disabled={readOnly} onChange={(event) => setInput({ ...input, recipient: event.target.value })} />
       {input.direction === "incoming" && <>
-        <FileChooserButton aria-label="Pièce jointe" buttonLabel="Choisir la pièce jointe" chosenLabel={file?.name} emptyLabel="Aucune pièce jointe choisie" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" disabled={readOnly} onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        {/* 19/12/2026 : bouton en français (même présentation que FileChooserButton), champ écrit ici pour rester verrouillé en lecture seule. */}
+        <span className="grid min-w-0 gap-1"><input id="secretariat-piece-jointe" aria-label="Pièce jointe" type="file" className="sr-only" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" disabled={readOnly} onChange={(event) => setFile(event.target.files?.[0] ?? null)} /><label htmlFor="secretariat-piece-jointe" className={`secondary-button w-full cursor-pointer justify-center ${readOnly ? "pointer-events-none opacity-60" : ""}`}>Choisir la pièce jointe</label><span className="min-w-0 break-words text-xs font-medium text-slate-500">{file?.name || "Aucune pièce jointe choisie"}</span></span>
         {editing?.attachment && <button type="button" className="text-left text-blue-700 underline" onClick={() => void viewAttachment(editing)}>Voir la pièce jointe</button>}
       </>}
       {!readOnly && <button className="primary-button justify-center" disabled={busy} type="submit"><ButtonLoading busy={busy} label="Enregistrement du courrier…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>}
