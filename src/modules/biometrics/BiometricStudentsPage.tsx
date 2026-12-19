@@ -7,6 +7,7 @@ import { cardStatusLabels, fingerprintStatusLabels, formatBiometricDate, hasAssi
 import { formatStudentClassName } from "../../utils/studentClasses";
 import type { Student } from "../../types";
 import { Notice } from "../../components/ui/Notice";
+import { Matricule } from "../../components/ui/Matricule";
 
 type BiometricMode = "fingerprints" | "cards";
 
@@ -71,7 +72,7 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
         <AdminDrawer title={`${selectedStudent.nom} ${selectedStudent.postnom} ${selectedStudent.prenom}`} onClose={() => { setHistoryOpen(false); setSelectedStudentId(null); }} closeLabel="Fermer le détail biométrique">
           <div className="grid min-w-0 gap-4">
             <FormPanel title="Élève">
-              <p className="font-semibold text-ink">{selectedStudent.matricule}</p>
+              <p className="font-semibold text-ink"><Matricule value={selectedStudent.matricule} /></p>
               <p className="text-sm text-slate-500">{formatStudentClassName(selectedStudent)}</p>
             </FormPanel>
             <div className="grid gap-2" data-drawer-line>

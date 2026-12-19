@@ -11,6 +11,7 @@ import { schoolOptionDisplayName } from "../../utils/schoolOptions";
 import type { AppData, AppUser, ParentProfile, School, SchoolYear, Student } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { Matricule } from "../ui/Matricule";
 
 type ParentFormYearData = {
   parents: ParentProfile[];
@@ -401,7 +402,7 @@ export function ParentFormEditor({
                 >
                   <p className="font-semibold text-ink">{`${student.nom} ${student.postnom} ${student.prenom}`.replace(/\s+/g, " ").trim()}</p>
                   <p className="text-xs text-slate-500">
-                    {classLabel}{student.matricule ? ` · ${student.matricule}` : ""}{student.parentId && student.parentId !== form.id ? " · déjà lié" : ""}
+                    {classLabel}{student.matricule ? <> · <Matricule value={student.matricule} /></> : ""}{student.parentId && student.parentId !== form.id ? " · déjà lié" : ""}
                   </p>
                 </button>
               );
@@ -420,7 +421,7 @@ export function ParentFormEditor({
                   <div key={student.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-white px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-ink">{studentLabel}</p>
-                      <p className="truncate text-xs text-slate-500">{classLabel}{student.matricule ? ` · ${student.matricule}` : ""}</p>
+                      <p className="truncate text-xs text-slate-500">{classLabel}{student.matricule ? <> · <Matricule value={student.matricule} /></> : ""}</p>
                     </div>
                     <button
                       onClick={() => requestRemoveLinkedStudent(student.id)}

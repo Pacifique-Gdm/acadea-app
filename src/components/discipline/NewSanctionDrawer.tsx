@@ -6,6 +6,7 @@ import { frenchLongDate } from "../../utils/frenchDate";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
+import { Matricule } from "../ui/Matricule";
 
 type NewSanctionInput = {
   students: Student[];
@@ -212,7 +213,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
                 type="button"
               >
                 <p className="font-semibold text-ink">{studentName(student)}</p>
-                <p className="text-xs text-slate-500">{classLabel(student)}{student.matricule ? ` · ${student.matricule}` : ""}</p>
+                <p className="text-xs text-slate-500">{classLabel(student)}{student.matricule ? <> · <Matricule value={student.matricule} /></> : ""}</p>
               </button>
             ))}
           </div>
@@ -225,7 +226,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
                 <div key={student.id} className="flex min-w-0 items-center justify-between gap-3 rounded bg-white px-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-ink">{studentName(student)}</p>
-                    <p className="truncate text-xs text-slate-500">{classLabel(student)}{student.matricule ? ` · ${student.matricule}` : ""}</p>
+                    <p className="truncate text-xs text-slate-500">{classLabel(student)}{student.matricule ? <> · <Matricule value={student.matricule} /></> : ""}</p>
                   </div>
                   <button
                     onClick={() => removeStudent(student.id)}

@@ -9,6 +9,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview, type PdfTableColumn } from "../../utils/pdf";
 import { traceLabel } from "./yearPassageTrace";
 import { StickyScrollGroup, StickyScrollTable } from "../../modules/menu/StickyScrollTable";
+import { Matricule } from "../ui/Matricule";
 
 export const OUTCOME_LABELS: Record<YearPassageOutcome["outcome"], string> = {
   promoted: "Passe", repeated: "Redouble", left: "Quitte l'école", pending: "En attente de l'Examen d'État", kept: "Inchangé",
@@ -141,7 +142,7 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
           </select>
         </div>
         {shown.length === 0 ? <p>Aucun élève ne correspond.</p> : <ul className="grid gap-1">{shown.map((item) => <li key={item.id} className="min-w-0 break-words rounded border border-slate-100 p-2">
-          <span className="font-semibold">{item.name}</span> <span className="text-xs text-slate-500">{item.matricule}</span>
+          <span className="font-semibold">{item.name}</span> <span className="text-xs text-slate-500"><Matricule value={item.matricule} /></span>
           <br /><span className="text-xs">{item.from} : {OUTCOME_LABELS[item.outcome]}{item.to ? ` → ${item.to}` : ""}{item.reason ? ` (${item.reason})` : ""}</span>
         </li>)}</ul>}
       </section>
