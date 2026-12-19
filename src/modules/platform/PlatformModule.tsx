@@ -19,6 +19,7 @@ import { BillingControlsDrawer } from "../../components/platform/BillingControls
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
 import { PlatformStatusDistributionCard } from "../../components/platform/PlatformStatusDistributionCard";
+import { TerminalEnrollmentPanel } from "../../components/biometrics/TerminalEnrollmentPanel";
 import { AdminDrawer, Field, ImageUploadField, LogoutButton, LoadingSkeleton, PasswordField, PersonNameFields, SphereGrid, autoLoginEmail, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload, type PersonNameDraft } from "../../components/ui";
 import { MobileBottomNavigation } from "../../components/layout/MobileBottomNavigation";
 import type { UseBillingControlsResult } from "../../hooks/useBillingControls";
@@ -219,7 +220,9 @@ export function PlatformModule({
   const [schoolAcronymTargetId, setSchoolAcronymTargetId] = useState("");
   // 9/12/2026 : comptes et mots de passe (tiroirs « Comptes et mots de passe » et « Modifier l'utilisateur »).
   const [accountsSchool, setAccountsSchool] = useState<{ id: string; name: string } | null>(null);
-  const [accountEdit, setAccountEdit] = useState<{ userId: string; schoolName: string } | null>(null);
+  // Maquette E5 (19/12/2026) : après « Créer », le drawer reste ouvert sur l'école créée et le numéro de son administrateur.
+  const [createdSchool, setCreatedSchool] = useState<{ schoolId: string; schoolName: string; adminId: string } | null>(null);
+  const [accountEdit, setAccountEdit] = useState<{ userId: string; schoolName: string; schoolId?: string; administrator?: boolean } | null>(null);
   const [schoolAcronymSaving, setSchoolAcronymSaving] = useState(false);
   const [schoolAcronymError, setSchoolAcronymError] = useState("");
   const [optionRenameTarget, setOptionRenameTarget] = useState("");
@@ -461,7 +464,7 @@ export function PlatformModule({
       setSelectedSchoolId(provisioned.school.id);
       setPlatformView("students");
       setDetailTab("overview");
-      setPlatformMenuDrawer(null);
+      setCreatedSchool({ schoolId: provisioned.school.id, schoolName: provisioned.school.name, adminId: provisioned.adminUser.id });
     } catch (error) {
       setProvisioningError(userFacingError(error, "Provisionnement impossible."));
     } finally {
@@ -1531,8 +1534,15 @@ export function PlatformModule({
       <MobileBottomNavigation ariaLabel="Navigation Super Administrateur" items={platformTabs} activeId={platformView} onSelect={setPlatformView} maxWidthClass="max-w-2xl" fitLabels trailingItem={showInstallButton ? <InstallPwaNavButton onInstall={onInstallPwa} /> : undefined} />
 
       {platformMenuDrawer === "create-school" && (
-        <AdminDrawer title="Créer une école" onClose={() => setPlatformMenuDrawer(null)} closeLabel="Fermer la création d'école">
-          {renderCreateSchoolForm()}
+        <AdminDrawer title="Créer une école" width="full" onClose={() => { setPlatformMenuDrawer(null); setCreatedSchool(null); }} closeLabel="Fermer la création d'école">
+          {createdSchool ? <div className="grid min-w-0 gap-3" data-created-school>
+            <Notice tone="info" role="status">École « {createdSchool.schoolName} » et administrateur principal créés et confirmés par le serveur.</Notice>
+            <TerminalEnrollmentPanel schoolId={createdSchool.schoolId} personType="personnel" personId={createdSchool.adminId} administrator />
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+              <button type="button" className="secondary-button w-full justify-center" onClick={() => setCreatedSchool(null)}>Créer une autre école</button>
+              <button type="button" className="primary-button w-full justify-center" onClick={() => { setPlatformMenuDrawer(null); setCreatedSchool(null); }}>Fermer</button>
+            </div>
+          </div> : renderCreateSchoolForm()}
         </AdminDrawer>
       )}
       {platformMenuDrawer === "logo" && (
@@ -1782,7 +1792,7 @@ export function PlatformModule({
                       <StatusPill active={admin.status !== "inactive"} />
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={() => setAccountEdit({ userId: admin.id, schoolName: drawerSchool.name })} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
+                      <button onClick={() => setAccountEdit({ userId: admin.id, schoolName: drawerSchool.name, schoolId: drawerSchool.id, administrator: true })} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
                         Modifier
                       </button>
                       <button onClick={() => void toggleAdminStatus(admin)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
@@ -1826,7 +1836,7 @@ export function PlatformModule({
       )}
 
       {accountsSchool && <SchoolAccountsDrawer key={accountsSchool.id} schoolId={accountsSchool.id} schoolName={accountsSchool.name} onClose={() => setAccountsSchool(null)} onAccountSaved={applySavedAccount} />}
-      {accountEdit && <UserAccountDrawer key={accountEdit.userId} userId={accountEdit.userId} context={accountEdit.schoolName} onClose={() => setAccountEdit(null)} onSaved={applySavedAccount} />}
+      {accountEdit && <UserAccountDrawer key={accountEdit.userId} userId={accountEdit.userId} context={accountEdit.schoolName} schoolId={accountEdit.schoolId} administrator={accountEdit.administrator} onClose={() => setAccountEdit(null)} onSaved={applySavedAccount} />}
 
       {schoolAcronymTarget && <SchoolAcronymEditDrawer key={schoolAcronymTarget.id} school={schoolAcronymTarget} saving={schoolAcronymSaving} error={schoolAcronymError} onClose={() => !schoolAcronymSaving && setSchoolAcronymTargetId("")} onSave={(acronym, confirmation) => void saveSchoolAcronym(acronym, confirmation)} />}
 

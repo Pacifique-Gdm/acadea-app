@@ -57,7 +57,7 @@ export function SchoolAccountsDrawer({ schoolId, schoolName, onClose, onAccountS
         </div>)}
       </div>
     </AdminDrawer>
-    {editing && <UserAccountDrawer userId={editing.id} context={schoolName} onClose={() => setEditing(null)} onSaved={(saved) => {
+    {editing && <UserAccountDrawer userId={editing.id} context={schoolName} schoolId={schoolId} onClose={() => setEditing(null)} onSaved={(saved) => {
       setAccounts((current) => current?.map((account) => (account.id === saved.id ? saved : account)) ?? current);
       onAccountSaved?.(saved);
     }} />}

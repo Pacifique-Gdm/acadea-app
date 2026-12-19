@@ -4,6 +4,7 @@
 // nouveau mot de passe (vide = inchangé ; l'ancien n'est jamais visible). Aucune donnée financière n'est chargée.
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
+import { TerminalEnrollmentPanel } from "../biometrics/TerminalEnrollmentPanel";
 import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftProblem, type PersonNameDraft } from "../ui";
 import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
@@ -27,7 +28,14 @@ function shownDate(value: string) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userId: string; context?: string; onClose: () => void; onSaved: (account: ManagedAccount) => void }) {
+export function UserAccountDrawer({ userId, context, schoolId, administrator = false, onClose, onSaved }: {
+  userId: string; context?: string;
+  /** École du compte : avec elle, un membre du personnel voit sa partie « Empreinte et carte » (19/12/2026). */
+  schoolId?: string | null;
+  /** « Modifier l'administrateur » du Super admin (maquette E6). */
+  administrator?: boolean;
+  onClose: () => void; onSaved: (account: ManagedAccount) => void;
+}) {
   const [detail, setDetail] = useState<ManagedAccountDetail | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [parts, setParts] = useState<PersonNameDraft>(emptyPersonName);
@@ -84,7 +92,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
   }
 
   const subtitle = [detail ? roleLabel(detail.account.role) : "", context].filter(Boolean).join(" · ");
-  return <AdminDrawer title="Modifier l'utilisateur" closeLabel="Fermer la modification de l'utilisateur" onClose={onClose} dirty={dirty} locked={saving}
+  return <AdminDrawer title={administrator ? "Modifier l'administrateur" : "Modifier l'utilisateur"} closeLabel="Fermer la modification de l'utilisateur" onClose={onClose} width={personnel && schoolId ? "full" : "default"} dirty={dirty} locked={saving}
     footer={<div className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" className="secondary-button w-full min-w-0 justify-center" disabled={saving} onClick={onClose}>Annuler</button>
       <button type="button" className="primary-button w-full min-w-0 justify-center" disabled={!detail || saving || Boolean(problem) || !dirty} onClick={() => void save()} data-user-account-save>
@@ -113,6 +121,7 @@ export function UserAccountDrawer({ userId, context, onClose, onSaved }: { userI
         <p className="break-words rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">Donnez le nouveau mot de passe à la personne. Elle pourra le garder, ou le changer quand elle veut depuis son Menu. Rien ne l'y oblige.</p>
         <ErrorNotice error={error} />
         {success && <Notice tone="info" role="status">{success}</Notice>}
+        {personnel && schoolId && <TerminalEnrollmentPanel schoolId={schoolId} personType="personnel" personId={userId} administrator={administrator} />}
         {detail.history.length > 0 && <div className="grid min-w-0 gap-2" data-user-account-history>
           <p className="text-xs font-bold text-slate-600">Dernières modifications</p>
           {detail.history.map((line, index) => <p key={`${line.at}-${index}`} className="break-words border-l-4 border-mint pl-3 text-xs text-slate-600">

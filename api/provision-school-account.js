@@ -20,6 +20,7 @@ import { readPersonName } from "./_lib/personName.js";
 import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
+import { BiometricSyncError, acceptPassageTime, assignBiometricNumber, countPastPassages, ignorePassages, readBiometricOverview, readPersonEnrollment } from "./_lib/biometricSync.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -211,6 +212,27 @@ async function commitBatches(db, refs, buildUpdate) {
     await batch.commit();
   }
   return deletedCount;
+}
+
+// 19/12/2026 (demande de Pacifique) : tout NOUVEAU compte du personnel reçoit son matricule PER-NNNNNN dès la
+// création, pris dans le compteur de l'école (le même que pour le personnel de service et la modification).
+// Le compteur et la fiche du personnel sont écrits dans une seule transaction : jamais deux fois le même numéro.
+// Jamais de matricule pour un parent, un élève, la Coordination ou le Super admin (ils ne passent pas par ici).
+export const formatPersonnelMatricule = (next) => `PER-${String(next).padStart(6, "0")}`;
+
+export async function allocatePersonnelMatricule(db, { schoolId, personnelId, callerUid, now }) {
+  const counterRef = db.doc(`schools/${schoolId}/counters/personnelMatricules`);
+  const profileRef = db.doc(`personnelProfiles/${personnelId}`);
+  return db.runTransaction(async (transaction) => {
+    const [counterSnapshot, profileSnapshot] = await Promise.all([transaction.get(counterRef), transaction.get(profileRef)]);
+    const existing = profileSnapshot?.exists ? profileSnapshot.data?.() : undefined;
+    if (existing?.matricule) return existing.matricule;
+    const next = Number(counterSnapshot?.data?.()?.lastNumber ?? 0) + 1;
+    const matricule = formatPersonnelMatricule(next);
+    transaction.set(counterRef, { lastNumber: next, updatedAt: now, updatedBy: callerUid }, { merge: true });
+    transaction.create(profileRef, { id: personnelId, schoolId, personnelId, matricule, createdAt: now, createdBy: callerUid, updatedAt: now, updatedBy: callerUid });
+    return matricule;
+  });
 }
 
 async function cleanup({ auth, db, authUid, refs }) {
@@ -684,7 +706,7 @@ export async function createServicePersonnel({ db, caller, body }) {
     const next = Number(counterSnapshot.data()?.lastNumber ?? 0) + 1;
     const personnel = {
       id: personnelRef.id, personnelId: personnelRef.id, schoolId, kind: "service", name, ...nameFields, phone, jobTitle,
-      matricule: `PER-${String(next).padStart(6, "0")}`, status: "active", active: true,
+      matricule: formatPersonnelMatricule(next), status: "active", active: true,
       createdAt: now, createdBy: caller.uid, updatedAt: now, updatedBy: caller.uid,
     };
     transaction.create(personnelRef, personnel);
@@ -803,13 +825,14 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
         const counterSnapshot = matricule ? null : await transaction.get(counterRef);
         if (!matricule) {
           const next = Number(counterSnapshot.data()?.lastNumber ?? 0) + 1;
-          matricule = `PER-${String(next).padStart(6, "0")}`;
+          matricule = formatPersonnelMatricule(next);
           transaction.set(counterRef, { lastNumber: next, updatedAt: now, updatedBy: caller.uid }, { merge: true });
         }
         const administrativeProfile = { id: personnelId, schoolId, personnelId, matricule, ...profile, createdAt: existing?.createdAt ?? now, createdBy: existing?.createdBy ?? caller.uid, updatedAt: now, updatedBy: caller.uid };
         // 10/12/2026 : les 3 cases du nom et le sexe de la fiche sont aussi gardés sur le compte (« Modifier l'utilisateur »).
         const nameFields = profile.lastName ? { lastName: profile.lastName, middleName: profile.middleName ?? "", firstName: profile.firstName ?? "", ...(profile.gender ? { gender: profile.gender } : {}) } : {};
-        transaction.update(targetRef, { name, ...nameFields, phone, email, section: sectionIds[0] ?? null, sectionIds, updatedAt: now, updatedBy: caller.uid });
+        // 19/12/2026 : le matricule est aussi gardé sur le compte, pour que le Secrétaire le voie dans la liste.
+        transaction.update(targetRef, { name, ...nameFields, phone, email, matricule, section: sectionIds[0] ?? null, sectionIds, updatedAt: now, updatedBy: caller.uid });
         transaction.set(profileRef, administrativeProfile);
         transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.USER_UPDATED, actor: caller, schoolId, resourceType: "user", resourceId: personnelId, metadata: { role: target.role } }));
         return administrativeProfile;
@@ -978,6 +1001,21 @@ export default async function handler(req, res) {
       if (!requestId) throw Object.assign(new Error("Identifiant de demande requis."), { statusCode: 400, code: "invalid-argument" });
       const result = await findProvisioningReceipt(db, requestId, caller.uid, "account", JSON.stringify([role, schoolId, schoolYearId, email]));
       sendJson(res, result ? 200 : 202, result ?? { status: "pending" });
+      return;
+    }
+    if (action === "biometric-overview" || action === "assign-biometric-number" || action === "accept-biometric-passage" || action === "ignore-biometric-passages" || action === "count-past-biometric-passages" || action === "person-biometric-status") {
+      // « person-biometric-status » : partie « Empreinte et carte » des formulaires (élève, personnel, administrateur).
+      // Acadéa-Sync étape 5 : numéros simples, passages du jour, passages à traiter. Élèves : Directeur de discipline
+      // (ses sections) ; enseignants : Administrateur et Secrétaire. Droits vérifiés dans biometricSync.js.
+      const write = action !== "biometric-overview" && action !== "person-biometric-status";
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId || "platform"), action: `biometrics.${action}`, ...(write ? API_RATE_LIMITS.PROVISION_ACCOUNT : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
+      try {
+        const run = { "assign-biometric-number": assignBiometricNumber, "accept-biometric-passage": acceptPassageTime, "ignore-biometric-passages": ignorePassages, "count-past-biometric-passages": countPastPassages, "biometric-overview": readBiometricOverview, "person-biometric-status": readPersonEnrollment }[action];
+        sendJson(res, 200, await run({ db, caller, body }));
+      } catch (error) {
+        if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+        throw error;
+      }
       return;
     }
     if (action === "consult-year-passages") {
@@ -1158,6 +1196,9 @@ export default async function handler(req, res) {
     const email = normalizeEmail(authUser.email) || requestedEmail;
 
     if (role === "school_admin" || role === "cashier" || role === "discipline_director" || role === "study_director" || role === "secretary" || role === "teacher" || ADVISOR_ACCOUNT_ROLES.includes(role)) {
+      // Matricule pris AVANT d'écrire le compte : si la suite échoue, la fiche est effacée (numéro sauté, jamais réutilisé).
+      const matricule = await allocatePersonnelMatricule(db, { schoolId, personnelId: authUser.uid, callerUid: caller.uid, now });
+      createdRefs.push(`personnelProfiles/${authUser.uid}`);
       const schoolUser = {
         id: authUser.uid,
         name,
@@ -1167,6 +1208,7 @@ export default async function handler(req, res) {
         schoolId,
         activeSchoolYearId: schoolYearId,
         phone,
+        matricule,
         status: "active",
         active: true,
         createdAt: now,
