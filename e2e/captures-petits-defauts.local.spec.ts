@@ -193,6 +193,7 @@ test("petits défauts : messagerie, formulaire du personnel, barre horizontale (
         await page.setViewportSize({ width: 1366, height: 768 });
         await page.waitForTimeout(3000);
         if (!page.url().includes("/platform")) await page.goto("/platform").catch(() => undefined);
+        await page.getByRole("button", { name: "Menu", exact: true }).last().click({ timeout: 60_000 });
         const open = page.getByRole("button", { name: /Créer une école/ }).first();
         await open.click({ timeout: 60_000 });
         const dialog = page.getByRole("dialog", { name: "Créer une école" });
