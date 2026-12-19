@@ -81,5 +81,4 @@ html.acadea-lateral div[data-accueil-filtres] > button:has(> svg[data-compact-sh
 
 /* 19/12/2026 (demande de Pacifique) : « Créer une école » en plein écran sur ordinateur, sans la colonne de gauche.
    Seulement les fenêtres marquées data-drawer-plein-ecran (AdminDrawer coverNavigation). */
-body:has(.mobile-bottom-navigation) [data-drawer-overlay][data-drawer-plein-ecran],
 html.acadea-lateral body:has(.mobile-bottom-navigation) [data-drawer-overlay][data-drawer-plein-ecran] { left: 0; z-index: 80; }
