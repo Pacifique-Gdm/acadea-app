@@ -30,6 +30,7 @@ import { LoadErrorCard } from "../../components/finance/FinancialReadiness";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
+import { terminalNumber } from "../../utils/terminalNumber";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -396,7 +397,7 @@ export function StudentsModule({
                 const archived = isArchivedStudent(student);
                 return (
                 <tr key={student.id} className={`border-t border-slate-100 ${archived ? "bg-slate-50/70" : ""}`}>
-                  <td className="px-3 py-3 font-semibold text-ink whitespace-nowrap"><Matricule value={student.matricule} /></td>
+                  <td className="px-3 py-3 font-semibold text-ink whitespace-nowrap"><Matricule value={student.matricule} />{student.matricule && <span className="block text-xs font-normal text-slate-500" data-terminal-number>N° terminal : {terminalNumber(student.matricule)}</span>}</td>
                   <td className="px-3 py-3">
                     <button onClick={() => onOpenStudent(student.id)} className="text-left font-semibold text-ink hover:text-blue-700 hover:underline">
                       {student.nom} {student.postnom} {student.prenom}
