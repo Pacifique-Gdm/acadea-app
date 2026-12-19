@@ -777,6 +777,25 @@ describe("empreinte et carte : résumé par personne", () => {
     await expect(status(db, superAdmin, "student", "stu-1")).rejects.toMatchObject({ statusCode: 403 });
     await expect(status(db, superAdmin, "personnel", "admin-a", "school-b")).rejects.toMatchObject({ statusCode: 404 });
   });
+  it("même numéro PER000001 dans deux écoles : chaque statut « Empreinte / Carte » ne lit QUE les passages de sa propre école", async () => {
+    const seeded = data();
+    seeded["personnelProfiles/admin-b"] = { schoolId: "school-b", personnelId: "admin-b", matricule: "PER-000001" };
+    const { db } = fakeDb(seeded);
+    const superAdmin = { uid: "sa", role: "super_admin", schoolId: null };
+    // Avant tout passage : rien dans aucune des deux écoles (une école qui vient d'être créée n'a jamais d'empreinte).
+    await expect(status(db, superAdmin, "personnel", "admin-a")).resolves.toMatchObject({ terminalNumber: "PER000001", fingerprintAt: null, cardAt: null, last: null });
+    await expect(status(db, superAdmin, "personnel", "admin-b", "school-b")).resolves.toMatchObject({ terminalNumber: "PER000001", fingerprintAt: null, cardAt: null, last: null });
+    // Empreinte sur le terminal de l'école A : seule l'école A la voit.
+    await receive(db, KEY_A, body([event("x1", "2026-12-14T06:58:00+01:00", { employeeNo: "PER000001", verification: "fingerprint" })]));
+    await expect(status(db, superAdmin, "personnel", "admin-a")).resolves.toMatchObject({ fingerprintAt: "2026-12-14T05:58:00.000Z", cardAt: null });
+    await expect(status(db, superAdmin, "personnel", "admin-b", "school-b")).resolves.toMatchObject({ fingerprintAt: null, cardAt: null, last: null });
+    // Carte sur le terminal de l'école B : seule l'école B la voit ; l'empreinte de l'école A n'y apparaît jamais.
+    await receive(db, KEY_B, body([event("x2", "2026-12-15T07:10:00+01:00", { employeeNo: "PER000001", verification: "card", terminalSerial: "SN-B-001", idempotencyKey: "hikvision:SN-B-001:x2" })], { terminalSerial: "SN-B-001" }));
+    await expect(status(db, superAdmin, "personnel", "admin-b", "school-b")).resolves.toMatchObject({ fingerprintAt: null, cardAt: "2026-12-15T06:10:00.000Z" });
+    await expect(status(db, superAdmin, "personnel", "admin-a")).resolves.toMatchObject({ fingerprintAt: "2026-12-14T05:58:00.000Z", cardAt: null });
+    // L'Administrateur de l'école B ne peut pas lire le statut de l'école A.
+    await expect(status(db, { uid: "admin-b", role: "school_admin", schoolId: "school-b" }, "personnel", "admin-a", "school-a")).rejects.toMatchObject({ statusCode: 403 });
+  });
 
   it("listes : le Directeur de discipline voit les élèves de SES sections ; l'Administrateur voit tout le personnel, « sans matricule » compris", async () => {
     const { db } = fakeDb(data());
