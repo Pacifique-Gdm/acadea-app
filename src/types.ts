@@ -39,6 +39,8 @@ export interface AppUser {
   recordedSectionIds?: string[];
   /** Lot 2 : fonction affichée d'un compte study_director (absente = Directeur des études). */
   studyFunction?: string;
+  /** 19/12/2026 : matricule du personnel (PER-NNNNNN), écrit par le serveur à la création ou à la modification. */
+  matricule?: string;
   activeSchoolYearId?: string;
   parentId?: string;
   studentIds?: string[];

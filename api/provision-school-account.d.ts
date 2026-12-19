@@ -7,4 +7,6 @@ export function assertStudyDirectorSections(directorProfile: { role?: unknown; s
 export function assertStudyDirectorTeacherStatusScope(directorProfile: { role?: unknown; section?: unknown; sectionIds?: unknown } | undefined, school: { schoolType?: unknown; educationLevels?: unknown } | undefined, teacherSectionIds?: string[]): void;
 export function assertSectionsUnchangedByStudyDirector(sectionIds: string[], currentSectionIds?: string[]): void;
 export function managePersonnel(input: { auth: unknown; db: unknown; caller: unknown; body: unknown; action: string }): Promise<{ user: Record<string, unknown> & { sectionIds?: string[] } }>;
+export function formatPersonnelMatricule(number: number): string;
+export function allocatePersonnelMatricule(db: unknown, input: { schoolId: string; personnelId: string; callerUid: string; now: string }): Promise<string>;
 export default handler;
