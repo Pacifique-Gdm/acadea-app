@@ -18,7 +18,7 @@ describe("Esthétique 1 — en-tête compact", () => {
     expect(row.indexOf("{roleLabel} · {year.name}")).toBeLessThan(row.indexOf("{headerTools()}"));
     expect(row).toContain("<HeaderRotation items={[");
     const tools = header.slice(header.indexOf("const headerTools = () => ("), header.indexOf("const compactRow"));
-    expect(tools.indexOf('aria-label="Actualiser"')).toBeLessThan(tools.indexOf('aria-label="Boîte à Messagerie"'));
+    expect(tools.indexOf('aria-label="Actualiser"')).toBeLessThan(tools.indexOf('aria-label="Messagerie"'));
     expect(tools).not.toContain("Année scolaire :");
   });
 

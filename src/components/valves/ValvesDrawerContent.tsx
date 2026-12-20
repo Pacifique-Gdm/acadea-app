@@ -45,7 +45,7 @@ import { schoolSectionLabels } from "../../utils/schoolConfig";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { usePhoneBack } from "../ui/phoneBack";
 import { Notice } from "../ui/Notice";
-import { ButtonLoading, StatusLoading } from "../ui";
+import { ButtonLoading, FileChooserButton, StatusLoading } from "../ui";
 
 const valveKindLabels: Record<ValvePublicationKind, string> = {
   communique: "Communiqué",
@@ -533,20 +533,21 @@ export function ValvesDrawerContent({
             Contenu
             <textarea value={body} onChange={(event) => setBody(event.target.value)} className="input min-h-28" placeholder="Rédigez la publication" />
           </label>
-          <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
-            Fichiers joints
-            <input
+          <div className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
+            <span>Fichiers joints</span>
+            <FileChooserButton
+              aria-label="Fichiers joints"
+              buttonLabel="Choisir des fichiers"
+              showChosen={false}
               onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 void readAttachments(event.target.files);
                 event.target.value = "";
               }}
-              type="file"
-              className="input"
               accept={VALVE_ATTACHMENT_ACCEPT}
               multiple
               disabled={isPublishing || isPreparingAttachment || !valvesUploadsEnabled}
             />
-          </label>
+          </div>
           {!valvesUploadsEnabled && (
             <Notice tone="wait">
               Les nouvelles pièces jointes sont temporairement suspendues pour maîtriser les coûts de stockage.

@@ -7,7 +7,7 @@ import { allowedRecipientRoles } from "../../api/_lib/messageRecipients.js";
 import { canForwardMessage, canReplyToMessage, FORWARD_SENDER_ROLES, FORWARD_TARGET_ROLES, forwardSubject, replyRouteFor, replySubject, SCHOOL_RECIPIENTS_BY_ROLE } from "../utils/messageReplies";
 
 /*
- * 17/12/2026 (demande de Pacifique) : « Répondre » et « Transférer » dans la Boîte à Messagerie.
+ * 17/12/2026 (demande de Pacifique) : « Répondre » et « Transférer » dans la Messagerie.
  * Protections du transfert vérifiées par le SERVEUR (resolveForward), pas seulement par l'écran.
  */
 const users: Record<string, Record<string, unknown>> = {
@@ -210,7 +210,7 @@ describe("Répondre : tous les messages reçus d'une vraie personne, selon les r
   });
 });
 
-describe("Boîte à Messagerie : couleurs et boutons", () => {
+describe("Messagerie : couleurs et boutons", () => {
   const content = readFileSync(new URL("../components/messages/MessageDrawerContent.tsx", import.meta.url), "utf8");
   const actions = readFileSync(new URL("../components/messages/MessageReplyBox.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../components/messages/messagerie.css", import.meta.url), "utf8");

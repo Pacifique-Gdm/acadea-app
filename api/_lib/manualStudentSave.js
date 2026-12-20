@@ -5,7 +5,7 @@ import { CLASS_CHANGE_WITH_PAYMENTS_MESSAGE, hasYearPayments, isClassChange } fr
 import { buildStudentChangeLog, summarizeStudentChanges } from "./studentChangeLog.js";
 import { resolvedStudentSection } from "./studentSection.js";
 import { assertStudentPlacement } from "./studentPlacement.js";
-import { placementChanged } from "../../src/utils/studentPlacement.js";
+import { officialClassPlacementError, placementChanged } from "../../src/utils/studentPlacement.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { identityCandidatesQuery, identityIndexReady, identityIndexStateRef, identityLockId } from "./studentIdentityIndex.js";
 
@@ -153,6 +153,12 @@ export async function saveManualStudent({ db, caller, body }) {
       biometric: input.biometric && typeof input.biometric === "object" && !Array.isArray(input.biometric) ? input.biometric : undefined,
     };
     if (existing) for (const key of OPTIONAL_FIELDS) if (!(key in fields)) delete next[key];
+    // 19/12/2026 (demande de Pacifique) : à l'inscription ou au changement de classe, seulement une classe officielle
+    // (jamais un nom tapé ou ancien) et, en Humanités, une option qui correspond à la classe choisie.
+    if (placementChanged(existing, next)) {
+      const classError = officialClassPlacementError(next);
+      if (classError) reject(classError.message, 400, classError.code);
+    }
     // Section obligatoire : calculée d'après la classe si elle manque, refusée si inconnue.
     next.section = await resolvedStudentSection(transaction, db, next);
     // Protection provisoire : un élève qui a déjà au moins un paiement cette année ne change pas de classe

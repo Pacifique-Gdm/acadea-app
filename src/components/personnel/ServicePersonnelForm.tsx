@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Field, PersonNameFields, emptyPersonName, personNameDraftProblem, personNameOf, personNamePayload } from "../ui";
 import { createServicePersonnel } from "../../services/personnel";
 import { TerminalEnrollmentPanel } from "../biometrics/TerminalEnrollmentPanel";
+import { terminalNumberOf } from "../../utils/terminalNumber";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
@@ -37,10 +38,13 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     }
     setBusy(true);
     try {
+      const createdName = personNameOf(nameDraft);
       const result = await createServicePersonnel({ schoolId, name: personNameOf(nameDraft), ...personNamePayload(nameDraft), phone: phone.trim(), jobTitle, otherJobTitle: jobTitle === "Autre fonction" ? otherJobTitle.trim() : undefined });
       setNameDraft(emptyPersonName()); setPhone(""); setJobTitle(SERVICE_PERSONNEL_FUNCTIONS[0]); setOtherJobTitle("");
       const personnel = (result as { personnel?: { id?: string; matricule?: string } } | undefined)?.personnel;
-      setSuccess(personnel?.matricule ? `Membre enregistré · matricule ${personnel.matricule}. Son numéro pour le terminal est ci-dessous.` : "Membre enregistré.");
+      // 19/12/2026 (Pacifique) : les cases se vident pour le membre suivant ; le numéro du membre créé n'est plus
+      // montré dans « Empreinte et carte » (il semblait appartenir au formulaire vide), mais dans ce message, avec son nom.
+      setSuccess(personnel?.matricule ? `${createdName} enregistré(e) · matricule ${personnel.matricule} · numéro pour le terminal ${terminalNumberOf(personnel.matricule)}.` : `${createdName} enregistré(e).`);
       if (personnel?.id) setCreated({ id: personnel.id, matricule: personnel.matricule ?? null });
       onCreated?.();
     } catch (cause) {
@@ -61,7 +65,7 @@ export function ServicePersonnelForm({ schoolId, onCreated }: { schoolId: string
     <ErrorNotice error={error} />
     {success && <Notice tone="info" role="status">{success}</Notice>}
     {/* Maquette E3 : avant l'enregistrement « Donné dès l'enregistrement » ; après, le numéro du membre créé. */}
-    <TerminalEnrollmentPanel key={created?.id ?? "nouveau"} schoolId={schoolId} personType="personnel" personId={created?.id ?? null} matricule={created?.matricule ?? null} />
+    <TerminalEnrollmentPanel key={created?.id ?? "nouveau"} schoolId={schoolId} personType="personnel" personId={null} matricule={null} />
     <button type="submit" className="primary-button justify-center" disabled={busy}><ButtonLoading busy={busy} label="Création du personnel…" shortLabel="Création…">{"Créer le personnel sans compte"}</ButtonLoading></button>
   </form>;
 }

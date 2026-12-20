@@ -29,9 +29,9 @@ describe("lot 25 : messages envoyés et Équipe ACADÉA", () => {
     expect(sw).toContain('badge: "/icons/notification-badge.png"');
     expect(sw).toContain('icon: "/icons/icon-192.png"');
   });
-  it("Super administrateur : actualisation et cloche dans l'en-tête, boîte de messagerie depuis la cloche", () => {
+  it("Super administrateur : actualisation et cloche dans l'en-tête, messagerie depuis la cloche", () => {
     const platform = readFileSync(new URL("../modules/platform/PlatformModule.tsx", import.meta.url), "utf8");
-    expect(platform).toContain('aria-label="Boîte à Messagerie"');
+    expect(platform).toContain('aria-label="Messagerie"');
     expect(platform).toContain("<RefreshArrow onRefresh={() => { setHeaderRefreshToken((value) => value + 1); onRefresh?.(); }}");
     expect(platform).toContain("<MessagingDrawerShell onClose={() => setMessagingOpen(false)}><PlatformMessages");
   });

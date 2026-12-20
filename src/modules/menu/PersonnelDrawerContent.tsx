@@ -29,7 +29,7 @@ import { personFunctionLabel } from "../../utils/roleLabels";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
-import { ButtonLoading } from "../../components/ui";
+import { ButtonLoading, FileChooserButton, FrenchDateField, FRENCH_DATE_ERROR } from "../../components/ui";
 import { TerminalNumberLine } from "../../components/personnel/TerminalNumberLine";
 import { matriculeMatches, searchText } from "../../utils/terminalNumber";
 
@@ -82,6 +82,8 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
   // Sexe à l'ouverture : une ancienne valeur (« Autre ») est gardée telle quelle si on n'y touche pas.
   const [initialGender, setInitialGender] = useState("");
   const [photoFile, setPhotoFile] = useState<File>();
+  // Dates tapées « jj/mm/aaaa » (19/12/2026) : une date incomplète bloque l’enregistrement.
+  const [datesInvalid, setDatesInvalid] = useState<{ birthDate?: boolean; engagementDate?: boolean }>({});
   const [loading, setLoading] = useState(true), [serviceLoading, setServiceLoading] = useState(user.role === "school_admin"), [busy, setBusy] = useState(false);
   const [error, setError] = useState(""), [success, setSuccess] = useState("");
   const [errorLoad, setErrorLoad] = useState("");
@@ -149,7 +151,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     const gender = profile?.gender ?? (item as { gender?: string }).gender;
     setInitialGender(gender ?? "");
     setProfileForm({ ...profile, ...identity, gender: (gender || DEFAULT_PERSON_GENDER) as PersonnelProfile["gender"], jobTitle: profile?.jobTitle ?? (isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item)) });
-    setPhotoFile(undefined);
+    setPhotoFile(undefined); setDatesInvalid({});
     clearFeedback();
     setEditing(true);
   }
@@ -162,6 +164,7 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
     if (nameProblem) return setError(nameProblem);
     if (!displayName || !isValidProvisioningPhone(phone) || !isServicePersonnel(selected) && !email.trim()) return setError("Nom, téléphone valide et e-mail sont requis pour les comptes Acadéa.");
     if (sectionsMissing(selectedNeedsSections, sections)) return setError(SECTIONS_REQUIRED_MESSAGE);
+    if (datesInvalid.birthDate || datesInvalid.engagementDate) return setError(FRENCH_DATE_ERROR);
     setBusy(true); setError("");
     let uploaded: { photoPath?: string; photoUrl?: string } = {};
     try {
@@ -214,16 +217,12 @@ export function PersonnelDrawerContent({ user, school, readOnly = false, allowed
       <div className="grid min-w-0 gap-4">
         <EditSection title="1. IDENTIFICATION">
           {profile?.photoUrl && <img src={profile.photoUrl} alt={`Photo actuelle de ${selected.name}`} className="mx-auto h-32 w-28 rounded border object-contain"/>}
-          <div className="grid min-w-0 gap-1 text-sm font-semibold">Photo
-            {/* 19/12/2026 (Pacifique) : « Choisir une photo » en français, jamais « Choose File / No file chosen ». */}
-            <label className="secondary-button w-full min-w-0 cursor-pointer justify-center" data-choisir-photo>Choisir une photo
-              <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0])}/></label>
-            <span className="break-words text-xs font-normal text-slate-500">{photoFile ? photoFile.name : "Aucune photo choisie"}</span></div>
+          <div className="grid min-w-0 gap-1 text-sm font-semibold"><span>Photo</span><FileChooserButton aria-label="Photo" buttonLabel={profile?.photoUrl || photoFile ? "Choisir une autre photo" : "Choisir une photo"} chosenLabel={photoFile?.name} emptyLabel="Aucune photo choisie" accept="image/jpeg,image/png,image/webp" onChange={(event) => setPhotoFile(event.target.files?.[0])}/></div>
           <NativeField label="Matricule (automatique — lecture seule)" value={profile?.matricule || "Attribué automatiquement à l’enregistrement"} readOnly/>
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2"><div className="col-span-full min-w-0"><PersonNameFields value={{ lastName: profileForm.lastName ?? "", middleName: profileForm.middleName ?? "", firstName: profileForm.firstName ?? "", gender: profileForm.gender ?? "" }} onChange={(next) => setProfileForm((current) => ({ ...current, lastName: next.lastName, middleName: next.middleName, firstName: next.firstName, gender: (next.gender || undefined) as PersonnelProfile["gender"] }))}/></div><NativeField label="Date de naissance" type="date" value={profileForm.birthDate ?? ""} onChange={(birthDate) => setProfileForm((current) => ({ ...current, birthDate }))}/><Field label="Lieu de naissance" value={profileForm.birthPlace ?? ""} onChange={(birthPlace) => setProfileForm((current) => ({ ...current, birthPlace }))}/></div>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2"><div className="col-span-full min-w-0"><PersonNameFields value={{ lastName: profileForm.lastName ?? "", middleName: profileForm.middleName ?? "", firstName: profileForm.firstName ?? "", gender: profileForm.gender ?? "" }} onChange={(next) => setProfileForm((current) => ({ ...current, lastName: next.lastName, middleName: next.middleName, firstName: next.firstName, gender: (next.gender || undefined) as PersonnelProfile["gender"] }))}/></div><FrenchDateField label="Date de naissance" autoComplete="bday" value={profileForm.birthDate ?? ""} onValidityChange={(valid) => setDatesInvalid((current) => ({ ...current, birthDate: !valid }))} onChange={(birthDate) => setProfileForm((current) => ({ ...current, birthDate }))}/><Field label="Lieu de naissance" value={profileForm.birthPlace ?? ""} onChange={(birthPlace) => setProfileForm((current) => ({ ...current, birthPlace }))}/></div>
         </EditSection>
         <EditSection title="2. COORDONNÉES"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Téléphone" value={phone} onChange={setPhone}/>{!isServicePersonnel(selected) && <Field label="E-mail" value={email} onChange={setEmail}/>}<div className="sm:col-span-2"><Field label="Adresse" value={profileForm.address ?? ""} onChange={(address) => setProfileForm((current) => ({ ...current, address }))}/></div></div></EditSection>
-        <EditSection title="3. SITUATION PROFESSIONNELLE"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Fonction" value={profileForm.jobTitle ?? ""} onChange={(jobTitle) => setProfileForm((current) => ({ ...current, jobTitle }))}/><NativeField label="Date d’engagement" type="date" value={profileForm.engagementDate ?? ""} onChange={(engagementDate) => setProfileForm((current) => ({ ...current, engagementDate }))}/><Field label="Type de contrat" value={profileForm.contractType ?? ""} onChange={(contractType) => setProfileForm((current) => ({ ...current, contractType }))}/><NativeField label="Statut" value={isArchivedPersonnel(selected) ? "Archivé" : "Actif"} readOnly/></div><MultiSelectDropdown label="Sections" options={sectionOptions} values={sections} onChange={(values) => setSections(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} disabled={user.role === "study_director"} required={selectedNeedsSections} /></EditSection>
+        <EditSection title="3. SITUATION PROFESSIONNELLE"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Fonction" value={profileForm.jobTitle ?? ""} onChange={(jobTitle) => setProfileForm((current) => ({ ...current, jobTitle }))}/><FrenchDateField label="Date d’engagement" value={profileForm.engagementDate ?? ""} onValidityChange={(valid) => setDatesInvalid((current) => ({ ...current, engagementDate: !valid }))} onChange={(engagementDate) => setProfileForm((current) => ({ ...current, engagementDate }))}/><Field label="Type de contrat" value={profileForm.contractType ?? ""} onChange={(contractType) => setProfileForm((current) => ({ ...current, contractType }))}/><NativeField label="Statut" value={isArchivedPersonnel(selected) ? "Archivé" : "Actif"} readOnly/></div><MultiSelectDropdown label="Sections" options={sectionOptions} values={sections} onChange={(values) => setSections(values as SchoolSection[])} placeholder={schoolSections.length ? "Non renseignée" : "Aucune section disponible"} disabled={user.role === "study_director"} required={selectedNeedsSections} /></EditSection>
         <EditSection title="4. FORMATION ET QUALIFICATIONS"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Niveau d’études" value={profileForm.educationLevel ?? ""} onChange={(educationLevel) => setProfileForm((current) => ({ ...current, educationLevel }))}/><Field label="Diplôme" value={profileForm.diploma ?? ""} onChange={(diploma) => setProfileForm((current) => ({ ...current, diploma }))}/><Field label="Spécialité" value={profileForm.specialty ?? ""} onChange={(specialty) => setProfileForm((current) => ({ ...current, specialty }))}/><Field label="Établissement de formation" value={profileForm.trainingInstitution ?? ""} onChange={(trainingInstitution) => setProfileForm((current) => ({ ...current, trainingInstitution }))}/><NativeField label="Année d’obtention" type="number" value={profileForm.graduationYear?.toString() ?? ""} onChange={(graduationYear) => setProfileForm((current) => ({ ...current, graduationYear: graduationYear ? Number(graduationYear) : undefined }))}/></div></EditSection>
         <EditSection title="5. INFORMATIONS COMPLÉMENTAIRES"><div className="grid min-w-0 gap-3 sm:grid-cols-2"><Field label="Personne à contacter" value={profileForm.emergencyContactName ?? ""} onChange={(emergencyContactName) => setProfileForm((current) => ({ ...current, emergencyContactName }))}/><Field label="Lien avec la personne" value={profileForm.emergencyContactRelationship ?? ""} onChange={(emergencyContactRelationship) => setProfileForm((current) => ({ ...current, emergencyContactRelationship }))}/><Field label="Téléphone de la personne à contacter" value={profileForm.emergencyContactPhone ?? ""} onChange={(emergencyContactPhone) => setProfileForm((current) => ({ ...current, emergencyContactPhone }))}/></div></EditSection>
         <EditSection title="6. OBSERVATIONS"><label className="grid min-w-0 gap-1 text-sm font-semibold">Observations<textarea className="input min-h-32 min-w-0 resize-y" value={profileForm.observations ?? ""} onChange={(event) => setProfileForm((current) => ({ ...current, observations: event.target.value }))}/></label></EditSection>
