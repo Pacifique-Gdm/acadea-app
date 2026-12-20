@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.84.0] — 2026-12-19 — Fonctionnalité
+- Présence lot 2 : terminal, élèves, personnel, fiche de présence
+
 ## [1.83.2] — 2026-12-19 — Correction
 - Classe officielle seulement au changement de classe
 

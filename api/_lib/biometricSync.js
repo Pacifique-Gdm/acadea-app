@@ -600,6 +600,9 @@ export async function setTerminalVerificationRule({ db, caller, terminalId, rule
 // à la main n'est jamais remplacée.
 // ---------------------------------------------------------------------------
 const STUDENT_DESK_ROLE = "discipline_director";
+const PENDING_OUTCOMES = new Set(["to_check", "unknown_person", "incomplete"]);
+/** Passages encore à traiter lus au plus, par type (numéro inconnu, à vérifier, incomplet). */
+const PENDING_READ_LIMIT = 300;
 const TEACHER_DESK_ROLES = ["school_admin", "secretary"];
 const DESK_ROLES = [STUDENT_DESK_ROLE, ...TEACHER_DESK_ROLES];
 const activeAccount = (user) => user && user.status !== "inactive" && user.active !== false && user.disabled !== true;
@@ -718,13 +721,28 @@ export async function readBiometricOverview({ db, caller, body }) {
     if (kind === "enrollment") { enrollments.set(`${personType}:${personId}`, rest); continue; }
     if (await visible(personType, personId)) numberRows.push({ number, personType, personId });
   }
+  const passageRow = (passage) => {
+    const { id, personNumber, personType, personId, localDate, localTime, occurredAt, verification, outcome, flags, lateAfter, terminalId, terminalTime, clockDriftSeconds, correctedLocalTime, resolution, countedLater } = passage;
+    return { id, personNumber, personType, personId, localDate, localTime, occurredAt, verification: verification ?? null, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId,
+      terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null,
+      // Lot 2 (écrans) : l'heure acceptée et son résultat, pour la fiche de présence ; « compté plus tard » avec qui.
+      resolution: resolution ? { action: resolution.action, byName: resolution.byName ?? null, at: resolution.at ?? null, acceptedLocalTime: resolution.acceptedLocalTime ?? null, acceptedOutcome: passage.acceptedOutcome ?? null } : null,
+      countedLater: countedLater ? { byName: countedLater.byName ?? null, at: countedLater.at ?? null } : null };
+  };
   const passageRows = [];
   for (const passage of passages.docs.map((doc) => doc.data())) {
     if (!(await visible(passage.personType, passage.personId))) continue;
-    const { id, personNumber, personType, personId, localDate, localTime, occurredAt, verification, outcome, flags, lateAfter, terminalId, terminalTime, clockDriftSeconds, correctedLocalTime, resolution } = passage;
-    passageRows.push({ id, personNumber, personType, personId, localDate, localTime, occurredAt, verification: verification ?? null, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId,
-      terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null,
-      resolution: resolution ? { action: resolution.action, byName: resolution.byName ?? null, at: resolution.at ?? null } : null });
+    passageRows.push(passageRow(passage));
+  }
+  // Lot 2 (écrans) : passages encore à traiter des autres jours (numéro inconnu sur plusieurs jours, heure à vérifier).
+  // Lecture seule ; les passages déjà traités (acceptés, ignorés, comptés) ne reviennent pas.
+  const pendingRows = [];
+  if (body?.withPending === true) {
+    const pendingSnapshots = await Promise.all([...PENDING_OUTCOMES].map((outcome) => db.collection("biometricPassages").where("schoolId", "==", schoolId).where("outcome", "==", outcome).limit(PENDING_READ_LIMIT).get()));
+    for (const passage of pendingSnapshots.flatMap((snapshot) => snapshot.docs.map((doc) => doc.data()))) {
+      if (passage.resolution || passage.schoolId !== schoolId || !(await visible(passage.personType, passage.personId))) continue;
+      pendingRows.push(passageRow(passage));
+    }
   }
   const people = await listDeskPeople(db, actor, schoolId, enrollments);
   let teachers = [];
@@ -736,8 +754,9 @@ export async function readBiometricOverview({ db, caller, body }) {
   }
   return {
     scope: actor.role === STUDENT_DESK_ROLE ? "students" : "teachers",
-    numbers: numberRows, teachers, people,
+    numbers: numberRows, teachers, people, timeZone: resolveSchoolTimeZone(actor.school.timeZone),
     passages: passageRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
+    pending: pendingRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     terminals: terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
       .map(({ id, name, location, status, lastSyncAt, timeZoneMismatch, clockNeedsCheck, replacedByTerminalId, verificationRule }) => ({ id, name: name ?? "", location: location ?? "", status: status ?? "unconfigured", lastSyncAt: lastSyncAt ?? null, timeZoneMismatch: timeZoneMismatch === true, clockNeedsCheck: clockNeedsCheck === true, replaced: Boolean(replacedByTerminalId), verificationRule: VERIFICATION_RULES.includes(verificationRule) ? verificationRule : DEFAULT_VERIFICATION_RULE })),
   };
@@ -749,6 +768,11 @@ const personName = (value) => {
   if (!value) return "";
   if (typeof value.name === "string" && value.name.trim()) return value.name.trim();
   return [value.nom ?? value.lastName, value.postnom ?? value.middleName, value.prenom ?? value.firstName].filter((part) => typeof part === "string" && part.trim()).join(" ").trim();
+};
+/** « F » ou « M » seulement (pour « Présente » / « Présent ») ; sinon rien. */
+const genderOf = (value) => {
+  const raw = value?.gender ?? value?.sexe;
+  return raw === "F" || raw === "M" ? raw : null;
 };
 const enrollmentView = (enrollment) => ({
   fingerprintAt: enrollment?.firstFingerprintAt ?? null,
@@ -769,7 +793,7 @@ async function listDeskPeople(db, actor, schoolId, enrollments) {
     for (const doc of snapshot.docs) {
       const student = doc.data();
       if (student.schoolId !== schoolId || student.status !== "ACTIVE" || student.deletedAt || !actor.coversStudent(student)) continue;
-      rows.push({ personType: "student", personId: doc.id, name: personName(student), className: student.className ?? "", option: student.option ?? null,
+      rows.push({ personType: "student", personId: doc.id, name: personName(student), gender: genderOf(student), className: student.className ?? "", option: student.option ?? null,
         terminalNumber: matriculeToTerminalNumber(student.matricule) || null, ...enrollmentView(enrollments.get(`student:${doc.id}`)) });
     }
   } else if (actor.teachers) {
@@ -787,13 +811,13 @@ async function listDeskPeople(db, actor, schoolId, enrollments) {
       if (user && (user.schoolId !== schoolId || !activeAccount(user) || !STAFF_ACCOUNT_ROLES.has(user.role))) continue;
       seen.add(id);
       const personType = user?.role === "teacher" ? "teacher" : "staff";
-      rows.push({ personType, personId: id, name: personName(user) || personName(profile), role: user?.role ?? null, jobTitle: profile.jobTitle ?? null,
+      rows.push({ personType, personId: id, name: personName(user) || personName(profile), gender: genderOf(user) ?? genderOf(profile), role: user?.role ?? null, jobTitle: profile.jobTitle ?? null,
         terminalNumber: matriculeToTerminalNumber(profile.matricule) || null, ...enrollmentView(enrollments.get(`${personType}:${id}`)) });
     }
     for (const [id, user] of usersById) {
       if (seen.has(id) || user.schoolId !== schoolId || !activeAccount(user) || !STAFF_ACCOUNT_ROLES.has(user.role)) continue;
       const personType = user.role === "teacher" ? "teacher" : "staff";
-      rows.push({ personType, personId: id, name: personName(user), role: user.role, jobTitle: null, terminalNumber: null, ...enrollmentView(enrollments.get(`${personType}:${id}`)) });
+      rows.push({ personType, personId: id, name: personName(user), gender: genderOf(user), role: user.role, jobTitle: null, terminalNumber: null, ...enrollmentView(enrollments.get(`${personType}:${id}`)) });
     }
   }
   return rows.sort((left, right) => left.name.localeCompare(right.name, "fr"));
@@ -846,7 +870,6 @@ export async function readPersonEnrollment({ db, caller, body }) {
 // ---------------------------------------------------------------------------
 // Passages à traiter : accepter l'heure corrigée, ignorer, « Les compter aussi ».
 // ---------------------------------------------------------------------------
-const PENDING_OUTCOMES = new Set(["to_check", "unknown_person", "incomplete"]);
 const validPassageId = (value) => typeof value === "string" && /^bp__[A-Za-z0-9_-]{1,200}$/.test(value);
 
 /** Lit la personne d'un passage dans une transaction et vérifie le droit d'agir. */

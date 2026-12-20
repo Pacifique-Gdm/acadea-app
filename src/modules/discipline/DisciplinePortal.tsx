@@ -1,7 +1,8 @@
 import { countLabel } from "../../utils/plural";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { BarChart3, BookOpen, CalendarClock, CalendarRange, CheckCircle2, Clock3, Settings, Library } from "lucide-react";
+import { BarChart3, BookOpen, CalendarClock, CalendarRange, CheckCircle2, Clock3, Fingerprint, Settings, Library } from "lucide-react";
+import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { DisciplineAttendanceDrawer } from "../../components/discipline/DisciplineAttendanceDrawer";
 import { AttendanceSettingsDrawer } from "../../components/discipline/AttendanceSettingsDrawer";
 import { DisciplineHistoryDrawer } from "../../components/discipline/DisciplineHistoryDrawer";
@@ -173,6 +174,7 @@ export function DisciplinePortal({
   }, [school.id, year.id, user.id, user.role, user.section, user.sectionIds, isRefreshing]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [newSanctionOpen, setNewSanctionOpen] = useState(false);
+  const [presenceDeskOpen, setPresenceDeskOpen] = useState(false);
   const feeAllocationVisible = useFeeAllocationVisible(user);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
@@ -756,6 +758,8 @@ export function DisciplinePortal({
           <RoleMenuFamilies role="discipline_director" onLogout={onLogout} families={[
             roleFamily("ecole", "Horaire, présences et années scolaires.", [
               ...(renderPublishedTimetable ? [{ key: "publishedTimetable", title: "Horaire publié", description: "Consulter l’horaire actif en lecture seule.", icon: CalendarClock, render: () => renderPublishedTimetable() }] : []),
+              // Lot 2 présence (maquette P2a validée par Pacifique) : élèves de SES sections seulement.
+              { key: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des élèves de vos sections.", icon: Fingerprint, keywords: "empreinte carte terminal passage", onOpen: () => setPresenceDeskOpen(true) },
               { key: "attendanceSettings", title: "Paramètres présence", description: "Heures limites de retard par section ou classe.", icon: Settings, keywords: "retard heure limite", onOpen: () => setAttendanceSettingsOpen(true) },
               { key: "years", title: "Année scolaire", description: "Consulter les archives disciplinaires en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setArchiveOpen(true) },
             ]),
@@ -781,6 +785,11 @@ export function DisciplinePortal({
           setActiveDisciplineTab(tab);
         }}
       />
+      {presenceDeskOpen && (
+        <AdminDrawer title="Empreintes et Cartes · Élèves" width="full" onClose={() => setPresenceDeskOpen(false)} closeLabel="Fermer Empreintes et Cartes">
+          <PresenceDeskPage schoolId={school.id} scope="students" />
+        </AdminDrawer>
+      )}
       {newSanctionOpen && (
         <AdminDrawer title="Nouvelle sanction" onClose={() => setNewSanctionOpen(false)} closeLabel="Fermer la nouvelle sanction">
           <NewSanctionDrawer students={yearData.students} sanctions={yearData.disciplineSanctions} onCancel={() => setNewSanctionOpen(false)} onSave={saveNewSanction} />

@@ -1,0 +1,143 @@
+// Lot 2 présence par empreintes : « Fiche de présence » (maquette P3 validée par Pacifique, 19/12/2026).
+// Outil du Menu de l'Administrateur et du Secrétaire : TOUT le personnel de l'école (enseignants, caissier,
+// secrétaire, sentinelle, personnel de service…), un état par personne et par jour, chiffres justes :
+// Présents + En retard + À vérifier + Absents (+ jour sans classe) = Membres. Lecture seule, par le serveur.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Download, Search } from "lucide-react";
+import { requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
+import type { School } from "../../types";
+import { ErrorNotice } from "../../components/ui/ErrorNotice";
+import { LoadingSkeleton } from "../../components/ui/Skeleton";
+import { ButtonLoading } from "../../components/ui/ButtonLoading";
+import { dateHourText, hourText } from "../../utils/schoolTime.js";
+import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { Card, Pill } from "./PresenceDeskPage";
+import { buildDaySheet, dayLateAfter, functionChoices, functionGroup, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
+
+const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
+const timeLabel = (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}` : "—";
+
+export function StaffAttendanceSheet({ school }: { school: School }) {
+  const [date, setDate] = useState("");
+  const [overview, setOverview] = useState<BiometricOverview | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [group, setGroup] = useState("");
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<unknown>(null);
+  const zoneSource = school.timeZone;
+  const today = schoolToday(zoneSource);
+  const day = date || today;
+
+  const load = useCallback(async () => {
+    setLoading(true); setLoadError(null);
+    try { setOverview(await requestBiometricOverview({ schoolId: school.id, date: day })); }
+    catch (error) { setLoadError(error); }
+    finally { setLoading(false); }
+  }, [school.id, day]);
+  useEffect(() => { void load(); }, [load]);
+
+  const people = useMemo(() => overview?.people ?? [], [overview]);
+  const passages = useMemo(() => overview?.passages ?? [], [overview]);
+  const choices = useMemo(() => functionChoices(people), [people]);
+  const shownPeople = useMemo(() => people.filter((person) => (!group || functionGroup(person) === group) && matchesSearch(person, query)), [people, group, query]);
+  const { rows, totals } = useMemo(() => buildDaySheet(shownPeople, passages), [shownPeople, passages]);
+  const lateAfter = dayLateAfter(passages);
+  const lastSync = (overview?.terminals ?? []).map((terminal) => terminal.lastSyncAt).filter(Boolean).sort().pop() ?? null;
+  const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
+  const lastSyncText = lastSync ? dateHourText(lastSync, overview?.timeZone ?? zoneSource) : "";
+  const description = [`Heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSyncText ? `dernier envoi du terminal ${lastSyncText}` : "aucun envoi du terminal reçu"].filter(Boolean).join(" · ")
+    + ". Absent = aucun passage ce jour de travail.";
+
+  const tiles = [
+    { label: "Membres", value: totals.members },
+    { label: "Présents", value: totals.present },
+    { label: "En retard", value: totals.late },
+    { label: "À vérifier", value: totals.toCheck },
+    { label: "Absents", value: totals.absent },
+    ...(totals.notSchoolDay ? [{ label: "Jour sans classe", value: totals.notSchoolDay }] : []),
+  ];
+
+  async function exportPdf() {
+    setPdfBusy(true); setPdfError(null);
+    try {
+      await renderAcadPdfPreview({
+        filename: `fiche-presence-personnel-${day}.pdf`,
+        title: "Fiche de présence du personnel",
+        school,
+        subtitle: `${weekdayDayText(day)} · heure de ${zone}`,
+        sections: [pdfSection("Liste du jour", [
+          pdfInfoGrid(tiles.map((tile) => ({ label: tile.label, value: String(tile.value) }))),
+          pdfTable([
+            { header: "N°", render: (_row: DaySheetRow, index) => index + 1, align: "center" },
+            { header: "Nom", render: (row: DaySheetRow) => row.person.name },
+            { header: "Fonction", render: (row: DaySheetRow) => personFunction(row.person) },
+            { header: "Numéro pour le terminal", render: (row: DaySheetRow) => row.person.terminalNumber ?? "—" },
+            { header: "Arrivée", render: (row: DaySheetRow) => timeLabel(row), align: "center" },
+            { header: "État", render: (row: DaySheetRow) => stateLabel(row) },
+            { header: "Origine", render: (row: DaySheetRow) => row.origin },
+          ], rows, "Aucun membre du personnel pour cette sélection."),
+        ].join(""))],
+      });
+    } catch (error) { setPdfError(error); }
+    finally { setPdfBusy(false); }
+  }
+
+  return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
+    <div className="grid min-w-0 gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <label className="relative min-w-0">
+        <span className="sr-only">Rechercher un membre du personnel</span>
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+        <input className="input w-full pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un membre du personnel…" />
+      </label>
+      <select className="input min-w-0" value={group} onChange={(event) => setGroup(event.target.value)} aria-label="Fonction">
+        <option value="">Toutes les fonctions ({people.length})</option>
+        {choices.map((choice) => <option key={choice.label} value={choice.label}>{choice.label} ({choice.count})</option>)}
+      </select>
+      <input className="input min-w-0" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />
+    </div>
+
+    {loading && !overview && <LoadingSkeleton label="Chargement de la fiche de présence…" shape="rows" />}
+    <ErrorNotice error={loadError} load="La fiche de présence n'a pas pu être chargée" onRetry={load} />
+
+    {overview && <>
+      <div className={`grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 ${tiles.length > 5 ? "lg:grid-cols-6" : "lg:grid-cols-5"}`} data-sheet-totals>
+        {tiles.map((tile, index) => <div key={tile.label} className={`grid min-w-0 rounded border border-slate-200 bg-white p-3 text-center shadow-sm ${index === 0 ? "col-span-2 sm:col-span-1" : ""}`}>
+          <b className="text-2xl text-ink">{tile.value}</b><span className="truncate text-xs font-semibold text-slate-600">{tile.label}</span>
+        </div>)}
+      </div>
+
+      <Card title={`Liste du jour · ${weekdayDayText(day)}`} description={description}>
+        {rows.length === 0 && <p className="text-sm text-slate-500">Aucun membre du personnel pour cette sélection.</p>}
+        <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-sheet-list>
+          {rows.map((row) => <div key={`${row.person.personType}:${row.person.personId}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
+            <div className="min-w-0"><b className="block break-words text-sm text-ink">{row.person.name}</b>
+              <small className="break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule", row.state === "absent" ? "aucun passage" : row.origin.charAt(0).toLowerCase() + row.origin.slice(1)].join(" · ")}</small></div>
+            <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></div>
+          </div>)}
+        </div>
+        {rows.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-sheet-table>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-600"><tr>
+              {["Nom", "Fonction", "Numéro pour le terminal", "Arrivée", "État", "Origine"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
+            </tr></thead>
+            <tbody>{rows.map((row) => <tr key={`${row.person.personType}:${row.person.personId}`} className="border-t border-slate-100">
+              <td className="px-3 py-2 font-semibold text-ink">{row.person.name}</td>
+              <td className="px-3 py-2">{personFunction(row.person)}</td>
+              <td className="whitespace-nowrap px-3 py-2 font-mono">{row.person.terminalNumber ?? "—"}</td>
+              <td className="whitespace-nowrap px-3 py-2 font-semibold">{timeLabel(row)}</td>
+              <td className="px-3 py-2"><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></td>
+              <td className="px-3 py-2">{row.origin}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+        <ErrorNotice error={pdfError} onRetry={() => void exportPdf()} />
+        {/* Demande de Pacifique : « PDF du jour » sur toute la largeur, à 320 comme sur ordinateur. */}
+        <button type="button" className="pdf-export-button w-full justify-center" data-pdf-du-jour disabled={pdfBusy || rows.length === 0} onClick={() => void exportPdf()}>
+          <ButtonLoading busy={pdfBusy} label="Préparation du PDF…" shortLabel="PDF…"><Download className="h-4 w-4" /> PDF du jour</ButtonLoading>
+        </button>
+      </Card>
+    </>}
+  </div>;
+}

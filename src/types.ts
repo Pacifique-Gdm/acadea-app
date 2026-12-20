@@ -752,6 +752,14 @@ export interface BiometricTerminal {
   updatedBy?: string;
   lastSyncAt?: string;
   replacedByTerminalId?: string;
+  /** Acadéa Sync (écrits par le serveur seul) : état de la clé, horloge, réglage de vérification. */
+  keyStatus?: "active" | "revoked";
+  keyIssuedAt?: string | null;
+  keyRevokedAt?: string | null;
+  lastClockOffsetSeconds?: number;
+  timeZoneMismatch?: boolean;
+  clockNeedsCheck?: boolean;
+  verificationRule?: "card_or_fingerprint" | "card_and_fingerprint";
 }
 
 export interface AppData {
