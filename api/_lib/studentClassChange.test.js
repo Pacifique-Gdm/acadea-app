@@ -21,7 +21,7 @@ function school(newFees = [{ id: "fee2", name: "Minerval", amount: 120 }]) {
   vi.stubEnv("FIRESTORE_EMULATOR_HOST", ""); vi.stubEnv("FIREBASE_AUTH_EMULATOR_HOST", "");
   delete db.records.get("schools/school").fixtureId;
   for (const path of db.records.keys()) if (path.startsWith("feeAllocationTestScopes/")) db.records.delete(path);
-  for (const fee of newFees) db.records.set(`feeTypes/${fee.id}`, { schoolId: "school", schoolYearId: "year", className: "2ème", createdAt: "2026-11-13T11:00:00.000Z", ...fee });
+  for (const fee of newFees) db.records.set(`feeTypes/${fee.id}`, { schoolId: "school", schoolYearId: "year", className: "2ème Primaire", createdAt: "2026-11-13T11:00:00.000Z", ...fee });
   return db;
 }
 async function activate(db) {
@@ -33,7 +33,7 @@ async function activate(db) {
 const pay = (db, amount, feeTypeId = "fee") => executeFinancialOperation({ db, caller: cashier, now: paidAt,
   body: { action: "create-payment", schoolYearId: "year", studentId: "student", feeTypeId, amount, clientRequestId: key("payment") } });
 const change = (db, caller = cashier, extra = {}) => executeFinancialOperation({ db, caller, now: changedAt, body: { action: "change-student-class",
-  schoolYearId: "year", studentId: "student", className: "2ème", section: "Primaire", expectedUpdatedAt: db.records.get("students/student").updatedAt ?? db.records.get("students/student").createdAt,
+  schoolYearId: "year", studentId: "student", className: "2ème Primaire", section: "Primaire", expectedUpdatedAt: db.records.get("students/student").updatedAt ?? db.records.get("students/student").createdAt,
   clientRequestId: key("class-change"), ...extra } });
 const balance = (db, rubric) => db.records.get(`feeAllocationBalances/${allocationBalanceId("school", "year", "USD", rubric)}`) ?? { receivedMinor: 0 };
 const movements = (db) => [...db.records].filter(([path]) => path.startsWith("feeAllocationMovements/")).map(([, value]) => value);
@@ -55,9 +55,9 @@ describe("lot E — seul le caissier change la classe d'un élève qui a payé",
     const db = school();
     await pay(db, 60);
     const result = await change(db);
-    expect(db.records.get("students/student")).toMatchObject({ className: "2ème", updatedAt: changedAt });
+    expect(db.records.get("students/student")).toMatchObject({ className: "2ème Primaire", updatedAt: changedAt });
     expect(payments(db)).toHaveLength(1);
-    expect(payments(db)[0]).toMatchObject({ feeTypeId: "fee2", amount: 60, classChangeHistory: [{ fromFeeTypeId: "fee", fromAmount: 60, fromClassName: "1ère", toClassName: "2ème" }] });
+    expect(payments(db)[0]).toMatchObject({ feeTypeId: "fee2", amount: 60, classChangeHistory: [{ fromFeeTypeId: "fee", fromAmount: 60, fromClassName: "1ère", toClassName: "2ème Primaire" }] });
     expect(result.classChange.moves).toHaveLength(1);
     expect(movements(db)).toEqual([]);
     const log = [...db.records].find(([path]) => path.startsWith("auditLogs/audit_stu_"))[1];
@@ -135,7 +135,7 @@ describe("lot E — refus clairs, rien n'est enregistré", () => {
     const db = school();
     await pay(db, 60);
     await expect(change(db, cashier, { expectedUpdatedAt: "2020-01-01T00:00:00.000Z" })).rejects.toMatchObject({ status: 409 });
-    const body = { action: "change-student-class", schoolYearId: "year", studentId: "student", className: "2ème", section: "Primaire", expectedUpdatedAt: db.records.get("students/student").createdAt, clientRequestId: key("double") };
+    const body = { action: "change-student-class", schoolYearId: "year", studentId: "student", className: "2ème Primaire", section: "Primaire", expectedUpdatedAt: db.records.get("students/student").createdAt, clientRequestId: key("double") };
     await executeFinancialOperation({ db, caller: cashier, now: changedAt, body });
     const again = await executeFinancialOperation({ db, caller: cashier, now: changedAt, body });
     expect(again.idempotent).toBe(true);
@@ -152,7 +152,7 @@ describe("lot F — remboursement en espèces du trop-perçu par le caissier", (
     await pay(db, 60);
     const original = payments(db)[0];
     const result = await change(db, cashier, refund(10));
-    expect(db.records.get("students/student").className).toBe("2ème");
+    expect(db.records.get("students/student").className).toBe("2ème Primaire");
     const kept = db.records.get(`payments/${original.id}`), moved = payments(db).find((payment) => payment.id !== original.id);
     expect(kept).toMatchObject({ feeTypeId: "fee", amount: 10, refundedAmount: 10, refundedByClassChangeId: result.classChange.id, receiptNumber: original.receiptNumber });
     expect(moved).toMatchObject({ feeTypeId: "fee2", amount: 50, splitFromPaymentId: original.id, receiptNumber: original.receiptNumber });
@@ -160,8 +160,8 @@ describe("lot F — remboursement en espèces du trop-perçu par le caissier", (
       receiptNumber: "RMB-2026-0001", studentId: "student", refundOfPaymentIds: [original.id] })]);
     expect(result.classChange.refund).toMatchObject({ receiptNumber: "RMB-2026-0001", amount: 10 });
     // Un nouveau changement de classe ne rattache jamais la part déjà remboursée.
-    db.records.set("feeTypes/fee3", { id: "fee3", schoolId: "school", schoolYearId: "year", className: "3ème", name: "Minerval", amount: 50, createdAt: "2026-11-13T11:00:00.000Z" });
-    const again = await change(db, cashier, { className: "3ème" });
+    db.records.set("feeTypes/fee3", { id: "fee3", schoolId: "school", schoolYearId: "year", className: "3ème Primaire", name: "Minerval", amount: 50, createdAt: "2026-11-13T11:00:00.000Z" });
+    const again = await change(db, cashier, { className: "3ème Primaire" });
     expect(again.classChange.moves.map((move) => move.paymentId)).toEqual([moved.id]);
   });
 
@@ -206,5 +206,24 @@ describe("lot F — remboursement en espèces du trop-perçu par le caissier", (
     const before = structuredClone([...db.records]);
     await expect(change(db, cashier, refund(90))).rejects.toMatchObject({ code: "refund-unallocated-insufficient", message: expect.stringContaining("il manque 62,00 $") });
     expect([...db.records]).toEqual(before);
+  });
+});
+
+describe("1.83.2 — classe officielle seulement au changement de classe (oui de Pacifique, 19/12/2026)", () => {
+  it("vers « 1ère Sciences » (ancienne fiche d'option) : refusé avant tout calcul d'argent, rien n'est enregistré", async () => {
+    const db = school();
+    await pay(db, 60);
+    await expect(change(db, cashier, { className: "1ère Sciences", section: "Secondaire" }))
+      .rejects.toMatchObject({ status: 400, code: "unknown-class", message: "La classe « 1ère Sciences » n'existe pas. Choisissez une classe de la liste, puis son option." });
+    expect(db.records.get("students/student").className).toBe("1ère");
+    expect(payments(db).map((payment) => [payment.feeTypeId, payment.amount])).toEqual([["fee", 60]]);
+  });
+
+  it("vers « 1ère Humanité » + option Sciences : accepté, le paiement passe sur le Minerval de cette classe", async () => {
+    const db = school([{ id: "fee-h1", name: "Minerval", amount: 120, className: "1ère Humanité", classOptionKey: "1ère Humanité::option::Sciences" }]);
+    await pay(db, 60);
+    await change(db, cashier, { className: "1ère Humanité", option: "Sciences", section: "Secondaire" });
+    expect(db.records.get("students/student")).toMatchObject({ className: "1ère Humanité", option: "Sciences" });
+    expect(payments(db)[0]).toMatchObject({ feeTypeId: "fee-h1", amount: 60 });
   });
 });

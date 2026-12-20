@@ -17,6 +17,7 @@ import { feeAllocationPaymentRequestId, feeAllocationStateId, prepareFeeAllocati
 import { pendingAllocationId } from "./feeAllocationPending.js";
 import { validClassReferences } from "./manualStudentSave.js";
 import { assertStudentPlacement } from "./studentPlacement.js";
+import { officialClassPlacementError } from "../../src/utils/studentPlacement.js";
 import { resolvedStudentSection } from "./studentSection.js";
 import { buildStudentChangeLog, summarizeStudentChanges } from "./studentChangeLog.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
@@ -68,6 +69,9 @@ export async function changeStudentClass(transaction, db, caller, body, hash, no
     if (value) next[key] = value; else delete next[key];
   }
   if (!isClassChange(student, next)) refuse(400, "invalid-argument", "La classe ne change pas.");
+  // 19/12/2026 (oui de Pacifique) : seulement une classe officielle (et une option conforme en Humanités), avant tout calcul d'argent.
+  const classError = officialClassPlacementError(next);
+  if (classError) refuse(400, classError.code, classError.message);
   // Section obligatoire : calculée d'après la nouvelle classe si elle manque, refusée si inconnue.
   try { next.section = await resolvedStudentSection(transaction, db, { ...next, schoolId: caller.schoolId, schoolYearId }); }
   catch (error) { refuse(error.statusCode ?? 400, error.code ?? "invalid-argument", error.message); }
