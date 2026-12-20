@@ -100,7 +100,7 @@ describe("garde-fous", () => {
 });
 
 describe("élèves à placer et frais", () => {
-  const toPlace = { id: "x", schoolId: "s1", schoolYearId: "y1", nom: "Nsimba", postnom: "", prenom: "", className: "", section: "Secondaire", importedClassLabel: "1ère Sciences", status: "ACTIVE" };
+  const toPlace = { id: "x", schoolId: "s1", schoolYearId: "y1", nom: "Nsimba", postnom: "", prenom: "", className: "", section: "Secondaire", importedClassLabel: "1ère Sciences", status: "ACTIVE", toPlace: true };
   it("un élève sans classe est dans « Élèves à placer » (groupe « Sans classe »)", () => {
     const groups = studentsToPlace(classes, [toPlace], "s1", "y1");
     expect(groups).toHaveLength(1);
@@ -113,6 +113,7 @@ describe("élèves à placer et frais", () => {
     expect(feeAppliesToStudent({ className: undefined } as never, student)).toBe(false);
     expect(statsFeeAppliesToStudent({ className: "", schoolId: "s1" } as never, student)).toBe(false);
     expect(feeAppliesToStudent({ className: undefined } as never, { ...student, className: "3ème Primaire" })).toBe(true);
+    expect(feeAppliesToStudent({ className: undefined } as never, { ...student, toPlace: undefined } as never)).toBe(true);
   });
 });
 

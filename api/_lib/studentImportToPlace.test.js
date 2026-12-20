@@ -106,11 +106,15 @@ describe("import Excel : élève « à placer » sans classe", () => {
   });
 
   it("aucun frais tant qu'il n'est pas placé (même un frais « toutes les classes »)", () => {
-    const toPlace = { className: "", option: undefined };
+    const toPlace = { className: "", option: undefined, toPlace: true };
     for (const fee of [{ className: "" }, { className: undefined }, { className: "3ème Primaire" }, { classOptionKey: "1ère Humanité::option::Sciences" }]) {
       expect(feeAppliesToHistoricalStudent(fee, toPlace)).toBe(false);
       expect(feeAppliesToPublishedStudent(fee, toPlace)).toBe(false);
     }
     expect(feeAppliesToHistoricalStudent({ className: "" }, { className: "3ème Primaire" })).toBe(true);
+    // Ancienne fiche sans classe (pas importée « à placer ») : frais « toutes les classes » inchangés.
+    expect(feeAppliesToHistoricalStudent({ className: "" }, { className: "" })).toBe(true);
+    // Marque « à placer » avec une classe : les frais s'appliquent (jamais une façon d'échapper aux frais).
+    expect(feeAppliesToHistoricalStudent({ className: "3ème Primaire" }, { className: "3ème Primaire", toPlace: true })).toBe(true);
   });
 });

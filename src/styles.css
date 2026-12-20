@@ -1349,3 +1349,13 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
 }
 /* Site d'essai : le bandeau descend l'en-tête et les tiroirs ; l'avis hors ligne descend d'autant, jamais sur la croix « Fermer ». */
 body:has([data-environment-banner]) [data-offline-notice] { top: 7rem; }
+
+/* Élèves (20/12/2026, demande de Pacifique) : « Inscrire » | « Importer » gardent la place et la largeur de l'ancien
+   « Ajouter un élève ». Quand la barre est sur une ligne (horizontale, tablette, ordinateur), chaque moitié est étroite :
+   pas d'icône, petite marge, mots courts lisibles en entier. Au téléphone (moins de 640 px), rien ne change. */
+@media screen and (min-width: 640px) {
+  div[data-inscrire-importer] > button { gap: 0; padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.8125rem; }
+  div[data-inscrire-importer] > button > svg { display: none; }
+  /* Barre sur une ligne : un peu plus de place pour les deux mots, jamais coupés. */
+  div[data-page-line="eleves"] > div[data-inscrire-importer] { flex-grow: 1.35; }
+}

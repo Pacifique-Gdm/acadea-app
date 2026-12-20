@@ -3,6 +3,7 @@ import { AdminDrawer } from "../ui";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { Matricule } from "../ui/Matricule";
+import { ButtonLoading } from "../ui/ButtonLoading";
 import type { School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { saveManualStudent } from "../../services/provisioning";
 import { resolveStudentParentClass, studentSchoolClassOptionKey } from "../../services/schoolSubclasses";
@@ -168,7 +169,7 @@ function Entry({ file, busy, inputRef, onTemplate, onFile, onPreview, onCancel }
         </div>
       </Step>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="primary-button w-full justify-center" disabled={!file || busy} onClick={onPreview}>{busy ? "Lecture…" : "Voir l'aperçu"}</button>
+        <button type="button" className="primary-button w-full justify-center" disabled={!file || busy} onClick={onPreview}><ButtonLoading busy={busy} label="Lecture du fichier…" shortLabel="Lecture…">{"Voir l'aperçu"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onCancel}>Annuler</button>
       </div>
     </>
@@ -225,7 +226,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
       </section>
       <div className="grid gap-2 sm:grid-cols-2">
         <button type="button" className="primary-button w-full justify-center whitespace-normal text-center" disabled={busy || total === 0} onClick={onSave}>
-          {busy ? "Enregistrement…" : `Enregistrer les ${total} ${plural(total, "élève prêt", "élèves prêts")}${analysis.toPlace ? ` (dont ${analysis.toPlace} à placer)` : ""}`}
+          <ButtonLoading busy={busy} label="Enregistrement des élèves…" shortLabel="Enregistrement…">{`Enregistrer les ${total} ${plural(total, "élève prêt", "élèves prêts")}${analysis.toPlace ? ` (dont ${analysis.toPlace} à placer)` : ""}`}</ButtonLoading>
         </button>
         <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onOther}>Choisir un autre fichier</button>
       </div>

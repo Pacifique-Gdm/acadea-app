@@ -1,5 +1,5 @@
 type PlacementClass = { id: string; schoolId?: string; schoolYearId?: string; name?: string; parentClassId?: string; classOptionKey?: string; option?: string; subClassLabel?: string; active?: boolean; section?: string };
-type PlacementStudent = { id?: string; schoolId?: string; schoolYearId?: string; className?: string; classId?: string; subClassId?: string; option?: string; classOptionKey?: string; status?: string; deletedAt?: unknown; archivedAt?: unknown; nom?: string; postnom?: string; prenom?: string; section?: string };
+type PlacementStudent = { id?: string; schoolId?: string; schoolYearId?: string; className?: string; classId?: string; subClassId?: string; option?: string; classOptionKey?: string; status?: string; deletedAt?: unknown; archivedAt?: unknown; nom?: string; postnom?: string; prenom?: string; section?: string; toPlace?: boolean };
 
 export type StudentPlacementError = { code: "missing-option" | "missing-subclass"; message: string; subclasses: PlacementClass[]; parentClassId?: string };
 export type StudentsToPlaceGroup<S> = { key: string; code: StudentPlacementError["code"] | "no-class"; label: string; section: string; parentClassId?: string; subclasses: Array<{ id: string; label: string }>; students: S[] };

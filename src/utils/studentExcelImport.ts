@@ -13,6 +13,10 @@ import { officialClassPlacementError, placementParentClass, placementSubclasses 
 const orList = (values: readonly string[]) => (values.length <= 1 ? values.join("") : `${values.slice(0, -1).join(", ")} ou ${values.at(-1)}`);
 const OFFICIAL: readonly string[] = CLASSES;
 import { studentIdentityKey } from "./studentSearch.js";
+import { canonicalSchoolOption } from "./schoolOptions";
+
+/** Option comparée par son nom officiel (« Scientifique » = « Sciences »), sans accents ni majuscules. */
+const optionKey = (value: string) => plainText(canonicalSchoolOption(value));
 
 export const IMPORT_SHEET_NAME = "Élèves";
 export const CLASSES_SHEET_NAME = "Classes de l'école";
@@ -24,6 +28,7 @@ const FIELD_LABELS: Record<Field, string> = { nom: "Nom", postnom: "Post-nom", p
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value)).replace(/\s+/g, " ").trim();
 const plain = (value: unknown) => text(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
+const plainText = (value: string) => plain(value);
 
 /** Une case lue dans le fichier : texte, nombre, date, ou objet de cellule (texte riche, formule, lien). */
 export type CellValue = string | number | boolean | Date | null | undefined | { text?: unknown; result?: unknown; richText?: { text: string }[] };
@@ -182,7 +187,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     if (!className) {
       const prefix = CLASSES.find((item) => item.includes("Humanité") && plain(rawClass).startsWith(`${plain(item)} `));
       const rest = prefix ? text(rawClass).slice(prefix.length).trim() : "";
-      if (prefix && options.some((option) => plain(option) === plain(rest)) && (!rawOption || plain(rawOption) === plain(rest))) { className = prefix; optionText = rest; }
+      if (prefix && options.some((option) => optionKey(option) === optionKey(rest)) && (!rawOption || optionKey(rawOption) === optionKey(rest))) { className = prefix; optionText = rest; }
     }
     const schoolChoices = className ? choices.filter((item) => item.className === className) : [];
     if (!className || !schoolChoices.length || officialClassPlacementError({ className })) {
@@ -198,7 +203,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
       if (className.includes("Humanité")) {
         const optionNames = [...new Set(schoolChoices.map((item) => item.option))];
         if (!text(optionText)) { refuse(`Option manquante : choisissez ${orList(optionNames)}.`); continue; }
-        candidates = schoolChoices.filter((item) => plain(item.option) === plain(optionText));
+        candidates = schoolChoices.filter((item) => optionKey(item.option) === optionKey(optionText));
         if (!candidates.length) { refuse(`Option inconnue « ${optionText} » : choisissez ${orList(optionNames)}.`); continue; }
       }
       const letters = candidates.filter((item) => item.subClassLabel);
