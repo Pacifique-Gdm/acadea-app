@@ -1,0 +1,81 @@
+name: captures-locales
+
+# 19/12/2026 (lot « Petits défauts ») : le PC de Pacifique manque de mémoire pour l'émulateur local.
+# Quand une PR ajoute ou change un script de captures (e2e/captures-*.local.spec.ts), ce contrôle le fait tourner
+# sur les émulateurs (données fictives, projet demo-acadea, aucun service distant) et garde les images 7 jours.
+# Comme tout contrôle, il doit être vert pour ship-lot.sh.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'e2e/captures-*.local.spec.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  captures-locales:
+    name: captures-locales
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ACADEA_E2E_LOCAL_EMULATORS: 'YES'
+      ACADEA_E2E_BASE_URL: http://127.0.0.1:4173
+      VITE_LOCAL_EMULATORS: 'true'
+      VITE_FIREBASE_PROJECT_ID: demo-acadea
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+      ACADEA_CAPTURES_DIR: test-results/captures
+      ACADEA_CAPTURES_ETAPE: apres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Outils de test gardés (émulateurs Firebase et navigateur)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.cache/ms-playwright
+          key: outils-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-firebase-15.25.0
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Scripts de captures changés par la PR
+        id: scripts
+        run: |
+          files=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- 'e2e/captures-*.local.spec.ts' | tr '\n' ' ')
+          echo "Scripts : $files"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - name: Application en mode émulateurs
+        if: steps.scripts.outputs.files != ''
+        run: |
+          npx vite --mode test --host 127.0.0.1 --port 4173 > /tmp/acadea-preview.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/version.json > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Captures sur émulateurs
+        if: steps.scripts.outputs.files != ''
+        run: >-
+          npx --yes firebase-tools@15.25.0 emulators:exec
+          --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage
+          "npx playwright test ${{ steps.scripts.outputs.files }} --workers=1 --retries=0 --output=test-results/essais"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-locales
+          path: |
+            test-results/**/*.png
+            test-results/**/*.json
+            test-results/**/error-context.md
+          retention-days: 7

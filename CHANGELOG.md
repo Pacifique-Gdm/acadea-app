@@ -6,6 +6,12 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.84.0] — 2026-12-19 — Fonctionnalité
 - Présence lot 2 : terminal, élèves, personnel, fiche de présence
 
+## [1.83.2] — 2026-12-19 — Correction
+- Classe officielle seulement au changement de classe
+
+## [1.83.1] — 2026-12-19 — Correction
+- Petits défauts : messagerie, formulaires, barre, classe officielle seulement
+
 ## [1.83.0] — 2026-12-19 — Fonctionnalité
 - Matricule du personnel donné à la création et affiché partout
 

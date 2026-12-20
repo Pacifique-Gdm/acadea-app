@@ -1,4 +1,4 @@
-// PR 354 (1.81.0) : couleurs, « Répondre » et « Transférer » de la Boîte à Messagerie, avec les vrais handlers.
+// PR 354 (1.81.0) : couleurs, « Répondre » et « Transférer » de la Messagerie, avec les vrais handlers.
 // Émulateurs demo-acadea seulement, comptes et messages fictifs, aucun service distant.
 // Captures 320, 430 et 1440, en clair et en sombre, gardées dans les preuves de GitHub (test-results).
 import { randomUUID } from "node:crypto";
@@ -47,7 +47,7 @@ const card = (page: Page, text: string) => page.locator("article.msg-carte", { h
 async function openBox(page: Page) {
   const feed = page.getByText("Messages et notifications").first();
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const bell = page.getByRole("button", { name: "Boîte à Messagerie" }).first();
+    const bell = page.getByRole("button", { name: "Messagerie", exact: true }).first();
     await expect(bell).toBeVisible({ timeout: 60_000 });
     await bell.click();
     const opened = await feed.waitFor({ state: "visible", timeout: 20_000 }).then(() => true, () => false);
@@ -57,10 +57,10 @@ async function openBox(page: Page) {
     }
     await page.waitForLoadState("load").catch(() => undefined);
   }
-  throw new Error("La Boîte à Messagerie ne s'ouvre pas.");
+  throw new Error("La Messagerie ne s'ouvre pas.");
 }
 
-test("Répondre et Transférer dans la Boîte à Messagerie", async ({ browser }) => {
+test("Répondre et Transférer dans la Messagerie", async ({ browser }) => {
   test.setTimeout(900_000);
   mkdirSync(capturesDir(), { recursive: true });
   const f = fixture();

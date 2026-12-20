@@ -142,7 +142,7 @@ try {
                 bandLeft: band.left, bandRight: band.right, viewportWidth: window.innerWidth,
                 scrollWidth: document.documentElement.scrollWidth,
                 logoWidth: logo.width, refreshWidth: rect('[aria-label="Actualiser"]')?.width,
-                notificationWidth: rect('[aria-label="Boîte à Messagerie"]')?.width };
+                notificationWidth: rect('[aria-label="Messagerie"]')?.width };
             });
             assert.ok(Math.abs(measured.logoLeft - measured.contentLeft) <= 1.1,
               `${key} ${tab} ${width}px : logo décalé de ${measured.logoLeft - measured.contentLeft}px.`);
@@ -167,11 +167,11 @@ try {
           'Actualisation inaccessible au clavier.');
         await refresh.click();
         await expect(refresh).toBeEnabled({ timeout: 60000 });
-        const notification = page.getByRole('button', { name: 'Boîte à Messagerie', exact: true });
+        const notification = page.getByRole('button', { name: 'Messagerie', exact: true });
         await notification.focus();
         await page.keyboard.press('Enter');
-        await expect(page.getByRole('dialog', { name: 'Boîte à Messagerie' })).toBeVisible();
-        await page.getByRole('button', { name: 'Fermer la boîte à messagerie' }).click();
+        await expect(page.getByRole('dialog', { name: 'Messagerie', exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Fermer la messagerie' }).click();
         record(`En-tête ${key} : 5 onglets × 5 largeurs, actions et clavier`, 'PASS');
       }
     } catch (error) {

@@ -11,7 +11,7 @@ const bottomNavigationSource = [
   readFileSync(new URL("../../styles.css", import.meta.url), "utf8"),
 ].join("\n");
 
-describe("layout partagé de la Boîte à Messagerie", () => {
+describe("layout partagé de la Messagerie", () => {
   it("réutilise directement le grand Drawer commun depuis le Header de tous les rôles", () => {
     expect(shellSource).toContain("<AdminDrawer");
     expect(headerSource).toContain("<MessagingDrawerShell");

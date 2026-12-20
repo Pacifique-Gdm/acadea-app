@@ -13,7 +13,7 @@ import { allocationClassLabel, joinLabel } from "../../utils/feeAllocationView";
 import { openingPlan, reasonReady } from "./feeAllocationOpeningPlan";
 import { proofPhotoProblem, uploadProofPhoto } from "../../services/feeAllocationProofPhoto";
 import { AllocationJustifications, parseJustifications } from "../../components/AllocationJustifications";
-import { LoadingSkeleton } from "../../components/ui";
+import { FileChooserButton, LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
@@ -325,7 +325,7 @@ export function FeeAllocationActivation({ workspace, onChanged }: { workspace: A
             <p>Expliquez d’où vient cette écriture (par exemple : ancien cahier de caisse, reçu papier n° 12). Votre motif est gardé dans l’historique ; le montant ne change pas.</p>
             <label>Motif écrit (10 caractères au moins)<textarea className="input" maxLength={500} value={proofReason} onChange={e => setProofReason(e.target.value)} data-declaration-reason/></label>
             {!proofSource.currency && <label>Devise de l’écriture<select className="input" value={declarationCurrency} onChange={e => setDeclarationCurrency(e.target.value)}><option value="">Choisir la devise</option><option value="USD">Dollar (USD)</option><option value="CDF">Franc congolais (CDF)</option></select></label>}
-            <label>Photo de la pièce (facultative)<input className="input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} data-declaration-photo/></label>
+            <div className="grid min-w-0 gap-1"><span>Photo de la pièce (facultative)</span><FileChooserButton aria-label="Photo de la pièce (facultative)" buttonLabel={photo ? "Choisir une autre photo" : "Choisir une photo"} chosenLabel={photo?.name} emptyLabel="Aucune photo choisie" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e => setPhoto(e.target.files?.[0] ?? null)} data-declaration-photo/></div>
             {photo && proofPhotoProblem(photo) && <Notice tone="error" role="alert">{proofPhotoProblem(photo)}</Notice>}
             <Action busy={busy && actionBusy === 'justify-history'} busyLabel="Enregistrement de la justification…" busyShortLabel="Enregistrement…" disabled={!reasonReady(proofReason) || (!proofSource.currency && !declarationCurrency) || (!!photo && !!proofPhotoProblem(photo))} onClick={() => void submitDeclaration()}>Enregistrer la justification</Action>
           </>}

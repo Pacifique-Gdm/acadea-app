@@ -191,7 +191,7 @@ export function Header({
       {offlineAccessEligible(user)
         && <OfflineQueuePanel scope={{ userId: user.id, schoolId: school.id, schoolYearId: year.id }} role={user.role} autoSync={year.status === "active" && school.status === "active"} />}
       <RefreshArrow onRefresh={refreshHeaderData} refreshing={isRefreshing} className="h-9 w-9 rounded" />
-      {messagingEnabled && <button onClick={onToggleNotifications} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:text-ink" title="Boîte à Messagerie" aria-label="Boîte à Messagerie">
+      {messagingEnabled && <button onClick={onToggleNotifications} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:text-ink" title="Messagerie" aria-label="Messagerie">
         <Bell className="h-5 w-5" />
         {displayedUnreadNotifications > 0 && (
           <span className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">

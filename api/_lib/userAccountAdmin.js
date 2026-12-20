@@ -1,6 +1,6 @@
 // 9/12/2026 (accord de Pacifique) : le Super admin modifie le nom, l'adresse de connexion et le mot de passe
 // d'un compte. Il ne voit jamais l'ancien mot de passe (Firebase ne le donne à personne) : il en donne un nouveau.
-// Un seul nom par personne : le compte Firebase, `users`, la fiche du personnel (Nom, Postnom, Prénom) et la fiche
+// Un seul nom par personne : le compte Firebase, `users`, la fiche du personnel (Nom, Post-nom, Prénom) et la fiche
 // parent sont écrits ensemble. Aucune donnée financière n'est lue ni renvoyée : six champs par compte seulement.
 // Le journal dit qui, quand et quoi, jamais le mot de passe.
 import { normalizeNameParts, joinPersonName, personNameProblem, PERSON_GENDERS } from "./personName.js";

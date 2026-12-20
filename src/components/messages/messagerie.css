@@ -1,5 +1,5 @@
 /*
- * 17/12/2026 (demande de Pacifique) : couleurs des messages de la Boîte à Messagerie.
+ * 17/12/2026 (demande de Pacifique) : couleurs des messages de la Messagerie.
  * Une seule règle, pour tous les rôles (fini la carte foncée des messages de parents) :
  * - reçu : fond bleu très clair, bord bleu (bord gauche plus épais) ;
  * - envoyé : gris clair ;
@@ -34,3 +34,7 @@ html.dark .msg-carte .msg-texte-doux { color: #cbd5e1; }
 html.dark .msg-badge-recu { background-color: #bfdbfe; color: #172554; }
 html.dark .msg-badge-envoye { background-color: #cbd5e1; color: #0f172a; }
 html.dark .msg-transfert { border-color: #64748b; }
+
+/* 19/12/2026 (lot « Petits défauts », demande de Pacifique) : le texte des messages de la Messagerie est
+ * JUSTIFIÉ (aligné à gauche et à droite), téléphone et ordinateur ; les mots longs sont coupés proprement. */
+.msg-texte-justifie { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }

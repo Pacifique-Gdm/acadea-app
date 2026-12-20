@@ -8,6 +8,8 @@ import { clearPlatformRecipientCache, searchPlatformRecipients, sendPlatformMess
 import { peekPlatformRecipientPage } from "../../services/platformRecipientMemory";
 import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
 import { administrativeSenderDetails } from "../../utils/administrativeSender";
+import { SenderNameAndFunction } from "../../components/messages/SenderNameAndFunction";
+import "../../components/messages/messagerie.css";
 import { activityTimestamp } from "../../utils/activityHistory";
 import type { AppNotification, AppUser, Message } from "../../types";
 import { userFacingError } from "../../utils/userFacingError";
@@ -209,9 +211,9 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
         const sender = administrativeSenderDetails(message);
         const received = message.senderId !== user.id;
         return <article key={message.id} className={`rounded border p-3 text-sm ${received ? "border-blue-100 bg-blue-50" : "border-slate-100 bg-slate-50"}`}>
-          <p className="font-semibold">{received ? `${sender.name} — ${sender.role}` : "Envoyé"}</p>
+          <p className="min-w-0 font-semibold">{received ? <SenderNameAndFunction name={sender.name} role={sender.role} /> : "Envoyé"}</p>
           <p className="mt-1 font-semibold text-slate-700">{message.subject}</p>
-          <p className="mt-1 whitespace-pre-wrap text-slate-600">{message.body}</p>
+          <p className="msg-texte-justifie mt-1 whitespace-pre-wrap break-words text-slate-600">{message.body}</p>
           {received && <ReplyToSender onSend={(text) => submit([message.senderId], text, `Re : ${message.subject}`)} />}
         </article>;
       })}

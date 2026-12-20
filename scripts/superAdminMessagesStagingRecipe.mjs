@@ -205,10 +205,10 @@ async function readsByMinute(startIso, endIso, token) {
 
 const state = { m: null };
 const tab = (page, name) => page.getByRole("navigation", { name: "Navigation Super Administrateur" }).getByRole("button", { name, exact: true });
-const bell = (page) => page.getByRole("button", { name: "Boîte à Messagerie" });
+const bell = (page) => page.getByRole("button", { name: "Messagerie", exact: true });
 const recipientsReady = (page) => expect(page.locator("fieldset input[type=checkbox]").first()).toBeVisible({ timeout: 120000 });
 const inboxReady = (page) => expect(page.getByText(`Réponse d'essai ${state.m.short}`).first()).toBeVisible({ timeout: 120000 });
-const closeDrawer = async (page) => { await page.getByRole("button", { name: "Fermer la boîte à messagerie" }).first().click({ timeout: 10000 }); await expect(page.getByText("Messages et réponses")).toHaveCount(0, { timeout: 10000 }); };
+const closeDrawer = async (page) => { await page.getByRole("button", { name: "Fermer la messagerie" }).first().click({ timeout: 10000 }); await expect(page.getByText("Messages et réponses")).toHaveCount(0, { timeout: 10000 }); };
 
 async function run() {
   guard();

@@ -374,7 +374,7 @@ export function CoordinationPortal({ user, onLogout }: { user: AppUser; onLogout
         </div>
         <div data-testid="coordination-institution-actions" className="flex shrink-0 items-center gap-2">
           <RefreshArrow onRefresh={refreshCoordination} refreshing={refreshing} className="h-9 w-9 rounded hover:bg-slate-100" iconClassName="h-4 w-4" />
-          <button type="button" onClick={openNotifications} disabled={activeSchools.length === 0} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Boîte à Messagerie" title="Boîte à Messagerie"><Bell className="h-4 w-4"/>{inbox.unreadCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">{inbox.unreadCount}</span>}</button>
+          <button type="button" onClick={openNotifications} disabled={activeSchools.length === 0} className="relative inline-flex h-9 w-9 items-center justify-center rounded text-slate-500 transition hover:bg-slate-100 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50" aria-label="Messagerie" title="Messagerie"><Bell className="h-4 w-4"/>{inbox.unreadCount > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-red-600 px-1 text-center text-[11px] font-bold text-white">{inbox.unreadCount}</span>}</button>
         </div>
       </div>
       {headerAd && <div className="mt-1.5 px-4"><HeaderAdBanner ad={headerAd}/></div>}

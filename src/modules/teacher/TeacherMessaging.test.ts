@@ -21,6 +21,6 @@ describe("Menu et messagerie Enseignant / Direction des études", () => {
     expect(app.match(/recipientUserId === user.id/g)?.length).toBeGreaterThanOrEqual(2);
     expect(header).toContain("manualRefreshToken");
     expect(header).toContain("refreshHeaderData");
-    expect(header).toContain('aria-label="Boîte à Messagerie"');
+    expect(header).toContain('aria-label="Messagerie"');
   });
 });
