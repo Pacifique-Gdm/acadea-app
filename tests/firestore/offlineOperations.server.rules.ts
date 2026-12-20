@@ -29,8 +29,8 @@ beforeAll(async () => {
     "users/discipline-user": { role: "discipline_director", schoolId: "school", status: "active", sectionIds: ["primary"] },
     "users/secretary-user": { role: "secretary", schoolId: "school", status: "active" },
     "teachers/teacher": { userId: "teacher-user", schoolId: "school", schoolYearId: "year", status: "active", fullName: "Enseignant fictif" },
-    "classes/class": { schoolId: "school", schoolYearId: "year", name: "Classe fictive" },
-    "students/student": { schoolId: "school", schoolYearId: "year", status: "ACTIVE", classId: "class", className: "Classe fictive", section: "primary" },
+    "classes/class": { schoolId: "school", schoolYearId: "year", name: "3ème Primaire" },
+    "students/student": { schoolId: "school", schoolYearId: "year", status: "ACTIVE", classId: "class", className: "3ème Primaire", section: "primary" },
     "pedagogicalAssignments/assignment": { schoolId: "school", schoolYearId: "year", teacherId: "teacher", classId: "class", subjectId: "math", active: true },
     [`courseGradingConfigs/${configId}`]: { schoolId: "school", schoolYearId: "year", classId: "class", subjectId: "math", maxScore: 20 },
   })) batch.set(db.doc(path), value);
@@ -84,7 +84,7 @@ describe("transactions hors connexion sur Firestore réel émulé", () => {
     const operationId = randomUUID();
     const body = { offlineOperationId: operationId, student: {
       id: `student-${operationId}`, schoolId: "school", schoolYearId: "year", status: "ACTIVE",
-      classId: "class", className: "Classe fictive", section: "Primaire", nom: "Essai", postnom: "Local", prenom: "Alice",
+      classId: "class", className: "3ème Primaire", section: "Primaire", nom: "Essai", postnom: "Local", prenom: "Alice",
       sexe: "F", birthDate: "2015-04-05",
     } };
     const first = await saveManualStudent({ db, caller: secretary, body });
