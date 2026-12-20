@@ -162,6 +162,6 @@ export function fixture() {
 }
 export async function students(page: Page) {
   await page.getByRole("button", { name: "Élèves", exact: true }).last().click();
-  await expect(page.getByRole("button", { name: "Ajouter un élève" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inscrire un élève" })).toBeVisible();
 }
 

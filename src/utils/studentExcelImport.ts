@@ -1,0 +1,231 @@
+// Import Excel des élèves (variante B, maquette validée par Pacifique le 19/12/2026).
+// Module sans Firebase ni bibliothèque Excel : il reçoit les lignes déjà lues et dit, ligne par ligne,
+// « Prête », « À placer » ou « À corriger ». Rien n'est enregistré ici.
+// - Classe : seulement une classe officielle de l'école (CLASSES), avec son option en Humanités et sa sous-classe.
+// - Classe inconnue : l'élève sera créé SANS classe, dans « Élèves à placer » ; la classe du fichier reste visible.
+// - Deux fois le même élève dans le fichier : la première ligne est gardée, la suivante refusée (avec les deux numéros).
+import type { SchoolClassRecord, SchoolSection, Student } from "../types";
+import { CLASSES, getClassSection } from "./studentYearTransition.js";
+import { classSectionFromName } from "./classSection.js";
+import { officialClassPlacementError, placementParentClass, placementSubclasses } from "./studentPlacement.js";
+
+/** « A », « A ou B », « A, B ou C ». */
+const orList = (values: readonly string[]) => (values.length <= 1 ? values.join("") : `${values.slice(0, -1).join(", ")} ou ${values.at(-1)}`);
+const OFFICIAL: readonly string[] = CLASSES;
+import { studentIdentityKey } from "./studentSearch.js";
+
+export const IMPORT_SHEET_NAME = "Élèves";
+export const CLASSES_SHEET_NAME = "Classes de l'école";
+export const IMPORT_MAX_ROWS = 500;
+export const IMPORT_HEADERS = ["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe", "Téléphone"] as const;
+
+type Field = "nom" | "postnom" | "prenom" | "sexe" | "birthDate" | "className" | "option" | "subClass" | "phone";
+const FIELD_LABELS: Record<Field, string> = { nom: "Nom", postnom: "Post-nom", prenom: "Prénom", sexe: "Sexe", birthDate: "Date de naissance", className: "Classe", option: "Option", subClass: "Sous-classe", phone: "Téléphone" };
+
+const text = (value: unknown) => (value === null || value === undefined ? "" : String(value)).replace(/\s+/g, " ").trim();
+const plain = (value: unknown) => text(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
+
+/** Une case lue dans le fichier : texte, nombre, date, ou objet de cellule (texte riche, formule, lien). */
+export type CellValue = string | number | boolean | Date | null | undefined | { text?: unknown; result?: unknown; richText?: { text: string }[] };
+
+function cellText(value: CellValue): string {
+  if (value instanceof Date) return value.toISOString();
+  if (value && typeof value === "object") {
+    if (Array.isArray(value.richText)) return value.richText.map((part) => part.text).join("");
+    if ("result" in value && value.result !== undefined) return cellText(value.result as CellValue);
+    if ("text" in value) return text(value.text);
+    return "";
+  }
+  return text(value);
+}
+
+function headerField(value: CellValue): Field | undefined {
+  const header = plain(cellText(value));
+  if (!header) return undefined;
+  if (header.startsWith("post")) return "postnom";
+  if (header.startsWith("prenom")) return "prenom";
+  if (header.startsWith("nom") && !header.includes("parent")) return "nom";
+  if (header.startsWith("sexe")) return "sexe";
+  if (header.startsWith("date")) return "birthDate";
+  if (header.startsWith("sous")) return "subClass";
+  if (header.startsWith("classe")) return "className";
+  if (header.startsWith("option")) return "option";
+  if (header.startsWith("tel")) return "phone";
+  return undefined;
+}
+
+/** Date de naissance : objet Date d'Excel, nombre de jours Excel, ou texte jj/mm/aaaa. ISO aaaa-mm-jj, ou un message. */
+export function parseBirthDate(value: CellValue, date1904 = false): { iso: string; display: string } | { error: string; display: string } {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    const iso = `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, "0")}-${String(value.getUTCDate()).padStart(2, "0")}`;
+    return checkedDate(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), Number(iso.slice(8, 10)));
+  }
+  if (typeof value === "number" && Number.isFinite(value) && value > 0 && value < 80000) {
+    // Excel range une date comme un nombre de jours : depuis le 30/12/1899 (calendrier 1900, le plus courant)
+    // ou depuis le 01/01/1904 (ancien Excel sur Mac). Calcul en temps universel : jamais un jour de décalage.
+    const date = new Date((date1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30)) + Math.floor(value) * 86_400_000);
+    return checkedDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+  }
+  const raw = cellText(value);
+  const match = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(raw);
+  if (match) return checkedDate(Number(match[3]), Number(match[2]), Number(match[1]));
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  if (iso) return checkedDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  return { error: "Date de naissance illisible : écrivez jj/mm/aaaa.", display: raw };
+}
+
+function checkedDate(year: number, month: number, day: number) {
+  const display = `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (month < 1 || month > 12 || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+    return { error: `Date de naissance illisible : le ${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")} n'existe pas.`, display };
+  }
+  const thisYear = new Date().getUTCFullYear();
+  if (year < 1950 || year > thisYear) return { error: `Date de naissance illisible : l'année ${year} n'est pas possible.`, display };
+  return { iso: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`, display };
+}
+
+/** Une classe où l'école peut placer un élève (ligne de la feuille « Classes de l'école »). */
+export type PlacementChoice = { className: string; option: string; subClassLabel: string; subClassId: string; section: SchoolSection };
+
+/** Les vraies classes de l'école : classe officielle, option (Humanités) et sous-classe quand la classe en a. */
+export function schoolPlacementChoices({ classChoices, classes, options, schoolId, schoolYearId }: {
+  classChoices: readonly string[]; classes: readonly SchoolClassRecord[]; options: readonly string[]; schoolId: string; schoolYearId: string;
+}): PlacementChoice[] {
+  const rows: PlacementChoice[] = [];
+  for (const className of classChoices) {
+    if (!OFFICIAL.includes(className)) continue;
+    const section = getClassSection(className as never) as SchoolSection;
+    const probe = { schoolId, schoolYearId, className };
+    const parent = placementParentClass(classes, probe);
+    const variants = className.includes("Humanité") ? options.map((option) => option) : [""];
+    for (const option of variants) {
+      const subclasses = placementSubclasses(classes, parent, { ...probe, option }) as SchoolClassRecord[];
+      if (subclasses.length) for (const sub of subclasses) rows.push({ className, option, subClassLabel: text(sub.subClassLabel), subClassId: sub.id, section });
+      else rows.push({ className, option, subClassLabel: "", subClassId: "", section });
+    }
+  }
+  return rows;
+}
+
+export type ImportRowState = "ready" | "to-place" | "refused";
+export type ImportRow = {
+  line: number;
+  state: ImportRowState;
+  nom: string; postnom: string; prenom: string;
+  sexe: string; birthDisplay: string; birthDate: string;
+  /** Classe telle qu'écrite dans le fichier (avec l'option en Humanités). */
+  fileClass: string;
+  phone: string;
+  message: string;
+  /** Classe retenue (ligne prête) ; absente pour un élève à placer ou refusé. */
+  choice?: PlacementChoice;
+  /** Section d'un élève à placer (devinée d'après la classe du fichier). */
+  section?: SchoolSection;
+};
+
+export type ImportAnalysis = { rows: ImportRow[]; ready: number; toPlace: number; refused: number; error?: string };
+
+const fullNameOf = (row: Pick<ImportRow, "nom" | "postnom" | "prenom">) => [row.nom, row.postnom, row.prenom].filter(Boolean).join(" ");
+
+/** Lit les lignes de la feuille « Élèves » (première ligne = titres) et les contrôle toutes. */
+export function analyseImportRows({ sheetRows, choices, options, existingStudents, allowedSections, date1904 = false }: {
+  sheetRows: CellValue[][];
+  /** Calendrier des dates du fichier (ancien Excel sur Mac). */
+  date1904?: boolean;
+  choices: readonly PlacementChoice[];
+  options: readonly string[];
+  existingStudents: readonly Pick<Student, "nom" | "postnom" | "prenom" | "matricule" | "status">[];
+  /** Sections permises au compte (vide = toute l'école). */
+  allowedSections: readonly SchoolSection[];
+}): ImportAnalysis {
+  const header = (sheetRows[0] ?? []).map(headerField);
+  const column = (field: Field) => header.indexOf(field);
+  if (column("nom") < 0 || column("className") < 0 || column("sexe") < 0 || column("birthDate") < 0) {
+    return { rows: [], ready: 0, toPlace: 0, refused: 0, error: "Ce fichier n'est pas le modèle Acadéa : la première ligne doit contenir Nom, Post-nom, Prénom, Sexe, Date de naissance et Classe. Téléchargez le modèle." };
+  }
+  const body = sheetRows.slice(1).map((cells, index) => ({ cells, line: index + 2 }))
+    .filter(({ cells }) => cells.some((cell) => cellText(cell as CellValue) !== ""));
+  if (!body.length) return { rows: [], ready: 0, toPlace: 0, refused: 0, error: "Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres." };
+  if (body.length > IMPORT_MAX_ROWS) return { rows: [], ready: 0, toPlace: 0, refused: 0, error: `Trop de lignes (${body.length}) : ${IMPORT_MAX_ROWS} élèves au plus par fichier. Coupez le fichier en plusieurs.` };
+
+  const existing = new Map<string, string>();
+  for (const student of existingStudents) if (String(student.status ?? "ACTIVE").toUpperCase() === "ACTIVE") existing.set(studentIdentityKey(student), student.matricule || "sans matricule");
+  const kept = new Map<string, number>();
+  const rows: ImportRow[] = [];
+  for (const { cells, line } of body) {
+    const get = (field: Field) => { const index = column(field); return index < 0 ? "" : cellText(cells[index] as CellValue); };
+    const nom = get("nom"), postnom = get("postnom"), prenom = get("prenom");
+    const sexeRaw = get("sexe").toLocaleUpperCase();
+    const rawClass = get("className"), rawOption = get("option"), rawSub = get("subClass");
+    const birthCell = column("birthDate") < 0 ? "" : cells[column("birthDate")] as CellValue;
+    const birth = cellText(birthCell) ? parseBirthDate(birthCell, date1904) : { error: "", display: "" };
+    const row: ImportRow = {
+      line, state: "ready", nom, postnom, prenom,
+      sexe: ["M", "F"].includes(sexeRaw) ? sexeRaw : sexeRaw.startsWith("G") ? "M" : sexeRaw,
+      birthDisplay: birth.display, birthDate: "iso" in birth ? birth.iso : "",
+      fileClass: [rawClass, rawOption && !plain(rawClass).includes(plain(rawOption)) ? rawOption : ""].filter(Boolean).join(" "),
+      phone: get("phone"), message: "",
+    };
+    rows.push(row);
+    const refuse = (message: string) => { row.state = "refused"; row.message = message; };
+    const empty = (["nom", "sexe", "birthDate", "className"] as Field[]).filter((field) => !(field === "nom" ? nom : field === "sexe" ? sexeRaw : field === "birthDate" ? cellText(birthCell) : rawClass));
+    if (empty.length) { refuse(`Case vide : ${empty.map((field) => FIELD_LABELS[field]).join(", ")}.`); continue; }
+    if (!["M", "F"].includes(row.sexe)) { refuse("Sexe : écrivez M ou F."); continue; }
+    if ("error" in birth && birth.error) { refuse(birth.error); continue; }
+    if ([nom, postnom, prenom, row.phone].some((value) => value.length > 120)) { refuse("Texte trop long (120 caractères au plus par case)."); continue; }
+
+    // Classe : nom officiel exact (sans tenir compte des accents ni des majuscules) ; « 1ère Humanité Scientifique »
+    // dans la seule case Classe est aussi compris (classe + option).
+    let className = CLASSES.find((item) => plain(item) === plain(rawClass)) ?? "";
+    let optionText = rawOption;
+    if (!className) {
+      const prefix = CLASSES.find((item) => item.includes("Humanité") && plain(rawClass).startsWith(`${plain(item)} `));
+      const rest = prefix ? text(rawClass).slice(prefix.length).trim() : "";
+      if (prefix && options.some((option) => plain(option) === plain(rest)) && (!rawOption || plain(rawOption) === plain(rest))) { className = prefix; optionText = rest; }
+    }
+    const schoolChoices = className ? choices.filter((item) => item.className === className) : [];
+    if (!className || !schoolChoices.length || officialClassPlacementError({ className })) {
+      const section = classSectionFromName(rawClass) as SchoolSection | undefined
+        ?? (allowedSections.length === 1 ? allowedSections[0] : undefined);
+      if (!section) { refuse(`Classe inconnue : « ${row.fileClass} » n'existe pas et sa section ne se devine pas. Écrivez une classe de la feuille « ${CLASSES_SHEET_NAME} ».`); continue; }
+      if (allowedSections.length && !allowedSections.includes(section)) { refuse(`Classe « ${row.fileClass} » hors de vos sections.`); continue; }
+      row.state = "to-place"; row.section = section;
+      row.message = `Classe inconnue : « ${row.fileClass} » n'existe pas. L'élève sera créé dans « Élèves à placer », sans classe : placez-le ensuite.`;
+    } else {
+      if (allowedSections.length && !allowedSections.includes(schoolChoices[0].section)) { refuse(`Classe « ${className} » hors de vos sections.`); continue; }
+      let candidates = schoolChoices;
+      if (className.includes("Humanité")) {
+        const optionNames = [...new Set(schoolChoices.map((item) => item.option))];
+        if (!text(optionText)) { refuse(`Option manquante : choisissez ${orList(optionNames)}.`); continue; }
+        candidates = schoolChoices.filter((item) => plain(item.option) === plain(optionText));
+        if (!candidates.length) { refuse(`Option inconnue « ${optionText} » : choisissez ${orList(optionNames)}.`); continue; }
+      }
+      const letters = candidates.filter((item) => item.subClassLabel);
+      let choice = candidates[0];
+      if (letters.length) {
+        const label = orList(letters.map((item) => item.subClassLabel));
+        if (!rawSub) { refuse(`Sous-classe manquante : ${label}.`); continue; }
+        const found = letters.find((item) => plain(item.subClassLabel) === plain(rawSub));
+        if (!found) { refuse(`Sous-classe inconnue « ${rawSub} » : ${label}.`); continue; }
+        choice = found;
+      } else if (rawSub) { refuse(`Sous-classe « ${rawSub} » : cette classe n'a pas de sous-classe. Videz la case.`); continue; }
+      row.choice = choice;
+      row.fileClass = [choice.className, choice.option, choice.subClassLabel].filter(Boolean).join(" ");
+    }
+    const key = studentIdentityKey(row);
+    const first = kept.get(key);
+    if (first !== undefined) { refuse(`Deux fois dans le fichier (lignes ${first} et ${line}) : seule la ligne ${first} est gardée.`); continue; }
+    const matricule = existing.get(key);
+    if (matricule) { refuse(`Élève déjà existant : même nom, post-nom et prénom (${matricule}).`); continue; }
+    kept.set(key, line);
+  }
+  return {
+    rows,
+    ready: rows.filter((row) => row.state === "ready").length,
+    toPlace: rows.filter((row) => row.state === "to-place").length,
+    refused: rows.filter((row) => row.state === "refused").length,
+  };
+}
+
+export { fullNameOf as importRowFullName };

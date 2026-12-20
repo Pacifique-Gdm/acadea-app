@@ -48,13 +48,13 @@ function boundedText(value, maxLength = 250, trim = true) {
   return trim ? value.trim() : value;
 }
 
-function validatedFields(input) {
+function validatedFields(input, allowEmptyClass = false) {
   if (!input || typeof input !== "object" || Array.isArray(input)) reject("Fiche élève invalide.");
   const result = {};
   for (const field of EDITABLE_FIELDS) {
     if (field in input) result[field] = boundedText(input[field], field === "photoUrl" ? 900_000 : 250, !["nom", "postnom", "prenom"].includes(field));
   }
-  if (!result.nom?.trim() || !result.className) reject("Le nom et la classe de l’élève sont obligatoires.");
+  if (!result.nom?.trim() || (!result.className && !allowEmptyClass)) reject("Le nom et la classe de l’élève sont obligatoires.");
   if (result.sexe && !["M", "F"].includes(result.sexe)) reject("Sexe invalide.");
   if (result.photoPath === "") delete result.photoPath;
   return result;
@@ -91,7 +91,19 @@ export async function saveManualStudent({ db, caller, body }) {
   const schoolYearId = safeId(input?.schoolYearId);
   if (!id || !schoolId || !schoolYearId) reject("Identifiants de la fiche élève invalides.");
   if (!["school_admin", "secretary", "cashier"].includes(caller?.role) || caller.schoolId !== schoolId || !caller.uid) reject("Enregistrement de l’élève non autorisé.", 403, "permission-denied");
-  const fields = validatedFields(input);
+  // Import Excel, variante B (20/12/2026, maquette validée par Pacifique) : une classe inconnue du fichier crée l'élève
+  // SANS classe, « à placer ». Seulement à la création ; la classe du fichier est gardée pour l'afficher.
+  const intentEarly = body?.intent ?? "create";
+  const toPlaceCreate = body?.toPlace === true;
+  if (toPlaceCreate && (intentEarly !== "create" || body?.offlineOperationId !== undefined)) reject("Élève à placer : création seulement.");
+  const fields = validatedFields(input, toPlaceCreate || intentEarly === "update");
+  let importedClassLabel = "";
+  if (toPlaceCreate) {
+    importedClassLabel = boundedText(input.importedClassLabel ?? "", 120);
+    for (const key of ["className", "classId", "subClassId", "classOptionKey", "option"]) delete fields[key];
+    fields.className = "";
+    if (!fields.section) reject("Élève à placer : section obligatoire.");
+  }
   // Forme du chemin : même école obligatoire. L'appartenance à CET élève est
   // vérifiée dans la transaction (lui-même ou ses fiches des années précédentes).
   const photoOwnerId = fields.photoPath === undefined ? undefined : photoPathOwner(fields.photoPath, schoolId);
@@ -153,9 +165,14 @@ export async function saveManualStudent({ db, caller, body }) {
       biometric: input.biometric && typeof input.biometric === "object" && !Array.isArray(input.biometric) ? input.biometric : undefined,
     };
     if (existing) for (const key of OPTIONAL_FIELDS) if (!(key in fields)) delete next[key];
+    // Sans classe : seulement un élève importé « à placer » (création) ou déjà à placer (modification sans classe).
+    if (!next.className && !toPlaceCreate && !(existing?.toPlace === true)) reject("Le nom et la classe de l’élève sont obligatoires.");
+    if (toPlaceCreate) { next.toPlace = true; if (importedClassLabel) next.importedClassLabel = importedClassLabel; }
+    // Élève placé dans une vraie classe : il n'est plus « à placer ».
+    if (next.className) { delete next.toPlace; delete next.importedClassLabel; }
     // 19/12/2026 (demande de Pacifique) : à l'inscription ou au changement de classe, seulement une classe officielle
     // (jamais un nom tapé ou ancien) et, en Humanités, une option qui correspond à la classe choisie.
-    if (placementChanged(existing, next)) {
+    if (!toPlaceCreate && placementChanged(existing, next) && next.className) {
       const classError = officialClassPlacementError(next);
       if (classError) reject(classError.message, 400, classError.code);
     }
@@ -169,7 +186,7 @@ export async function saveManualStudent({ db, caller, body }) {
     }
     await validClassReferences(transaction, db, next, Boolean(offlineOperationId));
     // Inscription ou changement de classe : option (Humanités) et sous-classe obligatoires.
-    if (placementChanged(existing, next)) await assertStudentPlacement(transaction, db, next);
+    if (next.className && placementChanged(existing, next)) await assertStudentPlacement(transaction, db, next);
     const oldKey = existing ? studentIdentityKey(existing) : "";
     const newKey = studentIdentityKey(next);
     const identityChanged = !existing || oldKey !== newKey;

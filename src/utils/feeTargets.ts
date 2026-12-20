@@ -33,6 +33,8 @@ function studentFeeTargetKey(student: Pick<Student, "className" | "option">) {
 }
 
 export function feeAppliesToStudent(fee: Pick<FeeType, "className" | "classOptionKey">, student: Pick<Student, "className" | "option">) {
+  // Import Excel (variante B, 20/12/2026) : un élève « à placer » (sans classe) ne doit aucun frais tant qu'il n'est pas placé.
+  if (!String(student.className ?? "").trim()) return false;
   if (fee.classOptionKey) return fee.classOptionKey === studentFeeTargetKey(student);
   return !fee.className || fee.className === student.className;
 }

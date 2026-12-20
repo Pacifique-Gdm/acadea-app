@@ -11,7 +11,7 @@ describe("outils administratifs Élèves partagés", () => {
   it("retire les deux points d’entrée de l’onglet Élèves sans retirer ses autres actions", () => {
     expect(studentsModule).not.toContain("Importer les élèves d'une année archivée");
     expect(studentsModule).not.toContain("Tableau d'homogénéité d'âge");
-    expect(studentsModule).toContain("Ajouter un élève");
+    expect(studentsModule).toContain("Inscrire un élève");
     expect(studentsModule).toContain('className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0"');
     // 18/12/2026 (chargement officiel partout) : chargement officiel dans le bouton, avec sa description.
     expect(studentsModule).toContain('<ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…">{"PDF"}</ButtonLoading>');

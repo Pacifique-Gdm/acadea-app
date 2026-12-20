@@ -108,7 +108,7 @@ for (const role of ["SCHOOL_ADMIN", "SECRETARY"] as const) {
   test(`date guidée authentifiée ${role}`, async ({ page }) => {
     await login(page, role);
     await page.getByRole("button", { name: "Élèves", exact: true }).click();
-    await page.getByRole("button", { name: "Ajouter un élève", exact: true }).click();
+    await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
     const date = page.getByPlaceholder("jj/mm/aaaa", { exact: true });
     await date.pressSequentially("15082014");
     await expect(date).toHaveValue("15/08/2014");

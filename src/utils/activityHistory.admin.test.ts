@@ -60,18 +60,19 @@ describe("Historique de l'administrateur : toutes les activités essentielles de
   });
 });
 
-describe("Paiement du caissier : bouton « Ajouter un élève »", () => {
+describe("Paiement du caissier : bouton « Inscrire un élève »", () => {
   const control = read("../modules/control/ControlModule.tsx");
   const students = read("../modules/students/StudentsModule.tsx");
   it("tient sur une seule ligne et porte la même icône que dans l'onglet Élèves", () => {
-    const button = control.slice(control.indexOf('setPaymentStudentRecord({ mode: "create" })'), control.indexOf("Ajouter un élève</button>"));
+    const button = control.slice(control.indexOf('setPaymentStudentRecord({ mode: "create" })'), control.indexOf("Inscrire un élève</button>"));
     expect(button).toContain("whitespace-nowrap");
     expect(button).not.toContain("whitespace-normal");
     expect(button).toContain("<Plus ");
     // 18/12/2026 (accord de la session mère, demande de Pacifique) : « Ajouter » seul à l'horizontale et sur tablette ;
-    // nom complet gardé pour les lecteurs d'écran, ordinateur et vertical affichent toujours « Ajouter un élève ».
-    expect(students).toContain('<Plus className="h-4 w-4" /> Ajouter<span data-compact-hide> un élève</span>');
-    expect(students).toContain('aria-label="Ajouter un élève"');
+    // nom complet gardé pour les lecteurs d'écran, ordinateur et vertical affichent toujours « Inscrire un élève ».
+    // 20/12/2026 (demande de Pacifique) : « Inscrire » | « Importer » à la place de « Ajouter un élève », même place, même largeur.
+    expect(students).toContain('<Plus className="h-4 w-4 shrink-0" /> Inscrire');
+    expect(students).toContain('aria-label="Inscrire un élève"');
     expect(control).not.toContain("UserPlus");
   });
 });

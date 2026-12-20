@@ -261,6 +261,8 @@ export function StudentForm({
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Classe
         <select value={form.className} disabled={subclassAddSaving || subclassDeletePending} onChange={(event) => { const selected = structuredClasses.find((item) => !item.parentClassId && item.active !== false && item.name === event.target.value); resetSubclassContext(); setForm({ ...form, classId: selected?.id, className: event.target.value as SchoolClass, option: undefined, classOptionKey: undefined, subClassId: undefined }); }} className="input">
+          {/* Élève importé « à placer » (sans classe) : il faut choisir sa classe. */}
+          {!form.className && <option value="">{form.importedClassLabel ? `Choisir la classe (fichier : ${form.importedClassLabel})` : "Choisir la classe"}</option>}
           {classChoices.map((className) => <option key={className} value={className}>{className}</option>)}
         </select>
       </label>

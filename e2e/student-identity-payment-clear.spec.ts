@@ -79,11 +79,11 @@ test("Admin/Secrétaire anti-doublon et Caissier A → × → B, fixtures Stagin
   }
   async function openStudents(target: Page) {
     await target.getByRole("button", { name: "Élèves", exact: true }).last().click();
-    await expect(target.getByRole("button", { name: "Ajouter un élève" })).toBeVisible({ timeout: 30_000 });
+    await expect(target.getByRole("button", { name: "Inscrire un élève" })).toBeVisible({ timeout: 30_000 });
   }
   async function fillStudent(target: Page, nom: string, postnom: string, prenom: string) {
-    await target.getByRole("button", { name: "Ajouter un élève" }).click();
-    const drawer = target.getByRole("dialog", { name: "Ajouter un élève" });
+    await target.getByRole("button", { name: "Inscrire un élève" }).click();
+    const drawer = target.getByRole("dialog", { name: "Inscrire un élève" });
     for (const width of [1440, 768, 390]) {
       await target.setViewportSize({ width, height: 900 });
       expect(await drawer.evaluate((element) => element.getBoundingClientRect().left >= 0 && element.getBoundingClientRect().right <= window.innerWidth + 1)).toBe(true);

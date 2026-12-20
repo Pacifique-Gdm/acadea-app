@@ -1,0 +1,139 @@
+// Import Excel des élèves, variante B (maquette validée par Pacifique le 19/12/2026).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { SchoolClassRecord, Student } from "../types";
+import { analyseImportRows, IMPORT_HEADERS, parseBirthDate, schoolPlacementChoices, type CellValue } from "./studentExcelImport";
+import { studentsToPlace } from "./studentPlacement.js";
+import { feeAppliesToStudent } from "./feeTargets";
+import { feeAppliesToStudent as statsFeeAppliesToStudent } from "./stats";
+
+const scope = { schoolId: "s1", schoolYearId: "y1", active: true };
+const classes = [
+  { id: "p1", name: "1ère Primaire", ...scope },
+  { id: "p1a", name: "1ère Primaire A", parentClassId: "p1", subClassLabel: "A", ...scope },
+  { id: "p1b", name: "1ère Primaire B", parentClassId: "p1", subClassLabel: "B", ...scope },
+  { id: "p3", name: "3ème Primaire", ...scope },
+  { id: "h1", name: "1ère Humanité", ...scope },
+] as SchoolClassRecord[];
+const options = ["Scientifique", "Commerciale", "Pédagogie"];
+const choices = schoolPlacementChoices({ classChoices: ["Maternelle 3", "1ère Primaire", "2ème Primaire", "3ème Primaire", "4ème Primaire", "1ère Humanité", "2ème Humanité"], classes, options, schoolId: "s1", schoolYearId: "y1" });
+const header = [...IMPORT_HEADERS] as CellValue[];
+const existing = [{ nom: "Mwamba", postnom: "Ilunga", prenom: "Jean", matricule: "ACD-26-0012", status: "ACTIVE" }] as Student[];
+const analyse = (rows: CellValue[][], allowedSections: Student["section"][] = []) => analyseImportRows({ sheetRows: [header, ...rows], choices, options, existingStudents: existing, allowedSections: allowedSections as never });
+
+describe("lecture du fichier et contrôle ligne par ligne", () => {
+  const result = analyse([
+    ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A", "+243 000 000 101"],
+    ["Ilunga", "Mwamba", "Grâce", "f", new Date(Date.UTC(2018, 8, 3)), "2ème primaire", "", "", ""],
+    ["Kabeya", "Tshibangu", "Daniel", "M", "21/06/2010", "1ère Humanité", "Scientifique", "", ""],
+    ["Nsimba", "Lukusa", "Esther", "F", "11/11/2009", "1ère Sciences", "", "", ""],
+    ["Mukendi", "Kasongo", "Patrick", "", "05/04/2017", "3ème Primaire", "", "", ""],
+    ["Lumbu", "Ngoy", "Sarah", "F", "30/08/2008", "2ème Humanité", "", "", ""],
+    ["Kalala", "Mbuyi", "David", "M", "17/01/2019", "1ère Primaire", "", "", ""],
+    ["Kabeya", "Tshibangu", "Daniel", "M", "21/06/2010", "1ère Humanité Scientifique", "", "", ""],
+    ["Tshala", "Kabongo", "Ruth", "F", "31/02/2017", "3ème Primaire", "", "", ""],
+    ["Mwamba", "Ilunga", "Jean", "M", "12/05/2016", "4ème Primaire", "", "", ""],
+    [null, "", "", "", "", "", "", "", ""],
+    ["Kanku", "Mbala", "Marie", "F", 44384, "Maternelle 3", "", "", ""],
+  ]);
+  const line = (n: number) => result.rows.find((row) => row.line === n)!;
+
+  it("compte prêts, à placer et à corriger (lignes vides ignorées, numéros de ligne Excel)", () => {
+    expect([result.ready, result.toPlace, result.refused]).toEqual([4, 1, 6]);
+    expect(result.rows.map((row) => row.line)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]);
+  });
+
+  it("ligne prête : classe officielle, option, sous-classe, date et sexe lus", () => {
+    expect(line(2)).toMatchObject({ state: "ready", birthDate: "2019-02-14", fileClass: "1ère Primaire A", choice: { className: "1ère Primaire", subClassId: "p1a" }, phone: "+243 000 000 101" });
+    expect(line(3)).toMatchObject({ state: "ready", sexe: "F", birthDate: "2018-09-03", choice: { className: "2ème Primaire" } });
+    expect(line(4)).toMatchObject({ state: "ready", choice: { className: "1ère Humanité", option: "Scientifique" } });
+    expect(line(13)).toMatchObject({ state: "ready", birthDate: "2021-07-07" });
+  });
+
+  it("classe inconnue : élève à placer, sans classe, la classe du fichier reste visible", () => {
+    expect(line(5)).toMatchObject({ state: "to-place", fileClass: "1ère Sciences", section: "Secondaire" });
+    expect(line(5).choice).toBeUndefined();
+    expect(line(5).message).toBe("Classe inconnue : « 1ère Sciences » n'existe pas. L'élève sera créé dans « Élèves à placer », sans classe : placez-le ensuite.");
+  });
+
+  it("refus : case vide, option et sous-classe manquantes, date impossible, élève déjà existant", () => {
+    expect(line(6).message).toBe("Case vide : Sexe.");
+    expect(line(7).message).toBe("Option manquante : choisissez Scientifique, Commerciale ou Pédagogie.");
+    expect(line(8).message).toBe("Sous-classe manquante : A ou B.");
+    expect(line(10).message).toBe("Date de naissance illisible : le 31/02 n'existe pas.");
+    expect(line(11).message).toBe("Élève déjà existant : même nom, post-nom et prénom (ACD-26-0012).");
+  });
+
+  it("doublon dans le fichier : la première ligne est gardée, la suivante refusée avec les deux numéros", () => {
+    expect(line(4).state).toBe("ready");
+    expect(line(9)).toMatchObject({ state: "refused", message: "Deux fois dans le fichier (lignes 4 et 9) : seule la ligne 4 est gardée." });
+  });
+});
+
+describe("garde-fous", () => {
+  it("fichier qui n'est pas le modèle, ou vide", () => {
+    expect(analyseImportRows({ sheetRows: [["a", "b"], ["c", "d"]], choices, options, existingStudents: [], allowedSections: [] }).error).toMatch(/pas le modèle Acadéa/);
+    expect(analyse([]).error).toMatch(/aucun élève/);
+  });
+
+  it("classe d'une autre section que celles du compte : refusée, jamais créée", () => {
+    const result = analyse([["A", "B", "C", "M", "01/01/2015", "3ème Primaire", "", "", ""], ["D", "E", "F", "M", "01/01/2009", "1ère Sciences", "", "", ""]], ["Maternelle"]);
+    expect(result.rows.map((row) => row.state)).toEqual(["refused", "refused"]);
+  });
+
+  it("classe inconnue dont la section ne se devine pas : à corriger", () => {
+    expect(analyse([["A", "B", "C", "M", "01/01/2015", "Classe bleue", "", "", ""]]).rows[0]).toMatchObject({ state: "refused" });
+  });
+
+  it("dates : Excel, texte et dates impossibles", () => {
+    expect(parseBirthDate("7/7/2021")).toMatchObject({ iso: "2021-07-07" });
+    expect(parseBirthDate("2021-07-07")).toMatchObject({ iso: "2021-07-07" });
+    expect(parseBirthDate("hier")).toHaveProperty("error");
+    expect(parseBirthDate("31/04/2015")).toMatchObject({ error: "Date de naissance illisible : le 31/04 n'existe pas." });
+  });
+
+  it("feuille « Classes de l'école » : seulement des classes officielles, avec option et sous-classe", () => {
+    expect(choices.filter((item) => item.className === "1ère Primaire").map((item) => item.subClassLabel)).toEqual(["A", "B"]);
+    expect(choices.filter((item) => item.className === "1ère Humanité").map((item) => item.option)).toEqual(options);
+    expect(schoolPlacementChoices({ classChoices: ["1ère Sciences"], classes, options, schoolId: "s1", schoolYearId: "y1" })).toEqual([]);
+  });
+});
+
+describe("élèves à placer et frais", () => {
+  const toPlace = { id: "x", schoolId: "s1", schoolYearId: "y1", nom: "Nsimba", postnom: "", prenom: "", className: "", section: "Secondaire", importedClassLabel: "1ère Sciences", status: "ACTIVE" };
+  it("un élève sans classe est dans « Élèves à placer » (groupe « Sans classe »)", () => {
+    const groups = studentsToPlace(classes, [toPlace], "s1", "y1");
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ code: "no-class", section: "Secondaire" });
+    expect(groups[0].students[0].id).toBe("x");
+  });
+
+  it("aucun frais tant qu'il n'est pas placé, même un frais de toute l'école", () => {
+    const student = toPlace as unknown as Student;
+    expect(feeAppliesToStudent({ className: undefined } as never, student)).toBe(false);
+    expect(statsFeeAppliesToStudent({ className: "", schoolId: "s1" } as never, student)).toBe(false);
+    expect(feeAppliesToStudent({ className: undefined } as never, { ...student, className: "3ème Primaire" })).toBe(true);
+  });
+});
+
+describe("écran Élèves : « Inscrire » | « Importer »", () => {
+  const module = readFileSync("src/modules/students/StudentsModule.tsx", "utf8");
+  it("deux boutons égaux à la place de « Ajouter un élève », pour ceux qui peuvent déjà inscrire", () => {
+    const start = module.lastIndexOf("<div", module.indexOf("data-inscrire-importer"));
+    const block = module.slice(start, module.indexOf("</div>", start));
+    expect(block).toContain("grid-cols-2");
+    // Demande de Pacifique (20/12/2026) : mots COURTS sur le bouton, « Inscrire un élève » seulement pour les lecteurs d'écran.
+    expect(block).toMatch(/\/> Inscrire\s*<\/button>/);
+    expect(block).toMatch(/\/> Importer\s*<\/button>/);
+    expect(block.indexOf('aria-label="Inscrire un élève"')).toBeLessThan(block.indexOf('aria-label="Importer des élèves depuis Excel"'));
+    expect(module).toMatch(/studentCapabilities\.canCreate && \(\s*\/\/[^\n]*\n[^\n]*\n\s*<div className="grid min-w-0 grid-cols-2/);
+    expect(module).toContain("studentCapabilities.canCreate && importOpen");
+    expect(module).not.toContain("Ajouter un élève");
+  });
+
+  it("compte rendu : aucun frais tant qu'ils ne sont pas placés, et le nombre d'élèves à placer", () => {
+    const drawer = readFileSync("src/components/students/ImportStudentsDrawer.tsx", "utf8");
+    expect(drawer).toContain("ils ne doivent aucun frais tant qu'ils ne sont pas placés");
+    expect(drawer).toContain("Ouvrir « Élèves à placer » ({toPlace})");
+  });
+});

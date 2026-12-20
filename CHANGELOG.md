@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.85.0] — 2026-12-20 — Fonctionnalité
+- Import Excel des élèves (variante B) et bouton Inscrire / Importer
+
 ## [1.84.0] — 2026-12-19 — Fonctionnalité
 - Présence lot 2 : terminal, élèves, personnel, fiche de présence
 
