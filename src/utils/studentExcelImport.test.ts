@@ -117,16 +117,16 @@ describe("élèves à placer et frais", () => {
   });
 });
 
-describe("écran Élèves : « Inscrire » | « Importer »", () => {
+describe("écran Élèves : « Inscrire un élève » | « Importer les élèves »", () => {
   const module = readFileSync("src/modules/students/StudentsModule.tsx", "utf8");
   it("deux boutons égaux à la place de « Ajouter un élève », pour ceux qui peuvent déjà inscrire", () => {
     const start = module.lastIndexOf("<div", module.indexOf("data-inscrire-importer"));
     const block = module.slice(start, module.indexOf("</div>", start));
     expect(block).toContain("grid-cols-2");
-    // Demande de Pacifique (20/12/2026) : mots COURTS sur le bouton, « Inscrire un élève » seulement pour les lecteurs d'écran.
-    expect(block).toMatch(/\/> Inscrire\s*<\/button>/);
-    expect(block).toMatch(/\/> Importer\s*<\/button>/);
-    expect(block.indexOf('aria-label="Inscrire un élève"')).toBeLessThan(block.indexOf('aria-label="Importer des élèves depuis Excel"'));
+    // Demande de Pacifique (20/12/2026, changement) : « Inscrire un élève » à gauche, « Importer les élèves » à droite.
+    expect(block).toMatch(/\/> Inscrire un élève\s*<\/button>/);
+    expect(block).toMatch(/\/> Importer les élèves\s*<\/button>/);
+    expect(block.indexOf('aria-label="Inscrire un élève"')).toBeLessThan(block.indexOf('aria-label="Importer les élèves"'));
     expect(module).toMatch(/studentCapabilities\.canCreate && \(\s*\/\/[^\n]*\n[^\n]*\n\s*<div className="grid min-w-0 grid-cols-2/);
     expect(module).toContain("studentCapabilities.canCreate && importOpen");
     expect(module).not.toContain("Ajouter un élève");

@@ -333,13 +333,13 @@ export function StudentsModule({
           <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
           {studentCapabilities.canCreate && (
             // 20/12/2026 (maquette validée par Pacifique) : même place et même largeur que l'ancien « Inscrire un élève »,
-            // coupée en deux boutons égaux : « Inscrire » à gauche, « Importer » (depuis Excel) à droite.
+            // coupée en deux boutons égaux : « Inscrire un élève » à gauche, « Importer les élèves » (depuis Excel) à droite.
             <div className="grid min-w-0 grid-cols-2 gap-2 lg:flex-1 lg:basis-0" data-inscrire-importer>
               <button onClick={openAddStudentForm} type="button" aria-label="Inscrire un élève" className="primary-button min-w-0 justify-center whitespace-nowrap px-2">
-                <Plus className="h-4 w-4 shrink-0" /> Inscrire
+                <Plus className="h-4 w-4 shrink-0" /> Inscrire un élève
               </button>
-              <button onClick={() => { setSaveMessage(""); setImportOpen(true); }} type="button" aria-label="Importer des élèves depuis Excel" className="secondary-button min-w-0 justify-center whitespace-nowrap px-2">
-                <Upload className="h-4 w-4 shrink-0" /> Importer
+              <button onClick={() => { setSaveMessage(""); setImportOpen(true); }} type="button" aria-label="Importer les élèves" className="secondary-button min-w-0 justify-center whitespace-nowrap px-2">
+                <Upload className="h-4 w-4 shrink-0" /> Importer les élèves
               </button>
             </div>
           )}

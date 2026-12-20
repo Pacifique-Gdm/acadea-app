@@ -70,8 +70,8 @@ describe("Paiement du caissier : bouton « Inscrire un élève »", () => {
     expect(button).toContain("<Plus ");
     // 18/12/2026 (accord de la session mère, demande de Pacifique) : « Ajouter » seul à l'horizontale et sur tablette ;
     // nom complet gardé pour les lecteurs d'écran, ordinateur et vertical affichent toujours « Inscrire un élève ».
-    // 20/12/2026 (demande de Pacifique) : « Inscrire » | « Importer » à la place de « Ajouter un élève », même place, même largeur.
-    expect(students).toContain('<Plus className="h-4 w-4 shrink-0" /> Inscrire');
+    // 20/12/2026 (demande de Pacifique) : « Inscrire un élève » | « Importer les élèves » à la place de « Ajouter un élève ».
+    expect(students).toContain('<Plus className="h-4 w-4 shrink-0" /> Inscrire un élève');
     expect(students).toContain('aria-label="Inscrire un élève"');
     expect(control).not.toContain("UserPlus");
   });

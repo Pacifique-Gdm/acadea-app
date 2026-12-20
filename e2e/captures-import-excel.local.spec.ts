@@ -12,7 +12,7 @@ const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/import-excel";
 const now = "2026-12-20T07:00:00.000Z";
 const mesures: Record<string, unknown> = {};
 const MAIN = [[320, 720], [1366, 768]] as const;
-const BOUTON = [[320, 720], [915, 412], [1366, 768]] as const;
+const BOUTON = [[320, 720], [375, 812], [800, 360], [915, 412], [1024, 768], [1366, 768], [1920, 1080]] as const;
 
 async function shoot(page: Page, name: string, sizes: readonly (readonly [number, number])[], fullPage = false) {
   const loading = page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], .acadea-shimmer, .animate-pulse');
@@ -23,8 +23,10 @@ async function shoot(page: Page, name: string, sizes: readonly (readonly [number
     await page.screenshot({ path: `${OUT}/${name}-${width}x${height}.png`, fullPage });
     mesures[`${name}-${width}x${height}`] = await page.evaluate(() => {
       const bar = document.querySelector("[data-inscrire-importer]");
-      const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => { const r = button.getBoundingClientRect(); return { texte: button.textContent?.trim(), largeur: Math.round(r.width), haut: Math.round(r.top), coupe: button.scrollWidth > button.clientWidth + 1 }; }) : [];
-      return { boutons: buttons, debordement: document.documentElement.scrollWidth - window.innerWidth };
+      const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => { const r = button.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(button); const lignes = new Set([...range.getClientRects()].filter((rect) => rect.width > 2).map((rect) => Math.round(rect.top))).size; return { texte: button.textContent?.trim(), largeur: Math.round(r.width), haut: Math.round(r.top), coupe: button.scrollWidth > button.clientWidth + 1, lignes }; }) : [];
+      const line = document.querySelector('[data-page-line="eleves"]');
+      const tops = line ? new Set([...line.children].map((child) => Math.round(child.getBoundingClientRect().top / 6))).size : 0;
+      return { boutons: buttons, lignesDeLaBarre: tops, debordement: document.documentElement.scrollWidth - window.innerWidth };
     });
   }
 }
@@ -59,8 +61,8 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click();
       const inscrire = page.getByRole("button", { name: "Inscrire un élève", exact: true });
       await expect(inscrire).toBeVisible({ timeout: 60_000 });
-      await expect(inscrire).toHaveText("Inscrire");
-      await expect(page.getByRole("button", { name: "Importer des élèves depuis Excel" })).toHaveText("Importer");
+      await expect(inscrire).toHaveText("Inscrire un élève");
+      await expect(page.getByRole("button", { name: "Importer les élèves", exact: true })).toHaveText("Importer les élèves");
       await shoot(page, "1-bouton-inscrire-importer", BOUTON);
       // Le formulaire garde son titre complet.
       await page.setViewportSize({ width: 1366, height: 768 });
@@ -69,7 +71,7 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await shoot(page, "1b-formulaire-inscrire-un-eleve", [[1366, 768]]);
       await page.getByRole("button", { name: "Fermer le formulaire élève" }).first().click();
 
-      await page.getByRole("button", { name: "Importer des élèves depuis Excel" }).click();
+      await page.getByRole("button", { name: "Importer les élèves", exact: true }).click();
       const drawer = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
       await expect(drawer).toBeVisible();
       await shoot(page, "2-import-entree", MAIN);
