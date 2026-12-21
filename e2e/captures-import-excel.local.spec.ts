@@ -14,7 +14,8 @@ const mesures: Record<string, unknown> = {};
 // 21/12/2026 : 320 de large, téléphone à l'horizontale (800x360) et ordinateur 1440, demandés par la mère.
 const MAIN = [[320, 720], [800, 360], [1440, 900]] as const;
 // 21/12/2026 (décision de Pacifique, solution 1) : vertical 320 et 430, horizontale 640x360 et 915x412, ordinateur 1024 et 1440.
-const BOUTON = [[320, 720], [430, 932], [640, 360], [915, 412], [1024, 768], [1440, 900]] as const;
+// 21/12/2026 (2e demande) : + 800x360 ; marge ≥ 10 px, « PDF » écrit, « Rechercher » entier sur ordinateur.
+const BOUTON = [[320, 720], [430, 932], [640, 360], [800, 360], [915, 412], [1024, 768], [1440, 900]] as const;
 
 async function shoot(page: Page, name: string, sizes: readonly (readonly [number, number])[], fullPage = false) {
   const loading = page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], .acadea-shimmer, .animate-pulse');
@@ -24,24 +25,57 @@ async function shoot(page: Page, name: string, sizes: readonly (readonly [number
     await page.waitForTimeout(700);
     await page.screenshot({ path: `${OUT}/${name}-${width}x${height}.png`, fullPage });
     mesures[`${name}-${width}x${height}`] = await page.evaluate(() => {
+      // Contenu visible d'un bouton (icône comprise) : lignes du texte, marges entre ce contenu et les bords du bouton.
+      const content = (button: Element) => {
+        const range = document.createRange();
+        const rects: DOMRect[] = [];
+        for (const node of button.childNodes) {
+          if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) { range.selectNodeContents(node); rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 2)); }
+          if (node instanceof Element) {
+            const box = node.getBoundingClientRect();
+            if (box.width > 2 && getComputedStyle(node).display !== "none") {
+              if (node.tagName.toLowerCase() === "svg") rects.push(box);
+              else { range.selectNodeContents(node); rects.push(...[...range.getClientRects()].filter((rect) => rect.width > 2)); }
+            }
+          }
+        }
+        return rects;
+      };
       const bar = document.querySelector("[data-inscrire-importer]");
       const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => {
         const r = button.getBoundingClientRect();
         const range = document.createRange();
         const textNode = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
-        if (textNode) range.selectNodeContents(textNode); else range.selectNodeContents(button);
-        const rects = [...range.getClientRects()].filter((rect) => rect.width > 2);
-        const lignes = new Set(rects.map((rect) => Math.round(rect.top))).size;
+        if (textNode) range.selectNodeContents(textNode);
+        const textRects = textNode ? [...range.getClientRects()].filter((rect) => rect.width > 2) : [];
+        const rects = content(button);
         const left = Math.min(...rects.map((rect) => rect.left)), right = Math.max(...rects.map((rect) => rect.right));
-        return { texte: button.textContent?.trim(), largeur: Math.round(r.width), lignesDuNom: lignes, coupe: button.scrollWidth > button.clientWidth + 1 || left < r.left || right > r.right,
+        return { texte: button.textContent?.trim(), largeur: Math.round(r.width), taillePolice: getComputedStyle(button).fontSize,
+          lignesDuNom: new Set(textRects.map((rect) => Math.round(rect.top))).size,
+          coupe: button.scrollWidth > button.clientWidth + 1 || left < r.left || right > r.right,
           margeGauche: Math.round(left - r.left), margeDroite: Math.round(r.right - right), rangee: Math.round(r.top) };
       }) : [];
       const line = document.querySelector('[data-page-line="eleves"]');
       const rows = line ? [...new Set([...line.children].map((child) => Math.round(child.getBoundingClientRect().top)))].sort((x, y) => x - y) : [];
-      const pdf = line?.querySelector(".pdf-export-button")?.getBoundingClientRect();
+      const pdfButton = line?.querySelector(".pdf-export-button");
+      const pdf = pdfButton?.getBoundingClientRect();
+      const pdfRange = document.createRange();
+      const pdfText = pdfButton ? [...pdfButton.querySelectorAll("*"), pdfButton].flatMap((el) => [...el.childNodes]).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim() === "PDF") : undefined;
+      if (pdfText) pdfRange.selectNodeContents(pdfText);
+      const pdfMot = !!pdfText && [...pdfRange.getClientRects()].some((rect) => rect.width > 8 && rect.height > 6);
+      const search = line?.querySelector("label input") as HTMLInputElement | null;
+      let rechercheEntier = false;
+      if (search) {
+        const style = getComputedStyle(search);
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        rechercheEntier = ctx.measureText(search.placeholder).width <= search.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 0.5;
+      }
+      const searchTop = search ? Math.round(search.closest("label")!.getBoundingClientRect().top) : -1;
       const pairTop = bar ? Math.round(bar.getBoundingClientRect().top) : -1;
-      return { boutons: buttons, rangeesDeLaBarre: rows.length, ligneDuPdf: pdf ? rows.indexOf(Math.round(pdf.top)) + 1 : 0,
-        pdfSurLaLigneDesBoutons: pdf ? Math.round(pdf.top) === pairTop : false, debordement: document.documentElement.scrollWidth - window.innerWidth };
+      return { boutons: buttons, rangeesDeLaBarre: rows.length, ligneDuPdf: pdf ? rows.indexOf(Math.round(pdf.top)) + 1 : 0, pdfMot,
+        pdfSurLaLigneDesFiltres: pdf ? Math.round(pdf.top) === searchTop : false, pdfSurLaLigneDesBoutons: pdf ? Math.round(pdf.top) === pairTop : false,
+        boutonsSurLeurRangee: pairTop < searchTop, rechercheEntier, debordement: document.documentElement.scrollWidth - window.innerWidth };
     });
   }
 }
@@ -79,10 +113,12 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await expect(inscrire).toHaveText("Inscrire un élève");
       await expect(page.getByRole("button", { name: "Importer les élèves", exact: true })).toHaveText("Importer les élèves");
       await shoot(page, "1-bouton-inscrire-importer", BOUTON);
-      // Décision de Pacifique (21/12/2026) : aucun nom coupé, une ligne chacun, marge visible, pas de défilement de la page ;
-      // sur ordinateur, le PDF reste sur la ligne des deux boutons ; ailleurs, les deux boutons ont leur rangée à eux.
+      // Demandes de Pacifique (21/12/2026) : aucun nom coupé ni sur deux lignes, au moins 10 px de vide entre le texte et
+      // chaque bord, « PDF » toujours écrit, pas de défilement de la page ; sur ordinateur, les deux boutons et le PDF sur la
+      // ligne des filtres et « Rechercher » entier ; ailleurs, les deux boutons sur une rangée à eux, en haut.
       for (const [width, height] of BOUTON) {
-        const m = mesures[`1-bouton-inscrire-importer-${width}x${height}`] as { boutons: { texte: string; largeur: number; lignesDuNom: number; coupe: boolean; margeGauche: number; margeDroite: number; rangee: number }[]; pdfSurLaLigneDesBoutons: boolean; debordement: number };
+        type Bouton = { texte: string; largeur: number; lignesDuNom: number; coupe: boolean; margeGauche: number; margeDroite: number; rangee: number };
+        const m = mesures[`1-bouton-inscrire-importer-${width}x${height}`] as { boutons: Bouton[]; pdfMot: boolean; pdfSurLaLigneDesFiltres: boolean; pdfSurLaLigneDesBoutons: boolean; boutonsSurLeurRangee: boolean; rechercheEntier: boolean; debordement: number };
         const where = `${width}x${height}`;
         expect(m.boutons.map((b) => b.texte), where).toEqual(["Inscrire un élève", "Importer les élèves"]);
         expect(m.boutons[0].largeur, where).toBe(m.boutons[1].largeur);
@@ -90,10 +126,14 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
         for (const b of m.boutons) {
           expect(b.lignesDuNom, `${where} ${b.texte}`).toBe(1);
           expect(b.coupe, `${where} ${b.texte}`).toBe(false);
-          expect(Math.min(b.margeGauche, b.margeDroite), `${where} ${b.texte}`).toBeGreaterThanOrEqual(4);
+          expect(Math.min(b.margeGauche, b.margeDroite), `${where} ${b.texte}`).toBeGreaterThanOrEqual(10);
         }
+        expect(m.pdfMot, `${where} : mot « PDF »`).toBe(true);
         expect(m.debordement, where).toBeLessThanOrEqual(0);
-        expect(m.pdfSurLaLigneDesBoutons, where).toBe(width >= 1024);
+        if (width >= 1024) {
+          expect(m.pdfSurLaLigneDesFiltres && m.pdfSurLaLigneDesBoutons, `${where} : PDF sur la ligne`).toBe(true);
+          expect(m.rechercheEntier, `${where} : « Rechercher » entier`).toBe(true);
+        } else expect(m.boutonsSurLeurRangee, `${where} : rangée à eux`).toBe(true);
       }
       // Le formulaire garde son titre complet.
       await page.setViewportSize({ width: 1366, height: 768 });
