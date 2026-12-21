@@ -10,7 +10,12 @@ import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 import { identityCandidatesQuery, identityIndexReady, identityIndexStateRef, identityLockId } from "./studentIdentityIndex.js";
 
 const DUPLICATE_MESSAGE = "Un élève avec le même nom, post-nom et prénom existe déjà.";
-const EDITABLE_FIELDS = ["nom", "postnom", "prenom", "sexe", "birthDate", "address", "phone", "className", "classId", "subClassId", "classOptionKey", "section", "option", "photoUrl", "photoPath"];
+// 21/12/2026 (oui de Pacifique) : plus de téléphone d'élève. Un « phone » envoyé est ignoré :
+// jamais enregistré, ni à la création ni à la modification (un ancien numéro déjà présent reste tel quel).
+const EDITABLE_FIELDS = ["nom", "postnom", "prenom", "sexe", "birthDate", "address", "className", "classId", "subClassId", "classOptionKey", "section", "option", "photoUrl", "photoPath"];
+// Empreinte d'une opération rejouée : même calcul qu'avant (téléphone compris, à sa place), pour qu'une
+// inscription hors ligne déjà faite avant ce changement soit reconnue sans faux conflit.
+const FINGERPRINT_FIELDS = ["nom", "postnom", "prenom", "sexe", "birthDate", "address", "phone", "className", "classId", "subClassId", "classOptionKey", "section", "option", "photoUrl", "photoPath"];
 const OPTIONAL_FIELDS = ["classId", "subClassId", "classOptionKey", "section", "option", "photoUrl", "photoPath"];
 
 /** Identifiant d'élève sous lequel la photo est rangée, ou "" si le chemin n'est pas une photo de cette école. */
@@ -59,6 +64,20 @@ function validatedFields(input, allowEmptyClass = false) {
   if (["nom", "postnom", "prenom"].some((field) => ["__proto__", "constructor", "prototype"].includes(String(result[field] ?? "").trim().toLowerCase()))) reject("Nom d’élève invalide.");
   if (result.sexe && !["M", "F"].includes(result.sexe)) reject("Sexe invalide.");
   if (result.photoPath === "") delete result.photoPath;
+  return result;
+}
+
+// Garde l'ordre réel des champs (un élève « à placer » a sa classe en dernier) et remet le téléphone
+// à la place qu'il avait avant, juste avant le premier champ qui le suivait.
+function fingerprintFields(input, fields) {
+  const result = {};
+  const phoneIndex = FINGERPRINT_FIELDS.indexOf("phone");
+  let phoneDone = typeof input.phone !== "string";
+  for (const [field, value] of Object.entries(fields)) {
+    if (!phoneDone && FINGERPRINT_FIELDS.indexOf(field) > phoneIndex) { result.phone = input.phone.trim(); phoneDone = true; }
+    result[field] = value;
+  }
+  if (!phoneDone) result.phone = input.phone.trim();
   return result;
 }
 
@@ -124,7 +143,7 @@ export async function saveManualStudent({ db, caller, body }) {
     reject("Identifiant de demande élève invalide.");
   }
   const operationId = offlineOperationId || clientRequestId;
-  const fingerprint = operationId ? createHash("sha256").update(JSON.stringify({ schoolId, schoolYearId, id, fields })).digest("hex") : "";
+  const fingerprint = operationId ? createHash("sha256").update(JSON.stringify({ schoolId, schoolYearId, id, fields: fingerprintFields(input, fields) })).digest("hex") : "";
   const receiptRef = operationId ? db.doc(`${offlineOperationId ? "offlineOperationReceipts" : "manualStudentReceipts"}/${createHash("sha256")
     .update(`${caller.uid}\0${schoolId}\0${operationId}`).digest("hex")}`) : null;
   const studentRef = db.doc(`students/${id}`);
@@ -162,7 +181,7 @@ export async function saveManualStudent({ db, caller, body }) {
     const next = existing ? { ...existing, ...fields } : {
       id, schoolId, schoolYearId, annee_scolaire_id: schoolYearId,
       matricule: "", status: "ACTIVE",
-      postnom: "", prenom: "", sexe: "M", birthDate: "", address: "", phone: "",
+      postnom: "", prenom: "", sexe: "M", birthDate: "", address: "",
       ...fields,
       biometric: input.biometric && typeof input.biometric === "object" && !Array.isArray(input.biometric) ? input.biometric : undefined,
     };

@@ -64,10 +64,12 @@ describe("protection : changement de classe d'un élève qui a déjà payé", ()
     expect(rows.get(`students/${base.id}`).className).toBe("2ème Primaire");
   });
 
-  it("avec un paiement, les autres modifications (téléphone) restent possibles sans changer la classe", async () => {
+  it("avec un paiement, les autres modifications (adresse) restent possibles sans changer la classe", async () => {
     const { db, rows } = fixture([payment()]);
-    await saveManualStudent({ db, caller: secretary, body: { intent: "update", student: { ...base, phone: "0990000000" } } });
-    expect(rows.get(`students/${base.id}`).phone).toBe("0990000000");
+    await saveManualStudent({ db, caller: secretary, body: { intent: "update", student: { ...base, address: "Kinshasa", phone: "0990000000" } } });
+    expect(rows.get(`students/${base.id}`).address).toBe("Kinshasa");
+    // 21/12/2026 : plus de téléphone d'élève, un numéro envoyé en même temps n'est pas enregistré.
+    expect(rows.get(`students/${base.id}`).phone).toBeUndefined();
   });
 
   it("règle commune : classe ou libellé changés, paiements de la même école et de la même année seulement", () => {

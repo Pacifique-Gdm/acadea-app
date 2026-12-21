@@ -59,15 +59,17 @@ describe("lot C : fiche élève enregistrée par le caissier", () => {
 
   it("le caissier modifie la fiche : seuls les champs changés sont notés, avec l'avant et l'après", async () => {
     const { db, rows } = fixture([[`students/${base.id}`, { ...base, matricule: "ACD-26-0001" }]]);
-    await saveManualStudent({ db, caller: cashier, body: { intent: "update", student: { ...base, phone: "0990000000", classId: "class-b", className: "2ème Primaire" } } });
+    await saveManualStudent({ db, caller: cashier, body: { intent: "update", student: { ...base, address: "Kinshasa", phone: "0990000000", classId: "class-b", className: "2ème Primaire" } } });
+    // 21/12/2026 : plus de téléphone d'élève, un numéro envoyé en même temps n'est ni enregistré ni noté.
+    expect(rows.get(`students/${base.id}`).phone).toBeUndefined();
     const [log] = logs(rows);
     expect(log.action).toBe("update");
-    expect(log.before).toEqual({ className: "1ère Primaire", classId: "class-a", phone: "" });
-    expect(log.after).toEqual({ className: "2ème Primaire", classId: "class-b", phone: "0990000000" });
+    expect(log.before).toEqual({ className: "1ère Primaire", classId: "class-a", address: "" });
+    expect(log.after).toEqual({ className: "2ème Primaire", classId: "class-b", address: "Kinshasa" });
     // Correction 1.18 : le résumé lisible part dans le journal d'activité, que le drawer « Historique » de l'administrateur affiche.
     const [, audit] = [...rows].find(([path]) => path.startsWith("auditLogs/audit_stu_"));
     expect(audit.metadata).toMatchObject({ student: "KABILA Mbuyi Anne", matricule: "ACD-26-0001",
-      changes: "Téléphone : vide → 0990000000 · Classe : 1ère Primaire → 2ème Primaire" });
+      changes: "Adresse : vide → Kinshasa · Classe : 1ère Primaire → 2ème Primaire" });
   });
 
   it("une fiche enregistrée sans changement n'ajoute aucune ligne", async () => {
