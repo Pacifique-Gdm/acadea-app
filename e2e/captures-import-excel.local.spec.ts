@@ -13,7 +13,8 @@ const now = "2026-12-20T07:00:00.000Z";
 const mesures: Record<string, unknown> = {};
 // 21/12/2026 : 320 de large, téléphone à l'horizontale (800x360) et ordinateur 1440, demandés par la mère.
 const MAIN = [[320, 720], [800, 360], [1440, 900]] as const;
-const BOUTON = [[320, 720], [375, 812], [800, 360], [915, 412], [1024, 768], [1366, 768], [1440, 900], [1920, 1080]] as const;
+// 21/12/2026 (décision de Pacifique, solution 1) : vertical 320 et 430, horizontale 640x360 et 915x412, ordinateur 1024 et 1440.
+const BOUTON = [[320, 720], [430, 932], [640, 360], [915, 412], [1024, 768], [1440, 900]] as const;
 
 async function shoot(page: Page, name: string, sizes: readonly (readonly [number, number])[], fullPage = false) {
   const loading = page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], .acadea-shimmer, .animate-pulse');
@@ -24,10 +25,23 @@ async function shoot(page: Page, name: string, sizes: readonly (readonly [number
     await page.screenshot({ path: `${OUT}/${name}-${width}x${height}.png`, fullPage });
     mesures[`${name}-${width}x${height}`] = await page.evaluate(() => {
       const bar = document.querySelector("[data-inscrire-importer]");
-      const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => { const r = button.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(button); const lignes = new Set([...range.getClientRects()].filter((rect) => rect.width > 2).map((rect) => Math.round(rect.top))).size; return { texte: button.textContent?.trim(), largeur: Math.round(r.width), haut: Math.round(r.top), coupe: button.scrollWidth > button.clientWidth + 1, lignes }; }) : [];
+      const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => {
+        const r = button.getBoundingClientRect();
+        const range = document.createRange();
+        const textNode = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim());
+        if (textNode) range.selectNodeContents(textNode); else range.selectNodeContents(button);
+        const rects = [...range.getClientRects()].filter((rect) => rect.width > 2);
+        const lignes = new Set(rects.map((rect) => Math.round(rect.top))).size;
+        const left = Math.min(...rects.map((rect) => rect.left)), right = Math.max(...rects.map((rect) => rect.right));
+        return { texte: button.textContent?.trim(), largeur: Math.round(r.width), lignesDuNom: lignes, coupe: button.scrollWidth > button.clientWidth + 1 || left < r.left || right > r.right,
+          margeGauche: Math.round(left - r.left), margeDroite: Math.round(r.right - right), rangee: Math.round(r.top) };
+      }) : [];
       const line = document.querySelector('[data-page-line="eleves"]');
-      const tops = line ? new Set([...line.children].map((child) => Math.round(child.getBoundingClientRect().top / 6))).size : 0;
-      return { boutons: buttons, lignesDeLaBarre: tops, debordement: document.documentElement.scrollWidth - window.innerWidth };
+      const rows = line ? [...new Set([...line.children].map((child) => Math.round(child.getBoundingClientRect().top)))].sort((x, y) => x - y) : [];
+      const pdf = line?.querySelector(".pdf-export-button")?.getBoundingClientRect();
+      const pairTop = bar ? Math.round(bar.getBoundingClientRect().top) : -1;
+      return { boutons: buttons, rangeesDeLaBarre: rows.length, ligneDuPdf: pdf ? rows.indexOf(Math.round(pdf.top)) + 1 : 0,
+        pdfSurLaLigneDesBoutons: pdf ? Math.round(pdf.top) === pairTop : false, debordement: document.documentElement.scrollWidth - window.innerWidth };
     });
   }
 }
@@ -65,6 +79,22 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await expect(inscrire).toHaveText("Inscrire un élève");
       await expect(page.getByRole("button", { name: "Importer les élèves", exact: true })).toHaveText("Importer les élèves");
       await shoot(page, "1-bouton-inscrire-importer", BOUTON);
+      // Décision de Pacifique (21/12/2026) : aucun nom coupé, une ligne chacun, marge visible, pas de défilement de la page ;
+      // sur ordinateur, le PDF reste sur la ligne des deux boutons ; ailleurs, les deux boutons ont leur rangée à eux.
+      for (const [width, height] of BOUTON) {
+        const m = mesures[`1-bouton-inscrire-importer-${width}x${height}`] as { boutons: { texte: string; largeur: number; lignesDuNom: number; coupe: boolean; margeGauche: number; margeDroite: number; rangee: number }[]; pdfSurLaLigneDesBoutons: boolean; debordement: number };
+        const where = `${width}x${height}`;
+        expect(m.boutons.map((b) => b.texte), where).toEqual(["Inscrire un élève", "Importer les élèves"]);
+        expect(m.boutons[0].largeur, where).toBe(m.boutons[1].largeur);
+        expect(m.boutons[0].rangee, where).toBe(m.boutons[1].rangee);
+        for (const b of m.boutons) {
+          expect(b.lignesDuNom, `${where} ${b.texte}`).toBe(1);
+          expect(b.coupe, `${where} ${b.texte}`).toBe(false);
+          expect(Math.min(b.margeGauche, b.margeDroite), `${where} ${b.texte}`).toBeGreaterThanOrEqual(4);
+        }
+        expect(m.debordement, where).toBeLessThanOrEqual(0);
+        expect(m.pdfSurLaLigneDesBoutons, where).toBe(width >= 1024);
+      }
       // Le formulaire garde son titre complet.
       await page.setViewportSize({ width: 1366, height: 768 });
       await inscrire.click();

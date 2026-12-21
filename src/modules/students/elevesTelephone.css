@@ -11,3 +11,37 @@
   div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: 0.8125rem; }
   div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { gap: 0.25rem; }
 }
+
+/* « Inscrire un élève » | « Importer les élèves » (21/12/2026, décision de Pacifique, solution 1).
+   Partout : noms complets, chacun sur une ligne, jamais coupés, avec une marge visible des deux côtés.
+   - Téléphone vertical, téléphone à l'horizontale et tablette en vertical (moins de 1024 px) : les deux boutons sur une
+     rangée à eux, en haut, moitié-moitié ; le reste de la barre dessous, comme avant.
+   - Ordinateur (1024 px et plus) : les deux boutons restent sur la barre ; les listes se serrent (texte terminé par « … »)
+     pour que le bouton PDF reste sur la même ligne. */
+div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { overflow: hidden; white-space: nowrap; }
+@media screen and (max-width: 1023.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] { grid-column: 1 / -1; }
+}
+@media screen and (max-width: 639.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { gap: 0.25rem; padding: 0 0.375rem; }
+}
+/* Petit téléphone (moins de 400 px) : sans icône et un peu plus petit, pour que « Importer les élèves » tienne en entier. */
+@media screen and (max-width: 399.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { font-size: 0.75rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button > svg { display: none; }
+}
+/* Ordinateur : une seule ligne ; les deux boutons à la largeur de leur nom (égaux), les listes se serrent. */
+@media screen and (min-width: 1024px) {
+  div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap !important; }
+  div[data-page-line="eleves"][data-eleves-trois] > * { min-width: 0; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] { flex: 0 0 auto !important; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { width: 100%; gap: 0; padding: 0 0.625rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button > svg { display: none; }
+  div[data-page-line="eleves"][data-eleves-trois] > select { text-overflow: ellipsis; }
+  div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; }
+}
+/* Téléphone à l'horizontale (classe acadea-lateral) : la rangée des deux boutons passe au-dessus de la barre sur une ligne.
+   Placé APRÈS le bloc « ordinateur », que postcss.affichageLateral.js recopie aussi sous html.acadea-lateral. */
+html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: wrap !important; row-gap: 0.375rem; }
+html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] { flex: 0 0 100% !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
+html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { gap: 0.375rem; padding: 0 0.75rem; font-size: 0.8125rem; }
