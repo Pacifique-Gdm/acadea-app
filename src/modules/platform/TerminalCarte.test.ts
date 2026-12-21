@@ -83,6 +83,23 @@ describe("Remplacer et Modifier", () => {
   });
 });
 
+describe("rangement des boutons de la carte", () => {
+  const css = readFileSync(new URL("../../styles.css", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  it("ordre : Modifier, Remplacer, Désactiver/Réactiver, Tester la connexion ; Supprimer seul en dessous", () => {
+    const grid = card.slice(card.indexOf('<div className="terminal-actions__grid">'), card.indexOf("data-terminal-delete="));
+    const order = ["data-terminal-edit=", "data-terminal-replace=", "data-terminal-toggle=", "data-terminal-test="].map((mark) => grid.indexOf(mark));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(card).toMatch(/<\/div>\n\s*<button onClick=\{\(\) => openDeleteTerminalDialog\(terminal\)\} className="terminal-action terminal-actions__delete/);
+  });
+  it("règle CSS : deux colonnes égales, quatre seulement si la carte a la place ; marge de 12 px ; même hauteur", () => {
+    expect(css).toContain(".terminal-actions { container-type: inline-size; display: grid; gap: 16px; min-width: 0; }");
+    expect(css).toContain(".terminal-actions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }");
+    expect(css).toContain("@container (min-width: 600px) { .terminal-actions__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }");
+    expect(css).toMatch(/\.terminal-action \{[^}]*padding: 8px 12px;[^}]*overflow-wrap: anywhere;/);
+  });
+});
+
 describe("libellés des identifiants", () => {
   it("« Identifiant de l'appareil (facultatif) », « Identifiant de l'appareil », « Identifiant du terminal » ; plus de Device ID ni Terminal ID", () => {
     expect(source).toContain("Identifiant de l'appareil (facultatif)");

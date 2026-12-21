@@ -49,7 +49,7 @@ describe("écran du Super admin : bouton « Supprimer » d'un terminal", () => {
   });
 
   it("bouton rouge sur la carte, fenêtre avec ✕, phrase claire, Annuler / Supprimer le terminal côte à côte", () => {
-    expect(platform).toMatch(/<button onClick=\{\(\) => openDeleteTerminalDialog\(terminal\)\} className="rounded bg-red-600[^"]*text-white[^"]*"[^>]*>Supprimer<\/button>/);
+    expect(platform).toMatch(/<button onClick=\{\(\) => openDeleteTerminalDialog\(terminal\)\} className="terminal-action terminal-actions__delete rounded bg-red-600[^"]*text-white[^"]*"[^>]*>Supprimer<\/button>/);
     const dialog = platform.slice(platform.indexOf("{terminalDeleteTarget && ("), platform.indexOf("{schoolDeleteTarget && ("));
     expect(dialog).toContain('<AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">');
     expect(dialog).toContain("et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés");
