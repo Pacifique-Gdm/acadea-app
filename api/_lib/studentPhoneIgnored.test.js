@@ -90,4 +90,20 @@ describe("téléphone de l'élève ignoré par le serveur d'inscription", () => 
     const replay = await saveManualStudent({ db, caller: secretary, body: { intent: "create", offlineOperationId: operationId, student: offline } });
     expect(replay.idempotent).toBe(true);
   });
+
+  it("import « à placer » fait avant ce changement : relancé, il est reconnu (classe en dernier, téléphone à sa place)", async () => {
+    const requestId = "b".repeat(32);
+    const pupil = { id: `student-${"d".repeat(32)}`, schoolId: "school-a", schoolYearId: "year-a", nom: "KABILA", postnom: "Mbuyi", prenom: "Paul",
+      sexe: "M", birthDate: "2014-01-01", address: "", phone: "", section: "Primaire", className: "Classe inconnue", status: "ACTIVE" };
+    // Empreinte de la version 1.86.0 : champs dans l'ordre, téléphone après l'adresse, classe vidée remise en dernier.
+    const oldFields = { nom: "KABILA", postnom: "Mbuyi", prenom: "Paul", sexe: "M", birthDate: "2014-01-01", address: "", phone: "", section: "Primaire", className: "" };
+    const fingerprint = createHash("sha256").update(JSON.stringify({ schoolId: "school-a", schoolYearId: "year-a", id: pupil.id, fields: oldFields })).digest("hex");
+    const receipt = createHash("sha256").update(`secretary-a\0school-a\0${requestId}`).digest("hex");
+    const { db } = fixture([
+      [`students/${pupil.id}`, { ...pupil, className: "", toPlace: true, matricule: "ACD-26-0002" }],
+      [`manualStudentReceipts/${receipt}`, { actorId: "secretary-a", schoolId: "school-a", fingerprint }],
+    ]);
+    const replay = await saveManualStudent({ db, caller: secretary, body: { intent: "create", toPlace: true, clientRequestId: requestId, student: pupil } });
+    expect(replay.idempotent).toBe(true);
+  });
 });

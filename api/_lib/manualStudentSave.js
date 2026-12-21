@@ -67,11 +67,17 @@ function validatedFields(input, allowEmptyClass = false) {
   return result;
 }
 
+// Garde l'ordre réel des champs (un élève « à placer » a sa classe en dernier) et remet le téléphone
+// à la place qu'il avait avant, juste avant le premier champ qui le suivait.
 function fingerprintFields(input, fields) {
   const result = {};
-  for (const field of FINGERPRINT_FIELDS) {
-    if (field === "phone") { if (typeof input.phone === "string") result.phone = input.phone.trim(); } else if (field in fields) result[field] = fields[field];
+  const phoneIndex = FINGERPRINT_FIELDS.indexOf("phone");
+  let phoneDone = typeof input.phone !== "string";
+  for (const [field, value] of Object.entries(fields)) {
+    if (!phoneDone && FINGERPRINT_FIELDS.indexOf(field) > phoneIndex) { result.phone = input.phone.trim(); phoneDone = true; }
+    result[field] = value;
   }
+  if (!phoneDone) result.phone = input.phone.trim();
   return result;
 }
 

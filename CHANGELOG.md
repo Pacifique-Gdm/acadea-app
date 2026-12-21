@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.86.1] — 2026-12-21 — Correction
+- Téléphone de l'élève : ignoré par le serveur, retiré de la règle du Secrétaire
+
 ## [1.86.0] — 2026-12-21 — Fonctionnalité
 - Import Excel des élèves, sans téléphone
 
