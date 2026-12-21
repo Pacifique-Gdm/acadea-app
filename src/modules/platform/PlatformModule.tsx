@@ -32,7 +32,7 @@ import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
 import { loadAllPlatformSchools, loadPlatformSchoolWithYears } from "../../services/superAdminData";
 import { appendSchoolHistoryPage, loadSchoolDrawerDetail, loadSchoolHistoryPage } from "../../services/schoolDrawerSummary";
 import type { PlatformStats } from "../../services/platformStats";
-import { manageSchool, provisionSchoolAdmin, provisionSchoolUser, removeSchoolAdmin, setSchoolAdminStatus } from "../../services/provisioning";
+import { manageSchool, manageTerminal, provisionSchoolAdmin, provisionSchoolUser, removeSchoolAdmin, setSchoolAdminStatus } from "../../services/provisioning";
 import { isSchoolAiAssistantEnabled, loadSchoolAiAssistantSetting, resetSchoolAiMonthlyUsage, saveSchoolAiAssistantSetting, schoolAiUsageThisMonth, validateSchoolAiMonthlyLimit } from "../../services/schoolAiAssistant";
 import { ADMIN_REMOVAL_CONFIRMATION, canConfirmAdminRemoval, markAdminRemoved } from "../../utils/adminRemoval";
 import { aiAssistantConfirmationPhrase, canConfirmAiAssistantChange } from "../../utils/aiAssistantConfirmation";
@@ -81,6 +81,9 @@ const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown 
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
+
+/** Phrase à taper exactement pour supprimer un terminal (même phrase que le serveur, sans tolérance). */
+const TERMINAL_DELETE_PHRASE = "SUPPRIMER CE TERMINAL";
 
 export function PlatformModule({
   user,
@@ -241,6 +244,11 @@ export function PlatformModule({
   const [terminalForm, setTerminalForm] = useState({ name: "", brand: "", model: "", serialNumber: "", deviceId: "", location: "", notes: "" });
   const [terminalError, setTerminalError] = useState("");
   const [terminalMessage, setTerminalMessage] = useState("");
+  // Suppression complète d'un terminal (oui de Pacifique, option A, 21/12/2026) : fiche et clé ; passages et présences gardés.
+  const [terminalDeleteTarget, setTerminalDeleteTarget] = useState<BiometricTerminal | null>(null);
+  const [terminalDeleteConfirmation, setTerminalDeleteConfirmation] = useState("");
+  const [terminalDeleteLoading, setTerminalDeleteLoading] = useState(false);
+  const [terminalDeleteError, setTerminalDeleteError] = useState<unknown>(null);
   const [platformLogoDraft, setPlatformLogoDraft] = useState(platformLogoUrl);
   const [platformLogoMessage, setPlatformLogoMessage] = useState("");
   const [platformLogoError, setPlatformLogoError] = useState("");
@@ -761,6 +769,41 @@ export function PlatformModule({
     });
     setTerminalError("");
     setTerminalFormOpen(true);
+  }
+
+  function openDeleteTerminalDialog(terminal: BiometricTerminal) {
+    setTerminalMessage("");
+    setTerminalDeleteError(null);
+    setTerminalDeleteConfirmation("");
+    setTerminalDeleteTarget(terminal);
+  }
+
+  function closeDeleteTerminalDialog() {
+    if (terminalDeleteLoading) return;
+    setTerminalDeleteTarget(null);
+    setTerminalDeleteConfirmation("");
+    setTerminalDeleteError(null);
+  }
+
+  async function confirmDeleteTerminal() {
+    const terminal = terminalDeleteTarget;
+    if (!terminal || terminalDeleteLoading || terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE) return;
+    setTerminalDeleteLoading(true);
+    setTerminalDeleteError(null);
+    try {
+      await manageTerminal({ action: "terminal-delete", terminalId: terminal.id, confirmation: terminalDeleteConfirmation });
+      // Le serveur a supprimé la fiche et la clé : on la retire seulement de l'écran (rien à réécrire dans la base).
+      // Le numéro de série n'est plus vu par le contrôle de doublon : il peut servir dans une autre école.
+      updateData({ biometricTerminals: data.biometricTerminals.filter((item) => item.id !== terminal.id) }, { persist: false });
+      if (editingTerminalId === terminal.id) resetTerminalForm();
+      setTerminalDeleteTarget(null);
+      setTerminalDeleteConfirmation("");
+      setTerminalMessage(`Terminal ${terminal.serialNumber} supprimé. Ses passages et présences sont gardés.`);
+    } catch (error) {
+      setTerminalDeleteError(error);
+    } finally {
+      setTerminalDeleteLoading(false);
+    }
   }
 
   function testTerminalConnection() {
@@ -1932,6 +1975,7 @@ export function PlatformModule({
                         <button onClick={() => setTerminalStatus(terminal, "disabled")} className="rounded bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" type="button">Désactiver</button>
                         <button onClick={() => replaceTerminal(terminal)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Remplacer</button>
                         <button onClick={testTerminalConnection} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Tester la connexion</button>
+                        <button onClick={() => openDeleteTerminalDialog(terminal)} className="rounded bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700" type="button" data-terminal-delete={terminal.id}>Supprimer</button>
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -2042,6 +2086,54 @@ export function PlatformModule({
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
               <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}><ButtonLoading busy={schoolStatusSaving} label="Mise à jour du statut de l'école…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>
+            </div>
+          </div>
+        </AdminDrawer>
+      )}
+
+      {terminalDeleteTarget && (
+        <AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">
+          <div className="grid min-w-0 gap-4" data-terminal-delete-dialog>
+            <Notice tone="error">
+              Le terminal {terminalDeleteTarget.name} (n° de série {terminalDeleteTarget.serialNumber}) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé ({terminalDeleteTarget.serialNumber}) ».
+            </Notice>
+            <p className="text-sm text-slate-700">
+              Pour confirmer, tapez exactement :<br />
+              <strong className="text-ink">{TERMINAL_DELETE_PHRASE}</strong>
+            </p>
+            <label className="grid gap-1 text-sm font-medium text-slate-700">
+              Phrase de confirmation
+              <input
+                value={terminalDeleteConfirmation}
+                onChange={(event) => {
+                  setTerminalDeleteConfirmation(event.target.value);
+                  setTerminalDeleteError(null);
+                }}
+                className="input"
+                placeholder={TERMINAL_DELETE_PHRASE}
+                disabled={terminalDeleteLoading}
+                autoComplete="off"
+                onPaste={(event) => event.preventDefault()}
+                data-terminal-delete-input
+              />
+            </label>
+            {terminalDeleteConfirmation && terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE && (
+              <Notice tone="wait">Confirmation incorrecte. Tapez exactement : {TERMINAL_DELETE_PHRASE}</Notice>
+            )}
+            <ErrorNotice error={terminalDeleteError} />
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={closeDeleteTerminalDialog} disabled={terminalDeleteLoading} className="secondary-button min-w-0 justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
+                Annuler
+              </button>
+              <button
+                onClick={() => void confirmDeleteTerminal()}
+                disabled={terminalDeleteLoading || terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE}
+                className="inline-flex min-w-0 items-center justify-center rounded bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                data-terminal-delete-confirm
+              >
+                <ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>
+              </button>
             </div>
           </div>
         </AdminDrawer>

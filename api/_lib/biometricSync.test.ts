@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { dateHourText } from "../../src/utils/schoolTime.js";
 import {
-  acceptPassageTime, assignBiometricNumber, countPastPassages, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview, readPersonEnrollment, enrollmentId,
+  acceptPassageTime, assignBiometricNumber, countPastPassages, deleteTerminal, DELETE_TERMINAL_CONFIRMATION, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview, readPersonEnrollment, enrollmentId,
   receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
 } from "./biometricSync.js";
 
@@ -848,5 +848,119 @@ describe("empreinte et carte : résumé par personne", () => {
     await receive(db, KEY_A, body([event("t2", "2026-12-14T07:12:00+01:00", { employeeNo: "1" })]));
     expect(byNo(rows, "t2")).toMatchObject({ personType: "staff", personId: "service-1" });
     await expect(assignBiometricNumber({ db, caller: ddPrim, body: { schoolId: "school-a", personType: "staff", personId: "service-1", number: "2" } })).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
+
+// Suppression complète d'un terminal (oui de Pacifique, option A, 21/12/2026) :
+// fiche et clé supprimées par le Super admin seul ; passages et présences gardés tels quels.
+describe("suppression complète d'un terminal (Super admin)", () => {
+  const SA = { uid: "sa", role: "super_admin" };
+  const remove = (db: unknown, extra: Row = {}) => deleteTerminal({ db, caller: SA, terminalId: "term-a", confirmation: DELETE_TERMINAL_CONFIRMATION, nowMs: NOW, ...extra });
+  const withPassage = async () => {
+    const { db, rows } = fakeDb(seed());
+    rows.set("biometricTerminals/term-a", { ...rows.get("biometricTerminals/term-a"), brand: "Hikvision", model: "DS-K1T", deviceId: "DEV-1", location: "Portail", notes: "Note", verificationRule: "card_or_fingerprint", clockDriftSeconds: 3, keyStatus: "active", keyIssuedAt: "2026-12-10T08:00:00.000Z" });
+    await receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00")]));
+    return { db, rows };
+  };
+
+  it("la phrase est exactement « SUPPRIMER CE TERMINAL »", () => {
+    expect(DELETE_TERMINAL_CONFIRMATION).toBe("SUPPRIMER CE TERMINAL");
+  });
+
+  it("refus 400 sans la phrase exacte : vide, minuscules, espaces en trop, autre texte — rien n'est touché", async () => {
+    const { db, rows } = fakeDb(seed());
+    const before = structuredClone([...rows.entries()]);
+    for (const confirmation of [undefined, "", "supprimer ce terminal", "Supprimer ce terminal", " SUPPRIMER CE TERMINAL", "SUPPRIMER CE TERMINAL ", "SUPPRIMER  CE TERMINAL", "SUPPRIMER CE TÉRMINAL", "SUPPRIMER ÉCOLE", "OUI"]) {
+      await expect(remove(db, { confirmation })).rejects.toMatchObject({ statusCode: 400, code: "invalid-confirmation" });
+    }
+    expect([...rows.entries()]).toEqual(before);
+  });
+
+  it("refus 403 pour tout autre rôle, même avec la bonne phrase — rien n'est touché", async () => {
+    const { db, rows } = fakeDb(seed());
+    const before = structuredClone([...rows.entries()]);
+    for (const role of ["school_admin", "secretary", "cashier", "teacher", "discipline_director", "discipline", "study_director", "coordinator", "parent", "student", "pedagogical_advisor", "prefect", "", undefined]) {
+      await expect(deleteTerminal({ db, caller: { uid: "x", role }, terminalId: "term-a", confirmation: DELETE_TERMINAL_CONFIRMATION, nowMs: NOW })).rejects.toMatchObject({ statusCode: 403 });
+    }
+    await expect(deleteTerminal({ db, caller: null, terminalId: "term-a", confirmation: DELETE_TERMINAL_CONFIRMATION })).rejects.toMatchObject({ statusCode: 403 });
+    expect([...rows.entries()]).toEqual(before);
+  });
+
+  it("terminal inconnu ou identifiant invalide : refus, rien n'est écrit", async () => {
+    const { db, rows } = fakeDb(seed());
+    const before = structuredClone([...rows.entries()]);
+    await expect(remove(db, { terminalId: "term-inconnu" })).rejects.toMatchObject({ statusCode: 404 });
+    await expect(remove(db, { terminalId: "../schools/school-a" })).rejects.toMatchObject({ statusCode: 400 });
+    expect([...rows.entries()]).toEqual(before);
+  });
+
+  it("supprime la fiche et la clé ; passages et présences restent intacts ; l'autre école n'est pas touchée", async () => {
+    const { db, rows } = await withPassage();
+    const passagesBefore = passageKeys(rows).map((key) => [key, structuredClone(rows.get(key))]);
+    const attendanceBefore = structuredClone(rows.get(attendancePath));
+    expect(passagesBefore).toHaveLength(1);
+    expect(attendanceBefore).toMatchObject({ source: "biometric", recordedBy: "terminal:term-a" });
+    const otherBefore = [...rows.entries()].filter(([key]) => key.endsWith("term-b"));
+
+    const result = await remove(db);
+    expect(result).toMatchObject({ terminalId: "term-a", serialNumber: "SN-A-001" });
+    expect(rows.has("biometricTerminals/term-a")).toBe(false);
+    expect(rows.has("biometricTerminalKeys/term-a")).toBe(false);
+    // Passages et présences : mêmes documents, mêmes valeurs, au champ près.
+    expect(passageKeys(rows).map((key) => [key, rows.get(key)])).toEqual(passagesBefore);
+    expect(rows.get(attendancePath)).toEqual(attendanceBefore);
+    expect([...rows.entries()].filter(([key]) => key.endsWith("term-b"))).toEqual(otherBefore);
+  });
+
+  it("copie complète de la fiche dans auditLogs, sans clé ni hash ni état de clé", async () => {
+    const { db, rows } = await withPassage();
+    const fiche = structuredClone(rows.get("biometricTerminals/term-a"))!;
+    await remove(db);
+    const audits = [...rows.entries()].filter(([key, value]) => key.startsWith("auditLogs/") && value.eventType === "biometric.terminal_deleted");
+    expect(audits).toHaveLength(1);
+    const [, audit] = audits[0];
+    expect(audit).toMatchObject({ schoolId: "school-a", actorId: "sa", actorRole: "super_admin", resourceType: "biometricTerminal", resourceId: "term-a", source: "server", createdAt: new Date(NOW).toISOString() });
+    const copy = audit.deletedTerminal as Row;
+    for (const field of ["name", "brand", "model", "serialNumber", "deviceId", "location", "notes", "status", "verificationRule", "clockDriftSeconds", "schoolId", "terminalId"]) expect(copy[field], field).toEqual(fiche[field]);
+    const text = JSON.stringify(audit);
+    expect(text).not.toContain(hashTerminalKey(KEY_A));
+    expect(text).not.toContain(KEY_A);
+    expect(Object.keys(copy).filter((field) => /key|hash/i.test(field))).toEqual([]);
+  });
+
+  it("le terminal est refusé dès l'envoi suivant, et le même numéro de série peut resservir dans une autre école", async () => {
+    const { db, rows } = await withPassage();
+    await remove(db);
+    await expect(receive(db, KEY_A, body([event("2", "2026-12-14T07:20:00+01:00")]))).rejects.toMatchObject({ statusCode: 401 });
+    expect(passageKeys(rows)).toHaveLength(1);
+    // Ré-enregistré dans l'école B avec le même numéro, puis nouvelle clé : il est accepté pour B.
+    rows.set("biometricTerminals/term-new", { terminalId: "term-new", schoolId: "school-b", serialNumber: "SN-A-001", status: "unconfigured", name: "Nouveau" });
+    const { key } = await issueTerminalKey({ db, caller: SA, terminalId: "term-new", nowMs: NOW });
+    const terminals = (await db.collection("biometricTerminals").where("serialNumber", "==", "SN-A-001").get()).docs.map((doc: { id: string }) => doc.id);
+    expect(terminals).toEqual(["term-new"]);
+    await expect(receive(db, key, body([event("3", "2026-12-14T07:25:00+01:00", { employeeNo: "77" })]))).resolves.toMatchObject({ terminalId: "term-new" });
+  });
+
+  it("un terminal « remplacé par » celui-ci n'est pas modifié ; le lien est noté au journal", async () => {
+    const { db, rows } = fakeDb(seed());
+    rows.set("biometricTerminals/term-old", { terminalId: "term-old", schoolId: "school-a", serialNumber: "SN-OLD", status: "disabled", replacedByTerminalId: "term-a" });
+    const oldBefore = structuredClone(rows.get("biometricTerminals/term-old"));
+    await remove(db);
+    expect(rows.get("biometricTerminals/term-old")).toEqual(oldBefore);
+    const audit = [...rows.values()].find((value) => value.eventType === "biometric.terminal_deleted");
+    expect(audit?.replacedTerminalIds).toEqual(["term-old"]);
+  });
+
+  it("l'école voit encore le passage, avec le numéro de série du terminal supprimé", async () => {
+    const { db, rows } = await withPassage();
+    rows.set("users/disc-1", { schoolId: "school-a", role: "discipline_director", status: "active", sectionIds: ["primaire"], section: "primaire" });
+    const before = await readBiometricOverview({ db, caller: { uid: "disc-1", role: "discipline_director", schoolId: "school-a" }, body: { schoolId: "school-a", date: "2026-12-14" } }).catch((error) => error);
+    await remove(db);
+    const after = await readBiometricOverview({ db, caller: { uid: "disc-1", role: "discipline_director", schoolId: "school-a" }, body: { schoolId: "school-a", date: "2026-12-14" } }).catch((error) => error);
+    if (before instanceof Error) throw before;
+    expect(before.passages.map((row: Row) => row.deletedTerminalSerial)).toEqual(before.passages.map(() => null));
+    expect(before.passages).toHaveLength(1);
+    expect(after.passages.length).toBe(before.passages.length);
+    expect(after.passages.map((row: Row) => row.deletedTerminalSerial)).toEqual(after.passages.map(() => "SN-A-001"));
   });
 });

@@ -588,6 +588,49 @@ export async function setTerminalVerificationRule({ db, caller, terminalId, rule
   return { terminalId: terminal.id, verificationRule: rule };
 }
 
+/** Phrase à taper, exactement (majuscules et espaces compris), pour supprimer un terminal. */
+export const DELETE_TERMINAL_CONFIRMATION = "SUPPRIMER CE TERMINAL";
+
+/** Copie de la fiche pour le journal : tout, sauf ce qui touche à la clé (ni clé, ni hash, ni état de clé). */
+function terminalCopyWithoutKey(terminal) {
+  return Object.fromEntries(Object.entries(terminal).filter(([field]) => !/^key|hash|secret|token/i.test(field)));
+}
+
+/**
+ * Suppression complète d'un terminal (oui de Pacifique, option A, 21/12/2026) : Super admin seul,
+ * phrase « SUPPRIMER CE TERMINAL » tapée exactement. Dans une seule transaction : copie de la fiche
+ * (sans la clé) dans le journal, puis suppression de la clé et de la fiche. Les passages
+ * (biometricPassages) et les présences (attendance) ne sont ni lus ni touchés : ils gardent le
+ * numéro de série et s'affichent « Terminal supprimé (n° de série) ». Un autre terminal qui
+ * indiquait « remplacé par » celui-ci n'est pas modifié : l'information est gardée et notée au journal.
+ */
+export async function deleteTerminal({ db, caller, terminalId, confirmation, nowMs = Date.now() }) {
+  if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Action réservée au super administrateur.");
+  if (confirmation !== DELETE_TERMINAL_CONFIRMATION) throw refuse(400, "invalid-confirmation", `Confirmation invalide. Tapez exactement : ${DELETE_TERMINAL_CONFIRMATION}`);
+  if (typeof terminalId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(terminalId)) throw refuse(400, "invalid-argument", "Terminal invalide.");
+  const replacing = await db.collection("biometricTerminals").where("replacedByTerminalId", "==", terminalId).get();
+  const replacedTerminalIds = replacing.docs.map((doc) => doc.id);
+  const nowIso = new Date(nowMs).toISOString();
+  const terminalRef = db.doc(`biometricTerminals/${terminalId}`);
+  return db.runTransaction(async (transaction) => {
+    const snapshot = await transaction.get(terminalRef);
+    if (!snapshot.exists) throw refuse(404, "not-found", "Terminal introuvable.");
+    const terminal = { id: snapshot.id ?? terminalId, ...snapshot.data() };
+    const auditRef = db.collection("auditLogs").doc();
+    transaction.set(auditRef, {
+      id: auditRef.id, eventType: "biometric.terminal_deleted", schoolId: terminal.schoolId, actorId: caller.uid, actorRole: caller.role,
+      actorName: caller.name ?? "Super Administrateur", action: `Terminal biométrique supprimé : ${terminal.name ?? ""} (${terminal.serialNumber ?? ""})`,
+      resourceType: "biometricTerminal", resourceId: terminal.id, source: "server", createdAt: nowIso,
+      // Copie gardée pour pouvoir recréer la fiche à l'identique (la clé, elle, ne revient pas).
+      deletedTerminal: terminalCopyWithoutKey(terminal),
+      ...(replacedTerminalIds.length ? { replacedTerminalIds } : {}),
+    });
+    transaction.delete(db.doc(`biometricTerminalKeys/${terminal.id}`));
+    transaction.delete(terminalRef);
+    return { terminalId: terminal.id, serialNumber: terminal.serialNumber ?? "", deletedAt: nowIso, auditLogId: auditRef.id };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Étape 5 : numéros simples et passages vus par l'école.
 // Décision de Pacifique (18/12/2026) : les droits dépendent de QUI a pointé.
@@ -721,13 +764,16 @@ export async function readBiometricOverview({ db, caller, body }) {
     if (kind === "enrollment") { enrollments.set(`${personType}:${personId}`, rest); continue; }
     if (await visible(personType, personId)) numberRows.push({ number, personType, personId });
   }
+  // Terminal supprimé (oui de Pacifique, 21/12/2026) : le passage reste, avec le numéro de série qu'il a gardé.
+  const schoolTerminalIds = new Set(terminals.docs.map((doc) => doc.id));
   const passageRow = (passage) => {
+    const deletedTerminalSerial = passage.terminalId && !schoolTerminalIds.has(passage.terminalId) ? String(passage.serialNumber ?? "") : null;
     const { id, personNumber, personType, personId, localDate, localTime, occurredAt, verification, outcome, flags, lateAfter, terminalId, terminalTime, clockDriftSeconds, correctedLocalTime, resolution, countedLater } = passage;
     return { id, personNumber, personType, personId, localDate, localTime, occurredAt, verification: verification ?? null, outcome, flags: Array.isArray(flags) ? flags : [], lateAfter: lateAfter ?? null, terminalId,
       terminalTime: terminalTime ?? null, clockDriftSeconds: clockDriftSeconds ?? null, correctedLocalTime: correctedLocalTime ?? null,
       // Lot 2 (écrans) : l'heure acceptée et son résultat, pour la fiche de présence ; « compté plus tard » avec qui.
       resolution: resolution ? { action: resolution.action, byName: resolution.byName ?? null, at: resolution.at ?? null, acceptedLocalTime: resolution.acceptedLocalTime ?? null, acceptedOutcome: passage.acceptedOutcome ?? null } : null,
-      countedLater: countedLater ? { byName: countedLater.byName ?? null, at: countedLater.at ?? null } : null };
+      countedLater: countedLater ? { byName: countedLater.byName ?? null, at: countedLater.at ?? null } : null, deletedTerminalSerial };
   };
   const passageRows = [];
   for (const passage of passages.docs.map((doc) => doc.data())) {
