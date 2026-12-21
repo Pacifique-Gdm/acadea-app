@@ -595,14 +595,20 @@ export const DELETE_TERMINAL_CONFIRMATION = "SUPPRIMER CE TERMINAL";
 function terminalCopyWithoutKey(terminal) {
   return Object.fromEntries(Object.entries(terminal).filter(([field]) => !/^key|hash|secret|token/i.test(field)));
 }
+/** Champs gardés dans l'entrée lisible par l'école (décision de Pacifique, 21/12/2026) : jamais les notes ni la clé. */
+const SCHOOL_COPY_FIELDS = ["name", "brand", "model", "serialNumber", "location"];
 
 /**
  * Suppression complète d'un terminal (oui de Pacifique, option A, 21/12/2026) : Super admin seul,
- * phrase « SUPPRIMER CE TERMINAL » tapée exactement. Dans une seule transaction : copie de la fiche
- * (sans la clé) dans le journal, puis suppression de la clé et de la fiche. Les passages
- * (biometricPassages) et les présences (attendance) ne sont ni lus ni touchés : ils gardent le
- * numéro de série et s'affichent « Terminal supprimé (n° de série) ». Un autre terminal qui
- * indiquait « remplacé par » celui-ci n'est pas modifié : l'information est gardée et notée au journal.
+ * phrase « SUPPRIMER CE TERMINAL » tapée exactement. Dans une seule transaction :
+ *  - entrée du journal de l'école (lue par son Administrateur et sa Coordination) : nom, marque, modèle,
+ *    n° de série, lieu seulement ;
+ *  - entrée du journal « platform » (illisible par l'école et la Coordination) : copie complète de la
+ *    fiche, notes comprises, sans rien de la clé, pour pouvoir la recréer à l'identique ;
+ *  - suppression de la clé puis de la fiche.
+ * Les passages (biometricPassages) et les présences (attendance) ne sont ni lus ni touchés : ils gardent
+ * le numéro de série et s'affichent « Terminal supprimé (n° de série) ». Un autre terminal qui indiquait
+ * « remplacé par » celui-ci n'est pas modifié : l'information est gardée et notée au journal.
  */
 export async function deleteTerminal({ db, caller, terminalId, confirmation, nowMs = Date.now() }) {
   if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Action réservée au super administrateur.");
@@ -616,18 +622,26 @@ export async function deleteTerminal({ db, caller, terminalId, confirmation, now
     const snapshot = await transaction.get(terminalRef);
     if (!snapshot.exists) throw refuse(404, "not-found", "Terminal introuvable.");
     const terminal = { id: snapshot.id ?? terminalId, ...snapshot.data() };
-    const auditRef = db.collection("auditLogs").doc();
-    transaction.set(auditRef, {
-      id: auditRef.id, eventType: "biometric.terminal_deleted", schoolId: terminal.schoolId, actorId: caller.uid, actorRole: caller.role,
-      actorName: caller.name ?? "Super Administrateur", action: `Terminal biométrique supprimé : ${terminal.name ?? ""} (${terminal.serialNumber ?? ""})`,
+    const common = {
+      eventType: "biometric.terminal_deleted", actorId: caller.uid, actorRole: caller.role, actorName: caller.name ?? "Super Administrateur",
+      action: `Terminal biométrique supprimé : ${terminal.name ?? ""} (${terminal.serialNumber ?? ""})`,
       resourceType: "biometricTerminal", resourceId: terminal.id, source: "server", createdAt: nowIso,
-      // Copie gardée pour pouvoir recréer la fiche à l'identique (la clé, elle, ne revient pas).
-      deletedTerminal: terminalCopyWithoutKey(terminal),
       ...(replacedTerminalIds.length ? { replacedTerminalIds } : {}),
+    };
+    const schoolAuditRef = db.collection("auditLogs").doc();
+    transaction.set(schoolAuditRef, {
+      id: schoolAuditRef.id, ...common, schoolId: terminal.schoolId,
+      deletedTerminal: Object.fromEntries(SCHOOL_COPY_FIELDS.map((field) => [field, terminal[field] ?? ""])),
+    });
+    const platformAuditRef = db.collection("auditLogs").doc();
+    transaction.set(platformAuditRef, {
+      id: platformAuditRef.id, ...common, schoolId: "platform", terminalSchoolId: terminal.schoolId ?? null,
+      // Copie complète gardée pour recréer la fiche à l'identique (la clé, elle, ne revient pas).
+      deletedTerminal: terminalCopyWithoutKey(terminal),
     });
     transaction.delete(db.doc(`biometricTerminalKeys/${terminal.id}`));
     transaction.delete(terminalRef);
-    return { terminalId: terminal.id, serialNumber: terminal.serialNumber ?? "", deletedAt: nowIso, auditLogId: auditRef.id };
+    return { terminalId: terminal.id, serialNumber: terminal.serialNumber ?? "", deletedAt: nowIso };
   });
 }
 
