@@ -76,8 +76,8 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
 
     // 1. Sous-classe : fiche d'un nouvel élève → 7ème CTEB → « Supp. sous-classe » → A.
     await students(page);
-    await page.getByRole("button", { name: "Ajouter un élève", exact: true }).click();
-    const drawer = page.getByRole("dialog", { name: "Ajouter un élève" });
+    await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
+    const drawer = page.getByRole("dialog", { name: "Inscrire un élève" });
     await drawer.getByRole("combobox", { name: "Classe", exact: true }).selectOption("7ème CTEB");
     // Les sous-classes arrivent de la base un peu après l'ouverture de la fiche : on attend qu'elles soient proposées
     // (A et B) avant de cliquer, sinon la fiche répond « Cette classe n'a pas de sous-classe ».

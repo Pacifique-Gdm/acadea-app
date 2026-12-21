@@ -46,8 +46,9 @@ describe("Barre du haut sur une ligne à l'horizontale (18/12/2026)", () => {
     const hook = read("hooks/useSmallPhone.ts");
     expect(hook).toContain('export const TABLET_LANDSCAPE_QUERY = "(min-width: 1024px) and (max-width: 1279.98px)";');
     expect(hook).toMatch(/export function useCompactControls\(\) \{[\s\S]*?useScreenMatches\(TABLET_LANDSCAPE_QUERY\);[\s\S]*?if \(tablet\) return true;/);
-    expect(read("modules/students/StudentsModule.tsx")).toContain('aria-label="Ajouter un élève"');
-    expect(read("modules/students/StudentsModule.tsx")).toContain("Ajouter<span data-compact-hide> un élève</span>");
+    expect(read("modules/students/StudentsModule.tsx")).toContain('aria-label="Inscrire un élève"');
+    // 20/12/2026 (demande de Pacifique) : « Ajouter un élève » coupé en « Inscrire un élève » | « Importer les élèves ».
+    expect(read("modules/students/StudentsModule.tsx")).toContain('<Plus className="h-4 w-4 shrink-0" /> Inscrire un élève');
     expect(read("modules/students/StudentsModule.tsx")).toContain('data-page-line="eleves"');
     expect(read("modules/control/ControlModule.tsx")).toContain("data-page-line");
     expect(read("modules/coordination/CoordinationControl.tsx")).toContain("<div data-barre-haut ");

@@ -8,6 +8,7 @@ import { normalizeSchoolOptions, schoolOptionDisplayName } from "../../utils/sch
 import { userFacingError } from "../../utils/userFacingError";
 import type { StudentsToPlaceState } from "../../hooks/useStudentsToPlace";
 import { Notice } from "../ui/Notice";
+import { Matricule } from "../ui/Matricule";
 import { LoadingSkeleton } from "../ui/Skeleton";
 
 // Liste « Élèves à placer » (maquette validée par Pacifique le 12/12/2026).
@@ -130,7 +131,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
         <ErrorNotice error={error} />
         {!placement.loaded && <div data-students-to-place-loading><LoadingSkeleton label="Chargement des classes…" shape="rows" count={3} /></div>}
         {placement.examPendingError && <p role="alert" className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">Lecture des élèves en attente de l'Examen d'État impossible. Fermez et rouvrez la liste.</p>}
-        {placement.loaded && total === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun élève à placer : tous les élèves sont dans leur sous-classe et leur option.</p>}
+        {placement.loaded && total === 0 && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">Aucun élève à placer : tous les élèves sont dans leur classe, leur sous-classe et leur option.</p>}
         {total > 0 && <p className="font-bold text-ink">{total} {plural(total, "élève à placer", "élèves à placer")}</p>}
         {examPending.length > 0 && <ExamPendingGroup students={examPending} busy={busy} onChoose={(student, decision) => { setError(""); setExamChoice({ student, decision }); }} />}
         {groups.map((group) => {
@@ -140,6 +141,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
           const visible = open ? group.students : group.students.slice(0, FIRST_ROWS);
           const hiddenCount = group.students.length - visible.length;
           const targets = targetsOf(group);
+          if (group.code === "no-class") return <NoClassGroup key={group.key} group={group} />;
           return (
             <section key={group.key} aria-label={`À placer : ${group.label}`} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white">
               <h3 className="border-b border-slate-200 bg-slate-50 px-3 py-2 text-[15px] font-bold text-ink">
@@ -190,6 +192,26 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
       {pending && <ConfirmPlacement pending={pending} busy={busy} onCancel={() => setPending(null)} onConfirm={() => void confirm()} />}
       {examChoice && <ConfirmExamDecision choice={examChoice} busy={busy} onCancel={() => setExamChoice(null)} onConfirm={() => void confirmExam()} />}
     </AdminDrawer>
+  );
+}
+
+/** Import Excel, variante B : élèves créés sans classe (classe du fichier inconnue). Ils se placent par leur fiche. */
+function NoClassGroup({ group }: { group: Group }) {
+  return (
+    <section aria-label="À placer : sans classe" className="min-w-0 overflow-hidden rounded border border-blue-200 bg-white" data-no-class>
+      <h3 className="border-b border-blue-200 bg-blue-50 px-3 py-2 text-[15px] font-bold text-ink">
+        Sans classe (import Excel) <span className="font-semibold text-blue-900">— {group.students.length} {plural(group.students.length, "élève", "élèves")}</span>
+      </h3>
+      <p className="border-b border-slate-100 px-3 py-2 text-[13px] text-slate-600">Aucun frais tant qu'ils ne sont pas placés. Pour placer un élève : Élèves, ouvrez sa fiche (stylo), choisissez sa classe, puis Enregistrer.</p>
+      <ul className="min-w-0">
+        {group.students.map((student) => (
+          <li key={student.id} className="min-w-0 border-b border-slate-100 px-3 py-2 text-sm last:border-b-0">
+            <span className="font-bold">{student.nom}</span> {student.postnom} {student.prenom}
+            <span className="block text-[13px] text-slate-500">{student.matricule && <Matricule value={student.matricule} />}{student.matricule && student.importedClassLabel ? " · " : ""}{student.importedClassLabel ? `Fichier : ${student.importedClassLabel}` : ""}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

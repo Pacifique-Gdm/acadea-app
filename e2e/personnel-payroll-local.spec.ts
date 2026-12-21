@@ -276,8 +276,8 @@ test.describe("paie et personnel — navigateur local isolé", () => {
         }
         if (account.role === "school_admin" || account.role === "secretary") {
           await page.getByRole("button", { name: "Élèves", exact: true }).last().click();
-          await page.getByRole("button", { name: "Ajouter un élève", exact: true }).click();
-          const student = page.getByRole("dialog", { name: "Ajouter un élève" });
+          await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
+          const student = page.getByRole("dialog", { name: "Inscrire un élève" });
           await expect(student).toBeVisible();
           await student.locator('select:has(option[value="1ère Humanité"])').selectOption("1ère Humanité");
           await student.locator('select:has(option[value="__add_option__"])').selectOption("__add_option__");

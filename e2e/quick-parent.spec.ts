@@ -19,9 +19,9 @@ test.describe("création rapide d'un Parent depuis un élève", () => {
 
       await login(page, role.email!, role.password!);
       await page.getByRole("button", { name: "Élèves", exact: true }).last().click();
-      await page.getByRole("button", { name: "Ajouter un élève", exact: true }).click();
+      await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
 
-      const drawer = page.getByRole("dialog", { name: "Ajouter un élève" });
+      const drawer = page.getByRole("dialog", { name: "Inscrire un élève" });
       await drawer.getByLabel("Nom", { exact: true }).fill(studentLastName);
       await drawer.getByLabel("Prénom", { exact: true }).fill(studentFirstName);
       await drawer.getByPlaceholder("Nom", { exact: true }).fill(parentName);

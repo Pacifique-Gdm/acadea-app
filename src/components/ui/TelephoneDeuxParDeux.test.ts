@@ -26,11 +26,11 @@ describe("Élèves et Contrôle sur téléphone", () => {
     expect(phone).toMatch(/height: 2\.5rem;[^}]*white-space: nowrap/);
     expect(PHONE_QUERY).toBe("(max-width: 639px)");
   });
-  it("« Ajouter un élève » et un « PDF » resté seul prennent toute la largeur", () => {
+  it("« Inscrire un élève » et un « PDF » resté seul prennent toute la largeur", () => {
     expect(phone).toMatch(/\.primary-button:first-child,\n.*\.pdf-export-button:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
   });
   it("garde l'ordre demandé dans Élèves", () => {
-    inOrder(bar("src/modules/students/StudentsModule.tsx"), ["Ajouter un élève", 'placeholder="Rechercher"', "studentStatusChoices.map", "Toutes les sections", "Toutes les classes", "Toutes les options", "pdf-export-button"]);
+    inOrder(bar("src/modules/students/StudentsModule.tsx"), ["Inscrire un élève", 'placeholder="Rechercher"', "studentStatusChoices.map", "Toutes les sections", "Toutes les classes", "Toutes les options", "pdf-export-button"]);
   });
   it("garde l'ordre demandé dans Contrôle, avec un texte d'aide court au téléphone seulement", () => {
     const control = bar("src/modules/control/ControlModule.tsx");

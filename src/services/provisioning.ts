@@ -206,13 +206,14 @@ export async function provisionCashier(input: ProvisionCashierInput) {
   return provisionSchoolUser({ role: "cashier", ...input });
 }
 
-export async function saveManualStudent(student: Student, intent: "create" | "update" = "create") {
+/** `toPlace` : import Excel (variante B), élève créé sans classe, dans « Élèves à placer » (création seulement). */
+export async function saveManualStudent(student: Student, intent: "create" | "update" = "create", options: { toPlace?: boolean } = {}) {
   const key = `student/${student.schoolId}/${student.id}`;
   const clientRequestId = intent === "create" ? requestIdFor(key) : undefined;
   let payload: { student?: Student } | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      payload = await provisionSchoolAccount<{ student?: Student }>({ action: "save-manual-student", student, intent, ...(clientRequestId ? { clientRequestId } : {}) });
+      payload = await provisionSchoolAccount<{ student?: Student }>({ action: "save-manual-student", student, intent, ...(options.toPlace && intent === "create" ? { toPlace: true } : {}), ...(clientRequestId ? { clientRequestId } : {}) });
       break;
     } catch (cause) {
       if (!clientRequestId || !(cause instanceof Error) || !cause.message.includes("Connexion indisponible")) throw cause;

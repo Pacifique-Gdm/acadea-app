@@ -11,6 +11,8 @@ function studentFeeTargetKey(student: Student) {
 
 export function feeAppliesToStudent(fee: FeeType, student: Student | undefined) {
   if (!student) return true;
+  // Import Excel (variante B, 20/12/2026) : un élève « à placer » (sans classe) ne doit aucun frais tant qu'il n'est pas placé.
+  if ((student as { toPlace?: boolean }).toPlace === true && !String(student.className ?? "").trim()) return false;
   if (fee.schoolId && student.schoolId && fee.schoolId !== student.schoolId) return false;
   if (fee.schoolYearId && student.schoolYearId && fee.schoolYearId !== student.schoolYearId) return false;
   if (fee.classOptionKey) return fee.classOptionKey === studentFeeTargetKey(student);
