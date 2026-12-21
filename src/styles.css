@@ -1184,6 +1184,16 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .horaire-semaine { display: none; }
 @container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
 
+/* Carte d'un terminal biométrique (demande de Pacifique, 21/12/2026) : les boutons se partagent toute la largeur
+   à parts égales, même hauteur par rangée, marge de 12 px de chaque côté du texte. Quatre par ligne seulement quand
+   la carte a la place de montrer « Tester la connexion » en entier sur une ligne ; sinon deux par ligne.
+   « Supprimer » est toujours seul, pleine largeur, un peu à l'écart (contre le clic par erreur). */
+.terminal-actions { container-type: inline-size; display: grid; gap: 16px; min-width: 0; }
+.terminal-actions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@container (min-width: 600px) { .terminal-actions__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.terminal-action { display: flex; align-items: center; justify-content: center; min-height: 40px; min-width: 0;
+  padding: 8px 12px; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
+
 /* Sphères de l Accueil devenues cartes plates (8/12/2026), voir SphereGrid.tsx : mêmes bordures, coins, couleurs et
    tailles que l'onglet Élèves. Téléphone : une carte par ligne, le nom à gauche et le chiffre à droite. */
 .sphere-block { --sphere-fond: #ffffff; --sphere-bord: #e2e8f0; --sphere-chiffre: #14213d; --sphere-muted: #64748b; min-width: 0; }
@@ -1348,13 +1358,3 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
 }
 /* Site d'essai : le bandeau descend l'en-tête et les tiroirs ; l'avis hors ligne descend d'autant, jamais sur la croix « Fermer ». */
 body:has([data-environment-banner]) [data-offline-notice] { top: 7rem; }
-
-/* Carte d'un terminal biométrique (demande de Pacifique, 21/12/2026) : les boutons se partagent toute la largeur
-   à parts égales, même hauteur par rangée, marge de 12 px de chaque côté du texte. Quatre par ligne seulement quand
-   la carte a la place de montrer « Tester la connexion » en entier sur une ligne ; sinon deux par ligne.
-   « Supprimer » est toujours seul, pleine largeur, un peu à l'écart (contre le clic par erreur). */
-.terminal-actions { container-type: inline-size; display: grid; gap: 16px; min-width: 0; }
-.terminal-actions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@container (min-width: 600px) { .terminal-actions__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.terminal-action { display: flex; align-items: center; justify-content: center; min-height: 40px; min-width: 0;
-  padding: 8px 12px; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
