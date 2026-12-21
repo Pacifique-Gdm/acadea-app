@@ -5,7 +5,7 @@ import type { MenuToolTrigger } from "../ui/MenuFamilies";
 import type { StudentsToPlaceState } from "../../hooks/useStudentsToPlace";
 import { StudentsToPlaceDrawer } from "./StudentsToPlaceDrawer";
 
-export const STUDENTS_TO_PLACE_DESCRIPTION = "Élèves sans sous-classe ou sans option : placez-les avant de créer les frais.";
+export const STUDENTS_TO_PLACE_DESCRIPTION = "Élèves sans classe, sans sous-classe ou sans option : placez-les avant de créer les frais.";
 
 /** Outil « Élèves à placer » : carte du Menu (Administrateur) ou bouton du Menu du Secrétaire, puis le tiroir. */
 export function StudentsToPlaceEntry({ school, schoolYearId, placement, trigger, buttonClassName, iconClassName }: {

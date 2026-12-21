@@ -28,10 +28,10 @@ describe.each([false, true])("élèves de l'année sélectionnée — coordinati
       expect(markup).toContain("25/09/2012");
       expect(markup).not.toContain("0999000000");
       if (year.status === "archived") {
-        expect(markup).not.toContain("Ajouter un élève");
+        expect(markup).not.toContain("Inscrire un élève");
         expect(markup).not.toContain('title="Modifier"');
         expect(markup).not.toContain('title="Archiver"');
-      } else expect(markup).toContain("Ajouter un élève");
+      } else expect(markup).toContain("Inscrire un élève");
     }
   });
 });

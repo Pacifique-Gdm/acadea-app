@@ -134,6 +134,8 @@ async function assertContext(transaction, db, caller, requestedYearId, readOnly 
 }
 
 export function feeAppliesToHistoricalStudent(fee, student) {
+  // Import Excel (variante B, 20/12/2026) : un élève « à placer » (sans classe) ne doit aucun frais tant qu'il n'est pas placé.
+  if (student?.toPlace === true && !String(student.className ?? "").trim()) return false;
   if (typeof fee.classOptionKey === "string" && fee.classOptionKey) {
     const option = typeof student.option === "string" ? student.option.trim() : "";
     const target = option && String(student.className).includes("Humanité")

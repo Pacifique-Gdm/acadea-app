@@ -120,6 +120,13 @@ export function studentsToPlace(classes, students, schoolId, schoolYearId) {
   for (const student of students ?? []) {
     if (!student || student.schoolId !== schoolId || student.schoolYearId !== schoolYearId) continue;
     if (String(student.status ?? "ACTIVE").toUpperCase() !== "ACTIVE" || student.deletedAt || student.archivedAt) continue;
+    // Import Excel, variante B (20/12/2026) : élève créé sans classe (classe du fichier inconnue), à placer par sa fiche.
+    if (student.toPlace === true && !text(student.className)) {
+      const group = groups.get("no-class") ?? { key: "no-class", code: "no-class", label: "Sans classe (import Excel)", section: text(student.section), subclasses: [], students: [] };
+      group.students.push(student);
+      groups.set("no-class", group);
+      continue;
+    }
     const error = studentPlacementError(classes, student);
     if (!error) continue;
     const label = error.code === "missing-option" ? text(student.className) : placementClassLabel(student);

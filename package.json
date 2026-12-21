@@ -1,7 +1,7 @@
 {
   "name": "acadea",
   "private": true,
-  "version": "1.84.1",
+  "version": "1.86.0",
   "type": "module",
   "scripts": {
     "dev": "npm run dev:staging",
@@ -34,6 +34,7 @@
   "dependencies": {
     "@tesseract.js-data/fra": "1.0.0",
     "@vvo/tzdb": "6.201.1",
+    "fflate": "0.8.4",
     "firebase": "12.19.0",
     "firebase-admin": "14.2.0",
     "jspdf": "4.2.1",

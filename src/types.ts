@@ -168,6 +168,10 @@ export interface Student {
   /** Adresse temporaire fournie par le serveur (liste enseignant) ; jamais enregistrée. */
   photoStorageUrl?: string;
   parentId?: string;
+  /** Import Excel (variante B) : élève créé sans classe, à placer ; aucun frais tant qu'il n'est pas placé. */
+  toPlace?: boolean;
+  /** Classe écrite dans le fichier importé (« 1ère Sciences »), seulement montrée. */
+  importedClassLabel?: string;
   biometric?: StudentBiometric;
   importedFromStudentId?: string;
   importedFromSchoolYearId?: string;
@@ -752,6 +756,8 @@ export interface BiometricTerminal {
   updatedBy?: string;
   lastSyncAt?: string;
   replacedByTerminalId?: string;
+  /** Statut qu'avait le terminal avant « Désactiver », remis par « Réactiver » (21/12/2026). */
+  statusBeforeDisabled?: BiometricTerminalStatus;
   /** Acadéa Sync (écrits par le serveur seul) : état de la clé, horloge, réglage de vérification. */
   keyStatus?: "active" | "revoked";
   keyIssuedAt?: string | null;
