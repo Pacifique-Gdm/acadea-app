@@ -11,8 +11,9 @@ import { CLASSES_SHEET_NAME, IMPORT_HEADERS } from "../src/utils/studentExcelImp
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/import-excel";
 const now = "2026-12-20T07:00:00.000Z";
 const mesures: Record<string, unknown> = {};
-const MAIN = [[320, 720], [1366, 768]] as const;
-const BOUTON = [[320, 720], [375, 812], [800, 360], [915, 412], [1024, 768], [1366, 768], [1920, 1080]] as const;
+// 21/12/2026 : 320 de large, téléphone à l'horizontale (800x360) et ordinateur 1440, demandés par la mère.
+const MAIN = [[320, 720], [800, 360], [1440, 900]] as const;
+const BOUTON = [[320, 720], [375, 812], [800, 360], [915, 412], [1024, 768], [1366, 768], [1440, 900], [1920, 1080]] as const;
 
 async function shoot(page: Page, name: string, sizes: readonly (readonly [number, number])[], fullPage = false) {
   const loading = page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], .acadea-shimmer, .animate-pulse');

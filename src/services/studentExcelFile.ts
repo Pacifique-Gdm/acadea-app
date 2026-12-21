@@ -4,7 +4,7 @@
 import { strFromU8, strToU8, unzip, zipSync } from "fflate";
 import { CLASSES_SHEET_NAME, IMPORT_HEADERS, IMPORT_SHEET_NAME, type CellValue, type ImportRow, type PlacementChoice } from "../utils/studentExcelImport";
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_UNZIPPED_BYTES = 30 * 1024 * 1024;
 const MAX_PART_BYTES = 25 * 1024 * 1024;
 const MAX_RATIO = 200;
@@ -33,7 +33,7 @@ const plainName = (value: string) => value.normalize("NFC").trim();
 
 /** Message unique (en français) pour tout fichier trop gros, abîmé ou piégé. */
 export const UNREADABLE_FILE_MESSAGE = "Fichier illisible : ouvrez-le dans Excel, Google Sheets ou LibreOffice, enregistrez-le en .xlsx, puis réessayez.";
-export const TOO_BIG_MESSAGE = "Fichier trop gros : 5 Mo au plus, 500 élèves au plus par fichier.";
+export const TOO_BIG_MESSAGE = "Fichier trop gros : 2 Mo au plus, 500 élèves au plus par fichier.";
 
 class TooBig extends Error {}
 
@@ -122,12 +122,16 @@ const escapeXml = (value: string) => value.replace(/[<>&"']/g, (character) => ({
   .split("").filter((character) => { const code = character.charCodeAt(0); return code >= 32 || code === 9 || code === 10 || code === 13; }).join("");
 const columnName = (index: number) => { let name = ""; for (let value = index + 1; value > 0; value = Math.floor((value - 1) / 26)) name = String.fromCharCode(65 + ((value - 1) % 26)) + name; return name; };
 
+/** Texte qui commence par = + - @ : écrit comme texte (case « texte » + apostrophe cachée), jamais comme une formule,
+ * même si la personne retouche la case dans Excel, Google Sheets ou LibreOffice. */
+const FORMULA_LIKE = /^[=+\-@]/;
+
 type Sheet = { name: string; rows: string[][]; widths: number[]; hidden?: boolean; validations?: { range: string; formula: string }[]; textColumns?: number[] };
 
 function sheetXml(sheet: Sheet) {
   const cols = sheet.widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"${sheet.textColumns?.includes(index) ? ' style="2"' : ""}/>`).join("");
   const rows = sheet.rows.map((cells, rowIndex) => `<row r="${rowIndex + 1}"${rowIndex === 0 && !sheet.hidden ? ' ht="30" customHeight="1"' : ""}>${cells.map((value, column) => value === ""
-    ? "" : `<c r="${columnName(column)}${rowIndex + 1}" t="inlineStr"${rowIndex === 0 && !sheet.hidden ? ' s="1"' : ""}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join("")}</row>`).join("");
+    ? "" : `<c r="${columnName(column)}${rowIndex + 1}" t="inlineStr"${rowIndex === 0 && !sheet.hidden ? ' s="1"' : FORMULA_LIKE.test(value) ? ' s="3"' : ""}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join("")}</row>`).join("");
   const validations = sheet.validations?.length
     ? `<dataValidations count="${sheet.validations.length}">${sheet.validations.map((item) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${item.range}"><formula1>${escapeXml(item.formula)}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
   const pane = sheet.hidden ? "" : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
@@ -141,7 +145,7 @@ export function buildXlsx(sheets: Sheet[]): Uint8Array {
     "_rels/.rels": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
     "xl/workbook.xml": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((sheet, index) => `<sheet name="${escapeXml(sheet.name)}" sheetId="${index + 1}"${sheet.hidden ? ' state="hidden"' : ""} r:id="rId${index + 1}"/>`).join("")}</sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, index) => `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
-    "xl/styles.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14213D"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="49" applyNumberFormat="1"/></cellXfs></styleSheet>'),
+    "xl/styles.xml": strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF14213D"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf/><xf fontId="1" fillId="2" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="49" applyNumberFormat="1"/><xf numFmtId="49" applyNumberFormat="1" quotePrefix="1"/></cellXfs></styleSheet>'),
   };
   sheets.forEach((sheet, index) => { files[`xl/worksheets/sheet${index + 1}.xml`] = strToU8(sheetXml(sheet)); });
   return zipSync(files, { level: 6 });

@@ -71,6 +71,22 @@ describe("lecture du fichier et contrôle ligne par ligne", () => {
 });
 
 describe("garde-fous", () => {
+  it("noms réservés « __proto__ » et « constructor » : ligne refusée, jamais utilisés comme clé", () => {
+    const result = analyse([
+      ["__proto__", "B", "C", "M", "01/01/2015", "3ème Primaire", "", "", ""],
+      ["A", "Constructor", "C", "M", "01/01/2015", "3ème Primaire", "", "", ""],
+      ["A", "B", "C", "M", "01/01/2015", "__PROTO__", "", "", ""],
+      ["Mbala", "Kanku", "Ruth", "F", "01/01/2015", "3ème Primaire", "", "", ""],
+    ]);
+    expect(result.rows.map((row) => row.state)).toEqual(["refused", "refused", "refused", "ready"]);
+    expect(result.rows[0].message).toBe("Texte interdit : « __proto__ » ne peut pas être utilisé. Corrigez la case.");
+    expect(result.rows[1].message).toBe("Texte interdit : « Constructor » ne peut pas être utilisé. Corrigez la case.");
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+  it("texte qui commence par = + - @ : gardé comme texte, jamais calculé", () => {
+    const result = analyse([["=1+1", "@moi", "-Ruth", "F", "01/01/2015", "3ème Primaire", "", "", "+243 810 000 101"]]);
+    expect(result.rows[0]).toMatchObject({ state: "ready", nom: "=1+1", postnom: "@moi", prenom: "-Ruth", phone: "+243 810 000 101" });
+  });
   it("fichier qui n'est pas le modèle, ou vide", () => {
     expect(analyseImportRows({ sheetRows: [["a", "b"], ["c", "d"]], choices, options, existingStudents: [], allowedSections: [] }).error).toMatch(/pas le modèle Acadéa/);
     expect(analyse([]).error).toMatch(/aucun élève/);
@@ -89,6 +105,12 @@ describe("garde-fous", () => {
     expect(parseBirthDate("7/7/2021")).toMatchObject({ iso: "2021-07-07" });
     expect(parseBirthDate("2021-07-07")).toMatchObject({ iso: "2021-07-07" });
     expect(parseBirthDate("hier")).toHaveProperty("error");
+    // Nombre Excel avec heure ou petit arrondi : toujours le bon jour (ni la veille, ni le lendemain).
+    expect(parseBirthDate(43346)).toMatchObject({ iso: "2018-09-03" });
+    expect(parseBirthDate(43345.99999999)).toMatchObject({ iso: "2018-09-03" });
+    expect(parseBirthDate(43346.99)).toMatchObject({ iso: "2018-09-03" });
+    expect(parseBirthDate(41884, true)).toMatchObject({ iso: "2018-09-03" });
+    expect(parseBirthDate("03/09/2018")).toMatchObject({ iso: "2018-09-03" });
     expect(parseBirthDate("31/04/2015")).toMatchObject({ error: "Date de naissance illisible : le 31/04 n'existe pas." });
   });
 
