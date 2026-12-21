@@ -1999,8 +1999,8 @@ export function PlatformModule({
                         </div>
                         <p className="mt-1 break-words text-sm font-semibold text-slate-500">{terminal.brand} · {terminal.model}</p>
                       </div>
-                      {/* Boutons (demande de Pacifique, 21/12/2026) : rangées à parts égales, quatre par ligne seulement
-                          si la carte a la place (règle CSS .terminal-actions), sinon deux ; « Supprimer » seul en dessous. */}
+                      {/* Boutons (demande de Pacifique, 21/12/2026) : les cinq sur une ligne à parts égales si la carte a la
+                          place (règle CSS .terminal-actions), sinon 2 / 2 / « Supprimer » seul en dessous. */}
                       <div className="terminal-actions" data-terminal-actions={terminal.id}>
                         <div className="terminal-actions__grid">
                           <button onClick={() => openEditTerminalForm(terminal)} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-edit={terminal.id}>Modifier</button>
@@ -2009,8 +2009,8 @@ export function PlatformModule({
                             ? <button onClick={() => toggleTerminalActive(terminal)} className="terminal-action rounded bg-emerald-50 text-xs font-semibold text-emerald-700" type="button" data-terminal-toggle={terminal.id}>Réactiver</button>
                             : <button onClick={() => toggleTerminalActive(terminal)} className="terminal-action rounded bg-red-50 text-xs font-semibold text-red-700" type="button" data-terminal-toggle={terminal.id}>Désactiver</button>}
                           <button onClick={testTerminalConnection} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-test={terminal.id}>Tester la connexion</button>
+                          <button onClick={() => openDeleteTerminalDialog(terminal)} className="terminal-action terminal-actions__delete rounded bg-red-600 text-xs font-semibold text-white hover:bg-red-700" type="button" data-terminal-delete={terminal.id}>Supprimer</button>
                         </div>
-                        <button onClick={() => openDeleteTerminalDialog(terminal)} className="terminal-action terminal-actions__delete rounded bg-red-600 text-xs font-semibold text-white hover:bg-red-700" type="button" data-terminal-delete={terminal.id}>Supprimer</button>
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">

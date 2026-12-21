@@ -1184,13 +1184,18 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .horaire-semaine { display: none; }
 @container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
 
-/* Carte d'un terminal biométrique (demande de Pacifique, 21/12/2026) : les boutons se partagent toute la largeur
-   à parts égales, même hauteur par rangée, marge de 12 px de chaque côté du texte. Quatre par ligne seulement quand
-   la carte a la place de montrer « Tester la connexion » en entier sur une ligne ; sinon deux par ligne.
-   « Supprimer » est toujours seul, pleine largeur, un peu à l'écart (contre le clic par erreur). */
-.terminal-actions { container-type: inline-size; display: grid; gap: 16px; min-width: 0; }
+/* Carte d'un terminal biométrique (demande de Pacifique, 21/12/2026) : boutons à parts égales, même hauteur par rangée,
+   12 px de marge de chaque côté du texte. Carte d'au moins 700 px : les cinq sur une ligne (20 % chacun), « Supprimer »
+   à droite après un petit espace en plus (colonne vide entre deux espaces de 8 px : les parts restent égales). Seuil : « Tester la
+   connexion » (environ 105 px) + 2 × 12 px = 129 px par bouton ; 5 × 129 + 5 × 8 px d'espaces = 685 px, arrondi à 700.
+   Sinon : deux par ligne, puis « Supprimer » seul, pleine largeur, à l'écart (contre le clic par erreur). */
+.terminal-actions { container-type: inline-size; min-width: 0; }
 .terminal-actions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-@container (min-width: 600px) { .terminal-actions__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.terminal-actions__delete { grid-column: 1 / -1; margin-top: 8px; }
+@container (min-width: 700px) {
+  .terminal-actions__grid { grid-template-columns: repeat(4, minmax(0, 1fr)) 0 minmax(0, 1fr); }
+  .terminal-actions__delete { grid-column: 6; margin-top: 0; }
+}
 .terminal-action { display: flex; align-items: center; justify-content: center; min-height: 40px; min-width: 0;
   padding: 8px 12px; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
 
