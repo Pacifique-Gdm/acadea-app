@@ -2095,7 +2095,7 @@ export function PlatformModule({
         <AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">
           <div className="grid min-w-0 gap-4" data-terminal-delete-dialog>
             <Notice tone="error">
-              Le terminal {terminalDeleteTarget.name} (n° de série {terminalDeleteTarget.serialNumber}) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé ({terminalDeleteTarget.serialNumber}) ».
+              Le terminal « {terminalDeleteTarget.name} » (n° de série {terminalDeleteTarget.serialNumber}) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé ({terminalDeleteTarget.serialNumber}) ».
             </Notice>
             <p className="text-sm text-slate-700">
               Pour confirmer, tapez exactement :<br />
@@ -2135,6 +2135,8 @@ export function PlatformModule({
                 <ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>
               </button>
             </div>
+            {/* Sur téléphone, le bouton n'a la place que pour la pastille : la phrase s'écrit aussi en dessous. */}
+            {terminalDeleteLoading && <StatusLoading label="Suppression du terminal…" className="text-sm text-slate-600" />}
           </div>
         </AdminDrawer>
       )}

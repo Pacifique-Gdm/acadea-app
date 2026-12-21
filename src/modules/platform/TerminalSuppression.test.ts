@@ -56,6 +56,8 @@ describe("écran du Super admin : bouton « Supprimer » d'un terminal", () => {
     expect(dialog).toContain('<div className="grid grid-cols-2 gap-2">');
     expect(dialog).toContain(">\n                Annuler\n              </button>");
     expect(dialog).toContain('<ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>');
+    expect(dialog).toContain('{terminalDeleteLoading && <StatusLoading label="Suppression du terminal…" className="text-sm text-slate-600" />}');
+    expect(dialog).toContain("Le terminal « {terminalDeleteTarget.name} » (n° de série {terminalDeleteTarget.serialNumber})");
   });
 
   it("après la suppression : terminal retiré de l'écran sans rien réécrire dans la base (numéro de série libéré)", () => {
