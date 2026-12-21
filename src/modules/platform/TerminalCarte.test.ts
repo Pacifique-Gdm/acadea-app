@@ -24,7 +24,7 @@ describe("chaque bouton de la carte ouvre son action", () => {
   });
 
   it("Modifier et Ajouter : le formulaire se montre tout de suite (défilement + premier champ)", () => {
-    expect(source).toContain('form.scrollIntoView({ block: "start", behavior: "smooth" });');
+    expect(source).toContain('if (!replacingTerminal) form.scrollIntoView({ block: "start", behavior: "smooth" });');
     expect(source).toContain('form.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });');
     expect(source).toContain("}, [terminalFormOpen, editingTerminalId, replacingTerminal]);");
     expect(source).toContain("{terminalFormOpen && !replacingTerminal && terminalFormBody}");

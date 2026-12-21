@@ -664,7 +664,8 @@ export function PlatformModule({
     const frame = requestAnimationFrame(() => {
       const form = terminalFormRef.current;
       if (!form) return;
-      form.scrollIntoView({ block: "start", behavior: "smooth" });
+      // Fenêtre « Remplacer » : elle s'ouvre en haut, sur la phrase d'explication ; pas de défilement.
+      if (!replacingTerminal) form.scrollIntoView({ block: "start", behavior: "smooth" });
       form.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
