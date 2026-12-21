@@ -2142,7 +2142,9 @@ export function PlatformModule({
         <AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">
           <div className="grid min-w-0 gap-4" data-terminal-delete-dialog>
             <Notice tone="error">
-              Le terminal « {terminalDeleteTarget.name} » (n° de série {terminalDeleteTarget.serialNumber}) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé ({terminalDeleteTarget.serialNumber}) ».
+              <p lang="fr" className="text-justify [-webkit-hyphens:auto] [hyphens:auto]" data-terminal-delete-warning>
+                Le terminal « <span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span> » (n° de série <span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé (<span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>) ».
+              </p>
             </Notice>
             <p className="text-sm text-slate-700">
               Pour confirmer, tapez exactement :<br />

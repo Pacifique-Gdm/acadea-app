@@ -57,7 +57,14 @@ describe("écran du Super admin : bouton « Supprimer » d'un terminal", () => {
     expect(dialog).toContain(">\n                Annuler\n              </button>");
     expect(dialog).toContain('<ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>');
     expect(dialog).toContain('{terminalDeleteLoading && <StatusLoading label="Suppression du terminal…" className="text-sm text-slate-600" />}');
-    expect(dialog).toContain("Le terminal « {terminalDeleteTarget.name} » (n° de série {terminalDeleteTarget.serialNumber})");
+    expect(dialog).toContain('Le terminal « <span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span> » (n° de série <span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>)');
+  });
+
+  it("texte du cadre rouge justifié, coupures de mots en français, nom et numéro de série jamais coupés", () => {
+    const dialog = platform.slice(platform.indexOf("{terminalDeleteTarget && ("), platform.indexOf("{schoolDeleteTarget && ("));
+    expect(dialog).toContain('<p lang="fr" className="text-justify [-webkit-hyphens:auto] [hyphens:auto]" data-terminal-delete-warning>');
+    expect(dialog).toContain('<span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span>');
+    expect(dialog.match(/<span className="whitespace-nowrap \[-webkit-hyphens:none\] \[hyphens:none\]">\{terminalDeleteTarget\.serialNumber\}<\/span>/g)).toHaveLength(2);
   });
 
   it("après la suppression : terminal retiré de l'écran sans rien réécrire dans la base (numéro de série libéré)", () => {
