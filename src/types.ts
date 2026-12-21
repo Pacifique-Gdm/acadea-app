@@ -756,6 +756,8 @@ export interface BiometricTerminal {
   updatedBy?: string;
   lastSyncAt?: string;
   replacedByTerminalId?: string;
+  /** Statut qu'avait le terminal avant « Désactiver », remis par « Réactiver » (21/12/2026). */
+  statusBeforeDisabled?: BiometricTerminalStatus;
   /** Acadéa Sync (écrits par le serveur seul) : état de la clé, horloge, réglage de vérification. */
   keyStatus?: "active" | "revoked";
   keyIssuedAt?: string | null;

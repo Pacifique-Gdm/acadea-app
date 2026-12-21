@@ -14,7 +14,7 @@ import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_li
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { listSchoolAccounts, readUserAccount, updateUserAccount } from "./_lib/userAccountAdmin.js";
-import { BiometricSyncError, TERMINAL_KEY_HEADER, issueTerminalKey, receiveTerminalPassages, revokeTerminalKey, setTerminalVerificationRule } from "./_lib/biometricSync.js";
+import { BiometricSyncError, TERMINAL_KEY_HEADER, deleteTerminal, issueTerminalKey, receiveTerminalPassages, revokeTerminalKey, setTerminalVerificationRule } from "./_lib/biometricSync.js";
 
 export const YEAR_CURRENCY_LOCKED_MESSAGE = "La monnaie ne peut plus changer : cette année a déjà des paiements, des dépenses ou des entrées de caisse.";
 
@@ -266,15 +266,17 @@ export default async function handler(req, res) {
       }
       return;
     }
-    if (requestedAction === "terminal-key-issue" || requestedAction === "terminal-key-revoke" || requestedAction === "terminal-verification-rule") {
+    if (requestedAction === "terminal-key-issue" || requestedAction === "terminal-key-revoke" || requestedAction === "terminal-verification-rule" || requestedAction === "terminal-delete") {
       // Acadéa-Sync : clé d'un terminal, montrée une seule fois au Super admin ; seul son hash est gardé.
       // Réglage « Carte ou empreinte » / « Carte et empreinte », terminal par terminal.
+      // Suppression complète (21/12/2026) : fiche et clé ; passages et présences gardés.
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: `platform.${requestedAction}`, ...API_RATE_LIMITS.SCHOOL_ADMIN });
       try {
         const input = { db, caller, terminalId: normalizeText(body.terminalId) };
         sendJson(res, 200, requestedAction === "terminal-key-issue" ? await issueTerminalKey(input)
           : requestedAction === "terminal-key-revoke" ? await revokeTerminalKey(input)
-            : await setTerminalVerificationRule({ ...input, rule: body.verificationRule }));
+            : requestedAction === "terminal-delete" ? await deleteTerminal({ ...input, confirmation: body.confirmation })
+              : await setTerminalVerificationRule({ ...input, rule: body.verificationRule }));
       } catch (error) {
         if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
         throw error;

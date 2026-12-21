@@ -32,7 +32,7 @@ import { LoginImageDrawer } from "../../components/platform/LoginImageDrawer";
 import { loadAllPlatformSchools, loadPlatformSchoolWithYears } from "../../services/superAdminData";
 import { appendSchoolHistoryPage, loadSchoolDrawerDetail, loadSchoolHistoryPage } from "../../services/schoolDrawerSummary";
 import type { PlatformStats } from "../../services/platformStats";
-import { manageSchool, provisionSchoolAdmin, provisionSchoolUser, removeSchoolAdmin, setSchoolAdminStatus } from "../../services/provisioning";
+import { manageSchool, manageTerminal, provisionSchoolAdmin, provisionSchoolUser, removeSchoolAdmin, setSchoolAdminStatus } from "../../services/provisioning";
 import { isSchoolAiAssistantEnabled, loadSchoolAiAssistantSetting, resetSchoolAiMonthlyUsage, saveSchoolAiAssistantSetting, schoolAiUsageThisMonth, validateSchoolAiMonthlyLimit } from "../../services/schoolAiAssistant";
 import { ADMIN_REMOVAL_CONFIRMATION, canConfirmAdminRemoval, markAdminRemoved } from "../../utils/adminRemoval";
 import { aiAssistantConfirmationPhrase, canConfirmAiAssistantChange } from "../../utils/aiAssistantConfirmation";
@@ -67,6 +67,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { BackToZeroIcon, IconHintButton } from "../../components/ui/IconHintButton";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
+import { replacedTerminal, terminalFromForm, toggleTerminalStatus } from "./terminalActions";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
@@ -81,6 +82,9 @@ const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown 
 
 /** Lot SA-4 : seuls les administrateurs de l'école sont suivis en temps réel dans le drawer. */
 const DRAWER_REALTIME_ROLES = ["school_admin"] as const;
+
+/** Phrase à taper exactement pour supprimer un terminal (même phrase que le serveur, sans tolérance). */
+const TERMINAL_DELETE_PHRASE = "SUPPRIMER CE TERMINAL";
 
 export function PlatformModule({
   user,
@@ -241,6 +245,13 @@ export function PlatformModule({
   const [terminalForm, setTerminalForm] = useState({ name: "", brand: "", model: "", serialNumber: "", deviceId: "", location: "", notes: "" });
   const [terminalError, setTerminalError] = useState("");
   const [terminalMessage, setTerminalMessage] = useState("");
+  // Remplacement en cours : l'ancien terminal (rien ne change tant que le nouveau n'est pas enregistré).
+  const [replacingTerminal, setReplacingTerminal] = useState<BiometricTerminal | null>(null);
+  // Suppression complète d'un terminal (oui de Pacifique, option A, 21/12/2026) : fiche et clé ; passages et présences gardés.
+  const [terminalDeleteTarget, setTerminalDeleteTarget] = useState<BiometricTerminal | null>(null);
+  const [terminalDeleteConfirmation, setTerminalDeleteConfirmation] = useState("");
+  const [terminalDeleteLoading, setTerminalDeleteLoading] = useState(false);
+  const [terminalDeleteError, setTerminalDeleteError] = useState<unknown>(null);
   const [platformLogoDraft, setPlatformLogoDraft] = useState(platformLogoUrl);
   const [platformLogoMessage, setPlatformLogoMessage] = useState("");
   const [platformLogoError, setPlatformLogoError] = useState("");
@@ -641,11 +652,28 @@ export function PlatformModule({
   function resetTerminalForm() {
     setTerminalForm({ name: "", brand: "", model: "", serialNumber: "", deviceId: "", location: "", notes: "" });
     setEditingTerminalId("");
+    setReplacingTerminal(null);
     setTerminalFormOpen(false);
     setTerminalError("");
   }
 
+  // « Ajouter » et « Modifier » (21/12/2026) : le formulaire s'ouvre en haut du drawer ; on y défile
+  // et le premier champ prend la main, sinon rien ne bouge à l'écran (surtout au téléphone).
+  useEffect(() => {
+    if (!terminalFormOpen) return;
+    const frame = requestAnimationFrame(() => {
+      const form = terminalFormRef.current;
+      if (!form) return;
+      // Fenêtre « Remplacer » : elle s'ouvre en haut, sur la phrase d'explication ; pas de défilement.
+      if (!replacingTerminal) form.scrollIntoView({ block: "start", behavior: "smooth" });
+      form.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [terminalFormOpen, editingTerminalId, replacingTerminal]);
+
   /** Croix et « Annuler » du formulaire : question si du texte a été tapé. */
+  /** Fenêtre « Remplacer » : fermer ne change rien ; question seulement si un numéro de série a été tapé. */
+  const askCloseReplaceTerminal = () => phoneBack.requestClose({ close: resetTerminalForm, losesInput: () => terminalForm.serialNumber.trim() !== "" });
   const askCloseTerminalForm = () => phoneBack.requestClose({ close: resetTerminalForm, losesInput: () => hasTypedText(terminalFormRef.current) });
 
   function openBiometricDrawer(school: School) {
@@ -662,6 +690,7 @@ export function PlatformModule({
 
   function openCreateTerminalForm() {
     setEditingTerminalId("");
+    setReplacingTerminal(null);
     setTerminalForm({ name: "", brand: "", model: "", serialNumber: "", deviceId: "", location: "", notes: "" });
     setTerminalError("");
     setTerminalMessage("");
@@ -670,6 +699,7 @@ export function PlatformModule({
 
   function openEditTerminalForm(terminal: BiometricTerminal) {
     setEditingTerminalId(terminal.id);
+    setReplacingTerminal(null);
     setTerminalForm({
       name: terminal.name,
       brand: terminal.brand,
@@ -703,33 +733,24 @@ export function PlatformModule({
     }
 
     const existing = editingTerminalId ? data.biometricTerminals.find((terminal) => terminal.id === editingTerminalId && terminal.schoolId === biometricSchool.id) : undefined;
+    // Remplacement : seulement un terminal de la même école, encore là.
+    const replaced = !existing && replacingTerminal && replacingTerminal.schoolId === biometricSchool.id
+      ? data.biometricTerminals.find((terminal) => terminal.id === replacingTerminal.id) : undefined;
     const terminalId = existing?.terminalId ?? uid("terminal");
-    const nextTerminal: BiometricTerminal = {
-      id: existing?.id ?? terminalId,
-      terminalId,
-      schoolId: biometricSchool.id,
-      name: terminalForm.name.trim(),
-      brand: terminalForm.brand.trim(),
-      model: terminalForm.model.trim(),
-      serialNumber,
-      location: terminalForm.location.trim(),
-      status: existing?.status ?? "unconfigured",
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-      createdBy: existing?.createdBy ?? user.id,
-      updatedBy: user.id,
-    };
-    const deviceId = terminalForm.deviceId.trim();
-    const notes = terminalForm.notes.trim();
-    if (deviceId) nextTerminal.deviceId = deviceId;
-    if (notes) nextTerminal.notes = notes;
-    if (existing?.lastSyncAt) nextTerminal.lastSyncAt = existing.lastSyncAt;
-    if (existing?.replacedByTerminalId) nextTerminal.replacedByTerminalId = existing.replacedByTerminalId;
+    // Modification : la fiche garde TOUS ses autres champs (réglage de vérification, clé, heure du terminal…).
+    const nextTerminal = terminalFromForm({ existing, terminalId, schoolId: biometricSchool.id, form: terminalForm, nowIso: now, userId: user.id });
+    // L'ancien terminal n'est désactivé qu'ici, à l'enregistrement du nouveau ; le lien est noté.
+    const oldTerminal = replaced ? replacedTerminal(replaced, nextTerminal.id, now, user.id) : undefined;
+    const changed = [nextTerminal, ...(oldTerminal ? [oldTerminal] : [])];
     updateData({
-      biometricTerminals: [nextTerminal, ...data.biometricTerminals.filter((terminal) => terminal.id !== nextTerminal.id)],
-      auditLogs: [writeAudit(biometricSchool.id, `${existing ? "Modification" : "Ajout"} terminal biométrique ${nextTerminal.serialNumber}`), ...data.auditLogs],
+      biometricTerminals: [...changed, ...data.biometricTerminals.filter((terminal) => !changed.some((item) => item.id === terminal.id))],
+      auditLogs: [
+        writeAudit(biometricSchool.id, `${existing ? "Modification" : "Ajout"} terminal biométrique ${nextTerminal.serialNumber}`),
+        ...(oldTerminal ? [writeAudit(biometricSchool.id, `Remplacement terminal biométrique ${oldTerminal.serialNumber} par ${nextTerminal.serialNumber}`)] : []),
+        ...data.auditLogs,
+      ],
     });
-    setTerminalMessage(existing ? "Terminal biométrique mis à jour." : "Terminal biométrique ajouté.");
+    setTerminalMessage(existing ? "Terminal biométrique mis à jour." : oldTerminal ? `Terminal biométrique ajouté. L'ancien terminal ${oldTerminal.serialNumber} est désactivé ; ses passages et présences sont gardés.` : "Terminal biométrique ajouté.");
     resetTerminalForm();
   }
 
@@ -744,12 +765,24 @@ export function PlatformModule({
       biometricTerminals: [nextTerminal, ...data.biometricTerminals.filter((item) => item.id !== terminal.id)],
       auditLogs: [writeAudit(terminal.schoolId, `Statut terminal biométrique ${terminal.serialNumber}: ${status}`), ...data.auditLogs],
     });
-    setTerminalMessage(status === "disabled" ? "Terminal désactivé." : "Terminal mis à jour.");
   }
 
-  function replaceTerminal(terminal: BiometricTerminal) {
-    setTerminalStatus(terminal, "disabled");
+  /** « Désactiver » garde le statut d'avant ; « Réactiver » le remet (refusé pour un terminal remplacé). */
+  function toggleTerminalActive(terminal: BiometricTerminal) {
+    const replacement = terminal.replacedByTerminalId ? data.biometricTerminals.find((item) => item.id === terminal.replacedByTerminalId) : undefined;
+    const result = toggleTerminalStatus(terminal, replacement);
+    if (result.ok) setTerminalStatus(result.next, result.next.status);
+    setTerminalMessage(result.message);
+  }
+
+  /** « Remplacer » : fenêtre d'explication + formulaire pré-rempli ; rien ne change avant l'enregistrement. */
+  function openReplaceTerminal(terminal: BiometricTerminal) {
+    if (terminal.replacedByTerminalId) {
+      setTerminalMessage("Ce terminal a déjà été remplacé.");
+      return;
+    }
     setEditingTerminalId("");
+    setReplacingTerminal(terminal);
     setTerminalForm({
       name: `${terminal.name} - remplacement`,
       brand: terminal.brand,
@@ -760,7 +793,43 @@ export function PlatformModule({
       notes: `Remplace le terminal ${terminal.serialNumber}`,
     });
     setTerminalError("");
+    setTerminalMessage("");
     setTerminalFormOpen(true);
+  }
+
+  function openDeleteTerminalDialog(terminal: BiometricTerminal) {
+    setTerminalMessage("");
+    setTerminalDeleteError(null);
+    setTerminalDeleteConfirmation("");
+    setTerminalDeleteTarget(terminal);
+  }
+
+  function closeDeleteTerminalDialog() {
+    if (terminalDeleteLoading) return;
+    setTerminalDeleteTarget(null);
+    setTerminalDeleteConfirmation("");
+    setTerminalDeleteError(null);
+  }
+
+  async function confirmDeleteTerminal() {
+    const terminal = terminalDeleteTarget;
+    if (!terminal || terminalDeleteLoading || terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE) return;
+    setTerminalDeleteLoading(true);
+    setTerminalDeleteError(null);
+    try {
+      await manageTerminal({ action: "terminal-delete", terminalId: terminal.id, confirmation: terminalDeleteConfirmation });
+      // Le serveur a supprimé la fiche et la clé : on la retire seulement de l'écran (rien à réécrire dans la base).
+      // Le numéro de série n'est plus vu par le contrôle de doublon : il peut servir dans une autre école.
+      updateData({ biometricTerminals: data.biometricTerminals.filter((item) => item.id !== terminal.id) }, { persist: false });
+      if (editingTerminalId === terminal.id) resetTerminalForm();
+      setTerminalDeleteTarget(null);
+      setTerminalDeleteConfirmation("");
+      setTerminalMessage(`Terminal ${terminal.serialNumber} supprimé. Ses passages et présences sont gardés.`);
+    } catch (error) {
+      setTerminalDeleteError(error);
+    } finally {
+      setTerminalDeleteLoading(false);
+    }
   }
 
   function testTerminalConnection() {
@@ -1385,6 +1454,57 @@ export function PlatformModule({
     );
   }
 
+  // Formulaire d'un terminal : « Ajouter » / « Modifier » dans la liste, « Remplacer » dans sa fenêtre.
+  const terminalFormBody = (
+              <div ref={terminalFormRef} className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
+                    <p className="text-sm text-slate-500">Le terminal sera rattaché uniquement à cette école.</p>
+                  </div>
+                  {!replacingTerminal && <button onClick={askCloseTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
+                    <X className="h-4 w-4" />
+                  </button>}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
+                    Nom du terminal
+                    <input value={terminalForm.name} onChange={(event) => setTerminalForm((current) => ({ ...current, name: event.target.value }))} className="input" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
+                    Marque
+                    <input value={terminalForm.brand} onChange={(event) => setTerminalForm((current) => ({ ...current, brand: event.target.value }))} className="input" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
+                    Modèle
+                    <input value={terminalForm.model} onChange={(event) => setTerminalForm((current) => ({ ...current, model: event.target.value }))} className="input" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
+                    Numéro de série
+                    <input value={terminalForm.serialNumber} onChange={(event) => setTerminalForm((current) => ({ ...current, serialNumber: event.target.value }))} className="input" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
+                    Identifiant de l'appareil (facultatif)
+                    <input value={terminalForm.deviceId} onChange={(event) => setTerminalForm((current) => ({ ...current, deviceId: event.target.value }))} className="input" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
+                    Emplacement
+                    <input value={terminalForm.location} onChange={(event) => setTerminalForm((current) => ({ ...current, location: event.target.value }))} className="input" placeholder="Entrée principale" />
+                  </label>
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600 sm:col-span-2">
+                    Notes facultatives
+                    <textarea value={terminalForm.notes} onChange={(event) => setTerminalForm((current) => ({ ...current, notes: event.target.value }))} className="input min-h-24" />
+                  </label>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button onClick={askCloseTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
+                  <button onClick={saveTerminal} className="primary-button justify-center" type="button">
+                    <CheckCircle2 className="h-4 w-4" /> Enregistrer le terminal
+                  </button>
+                </div>
+              </div>
+  );
+
   return (
     <div className="min-h-screen max-w-full overflow-x-hidden bg-[#f6f8fb] pb-24 text-ink">
       <EnvironmentBanner />
@@ -1861,55 +1981,7 @@ export function PlatformModule({
               </button>
             </div>
 
-            {terminalFormOpen && (
-              <div ref={terminalFormRef} className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
-                    <p className="text-sm text-slate-500">Le terminal sera rattaché uniquement à cette école.</p>
-                  </div>
-                  <button onClick={askCloseTerminalForm} className="rounded bg-slate-100 p-2 text-slate-500 hover:text-ink" type="button" aria-label="Fermer le formulaire terminal">
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
-                    Nom du terminal
-                    <input value={terminalForm.name} onChange={(event) => setTerminalForm((current) => ({ ...current, name: event.target.value }))} className="input" />
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
-                    Marque
-                    <input value={terminalForm.brand} onChange={(event) => setTerminalForm((current) => ({ ...current, brand: event.target.value }))} className="input" />
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
-                    Modèle
-                    <input value={terminalForm.model} onChange={(event) => setTerminalForm((current) => ({ ...current, model: event.target.value }))} className="input" />
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
-                    Numéro de série
-                    <input value={terminalForm.serialNumber} onChange={(event) => setTerminalForm((current) => ({ ...current, serialNumber: event.target.value }))} className="input" />
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
-                    Device ID
-                    <input value={terminalForm.deviceId} onChange={(event) => setTerminalForm((current) => ({ ...current, deviceId: event.target.value }))} className="input" placeholder="Optionnel" />
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
-                    Emplacement
-                    <input value={terminalForm.location} onChange={(event) => setTerminalForm((current) => ({ ...current, location: event.target.value }))} className="input" placeholder="Entrée principale" />
-                  </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600 sm:col-span-2">
-                    Notes facultatives
-                    <textarea value={terminalForm.notes} onChange={(event) => setTerminalForm((current) => ({ ...current, notes: event.target.value }))} className="input min-h-24" />
-                  </label>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <button onClick={askCloseTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
-                  <button onClick={saveTerminal} className="primary-button justify-center" type="button">
-                    <CheckCircle2 className="h-4 w-4" /> Enregistrer le terminal
-                  </button>
-                </div>
-              </div>
-            )}
+            {terminalFormOpen && !replacingTerminal && terminalFormBody}
 
             {biometricSchoolTerminals.length === 0 ? (
               <p className="rounded border border-dashed border-slate-300 bg-white p-5 text-center text-sm font-semibold text-slate-500">
@@ -1919,7 +1991,7 @@ export function PlatformModule({
               <div className="grid gap-3">
                 {biometricSchoolTerminals.map((terminal) => (
                   <article key={terminal.id} className="rounded border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="grid min-w-0 gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="break-words font-bold text-ink">{terminal.name}</h3>
@@ -1927,18 +1999,25 @@ export function PlatformModule({
                         </div>
                         <p className="mt-1 break-words text-sm font-semibold text-slate-500">{terminal.brand} · {terminal.model}</p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button onClick={() => openEditTerminalForm(terminal)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Modifier</button>
-                        <button onClick={() => setTerminalStatus(terminal, "disabled")} className="rounded bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" type="button">Désactiver</button>
-                        <button onClick={() => replaceTerminal(terminal)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Remplacer</button>
-                        <button onClick={testTerminalConnection} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Tester la connexion</button>
+                      {/* Boutons (demande de Pacifique, 21/12/2026) : les cinq sur une ligne à parts égales si la carte a la
+                          place (règle CSS .terminal-actions), sinon 2 / 2 / « Supprimer » seul en dessous. */}
+                      <div className="terminal-actions" data-terminal-actions={terminal.id}>
+                        <div className="terminal-actions__grid">
+                          <button onClick={() => openEditTerminalForm(terminal)} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-edit={terminal.id}>Modifier</button>
+                          <button onClick={() => openReplaceTerminal(terminal)} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-replace={terminal.id}>Remplacer</button>
+                          {terminal.status === "disabled"
+                            ? <button onClick={() => toggleTerminalActive(terminal)} className="terminal-action rounded bg-emerald-50 text-xs font-semibold text-emerald-700" type="button" data-terminal-toggle={terminal.id}>Réactiver</button>
+                            : <button onClick={() => toggleTerminalActive(terminal)} className="terminal-action rounded bg-red-50 text-xs font-semibold text-red-700" type="button" data-terminal-toggle={terminal.id}>Désactiver</button>}
+                          <button onClick={testTerminalConnection} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-test={terminal.id}>Tester la connexion</button>
+                          <button onClick={() => openDeleteTerminalDialog(terminal)} className="terminal-action terminal-actions__delete rounded bg-red-600 text-xs font-semibold text-white hover:bg-red-700" type="button" data-terminal-delete={terminal.id}>Supprimer</button>
+                        </div>
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       <InfoRow label="Numéro de série" value={terminal.serialNumber} />
-                      <InfoRow label="Device ID" value={terminal.deviceId || "-"} />
+                      <InfoRow label="Identifiant de l'appareil" value={terminal.deviceId || "-"} />
                       <InfoRow label="Emplacement" value={terminal.location || "-"} />
-                      <InfoRow label="Terminal ID" value={terminal.terminalId} />
+                      <InfoRow label="Identifiant du terminal" value={terminal.terminalId} />
                       <InfoRow label="Date d'ajout" value={new Date(terminal.createdAt).toLocaleDateString("fr-FR")} />
                       <InfoRow label="Dernière synchronisation" value={terminal.lastSyncAt ? formatDateAtHour(terminal.lastSyncAt) : "-"} />
                       {terminal.notes && <InfoRow label="Notes" value={terminal.notes} />}
@@ -2043,6 +2122,70 @@ export function PlatformModule({
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
               <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}><ButtonLoading busy={schoolStatusSaving} label="Mise à jour du statut de l'école…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>
             </div>
+          </div>
+        </AdminDrawer>
+      )}
+
+      {replacingTerminal && terminalFormOpen && (
+        <AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} closeLabel="Annuler le remplacement du terminal">
+          <div className="grid min-w-0 gap-4" data-terminal-replace-dialog>
+            <Notice tone="info">
+              Le nouveau terminal prendra la place de « {replacingTerminal.name} » ({replacingTerminal.serialNumber}) dans cette école ; l'ancien sera désactivé quand le nouveau sera enregistré ; ses passages et présences sont gardés.
+            </Notice>
+            <ErrorNotice error={terminalError} />
+            {terminalFormBody}
+          </div>
+        </AdminDrawer>
+      )}
+
+      {terminalDeleteTarget && (
+        <AdminDrawer title="Supprimer le terminal" onClose={closeDeleteTerminalDialog} closeLabel="Annuler la suppression du terminal">
+          <div className="grid min-w-0 gap-4" data-terminal-delete-dialog>
+            <Notice tone="error">
+              <p lang="fr" className="terminal-suppression-justifiee" data-terminal-delete-warning>
+                Le terminal « <span className="[-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.name}</span> » (n° de série <span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>) et sa clé seront supprimés définitivement. Tous ses passages et toutes les présences déjà enregistrées sont gardés : ils s'afficheront « Terminal supprimé (<span className="whitespace-nowrap [-webkit-hyphens:none] [hyphens:none]">{terminalDeleteTarget.serialNumber}</span>) ».
+              </p>
+            </Notice>
+            <p className="text-sm text-slate-700">
+              Pour confirmer, tapez exactement :<br />
+              <strong className="text-ink">{TERMINAL_DELETE_PHRASE}</strong>
+            </p>
+            <label className="grid gap-1 text-sm font-medium text-slate-700">
+              Phrase de confirmation
+              <input
+                value={terminalDeleteConfirmation}
+                onChange={(event) => {
+                  setTerminalDeleteConfirmation(event.target.value);
+                  setTerminalDeleteError(null);
+                }}
+                className="input"
+                placeholder={TERMINAL_DELETE_PHRASE}
+                disabled={terminalDeleteLoading}
+                autoComplete="off"
+                onPaste={(event) => event.preventDefault()}
+                data-terminal-delete-input
+              />
+            </label>
+            {terminalDeleteConfirmation && terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE && (
+              <Notice tone="wait">Confirmation incorrecte. Tapez exactement : {TERMINAL_DELETE_PHRASE}</Notice>
+            )}
+            <ErrorNotice error={terminalDeleteError} />
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={closeDeleteTerminalDialog} disabled={terminalDeleteLoading} className="secondary-button min-w-0 justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
+                Annuler
+              </button>
+              <button
+                onClick={() => void confirmDeleteTerminal()}
+                disabled={terminalDeleteLoading || terminalDeleteConfirmation !== TERMINAL_DELETE_PHRASE}
+                className="inline-flex min-w-0 items-center justify-center rounded bg-red-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                data-terminal-delete-confirm
+              >
+                <ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>
+              </button>
+            </div>
+            {/* Sur téléphone, le bouton n'a la place que pour la pastille : la phrase s'écrit aussi en dessous. */}
+            {terminalDeleteLoading && <StatusLoading label="Suppression du terminal…" className="text-sm text-slate-600" />}
           </div>
         </AdminDrawer>
       )}
