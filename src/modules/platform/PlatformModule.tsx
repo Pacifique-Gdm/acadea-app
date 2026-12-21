@@ -1,5 +1,4 @@
 import { TerminalSyncPanel } from "./TerminalSyncPanel";
-import "./terminalSuppression.css";
 import { beginLoad, trackLoad } from "../../components/ui/loadFailures";
 import { RefreshArrow } from "../../components/layout/RefreshArrow";
 import { countLabel, plural } from "../../utils/plural";
