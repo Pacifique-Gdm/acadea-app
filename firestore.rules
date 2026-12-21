@@ -369,7 +369,7 @@ service cloud.firestore {
       return secretary()
         && activeTenantYearUpdate()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "sexe", "birthDate", "address", "phone", "photoUrl", "parentId", "updatedAt"
+          "sexe", "birthDate", "address", "photoUrl", "parentId", "updatedAt"
         ]);
     }
 
