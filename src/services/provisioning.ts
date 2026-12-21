@@ -551,7 +551,7 @@ export async function setSchoolAdminStatus(input: { schoolId: string; adminId: s
 
 type ManageSchoolAction = "update" | "change-acronym" | "change-currency" | "rename-option" | "suspend" | "reactivate" | "delete";
 // Lot 2 présence (19/12/2026) : clé et réglage d'un terminal, Super admin seulement (voir manageTerminal).
-type TerminalAction = "terminal-key-issue" | "terminal-key-revoke" | "terminal-verification-rule";
+type TerminalAction = "terminal-key-issue" | "terminal-key-revoke" | "terminal-verification-rule" | "terminal-delete";
 
 type ManageSchoolInput = {
   action: ManageSchoolAction;
@@ -620,6 +620,8 @@ export type BiometricPassageRow = {
   flags: string[]; lateAfter: string | null; terminalId: string; terminalTime: string | null; clockDriftSeconds: number | null; correctedLocalTime: string | null;
   resolution: { action: "accepted" | "ignored"; byName: string | null; at: string | null; acceptedLocalTime?: string | null; acceptedOutcome?: string | null } | null;
   countedLater?: { byName: string | null; at: string | null } | null;
+  /** Terminal supprimé par le Super admin : numéro de série gardé dans le passage ; null si le terminal existe. */
+  deletedTerminalSerial?: string | null;
 };
 export type BiometricDeskPerson = {
   personType: "student" | "teacher" | "staff"; personId: string; name: string; gender?: "F" | "M" | null;
@@ -651,9 +653,9 @@ export function countPastBiometricPassagesRequest(input: { schoolId: string; num
   return provisionSchoolAccount<{ counted: number; attendanceWritten: number; manualKept: number; skipped: number }>({ action: "count-past-biometric-passages", ...input });
 }
 
-/** Clé d'un terminal (montrée une seule fois), annulation, réglage « Carte ou empreinte » / « Carte et empreinte ». */
-export type TerminalActionResponse = { terminalId: string; key?: string; issuedAt?: string; keyStatus?: string; revokedAt?: string; verificationRule?: string };
-export async function manageTerminal(input: { action: TerminalAction; terminalId: string; verificationRule?: "card_or_fingerprint" | "card_and_fingerprint" }) {
+/** Clé d'un terminal (montrée une seule fois), annulation, réglage « Carte ou empreinte » / « Carte et empreinte », suppression complète. */
+export type TerminalActionResponse = { terminalId: string; key?: string; issuedAt?: string; keyStatus?: string; revokedAt?: string; verificationRule?: string; serialNumber?: string; deletedAt?: string };
+export async function manageTerminal(input: { action: TerminalAction; terminalId: string; verificationRule?: "card_or_fingerprint" | "card_and_fingerprint"; confirmation?: string }) {
   const token = await getCurrentFirebaseIdToken();
   const response = await fetch(resolveApiUrl("/api/manage-school"), {
     method: "POST",

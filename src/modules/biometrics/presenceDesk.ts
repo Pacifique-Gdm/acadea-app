@@ -126,6 +126,12 @@ export function unknownPassagesText(group: UnknownNumber) {
   return group.from === group.to ? `${group.count}, le ${shortDayText(group.from)}` : `${group.count}, du ${shortDayText(group.from)} au ${shortDayText(group.to)}`;
 }
 
+/** « Terminal supprimé (SN-001) » quand le Super admin a supprimé le terminal ; sinon "" (oui de Pacifique, 21/12/2026). */
+export function deletedTerminalText(passage: Pick<BiometricPassageRow, "deletedTerminalSerial">) {
+  if (passage.deletedTerminalSerial === null || passage.deletedTerminalSerial === undefined) return "";
+  return passage.deletedTerminalSerial ? `Terminal supprimé (${passage.deletedTerminalSerial})` : "Terminal supprimé";
+}
+
 /** Passages à vérifier (heure du terminal fausse, vérification incomplète), encore à traiter, tous jours confondus. */
 export function passagesToCheck(pending: BiometricPassageRow[]) {
   return pending.filter((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && passage.personId && !passage.resolution);
@@ -152,6 +158,7 @@ export type DaySheetRow = {
 };
 export type DaySheetTotals = { members: number; present: number; late: number; toCheck: number; absent: number; notSchoolDay: number };
 
+const withDeletedTerminal = (origin: string, passage: BiometricPassageRow) => [origin, deletedTerminalText(passage)].filter(Boolean).join(" · ");
 const isStaff = (person: BiometricDeskPerson) => person.personType === "teacher" || person.personType === "staff";
 
 export function buildDaySheet(people: BiometricDeskPerson[], passages: BiometricPassageRow[]) {
@@ -176,7 +183,7 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
     if (counted.length) {
       const { passage, state, time } = counted[0];
       const accepted = passage.resolution?.action === "accepted" ? ` · heure acceptée par ${passage.resolution.byName ?? "un membre de l'école"}` : "";
-      return { person, state, time, verification: passage.verification, passage, origin: `${verificationLabel(passage.verification)}${accepted}` };
+      return { person, state, time, verification: passage.verification, passage, origin: withDeletedTerminal(`${verificationLabel(passage.verification)}${accepted}`, passage) };
     }
     // 2. Sinon, un passage encore à vérifier : rien n'a été compté tout seul.
     const toCheck = own.find((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && !passage.resolution);
@@ -184,11 +191,11 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
       const origin = toCheck.outcome === "incomplete"
         ? `${verificationLabel(toCheck.verification)} seule : carte et empreinte exigées`
         : `Terminal ${hourText(toCheck.localTime)}, écart ${driftText(toCheck.clockDriftSeconds)}`;
-      return { person, state: "to_check", time: toCheck.correctedLocalTime ?? toCheck.localTime, verification: toCheck.verification, passage: toCheck, origin };
+      return { person, state: "to_check", time: toCheck.correctedLocalTime ?? toCheck.localTime, verification: toCheck.verification, passage: toCheck, origin: withDeletedTerminal(origin, toCheck) };
     }
     // 3. Passé un jour sans classe : ni présent ni absent.
     const offDay = own.find((passage) => passage.outcome === "not_school_day" && !passage.resolution);
-    if (offDay) return { person, state: "not_school_day", time: offDay.localTime, verification: offDay.verification, passage: offDay, origin: verificationLabel(offDay.verification) };
+    if (offDay) return { person, state: "not_school_day", time: offDay.localTime, verification: offDay.verification, passage: offDay, origin: withDeletedTerminal(verificationLabel(offDay.verification), offDay) };
     // 4. Absent : aucun passage ce jour de travail.
     return { person, state: "absent", time: null, verification: null, passage: null, origin: "Aucun passage" };
   });
