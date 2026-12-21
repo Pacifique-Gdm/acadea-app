@@ -912,26 +912,36 @@ describe("suppression complète d'un terminal (Super admin)", () => {
     expect([...rows.entries()].filter(([key]) => key.endsWith("term-b"))).toEqual(otherBefore);
   });
 
-  it("journal : l'école voit nom, marque, modèle, n° de série, lieu (pas les notes) ; copie complète dans « platform » ; jamais la clé", async () => {
+  it("journal : l'école voit seulement nom, marque, modèle, n° de série, lieu ; les notes vont dans « platform » ; jamais la clé", async () => {
     const { db, rows } = await withPassage();
-    const fiche = structuredClone(rows.get("biometricTerminals/term-a"))!;
     await remove(db);
-    const audits = [...rows.entries()].filter(([key, value]) => key.startsWith("auditLogs/") && value.eventType === "biometric.terminal_deleted").map(([, value]) => value);
+    const audits = [...rows.entries()].filter(([key, value]) => key.startsWith("auditLogs/") && String(value.eventType).startsWith("biometric.terminal_deleted")).map(([, value]) => value);
     expect(audits).toHaveLength(2);
-    const school = audits.find((value) => value.schoolId === "school-a")!;
-    const platform = audits.find((value) => value.schoolId === "platform")!;
-    for (const audit of [school, platform]) {
-      expect(audit).toMatchObject({ actorId: "sa", actorRole: "super_admin", resourceType: "biometricTerminal", resourceId: "term-a", source: "server", createdAt: new Date(NOW).toISOString() });
+    const school = audits.find((value) => value.eventType === "biometric.terminal_deleted")!;
+    const notes = audits.find((value) => value.eventType === "biometric.terminal_deleted_notes")!;
+    expect(school).toMatchObject({ schoolId: "school-a", actorId: "sa", actorRole: "super_admin", resourceType: "biometricTerminal", resourceId: "term-a", source: "server", createdAt: new Date(NOW).toISOString() });
+    expect(school.deletedTerminal).toEqual({ terminalId: "term-a", name: "Entrée", brand: "Hikvision", model: "DS-K1T", serialNumber: "SN-A-001", location: "Portail" });
+    expect(JSON.stringify(school)).not.toMatch(/notes|Note|DEV-1|deviceId/);
+    expect(notes).toMatchObject({ schoolId: "platform", terminalId: "term-a", terminalSchoolId: "school-a", notes: "Note", actorId: "sa" });
+    for (const audit of [school, notes]) {
       const text = JSON.stringify(audit);
       expect(text).not.toContain(hashTerminalKey(KEY_A));
       expect(text).not.toContain(KEY_A);
-      expect(Object.keys(audit.deletedTerminal as Row).filter((field) => /key|hash/i.test(field))).toEqual([]);
+      expect(text).not.toMatch(/keyHash|keyStatus|keyIssuedAt/);
     }
-    expect(school.deletedTerminal).toEqual({ name: "Entrée", brand: "Hikvision", model: "DS-K1T", serialNumber: "SN-A-001", location: "Portail" });
-    expect(JSON.stringify(school)).not.toContain("Note");
-    expect(platform.terminalSchoolId).toBe("school-a");
-    const copy = platform.deletedTerminal as Row;
-    for (const field of ["name", "brand", "model", "serialNumber", "deviceId", "location", "notes", "status", "verificationRule", "clockDriftSeconds", "schoolId", "terminalId"]) expect(copy[field], field).toEqual(fiche[field]);
+  });
+
+  it("sans notes : aucune entrée « platform »", async () => {
+    const { db, rows } = fakeDb(seed());
+    await remove(db);
+    const audits = [...rows.values()].filter((value) => String(value.eventType).startsWith("biometric.terminal_deleted"));
+    expect(audits.map((value) => value.eventType)).toEqual(["biometric.terminal_deleted"]);
+    for (const notes of ["", "   "]) {
+      const again = fakeDb(seed());
+      again.rows.set("biometricTerminals/term-a", { ...again.rows.get("biometricTerminals/term-a"), notes });
+      await remove(again.db);
+      expect([...again.rows.values()].filter((value) => value.eventType === "biometric.terminal_deleted_notes")).toEqual([]);
+    }
   });
 
   it("le terminal est refusé dès l'envoi suivant, et le même numéro de série peut resservir dans une autre école", async () => {
@@ -954,7 +964,7 @@ describe("suppression complète d'un terminal (Super admin)", () => {
     await remove(db);
     expect(rows.get("biometricTerminals/term-old")).toEqual(oldBefore);
     const audits = [...rows.values()].filter((value) => value.eventType === "biometric.terminal_deleted");
-    expect(audits.map((value) => value.replacedTerminalIds)).toEqual([["term-old"], ["term-old"]]);
+    expect(audits.map((value) => value.replacedTerminalIds)).toEqual([["term-old"]]);
   });
 
   it("l'école voit encore le passage, avec le numéro de série du terminal supprimé", async () => {
