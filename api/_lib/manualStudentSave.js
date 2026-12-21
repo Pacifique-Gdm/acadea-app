@@ -55,6 +55,8 @@ function validatedFields(input, allowEmptyClass = false) {
     if (field in input) result[field] = boundedText(input[field], field === "photoUrl" ? 900_000 : 250, !["nom", "postnom", "prenom"].includes(field));
   }
   if (!result.nom?.trim() || (!result.className && !allowEmptyClass)) reject("Le nom et la classe de l’élève sont obligatoires.");
+  // 20/12/2026 (session mère) : noms réservés du langage refusés.
+  if (["nom", "postnom", "prenom"].some((field) => ["__proto__", "constructor", "prototype"].includes(String(result[field] ?? "").trim().toLowerCase()))) reject("Nom d’élève invalide.");
   if (result.sexe && !["M", "F"].includes(result.sexe)) reject("Sexe invalide.");
   if (result.photoPath === "") delete result.photoPath;
   return result;

@@ -21,7 +21,7 @@ const optionKey = (value: string) => plainText(canonicalSchoolOption(value));
 export const IMPORT_SHEET_NAME = "Élèves";
 export const CLASSES_SHEET_NAME = "Classes de l'école";
 export const IMPORT_MAX_ROWS = 500;
-const RESERVED_NAMES = new Set(["__proto__", "constructor"]);
+const RESERVED_NAMES = new Set(["__proto__", "constructor", "prototype"]);
 export const IMPORT_HEADERS = ["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe", "Téléphone"] as const;
 
 type Field = "nom" | "postnom" | "prenom" | "sexe" | "birthDate" | "className" | "option" | "subClass" | "phone";
@@ -180,7 +180,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     if (empty.length) { refuse(`Case vide : ${empty.map((field) => FIELD_LABELS[field]).join(", ")}.`); continue; }
     if (!["M", "F"].includes(row.sexe)) { refuse("Sexe : écrivez M ou F."); continue; }
     if ("error" in birth && birth.error) { refuse(birth.error); continue; }
-    // Noms réservés du langage (« __proto__ », « constructor ») : refusés, jamais utilisés comme nom ni comme clé.
+    // Noms réservés du langage (« __proto__ », « constructor », « prototype »), aussi refusés par le serveur : refusés, jamais utilisés comme nom ni comme clé.
     const reserved = [nom, postnom, prenom, rawClass, rawOption, rawSub, row.phone].find((value) => RESERVED_NAMES.has(plain(value)));
     if (reserved !== undefined) { refuse(`Texte interdit : « ${reserved} » ne peut pas être utilisé. Corrigez la case.`); continue; }
     if ([nom, postnom, prenom, row.phone].some((value) => value.length > 120)) { refuse("Texte trop long (120 caractères au plus par case)."); continue; }

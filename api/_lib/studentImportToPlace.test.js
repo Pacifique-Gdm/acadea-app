@@ -118,3 +118,14 @@ describe("import Excel : élève « à placer » sans classe", () => {
     expect(feeAppliesToHistoricalStudent({ className: "3ème Primaire" }, { className: "3ème Primaire", toPlace: true })).toBe(true);
   });
 });
+
+describe("noms réservés du langage (20/12/2026)", () => {
+  it("« __proto__ », « constructor » et « prototype » refusés par le serveur d'inscription, rien n'est écrit", async () => {
+    const { db, rows } = fixture();
+    for (const [key, field] of [["x", "nom"], ["y", "postnom"], ["z", "prenom"]]) {
+      const value = { x: "__proto__", y: "constructor", z: "Prototype" }[key];
+      await expect(importToPlace(db, pupil(key, { [field]: value }))).rejects.toThrow("Nom d’élève invalide.");
+      expect(rows.has(`students/${id(key)}`)).toBe(false);
+    }
+  });
+});
