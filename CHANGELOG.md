@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.86.0] — 2026-12-21 — Fonctionnalité
+- Import Excel des élèves, sans téléphone
+
 ## [1.85.0] — 2026-12-21 — Fonctionnalité
 - Supprimer un terminal biométrique (Super admin)
 - Carte du terminal : Réactiver, Remplacer dans sa fenêtre, Modifier visible et sans perte de réglage, libellés « Identifiant »
