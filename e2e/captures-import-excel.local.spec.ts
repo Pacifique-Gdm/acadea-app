@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import { fixture } from "./support/emulatorRecipe";
 import { buildXlsx, readXlsxBytes } from "../src/services/studentExcelFile";
-import { CLASSES_SHEET_NAME, IMPORT_HEADERS } from "../src/utils/studentExcelImport";
+import { CLASSES_SHEET_NAME, IMPORT_HEADERS, PHONE_IGNORED_MESSAGE } from "../src/utils/studentExcelImport";
 
 // 20/12/2026 — Import Excel des élèves, variante B (1.85.0) : captures FINALES, émulateur local seulement, données fictives.
 // Bouton « Inscrire » | « Importer » (320, horizontale, ordinateur), entrée, modèle téléchargé, aperçu, compte rendu,
@@ -12,10 +12,12 @@ const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/import-excel";
 const now = "2026-12-20T07:00:00.000Z";
 const mesures: Record<string, unknown> = {};
 // 21/12/2026 : 320 de large, téléphone à l'horizontale (800x360) et ordinateur 1440, demandés par la mère.
-const MAIN = [[320, 720], [800, 360], [1440, 900]] as const;
+const MAIN_ANCIEN = [[320, 720], [800, 360], [1440, 900]] as const;
 // 21/12/2026 (décision de Pacifique, solution 1) : vertical 320 et 430, horizontale 640x360 et 915x412, ordinateur 1024 et 1440.
 // 21/12/2026 (2e demande) : + 800x360 ; marge ≥ 10 px, « PDF » écrit, « Rechercher » entier sur ordinateur.
 const BOUTON = [[320, 720], [430, 932], [640, 360], [800, 360], [915, 412], [1024, 768], [1440, 900]] as const;
+// 21/12/2026 (Pacifique) : modèle, aperçu et compte rendu aussi aux 7 tailles ; les autres écrans aux 3 tailles d'avant.
+const MAIN = BOUTON;
 
 async function shoot(page: Page, name: string, sizes: readonly (readonly [number, number])[], fullPage = false) {
   const loading = page.locator('[data-testid="acadea-splash"], [data-testid="loading-skeleton"], [data-testid="block-skeleton"], .acadea-shimmer, .animate-pulse');
@@ -145,7 +147,7 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await page.getByRole("button", { name: "Importer les élèves", exact: true }).click();
       const drawer = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
       await expect(drawer).toBeVisible();
-      await shoot(page, "2-import-entree", MAIN);
+      await shoot(page, "2-import-entree", MAIN_ANCIEN);
 
       // Modèle téléchargé, relu et montré tel qu'il est dans le fichier.
       await page.setViewportSize({ width: 1366, height: 768 });
@@ -154,10 +156,11 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       const template = await readXlsxBytes(new Uint8Array(await readFile(await download.path() as string)));
       expect(template.rows[0]).toEqual([...IMPORT_HEADERS]);
 
-      // Fichier rempli (comme la maquette) : prêts, à placer, à corriger.
-      const rows = [[...IMPORT_HEADERS],
+      // Fichier d'une école (comme la maquette) : prêts, à placer, à corriger, et une colonne Téléphone qui doit être IGNORÉE
+      // (décision de Pacifique, 21/12/2026 : aucun téléphone par l'import).
+      const rows = [[...IMPORT_HEADERS, "Téléphone"],
         ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A", "+243 000 000 101"],
-        ["Ilunga", "Mwamba", "Grâce", "F", "03/09/2018", "2ème Primaire", "", "", "+243 000 000 102"],
+        ["Ilunga", "Mwamba", "Grâce", "F", "03/09/2018", "2ème Primaire", "", "", "0810000102"],
         ["Kabeya", "Tshibangu", "Daniel", "M", "21/06/2010", "1ère Humanité", "Scientifique", "", "+243 000 000 103"],
         ["Nsimba", "Lukusa", "Esther", "F", "11/11/2009", "1ère Sciences", "", "", ""],
         ["Mukendi", "Kasongo", "Patrick", "", "05/04/2017", "3ème Primaire", "", "", ""],
@@ -172,6 +175,7 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await drawer.getByRole("button", { name: "Voir l'aperçu" }).click();
       const preview = page.getByRole("dialog", { name: "Aperçu avant d'enregistrer" });
       await expect(preview).toBeVisible({ timeout: 30_000 });
+      await expect(preview).toContainText(PHONE_IGNORED_MESSAGE);
       await shoot(page, "4-apercu", MAIN);
 
       await preview.getByRole("button", { name: /Enregistrer les 6 élèves prêts \(dont 1 à placer\)/ }).click();
@@ -179,23 +183,28 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await expect(report).toBeVisible({ timeout: 180_000 });
       await expect(report).toContainText("ils ne doivent aucun frais tant qu'ils ne sont pas placés");
       await shoot(page, "5-compte-rendu", MAIN);
+      // Aucun téléphone enregistré : chaque élève créé par l'import a un téléphone vide.
+      const created = (await f.db.collection("students").where("schoolId", "==", f.school).get()).docs.map((doc) => doc.data()).filter((student) => student.matricule !== "ACD-26-0012");
+      expect(created).toHaveLength(6);
+      for (const student of created) expect(student.phone ?? "", `${student.nom}`).toBe("");
+      mesures["telephones-enregistres"] = created.map((student) => ({ nom: student.nom, telephone: student.phone ?? "" }));
 
       await report.getByRole("button", { name: "Ouvrir « Élèves à placer » (1)" }).click();
       const toPlace = page.getByRole("dialog", { name: "Élèves à placer" });
       await expect(toPlace).toContainText("Fichier : 1ère Sciences", { timeout: 30_000 });
-      await shoot(page, "6-eleves-a-placer", MAIN);
+      await shoot(page, "6-eleves-a-placer", MAIN_ANCIEN);
       await toPlace.getByRole("button", { name: "Fermer la liste des élèves à placer" }).first().click();
-      await shoot(page, "7-liste-eleves-a-placer", MAIN);
+      await shoot(page, "7-liste-eleves-a-placer", MAIN_ANCIEN);
 
       // Modèle : rendu fidèle du contenu du fichier téléchargé (les 2 feuilles visibles).
       const classesSheet = await readXlsxBytes(new Uint8Array(await readFile(await download.path() as string)), CLASSES_SHEET_NAME);
       const table = (cells: unknown[][]) => `<table>${cells.map((row, index) => `<tr><th>${index + 1}</th>${row.map((cell) => `<td>${String(cell ?? "").replace(/</g, "&lt;")}</td>`).join("")}</tr>`).join("")}</table>`;
       const page2 = await context.newPage();
       await page2.setContent(`<html><body style="font-family:Calibri,Arial,sans-serif;margin:16px"><h2>modele-eleves-acadea.xlsx — feuille « Élèves » (titres, listes à choisir)</h2>${table(template.rows)}<h2>Feuille « Classes de l'école » (faite par Acadéa au téléchargement)</h2>${table(classesSheet.rows)}<style>table{border-collapse:collapse;margin-bottom:16px}td,th{border:1px solid #ccc;padding:4px 8px;font-size:13px}tr:first-child td{background:#14213d;color:#fff;font-weight:bold}</style></body></html>`);
-      await page2.setViewportSize({ width: 1366, height: 768 });
-      await page2.screenshot({ path: `${OUT}/3-modele-excel-1366x768.png`, fullPage: true });
-      await page2.setViewportSize({ width: 320, height: 720 });
-      await page2.screenshot({ path: `${OUT}/3-modele-excel-320x720.png`, fullPage: true });
+      for (const [width, height] of MAIN) {
+        await page2.setViewportSize({ width, height });
+        await page2.screenshot({ path: `${OUT}/3-modele-excel-${width}x${height}.png`, fullPage: true });
+      }
       await page2.close();
     } finally { await context.close(); }
   } finally {

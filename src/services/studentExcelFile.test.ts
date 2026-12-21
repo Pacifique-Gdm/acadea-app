@@ -1,10 +1,11 @@
-// Lecture des fichiers Excel de l'import des élèves (conditions de Pacifique du 20/12/2026) :
-// vrais fichiers (Excel, Google Sheets, LibreOffice), dates exactes, accents, fichiers trop gros / abîmés / piégés refusés.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+// Lecture des fichiers Excel de l'import des élèves (conditions de Pacifique des 20 et 21/12/2026) :
+// VRAIS fichiers (Microsoft Excel 16, LibreOffice 26.8.3) et IMITATION du format Google Sheets (aucun vrai fichier),
+// dates exactes, accents, fichiers trop gros / abîmés / piégés refusés, jamais de mauvaises données en silence.
+import { readFileSync } from "node:fs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { importTemplateBytes, readImportFile, readXlsxBytes, refusedRowsBytes, TOO_BIG_MESSAGE, UNREADABLE_FILE_MESSAGE } from "./studentExcelFile";
-import { analyseImportRows, schoolPlacementChoices } from "../utils/studentExcelImport";
+import { analyseImportRows, IMPORT_HEADERS, schoolPlacementChoices } from "../utils/studentExcelImport";
 import type { SchoolClassRecord } from "../types";
 
 const FIXTURES = "src/utils/__fixtures__/import-excel";
@@ -16,7 +17,7 @@ const classes = [
   { id: "p1b", name: "1ère Primaire B", parentClassId: "p1", subClassLabel: "B", ...scope },
 ] as SchoolClassRecord[];
 const options = ["Scientifique", "Commerciale"];
-const choices = schoolPlacementChoices({ classChoices: ["Maternelle 3", "1ère Primaire", "1ère Humanité"], classes, options, schoolId: "s1", schoolYearId: "y1" });
+const choices = schoolPlacementChoices({ classChoices: ["Maternelle 3", "1ère Primaire", "3ème Primaire", "1ère Humanité"], classes, options, schoolId: "s1", schoolYearId: "y1" });
 const analyse = (read: { rows: unknown[][]; date1904: boolean }) => analyseImportRows({ sheetRows: read.rows as never, date1904: read.date1904, choices, options, existingStudents: [], allowedSections: [] });
 
 describe("vrais fichiers enregistrés par Excel (Microsoft Excel 16)", () => {
@@ -28,7 +29,10 @@ describe("vrais fichiers enregistrés par Excel (Microsoft Excel 16)", () => {
       [3, "ready", "Ilunga", "Mwamba", "Grâce", "03/09/2018", "2018-09-03"],
       [4, "ready", "Kanku-Mbala", "Ngalula", "Bénédicte", "21/06/2010", "2010-06-21"],
     ]);
-    expect(result.rows[0]).toMatchObject({ phone: "243810000101", choice: { className: "1ère Primaire", subClassId: "p1a" } });
+    expect(result.rows[0]).toMatchObject({ choice: { className: "1ère Primaire", subClassId: "p1a" } });
+    // Ce fichier vient de l'ancien modèle, qui avait une colonne Téléphone (remplie) : elle est ignorée, jamais lue.
+    expect(result.phoneColumnIgnored).toBe(true);
+    expect(result.rows.every((row) => !("phone" in row))).toBe(true);
     expect(result.rows[2].choice).toMatchObject({ className: "1ère Humanité", option: "Scientifique" });
   });
 
@@ -39,31 +43,19 @@ describe("vrais fichiers enregistrés par Excel (Microsoft Excel 16)", () => {
   });
 });
 
-// Fichiers faits par Pacifique dans Google Sheets et LibreOffice (téléchargés en .xlsx), même contenu que le modèle rempli.
-describe.each(["google-sheets", "libreoffice"])("vrais fichiers %s", (source) => {
-  const files = existsSync(FIXTURES) ? readdirSync(FIXTURES).filter((name) => name.startsWith(source) && name.endsWith(".xlsx")) : [];
-  it.skipIf(!files.length)("lus sans erreur, dates exactes, accents gardés", async () => {
-    for (const name of files) {
-      const result = analyse(await readXlsxBytes(fixture(name)));
-      expect(result.error, name).toBeUndefined();
-      expect(result.rows.find((row) => row.prenom === "Joseph")?.birthDate, name).toBe("2019-02-14");
-      expect(result.rows.some((row) => row.prenom === "Grâce"), name).toBe(true);
-      expect(result.rows.some((row) => row.nom === "Kanku-Mbala" && row.prenom === "Bénédicte"), name).toBe(true);
-    }
-  });
-});
-
 describe("modèle et lignes refusées fabriqués par Acadéa", () => {
   it("le modèle se relit : titres, feuille des classes, listes à choisir, caractères spéciaux protégés", async () => {
     const bytes = importTemplateBytes({ choices, options, schoolName: "C.S. « Grâce » & Fils <test>" });
     const read = await readXlsxBytes(bytes);
-    expect(read.rows[0]).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe", "Téléphone"]);
+    // Aucune colonne Téléphone dans le modèle (décision de Pacifique, 21/12/2026).
+    expect(read.rows[0]).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"]);
     expect(read.date1904).toBe(false);
   });
 
   it("les lignes refusées se relisent avec la raison à côté", async () => {
-    const read = await readXlsxBytes(refusedRowsBytes([{ line: 6, state: "refused", nom: "Mukendi", postnom: "Kasongo", prenom: "Bénédicte", sexe: "", birthDisplay: "05/04/2017", birthDate: "", fileClass: "3ème Primaire", phone: "", message: "Case vide : Sexe." }]));
-    expect(read.rows[1]).toEqual(["Mukendi", "Kasongo", "Bénédicte", undefined, "05/04/2017", "3ème Primaire", undefined, undefined, undefined, "Ligne 6 : Case vide : Sexe."]);
+    const read = await readXlsxBytes(refusedRowsBytes([{ line: 6, state: "refused", nom: "Mukendi", postnom: "Kasongo", prenom: "Bénédicte", sexe: "", birthDisplay: "05/04/2017", birthDate: "", fileClass: "3ème Primaire", message: "Case vide : Sexe." }]));
+    expect(read.rows[0]).toEqual([...IMPORT_HEADERS, "Raison du refus (ligne d'origine)"]);
+    expect(read.rows[1]).toEqual(["Mukendi", "Kasongo", "Bénédicte", undefined, "05/04/2017", "3ème Primaire", undefined, undefined, "Ligne 6 : Case vide : Sexe."]);
   });
 });
 
@@ -137,7 +129,7 @@ describe("texte qui commence par = + - @ : toujours du texte, jamais une formule
     expect((await readXlsxBytes(bytes)).rows[0]).toEqual(['=HYPERLINK("http://exemple.invalid";"x")', "@SOMME(A1)", "-2+3", "+243 810 000 101"]);
   });
   it("lignes refusées : écrites comme texte protégé (style « texte » avec apostrophe cachée), sans aucune formule", async () => {
-    const bytes = refusedRowsBytes([{ line: 3, state: "refused", nom: "=1+1", postnom: "@moi", prenom: "-x", sexe: "M", birthDisplay: "01/01/2015", birthDate: "", fileClass: "+3", phone: "+243 810 000 101", message: "Case vide : Classe." }]);
+    const bytes = refusedRowsBytes([{ line: 3, state: "refused", nom: "=1+1", postnom: "@moi", prenom: "-x", sexe: "M", birthDisplay: "01/01/2015", birthDate: "", fileClass: "+3", message: "Case vide : Classe." }]);
     const files = unzipSync(bytes);
     const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
     expect(sheet).not.toMatch(/<f[ >]/);
@@ -189,46 +181,129 @@ describe("modèle téléchargé : un .xlsx complet et valide", () => {
   });
 });
 
-// IMITATIONS (pas de vrais fichiers) : XML écrit comme le font Google Sheets et LibreOffice Calc à l'export .xlsx
-// (chaînes partagées, nombres « 43346.0 », « t="n" », date1904="false", texte enrichi, préfixes « x: »).
-// À remplacer par de vrais fichiers google-sheets*.xlsx / libreoffice*.xlsx dès que Pacifique les fournit (test plus haut).
-describe.each([
-  { source: "Google Sheets (imité)", files: {
-    "xl/workbook.xml": '<?xml version="1.0" ?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr/><sheets><sheet state="visible" name="Élèves" sheetId="1" r:id="rId4"/><sheet state="visible" name="Classes de l\'école" sheetId="2" r:id="rId5"/></sheets><definedNames/><calcPr/></workbook>',
-    "xl/_rels/workbook.xml.rels": '<?xml version="1.0" ?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
-    "xl/sharedStrings.xml": '<?xml version="1.0" ?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="20" uniqueCount="20"><si><t>Nom</t></si><si><t>Post-nom</t></si><si><t>Prénom</t></si><si><t>Sexe (M/F)</t></si><si><t>Date de naissance (jj/mm/aaaa)</t></si><si><t>Classe</t></si><si><t>Option (Humanités)</t></si><si><t>Sous-classe</t></si><si><t>Téléphone</t></si><si><t>Mbala</t></si><si><t>Kanku</t></si><si><t>Joseph</t></si><si><t>M</t></si><si><t>1ère Primaire</t></si><si><t>A</t></si><si><t>Ilunga</t></si><si><t>Mwamba</t></si><si><t>Grâce</t></si><si><t>F</t></si><si><t>03/09/2018</t></si><si><t>Kanku-Mbala</t></si><si><t>Ngalula</t></si><si><t>Bénédicte</t></si><si><t>1ère Humanité</t></si><si><t>Scientifique</t></si></sst>',
-    "xl/worksheets/sheet1.xml": '<?xml version="1.0" ?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/><sheetData>'
-      + '<row r="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1" s="1" t="s"><v>1</v></c><c r="C1" s="1" t="s"><v>2</v></c><c r="D1" s="1" t="s"><v>3</v></c><c r="E1" s="1" t="s"><v>4</v></c><c r="F1" s="1" t="s"><v>5</v></c><c r="G1" s="1" t="s"><v>6</v></c><c r="H1" s="1" t="s"><v>7</v></c><c r="I1" s="1" t="s"><v>8</v></c></row>'
-      + '<row r="2"><c r="A2" s="2" t="s"><v>9</v></c><c r="B2" s="2" t="s"><v>10</v></c><c r="C2" s="2" t="s"><v>11</v></c><c r="D2" s="2" t="s"><v>12</v></c><c r="E2" s="3"><v>43510.0</v></c><c r="F2" s="2" t="s"><v>13</v></c><c r="H2" s="2" t="s"><v>14</v></c><c r="I2" s="2"><v>2.43810000101E11</v></c></row>'
-      + '<row r="3"><c r="A3" s="2" t="s"><v>15</v></c><c r="B3" s="2" t="s"><v>16</v></c><c r="C3" s="2" t="s"><v>17</v></c><c r="D3" s="2" t="s"><v>18</v></c><c r="E3" s="2" t="s"><v>19</v></c><c r="F3" s="2" t="s"><v>13</v></c><c r="H3" s="2" t="s"><v>14</v></c></row>'
-      + '<row r="4"><c r="A4" s="2" t="s"><v>20</v></c><c r="B4" s="2" t="s"><v>21</v></c><c r="C4" s="2" t="s"><v>22</v></c><c r="D4" s="2" t="s"><v>18</v></c><c r="E4" s="3"><v>40350.0</v></c><c r="F4" s="2" t="s"><v>23</v></c><c r="G4" s="2" t="s"><v>24</v></c></row>'
-      + '</sheetData><drawing r:id="rId1"/></worksheet>',
-    "xl/worksheets/sheet2.xml": '<?xml version="1.0" ?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData/></worksheet>',
-  } },
-  { source: "LibreOffice Calc (imité)", files: {
-    "xl/workbook.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<x:workbook xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><x:fileVersion appName="Calc"/><x:workbookPr backupFile="false" showObjects="all" date1904="false"/><x:workbookProtection/><x:bookViews><x:workbookView showHorizontalScroll="true" activeTab="0"/></x:bookViews><x:sheets><x:sheet name="Élèves" sheetId="1" state="visible" r:id="rId2"/></x:sheets><x:calcPr iterateCount="100" refMode="A1"/></x:workbook>',
-    "xl/_rels/workbook.xml.rels": '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>',
-    "xl/sharedStrings.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<x:sst xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="22" uniqueCount="19"><x:si><x:t xml:space="preserve">Nom</x:t></x:si><x:si><x:t xml:space="preserve">Post-nom</x:t></x:si><x:si><x:t xml:space="preserve">Prénom</x:t></x:si><x:si><x:t xml:space="preserve">Sexe (M/F)</x:t></x:si><x:si><x:t xml:space="preserve">Date de naissance (jj/mm/aaaa)</x:t></x:si><x:si><x:t xml:space="preserve">Classe</x:t></x:si><x:si><x:t xml:space="preserve">Option (Humanités)</x:t></x:si><x:si><x:t xml:space="preserve">Sous-classe</x:t></x:si><x:si><x:t xml:space="preserve">Téléphone</x:t></x:si><x:si><x:t xml:space="preserve">Mbala</x:t></x:si><x:si><x:t xml:space="preserve">Kanku</x:t></x:si><x:si><x:t xml:space="preserve">Joseph</x:t></x:si><x:si><x:t xml:space="preserve">M</x:t></x:si><x:si><x:t xml:space="preserve">1ère Primaire</x:t></x:si><x:si><x:t xml:space="preserve">A</x:t></x:si><x:si><x:t xml:space="preserve">Ilunga</x:t></x:si><x:si><x:t xml:space="preserve">Mwamba</x:t></x:si><x:si><x:r><x:rPr><x:b val="true"/><x:sz val="10"/><x:rFont val="Arial"/></x:rPr><x:t xml:space="preserve">Gr</x:t></x:r><x:r><x:t xml:space="preserve">âce</x:t></x:r></x:si><x:si><x:t xml:space="preserve">F</x:t></x:si><x:si><x:t xml:space="preserve">Kanku-Mbala</x:t></x:si><x:si><x:t xml:space="preserve">Ngalula</x:t></x:si><x:si><x:t xml:space="preserve">B&#233;n&#xE9;dicte</x:t></x:si><x:si><x:t xml:space="preserve">1ère Humanité</x:t></x:si><x:si><x:t xml:space="preserve">Scientifique</x:t></x:si></x:sst>',
-    "xl/worksheets/sheet1.xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetPr filterMode="false"><x:pageSetUpPr fitToPage="false"/></x:sheetPr><x:dimension ref="A1:I4"/><x:sheetData>'
-      + '<x:row r="1" customFormat="false" ht="12.8" hidden="false" customHeight="false" outlineLevel="0" collapsed="false"><x:c r="A1" s="0" t="s"><x:v>0</x:v></x:c><x:c r="B1" s="0" t="s"><x:v>1</x:v></x:c><x:c r="C1" s="0" t="s"><x:v>2</x:v></x:c><x:c r="D1" s="0" t="s"><x:v>3</x:v></x:c><x:c r="E1" s="0" t="s"><x:v>4</x:v></x:c><x:c r="F1" s="0" t="s"><x:v>5</x:v></x:c><x:c r="G1" s="0" t="s"><x:v>6</x:v></x:c><x:c r="H1" s="0" t="s"><x:v>7</x:v></x:c><x:c r="I1" s="0" t="s"><x:v>8</x:v></x:c></x:row>'
-      + '<x:row r="2" customFormat="false" ht="12.8" hidden="false" customHeight="false" outlineLevel="0" collapsed="false"><x:c r="A2" s="0" t="s"><x:v>9</x:v></x:c><x:c r="B2" s="0" t="s"><x:v>10</x:v></x:c><x:c r="C2" s="0" t="s"><x:v>11</x:v></x:c><x:c r="D2" s="0" t="s"><x:v>12</x:v></x:c><x:c r="E2" s="1" t="n"><x:v>43510</x:v></x:c><x:c r="F2" s="0" t="s"><x:v>13</x:v></x:c><x:c r="G2" s="0"/><x:c r="H2" s="0" t="s"><x:v>14</x:v></x:c><x:c r="I2" s="0" t="n"><x:v>243810000101</x:v></x:c></x:row>'
-      + '<x:row r="3" customFormat="false" ht="12.8" hidden="false" customHeight="false" outlineLevel="0" collapsed="false"><x:c r="A3" s="0" t="s"><x:v>15</x:v></x:c><x:c r="B3" s="0" t="s"><x:v>16</x:v></x:c><x:c r="C3" s="0" t="s"><x:v>17</x:v></x:c><x:c r="D3" s="0" t="s"><x:v>18</x:v></x:c><x:c r="E3" s="1" t="n"><x:v>43346.4999999884</x:v></x:c><x:c r="F3" s="0" t="s"><x:v>13</x:v></x:c><x:c r="H3" s="0" t="s"><x:v>14</x:v></x:c></x:row>'
-      + '<x:row r="4" customFormat="false" ht="12.8" hidden="false" customHeight="false" outlineLevel="0" collapsed="false"><x:c r="A4" s="0" t="s"><x:v>19</x:v></x:c><x:c r="B4" s="0" t="s"><x:v>20</x:v></x:c><x:c r="C4" s="0" t="s"><x:v>21</x:v></x:c><x:c r="D4" s="0" t="s"><x:v>18</x:v></x:c><x:c r="E4" s="0" t="str"><x:f>DATE(2010;6;21)</x:f><x:v>21/06/2010</x:v></x:c><x:c r="F4" s="0" t="s"><x:v>22</x:v></x:c><x:c r="G4" s="0" t="s"><x:v>23</x:v></x:c></x:row>'
-      + '</x:sheetData></x:worksheet>',
-  } },
-])("fichier au format $source", ({ files }) => {
-  it("lu sans erreur : dates exactes (nombre ou texte), accents et tirets gardés, téléphone en nombre lu en entier", async () => {
-    const bytes = zipSync(Object.fromEntries(Object.entries(files).map(([path, xml]) => [path, strToU8(xml)])));
-    const read = await readXlsxBytes(bytes);
-    expect(read.date1904).toBe(false);
+// IMITATION du format Google Sheets (PAS un vrai fichier : Pacifique ne peut pas en fournir). XML écrit à la main comme
+// Google Sheets l'écrit à l'export .xlsx : chaînes partagées, nombres « 43510.0 », lignes vides absentes, cases absentes,
+// feuille « Élèves » en deuxième, titre au-dessus des titres de colonnes. Calendrier 1900 et 1904.
+function googleSheetsImitation(date1904: boolean) {
+  const serial = (value: number) => `${date1904 ? value - 1462 : value}.0`;
+  const strings = ["Liste des élèves 2026-2027", ...IMPORT_HEADERS, "Mbala", "Kanku", "Joseph", "M", "1ère Primaire", "A", "Ilunga-Mwamba", "Kasongo", "Grâce", "F",
+    "03/09/2018", "3ème Primaire", "-Ngoy", "@Sarah", "=Bénédicte", "1ère Humanité", "Scientifique", "Ngalula", "Bénédicte", "1ère Sciences", "Feuille de notes"];
+  const s = (text: string) => { const index = strings.indexOf(text); if (index < 0) throw new Error(text); return index; };
+  const c = (ref: string, value: string | number) => typeof value === "number" ? `<c r="${ref}" s="3"><v>${serial(value)}</v></c>` : `<c r="${ref}" s="2" t="s"><v>${s(value)}</v></c>`;
+  const row = (r: number, cells: [string, string | number][]) => `<row r="${r}">${cells.map(([col, value]) => c(`${col}${r}`, value)).join("")}</row>`;
+  const sheet = '<?xml version="1.0" ?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><outlinePr summaryBelow="0" summaryRight="0"/></sheetPr><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr customHeight="1" defaultColWidth="12.63" defaultRowHeight="15.75"/><sheetData>'
+    + row(1, [["A", "Liste des élèves 2026-2027"]])
+    + row(2, IMPORT_HEADERS.map((header, index) => [String.fromCharCode(65 + index), header] as [string, string]))
+    + row(3, [["A", "Mbala"], ["B", "Kanku"], ["C", "Joseph"], ["D", "M"], ["E", 43510], ["F", "1ère Primaire"], ["H", "A"]])
+    + row(4, [["A", "Ilunga-Mwamba"], ["B", "Kasongo"], ["C", "Grâce"], ["D", "F"], ["E", "03/09/2018"], ["F", "3ème Primaire"]])
+    + row(6, [["A", "-Ngoy"], ["B", "@Sarah"], ["C", "=Bénédicte"], ["D", "F"], ["E", 40350], ["F", "1ère Humanité"], ["G", "Scientifique"]])
+    + row(7, [["A", "Kanku"], ["B", "Ngalula"], ["C", "Bénédicte"], ["D", "F"], ["E", 42735], ["F", "1ère Sciences"]])
+    + '</sheetData><drawing r:id="rId1"/></worksheet>';
+  return zipSync({
+    "xl/workbook.xml": strToU8(`<?xml version="1.0" ?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr${date1904 ? ' date1904="1"' : ""}/><sheets><sheet state="visible" name="Notes" sheetId="1" r:id="rId4"/><sheet state="visible" name="Élèves" sheetId="2" r:id="rId5"/></sheets><definedNames/><calcPr/></workbook>`),
+    "xl/_rels/workbook.xml.rels": strToU8('<?xml version="1.0" ?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>'),
+    "xl/sharedStrings.xml": strToU8(`<?xml version="1.0" ?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${strings.length}" uniqueCount="${strings.length}">${strings.map((text) => `<si><t>${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</t></si>`).join("")}</sst>`),
+    "xl/worksheets/sheet1.xml": strToU8(`<?xml version="1.0" ?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="s"><v>${s("Feuille de notes")}</v></c></row></sheetData></worksheet>`),
+    "xl/worksheets/sheet2.xml": strToU8(sheet),
+  });
+}
+
+describe.each([false, true])("IMITATION du format Google Sheets (pas un vrai fichier), calendrier 1904 : %s", (date1904) => {
+  it("feuille « Élèves » trouvée en deuxième, titres en ligne 2, ligne vide absente, cases absentes, numéros de ligne d'Excel", async () => {
+    const read = await readXlsxBytes(googleSheetsImitation(date1904));
+    expect(read.date1904).toBe(date1904);
     const result = analyse(read);
     expect(result.error).toBeUndefined();
-    expect(result.rows.map((row) => [row.line, row.state, row.nom, row.prenom, row.birthDate])).toEqual([
-      [2, "ready", "Mbala", "Joseph", "2019-02-14"],
-      [3, "ready", "Ilunga", "Grâce", "2018-09-03"],
-      [4, "ready", "Kanku-Mbala", "Bénédicte", "2010-06-21"],
+    expect(result.headerLine).toBe(2);
+    expect(result.rows.map((row) => [row.line, row.state, row.nom, row.postnom, row.prenom, row.birthDate])).toEqual([
+      [3, "ready", "Mbala", "Kanku", "Joseph", "2019-02-14"],
+      [4, "ready", "Ilunga-Mwamba", "Kasongo", "Grâce", "2018-09-03"],
+      [6, "ready", "-Ngoy", "@Sarah", "=Bénédicte", "2010-06-21"],
+      [7, "to-place", "Kanku", "Ngalula", "Bénédicte", "2016-12-31"],
     ]);
-    expect(result.rows[0].phone).toBe("243810000101");
+    expect(result.rows[0].choice).toMatchObject({ className: "1ère Primaire", subClassId: "p1a" });
     expect(result.rows[2].choice).toMatchObject({ className: "1ère Humanité", option: "Scientifique" });
+  });
+});
+
+// VRAIS fichiers enregistrés par LibreOffice 26.8.3.1 (sources et commandes : __fixtures__/import-excel/sources/LISEZMOI.txt).
+describe("vrai fichier LibreOffice 26.8.3", () => {
+  const read = async (name: string) => readXlsxBytes(fixture(`libreoffice-26.8.3-${name}.xlsx`));
+  const asFile = (name: string) => new File([fixture(`libreoffice-26.8.3-${name}.xlsx`) as BlobPart], `${name}.xlsx`);
+
+  it("accents, tirets, ligne vide, texte = + - @, dates en nombre et en texte, classe inconnue, case vide", async () => {
+    const file = await read("accents-dates-texte-formule");
+    expect(file.date1904).toBe(false);
+    const result = analyse(file);
+    expect(result.error).toBeUndefined();
+    expect(result.rows.map((row) => [row.line, row.state, row.nom, row.postnom, row.prenom, row.birthDate, row.message])).toEqual([
+      [2, "ready", "Mbala", "Kanku", "Joseph", "2019-02-14", ""],
+      [3, "ready", "Ilunga-Mwamba", "Kasongo", "Grâce", "2018-09-03", ""],
+      [5, "ready", '=HYPERLINK("http://exemple.invalid")', "-Ngoy", "@Sarah", "2010-06-21", ""],
+      [6, "to-place", "+Nsimba", "Lukusa", "Esther", "2009-11-11", "Classe inconnue : « 1ère Sciences » n'existe pas. L'élève sera créé dans « Élèves à placer », sans classe : placez-le ensuite."],
+      [7, "ready", "Kanku", "Ngalula", "Bénédicte", "2016-12-31", ""],
+      [8, "refused", "Mukendi", "Kasongo", "Patrick", "2017-04-05", "Case vide : Sexe."],
+    ]);
+    expect(result.rows[0].choice).toMatchObject({ className: "1ère Primaire", subClassId: "p1a" });
+    expect(result.rows[2].choice).toMatchObject({ className: "1ère Humanité", option: "Scientifique" });
+    expect(result.phoneColumnIgnored).toBe(false);
+  });
+
+  it("titre au-dessus, ligne vide, titres en ligne 3, feuille « Élèves » après une autre feuille : numéros de ligne d'Excel", async () => {
+    const result = analyse(await read("titres-decales-plusieurs-feuilles"));
+    expect(result.error).toBeUndefined();
+    expect(result.headerLine).toBe(3);
+    expect(result.rows.map((row) => [row.line, row.state, row.nom, row.birthDate])).toEqual([[4, "ready", "Mbala", "2019-02-14"], [5, "ready", "Lumbu", "2017-01-01"]]);
+    expect(result.rows[0].choice).toMatchObject({ subClassId: "p1b" });
+  });
+
+  it("calendrier 1904 : 14/02/2019 reste le 14/02/2019", async () => {
+    const file = await read("calendrier-1904");
+    expect(file.date1904).toBe(true);
+    expect(analyse(file).rows[0]).toMatchObject({ state: "ready", birthDate: "2019-02-14" });
+  });
+
+  it("plusieurs feuilles et aucune « Élèves » : refus clair, aucune feuille lue à sa place", async () => {
+    await expect(readImportFile(asFile("plusieurs-feuilles-sans-eleves"))).rejects.toThrow("Le fichier a plusieurs feuilles (« Feuille1 », « Feuille2 ») et aucune ne s'appelle « Élèves » : renommez la feuille des élèves « Élèves », puis réessayez.");
+  });
+
+  it("colonnes décalées (date dans Sexe, classe dans Date, date dans Prénom, Nom vide) : toutes les lignes refusées, aucune enregistrée", async () => {
+    const result = analyse(await read("colonnes-decalees"));
+    expect(result.rows.map((row) => [row.line, row.state])).toEqual([[2, "refused"], [3, "refused"], [4, "refused"], [5, "refused"]]);
+    expect(result.rows.map((row) => row.message)).toEqual([
+      "Case vide : Nom.",
+      "Sexe : écrivez M ou F.",
+      "Date de naissance illisible : écrivez jj/mm/aaaa.",
+      "Nom, post-nom ou prénom illisible (« 42736 ») : vérifiez que chaque colonne est à sa place.",
+    ]);
+  });
+
+  it("colonne « Nom » en double : fichier refusé avec un message clair", async () => {
+    expect(analyse(await read("colonne-en-double")).error).toBe("La colonne « Nom » apparaît deux fois sur la ligne des titres (ligne 1) : gardez-en une seule, puis réessayez.");
+  });
+
+  it("fichier venu d'un CSV avec une colonne Téléphone : colonne ignorée, jamais lue ; 29/02/2016 gardé, 31/02/2017 refusé", async () => {
+    const result = analyse(await read("depuis-csv-telephone-nombre"));
+    expect(result.error).toBeUndefined();
+    expect(result.phoneColumnIgnored).toBe(true);
+    expect(result.rows.map((row) => [row.line, row.state, row.nom, row.birthDate])).toEqual([[2, "ready", "Mbala", "2019-02-14"], [3, "ready", "Ilunga", "2016-02-29"], [4, "refused", "Tshala", ""]]);
+    expect(result.rows[2].message).toBe("Date de naissance illisible : le 31/02 n'existe pas.");
+    expect(result.rows.every((row) => !("phone" in row))).toBe(true);
+    expect(JSON.stringify(result.rows)).not.toMatch(/243|810 000/);
+  });
+
+  it("modèle Acadéa ouvert par LibreOffice, enregistré en .ods puis en .xlsx : titres, feuille des classes et listes à choisir intacts", async () => {
+    const bytes = fixture("libreoffice-26.8.3-modele-acadea-reenregistre.xlsx");
+    const file = await readXlsxBytes(bytes);
+    expect(file.rows[0]).toEqual([...IMPORT_HEADERS]);
+    expect(analyse(file).error).toBe("Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres.");
+    const classesSheet = await readXlsxBytes(bytes, "Classes de l'école");
+    expect(classesSheet.rows.slice(0, 4)).toEqual([["Classe", "Option", "Sous-classe"], ["Maternelle 3", "—", "—"], ["1ère Primaire", "—", "A"], ["1ère Primaire", "—", "B"]]);
+    const parts = unzipSync(bytes);
+    const workbook = strFromU8(parts["xl/workbook.xml"]);
+    expect(workbook).toMatch(/name="listes"[^>]*state="hidden"|state="hidden"[^>]*name="listes"/);
+    // Listes à choisir (sexe, classe, option, sous-classe) gardées par LibreOffice sur la feuille « Élèves ».
+    const validations = Object.entries(parts).filter(([path]) => path.startsWith("xl/worksheets/")).map(([, part]) => strFromU8(part)).join("");
+    for (const range of ["D2:D501", "F2:F501", "G2:G501", "H2:H501"]) expect(validations).toMatch(new RegExp(`<(?:x:)?dataValidation [^>]*type="list"[^>]*sqref="${range}"|<(?:x:)?dataValidation [^>]*sqref="${range}"[^>]*type="list"`));
   });
 });

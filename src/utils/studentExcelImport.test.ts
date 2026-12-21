@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SchoolClassRecord, Student } from "../types";
-import { analyseImportRows, IMPORT_HEADERS, parseBirthDate, schoolPlacementChoices, type CellValue } from "./studentExcelImport";
+import { analyseImportRows, IMPORT_HEADERS, parseBirthDate, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type CellValue } from "./studentExcelImport";
 import { studentsToPlace } from "./studentPlacement.js";
 import { feeAppliesToStudent } from "./feeTargets";
 import { feeAppliesToStudent as statsFeeAppliesToStudent } from "./stats";
@@ -23,7 +23,7 @@ const analyse = (rows: CellValue[][], allowedSections: Student["section"][] = []
 
 describe("lecture du fichier et contrôle ligne par ligne", () => {
   const result = analyse([
-    ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A", "+243 000 000 101"],
+    ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"],
     ["Ilunga", "Mwamba", "Grâce", "f", new Date(Date.UTC(2018, 8, 3)), "2ème primaire", "", "", ""],
     ["Kabeya", "Tshibangu", "Daniel", "M", "21/06/2010", "1ère Humanité", "Scientifique", "", ""],
     ["Nsimba", "Lukusa", "Esther", "F", "11/11/2009", "1ère Sciences", "", "", ""],
@@ -44,7 +44,7 @@ describe("lecture du fichier et contrôle ligne par ligne", () => {
   });
 
   it("ligne prête : classe officielle, option, sous-classe, date et sexe lus", () => {
-    expect(line(2)).toMatchObject({ state: "ready", birthDate: "2019-02-14", fileClass: "1ère Primaire A", choice: { className: "1ère Primaire", subClassId: "p1a" }, phone: "+243 000 000 101" });
+    expect(line(2)).toMatchObject({ state: "ready", birthDate: "2019-02-14", fileClass: "1ère Primaire A", choice: { className: "1ère Primaire", subClassId: "p1a" } });
     expect(line(3)).toMatchObject({ state: "ready", sexe: "F", birthDate: "2018-09-03", choice: { className: "2ème Primaire" } });
     expect(line(4)).toMatchObject({ state: "ready", choice: { className: "1ère Humanité", option: "Scientifique" } });
     expect(line(13)).toMatchObject({ state: "ready", birthDate: "2021-07-07" });
@@ -84,8 +84,54 @@ describe("garde-fous", () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
   it("texte qui commence par = + - @ : gardé comme texte, jamais calculé", () => {
-    const result = analyse([["=1+1", "@moi", "-Ruth", "F", "01/01/2015", "3ème Primaire", "", "", "+243 810 000 101"]]);
-    expect(result.rows[0]).toMatchObject({ state: "ready", nom: "=1+1", postnom: "@moi", prenom: "-Ruth", phone: "+243 810 000 101" });
+    const result = analyse([["=Mbala", "@moi", "-Ruth", "F", "01/01/2015", "3ème Primaire", "", "", "+Kanku"]]);
+    expect(result.rows[0]).toMatchObject({ state: "ready", nom: "=Mbala", postnom: "@moi", prenom: "-Ruth" });
+  });
+  it("nom avec des chiffres ou une erreur Excel (colonne décalée) : ligne refusée, jamais enregistrée", () => {
+    const result = analyse([["=1+1", "B", "C", "F", "01/01/2015", "3ème Primaire"], ["A", "#N/A", "C", "F", "01/01/2015", "3ème Primaire"]]);
+    expect(result.rows.map((row) => [row.state, row.message])).toEqual([
+      ["refused", "Nom, post-nom ou prénom illisible (« =1+1 ») : vérifiez que chaque colonne est à sa place."],
+      ["refused", "Nom, post-nom ou prénom illisible (« #N/A ») : vérifiez que chaque colonne est à sa place."],
+    ]);
+  });
+});
+
+describe("ligne des titres et colonnes (jamais de mauvaises données en silence)", () => {
+  const student = ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"] as CellValue[];
+  const sheet = (rows: CellValue[][]) => analyseImportRows({ sheetRows: rows, choices, options, existingStudents: [], allowedSections: [] });
+  it("titres sur la ligne 3 (titre de l'école au-dessus, ligne vide) : trouvés, numéros de ligne d'Excel gardés", () => {
+    const result = sheet([["C.S. Exemple — liste 2026-2027"], [], header, student, [], ["Ilunga", "Mwamba", "Grâce", "F", "03/09/2018", "2ème Primaire"]]);
+    expect(result.error).toBeUndefined();
+    expect(result.headerLine).toBe(3);
+    expect(result.rows.map((row) => [row.line, row.state])).toEqual([[4, "ready"], [6, "ready"]]);
+  });
+  it("titres plus bas que la ligne 5 : refus clair", () => {
+    expect(sheet([[], [], [], [], [], header, student]).error).toBe("Ce fichier n'est pas le modèle Acadéa : les titres Nom, Post-nom, Prénom, Sexe, Date de naissance et Classe doivent être sur une des 5 premières lignes de la feuille « Élèves ». Téléchargez le modèle.");
+  });
+  it("colonne obligatoire absente (Post-nom, Prénom) : refus clair au lieu d'élèves sans prénom", () => {
+    const withoutFirstNames = header.filter((title) => title !== "Prénom" && title !== "Post-nom");
+    expect(sheet([withoutFirstNames, ["Mbala", "M", "14/02/2019", "1ère Primaire"]]).error).toBe("Colonne manquante sur la ligne des titres (ligne 1) : Post-nom, Prénom. Téléchargez le modèle.");
+  });
+  it("colonne en double : refus clair", () => {
+    expect(sheet([[...header, "Classe"], student]).error).toBe("La colonne « Classe » apparaît deux fois sur la ligne des titres (ligne 1) : gardez-en une seule, puis réessayez.");
+  });
+  it("colonne Téléphone (« Téléphone », « Tel », « Phone », « GSM ») : ignorée, jamais lue, message affiché", () => {
+    for (const title of ["Téléphone", "Tel. parent", "Phone", "GSM"]) {
+      const result = sheet([[...header, title], [...student, "+243 810 000 101"], ["Ilunga", "Mwamba", "Grâce", "F", "03/09/2018", "2ème Primaire", "", "", "0810000102"]]);
+      expect(result.phoneColumnIgnored, title).toBe(true);
+      expect(result.rows.map((row) => row.state), title).toEqual(["ready", "ready"]);
+      expect(JSON.stringify(result.rows), title).not.toMatch(/243|0810000102/);
+      expect(result.rows.every((row) => !("phone" in row)), title).toBe(true);
+    }
+    expect(sheet([header, student]).phoneColumnIgnored).toBe(false);
+    expect(PHONE_IGNORED_MESSAGE).toBe("La colonne Téléphone est ignorée.");
+  });
+  it("une ligne remplie seulement dans une colonne ignorée (téléphone, colonne inconnue) n'est pas un élève", () => {
+    const result = sheet([[...header, "Téléphone", "Remarque"], student, ["", "", "", "", "", "", "", "", "0810000102", "x"]]);
+    expect(result.rows.map((row) => row.line)).toEqual([2]);
+  });
+  it("modèle sans colonne Téléphone", () => {
+    expect(IMPORT_HEADERS).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"]);
   });
   it("fichier qui n'est pas le modèle, ou vide", () => {
     expect(analyseImportRows({ sheetRows: [["a", "b"], ["c", "d"]], choices, options, existingStudents: [], allowedSections: [] }).error).toMatch(/pas le modèle Acadéa/);
@@ -158,5 +204,12 @@ describe("écran Élèves : « Inscrire un élève » | « Importer les élèves
     const drawer = readFileSync("src/components/students/ImportStudentsDrawer.tsx", "utf8");
     expect(drawer).toContain("ils ne doivent aucun frais tant qu'ils ne sont pas placés");
     expect(drawer).toContain("Ouvrir « Élèves à placer » ({toPlace})");
+  });
+  it("aucun téléphone envoyé au serveur par l'import ; « La colonne Téléphone est ignorée. » dans l'aperçu", () => {
+    const drawer = readFileSync("src/components/students/ImportStudentsDrawer.tsx", "utf8");
+    expect(drawer).toMatch(/address: "",\s*\/\/[^\n]*\n\s*phone: "",/);
+    expect(drawer).not.toMatch(/row\.phone|\.phone\b/);
+    expect(drawer).toContain("{analysis.phoneColumnIgnored && <p");
+    expect(drawer).toContain("{PHONE_IGNORED_MESSAGE}</p>}");
   });
 });

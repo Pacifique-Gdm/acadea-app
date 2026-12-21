@@ -8,7 +8,7 @@ import type { School, SchoolClassRecord, SchoolSection, SchoolYear, Student } fr
 import { saveManualStudent } from "../../services/provisioning";
 import { resolveStudentParentClass, studentSchoolClassOptionKey } from "../../services/schoolSubclasses";
 import { downloadImportTemplate, downloadRefusedRows, readImportFile } from "../../services/studentExcelFile";
-import { analyseImportRows, importRowFullName, schoolPlacementChoices, type ImportAnalysis, type ImportRow } from "../../utils/studentExcelImport";
+import { analyseImportRows, importRowFullName, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type ImportAnalysis, type ImportRow } from "../../utils/studentExcelImport";
 import { normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { knownStudentSection } from "../../utils/studentSectionRequired.js";
 import { studentForPersistence } from "../../utils/studentUtils";
@@ -78,7 +78,9 @@ export function ImportStudentsDrawer({ school, year, userName, classChoices, str
   function studentOf(row: ImportRow): Student {
     const base = {
       id: uid("student"), schoolId: school.id, schoolYearId: year.id, annee_scolaire_id: year.id, matricule: "", status: "ACTIVE" as const,
-      nom: row.nom, postnom: row.postnom, prenom: row.prenom, sexe: row.sexe as "M" | "F", birthDate: row.birthDate, address: "", phone: row.phone,
+      nom: row.nom, postnom: row.postnom, prenom: row.prenom, sexe: row.sexe as "M" | "F", birthDate: row.birthDate, address: "",
+      // Décision de Pacifique (21/12/2026) : aucun téléphone par l'import, comme le formulaire « Inscrire un élève ».
+      phone: "",
     };
     if (!row.choice) {
       return studentForPersistence({ ...base, className: "" as Student["className"], section: row.section, importedClassLabel: row.fileClass }) as Student;
@@ -185,6 +187,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
   return (
     <>
       <p className="text-[13px] text-slate-600">{fileName} · {analysis.rows.length} {plural(analysis.rows.length, "ligne", "lignes")} · rien n'est encore enregistré</p>
+      {analysis.phoneColumnIgnored && <p className="rounded border border-amber-200 bg-amber-50 p-2 text-[13px] font-semibold text-amber-900" data-phone-ignored>{PHONE_IGNORED_MESSAGE}</p>}
       <div className="grid grid-cols-3 gap-2" data-import-counters>
         <Counter value={analysis.ready} label={plural(analysis.ready, "prêt", "prêts")} tone="border-green-200 bg-green-50 text-green-800" />
         <Counter value={analysis.toPlace} label="à placer" tone="border-blue-200 bg-blue-50 text-blue-900" />

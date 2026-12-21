@@ -22,10 +22,18 @@ export const IMPORT_SHEET_NAME = "Élèves";
 export const CLASSES_SHEET_NAME = "Classes de l'école";
 export const IMPORT_MAX_ROWS = 500;
 const RESERVED_NAMES = new Set(["__proto__", "constructor", "prototype"]);
-export const IMPORT_HEADERS = ["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe", "Téléphone"] as const;
+// 21/12/2026 (décision de Pacifique) : AUCUN téléphone dans l'import. Le numéro des parents sert de mot de passe
+// temporaire : il ne doit pas circuler dans un fichier Excel. Une colonne « Téléphone » d'un fichier d'école est ignorée.
+export const IMPORT_HEADERS = ["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"] as const;
+/** La ligne des titres est cherchée dans ces premières lignes (titre de l'école au-dessus, ligne vide…). */
+export const HEADER_SEARCH_ROWS = 5;
+export const PHONE_IGNORED_MESSAGE = "La colonne Téléphone est ignorée.";
 
-type Field = "nom" | "postnom" | "prenom" | "sexe" | "birthDate" | "className" | "option" | "subClass" | "phone";
-const FIELD_LABELS: Record<Field, string> = { nom: "Nom", postnom: "Post-nom", prenom: "Prénom", sexe: "Sexe", birthDate: "Date de naissance", className: "Classe", option: "Option", subClass: "Sous-classe", phone: "Téléphone" };
+type Field = "nom" | "postnom" | "prenom" | "sexe" | "birthDate" | "className" | "option" | "subClass";
+type HeaderKind = Field | "phone";
+const FIELD_LABELS: Record<Field, string> = { nom: "Nom", postnom: "Post-nom", prenom: "Prénom", sexe: "Sexe", birthDate: "Date de naissance", className: "Classe", option: "Option", subClass: "Sous-classe" };
+/** Colonnes obligatoires : sans elles, rien n'est lu (jamais un élève enregistré avec une case prise dans une autre colonne). */
+const REQUIRED_COLUMNS: readonly Field[] = ["nom", "postnom", "prenom", "sexe", "birthDate", "className"];
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value)).replace(/\s+/g, " ").trim();
 const plain = (value: unknown) => text(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase();
@@ -45,7 +53,7 @@ function cellText(value: CellValue): string {
   return text(value);
 }
 
-function headerField(value: CellValue): Field | undefined {
+function headerField(value: CellValue): HeaderKind | undefined {
   const header = plain(cellText(value));
   if (!header) return undefined;
   if (header.startsWith("post")) return "postnom";
@@ -56,7 +64,8 @@ function headerField(value: CellValue): Field | undefined {
   if (header.startsWith("sous")) return "subClass";
   if (header.startsWith("classe")) return "className";
   if (header.startsWith("option")) return "option";
-  if (header.startsWith("tel")) return "phone";
+  // Téléphone (« Tél », « Tel », « Phone », « GSM ») : reconnu seulement pour être ignoré.
+  if (/^(tel|phone|gsm)/.test(header)) return "phone";
   return undefined;
 }
 
@@ -123,7 +132,6 @@ export type ImportRow = {
   sexe: string; birthDisplay: string; birthDate: string;
   /** Classe telle qu'écrite dans le fichier (avec l'option en Humanités). */
   fileClass: string;
-  phone: string;
   message: string;
   /** Classe retenue (ligne prête) ; absente pour un élève à placer ou refusé. */
   choice?: PlacementChoice;
@@ -131,7 +139,12 @@ export type ImportRow = {
   section?: SchoolSection;
 };
 
-export type ImportAnalysis = { rows: ImportRow[]; ready: number; toPlace: number; refused: number; error?: string };
+export type ImportAnalysis = { rows: ImportRow[]; ready: number; toPlace: number; refused: number; error?: string;
+  /** Une colonne Téléphone était dans le fichier : elle n'a pas été lue. */
+  phoneColumnIgnored?: boolean;
+  /** Numéro de ligne Excel des titres (1 pour le modèle). */
+  headerLine?: number };
+const NO_ROWS = { rows: [], ready: 0, toPlace: 0, refused: 0 };
 
 const fullNameOf = (row: Pick<ImportRow, "nom" | "postnom" | "prenom">) => [row.nom, row.postnom, row.prenom].filter(Boolean).join(" ");
 
@@ -146,15 +159,28 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
   /** Sections permises au compte (vide = toute l'école). */
   allowedSections: readonly SchoolSection[];
 }): ImportAnalysis {
-  const header = (sheetRows[0] ?? []).map(headerField);
-  const column = (field: Field) => header.indexOf(field);
-  if (column("nom") < 0 || column("className") < 0 || column("sexe") < 0 || column("birthDate") < 0) {
-    return { rows: [], ready: 0, toPlace: 0, refused: 0, error: "Ce fichier n'est pas le modèle Acadéa : la première ligne doit contenir Nom, Post-nom, Prénom, Sexe, Date de naissance et Classe. Téléchargez le modèle." };
+  // Ligne des titres : la première des ${HEADER_SEARCH_ROWS} premières lignes qui contient au moins Nom, Sexe, Date et Classe
+  // (un titre d'école peut être au-dessus). Les numéros de ligne affichés restent ceux d'Excel.
+  const headerIndex = sheetRows.slice(0, HEADER_SEARCH_ROWS).findIndex((cells) => {
+    const kinds = (cells ?? []).map(headerField);
+    return (["nom", "sexe", "birthDate", "className"] as Field[]).every((field) => kinds.includes(field));
+  });
+  if (headerIndex < 0) {
+    return { ...NO_ROWS, error: `Ce fichier n'est pas le modèle Acadéa : les titres Nom, Post-nom, Prénom, Sexe, Date de naissance et Classe doivent être sur une des ${HEADER_SEARCH_ROWS} premières lignes de la feuille « ${IMPORT_SHEET_NAME} ». Téléchargez le modèle.` };
   }
-  const body = sheetRows.slice(1).map((cells, index) => ({ cells, line: index + 2 }))
-    .filter(({ cells }) => cells.some((cell) => cellText(cell as CellValue) !== ""));
-  if (!body.length) return { rows: [], ready: 0, toPlace: 0, refused: 0, error: "Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres." };
-  if (body.length > IMPORT_MAX_ROWS) return { rows: [], ready: 0, toPlace: 0, refused: 0, error: `Trop de lignes (${body.length}) : ${IMPORT_MAX_ROWS} élèves au plus par fichier. Coupez le fichier en plusieurs.` };
+  const header = (sheetRows[headerIndex] ?? []).map(headerField);
+  const twice = (Object.keys(FIELD_LABELS) as Field[]).find((field) => header.indexOf(field) !== header.lastIndexOf(field));
+  if (twice) return { ...NO_ROWS, error: `La colonne « ${FIELD_LABELS[twice]} » apparaît deux fois sur la ligne des titres (ligne ${headerIndex + 1}) : gardez-en une seule, puis réessayez.` };
+  const missing = REQUIRED_COLUMNS.filter((field) => !header.includes(field));
+  if (missing.length) return { ...NO_ROWS, error: `Colonne manquante sur la ligne des titres (ligne ${headerIndex + 1}) : ${missing.map((field) => FIELD_LABELS[field]).join(", ")}. Téléchargez le modèle.` };
+  const phoneColumnIgnored = header.includes("phone");
+  const column = (field: Field) => header.indexOf(field);
+  // Seules les colonnes reconnues sont lues : le téléphone et les colonnes inconnues ne le sont jamais.
+  const known = new Set(REQUIRED_COLUMNS.concat(["option", "subClass"]).map(column).filter((index) => index >= 0));
+  const body = sheetRows.slice(headerIndex + 1).map((cells, index) => ({ cells: cells ?? [], line: headerIndex + index + 2 }))
+    .filter(({ cells }) => cells.some((cell, index) => known.has(index) && cellText(cell as CellValue) !== ""));
+  if (!body.length) return { ...NO_ROWS, phoneColumnIgnored, headerLine: headerIndex + 1, error: "Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres." };
+  if (body.length > IMPORT_MAX_ROWS) return { ...NO_ROWS, error: `Trop de lignes (${body.length}) : ${IMPORT_MAX_ROWS} élèves au plus par fichier. Coupez le fichier en plusieurs.` };
 
   const existing = new Map<string, string>();
   for (const student of existingStudents) if (String(student.status ?? "ACTIVE").toUpperCase() === "ACTIVE") existing.set(studentIdentityKey(student), student.matricule || "sans matricule");
@@ -172,7 +198,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
       sexe: ["M", "F"].includes(sexeRaw) ? sexeRaw : sexeRaw.startsWith("G") ? "M" : sexeRaw,
       birthDisplay: birth.display, birthDate: "iso" in birth ? birth.iso : "",
       fileClass: [rawClass, rawOption && !plain(rawClass).includes(plain(rawOption)) ? rawOption : ""].filter(Boolean).join(" "),
-      phone: get("phone"), message: "",
+      message: "",
     };
     rows.push(row);
     const refuse = (message: string) => { row.state = "refused"; row.message = message; };
@@ -181,9 +207,12 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     if (!["M", "F"].includes(row.sexe)) { refuse("Sexe : écrivez M ou F."); continue; }
     if ("error" in birth && birth.error) { refuse(birth.error); continue; }
     // Noms réservés du langage (« __proto__ », « constructor », « prototype »), aussi refusés par le serveur : refusés, jamais utilisés comme nom ni comme clé.
-    const reserved = [nom, postnom, prenom, rawClass, rawOption, rawSub, row.phone].find((value) => RESERVED_NAMES.has(plain(value)));
+    const reserved = [nom, postnom, prenom, rawClass, rawOption, rawSub].find((value) => RESERVED_NAMES.has(plain(value)));
     if (reserved !== undefined) { refuse(`Texte interdit : « ${reserved} » ne peut pas être utilisé. Corrigez la case.`); continue; }
-    if ([nom, postnom, prenom, row.phone].some((value) => value.length > 120)) { refuse("Texte trop long (120 caractères au plus par case)."); continue; }
+    // Nom avec des chiffres ou une erreur Excel (#N/A…) : souvent une colonne décalée ; jamais enregistré en silence.
+    const odd = [nom, postnom, prenom].find((value) => /\d/.test(value) || value.startsWith("#"));
+    if (odd !== undefined) { refuse(`Nom, post-nom ou prénom illisible (« ${odd} ») : vérifiez que chaque colonne est à sa place.`); continue; }
+    if ([nom, postnom, prenom].some((value) => value.length > 120)) { refuse("Texte trop long (120 caractères au plus par case)."); continue; }
 
     // Classe : nom officiel exact (sans tenir compte des accents ni des majuscules) ; « 1ère Humanité Scientifique »
     // dans la seule case Classe est aussi compris (classe + option).
@@ -231,7 +260,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     kept.set(key, line);
   }
   return {
-    rows,
+    rows, phoneColumnIgnored, headerLine: headerIndex + 1,
     ready: rows.filter((row) => row.state === "ready").length,
     toPlace: rows.filter((row) => row.state === "to-place").length,
     refused: rows.filter((row) => row.state === "refused").length,

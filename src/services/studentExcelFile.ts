@@ -36,6 +36,8 @@ export const UNREADABLE_FILE_MESSAGE = "Fichier illisible : ouvrez-le dans Excel
 export const TOO_BIG_MESSAGE = "Fichier trop gros : 2 Mo au plus, 500 élèves au plus par fichier.";
 
 class TooBig extends Error {}
+/** Problème du fichier expliqué à l'école (message en français montré tel quel). */
+export class ImportFileError extends Error {}
 
 /** Décompression hors du fil principal (fflate utilise un « worker » quand il le peut) : le téléphone ne se fige pas.
  * Archive qui « gonfle » (taille annoncée énorme, ou rapport de compression anormal) : refusée AVANT de décompresser. */
@@ -68,7 +70,11 @@ export async function readXlsxBytes(bytes: Uint8Array, sheetName: string = IMPOR
   const workbookXml = read("xl/workbook.xml");
   const date1904 = elements(workbookXml, "workbookPr").some((item) => ["1", "true"].includes(item.attrs.date1904 ?? ""));
   const sheets = elements(workbookXml, "sheet");
-  const chosen = sheets.find((sheet) => plainName(sheet.attrs.name ?? "") === plainName(sheetName)) ?? sheets[0];
+  // Feuille « Élèves » où qu'elle soit ; sinon la seule feuille visible. Plusieurs feuilles et aucune « Élèves » : refus clair
+  // (jamais une autre feuille lue à sa place en silence).
+  const visible = sheets.filter((sheet) => !["hidden", "veryHidden"].includes(sheet.attrs.state ?? ""));
+  const chosen = sheets.find((sheet) => plainName(sheet.attrs.name ?? "") === plainName(sheetName)) ?? (visible.length === 1 ? visible[0] : undefined);
+  if (!chosen && visible.length > 1) throw new ImportFileError(`Le fichier a plusieurs feuilles (${visible.map((sheet) => `« ${plainName(sheet.attrs.name ?? "")} »`).join(", ")}) et aucune ne s'appelle « ${sheetName} » : renommez la feuille des élèves « ${sheetName} », puis réessayez.`);
   if (!chosen) throw new Error("feuille");
   const relationId = chosen.attrs["r:id"] ?? Object.entries(chosen.attrs).find(([key]) => key.endsWith(":id"))?.[1] ?? "";
   const relation = elements(read("xl/_rels/workbook.xml.rels"), "Relationship").find((item) => item.attrs.Id === relationId);
@@ -113,7 +119,7 @@ export async function readImportFile(file: File): Promise<XlsxRows> {
   try {
     return await readXlsxBytes(new Uint8Array(await file.arrayBuffer()));
   } catch (cause) {
-    throw new Error(cause instanceof TooBig ? TOO_BIG_MESSAGE : UNREADABLE_FILE_MESSAGE);
+    throw new Error(cause instanceof TooBig ? TOO_BIG_MESSAGE : cause instanceof ImportFileError ? cause.message : UNREADABLE_FILE_MESSAGE);
   }
 }
 
@@ -162,7 +168,7 @@ function download(bytes: Uint8Array, fileName: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-const STUDENT_WIDTHS = [18, 18, 18, 11, 20, 20, 18, 12, 20];
+const STUDENT_WIDTHS = [18, 18, 18, 11, 20, 20, 18, 12];
 
 /** Modèle Acadéa : feuille « Élèves » (titres + listes à choisir), feuille « Classes de l'école », listes cachées. */
 export function importTemplateBytes({ choices, options, schoolName }: { choices: readonly PlacementChoice[]; options: readonly string[]; schoolName: string }) {
@@ -192,7 +198,7 @@ export async function downloadImportTemplate(input: { choices: readonly Placemen
 /** Lignes refusées, avec la raison à côté : à corriger puis à importer de nouveau. */
 export function refusedRowsBytes(rows: readonly ImportRow[]) {
   return buildXlsx([{ name: IMPORT_SHEET_NAME, widths: [...STUDENT_WIDTHS, 60], textColumns: [4],
-    rows: [[...IMPORT_HEADERS, "Raison du refus (ligne d'origine)"], ...rows.map((row) => [row.nom, row.postnom, row.prenom, row.sexe, row.birthDisplay, row.fileClass, "", "", row.phone, `Ligne ${row.line} : ${row.message}`])] }]);
+    rows: [[...IMPORT_HEADERS, "Raison du refus (ligne d'origine)"], ...rows.map((row) => [row.nom, row.postnom, row.prenom, row.sexe, row.birthDisplay, row.fileClass, "", "", `Ligne ${row.line} : ${row.message}`])] }]);
 }
 
 export async function downloadRefusedRows(rows: readonly ImportRow[]) {

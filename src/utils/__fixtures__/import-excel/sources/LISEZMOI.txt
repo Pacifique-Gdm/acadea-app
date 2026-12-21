@@ -1,0 +1,13 @@
+Fichiers de test de l'import Excel des élèves (données fictives seulement).
+
+VRAIS fichiers enregistrés par un vrai logiciel :
+- excel-*.xlsx : enregistrés par Microsoft Excel 16.
+- libreoffice-26.8.3-*.xlsx : enregistrés par LibreOffice 26.8.3.1 (Windows), conversion en ligne de commande :
+    node fabriquer-sources.mjs              (écrit les .fods)
+    tsx fabriquer-modele.ts modele.xlsx     (modèle Acadéa actuel)
+    soffice.com -env:UserInstallation=file:///<dossier temporaire> --headless --convert-to "xlsx:Calc MS Excel 2007 XML" *.fods
+    modèle : soffice --convert-to ods modele.xlsx, puis --convert-to "xlsx:Calc MS Excel 2007 XML" modele.ods
+  libreoffice-26.8.3-depuis-csv-telephone-nombre.xlsx : libreoffice-depuis-csv.csv ouvert puis enregistré par LibreOffice
+  (seul fichier avec une colonne Téléphone : elle doit être IGNORÉE par l'import).
+
+Google Sheets : AUCUN vrai fichier. Les tests n'en ont qu'une IMITATION (XML écrit à la main dans studentExcelFile.test.ts).
