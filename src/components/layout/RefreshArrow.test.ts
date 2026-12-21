@@ -72,6 +72,7 @@ describe("en-têtes et messages de toute l'application", () => {
     const exceptions: Record<string, string[]> = {
       "src/components/students/passageExplication.css": [".passage-explication-justifiee .acadea-notice__text"],
       "src/components/messages/messagerie.css": [".msg-texte-justifie"],
+      "src/modules/platform/terminalSuppression.css": [".terminal-suppression-justifiee"],
     };
     for (const path of sheets) {
       const rules = withoutComments(read(path)).split("}").filter((rule) => /text-align:\s*justify/.test(rule));
