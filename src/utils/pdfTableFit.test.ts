@@ -113,7 +113,7 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
   });
   it("mot composé jamais coupé au tiret dans un tableau selon le contenu", () => {
     const html = pdfFitTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Tshibangu Ange-Désiré" }, { v: "Kalala <b>" }], "Vide");
-    expect(html).toContain('Tshibangu <span class="pdf-email-part">Ange-Désiré</span>');
+    expect(html).toContain('<span>Tshibangu <span class="pdf-email-part">Ange-Désiré</span></span>');
     expect(html).toContain("Kalala &lt;b&gt;");
     expect(pdfTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Ange-Désiré" }], "Vide")).not.toContain("pdf-email-part");
   });

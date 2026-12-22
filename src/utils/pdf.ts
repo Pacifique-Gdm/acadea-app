@@ -165,7 +165,9 @@ function pdfBreakableEmailHtml(value: string) {
 
 /** Mot composé (« Ange-Désiré », « Kabeya-Ilunga ») gardé en un seul morceau : retour à la ligne seulement entre les mots (22/12/2026). */
 function pdfHyphenatedWordsHtml(value: string) {
-  return value.split(/(\s+)/).map((part) => /\p{L}-\p{L}/u.test(part) ? `<span class="pdf-email-part">${escapePdfHtml(part)}</span>` : escapePdfHtml(part)).join("");
+  if (!/\p{L}-\p{L}/u.test(value)) return escapePdfHtml(value);
+  // Un seul morceau pour toute la cellule (la cellule range ses morceaux sans espace entre eux), le mot composé insécable dedans.
+  return `<span>${value.split(/(\s+)/).map((part) => /\p{L}-\p{L}/u.test(part) ? `<span class="pdf-email-part">${escapePdfHtml(part)}</span>` : escapePdfHtml(part)).join("")}</span>`;
 }
 
 function buildPdfColumnWidths<T>(columns: PdfTableColumn<T>[], renderedRows: Array<Array<string | number>>) {
