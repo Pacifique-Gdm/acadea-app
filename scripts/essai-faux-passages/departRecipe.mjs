@@ -61,8 +61,8 @@ async function essai() {
   if (existsSync(manifestPath) && !JSON.parse(readFileSync(manifestPath, 'utf8')).retired) throw Error('Un essai précédent n\'est pas effacé : lancez d\'abord « effacer ».');
   const version = await (await fetch(origin + '/version.json')).json();
   console.log('Version du site d\'essai :', JSON.stringify(version));
-  const [major, minor, patch] = String(version.version ?? '0.0.0').split('.').map(Number);
-  if (!ok('Site d\'essai en 1.89.1 ou plus', major > 1 || (major === 1 && (minor > 89 || (minor === 89 && patch >= 1))), `version ${version.version}`)) throw Error('Version du site d\'essai trop ancienne : demander le feu vert à la session mère.');
+  const [major, minor, patch] = String((version.appVersion ?? version.version) ?? '0.0.0').split('.').map(Number);
+  if (!ok('Site d\'essai en 1.89.1 ou plus', major > 1 || (major === 1 && (minor > 89 || (minor === 89 && patch >= 1))), `version ${(version.appVersion ?? version.version)}`)) throw Error('Version du site d\'essai trop ancienne : demander le feu vert à la session mère.');
   const home = await (await fetch(origin)).text();
   const asset = home.match(/src="(\/assets\/[^" ]+\.js)"/)?.[1];
   const bundle = asset ? await (await fetch(origin + asset)).text() : '';
