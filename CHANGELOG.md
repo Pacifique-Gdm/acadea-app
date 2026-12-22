@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.87.0] — 2026-12-22 — Fonctionnalité
+- PDF en vrai texte : les 27 PDF sans montant (listes, fiches, courriers, horaires, cotes) contiennent maintenant du vrai texte (cherchable, copiable), même mise en page, fichiers bien plus légers ; les PDF d'argent restent en image en attendant l'accord
+
 ## [1.86.2] — 2026-12-22 — Correction
 - Petit lot d'affichage : terminal et import Excel
 

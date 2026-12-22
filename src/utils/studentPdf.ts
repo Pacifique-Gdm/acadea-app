@@ -74,7 +74,7 @@ export async function exportStudentsPdf(school: School, year: SchoolYear, studen
   if (showOptionColumn) {
     studentColumns.splice(4, 0, { header: "Option", render: (student) => formatStudentPdfOptionName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) });
   }
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `eleves-${year.name}.pdf`,
     title: "Liste des élèves",
     school,
@@ -233,7 +233,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
   const formatAge = (age: number | null) => (age === null ? "—" : `${age} ans`);
   const formatAverageAge = (age: number | null) => (age === null ? "—" : `${age.toFixed(1).replace(".", ",")} ans`);
 
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `homogeneite-age-${year.name}.pdf`,
     title: "Tableau d'homogénéité d'âge",
     school,

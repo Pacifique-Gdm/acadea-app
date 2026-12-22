@@ -38,7 +38,7 @@ function genderLabel(gender?: PersonnelProfile["gender"]) {
 
 export async function printPersonnelListPdf(school: School, personnel: PersonnelRecord[], status: "active" | "archived", printedAt = new Date()) {
   const archived = status === "archived";
-  return renderAcadPdfPreview({
+  return renderAcadPdfPreview({ vectorText: true,
     filename: `liste-personnel-${archived ? "archive" : "actif"}.pdf`, title: `Liste du personnel ${archived ? "archivé" : "actif"}`, school, generatedAt: printedAt,
     sections: [pdfTable([
       { header: "Nom", render: (item) => item.name },
@@ -64,7 +64,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
     ? `<img src="${escapePdfHtml(profile.photoUrl)}" alt="Photo du personnel" />`
     : '<span aria-label="Photo non renseignée">-</span>';
 
-  return renderAcadPdfPreview({
+  return renderAcadPdfPreview({ vectorText: true,
     filename: `fiche-personnel-${personnel.id}.pdf`,
     title: "FICHE INDIVIDUELLE DU PERSONNEL",
     centerDocumentTitle: true,

@@ -644,7 +644,7 @@ export function DisciplinePortal({
       (first, second) => (second.createdAt || second.startDate).localeCompare(first.createdAt || first.startDate),
     );
     const filteredStats = buildDisciplineStats(sortedSanctions);
-    await renderAcadPdfPreview({
+    await renderAcadPdfPreview({ vectorText: true,
       filename: `discipline-${year.name}.pdf`,
       title: "Rapport disciplinaire",
       school,

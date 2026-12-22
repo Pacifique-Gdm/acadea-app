@@ -81,7 +81,7 @@ export function consolidatedGradeClassSections(classes: readonly ConsolidatedPdf
 }
 
 export async function exportConsolidatedGradesPdf(input: { report: ConsolidatedClassReport; tab: ConsolidatedTab; filter: ConsolidatedFilter; school: School; year: SchoolYear; className: string; classes?: readonly ConsolidatedPdfClass[] }) {
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `fiche-consolidee-${input.year.id}-${input.tab}.pdf`,
     title: input.tab === "grades" ? "Tableau de cotes" : "PALMARÈS",
     school: input.school,

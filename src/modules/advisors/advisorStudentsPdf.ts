@@ -20,7 +20,7 @@ export function advisorStudentsPdfColumns(students: readonly AdvisorStudent[]): 
 
 export async function exportAdvisorStudentsPdf(school: School, year: SchoolYear, students: AdvisorStudent[], filters: string[]) {
   const columns = advisorStudentsPdfColumns(students);
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `eleves-${year.name}.pdf`,
     title: "Liste des élèves",
     school,

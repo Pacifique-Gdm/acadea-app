@@ -451,7 +451,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       ),
     );
 
-    await renderAcadPdfPreview({
+    await renderAcadPdfPreview({ vectorText: true,
       filename: `presence-${year.name}-${weekStart}.pdf`,
       title: "Fiche hebdomadaire de présence",
       school,

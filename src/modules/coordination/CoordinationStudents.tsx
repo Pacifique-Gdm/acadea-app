@@ -134,7 +134,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
         exportStudents.push(...result.students);
         cursor = result.nextCursor;
       } while (cursor);
-      await renderAcadPdfPreview({
+      await renderAcadPdfPreview({ vectorText: true,
         filename: `coordination-eleves-${selectedSchoolId || "toutes"}.pdf`, title: "Élèves — Coordination", school: coordinationPdfInstitution(coordination, contextSchool),
         subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Année : ${selectedYearId === COORDINATION_ACTIVE_YEAR ? coordinationActiveYearLabel(years, visibleSchools) : coordinationYearChoices(years, visibleSchools).find((choice) => choice.value === selectedYearId)?.label ?? "Toutes"} | Recherche : ${search || "Toutes"} | Statut : ${status === "all" ? "Tous" : status === "active" ? "Actifs" : "Archivés"} | Classe : ${classChoice?.label ?? "Toutes les classes"} | Option : ${optionChoice?.label ?? "Toutes les options"}`,
         studentCount: exportStudents.length,

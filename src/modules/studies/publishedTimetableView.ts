@@ -56,6 +56,6 @@ export async function exportPublishedTimetablePdf(input: { school: School; year:
     { header: "Cours", render: (row) => row.kind === "blocked" ? `${row.subjectLabel} (heure réservée)` : row.subjectLabel },
     { header: "Enseignant", render: (row) => row.teacherDisplayName || "—" },
   ], input.rows, "Aucun cours pour ces filtres.", { rowClass: (row) => pdfHourClass(row.kind) });
-  await renderAcadPdfPreview({ filename: `horaire-publie-${input.year.name}.pdf`, title: "Horaire publié", school: input.school,
+  await renderAcadPdfPreview({ vectorText: true, filename: `horaire-publie-${input.year.name}.pdf`, title: "Horaire publié", school: input.school,
     year: input.year, subtitle: publishedTimetableFilterLabel(input.filters, input.rows), sections: [pdfSection("Cours filtrés", table)], orientation: "landscape" });
 }

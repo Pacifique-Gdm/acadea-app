@@ -8,6 +8,7 @@ import { getPdfLayout, resolvePdfFont, type PdfGenerationSettings } from "./pdfS
 import { loadSchoolLogo } from "../services/schoolLogo";
 import { ACADEA_SPLASH_A_SVG } from "../components/ui/acadeaWordmark";
 import { recordedDateTime } from "./recordedTime";
+import { pdfVectorTextActive, collectPdfVectorItems, drawPdfVectorSlice, materializePdfPseudoElements, preparePdfVectorFonts, type VectorPdfDoc } from "./pdfVectorText";
 
 type PdfDoc = InstanceType<typeof jsPDF>;
 
@@ -47,6 +48,11 @@ type AcadPdfOptions = {
   paginateConsolidatedGrades?: boolean;
   /** Texte dessiné à sa vraie hauteur : d'office pour tous les PDF (8/12/2026). Voir withExactPdfTextBaseline. */
   exactTextBaseline?: boolean;
+  /**
+   * PDF en vrai texte (22/12/2026) : le texte est écrit en texte (cherchable, copiable), les cadres en traits.
+   * Même mise en page et même découpe en pages qu'avant. Faux = ancienne photo de la page.
+   */
+  vectorText?: boolean;
 };
 
 function formatStudentClassName(student: Pick<Student, "className" | "option">) {
@@ -169,7 +175,8 @@ export function pdfSection(title: string, bodyHtml: string, options: { pageBreak
   `;
 }
 
-export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false, exactTextBaseline = true }: AcadPdfOptions) {
+export async function renderAcadPdfPreview({ filename, title, school, year, subtitle, studentCount, generatedAt = new Date(), generatedAtLabel, showGeneratedAt = true, showDocumentTitle = true, centerDocumentTitle = false, pdfSettings, sections, copyLabels, singlePageFit = false, orientation = "portrait", throwOnError = false, paginateConsolidatedGrades = false, exactTextBaseline = true, vectorText = false }: AcadPdfOptions) {
+  const vector = pdfVectorTextActive(vectorText);
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
@@ -208,10 +215,11 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
     const repeatedTableHeaders = !singlePageFit && !paginateConsolidatedGrades
       ? paginateStandardPdfTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth)
       : false;
+    if (vector) materializePdfPseudoElements(element);
     const contentReadyAt = performance.now();
     const render = () => singlePageFit
-      ? renderPdfCanvasSinglePage(doc, element, layout)
-      : renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders);
+      ? renderPdfCanvasSinglePage(doc, element, layout, vector)
+      : renderPdfCanvasPages(doc, element, layout, paginateConsolidatedGrades || repeatedTableHeaders, vector);
     await (exactTextBaseline ? withExactPdfTextBaseline(render) : render());
     if (!copyLabels) addPdfFooters(doc, generatedAtLabel ?? formatDateAtHour(generatedAt), showGeneratedAt);
     const blob = doc.output("blob") as Blob;
@@ -262,7 +270,7 @@ export function fitTwoCopyPdfContent(element: HTMLElement, minimumFontPx = 5) {
   }
 }
 
-async function renderPdfCanvasSinglePage(doc: PdfDoc, element: HTMLElement, layout: ReturnType<typeof getPdfLayout>) {
+async function renderPdfCanvasSinglePage(doc: PdfDoc, element: HTMLElement, layout: ReturnType<typeof getPdfLayout>, vector = false) {
   const { default: html2canvas } = await import("html2canvas");
   const source = await html2canvas(element, { scale: pdfRasterScale(layout.windowWidth, element.scrollHeight), useCORS: true, backgroundColor: "#ffffff", logging: false, windowWidth: layout.windowWidth });
   const maximumHeight = layout.contentHeight;
@@ -270,6 +278,15 @@ async function renderPdfCanvasSinglePage(doc: PdfDoc, element: HTMLElement, layo
   const renderedHeight = Math.min(maximumHeight, naturalHeight);
   const renderedWidth = naturalHeight > maximumHeight ? source.width / source.height * maximumHeight : layout.contentWidth;
   const x = layout.margins.left + (layout.contentWidth - renderedWidth) / 2;
+  if (vector) {
+    // Vrai texte : la même page, à la même taille et à la même place que l'ancienne image.
+    const widthCss = Math.max(1, element.getBoundingClientRect().width);
+    const pixelsPerCssPixel = source.width / widthCss;
+    const items = await collectPdfVectorItems(element);
+    const unicodeFont = await preparePdfVectorFonts(doc as unknown as VectorPdfDoc, items);
+    drawPdfVectorSlice(doc as unknown as VectorPdfDoc, items, { top: 0, bottom: source.height / pixelsPerCssPixel, scale: renderedWidth / (source.width / pixelsPerCssPixel), x, y: layout.margins.top }, { raster: { canvas: source, pixelsPerCssPixel }, unicodeFont });
+    return;
+  }
   doc.addImage(source.toDataURL("image/png"), "PNG", x, layout.margins.top, renderedWidth, renderedHeight, undefined, "FAST");
 }
 
@@ -296,7 +313,7 @@ async function waitForPdfFonts(element: HTMLElement) {
   await document.fonts.load(`${computedStyle.fontSize} ${computedStyle.fontFamily}`);
 }
 
-async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: ReturnType<typeof getPdfLayout>, fixedPageBoundaries = false) {
+async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: ReturnType<typeof getPdfLayout>, fixedPageBoundaries = false, vector = false) {
   const { default: html2canvas } = await import("html2canvas");
   const renderScale = pdfRasterScale(layout.windowWidth, element.scrollHeight);
   const source = await html2canvas(element, {
@@ -316,6 +333,10 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
   const sourceContentEnd = findPdfContentEnd(sourceContext, source.width, source.height, fixedPageBoundaries ? 0 : Math.ceil(12 * sourcePixelsPerCssPixel));
   const textLines = collectPdfTextLines(element, sourcePixelsPerCssPixel);
   const maximumCarry = Math.round(PDF_LINE_CARRY_MAX_MM * sourcePixelsPerMillimeter);
+  // Vrai texte : la page est lue une seule fois ; l'image ci-dessus sert seulement à choisir où couper les pages.
+  const vectorItems = vector ? await collectPdfVectorItems(element) : [];
+  const unicodeFont = vector ? await preparePdfVectorFonts(doc as unknown as VectorPdfDoc, vectorItems) : false;
+  const millimetersPerCssPixel = layout.contentWidth / (source.width / sourcePixelsPerCssPixel);
   let sourceY = 0;
   let pageIndex = 0;
 
@@ -333,6 +354,20 @@ async function renderPdfCanvasPages(doc: PdfDoc, element: HTMLElement, layout: R
       ? keepPdfTextLinesWhole(proposedCut, Math.max(sourceY + 1, proposedCut - maximumCarry), textLines, (line, y) => isPdfTextLineCut(sourceContext, line, y))
       : proposedCut;
     const sliceHeight = Math.max(1, sliceEnd - sourceY);
+    if (vector) {
+      const renderedHeightMm = sliceHeight / pageHeightPx * layout.contentHeight;
+      const carriedHeightMm = Math.max(0, renderedHeightMm - layout.contentHeight);
+      drawPdfVectorSlice(doc as unknown as VectorPdfDoc, vectorItems, {
+        top: sourceY / sourcePixelsPerCssPixel,
+        bottom: sliceEnd / sourcePixelsPerCssPixel,
+        scale: millimetersPerCssPixel,
+        x: layout.margins.left,
+        y: layout.margins.top - carriedHeightMm,
+      }, { raster: { canvas: source, pixelsPerCssPixel: sourcePixelsPerCssPixel }, unicodeFont });
+      sourceY = sliceEnd;
+      pageIndex += 1;
+      continue;
+    }
     const pageCanvas = document.createElement("canvas");
     pageCanvas.width = source.width;
     pageCanvas.height = sliceHeight;

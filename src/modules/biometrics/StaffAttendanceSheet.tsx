@@ -62,7 +62,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   async function exportPdf() {
     setPdfBusy(true); setPdfError(null);
     try {
-      await renderAcadPdfPreview({
+      await renderAcadPdfPreview({ vectorText: true,
         filename: `fiche-presence-personnel-${day}.pdf`,
         title: "Fiche de présence du personnel",
         school,
