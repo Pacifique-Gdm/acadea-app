@@ -56,7 +56,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
 
   return <div className="grid min-w-0 gap-3" data-platform-passages>
     <p className="break-words text-sm text-slate-600">Lecture seule. Le matricule seul est montré, jamais le nom. Tous les passages d'une personne le même jour sont visibles, le premier comme les suivants.</p>
-    <div className="grid min-w-0 grid-cols-2 gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2">
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">
         École
         <select className="input min-w-0" value={schoolId} onChange={(event) => setSchoolId(event.target.value)} data-platform-passages-school>
@@ -172,7 +172,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refresh
         </div>)}
       </div>
       {rows.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[1100px]:block" data-platform-terminals-table>
-        <table className="w-full min-w-[960px] text-left text-sm">
+        <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="bg-slate-50 text-xs font-bold text-slate-600"><tr><th className="px-3 py-2">État</th><th className="px-3 py-2">École</th><th className="px-3 py-2">Appareil</th><th className="px-3 py-2">Dernière réception</th><th className="px-3 py-2">Passages aujourd'hui</th><th className="px-3 py-2">Écart d'horloge</th><th className="px-3 py-2">Fuseau</th><th className="px-3 py-2">Version de Sync</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={`${row.terminalId}-${row.deviceId ?? "aucune"}`} className="border-t border-slate-100 align-top" data-terminal-status={row.status}>
             <td className="px-3 py-2"><Pill tone={STATUS[row.status].tone}>{STATUS[row.status].label}</Pill>{row.reasons.length > 0 && <ul className="mt-1 grid gap-0.5 text-xs text-slate-700">{row.reasons.map((reason) => <li key={reason}>{terminalReasonText(reason, row)}</li>)}</ul>}</td>
@@ -181,7 +181,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refresh
             <td className="whitespace-nowrap px-3 py-2">{lastText(row)}</td>
             <td className="px-3 py-2 text-center font-semibold">{row.passagesToday}</td>
             <td className="whitespace-nowrap px-3 py-2">{driftText(row.clockOffsetSeconds)}</td>
-            <td className="whitespace-nowrap px-3 py-2">{schoolZoneLabel(row.timeZone)}</td>
+            <td className="px-3 py-2">{schoolZoneLabel(row.timeZone)}</td>
             <td className="px-3 py-2">{syncVersionText(row)}</td>
           </tr>)}</tbody>
         </table>
