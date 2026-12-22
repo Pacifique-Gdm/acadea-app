@@ -101,16 +101,31 @@ export function pdfInfoGrid(rows: PdfMetric[], options: { className?: string; co
   `;
 }
 
-export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: { footerHtml?: string; /** Classe CSS d'une ligne (ex. heure réservée de l'horaire). */ rowClass?: (row: T) => string } = {}) {
+/** Valeur courte gardée sur une ligne en mise en page « fitContent » (matricule, sexe, classe, date). */
+const PDF_FIT_NOWRAP_MAX = 18;
+
+export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: {
+  footerHtml?: string;
+  /** Classe CSS d'une ligne (ex. heure réservée de l'horaire). */ rowClass?: (row: T) => string;
+  /**
+   * Mise en page des listes (22/12/2026) : largeur des colonnes selon le contenu, aucun mot coupé au milieu
+   * (en-têtes, matricules), valeurs courtes sur une ligne. Réservée pour l'instant aux PDF SANS argent
+   * (verrouillé par src/utils/pdfTableFit.test.ts) en attendant le oui de Pacifique pour les PDF d'argent.
+   */
+  fitContent?: boolean;
+} = {}) {
   const renderedRows = rows.map((row, rowIndex) => columns.map((column) => column.render(row, rowIndex)));
-  const columnWidths = buildPdfColumnWidths(columns, renderedRows);
+  const fit = options.fitContent === true;
+  const fixedWeights = columns.length > 0 && columns.every((column) => (column.weight ?? 0) > 0);
+  const columnWidths = fit && !fixedWeights ? [] : buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
+  const nowrap = (value: string | number) => fit && String(value).length <= PDF_FIT_NOWRAP_MAX && !String(value).includes("\n") ? " pdf-nowrap" : "";
 
   return `
-    <table class="${density}">
-      <colgroup>
+    <table class="${density}${fit ? " pdf-table--fit" : ""}">
+      ${columnWidths.length ? `<colgroup>
         ${columnWidths.map((width) => `<col style="width:${width}%" />`).join("")}
-      </colgroup>
+      </colgroup>` : ""}
       <thead>
         <tr>
           ${columns.map((column) => `<th class="${column.align ? `align-${column.align}` : ""}"><span class="cell-inner">${escapePdfHtml(column.header)}</span></th>`).join("")}
@@ -124,7 +139,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
                   (row, rowIndex) => `
                     <tr${options.rowClass?.(rows[rowIndex]) ? ` class="${options.rowClass(rows[rowIndex])}"` : ""}>
                       ${columns
-                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}"><span class="cell-inner">${escapePdfHtml(row[columnIndex])}</span></td>`)
+                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}"><span class="cell-inner">${escapePdfHtml(row[columnIndex])}</span></td>`)
                         .join("")}
                     </tr>
                   `,
@@ -210,6 +225,7 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
     document.body.appendChild(element);
     await waitForPdfFonts(element);
     if (copyLabels) fitTwoCopyPdfContent(element);
+    relaxOverflowingFitTables(element);
     applyPdfPageBreakSpacers(element, layout.contentHeight, layout.windowWidth / layout.contentWidth);
     if (paginateConsolidatedGrades) paginateConsolidatedGradeTables(element, layout.contentHeight * layout.windowWidth / layout.contentWidth);
     const repeatedTableHeaders = !singlePageFit && !paginateConsolidatedGrades
@@ -631,6 +647,17 @@ export function paginateConsolidatedGradeTables(element: HTMLElement, pageHeight
 
 /** Canvas slicing cannot repeat CSS table-header-group. Repeat the real header
  * before each continuation page without changing any table data. */
+/**
+ * Filet de sécurité de la mise en page « fitContent » : si un tableau devient plus large que la page
+ * (trop de colonnes gardées sur une ligne), il reprend l'ancienne règle (coupure permise partout).
+ */
+export function relaxOverflowingFitTables(element: HTMLElement) {
+  element.querySelectorAll<HTMLTableElement>("table.pdf-table--fit").forEach((table) => {
+    const available = table.parentElement?.clientWidth ?? element.clientWidth;
+    if (table.scrollWidth > available + 1) table.classList.add("pdf-table--fit-relaxed");
+  });
+}
+
 export function paginateStandardPdfTables(element: HTMLElement, pageHeightPx: number) {
   const top = () => element.getBoundingClientRect().top;
   const y = (node: Element) => node.getBoundingClientRect().top - top();
@@ -1454,6 +1481,12 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
       page-break-inside: auto;
     }
     .pdf-table--wide { font-size: 11px; }
+    /* Mise en page des listes (22/12/2026) : jamais un mot coupé au milieu ; valeurs courtes sur une ligne. */
+    .acadea-pdf table.pdf-table--fit th, .acadea-pdf table.pdf-table--fit th *,
+    .acadea-pdf table.pdf-table--fit td, .acadea-pdf table.pdf-table--fit td * { overflow-wrap: normal; word-break: normal; }
+    .acadea-pdf table.pdf-table--fit td.pdf-nowrap, .acadea-pdf table.pdf-table--fit td.pdf-nowrap * { white-space: nowrap; }
+    .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th *,
+    .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td * { overflow-wrap: anywhere; white-space: normal; }
     .pdf-table--dense { font-size: 10.5px; }
     .pdf-table--dense th { font-size: 10.5px; }
     .grading-pdf-section table { table-layout: fixed; margin-top: 12px; font-size: 12px; }

@@ -88,7 +88,7 @@ export async function exportStudentsPdf(school: School, year: SchoolYear, studen
           studentColumns,
           orderedStudents,
           "Aucun élève ne correspond aux filtres appliqués.",
-          {
+          { fitContent: true,
             footerHtml: `
               <tr>
                 <td colspan="${totalLabelColspan}">Total élèves</td>
@@ -271,8 +271,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Taux d'homogénéité", render: (row) => formatPercentFr(row.homogeneityRate), align: "center" },
           ],
           summaryRows,
-          "Aucune donnée d'âge exploitable pour les élèves sélectionnés.",
-        ),
+          "Aucune donnée d'âge exploitable pour les élèves sélectionnés.", { fitContent: true }),
       ),
       pdfSection(
         "Détail de l'homogénéité d'âge scolaire par élève",
@@ -290,8 +289,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Observation", render: (row) => row.observation },
           ],
           detailRows,
-          "Aucun élève ne correspond aux filtres appliqués.",
-        ),
+          "Aucun élève ne correspond aux filtres appliqués.", { fitContent: true }),
         { pageBreakBefore: true },
       ),
     ],

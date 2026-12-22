@@ -28,7 +28,7 @@ export async function exportAdvisorStudentsPdf(school: School, year: SchoolYear,
     subtitle: `Filtres appliqués : ${filters.join(" | ")}`,
     studentCount: students.length,
     throwOnError: true,
-    sections: [pdfSection("Élèves", pdfTable(columns, students, "Aucun élève ne correspond aux filtres appliqués.", {
+    sections: [pdfSection("Élèves", pdfTable(columns, students, "Aucun élève ne correspond aux filtres appliqués.", { fitContent: true,
       footerHtml: `<tr><td colspan="${columns.length - 1}">Total élèves</td><td class="align-right">${formatCount(students.length)}</td></tr>`,
     }))],
   });

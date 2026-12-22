@@ -26,7 +26,7 @@ export async function exportCorrespondenceListPdf({ rows, school, year, filters,
         { header: "DESTINATAIRE", render: (item) => item.recipient },
         { header: "OBJET", render: (item) => item.subject },
         { header: "LIEU", render: (item) => item.outgoing?.issuePlace ?? "-" },
-      ], rows, "Aucun courrier."),
+      ], rows, "Aucun courrier.", { fitContent: true }),
     ],
   });
 }
@@ -45,7 +45,7 @@ export async function exportSecretaryReportListPdf({ rows, school, year, filters
         { header: "OBJET", render: (item) => item.title },
         { header: "LIEU", render: (item) => item.structuredContent?.lieu ?? item.structuredContent?.location ?? "-" },
         { header: "AUTEUR", render: (item) => item.authorName },
-      ], rows, "Aucun rapport."),
+      ], rows, "Aucun rapport.", { fitContent: true }),
     ],
   });
 }

@@ -77,7 +77,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
             { header: "Arrivée", render: (row: DaySheetRow) => timeLabel(row), align: "center" },
             { header: "État", render: (row: DaySheetRow) => stateLabel(row) },
             { header: "Origine", render: (row: DaySheetRow) => row.origin },
-          ], rows, "Aucun membre du personnel pour cette sélection."),
+          ], rows, "Aucun membre du personnel pour cette sélection.", { fitContent: true }),
         ].join(""))],
       });
     } catch (error) { setPdfError(error); }
