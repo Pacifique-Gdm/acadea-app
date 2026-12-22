@@ -534,7 +534,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 value={manualStudentSearch}
                 onChange={(event) => setManualStudentSearch(event.target.value)}
                 className="input pl-10"
-                placeholder="Rechercher une classe ou un élève"
+                placeholder="Classe ou élève"
               />
             </label>
             <input value={manualDate} onChange={(event) => setManualDate(event.target.value)} className="input" max={todayKey} type="date" aria-label="Date" />
