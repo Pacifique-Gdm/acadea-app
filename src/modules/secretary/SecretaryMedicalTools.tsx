@@ -152,7 +152,7 @@ export function SecretaryMedicalRecordsDrawer({ open, onClose, user, students, r
     </AdminDrawer>}
     {viewingStudent && <AdminDrawer title={`Fiche médicale · ${viewingStudent.nom} ${viewingStudent.prenom}`} onClose={() => setViewingStudent(null)} closeLabel="Fermer">
       <div className="grid gap-4 text-sm">
-        <div className="flex flex-wrap justify-end gap-2">{canEditMedicalRecords && viewingRecord && <button className="primary-button" type="button" onClick={() => openForm(viewingStudent)}><Pencil className="h-4 w-4" /> Modifier</button>}{viewingRecord && <button className="secondary-button" type="button" onClick={() => void renderAcadPdfPreview({ filename: `fiche-medicale-${viewingStudent.matricule}.pdf`, title: "FICHE MÉDICALE", school, year, sections: medicalRecordPdfSections(viewingStudent, viewingRecord), singlePageFit: true })}><Printer className="h-4 w-4" /> Imprimer</button>}</div>
+        <div className="flex flex-wrap justify-end gap-2">{canEditMedicalRecords && viewingRecord && <button className="primary-button" type="button" onClick={() => openForm(viewingStudent)}><Pencil className="h-4 w-4" /> Modifier</button>}{viewingRecord && <button className="secondary-button" type="button" onClick={() => void renderAcadPdfPreview({ vectorText: true, filename: `fiche-medicale-${viewingStudent.matricule}.pdf`, title: "FICHE MÉDICALE", school, year, sections: medicalRecordPdfSections(viewingStudent, viewingRecord), singlePageFit: true })}><Printer className="h-4 w-4" /> Imprimer</button>}</div>
         <MedicalRecordFields mode="view" record={viewingRecord} />
       </div>
     </AdminDrawer>}
@@ -180,7 +180,7 @@ export function SecretaryStatisticsDrawer({ open, onClose, students, records, sc
   const scopeLabel = secretaryStatisticsScopeLabel(activeFilter);
 
   async function exportPdf() {
-    await renderAcadPdfPreview({ filename: `statistiques-${year.name}.pdf`, title: "STATISTIQUES", school, year, subtitle: scopeLabel, sections: [
+    await renderAcadPdfPreview({ vectorText: true, filename: `statistiques-${year.name}.pdf`, title: "STATISTIQUES", school, year, subtitle: scopeLabel, sections: [
       pdfSection("Synthèse", pdfInfoGrid(statistics.cards.map(([label, value]) => ({ label, value }))), { className: "statistics-pdf-section statistics-summary-pdf-section" }),
       pdfSection("Répartition par classe", pdfTable([
         { header: "ORDRE", render: (row) => row.order, align: "center" }, { header: "SECTION", render: (row) => row.section }, { header: "CLASSE", render: (row) => row.className ?? "—" }, { header: "OPTION", render: (row) => row.option && row.option !== "—" ? schoolOptionDisplayName(school, row.option) : "—" }, { header: "EFFECTIF", render: (row) => row.count, align: "right" }, { header: "POURCENTAGE", render: (row) => `${row.percentage.toFixed(2).replace(".", ",")} %`, align: "right" },

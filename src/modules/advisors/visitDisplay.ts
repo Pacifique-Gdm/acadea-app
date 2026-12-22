@@ -85,7 +85,7 @@ export function classVisitPdfSections(visit: ClassVisit) {
 }
 
 export function downloadClassVisitPdf(visit: ClassVisit, school: School, year?: SchoolYear) {
-  return renderAcadPdfPreview({
+  return renderAcadPdfPreview({ vectorText: true,
     filename: `Fiche-de-visite-${fileSafe(visitTitle(visit))}-${visit.visitDate}.pdf`,
     title: "Fiche de visite de classe", subtitle: visitTitle(visit), school, year, sections: classVisitPdfSections(visit),
   });
@@ -109,7 +109,7 @@ export function orientationNotePdfSections(note: OrientationNote, kindLabel: str
 }
 
 export function downloadOrientationNotePdf(note: OrientationNote, kindLabel: string, school: School, year?: SchoolYear) {
-  return renderAcadPdfPreview({
+  return renderAcadPdfPreview({ vectorText: true,
     filename: `Note-de-suivi-${fileSafe(note.studentName)}-${note.noteDate}.pdf`,
     title: "Note de suivi (orientation)", subtitle: "Document confidentiel", school, year, sections: orientationNotePdfSections(note, kindLabel),
   });

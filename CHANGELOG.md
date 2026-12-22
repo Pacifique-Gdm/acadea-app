@@ -3,8 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.86.3] — 2026-12-22 — Correction
+## [1.87.1] — 2026-12-22 — Correction
 - Petit lot d'affichage n° 2
+
+## [1.87.0] — 2026-12-22 — Fonctionnalité
+- PDF en vrai texte : les 27 PDF sans montant (listes, fiches, courriers, horaires, cotes) contiennent maintenant du vrai texte (cherchable, copiable), même mise en page, fichiers bien plus légers ; les PDF d'argent restent en image en attendant l'accord
+- Petits défauts PDF : pied de page « Généré par Acadéa » plus espacé lettre par lettre ; « N'Kulu » au lieu de « N&#039;Kulu » dans les tableaux ; tableau de bord : le cadre des camemberts n'est plus coupé en bas de la page 1 (montants inchangés)
 
 ## [1.86.2] — 2026-12-22 — Correction
 - Petit lot d'affichage : terminal et import Excel

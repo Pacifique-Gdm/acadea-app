@@ -113,7 +113,7 @@ export async function exportReportPdf(
       ),
       pdfSection("Autres entrées de caisse", pdfTable([
         { header: "Date", render: (inflow: CashInflow) => historyDay(inflow.entryDate) },
-        { header: "Nature", render: (inflow: CashInflow) => escapePdfHtml(cashInflowNatureLabel(inflow)) },
+        { header: "Nature", render: (inflow: CashInflow) => (cashInflowNatureLabel(inflow)) },
         { header: "Provenance", render: (inflow: CashInflow) => inflow.source },
         { header: "Description", render: (inflow: CashInflow) => inflow.description },
         { header: "Caissier", render: (inflow: CashInflow) => inflow.cashierName },
