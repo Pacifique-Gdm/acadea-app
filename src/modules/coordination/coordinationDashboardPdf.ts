@@ -79,7 +79,7 @@ export async function exportCoordinationDashboardPdf({
   const excludedHtml = exclusions.length
     ? exclusionsHtml(exclusions, coordination.referenceSchoolYear)
     : stats.excludedSchoolIds.length ? `<div class="dp-exclusions"><p>${countLabel(stats.excludedSchoolIds.length, "école non alignée", "écoles non alignées")} sur l'année de référence ${isPluralCount(stats.excludedSchoolIds.length) ? "sont exclues" : "est exclue"} des statistiques.</p></div>` : "";
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: accueilPdfFilename(selectedSchoolId ? contextSchool.name : coordination.name),
     title: "Accueil – Résumé de la Coordination",
     school: coordinationPdfInstitution(coordination, contextSchool),

@@ -6,6 +6,7 @@ import type { AppUser, Role } from "../types";
 import { markAuthStep, measureAuthStep } from "../utils/authPerformance";
 import { normalizeSectionIds } from "../utils/userSections";
 import { forgetTokenThenSignOut } from "./signOutSequence";
+import { applyPdfVectorTrialClaims } from "../utils/pdfVectorTrial";
 import { ADVISOR_ROLES, ADVISOR_ROUTE, isAdvisorRole } from "../utils/advisorRoles";
 
 interface FirebaseAuthModule {
@@ -218,6 +219,7 @@ export async function subscribeToFirebaseUser(
       markAuthStep("auth:state-resolved");
       measureAuthStep("auth:state-wait", "auth:subscribe-start", "auth:state-resolved");
       if (!firebaseUser) {
+        applyPdfVectorTrialClaims(null);
         onUser(null);
         return;
       }
@@ -228,6 +230,7 @@ export async function subscribeToFirebaseUser(
         .then((result) => {
           markAuthStep("auth:claims-loaded");
           measureAuthStep("auth:claims-wait", "auth:identity-start", "auth:claims-loaded");
+          applyPdfVectorTrialClaims(result.claims);
           return result.claims;
         })
         .catch(() => ({} as Record<string, unknown>));

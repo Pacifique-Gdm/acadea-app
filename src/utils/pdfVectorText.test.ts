@@ -113,14 +113,25 @@ describe("PDF en vrai texte : bascule et périmètre", () => {
   });
 
   // Les PDF qui contiennent des montants restent en image tant que Pacifique n'a pas validé les chiffres avant / après.
-  it("aucun PDF d'argent n'est passé en vrai texte sans accord", () => {
-    const moneyFiles = [
-      "utils/pdf.ts", "modules/control/ControlModule.tsx", "modules/coordination/CoordinationControl.tsx", "modules/coordination/coordinationDashboardPdf.ts",
-      "modules/coordination/coordinationFinancialExports.ts", "modules/coordination/CoordinationStudentRecord.tsx", "modules/menu/FeeAllocationDrawer.tsx",
-      "modules/menu/SocialSupportDrawer.tsx", "utils/dashboardPdf.ts", "utils/personnelPayrollPdf.ts", "utils/reportPdf.ts",
+  it("PDF d'argent : seuls les 8 essayés au centime avec le vrai code (oui de Pacifique) sont en vrai texte", () => {
+    const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
+    const count = (source: string) => (source.match(/vectorText:\s*true/g) ?? []).length;
+    // Les 8 : reçu, dépense, remboursement (pdf.ts), bulletin de paie et avance (même fonction), rapport financier,
+    // tableau de bord de l'école, tableau de bord de la coordination.
+    const switched: Record<string, number> = { "utils/pdf.ts": 3, "utils/personnelPayrollPdf.ts": 1, "utils/reportPdf.ts": 1, "utils/dashboardPdf.ts": 1, "modules/coordination/coordinationDashboardPdf.ts": 1 };
+    for (const [file, expected] of Object.entries(switched)) expect(count(read(file)), file).toBe(expected);
+    const pdf = read("utils/pdf.ts");
+    for (const name of ["generateReceiptPdf", "generateExpensePdf", "generateRefundPdf"]) {
+      const body = pdf.slice(pdf.indexOf(`export async function ${name}(`));
+      expect(body.slice(0, body.indexOf("\nexport ", 10)), name).toMatch(/renderAcadPdfPreview\(\{ vectorText: true,/);
+    }
+    // Les 12 autres PDF d'argent restent en image tant que Pacifique n'a pas vu leurs chiffres.
+    const locked = [
+      "modules/control/ControlModule.tsx", "modules/coordination/CoordinationControl.tsx", "modules/coordination/coordinationFinancialExports.ts",
+      "modules/coordination/CoordinationStudentRecord.tsx", "modules/menu/FeeAllocationDrawer.tsx", "modules/menu/SocialSupportDrawer.tsx",
     ];
-    for (const file of moneyFiles) expect(readFileSync(join(__dirname, "..", file), "utf8"), file).not.toMatch(/vectorText:\s*true/);
-    const menu = readFileSync(join(__dirname, "../modules/coordination/CoordinationMenu.tsx"), "utf8");
+    for (const file of locked) expect(read(file), file).not.toMatch(/vectorText:\s*true/);
+    const menu = read("modules/coordination/CoordinationMenu.tsx");
     expect(menu).toContain('vectorText: kind === "personnel" || kind === "years" || kind === "history"');
   });
 

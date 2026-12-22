@@ -1,7 +1,7 @@
 {
   "name": "acadea",
   "private": true,
-  "version": "1.87.2",
+  "version": "1.88.0",
   "type": "module",
   "scripts": {
     "dev": "npm run dev:staging",
@@ -10,7 +10,7 @@
     "dev:production": "vite --mode production --host 127.0.0.1",
     "build": "npm run build:production",
     "build:staging": "node scripts/verifyDeploymentEnvironment.cjs staging && tsc -b && vite build --mode staging",
-    "build:production": "node scripts/verifyProductionBranch.cjs production && node scripts/verifyDeploymentEnvironment.cjs production && tsc -b && vite build --mode production",
+    "build:production": "node scripts/verifyProductionBranch.cjs production && node scripts/verifyDeploymentEnvironment.cjs production && tsc -b && vite build --mode production && node scripts/verifyPdfTrialAbsent.cjs dist",
     "deploy:vercel:production": "node scripts/deployVercelProduction.cjs",
     "verify:vercel:staging": "node scripts/verifyVercelProject.cjs staging",
     "verify:vercel:production": "node scripts/verifyVercelProject.cjs production && node scripts/verifyProductionBranch.cjs production",

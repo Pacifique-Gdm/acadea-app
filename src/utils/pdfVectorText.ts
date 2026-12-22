@@ -15,6 +15,7 @@
  * Bascule de secours : `PDF_VECTOR_TEXT_ENABLED = false` remet l'ancien moteur (photo) pour tous les PDF.
  */
 import type jsPDF from "jspdf";
+import { pdfVectorTrialAccount } from "./pdfVectorTrial";
 
 /** Bascule générale : false = tous les PDF reviennent à l'ancien moteur (image), sans autre changement. */
 export const PDF_VECTOR_TEXT_ENABLED = true;
@@ -28,7 +29,7 @@ export function setPdfVectorTextOverride(value: boolean | null) {
 
 /** Moteur utilisé pour un PDF : nouveau si la bascule générale est ouverte et que ce PDF est passé en vrai texte. */
 export function pdfVectorTextActive(requested: boolean) {
-  return PDF_VECTOR_TEXT_ENABLED && (vectorTextOverride ?? requested);
+  return PDF_VECTOR_TEXT_ENABLED && (vectorTextOverride ?? (requested || pdfVectorTrialAccount()));
 }
 
 type Rgba = readonly [number, number, number, number];

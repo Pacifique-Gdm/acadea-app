@@ -90,7 +90,7 @@ export async function exportReportPdf(
   const totalFooter = (label: string, columnsBefore: number, columnsAfter: number, totals: ReturnType<typeof totalsByRecordedCurrency>) =>
     `<tr><td colspan="${columnsBefore}"><strong>${escapePdfHtml(label)}</strong></td><td class="align-right"><strong>${escapePdfHtml(formatRecordedTotals(totals, defaultCurrency))}</strong></td>${columnsAfter ? `<td colspan="${columnsAfter}"></td>` : ""}</tr>`;
 
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `rapport-${startDate}-${endDate}.pdf`,
     title: "Rapport Financier",
     school,
