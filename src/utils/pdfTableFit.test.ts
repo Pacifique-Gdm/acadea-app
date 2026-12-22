@@ -117,4 +117,9 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
     expect(html).toContain("Kalala &lt;b&gt;");
     expect(pdfTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Ange-Désiré" }], "Vide")).not.toContain("pdf-email-part");
   });
+  it("nom de personne (sans virgule ni chiffre, 26 signes au plus) gardé sur une ligne", () => {
+    const html = pdfFitTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Tshibangu Mwamba Ange-Désiré" }, { v: "Tshibangu Ange-Désiré" }, { v: "Kabeya Émilie, Kabeya Noël" }], "Vide");
+    expect(html.match(/pdf-nowrap/g)).toHaveLength(1);
+    expect(html).toMatch(/pdf-nowrap"><span class="cell-inner"><span>Tshibangu <span class="pdf-email-part">Ange-Désiré/);
+  });
 });
