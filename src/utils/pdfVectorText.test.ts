@@ -147,4 +147,23 @@ describe("PDF en vrai texte : bascule et périmètre", () => {
       expect(vector, name).toBe(calls);
     }
   });
+
+  it("aucune colonne de tableau PDF n'échappe deux fois (N'Kulu, pas N&#039;Kulu)", () => {
+    // pdfTable échappe déjà chaque cellule : une colonne qui appelle escapePdfHtml l'échapperait deux fois.
+    const offenders: string[] = [];
+    const walk = (dir: string) => readdirSync(dir).forEach((name) => {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(ts|tsx)$/.test(name) && !/\.test\./.test(name) && /render: [^\n]*escapePdfHtml\(/.test(readFileSync(path, "utf8"))) offenders.push(name);
+    });
+    walk(join(__dirname, ".."));
+    expect(offenders).toEqual([]);
+  });
+
+  it("le pied de page remet l'étirement à 100 % (sinon « G é n é r é »)", () => {
+    const pdf = readFileSync(join(__dirname, "pdf.ts"), "utf8");
+    expect(pdf).toMatch(/footerText = [^\n]*horizontalScale: 1/);
+    const engine = readFileSync(join(__dirname, "pdfVectorText.ts"), "utf8");
+    expect(engine).not.toMatch(/\? \{ baseline: "alphabetic", horizontalScale \} : \{ baseline: "alphabetic" \}/);
+  });
 });

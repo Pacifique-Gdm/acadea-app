@@ -643,7 +643,21 @@ export function paginateStandardPdfTables(element: HTMLElement, pageHeightPx: nu
     spacer.style.height = `${pdfPageBreakSpacerHeight(y(spacer), pageHeightPx)}px`;
   };
   let repeated = false;
-  for (const table of Array.from(element.querySelectorAll<HTMLTableElement>("table"))) {
+  // Dans l'ordre du document : tableaux ET cadres du tableau de bord (« pdf-keep-together »).
+  for (const node of Array.from(element.querySelectorAll<HTMLElement>("table, .pdf-keep-together"))) {
+    if (!("tBodies" in node)) {
+      // Lot 1.87.0 : un cadre plus petit qu'une page, qui chevaucherait deux pages, passe en entier sur la suivante
+      // (avant, il était coupé dès qu'un tableau du même PDF était réparti sur plusieurs pages).
+      const start = y(node);
+      const height = bottom(node) - start;
+      const pageEnd = (Math.floor((start + 0.5) / pageHeightPx) + 1) * pageHeightPx;
+      if (height > 2 && height < pageHeightPx && bottom(node) > pageEnd + 0.5) {
+        insertPageBreak(node);
+        repeated = true;
+      }
+      continue;
+    }
+    const table = node as HTMLTableElement;
     if (table.closest(".consolidated-grade-class") || !table.tHead) continue;
     const rows = Array.from(table.tBodies[0]?.rows ?? []);
     // Accueil : titre en bas d'une page et première ligne sur la suivante → le titre suit son tableau.
@@ -1645,8 +1659,10 @@ function addPdfFooters(doc: PdfDoc, generatedAtText: string, showGeneratedAt = t
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(100, 116, 139);
-    if (showGeneratedAt) doc.text(`Généré par Acadéa | ${generatedAtText}`, 16, pageHeight - 8);
-    doc.text(`Page ${page} / ${pages}`, pageWidth - 38, pageHeight - 8);
+    // Étirement remis à 100 % : sinon le pied de page hérite de celui du dernier texte vectoriel (lettres espacées).
+    const footerText = (text: string, x: number) => (doc as unknown as VectorPdfDoc).text(text, x, pageHeight - 8, { horizontalScale: 1 });
+    if (showGeneratedAt) footerText(`Généré par Acadéa | ${generatedAtText}`, 16);
+    footerText(`Page ${page} / ${pages}`, pageWidth - 38);
   }
 }
 

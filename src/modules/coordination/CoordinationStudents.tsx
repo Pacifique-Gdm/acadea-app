@@ -9,7 +9,7 @@ import { Download, Search } from "lucide-react";
 import type { AppUser, Coordination, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { SCOPE_FILTER_LABEL, SCOPE_FILTER_SELECT } from "./coordinationScopeFilters";
 import { coordinationPdfInstitution } from "./coordinationPdfInstitution";
-import { escapePdfHtml, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { formatStudentClassName } from "../../utils/studentClasses";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import { loadCoordinationClassFilterChoices } from "../../services/coordinationService";
@@ -139,10 +139,10 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
         subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Année : ${selectedYearId === COORDINATION_ACTIVE_YEAR ? coordinationActiveYearLabel(years, visibleSchools) : coordinationYearChoices(years, visibleSchools).find((choice) => choice.value === selectedYearId)?.label ?? "Toutes"} | Recherche : ${search || "Toutes"} | Statut : ${status === "all" ? "Tous" : status === "active" ? "Actifs" : "Archivés"} | Classe : ${classChoice?.label ?? "Toutes les classes"} | Option : ${optionChoice?.label ?? "Toutes les options"}`,
         studentCount: exportStudents.length,
         sections: [pdfSection("Élèves", pdfTable([
-          { header: "Matricule", render: (student) => escapePdfHtml(student.matricule || "—") },
-          { header: "Élève", render: (student) => escapePdfHtml(`${student.nom} ${student.postnom} ${student.prenom}`.trim()) },
-          { header: "École", render: (student) => escapePdfHtml(schoolName(student.schoolId)) },
-          { header: "Classe", render: (student) => escapePdfHtml(formatStudentClassName(student)) },
+          { header: "Matricule", render: (student) => (student.matricule || "—") },
+          { header: "Élève", render: (student) => (`${student.nom} ${student.postnom} ${student.prenom}`.trim()) },
+          { header: "École", render: (student) => (schoolName(student.schoolId)) },
+          { header: "Classe", render: (student) => (formatStudentClassName(student)) },
         ], exportStudents, "Aucun élève dans le périmètre sélectionné."))],
       });
     } catch { setExportError("Impossible d’exporter les élèves."); }

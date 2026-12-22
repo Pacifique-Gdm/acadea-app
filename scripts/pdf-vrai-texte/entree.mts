@@ -4,7 +4,7 @@
  * puis le nouveau (vrai texte). Utilisé seulement par `essai.mjs` (navigateur Chromium local), jamais par l'application.
  */
 import { setPdfVectorTextOverride } from "../../src/utils/pdfVectorText";
-import { generateExpensePdf, generateReceiptPdf, generateRefundPdf, pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../src/utils/pdf";
+import { escapePdfHtml, generateExpensePdf, generateReceiptPdf, generateRefundPdf, pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../src/utils/pdf";
 import { exportAgeHomogeneityPdf, exportStudentsPdf } from "../../src/utils/studentPdf";
 import { printPersonnelListPdf, printPersonnelProfilePdf } from "../../src/utils/personnelPdf";
 import { printParentsDirectoryPdf } from "../../src/utils/parentsDirectoryPdf";
@@ -83,7 +83,23 @@ const payment = {
   note: "Deuxième tranche des frais scolaires – paiement en espèces", feeName: "Frais scolaires",
 } as never;
 
+// Cas « apostrophe » : « avant » rejoue l'ancien double échappement des colonnes, « après » la correction 1.87.0.
+let essaiApres = false;
+const apostropheStudents = [{ matricule: "AC-101", nom: "N'Kulu", postnom: "Mbaya", prenom: "Grâce", school: "Lycée « Lumière »", className: "7ème CTEB" }, { matricule: "AC-102", nom: "D'Almeida", postnom: "Kasongo", prenom: "Élie", school: "Lycée « Lumière »", className: "8ème CTEB" }];
+
 const cases: Case[] = [
+  {
+    name: "eleves-coordination-apostrophe", label: "Élèves — Coordination (nom avec apostrophe)", money: false,
+    run: () => {
+      const cell = (value: string) => essaiApres ? value : escapePdfHtml(value);
+      return renderAcadPdfPreview({ vectorText: true, filename: "eleves-coordination.pdf", title: "Élèves — Coordination", school, year, sections: [pdfSection("Élèves", pdfTable([
+        { header: "Matricule", render: (student: typeof apostropheStudents[number]) => cell(student.matricule) },
+        { header: "Élève", render: (student) => cell(`${student.nom} ${student.postnom} ${student.prenom}`) },
+        { header: "École", render: (student) => cell(student.school) },
+        { header: "Classe", render: (student) => cell(student.className) },
+      ], apostropheStudents, "Aucun élève."))] });
+    },
+  },
   { name: "liste-eleves", label: "Liste des élèves", money: false, run: () => exportStudentsPdf({ ...(school as object), logoUrl: logoDataUrl() } as never, year, students, ["Toutes les classes", "Sexe : tous"]) },
   { name: "homogeneite-age", label: "Homogénéité d'âge", money: false, run: () => exportAgeHomogeneityPdf(school, year, students) },
   {
@@ -328,6 +344,7 @@ window.AcadeaPdfEssai = {
     const found = cases.find((item) => item.name === name);
     if (!found) throw new Error(`Cas inconnu : ${name}`);
     setPdfVectorTextOverride(vector);
+    essaiApres = vector;
     try {
       await found.run();
     } finally {

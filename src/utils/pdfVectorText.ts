@@ -628,10 +628,10 @@ async function fetchBase64(url: string) {
 function loadLiberationFonts() {
   liberationFonts ??= (async () => {
     try {
-      const [{ default: regularUrl }, { default: boldUrl }] = await Promise.all([
-        import("pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf?url"),
-        import("pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf?url"),
-      ]);
+      // « new URL(..., import.meta.url) » : Vite embarque les deux fichiers dans la construction ;
+      // esbuild (essais e2e) laisse l'expression telle quelle, et l'échec éventuel est rattrapé ci-dessous.
+      const regularUrl = new URL("../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf", import.meta.url).href;
+      const boldUrl = new URL("../../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Bold.ttf", import.meta.url).href;
       const [regular, bold] = await Promise.all([fetchBase64(regularUrl), fetchBase64(boldUrl)]);
       return { regular, bold };
     } catch (error) {
@@ -799,7 +799,8 @@ export function drawPdfVectorSlice(doc: VectorPdfDoc, items: PdfVectorItem[], sl
       // Même largeur que dans la page HTML : le texte ne déborde jamais de sa case, même si la police diffère un peu.
       const ratio = natural > 0 && target > 0 ? target / natural : 1;
       const horizontalScale = Number.isFinite(ratio) && ratio > 0.5 && ratio < 1.6 ? ratio : 1;
-      doc.text(piece.text, mmX(piece.x), mmY(item.baseline), Math.abs(horizontalScale - 1) > 0.003 ? { baseline: "alphabetic", horizontalScale } : { baseline: "alphabetic" });
+      // Toujours donner l'étirement : jsPDF garde sinon celui du texte précédent (« Tz » reste actif).
+      doc.text(piece.text, mmX(piece.x), mmY(item.baseline), { baseline: "alphabetic", horizontalScale: Math.abs(horizontalScale - 1) > 0.003 ? horizontalScale : 1 });
     }
   }
   setOpacity(1);

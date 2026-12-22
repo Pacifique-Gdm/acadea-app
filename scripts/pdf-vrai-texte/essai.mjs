@@ -20,12 +20,17 @@ await build({
   entryPoints: [resolve(here, "entree.mts")], outfile: bundlePath, bundle: true, platform: "browser", format: "iife", logLevel: "warning",
   define: { "import.meta.env": JSON.stringify({ DEV: false, VITE_APP_ENV: "staging", VITE_FIREBASE_API_KEY: "essai", VITE_FIREBASE_AUTH_DOMAIN: "acadea-staging.firebaseapp.com", VITE_FIREBASE_PROJECT_ID: "acadea-staging", VITE_FIREBASE_STORAGE_BUCKET: "acadea-staging.firebasestorage.app", VITE_FIREBASE_MESSAGING_SENDER_ID: "123", VITE_FIREBASE_APP_ID: "1:123:web:test" }), __ACADEA_APP_VERSION__: JSON.stringify("essai") },
   plugins: [{
-    name: "url-en-donnees",
+    name: "polices-en-donnees",
     setup(builder) {
-      builder.onResolve({ filter: /\?url$/ }, (args) => ({ path: resolve(root, "node_modules", args.path.replace(/\?url$/, "")), namespace: "url-en-donnees" }));
-      builder.onLoad({ filter: /.*/, namespace: "url-en-donnees" }, async (args) => ({
-        contents: `export default ${JSON.stringify(`data:font/ttf;base64,${(await readFile(args.path)).toString("base64")}`)};`, loader: "js",
-      }));
+      // Les polices sont chargées par new URL("…ttf", import.meta.url) : ici on les remplace par des data URL.
+      builder.onLoad({ filter: /pdfVectorText\.ts$/ }, async (args) => {
+        let contents = await readFile(args.path, "utf8");
+        for (const match of [...contents.matchAll(/new URL\("\.\.\/\.\.\/node_modules\/([^"]+\.ttf)", import\.meta\.url\)/g)]) {
+          const data = `data:font/ttf;base64,${(await readFile(resolve(root, "node_modules", match[1]))).toString("base64")}`;
+          contents = contents.replace(match[0], `new URL(${JSON.stringify(data)})`);
+        }
+        return { contents, loader: "ts" };
+      });
     },
   }],
 });
