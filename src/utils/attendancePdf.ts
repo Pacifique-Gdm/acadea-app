@@ -4,7 +4,7 @@
 // le style plus lisible (lignes visibles, colonne N° au minimum, en-tête compact) est ajouté ici, seulement pour elles.
 import type { AttendanceRecord, AttendanceStatus } from "../types";
 import type { BiometricPassageRow } from "../services/provisioning";
-import { arrivalDeparture, arrivalDepartureText, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
+import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
 import { hourText } from "./schoolTime.js";
 import { pdfInfoGrid, pdfSection, pdfTable } from "./pdf";
 
@@ -28,7 +28,7 @@ export const presencePdfStyles = `<style>
 // ---------------------------------------------------------------------------
 // Fiche de présence du personnel (point C).
 // ---------------------------------------------------------------------------
-export const staffPdfHeaders = ["N°", "Nom", "Fonction", "Numéro terminal", "Arrivée", "Départ", "Statut"] as const;
+export const staffPdfHeaders = ["N°", "Nom", "Fonction", "Numéro terminal", "Arrivée", "Statut"] as const;
 
 export function staffAttendancePdfSection(tiles: { label: string; value: number | string }[], rows: DaySheetRow[]) {
   return pdfSection("Liste du jour", [
@@ -40,7 +40,6 @@ export function staffAttendancePdfSection(tiles: { label: string; value: number 
       { header: "Fonction", render: (row: DaySheetRow) => personFunction(row.person) },
       { header: "Numéro terminal", render: (row: DaySheetRow) => row.person.terminalNumber ?? "—" },
       { header: "Arrivée", render: (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}` : "—", align: "center" },
-      { header: "Départ", render: (row: DaySheetRow) => row.departure ? hourText(row.departure) : "—", align: "center" },
       { header: "Statut", render: (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender) },
     ], rows, "Aucun membre du personnel pour cette sélection.", { fitContent: true }),
   ].join(""), { className: PRESENCE_PDF_CLASS });
@@ -70,21 +69,18 @@ export function groupStudentPassages(passages: BiometricPassageRow[]) {
 }
 
 /**
- * Case d'un jour : « 07 h 55 / 15 h 30 » (arrivée / départ) ; « 07 h 55 R / 15 h 30 » si l'arrivée est en retard ;
- * « 07 h 55 / — » sans départ. Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
+ * Case d'un jour : l'heure d'arrivée seule (« 07 h 55 ») ; « 07 h 55 R » si l'arrivée est en retard. Le départ est
+ * reporté à 2027. Une présence saisie à la main garde son libellé (Présent, Absent, Excusé…), avec « (M) ».
  * Sans passage lisible, le libellé de la présence enregistrée ; sinon « — ».
  */
 export function weeklyCellText(record: AttendanceRecord | undefined, passages: BiometricPassageRow[] | undefined) {
   if (record && record.source === "manual") return `${attendanceStatusLabels[record.status]} (M)`;
-  const { arrival, departure } = arrivalDeparture(passages ?? []);
-  if (arrival) {
-    const text = arrivalDepartureText(arrival.time, departure?.time ?? null);
-    return arrival.state === "late" ? text.replace(" / ", "\u00a0R / ") : text;
-  }
+  const arrival = dayArrival(passages ?? []);
+  if (arrival) return arrival.state === "late" ? `${hourText(arrival.time)}\u00a0R` : hourText(arrival.time);
   return record ? attendanceStatusLabels[record.status] : "—";
 }
 
-export const weeklyLegend = "Chaque jour : arrivée / départ. R = arrivée en retard ; « — » = aucun départ ; (M) = présence saisie à la main.";
+export const weeklyLegend = "Chaque jour : heure d'arrivée. R = arrivée en retard ; « — » = aucune arrivée ; (M) = présence saisie à la main.";
 
 type WeeklyGroup<S> = { className: string; option: string; students: S[] };
 

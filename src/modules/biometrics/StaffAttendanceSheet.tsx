@@ -68,7 +68,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         title: "Fiche de présence du personnel",
         school,
         subtitle: `${weekdayDayText(day)} · heure de ${zone}`,
-        // Point C (22/12/2026) : « Numéro terminal », Arrivée et Départ, « Statut », sans « Origine », lignes visibles.
+        // Point C (22/12/2026) : « Numéro terminal », Arrivée, « Statut », sans « Origine », lignes visibles.
         sections: [staffAttendancePdfSection(tiles, rows)],
       });
     } catch (error) { setPdfError(error); }
