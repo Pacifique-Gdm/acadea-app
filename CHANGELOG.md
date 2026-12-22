@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.90.0] — 2026-12-22 — Fonctionnalité
+- Une clé par appareil pour Acadéa Sync : la clé d'avant devient l'appareil « PC », le Super admin ajoute un appareil par son nom, voit son dernier envoi et annule sa clé seule
+
 ## [1.89.1] — 2026-12-22 — Correction
 - Départ reporté à 2027 : retiré du lot discipline (PDF du personnel sans colonne Départ, fiche de la semaine avec l'heure d'arrivée seule, plus de libellé « Départ » dans la liste des passages)
 
