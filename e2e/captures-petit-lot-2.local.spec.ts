@@ -262,7 +262,7 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
     // 10 élèves en 1ère Primaire A, aucun en B : « dont 1 sans élèves ».
     const students = Array.from({ length: 10 }, (_, index) => `s${index}-${f.tag}`);
     for (const [index, id] of students.entries()) {
-      await f.put(`students/${id}`, { ...base, id, matricule: `ACD-26-00${10 + index}`, nom: `Mukendi${index}`, postnom: "Kasongo", prenom: "Patrick", sexe: index % 2 ? "F" : "M", className: "1ère Primaire A", classId: `${p1}-A`, section: "Primaire", status: "ACTIVE", birthDate: "2017-04-05", address: "", phone: "", createdAt: now });
+      await f.put(`students/${id}`, { ...base, id, matricule: `ACD-26-00${10 + index}`, nom: `Mukendi${index}`, postnom: "Kasongo", prenom: "Patrick", sexe: index % 2 ? "F" : "M", className: "1ère Primaire A", classId: p1, subClassId: `${p1}-A`, subClassLabel: "A", section: "Primaire", status: "ACTIVE", birthDate: "2017-04-05", address: "", phone: "", createdAt: now });
     }
     // Trois types de frais (fictifs) : 40 % (barre rouge), 60 % (orange), 90 % (verte). Paiements d'aujourd'hui (historique).
     const today = schoolToday(undefined);
