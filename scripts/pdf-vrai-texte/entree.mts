@@ -38,10 +38,10 @@ const year = { id: "annee-fictive", schoolId: "ecole-fictive", name: "2026-2027"
 const firstNames = ["Émilie", "Gérard", "Françoise", "Noël", "Zoé", "Ange-Désiré", "Hélène", "Jérôme", "Béatrice", "Cédric"];
 const lastNames = ["Kabeya", "Mbuyi", "Ngoy", "Tshibangu", "Lukusa", "Mukendi", "Kalala", "Ilunga", "Mwamba", "Kasongo"];
 const students = Array.from({ length: 64 }, (_, index) => ({
-  id: `eleve-${index}`, schoolId: "ecole-fictive", schoolYearId: "annee-fictive", matricule: `MAT-${String(1000 + index)}`,
+  id: `eleve-${index}`, schoolId: "ecole-fictive", schoolYearId: "annee-fictive", matricule: `ACD-27-${String(100 + index).padStart(4, "0")}`,
   nom: lastNames[index % 10], postnom: lastNames[(index + 3) % 10], prenom: firstNames[index % 10], sexe: index % 2 ? "M" : "F",
   birthDate: `201${index % 10}-0${(index % 9) + 1}-1${index % 10}`, address: "Quartier Matonge", phone: "0990000000",
-  className: index % 3 ? "3ème Primaire" : "2ème Humanité", option: index % 3 ? undefined : "Pédagogie générale", status: "active",
+  className: ["8ème CTEB A", "4ème Humanité", "7ème CTEB", "3ème Primaire"][index % 4], option: index % 4 === 1 ? "Mécanique" : undefined, status: "active",
 })) as never[];
 
 function photoDataUrl() {
@@ -97,7 +97,7 @@ const cases: Case[] = [
         { header: "Élève", render: (student) => cell(`${student.nom} ${student.postnom} ${student.prenom}`) },
         { header: "École", render: (student) => cell(student.school) },
         { header: "Classe", render: (student) => cell(student.className) },
-      ], apostropheStudents, "Aucun élève."))] });
+      ], apostropheStudents, "Aucun élève.", { fitContent: true } as never))] });
     },
   },
   { name: "liste-eleves", label: "Liste des élèves", money: false, run: () => exportStudentsPdf({ ...(school as object), logoUrl: logoDataUrl() } as never, year, students, ["Toutes les classes", "Sexe : tous"]) },
@@ -186,7 +186,7 @@ function genericList(name: string, label: string, title: string, headers: string
     name, label, money: false,
     run: () => renderAcadPdfPreview({
       filename: `${name}.pdf`, title, school, year, subtitle: "Filtres : toutes les classes", orientation: options.orientation, studentCount: rows.length,
-      sections: (options.breaks ? [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))] : [rows]).map((part, partIndex) => pdfSection(options.breaks ? `Classe ${partIndex + 1}` : "Liste", pdfInfoGrid([{ label: "Classe", value: `${partIndex + 3}ème Primaire` }, { label: "Période", value: "Semaine du 14 au 18 décembre 2026" }, { label: "Nombre", value: String(part.length) }]) + pdfTable(headers.map((header, column) => ({ header, render: (row: string[]) => row[column], align: column === 0 ? "center" as const : undefined })), part, "Aucune ligne."), { pageBreakBefore: partIndex > 0 })),
+      sections: (options.breaks ? [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))] : [rows]).map((part, partIndex) => pdfSection(options.breaks ? `Classe ${partIndex + 1}` : "Liste", pdfInfoGrid([{ label: "Classe", value: `${partIndex + 3}ème Primaire` }, { label: "Période", value: "Semaine du 14 au 18 décembre 2026" }, { label: "Nombre", value: String(part.length) }]) + pdfTable(headers.map((header, column) => ({ header, render: (row: string[]) => row[column], align: column === 0 ? "center" as const : undefined })), part, "Aucune ligne.", { fitContent: true } as never), { pageBreakBefore: partIndex > 0 })),
     }),
   };
 }

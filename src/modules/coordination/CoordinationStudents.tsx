@@ -143,7 +143,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
           { header: "Élève", render: (student) => (`${student.nom} ${student.postnom} ${student.prenom}`.trim()) },
           { header: "École", render: (student) => (schoolName(student.schoolId)) },
           { header: "Classe", render: (student) => (formatStudentClassName(student)) },
-        ], exportStudents, "Aucun élève dans le périmètre sélectionné."))],
+        ], exportStudents, "Aucun élève dans le périmètre sélectionné.", { fitContent: true }))],
       });
     } catch { setExportError("Impossible d’exporter les élèves."); }
     finally { setExporting(false); }

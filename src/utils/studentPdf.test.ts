@@ -36,7 +36,10 @@ describe("compteur de la liste PDF Élèves", () => {
     const school: School = { id: "school", name: "École fictive", address: "", phone: "", email: "", activeSchoolYearId: "year", status: "active", subscriptionPlan: "Starter", subscriptionAmount: 0, schoolOptionDisplayNames: { Sciences: "Technologies" } };
     await exportStudentsPdf(school, { id: "year", name: "2027-2028" } as SchoolYear, [student], []);
     const html = vi.mocked(renderAcadPdfPreview).mock.calls.at(-1)?.[0].sections.join("") ?? "";
-    expect(html).toContain("Technologies");
+    // Décision de Pacifique (22/12/2026) : une seule colonne « Classe » comme à l'écran, sans colonne « Option ».
+    expect(html).toContain(">1ère Technologies<");
+    expect(html).not.toContain(">1ère Humanité<");
+    expect(html).not.toContain(">Option<");
     expect(student.option).toBe("Sciences");
   });
   it("affiche près de l'en-tête le nombre de lignes réellement exportées, y compris au-delà d'une page", async () => {

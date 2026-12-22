@@ -62,18 +62,16 @@ export function sortStudentsAlphabeticallyForPdf<T extends Pick<Student, "id" | 
 
 export async function exportStudentsPdf(school: School, year: SchoolYear, students: Student[], filters: string[], classes: readonly SchoolClassRecord[] = []) {
   const orderedStudents = sortStudentsAlphabeticallyForPdf(students);
-  const showOptionColumn = orderedStudents.some((student) => Boolean(student.option));
-  const totalLabelColspan = showOptionColumn ? 5 : 4;
+  // Décision de Pacifique (22/12/2026) : une seule colonne « Classe », libellée comme à l'écran (« 4ème Mécanique »,
+  // via studentClasses.ts), sans colonne Option. Même appel que StudentsModule.tsx.
+  const totalLabelColspan = 4;
   const studentColumns: PdfTableColumn<Student>[] = [
     { header: "Matricule", render: (student) => student.matricule || "-" },
     { header: "Nom complet", render: (student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim() || "-" },
     { header: "Sexe", render: (student) => sexLabel(student.sexe) || "-", align: "center" },
-    { header: "Classe", render: (student) => formatStudentPdfClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) || "-" },
+    { header: "Classe", render: (student) => (student.className ? formatOperationalStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) : "") || "-" },
     { header: "Date de naissance", render: (student) => displayStudentBirthDate(student.birthDate) },
   ];
-  if (showOptionColumn) {
-    studentColumns.splice(4, 0, { header: "Option", render: (student) => formatStudentPdfOptionName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) });
-  }
   await renderAcadPdfPreview({ vectorText: true,
     filename: `eleves-${year.name}.pdf`,
     title: "Liste des élèves",
@@ -88,7 +86,7 @@ export async function exportStudentsPdf(school: School, year: SchoolYear, studen
           studentColumns,
           orderedStudents,
           "Aucun élève ne correspond aux filtres appliqués.",
-          {
+          { fitContent: true,
             footerHtml: `
               <tr>
                 <td colspan="${totalLabelColspan}">Total élèves</td>
@@ -271,8 +269,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Taux d'homogénéité", render: (row) => formatPercentFr(row.homogeneityRate), align: "center" },
           ],
           summaryRows,
-          "Aucune donnée d'âge exploitable pour les élèves sélectionnés.",
-        ),
+          "Aucune donnée d'âge exploitable pour les élèves sélectionnés.", { fitContent: true }),
       ),
       pdfSection(
         "Détail de l'homogénéité d'âge scolaire par élève",
@@ -290,8 +287,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Observation", render: (row) => row.observation },
           ],
           detailRows,
-          "Aucun élève ne correspond aux filtres appliqués.",
-        ),
+          "Aucun élève ne correspond aux filtres appliqués.", { fitContent: true }),
         { pageBreakBefore: true },
       ),
     ],

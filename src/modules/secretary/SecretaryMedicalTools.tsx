@@ -184,10 +184,10 @@ export function SecretaryStatisticsDrawer({ open, onClose, students, records, sc
       pdfSection("Synthèse", pdfInfoGrid(statistics.cards.map(([label, value]) => ({ label, value }))), { className: "statistics-pdf-section statistics-summary-pdf-section" }),
       pdfSection("Répartition par classe", pdfTable([
         { header: "ORDRE", render: (row) => row.order, align: "center" }, { header: "SECTION", render: (row) => row.section }, { header: "CLASSE", render: (row) => row.className ?? "—" }, { header: "OPTION", render: (row) => row.option && row.option !== "—" ? schoolOptionDisplayName(school, row.option) : "—" }, { header: "EFFECTIF", render: (row) => row.count, align: "right" }, { header: "POURCENTAGE", render: (row) => `${row.percentage.toFixed(2).replace(".", ",")} %`, align: "right" },
-      ], statistics.classRows, "Aucune donnée pour cette répartition."), { className: "statistics-pdf-section" }),
+      ], statistics.classRows, "Aucune donnée pour cette répartition.", { fitContent: true }), { className: "statistics-pdf-section" }),
       pdfSection("Répartition par niveau", pdfTable([
         { header: "ORDRE", render: (row) => row.order, align: "center" }, { header: "SECTION", render: (row) => row.section }, { header: "EFFECTIF", render: (row) => row.count, align: "right" }, { header: "POURCENTAGE", render: (row) => `${row.percentage.toFixed(2).replace(".", ",")} %`, align: "right" },
-      ], statistics.sectionRows, "Aucune donnée pour cette répartition."), { pageBreakBefore: true, className: "statistics-pdf-section" }),
+      ], statistics.sectionRows, "Aucune donnée pour cette répartition.", { fitContent: true }), { pageBreakBefore: true, className: "statistics-pdf-section" }),
     ] });
   }
 

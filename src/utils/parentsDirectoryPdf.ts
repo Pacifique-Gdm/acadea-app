@@ -78,8 +78,7 @@ export async function printParentsDirectoryPdf({
           { header: "Classes", render: (row) => row.classLabels },
         ],
         rows,
-        "Aucun parent ou tuteur ne correspond aux filtres appliqués.",
-      ),
+        "Aucun parent ou tuteur ne correspond aux filtres appliqués.", { fitContent: true }),
     ],
   });
 }
