@@ -200,7 +200,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
     {/* Lot 2 présence (maquette P2b validée par Pacifique) : enseignants et personnel, avec l'Administrateur. */}
     {staffAttendanceOpen && <AdminDrawer title="Fiche de présence" width="full" onClose={() => setStaffAttendanceOpen(false)} closeLabel="Fermer la fiche de présence"><StaffAttendanceSheet school={school} /></AdminDrawer>}
     {biometricView && <AdminDrawer title={biometricView === "menu" ? "Empreintes et Cartes · Enseignants et personnel" : "Empreintes et Cartes"} width="full" onClose={closeBiometricView} closeLabel="Fermer Empreintes et Cartes">
-      {biometricView === "menu" ? <PresenceDeskPage schoolId={school.id} scope="personnel" /> : <BiometricStudentsPage mode={biometricView} students={yearData.students} loading={false} error="" onBack={() => openBiometricView("menu")} />}
+      {biometricView === "menu" ? <PresenceDeskPage schoolId={school.id} scope="personnel" terminalExport={user.role === "secretary" ? { schoolId: school.id, schoolYearId: year.id, schoolName: school.name, students: yearData.students } : undefined} /> : <BiometricStudentsPage mode={biometricView} students={yearData.students} loading={false} error="" onBack={() => openBiometricView("menu")} />}
     </AdminDrawer>}
   </section>;
 }
