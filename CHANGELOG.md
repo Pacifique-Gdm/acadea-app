@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.87.2] — 2026-12-22 — Correction
+- Petit lot d'affichage n° 2
+
 ## [1.87.1] — 2026-12-22 — Correction
 - Service worker : ne retélécharge que les fichiers manquants
 

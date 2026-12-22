@@ -25,7 +25,7 @@ import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurr
 import { formatCount } from "../../utils/numberFormat";
 import { activeDashboardPersonnelCounts, activeParentCount } from "../../utils/dashboardPopulationStats";
 import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
-import { canonicalOperationalClasses, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
+import { canonicalOperationalClasses, schoolClassesAreLive, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { emptyClassesLabel, openClassCount } from "../../utils/operationalClasses.js";
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
@@ -263,6 +263,8 @@ export function TransactionComboChart({
   );
 }
 
+const NO_SCHOOL_CLASSES: SchoolClassRecord[] = [];
+
 export function Dashboard({ data, school, year, refreshing = false, refreshError = "" }: DashboardProps) {
   const expenseResolution = useExpenseCurrencyResolution(data.expenses);
   const resolvedExpenses = expenseResolution.rows;
@@ -274,7 +276,12 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const [dateFilterError, setDateFilterError] = useState("");
   const [transactionPeriod, setTransactionPeriod] = useState<TransactionPeriod>("last5");
   const [pdfExportError, setPdfExportError] = useState("");
-  const [schoolClasses, setSchoolClasses] = useState<SchoolClassRecord[]>([]);
+  // Petit lot n° 2 (22/12/2026) : les classes arrivent par un abonnement à part. Tant que la liste de CETTE
+  // école et de CETTE année n'est pas arrivée, la carte « Nombre de classes » attend (jamais « dont N sans élèves » trop tôt).
+  const [classesSnapshot, setClassesSnapshot] = useState<{ scope: string; items: SchoolClassRecord[] }>({ scope: "", items: [] });
+  const classesScope = `${school.id}::${year.id}`;
+  const classesReady = !schoolClassesAreLive() || classesSnapshot.scope === classesScope;
+  const schoolClasses = classesReady ? classesSnapshot.items : NO_SCHOOL_CLASSES;
   const dashboardSectionChoices = usePersistentMemo(() => getSchoolSections(school), [school], "dashboard.dashboardSectionChoices");
   useEffect(() => {
     if (sectionFilter !== "all" && !dashboardSectionChoices.includes(sectionFilter)) {
@@ -284,7 +291,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   useEffect(() => subscribeToSchoolClasses(
     school.id,
     year.id,
-    setSchoolClasses,
+    (items) => setClassesSnapshot({ scope: `${school.id}::${year.id}`, items }),
     (error) => console.warn("Actualisation des classes du Dashboard indisponible.", error),
   ), [school.id, year.id]);
   const yearIndexes = usePersistentMemo(() => buildSchoolYearDataIndexes(data.students, data.feeTypes, data.payments), [data.students, data.feeTypes, data.payments], "dashboard.yearIndexes");
@@ -459,9 +466,11 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";
   const transactionsDateLabel = transactionStartDate === transactionEndDate ? formatDashboardPdfDate(transactionStartDate) : `${transactionStartDate ? formatDashboardPdfDate(transactionStartDate) : "Début"} au ${transactionEndDate ? formatDashboardPdfDate(transactionEndDate) : "Fin"}`;
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
+  // Petit lot n° 2 : chiffre et « dont N sans élèves » seulement quand la liste des classes est arrivée (sinon, attente officielle).
+  const classesCard = classesReady ? { value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined } : { value: undefined, detail: undefined };
   const cards: SphereItem[] = [
     { label: "\u00c9l\u00e8ves actifs", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
-    { label: "Nombre de classes", value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined, tone: "vert", icon: SchoolIcon },
+    { label: "Nombre de classes", ...classesCard, tone: "vert", icon: SchoolIcon },
     { label: ACTIVE_PARENTS_LABEL, value: totalUniqueParents, detail: ACTIVE_PARENTS_DETAIL, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
@@ -544,13 +553,14 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   return (
     <section className="relief-page grid min-w-0">
       {/* Ordinateur (demande de Pacifique, 9/12/2026) : de 1024 à 1279 px, filtres et boutons sur UNE ligne sous le titre ;
+          tablette verticale (petit lot n° 2, 22/12/2026) : la même ligne dès 640 px, les éléments se partagent la largeur (plus de trou à gauche de « PDF ») ;
           à 1280 px et plus, sur une ligne à droite du titre. */}
       <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold text-ink">Accueil</h1>
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
-        <div data-testid="dashboard-date-controls" data-accueil-filtres data-accueil-une-ligne className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
+        <div data-testid="dashboard-date-controls" data-accueil-filtres data-accueil-une-ligne className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
           <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input">
             <option value="all">Toutes les sections</option>
             {dashboardSectionChoices.map((section) => (

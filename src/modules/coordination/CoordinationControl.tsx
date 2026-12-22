@@ -38,10 +38,13 @@ import { StickyScrollGroup, StickyScrollTable } from "../menu/StickyScrollTable"
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Matricule } from "../../components/ui/Matricule";
+import { useCompactControls } from "../../hooks/useSmallPhone";
 
 type HistoryKind = "payments" | "expenses" | "cashInflows" | "payroll";
 
 export function CoordinationControl({ user, coordination, schools, selectedSchoolId, onSchoolChange, refreshToken, active = true }: { user: AppUser; coordination: Coordination; schools: School[]; selectedSchoolId: string; onSchoolChange: (schoolId: string) => void; refreshToken: number; active?: boolean }) {
+  // Petit lot n° 2 (22/12/2026) : sur téléphone, la liste d'options n'a qu'un quart de la largeur : « Options » (comme l'écran Élèves).
+  const phone = useCompactControls();
   const returnCount = useReturnCount(active);
   const [classKey, setClassKey] = useState("");
   const [amountComparator, setAmountComparator] = useState("");
@@ -230,7 +233,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     <div data-barre-haut className="grid w-full min-w-0 max-sm:grid-cols-4 max-sm:gap-x-1 grid-cols-1 items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.2fr)_minmax(0,.7fr)_repeat(3,max-content)] xl:grid-cols-[repeat(3,minmax(5rem,1fr))_minmax(7rem,1.2fr)_minmax(4rem,.7fr)_repeat(3,max-content)]">
       <select className="input min-w-0 w-full max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" aria-label="Statut des élèves" value={page.status} onChange={(event) => page.setStatus(event.target.value as CoordinationStudentStatus)}><option value="all">Tous</option><option value="active">Actifs</option><option value="archived">Archivés</option></select>
       <select aria-label="Classe" className="input min-w-0 w-full max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" value={classKey} disabled={!page.classChoicesReady} onChange={(event) => setClassKey(event.target.value)}><option value="">Toutes</option>{classChoices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}</select>
-      <select className="input min-w-0 w-full max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" aria-label="Option" value={page.option} disabled={!page.classChoicesReady} onChange={(event) => page.setOption(event.target.value)}><option value="">Toutes les options</option>{page.options.map((option) => <option key={option}>{option}</option>)}</select>
+      <select className="input min-w-0 w-full max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" aria-label="Option" value={page.option} disabled={!page.classChoicesReady} onChange={(event) => page.setOption(event.target.value)}><option value="">{phone ? "Options" : "Toutes les options"}</option>{page.options.map((option) => <option key={option}>{option}</option>)}</select>
       <PaidAmountDropdown value={amountComparator} onChange={setAmountComparator} options={amountOptions} className="max-sm:[&>button]:!gap-0.5 max-sm:[&>button]:!px-1 max-sm:[&>button]:!text-[11px] max-[399px]:[&>button>svg]:hidden"/>
       <MoneyInput value={amountThreshold} onChange={setAmountThreshold} className="input min-w-0 w-full max-sm:h-10 max-sm:!gap-0.5 max-sm:!px-1 max-sm:!text-[11px]" placeholder="Filtre" ariaLabel="Filtre" />
       {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule) ; ordinateur inchangé. */}

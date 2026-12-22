@@ -237,10 +237,15 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
   );
 }
 
+/** Compte rendu (petit lot n° 2) : espace insécable après « et avant », « : », « ; », « ? » et « ! » : jamais un guillemet ou un signe seul en début de ligne. */
+function frenchNbsp(text: string) {
+  return text.replace(/« /g, "«\u00a0").replace(/ (»|:|;|\?|!)/g, "\u00a0$1");
+}
+
 function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Report; userName: string; onOpenToPlace?: () => void; onClose: () => void }) {
   const toPlace = report.created.filter((item) => !item.student.className).length;
   const at = report.at;
-  const when = `le ${at.toLocaleDateString("fr-FR")} à ${at.getHours()} h ${String(at.getMinutes()).padStart(2, "0")}`;
+  const when = `le ${at.toLocaleDateString("fr-FR")} à\u00a0${at.getHours()}\u00a0h\u00a0${String(at.getMinutes()).padStart(2, "0")}`;
   return (
     <>
       <p className="text-[13px] text-slate-600">{report.fileName} · {when} · par {userName}</p>
@@ -250,12 +255,13 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
       </div>
       {report.created.length > 0 && <section className="min-w-0 rounded border border-slate-200 bg-white p-3" data-import-created>
         <h3 className="font-bold text-ink">Créés</h3>
-        <p className="mb-2 text-[13px] text-slate-600">Matricules donnés automatiquement.{toPlace > 0 && <> Les élèves « à placer » attendent leur classe dans « Élèves à placer » : ils ne doivent aucun frais tant qu'ils ne sont pas placés.</>}</p>
+        {/* Petit lot n° 2 (22/12/2026) : espaces insécables entre les guillemets et les mots, et avant « : » (jamais un guillemet seul à 320 px). */}
+        <p className="mb-2 text-[13px] text-slate-600">Matricules donnés automatiquement.{toPlace > 0 && <>{" Les élèves «\u00a0à placer\u00a0» attendent leur classe dans «\u00a0Élèves à\u00a0placer\u00a0»\u00a0: ils ne doivent aucun frais tant qu'ils ne sont pas placés."}</>}</p>
         <ul className="grid min-w-0 gap-1">
           {report.created.map(({ student }) => (
             <li key={student.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-slate-100 pt-1 text-sm">
               <span className="min-w-0 break-words font-semibold">{importRowFullName(student)}</span>
-              <span className={`min-w-0 break-words ${student.className ? "text-slate-600" : "font-semibold text-blue-900"}`}>{student.className ? [student.className, student.option].filter(Boolean).join(" ") : "À placer : pas encore de classe"}</span>
+              <span className={`min-w-0 break-words ${student.className ? "text-slate-600" : "font-semibold text-blue-900"}`}>{student.className ? [student.className, student.option].filter(Boolean).join(" ") : "À placer\u00a0: pas encore de classe"}</span>
               <span className="whitespace-nowrap text-slate-500"><Matricule value={student.matricule} /></span>
             </li>
           ))}
@@ -267,7 +273,7 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
         <h3 className="font-bold text-red-800">Refusées</h3>
         <p className="mb-2 text-[13px] text-slate-600">Rien n'a été créé pour ces lignes.</p>
         <ul className="grid min-w-0 gap-1">
-          {report.refused.map((row) => <li key={row.line} className="min-w-0 break-words border-t border-slate-100 pt-1 text-sm"><span className="font-semibold">Ligne {row.line} · {importRowFullName(row) || "sans nom"}</span> <span className="text-red-800">{row.message}</span></li>)}
+          {report.refused.map((row) => <li key={row.line} className="min-w-0 break-words border-t border-slate-100 pt-1 text-sm"><span className="font-semibold">Ligne {row.line} · {importRowFullName(row) || "sans nom"}</span> <span className="text-red-800">{frenchNbsp(row.message)}</span></li>)}
         </ul>
         <button type="button" className="secondary-button mt-3 w-full justify-center" onClick={() => void downloadRefusedRows(report.refused)}>Télécharger les lignes refusées (Excel)</button>
         <p className="mt-1 text-[13px] text-slate-600">Le fichier téléchargé garde ces {report.refused.length} {plural(report.refused.length, "ligne", "lignes")} avec la raison à côté : corrigez-les, puis importez-le de nouveau.</p>
