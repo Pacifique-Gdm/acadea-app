@@ -5,6 +5,13 @@ const BRAND_CACHE = `${CACHE_VERSION}-brand`;
 // Dernière page d'accueil dont TOUS les fichiers sont gardés : seule sûre quand le site ne répond pas.
 const COMPLETE_SHELL = "/__acadea-page-complete";
 const COMPLETE_FILES = "/__acadea-fichiers-complets";
+// Fichier de la construction dont le nom porte l'empreinte de son contenu : il ne change jamais sous ce nom.
+const IMMUTABLE_ASSET = /^\/assets\/[a-zA-Z0-9_./-]+-[a-zA-Z0-9_-]{8,}\.(js|css)$/;
+
+function acceptedAssetType(path, type) {
+  return (path.endsWith(".js") && type.includes("javascript")) || (path.endsWith(".css") && type.includes("css"));
+}
+
 const APP_SHELL = [
   "/manifest.webmanifest",
   "/favicon.png",
@@ -69,18 +76,23 @@ self.addEventListener("message", (event) => {
         }
         const shell = await fetch("/", { cache: "no-store", credentials: "same-origin" });
         if (!shell.ok || !shell.headers.get("content-type")?.includes("text/html")) throw new Error("Interface indisponible.");
+        const shellCache = await caches.open(SHELL_CACHE);
+        const assetCache = await caches.open(ASSET_CACHE);
         const assets = await Promise.all(manifest.assets.map(async (path) => {
+          // Gain 1 (22/12/2026) : un fichier déjà gardé n'est pas retéléchargé. Son nom contient l'empreinte de son
+          // contenu (« index-Ce_ry8lX.js ») : un fichier modifié porte un autre nom, donc il manque et il est téléchargé.
+          if (IMMUTABLE_ASSET.test(path)) {
+            const kept = await assetCache.match(path, { ignoreVary: true });
+            if (kept && kept.ok && acceptedAssetType(path, kept.headers.get("content-type") || "")) return [path, null];
+          }
           const response = await fetch(path, { cache: "no-store", credentials: "same-origin" });
-          const type = response.headers.get("content-type") || "";
-          if (!response.ok || !((path.endsWith(".js") && type.includes("javascript")) || (path.endsWith(".css") && type.includes("css")))) {
+          if (!response.ok || !acceptedAssetType(path, response.headers.get("content-type") || "")) {
             throw new Error(`Fichier indisponible : ${path}`);
           }
           return [path, response];
         }));
-        const shellCache = await caches.open(SHELL_CACHE);
-        const assetCache = await caches.open(ASSET_CACHE);
         // Les fichiers d'abord, la page ensuite : la copie gardée reste utilisable à chaque instant.
-        await Promise.all(assets.map(([path, response]) => assetCache.put(path, response)));
+        await Promise.all(assets.filter(([, response]) => response).map(([path, response]) => assetCache.put(path, response)));
         await shellCache.put(COMPLETE_SHELL, shell.clone());
         await shellCache.put("/", shell);
         await shellCache.put(COMPLETE_FILES, new Response(JSON.stringify(manifest.assets), { headers: { "Content-Type": "application/json" } }));
