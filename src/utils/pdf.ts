@@ -119,7 +119,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
   const fixedWeights = columns.length > 0 && columns.every((column) => (column.weight ?? 0) > 0);
   const columnWidths = fit && !fixedWeights ? [] : buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
-  const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? escapePdfHtml(value) : escapePdfHtml(value);
+  const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? pdfHyphenatedWordsHtml(String(value)) : escapePdfHtml(value);
   // Nombre, montant ou téléphone (« 450 000,50 FC », « +243 99 000 11 22 ») : jamais coupé, même pour un tableau large.
   const keepLine = (value: string | number) => fit && String(value).length <= 26 && /^[+\u2212-]?[\d\s\u00a0\u202f.,/:]+\s?(?:\$|FC|USD|CDF|%)?$/.test(String(value).trim()) ? " pdf-keepline" : "";
   const nowrap = (value: string | number) => fit && String(value).length <= PDF_FIT_NOWRAP_MAX && !String(value).includes("\n") ? " pdf-nowrap" : "";
@@ -161,6 +161,11 @@ function pdfBreakableEmailHtml(value: string) {
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)) return undefined;
   const parts = value.replace("@", "@\u0000").replace(/\./g, "\u0000.").split("\u0000").filter(Boolean);
   return parts.map((part) => `<span class="pdf-email-part">${escapePdfHtml(part)}</span>`).join("<wbr>");
+}
+
+/** Mot composé (« Ange-Désiré », « Kabeya-Ilunga ») gardé en un seul morceau : retour à la ligne seulement entre les mots (22/12/2026). */
+function pdfHyphenatedWordsHtml(value: string) {
+  return value.split(/(\s+)/).map((part) => /\p{L}-\p{L}/u.test(part) ? `<span class="pdf-email-part">${escapePdfHtml(part)}</span>` : escapePdfHtml(part)).join("");
 }
 
 function buildPdfColumnWidths<T>(columns: PdfTableColumn<T>[], renderedRows: Array<Array<string | number>>) {
