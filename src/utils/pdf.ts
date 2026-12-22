@@ -119,6 +119,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
   const fixedWeights = columns.length > 0 && columns.every((column) => (column.weight ?? 0) > 0);
   const columnWidths = fit && !fixedWeights ? [] : buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
+  const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? escapePdfHtml(value) : escapePdfHtml(value);
   const nowrap = (value: string | number) => fit && String(value).length <= PDF_FIT_NOWRAP_MAX && !String(value).includes("\n") ? " pdf-nowrap" : "";
 
   return `
@@ -139,7 +140,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
                   (row, rowIndex) => `
                     <tr${options.rowClass?.(rows[rowIndex]) ? ` class="${options.rowClass(rows[rowIndex])}"` : ""}>
                       ${columns
-                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}"><span class="cell-inner">${escapePdfHtml(row[columnIndex])}</span></td>`)
+                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}"><span class="cell-inner">${cellHtml(row[columnIndex])}</span></td>`)
                         .join("")}
                     </tr>
                   `,
@@ -151,6 +152,13 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
       ${options.footerHtml ? `<tfoot>${options.footerHtml}</tfoot>` : ""}
     </table>
   `;
+}
+
+/** Adresse e-mail : morceaux insécables, coupure permise seulement après « @ » ou avant un point (22/12/2026). */
+function pdfBreakableEmailHtml(value: string) {
+  if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)) return undefined;
+  const parts = value.replace("@", "@\u0000").replace(/\./g, "\u0000.").split("\u0000").filter(Boolean);
+  return parts.map((part) => `<span class="pdf-email-part">${escapePdfHtml(part)}</span>`).join("<wbr>");
 }
 
 function buildPdfColumnWidths<T>(columns: PdfTableColumn<T>[], renderedRows: Array<Array<string | number>>) {
@@ -654,12 +662,14 @@ export function paginateConsolidatedGradeTables(element: HTMLElement, pageHeight
  */
 export function relaxOverflowingFitTables(element: HTMLElement) {
   element.querySelectorAll<HTMLTableElement>("table.pdf-table--fit").forEach((table) => {
-    const available = table.parentElement?.clientWidth ?? element.clientWidth;
+    const style = typeof getComputedStyle === "function" ? getComputedStyle(table) : undefined;
+    const margins = (Number.parseFloat(style?.marginLeft ?? "") || 0) + (Number.parseFloat(style?.marginRight ?? "") || 0);
+    const available = (table.parentElement?.clientWidth ?? element.clientWidth) - margins;
     const overflows = () => table.scrollWidth > available + 1;
     if (!overflows()) return;
     table.classList.add("pdf-table--fit-wrap");
     if (!overflows()) return;
-    const start = Number.parseFloat(getComputedStyle(table).fontSize) || 11;
+    const start = Number.parseFloat(style?.fontSize ?? "") || 11;
     for (let size = start - 0.5; size >= 8.5; size -= 0.5) {
       table.style.fontSize = `${size}px`;
       table.querySelectorAll<HTMLElement>("th").forEach((cell) => { cell.style.fontSize = `${size}px`; });
@@ -1495,6 +1505,9 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
     /* Mise en page des listes (22/12/2026) : jamais un mot coupé au milieu ; valeurs courtes sur une ligne. */
     .acadea-pdf table.pdf-table--fit th, .acadea-pdf table.pdf-table--fit th *,
     .acadea-pdf table.pdf-table--fit td, .acadea-pdf table.pdf-table--fit td * { overflow-wrap: normal; word-break: normal; }
+    /* Tableau posé sans cadre de section : même marge que les sections, jamais plus large que la marge. */
+    .acadea-pdf > table.pdf-table--fit, .acadea-pdf > .info-grid:has(~ table.pdf-table--fit) { margin-left: 18px; margin-right: 18px; width: calc(100% - 36px); max-width: calc(100% - 36px); }
+    .acadea-pdf table.pdf-table--fit .pdf-email-part { white-space: nowrap; }
     .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-wrap) td.pdf-nowrap, .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-wrap) td.pdf-nowrap * { white-space: nowrap; }
     .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th *,
     .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td * { overflow-wrap: anywhere; white-space: normal; }

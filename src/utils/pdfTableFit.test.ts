@@ -85,4 +85,25 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
     expect(never.classes.has("pdf-table--fit-relaxed")).toBe(true);
     expect(Number.parseFloat(never.style.fontSize)).toBe(8.5);
   });
+  it("e-mail : coupure seulement après « @ » ou avant un point, jamais au tiret", () => {
+    const html = pdfFitTable([{ header: "E-mail", render: (row: { e: string }) => row.e }], [{ e: "beatrice.kabeya@ecole-fictive.test" }], "Vide");
+    expect(html).toContain('<span class="pdf-email-part">beatrice</span><wbr><span class="pdf-email-part">.kabeya@</span><wbr><span class="pdf-email-part">ecole-fictive</span><wbr><span class="pdf-email-part">.test</span>');
+    // Sans l'option, aucun changement ; texte ordinaire jamais découpé.
+    expect(pdfTable([{ header: "E-mail", render: (row: { e: string }) => row.e }], [{ e: "a@b.cd" }], "Vide")).not.toContain("pdf-email-part");
+    expect(pdfFitTable([{ header: "Nom", render: (row: { e: string }) => row.e }], [{ e: "Kabeya Ilunga" }], "Vide")).not.toContain("pdf-email-part");
+  });
+
+  it("tableau sans cadre de section : mesuré contre la marge, pas contre toute la page", () => {
+    const original = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = (() => ({ fontSize: "11px", marginLeft: "18px", marginRight: "18px" })) as never;
+    try {
+      const classes = new Set<string>();
+      // 700 px de page, 36 px de marges : 680 px dépasse la marge (664 px disponibles).
+      const table = { classes, style: { fontSize: "" }, parentElement: { clientWidth: 700 }, classList: { add: (name: string) => classes.add(name) }, querySelectorAll: () => [], scrollWidth: 680 };
+      relaxOverflowingFitTables({ clientWidth: 700, querySelectorAll: () => [table] } as unknown as HTMLElement);
+      expect(classes.has("pdf-table--fit-wrap")).toBe(true);
+    } finally {
+      globalThis.getComputedStyle = original;
+    }
+  });
 });
