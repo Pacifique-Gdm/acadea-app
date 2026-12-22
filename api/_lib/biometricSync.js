@@ -341,6 +341,26 @@ export function resolveArrivalRule(settings, person, schoolDay) {
 }
 
 /** Présent si l'arrivée est à l'heure limite ou avant, en retard après ; sans règle : présent, marqué « heure de retard non réglée ». */
+/**
+ * Règle arrivée / départ (demande de Pacifique, 22/12/2026) : un passage à 10 minutes ou plus après un passage
+ * plus tôt du même jour, de la même personne, est un DÉPART, même si ce premier passage était « à vérifier ».
+ * Un départ n'écrit jamais la présence de l'élève (donc jamais « en retard »). Passages ignorés et numéros inconnus
+ * ne comptent pas comme arrivée. Lecture seule : aucun passage déjà enregistré n'est modifié.
+ */
+export const DEPARTURE_MIN_GAP_MINUTES = 10;
+export function isDepartureAfter(earlierPassages, personType, minutes) {
+  return earlierPassages.some((passage) => {
+    if (passage.personType !== personType || passage.outcome === "unknown_person" || passage.resolution?.action === "ignored") return false;
+    const earlier = parseTime(passage.resolution?.acceptedLocalTime ?? passage.correctedLocalTime ?? passage.localTime);
+    return earlier !== null && minutes - earlier >= DEPARTURE_MIN_GAP_MINUTES;
+  });
+}
+
+async function readDayPassages(db, schoolId, personId, localDate) {
+  const snapshot = await db.collection("biometricPassages").where("schoolId", "==", schoolId).where("personId", "==", personId).where("localDate", "==", localDate).get();
+  return snapshot.docs.map((doc) => doc.data());
+}
+
 export function arrivalStatus(minutes, lateAfter) {
   const limit = parseTime(lateAfter);
   if (limit === null) return { status: "present", ruleMissing: true };
@@ -459,6 +479,12 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
         outcome = status;
       }
     }
+    // Départ : passage compté à 10 minutes ou plus après un passage plus tôt du même jour (règle arrivée / départ).
+    let departure = false;
+    if (person && (status === "present" || status === "late")) {
+      departure = isDepartureAfter(await readDayPassages(db, schoolId, person.id, time.localDate), person.type, time.minutes);
+      if (departure) flags.push("departure");
+    }
 
     const passageRef = db.doc(`biometricPassages/${id}`);
     const passage = {
@@ -481,7 +507,7 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
       let attendancePrior = null;
       const enrollmentRef = person ? db.doc(`biometricPersonNumbers/${enrollmentId(schoolId, person.type, person.id)}`) : null;
       const enrollmentPrior = enrollmentRef ? await transaction.get(enrollmentRef) : null;
-      if (person?.type === "student" && (status === "present" || status === "late")) {
+      if (person?.type === "student" && (status === "present" || status === "late") && !departure) {
         attendanceRef = db.doc(`attendance/${attendanceId(schoolId, schoolYearId, person.id, time.localDate)}`);
         attendancePrior = await transaction.get(attendanceRef);
       }

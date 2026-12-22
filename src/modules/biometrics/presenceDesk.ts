@@ -203,8 +203,9 @@ export function countedPassage(passage: BiometricPassageRow): CountedPassage | n
 export function arrivalDeparture(passages: BiometricPassageRow[]): { arrival: CountedPassage | null; departure: CountedPassage | null } {
   const counted = passages.map(countedPassage).filter((item): item is CountedPassage => Boolean(item))
     .sort((left, right) => left.time.localeCompare(right.time) || String(left.passage.occurredAt).localeCompare(String(right.passage.occurredAt)));
-  const arrival = counted[0] ?? null;
-  if (!arrival) return { arrival: null, departure: null };
+  // Passage marqué « départ » par le serveur (arrivée encore « à vérifier », 22/12/2026) : jamais une arrivée.
+  const arrival = counted.find((item) => !item.passage.flags?.includes("departure")) ?? null;
+  if (!arrival) return { arrival: null, departure: counted[counted.length - 1] ?? null };
   const last = counted[counted.length - 1];
   const start = minutesOf(arrival.time);
   const end = minutesOf(last.time);
@@ -269,7 +270,7 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
       const origin = toCheck.outcome === "incomplete"
         ? `${verificationLabel(toCheck.verification)} seule : carte et empreinte exigées`
         : `Terminal ${hourText(toCheck.localTime)}, écart ${driftText(toCheck.clockDriftSeconds)}`;
-      return { person, state: "to_check", time: toCheck.correctedLocalTime ?? toCheck.localTime, departure: null, verification: toCheck.verification, passage: toCheck, origin: withDeletedTerminal(origin, toCheck) };
+      return { person, state: "to_check", time: toCheck.correctedLocalTime ?? toCheck.localTime, departure: departure?.time ?? null, verification: toCheck.verification, passage: toCheck, origin: withDeletedTerminal(origin, toCheck) };
     }
     // 3. Passé un jour sans classe : ni présent ni absent.
     const offDay = own.find((passage) => passage.outcome === "not_school_day" && !passage.resolution);
