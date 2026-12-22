@@ -120,6 +120,8 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
   const columnWidths = fit && !fixedWeights ? [] : buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
   const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? escapePdfHtml(value) : escapePdfHtml(value);
+  // Nombre, montant ou téléphone (« 450 000,50 FC », « +243 99 000 11 22 ») : jamais coupé, même pour un tableau large.
+  const keepLine = (value: string | number) => fit && String(value).length <= 26 && /^[+\u2212-]?[\d\s\u00a0\u202f.,/:]+\s?(?:\$|FC|USD|CDF|%)?$/.test(String(value).trim()) ? " pdf-keepline" : "";
   const nowrap = (value: string | number) => fit && String(value).length <= PDF_FIT_NOWRAP_MAX && !String(value).includes("\n") ? " pdf-nowrap" : "";
 
   return `
@@ -140,7 +142,7 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
                   (row, rowIndex) => `
                     <tr${options.rowClass?.(rows[rowIndex]) ? ` class="${options.rowClass(rows[rowIndex])}"` : ""}>
                       ${columns
-                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}"><span class="cell-inner">${cellHtml(row[columnIndex])}</span></td>`)
+                        .map((column, columnIndex) => `<td class="${column.align ? `align-${column.align}` : ""}${nowrap(row[columnIndex])}${keepLine(row[columnIndex])}"><span class="cell-inner">${cellHtml(row[columnIndex])}</span></td>`)
                         .join("")}
                     </tr>
                   `,
@@ -1507,7 +1509,8 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
     .acadea-pdf table.pdf-table--fit td, .acadea-pdf table.pdf-table--fit td * { overflow-wrap: normal; word-break: normal; }
     /* Tableau posé sans cadre de section : même marge que les sections, jamais plus large que la marge. */
     .acadea-pdf > table.pdf-table--fit, .acadea-pdf > .info-grid:has(~ table.pdf-table--fit) { margin-left: 18px; margin-right: 18px; width: calc(100% - 36px); max-width: calc(100% - 36px); }
-    .acadea-pdf table.pdf-table--fit .pdf-email-part { white-space: nowrap; }
+    .acadea-pdf table.pdf-table--fit .pdf-email-part,
+    .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-relaxed) td.pdf-keepline, .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-relaxed) td.pdf-keepline * { white-space: nowrap; }
     .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-wrap) td.pdf-nowrap, .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-wrap) td.pdf-nowrap * { white-space: nowrap; }
     .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th *,
     .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td * { overflow-wrap: anywhere; white-space: normal; }

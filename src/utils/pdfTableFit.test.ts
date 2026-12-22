@@ -106,4 +106,9 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
       globalThis.getComputedStyle = original;
     }
   });
+  it("montants et téléphones jamais coupés, même quand le tableau est trop large", () => {
+    const html = pdfFitTable([{ header: "Valeur", render: (row: { v: string }) => row.v }], [{ v: "450 000,50 FC" }, { v: "+243 99 000 11 22" }, { v: "1 212,75 $" }, { v: "Kabeya Ilunga" }], "Vide");
+    expect(html.match(/pdf-keepline/g)).toHaveLength(3);
+    expect(html).not.toMatch(/pdf-keepline"><span class="cell-inner">Kabeya/);
+  });
 });
