@@ -17,7 +17,7 @@ await mkdir(outDir, { recursive: true });
 
 const bundlePath = resolve(outDir, "essai-bundle.js");
 await build({
-  entryPoints: [resolve(here, "entree.ts")], outfile: bundlePath, bundle: true, platform: "browser", format: "iife", logLevel: "warning",
+  entryPoints: [resolve(here, "entree.mts")], outfile: bundlePath, bundle: true, platform: "browser", format: "iife", logLevel: "warning",
   define: { "import.meta.env": JSON.stringify({ DEV: false, VITE_APP_ENV: "staging", VITE_FIREBASE_API_KEY: "essai", VITE_FIREBASE_AUTH_DOMAIN: "acadea-staging.firebaseapp.com", VITE_FIREBASE_PROJECT_ID: "acadea-staging", VITE_FIREBASE_STORAGE_BUCKET: "acadea-staging.firebasestorage.app", VITE_FIREBASE_MESSAGING_SENDER_ID: "123", VITE_FIREBASE_APP_ID: "1:123:web:test" }), __ACADEA_APP_VERSION__: JSON.stringify("essai") },
   plugins: [{
     name: "url-en-donnees",

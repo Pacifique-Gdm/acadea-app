@@ -1,3 +1,4 @@
+// Fichier .mts : lu seulement par esbuild (navigateur), hors de la vérification tsconfig.node (scripts/**/*.ts, sans DOM).
 /**
  * Essai « PDF en vrai texte » : fabrique chaque PDF d'Acadéa avec des données fictives, avec l'ancien moteur (image)
  * puis le nouveau (vrai texte). Utilisé seulement par `essai.mjs` (navigateur Chromium local), jamais par l'application.
