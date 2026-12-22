@@ -78,12 +78,12 @@ export function TerminalExportPanel({ schoolId, schoolYearId, schoolName, studen
       </Notice>
       {result.rows.length > LARGE_EXPORT_COUNT && <Notice tone="wait" data-terminal-export-large>{LARGE_EXPORT_MESSAGE}</Notice>}
       {result.toPlace > 0 && <Notice tone="wait" data-terminal-export-to-place>{`${result.toPlace} élève${result.toPlace > 1 ? "s" : ""} à placer non inclus : placez-les d'abord dans une classe (Menu → Élèves à placer).`}</Notice>}
-      {result.leftOut.length > 0 && <div className="grid min-w-0 gap-1 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" data-terminal-export-left-out>
-        <b className="break-words">{`Non inclus (${personWord(result.leftOut.length)}) : à compléter dans la fiche, puis exporter de nouveau.`}</b>
-        <ul className="grid min-w-0 gap-1">
+      {result.leftOut.length > 0 && <Notice tone="wait" data-terminal-export-left-out>
+        <span className="block break-words font-bold">{`Non inclus (${personWord(result.leftOut.length)}) : à compléter dans la fiche, puis exporter de nouveau.`}</span>
+        <ul className="mt-1 grid min-w-0 gap-1">
           {result.leftOut.map((item, index) => <li key={`${item.name}-${index}`} className="min-w-0 break-words"><span className="font-semibold">{item.name}</span> : {item.missing}</li>)}
         </ul>
-      </div>}
+      </Notice>}
     </div>}
   </section>;
 }
