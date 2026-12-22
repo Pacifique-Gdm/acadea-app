@@ -87,7 +87,20 @@ try {
   await page.evaluate(() => {
     new MutationObserver((records) => {
       for (const record of records) for (const node of record.addedNodes) {
-        if (node instanceof HTMLElement && node.classList.contains("acadea-pdf")) requestAnimationFrame(() => { window.__acadeaPdfHtmlText = node.innerText; });
+        if (node instanceof HTMLElement && node.classList.contains("acadea-pdf")) requestAnimationFrame(() => {
+          window.__acadeaPdfHtmlText = node.innerText;
+          window.__acadeaPdfOverflow = [];
+          // Débordement : un tableau plus large que le cadre du titre (marge de la page).
+          // Mesure répétée tant que la page existe (après le chargement des polices et le filet de sécurité).
+          const measure = () => {
+            if (!node.isConnected) return;
+            const frame = node.querySelector(".document-title")?.getBoundingClientRect();
+            window.__acadeaPdfOverflow = frame ? [...node.querySelectorAll("table")].map((table) => table.getBoundingClientRect())
+              .filter((box) => box.left < frame.left - 1 || box.right > frame.right + 1).map((box) => `${Math.round(frame.left - box.left)} px à gauche, ${Math.round(box.right - frame.right)} px à droite`) : [];
+            setTimeout(measure, 150);
+          };
+          measure();
+        });
       }
     }).observe(document.body, { childList: true });
   });
@@ -106,6 +119,8 @@ try {
       });
       const milliseconds = Date.now() - started;
       const htmlText = await page.evaluate(() => window.__acadeaPdfHtmlText ?? "");
+      const overflow = await page.evaluate(() => window.__acadeaPdfOverflow ?? []);
+      if (overflow.length) console.log(`DÉBORDEMENT ${item.name} ${mode} : ${overflow.length} tableau(x) — ${overflow[0]}`);
       await page.locator("[data-pdf-close]").click();
       const bytes = Buffer.from(dataUrl.split(",")[1], "base64");
       await writeFile(resolve(outDir, `${item.name}-${mode}.pdf`), bytes);
