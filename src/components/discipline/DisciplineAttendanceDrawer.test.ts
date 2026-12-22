@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DisciplineAttendanceDrawer } from "./DisciplineAttendanceDrawer";
-import type { School, SchoolYear, SchoolClassRecord, Student } from "../../types";
+import type { AttendanceRecord, AttendanceSettings, School, SchoolYear, SchoolClassRecord, Student } from "../../types";
 
 describe("présences par classe opérationnelle", () => {
   it("sépare les subdivisions, conserve la classe vide et exclut l'autre établissement", () => {
@@ -26,5 +26,32 @@ describe("présences par classe opérationnelle", () => {
     expect((html.match(/<table/g) ?? []).length).toBe(3);
     expect((html.match(/Élève a/g) ?? []).length).toBe(1);
     expect((html.match(/Élève b/g) ?? []).length).toBe(1);
+  });
+});
+
+describe("écran Présence : « Absent » en rouge pour un jour de cours passé, comme le PDF (22/12/2026)", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const base = { schoolId: "s", schoolYearId: "y", section: "Primaire" as const, active: true };
+  const student = { ...base, id: "e1", nom: "Élève", postnom: "Fictif", prenom: "", matricule: "m1", className: "1ère Primaire", status: "ACTIVE", sexe: "F", birthDate: "2016-01-01", address: "", phone: "" } as Student;
+  const render = (attendance: AttendanceRecord[], settings?: AttendanceSettings) => renderToStaticMarkup(createElement(DisciplineAttendanceDrawer, {
+    students: [student], attendance, settings, allowedSections: ["Primaire"],
+    school: { id: "s", name: "Test", schoolType: "Primaire uniquement" } as School,
+    year: { id: "y", schoolId: "s", name: "Test" } as SchoolYear,
+    onSaveManualAttendance: async () => ({ created: 0, existing: 0, failed: 0 }),
+  }));
+  const monday = { id: "a1", schoolId: "s", schoolYearId: "y", studentId: "e1", attendanceDate: "2026-12-21", status: "present", source: "biometric" } as AttendanceRecord;
+
+  it("mercredi 23/12 : lundi présent, mardi « Absent » en rouge ; aujourd'hui et les jours à venir gardent « — »", () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-23T10:00:00"));
+    const html = render([monday]);
+    expect(html.match(/data-absent-jour-passe/g)).toHaveLength(1);
+    expect(html).toContain('class="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe="true">Absent</span>');
+    expect(html.match(/text-slate-300">—</g)).toHaveLength(4);
+  });
+
+  it("jour sans cours (mardi hors des jours de cours réglés) : « — », jamais « Absent »", () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-23T10:00:00"));
+    const html = render([monday], { id: "r", schoolId: "s", schoolYearId: "y", schoolDays: ["monday", "wednesday", "thursday", "friday"] } as AttendanceSettings);
+    expect(html).not.toContain("data-absent-jour-passe");
   });
 });
