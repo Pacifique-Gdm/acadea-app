@@ -94,7 +94,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const pending = useMemo(() => overview?.pending ?? [], [overview]);
   const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
   const accepted = useMemo(() => acceptedPassages(passages), [passages]);
-  // Règle arrivée / départ : le départ et les passages en plus ne sont jamais marqués « En retard ».
+  // Règle de l'arrivée : seul le 1er passage du jour peut être « En retard » ; les suivants sont des « passages en plus ».
   const roles = useMemo(() => passageRoles(passages), [passages]);
   const unknownNumbers = useMemo(() => groupUnknownNumbers(pending), [pending]);
   // Numéro déjà attribué à la main mais anciens passages pas encore comptés : « Les compter aussi » reste proposé.

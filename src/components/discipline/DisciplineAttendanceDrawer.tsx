@@ -48,7 +48,7 @@ type DisciplineAttendanceDrawerProps = {
   onSaveManualAttendance: (input: ManualAttendanceInput[]) => Promise<ManualAttendanceSaveResult>;
   /** Lot lectures 2 : lit (si besoin) les présences d'une semaine plus ancienne que la fenêtre chargée au départ. */
   onShowWeek?: (dateKeys: string[]) => Promise<AttendanceRecord[]>;
-  /** Point D (22/12/2026) : passages du terminal d'un jour (arrivée / départ), lus par le serveur. Remplaçable pour les essais. */
+  /** Point D (22/12/2026) : passages du terminal d'un jour (heure d'arrivée), lus par le serveur. Remplaçable pour les essais. */
   loadDayPassages?: (schoolId: string, date: string) => Promise<BiometricPassageRow[]>;
 };
 
@@ -427,7 +427,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     catch (loadError) { setError(loadErrorMessage(loadError)); return; }
     const recordsForPdf = new Map(attendanceByStudentDate);
     weekRecords.forEach((record) => { if (!recordsForPdf.has(`${record.studentId}__${record.attendanceDate}`)) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, record); });
-    // Point D (22/12/2026) : chaque jour affiche l'arrivée et le départ (règle : 1er passage / dernier, à 10 min ou plus).
+    // Point D (22/12/2026) : chaque jour affiche l'heure d'arrivée (1er passage qui compte) ; départ reporté à 2027.
     // Les passages sont lus jour par jour ; si la lecture échoue, la case garde le libellé de la présence enregistrée.
     const dayPassages = await Promise.all(weekDateKeys.map((dateKey) => loadDayPassages(school.id, dateKey).catch(() => [] as BiometricPassageRow[])));
     const passagesForPdf = groupStudentPassages(dayPassages.flat());

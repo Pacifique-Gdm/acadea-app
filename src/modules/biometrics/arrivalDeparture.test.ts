@@ -1,11 +1,11 @@
-// Règle arrivée / départ (demande de Pacifique, 22/12/2026) : élèves, enseignants et administratifs.
-// 1er passage = ARRIVÉE (seul lui décide du retard) ; dernier passage = DÉPART s'il est à 10 min ou plus de l'arrivée.
+// Règle de l'arrivée (22/12/2026) : élèves, enseignants et administratifs. 1er passage = ARRIVÉE (seul lui décide
+// du retard) ; les suivants sont des « passages en plus ». Départ reporté à 2027 (décision de Pacifique) : affiché nulle part.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AttendanceRecord } from "../../types";
 import type { BiometricDeskPerson, BiometricPassageRow } from "../../services/provisioning";
-import { arrivalDeparture, arrivalDepartureText, buildDaySheet, passageRoleLabel, passageRoles } from "./presenceDesk";
-import { staffAttendancePdfSection, weeklyAttendancePdfSections, weeklyCellText } from "../../utils/attendancePdf";
+import { buildDaySheet, dayArrival, passageRoleLabel, passageRoles } from "./presenceDesk";
+import { staffAttendancePdfSection, weeklyAttendancePdfSections, weeklyCellText, weeklyLegend } from "../../utils/attendancePdf";
 
 const NBSP = String.fromCharCode(0xa0);
 let n = 0;
@@ -16,85 +16,67 @@ const passage = (localTime: string, outcome: BiometricPassageRow["outcome"], ext
 const teacher: BiometricDeskPerson = { personType: "teacher", personId: "1", name: "Enseignant Fictif", terminalNumber: "PER000001", fingerprintAt: null, cardAt: null, last: null, role: "teacher", jobTitle: null, gender: "M" };
 const h = (value: string) => value.replace(" h ", `${NBSP}h${NBSP}`);
 
-describe("règle arrivée / départ", () => {
-  it("1 passage : il compte comme arrivée, le départ est « — »", () => {
-    const { arrival, departure } = arrivalDeparture([passage("07:55", "late")]);
+describe("règle de l'arrivée (départ reporté à 2027)", () => {
+  it("1 passage : il compte comme arrivée", () => {
+    const arrival = dayArrival([passage("07:55", "late")]);
     expect(arrival?.time).toBe("07:55");
     expect(arrival?.state).toBe("late");
-    expect(departure).toBeNull();
     const [row] = buildDaySheet([teacher], [passage("07:20", "present")]).rows;
-    expect(row).toMatchObject({ state: "present", time: "07:20", departure: null });
-    expect(arrivalDepartureText("07:20", null)).toBe(`${h("07 h 20")} / —`);
+    expect(row).toMatchObject({ state: "present", time: "07:20" });
+    expect(row).not.toHaveProperty("departure");
   });
 
-  it("2 passages à moins de 10 minutes : le deuxième ne compte pas comme un départ", () => {
-    const first = passage("07:20", "present");
-    const second = passage("07:28", "present");
-    const { arrival, departure } = arrivalDeparture([second, first]);
-    expect(arrival?.passage.id).toBe(first.id);
-    expect(departure).toBeNull();
-    expect(passageRoles([first, second]).get(second.id)).toBe("extra");
-    // Exactement 10 minutes : c'est un départ.
-    expect(arrivalDeparture([first, passage("07:30", "present")]).departure?.time).toBe("07:30");
-  });
-
-  it("2 passages normaux : arrivée le matin, départ l'après-midi", () => {
+  it("2 passages : le plus tôt est l'arrivée, l'autre un « passage en plus », jamais « Départ » ni « En retard »", () => {
     const morning = passage("07:20", "present");
     const evening = passage("15:30", "late");
     const [row] = buildDaySheet([teacher], [evening, morning]).rows;
-    expect(row).toMatchObject({ state: "present", time: "07:20", departure: "15:30" });
-    const roles = passageRoles([morning, evening]);
+    expect(row).toMatchObject({ state: "present", time: "07:20" });
+    const roles = passageRoles([evening, morning]);
     expect(roles.get(morning.id)).toBe("arrival");
-    expect(roles.get(evening.id)).toBe("departure");
+    expect(roles.get(evening.id)).toBe("extra");
+    expect(passageRoleLabel(roles.get(evening.id), "late")).toBe("Passage en plus");
+    expect(passageRoleLabel(roles.get(morning.id), "present")).toBe("Présent");
   });
 
-  it("3 passages : le premier est l'arrivée, le dernier le départ, celui du milieu ne compte pas", () => {
+  it("3 passages : seul le premier est l'arrivée ; aucun libellé « Départ » possible", () => {
     const passages = [passage("07:10", "present"), passage("12:00", "late"), passage("15:35", "late")];
-    const { arrival, departure } = arrivalDeparture(passages);
-    expect(arrival?.time).toBe("07:10");
-    expect(departure?.time).toBe("15:35");
     const roles = passageRoles(passages);
-    expect(passages.map((item) => roles.get(item.id))).toEqual(["arrival", "extra", "departure"]);
+    expect(passages.map((item) => roles.get(item.id))).toEqual(["arrival", "extra", "extra"]);
+    expect(passages.map((item) => passageRoleLabel(roles.get(item.id), item.outcome))).not.toContain("Départ");
   });
 
-  it("le retard se calcule seulement sur l'arrivée : un départ tardif ne dit jamais « En retard »", () => {
-    const passages = [passage("07:20", "present"), passage("15:30", "late")];
-    const [row] = buildDaySheet([teacher], passages).rows;
-    expect(row.state).toBe("present");
-    const roles = passageRoles(passages);
-    expect(passageRoleLabel(roles.get(passages[1].id), "late")).toBe("Départ");
-    expect(passageRoleLabel(roles.get(passages[0].id), "present")).toBe("Présent");
-    // Arrivée en retard : « En retard », même si le départ est à l'heure.
+  it("arrivée en retard : « En retard » ; un passage suivant à l'heure ne l'efface pas", () => {
     const lateDay = [passage("07:45", "late"), passage("15:30", "late")];
     expect(buildDaySheet([teacher], lateDay).rows[0].state).toBe("late");
     expect(passageRoleLabel(passageRoles(lateDay).get(lateDay[0].id), "late")).toBe("En retard");
   });
 
-  it("passage ignoré ou encore à vérifier : jamais arrivée ni départ", () => {
+  it("passage ignoré ou encore à vérifier : jamais l'arrivée", () => {
     const ignored = passage("06:00", "present", { resolution: { action: "ignored", byName: "X", at: null } });
-    const toCheck = passage("16:00", "to_check");
-    const { arrival, departure } = arrivalDeparture([ignored, passage("07:20", "present"), toCheck]);
-    expect(arrival?.time).toBe("07:20");
-    expect(departure).toBeNull();
+    const toCheck = passage("06:30", "to_check");
+    expect(dayArrival([ignored, toCheck, passage("07:20", "present")])?.time).toBe("07:20");
   });
 });
 
 describe("les deux fiches de présence en PDF", () => {
-  it("personnel : N°, Numéro terminal, Arrivée, Départ, Statut ; plus d'État ni d'Origine", () => {
+  it("personnel : N°, Nom, Fonction, Numéro terminal, Arrivée, Statut ; plus de Départ, d'État ni d'Origine", () => {
     const html = staffAttendancePdfSection([{ label: "Membres", value: 1 }], buildDaySheet([teacher], [passage("07:20", "present"), passage("15:30", "late")]).rows);
-    for (const header of ["N°", "Numéro terminal", "Arrivée", "Départ", "Statut"]) expect(html).toContain(`<span class="cell-inner">${header}</span>`);
+    for (const header of ["N°", "Nom", "Fonction", "Numéro terminal", "Arrivée", "Statut"]) expect(html).toContain(`<span class="cell-inner">${header}</span>`);
+    expect(html).not.toContain("Départ");
     expect(html).not.toContain("Numéro pour le terminal");
     expect(html).not.toContain(">État<");
     expect(html).not.toContain(">Origine<");
-    expect(html).toContain(h("15 h 30"));
+    expect(html).toContain(h("07 h 20"));
+    expect(html).not.toContain(h("15 h 30"));
     expect(html).toContain("presence-pdf");
     expect(html).toContain("border: 1px solid #94a3b8");
   });
 
-  it("hebdomadaire : chaque jour affiche arrivée / départ au lieu de « Présent »", () => {
+  it("hebdomadaire : chaque jour affiche l'heure d'arrivée seule au lieu de « Présent »", () => {
     const student = (time: string, outcome: BiometricPassageRow["outcome"]) => passage(time, outcome, { personType: "student", personId: "s1" });
-    expect(weeklyCellText(undefined, [student("07:55", "present"), student("15:30", "late")])).toBe(`${h("07 h 55")} / ${h("15 h 30")}`);
-    expect(weeklyCellText(undefined, [student("07:55", "late")])).toBe(`${h("07 h 55")}${NBSP}R / —`);
+    expect(weeklyCellText(undefined, [student("07:55", "present"), student("15:30", "late")])).toBe(h("07 h 55"));
+    expect(weeklyCellText(undefined, [student("07:55", "late")])).toBe(`${h("07 h 55")}${NBSP}R`);
+    expect(weeklyLegend).toBe("Chaque jour : heure d'arrivée. R = arrivée en retard ; « — » = aucune arrivée ; (M) = présence saisie à la main.");
     const manual = { status: "absent", source: "manual" } as AttendanceRecord;
     expect(weeklyCellText(manual, undefined)).toBe("Absent (M)");
     expect(weeklyCellText({ status: "present", source: "biometric" } as AttendanceRecord, undefined)).toBe("Présent");
@@ -107,7 +89,9 @@ describe("les deux fiches de présence en PDF", () => {
       passages: new Map([["s1__2026-12-22", [student("07:55", "present"), student("15:30", "late")]]]),
     });
     expect(section).toContain("N°");
-    expect(section).toContain(`${h("07 h 55")} / ${h("15 h 30")}`);
+    expect(section).toContain(`<span class="cell-inner">${h("07 h 55")}</span>`);
+    expect(section).not.toContain(h("15 h 30"));
+    expect(section).not.toContain("départ");
     expect(section).not.toContain(">Présent<");
     expect(section).not.toContain('class="info-grid');
   });
