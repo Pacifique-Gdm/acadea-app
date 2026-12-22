@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
+import manageSchool from "../api/manage-school.js";
 import { fixture } from "./support/emulatorRecipe";
 import { buildXlsx } from "../src/services/studentExcelFile";
 import { IMPORT_HEADERS } from "../src/utils/studentExcelImport";
@@ -160,7 +161,8 @@ test("petit lot d'affichage 1.86.2 (captures)", async ({ browser }) => {
 
     // 1. Super admin : drawer « Terminal biométrique » (carte, formulaire « Annuler | Enregistrer le terminal »).
     {
-      const { page, context } = await f.session(browser, "super_admin", {});
+      // Liste des écoles et chiffres de la plateforme : lus par le serveur (sinon l'école disparaît sur grand écran).
+      const { page, context } = await f.session(browser, "super_admin", { "/api/manage-school": manageSchool, "/api/provision-school-account": provision });
       try {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.waitForTimeout(3000);
