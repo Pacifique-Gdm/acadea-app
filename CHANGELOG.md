@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.88.3] — 2026-12-22 — Correction
+- PDF sans e-mail : liste des parents et fiche individuelle du personnel ; mot composé jamais coupé ; noms de personne sur une ligne
+
 ## [1.88.2] — 2026-12-22 — Correction
 - Liste du personnel en PDF : sans colonne E-mail, tableau dans la marge, noms sur une ligne, « — » pour les sections vides
 
