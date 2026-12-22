@@ -552,7 +552,14 @@ html.dark .acadea-shimmer::after {
 /* Bouton « PDF » sur tablette (15/12/2026) : filtres sur 2 colonnes, il reste dans celle de droite même seul sur sa ligne. */
 @media screen and (min-width: 640px) and (max-width: 1023.98px) {
   .sm\:grid-cols-2 > .pdf-export-button { grid-column-start: 2; }
+  /* Petit lot n° 2 (22/12/2026) : seul sur sa ligne (rang impair parmi les éléments visibles), il prend toute la largeur :
+     plus de trou à gauche du bouton « PDF » sur tablette verticale. */
+  .sm\:grid-cols-2 > .pdf-export-button:nth-child(odd of :not(.sm\:hidden)) { grid-column: 1 / -1; }
 }
+/* Site d'essai (petit lot n° 2) : sur téléphone et tablette verticale, les fenêtres (drawers) commencent SOUS la bande
+   orange « ENVIRONNEMENT DE TEST » (hauteur réservée : 2,25 rem, 2,5 rem dès 640 px), jamais dessous. */
+body:has([data-environment-banner]) [data-drawer-overlay] { top: 2.25rem; }
+@media screen and (min-width: 640px) { body:has([data-environment-banner]) [data-drawer-overlay] { top: 2.5rem; } }
 
 /* Esthétique, point 3 : montants. Chiffres de même largeur partout ; dans les tableaux, les
    cellules qui contiennent seulement un montant (marquées par src/utils/moneyLayout.ts) sont

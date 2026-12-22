@@ -193,6 +193,11 @@ export function subscribeToExamPendingStudents(schoolId: string, onData: (items:
   }, onError);
 }
 
+/** Sans base (démonstration, rendu d'essai), aucune liste de classes n'arrivera : l'écran n'attend pas. */
+export function schoolClassesAreLive() {
+  return Boolean(db);
+}
+
 export function subscribeToSchoolClasses(schoolId: string, schoolYearId: string, onData: (items: SchoolClassRecord[]) => void, onError: (error: Error) => void) {
   if (!db) return () => undefined;
   return onSnapshot(query(collection(db as Firestore, "classes"), where("schoolId", "==", schoolId), where("schoolYearId", "==", schoolYearId)), (snapshot) => {
