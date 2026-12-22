@@ -1496,10 +1496,12 @@ export function PlatformModule({
                     <textarea value={terminalForm.notes} onChange={(event) => setTerminalForm((current) => ({ ...current, notes: event.target.value }))} className="input min-h-24" />
                   </label>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <button onClick={askCloseTerminalForm} className="secondary-button justify-center" type="button">Annuler</button>
-                  <button onClick={saveTerminal} className="primary-button justify-center" type="button">
-                    <CheckCircle2 className="h-4 w-4" /> Enregistrer le terminal
+                {/* Petit lot 1.86.2 : « Annuler | Enregistrer le terminal » toujours à 50/50 (même largeur, même hauteur),
+                    à toutes les tailles ; le texte passe à la ligne entre les mots au lieu d'être coupé. */}
+                <div className="grid grid-cols-2 gap-2" data-terminal-form-actions>
+                  <button onClick={askCloseTerminalForm} className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center sm:px-4" type="button">Annuler</button>
+                  <button onClick={saveTerminal} className="primary-button h-full w-full justify-center whitespace-normal px-2 text-center sm:px-4" type="button">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" /> <span className="min-w-0">Enregistrer le terminal</span>
                   </button>
                 </div>
               </div>

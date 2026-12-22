@@ -260,7 +260,8 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
             </li>
           ))}
         </ul>
-        {toPlace > 0 && onOpenToPlace && <button type="button" className="primary-button mt-3 w-full justify-center" onClick={onOpenToPlace}>Ouvrir « Élèves à placer » ({toPlace})</button>}
+        {/* Petit lot 1.86.2 : espaces insécables : « Élèves à placer » (1) reste d'un bloc, seul « Ouvrir » peut être au-dessus (jamais « (1) » seul à 320 px). */}
+        {toPlace > 0 && onOpenToPlace && <button type="button" className="primary-button mt-3 w-full justify-center whitespace-normal text-center" onClick={onOpenToPlace}>{`Ouvrir «\u00a0Élèves\u00a0à\u00a0placer\u00a0»\u00a0(${toPlace})`}</button>}
       </section>}
       {report.refused.length > 0 && <section className="min-w-0 rounded border border-red-200 bg-white p-3" data-import-refused>
         <h3 className="font-bold text-red-800">Refusées</h3>

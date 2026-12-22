@@ -132,6 +132,16 @@ export function deletedTerminalText(passage: Pick<BiometricPassageRow, "deletedT
   return passage.deletedTerminalSerial ? `Terminal supprimé (${passage.deletedTerminalSerial})` : "Terminal supprimé";
 }
 
+/**
+ * Dernier envoi des terminaux (petit lot 1.86.2). L'heure est lue sur la fiche des terminaux encore enregistrés ;
+ * un terminal supprimé n'a plus de fiche, mais ses passages restent listés. « aucun envoi reçu » n'est donc dit
+ * que s'il n'y a vraiment aucun passage ; sinon l'heure du dernier envoi connue, ou rien.
+ */
+export function lastTerminalSend(terminals: ReadonlyArray<{ lastSyncAt?: string | null }>, passageCount: number) {
+  const lastSync = terminals.map((terminal) => terminal.lastSyncAt).filter((value): value is string => Boolean(value)).sort().pop() ?? null;
+  return { lastSync, nothingReceived: !lastSync && passageCount === 0 };
+}
+
 /** Passages à vérifier (heure du terminal fausse, vérification incomplète), encore à traiter, tous jours confondus. */
 export function passagesToCheck(pending: BiometricPassageRow[]) {
   return pending.filter((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && passage.personId && !passage.resolution);

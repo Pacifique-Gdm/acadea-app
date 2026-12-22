@@ -203,7 +203,7 @@ describe("écran Élèves : « Inscrire un élève » | « Importer les élèves
   it("compte rendu : aucun frais tant qu'ils ne sont pas placés, et le nombre d'élèves à placer", () => {
     const drawer = readFileSync("src/components/students/ImportStudentsDrawer.tsx", "utf8");
     expect(drawer).toContain("ils ne doivent aucun frais tant qu'ils ne sont pas placés");
-    expect(drawer).toContain("Ouvrir « Élèves à placer » ({toPlace})");
+    expect(drawer).toContain("{`Ouvrir «\\u00a0Élèves\\u00a0à\\u00a0placer\\u00a0»\\u00a0(${toPlace})`}");
   });
   it("aucun téléphone envoyé au serveur par l'import ; « La colonne Téléphone est ignorée. » dans l'aperçu", () => {
     const drawer = readFileSync("src/components/students/ImportStudentsDrawer.tsx", "utf8");
