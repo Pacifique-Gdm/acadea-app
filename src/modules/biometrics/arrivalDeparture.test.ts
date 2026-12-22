@@ -118,3 +118,16 @@ describe("les deux fiches de présence en PDF", () => {
     expect(drawer).toContain("weeklyAttendancePdfSections(");
   });
 });
+
+describe("passage marqué « départ » par le serveur", () => {
+  it("arrivée « à vérifier » + départ normal : le départ affiche « Départ », jamais « En retard »", () => {
+    const toCheck = passage("07:35", "to_check", { correctedLocalTime: "07:25" });
+    const leaving = passage("15:30", "late", { flags: ["departure"] });
+    const { arrival, departure } = arrivalDeparture([toCheck, leaving]);
+    expect(arrival).toBeNull();
+    expect(departure?.passage.id).toBe(leaving.id);
+    expect(passageRoleLabel(passageRoles([toCheck, leaving]).get(leaving.id), "late")).toBe("Départ");
+    const [row] = buildDaySheet([teacher], [toCheck, leaving]).rows;
+    expect(row).toMatchObject({ state: "to_check", departure: "15:30" });
+  });
+});

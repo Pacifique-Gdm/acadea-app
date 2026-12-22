@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.89.1] — 2026-12-22 — Correction
+- Serveur : départ jamais compté « en retard », même si l'arrivée est à vérifier
+
 ## [1.89.0] — 2026-12-22 — Fonctionnalité
 - Directeur de discipline : présence, sanctions et PDF
 

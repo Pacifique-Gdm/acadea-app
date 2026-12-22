@@ -980,3 +980,51 @@ describe("suppression complète d'un terminal (Super admin)", () => {
     expect(after.passages.map((row: Row) => row.deletedTerminalSerial)).toEqual(after.passages.map(() => "SN-A-001"));
   });
 });
+
+describe("règle arrivée / départ côté serveur (22/12/2026)", () => {
+  const EVENING = Date.parse("2026-12-14T16:00:00Z");
+  it("arrivée « à vérifier » + départ normal : le départ est marqué « départ », jamais une présence « en retard »", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("d1", "2026-12-14T07:35:00+08:00", { clockDriftSeconds: 600 })]), EVENING);
+    expect(byNo(rows, "d1")).toMatchObject({ outcome: "to_check" });
+    const result = await receive(db, KEY_A, body([event("d2", "2026-12-14T15:30:00+01:00")]), EVENING);
+    expect(result).toMatchObject({ saved: 1, attendanceWritten: 0 });
+    expect(byNo(rows, "d2")).toMatchObject({ localTime: "15:30", flags: ["departure"], attendanceWritten: false });
+    expect(rows.has(attendancePath)).toBe(false);
+  });
+
+  it("arrivée normale + départ : la présence reste celle de l'arrivée, le départ est marqué « départ »", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("n1", "2026-12-14T07:10:00+01:00")]), EVENING);
+    await receive(db, KEY_A, body([event("n2", "2026-12-14T15:30:00+01:00")]), EVENING);
+    expect(byNo(rows, "n2")).toMatchObject({ flags: ["departure"], attendanceWritten: false });
+    expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:10:00.000Z" });
+  });
+
+  it("deux passages à moins de 10 minutes : le deuxième n'est pas un départ ; dans le même envoi aussi", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("t1", "2026-12-14T07:10:00+01:00"), event("t2", "2026-12-14T07:15:00+01:00"), event("t3", "2026-12-14T15:30:00+01:00")]), EVENING);
+    expect(byNo(rows, "t2")?.flags).toEqual([]);
+    expect(byNo(rows, "t3")?.flags).toEqual(["departure"]);
+    expect(rows.get(attendancePath)).toMatchObject({ status: "present", recordedAt: "2026-12-14T06:10:00.000Z" });
+  });
+
+  it("un seul passage : c'est l'arrivée (présence écrite), sans marque « départ »", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("u1", "2026-12-14T07:45:00+01:00")]), EVENING);
+    expect(byNo(rows, "u1")).toMatchObject({ outcome: "late", flags: [] });
+    expect(rows.get(attendancePath)).toMatchObject({ status: "late" });
+  });
+
+  it("enseignant : le départ est marqué aussi ; passage ignoré : jamais pris pour une arrivée", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body([event("e1", "2026-12-14T07:10:00+01:00", { employeeNo: "40" }), event("e2", "2026-12-14T15:30:00+01:00", { employeeNo: "40" })]), EVENING);
+    expect(byNo(rows, "e2")?.flags).toEqual(["departure"]);
+    const ignored = fakeDb(seed());
+    await receive(ignored.db, KEY_A, body([event("i1", "2026-12-14T07:10:00+01:00")]), EVENING);
+    const key = [...ignored.rows.keys()].find((path) => path.startsWith("biometricPassages/"))!;
+    ignored.rows.set(key, { ...ignored.rows.get(key), resolution: { action: "ignored" } });
+    await receive(ignored.db, KEY_A, body([event("i2", "2026-12-14T15:30:00+01:00")]), EVENING);
+    expect(byNo(ignored.rows, "i2")?.flags).toEqual([]);
+  });
+});
