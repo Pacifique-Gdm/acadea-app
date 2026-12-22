@@ -55,5 +55,5 @@ export function outgoingCorrespondencePdfSections(item: Correspondence) {
 export async function previewOutgoingCorrespondence(item: Correspondence, school: School, year: SchoolYear) {
   if (!item.outgoing) throw new Error("Les données du courrier sortant sont incomplètes.");
   const letterContent = outgoingCorrespondencePdfSections(item).join("");
-  await renderAcadPdfPreview({ filename: `${item.referenceNumber || "courrier-sortant"}.pdf`, title: item.referenceNumber || school.name, school, year, showDocumentTitle: false, pdfSettings: item.pdfSettings, sections: [`<div style="margin:12px 18px 0">${letterContent}</div>`] });
+  await renderAcadPdfPreview({ vectorText: true, filename: `${item.referenceNumber || "courrier-sortant"}.pdf`, title: item.referenceNumber || school.name, school, year, showDocumentTitle: false, pdfSettings: item.pdfSettings, sections: [`<div style="margin:12px 18px 0">${letterContent}</div>`] });
 }

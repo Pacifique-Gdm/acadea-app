@@ -61,7 +61,7 @@ export function teacherGradesPdfSection(input: ExportInput) {
 }
 
 export async function exportTeacherGradesPdf(input: ExportInput) {
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `cotations-${input.year.name}-${input.assignment.id}.pdf`,
     title: "Fiche de cotation",
     school: input.school,

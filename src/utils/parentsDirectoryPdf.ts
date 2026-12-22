@@ -48,7 +48,7 @@ export async function printParentsDirectoryPdf({
     };
   });
 
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `parents-tuteurs-${year.name}.pdf`,
     title: "Liste des Parents / Tuteurs",
     school,

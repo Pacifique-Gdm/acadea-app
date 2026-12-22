@@ -75,7 +75,7 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
     setPrinting(true);
     try {
       const year = years.find((item) => item.id === passage.schoolYearId);
-      await renderAcadPdfPreview({
+      await renderAcadPdfPreview({ vectorText: true,
         filename: `passage-annee-${yearPassageLabel(passage, years).replace(/[^0-9-]+/g, "-")}.pdf`, title: "Passage d'année", school, year,
         subtitle: yearPassageLabel(passage, years),
         sections: [

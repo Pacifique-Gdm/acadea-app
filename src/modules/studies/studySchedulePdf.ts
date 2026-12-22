@@ -28,5 +28,5 @@ export async function exportFilteredStudySchedulePdf(input: { school: School; ye
     { header: "Période", ...width(22), render: course((item) => schedulePeriodLabel(item.periodId, input.periods), (hour) => hour.periodLabel) },
     { header: "Salle", ...width(9), render: course((item) => item.roomId ? label(input.rooms, item.roomId, "name") : "—", () => "—") },
   ], rows, "Aucun créneau pour ce filtre.", { rowClass: (row) => row.hour ? pdfHourClass(row.hour.kind) : "" });
-  await renderAcadPdfPreview({ filename: `horaire-${input.year.name}.pdf`, title: "Horaire", school: input.school, year: input.year, subtitle: input.filterLabel, sections: [pdfSection("Horaire filtré", `<p><strong>Filtre :</strong> ${escapePdfHtml(input.filterLabel)}</p>${table}`)] });
+  await renderAcadPdfPreview({ vectorText: true, filename: `horaire-${input.year.name}.pdf`, title: "Horaire", school: input.school, year: input.year, subtitle: input.filterLabel, sections: [pdfSection("Horaire filtré", `<p><strong>Filtre :</strong> ${escapePdfHtml(input.filterLabel)}</p>${table}`)] });
 }

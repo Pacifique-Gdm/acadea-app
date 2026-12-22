@@ -164,7 +164,7 @@ export function SecretaryCorrespondenceModule({ user, users = [], school, year, 
   async function printCorrespondence(item: Correspondence) {
     if (item.direction === "outgoing" && item.outgoing) return previewOutgoingCorrespondence(item, school, year);
     if (!item.referenceNumber?.trim()) throw new Error("Référence du courrier absente.");
-    await renderAcadPdfPreview({ filename: `${item.referenceNumber}.pdf`, title: "Courrier administratif", school, year, subtitle: item.referenceNumber, sections: correspondencePdfSections(item) });
+    await renderAcadPdfPreview({ vectorText: true, filename: `${item.referenceNumber}.pdf`, title: "Courrier administratif", school, year, subtitle: item.referenceNumber, sections: correspondencePdfSections(item) });
   }
 
   async function showCorrespondencePdf(item: Correspondence) {

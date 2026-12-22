@@ -14,7 +14,7 @@ export function secretaryListPdfTitle(kind: keyof typeof SECRETARY_LIST_PDF_TITL
 
 export async function exportCorrespondenceListPdf({ rows, school, year, filters, typeLabel }: { rows: Correspondence[]; school: School; year: SchoolYear; filters: string; typeLabel: (item: Correspondence) => string }) {
   if (rows.length === 0) throw new Error("Aucun courrier ne correspond aux filtres actifs.");
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `liste-courriers-${new Date().toISOString().slice(0, 10)}.pdf`, title: secretaryListPdfTitle("correspondence"), school, year, centerDocumentTitle: true,
     sections: [
       pdfInfoGrid([{ label: "FILTRES APPLIQUÉS", value: filters || "Aucun" }, { label: "NOMBRE DE RÉSULTATS", value: String(rows.length) }, { label: "DATE D’EXPORT", value: new Date().toLocaleDateString("fr-FR") }]),
@@ -33,7 +33,7 @@ export async function exportCorrespondenceListPdf({ rows, school, year, filters,
 
 export async function exportSecretaryReportListPdf({ rows, school, year, filters, typeLabels }: { rows: SecretaryReport[]; school: School; year: SchoolYear; filters: string; typeLabels: Record<SecretaryReportType, string> }) {
   if (rows.length === 0) throw new Error("Aucun rapport ne correspond aux filtres actifs.");
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `liste-rapports-${new Date().toISOString().slice(0, 10)}.pdf`, title: secretaryListPdfTitle("reports"), school, year, centerDocumentTitle: true,
     sections: [
       pdfInfoGrid([{ label: "FILTRES APPLIQUÉS", value: filters || "Aucun" }, { label: "NOMBRE DE RÉSULTATS", value: String(rows.length) }, { label: "DATE D’EXPORT", value: new Date().toLocaleDateString("fr-FR") }]),
