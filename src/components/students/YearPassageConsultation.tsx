@@ -89,8 +89,8 @@ export function YearPassageConsultation({ school, years }: { school: School; yea
             { header: "Classe", render: (row) => row.label }, { header: "Passent", render: (row) => row.promoted, align: "center" },
             { header: "Redoublent", render: (row) => row.repeated, align: "center" }, { header: "Quittent", render: (row) => row.left, align: "center" },
             { header: "En attente", render: (row) => row.pending, align: "center" },
-          ], passage.classSummary, "Aucune classe.")),
-          pdfSection("Élèves", pdfTable(PASSAGE_PDF_STUDENT_COLUMNS, shown, "Aucun élève.")),
+          ], passage.classSummary, "Aucune classe.", { fitContent: true })),
+          pdfSection("Élèves", pdfTable(PASSAGE_PDF_STUDENT_COLUMNS, shown, "Aucun élève.", { fitContent: true })),
         ],
       });
     } catch (caught) { setError(userFacingError(caught, "PDF impossible pour le moment.")); }

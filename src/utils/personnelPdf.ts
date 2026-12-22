@@ -49,7 +49,7 @@ export async function printPersonnelListPdf(school: School, personnel: Personnel
       { header: "Téléphone", render: (item) => item.phone || "Non renseigné" },
       { header: "E-mail", render: (item) => isServicePersonnel(item) ? "Sans compte Acadéa" : item.email || "Non renseigné" },
       { header: "Statut", render: () => archived ? "Archivé" : "Actif" },
-    ], personnel, "Aucun personnel correspondant au filtre sélectionné.")],
+    ], personnel, "Aucun personnel correspondant au filtre sélectionné.", { fitContent: true })],
   });
 }
 

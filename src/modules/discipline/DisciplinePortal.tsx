@@ -681,8 +681,7 @@ export function DisciplinePortal({
               { header: "Clôture", render: (sanction) => sanction.completedByName ?? "—" },
             ],
             sortedSanctions,
-            "Aucune sanction enregistrée.",
-          ),
+            "Aucune sanction enregistrée.", { fitContent: true }),
         ),
       ],
     });
