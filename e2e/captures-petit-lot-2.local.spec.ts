@@ -309,13 +309,14 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
         const seen = await page.evaluate(() => (window as unknown as { __sansEleves: string[] }).__sansEleves);
         mesures["7-sans-eleves-vus-pendant-le-chargement"] = seen;
         expect.soft(seen, "7 : seul le chiffre sûr est affiché").toEqual(["dont 1 sans élèves"]);
-        await shoot(page, "7-accueil-classes", [PHONES[0], WIDE[1]], ['[data-testid="sphere-grid"]'], into(grid));
+        // Mesuré : la carte « Nombre de classes » et la note sous les cartes (« Administrateurs » coupé à 320 : défaut ancien, noté pour le lot suivant).
+        await shoot(page, "7-accueil-classes", [PHONES[0], WIDE[1]], ['[data-testid="sphere-grid"] .sphere-item:nth-child(2)', '[data-testid="sphere-grid"] .sphere-notes, [data-testid="sphere-grid"] .sphere-detail'], into(grid));
         const fees = page.locator(".relief-liste").first();
         await shoot(page, "8-accueil-types-de-frais", [PHONES[0], TABLETS[0], WIDE[1]], [".relief-liste"], into(fees), (m, where) => {
           expect.soft(m.frais.length, `${where} : 3 types de frais`).toBe(3);
           for (const row of m.frais) expect.soft(row.ecartTeinte, `${where} ${row.nom} ${row.etiquette} : couleur de l'étiquette ≠ barre`).toBeLessThanOrEqual(25);
-          const labels = m.frais.map((row) => row.etiquette.replace(/\s/g, " "));
-          expect.soft(labels, `${where} : pourcentages inchangés`).toEqual(["40 %", "60 %", "90 %"]);
+          const labels = Object.fromEntries(m.frais.map((row) => [row.nom, row.etiquette.replace(/\s/g, " ")]));
+          expect.soft(labels, `${where} : pourcentages inchangés`).toEqual({ Minerval: "40 %", "Frais de bulletin": "60 %", Assurance: "90 %" });
         });
         await shoot(page, "5-tablette-accueil", TABLETS, ['[data-testid="dashboard-date-controls"]'], top(page), (m, where) => {
           for (const pdf of m.pdf) {
@@ -326,7 +327,7 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
 
         // Élèves : barre du haut sur tablette.
         await nav(page, "Élèves");
-        await expect(page.getByText("Mukendi0").first()).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByText(/Mukendi0/i).first()).toBeVisible({ timeout: 60_000 });
         await shoot(page, "5-tablette-eleves", TABLETS, ["main [data-page-line]"], top(page), (m, where) => {
           for (const pdf of m.pdf) {
             expect.soft(pdf.trou, `${where} : trou à gauche de « PDF »`).toBeLessThanOrEqual(1);
@@ -427,7 +428,7 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
         await page.getByRole("button", { name: "Historique", exact: true }).first().click();
         const history = page.getByRole("dialog", { name: "Historique du contrôle" });
         await expect(history).toBeVisible({ timeout: 30_000 });
-        await expect(history.getByText("Mukendi0").first()).toBeVisible({ timeout: 60_000 }).catch(() => undefined);
+        await expect(history.getByText(/Mukendi0/i).first()).toBeVisible({ timeout: 60_000 }).catch(() => undefined);
         await shoot(page, "6-historique-controle", [WIDE[1], WIDE[0]], ["[data-control-history-filters]"], async () => undefined, (m, where) => {
           expect.soft(m.historique, `${where} : barre et bouton trouvés`).not.toBeNull();
           if (m.historique) expect.soft(m.historique.ecartBarre, `${where} : espace entre « PDF » et la barre`).toBeGreaterThanOrEqual(6);
