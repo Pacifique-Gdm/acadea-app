@@ -19,7 +19,7 @@ const s = services();
 const plain = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
 try {
-  const schools = (await s.db.collection('schools').select('name', 'status', 'activeSchoolYearId', 'timeZone').get()).docs.filter((d) => plain(d.data().name) === 'ecole d essai terminal');
+  const schools = (await s.db.collection('schools').select('name', 'status', 'activeSchoolYearId', 'timeZone', 'educationLevels').get()).docs.filter((d) => plain(d.data().name) === 'ecole d essai terminal');
   if (schools.length !== 1) throw Error(`École d'essai Terminal : ${schools.length} trouvée(s), arrêt.`);
   const schoolDoc = schools[0];
   const school = { id: schoolDoc.id, ...schoolDoc.data() };
@@ -83,8 +83,12 @@ async function creer(school) {
   if (!year || year.status !== 'active' || year.schoolId !== school.id) throw Error('Pas d\'année active : rien n\'est créé.');
   const all = (await s.db.collection('classes').where('schoolId', '==', school.id).get()).docs.map((d) => ({ id: d.id, ...d.data() })).filter((c) => c.schoolYearId === yearId && c.active !== false);
   const classes = all.filter((c) => !c.parentClassId && !c.classOptionKey && !all.some((child) => child.parentClassId === c.id) && !/humanit/i.test(plain(c.name)));
-  if (!classes.length) throw Error('Pas de classe simple dans l\'année active : rien n\'est créé.');
-  const klass = classes[0];
+  // Comme l'écran d'inscription : les classes sont les noms officiels (CLASSES) des niveaux de l'école ; une fiche
+  // « classes » n'existe que pour une sous-classe ou une option. Sans fiche : « 1ère Primaire », sans classId.
+  const levels = Array.isArray(school.educationLevels) ? school.educationLevels : [];
+  const official = classes.find((c) => c.name === '1ère Primaire') ?? classes[0] ?? (levels.includes('Primaire') ? { id: null, name: '1ère Primaire', section: 'Primaire' } : null);
+  if (!official) throw Error('Pas de classe possible dans l\'école : rien n\'est créé.');
+  const klass = official;
   const existing = (await s.db.collection('students').where('schoolId', '==', school.id).get()).docs.filter((d) => plain(`${d.data().nom} ${d.data().postnom} ${d.data().prenom}`) === plain('Essai Empreinte Élève'));
   if (existing.length) throw Error('Un élève d\'essai existe déjà : rien n\'est créé.');
 
@@ -92,6 +96,9 @@ async function creer(school) {
   // exigent un Administrateur actif de l'école ; ainsi rien n'est attribué au compte de Pacifique.
   const actorId = `essai-empreinte-acteur-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const actorRef = s.db.doc(`users/${actorId}`);
+  const settingsSnapshot = await s.db.doc(`attendanceSettings/attendance-settings__${school.id}__${yearId}`).get();
+  const settings = settingsSnapshot.exists ? settingsSnapshot.data() : null;
+  console.log('Heure limite d\'arrivée :', JSON.stringify(settings ? { defaultLateAfter: settings.defaultLateAfter ?? null, defaultSchedule: settings.defaultSchedule ?? null, sectionSchedule: settings.sectionSchedule ?? null, sectionLateAfter: settings.sectionLateAfter ?? null, schoolDays: settings.schoolDays ?? null } : 'aucun réglage de présence'));
   const created = { ecole: school.id, annee: yearId, classe: { id: klass.id, name: klass.name }, acteurTemporaire: `users/${actorId}`, documents: [], compteursModifies: [] };
   await actorRef.create({ id: actorId, role: 'school_admin', schoolId: school.id, name: 'Essai empreinte (script)', email: `${actorId}@example.invalid`, active: true, status: 'active', fixtureNote: 'acteur temporaire, effacé à la fin' });
   const caller = { uid: actorId, role: 'school_admin', schoolId: school.id, name: 'Essai empreinte (script)' };
@@ -99,7 +106,7 @@ async function creer(school) {
     const studentId = `student-${randomUUID()}`;
     const savedStudent = await saveManualStudent({ db: s.db, caller, body: { intent: 'create', student: {
       id: studentId, schoolId: school.id, schoolYearId: yearId, status: 'ACTIVE', nom: 'Essai', postnom: 'Empreinte', prenom: 'Élève', sexe: 'F',
-      className: klass.name, classId: klass.id, ...(klass.section ? { section: klass.section } : {}),
+      className: klass.name, ...(klass.id ? { classId: klass.id } : {}), ...(klass.section ? { section: klass.section } : {}),
     } } });
     const student = savedStudent.student;
     console.log('Élève créé :', JSON.stringify({ id: student.id, matricule: student.matricule, classe: student.className, section: student.section, statut: student.status }));
