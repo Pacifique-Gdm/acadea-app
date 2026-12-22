@@ -422,7 +422,7 @@ export function SocialSupportDrawer({
           filters,
         });
     try {
-      await renderAcadPdfPreview({
+      await renderAcadPdfPreview({ vectorText: true,
         filename: heading.filename,
         title: heading.title,
         school: pdfSchool,

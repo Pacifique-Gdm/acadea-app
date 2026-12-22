@@ -142,7 +142,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     }) : historyKind === "expenses" ? historyExpenses.map((expense) => ({ school: schoolName(expense.schoolId), date: historyDay(expense.spentAt), label: `${expenseCategoryLabel(expense.category)} — ${expense.description}`, amount: historyMoney(expense) }))
       : historyCashInflows.map((inflow) => ({ school: schoolName(inflow.schoolId), date: historyDay(inflow.entryDate), label: `${cashInflowNatureLabel(inflow)} — ${inflow.source} — ${inflow.description}${inflow.reference ? ` · ${inflow.reference}` : ""}`, amount: historyMoney(inflow) }));
     try {
-      await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
+      await renderAcadPdfPreview({ vectorText: true, filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
         { header: "École", render: (row) => row.school }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => row.label }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
       ], reportRows, "Aucune opération pour ces filtres.", { fitContent: true }))] });
     } catch { setDocumentError("Impossible d’exporter l’historique."); }
@@ -152,7 +152,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     const contextSchool = schools.find((school) => school.id === (historySchoolId || selectedSchoolId)) ?? schools[0];
     if (!contextSchool) return;
     const payments = await collectPayrollHistoryForExport(historySchoolId, historyStart, historyEnd);
-    await renderAcadPdfPreview({ filename: "historique-salaire-prime.pdf", title: "HISTORIQUE SALAIRE / PRIME",
+    await renderAcadPdfPreview({ vectorText: true, filename: "historique-salaire-prime.pdf", title: "HISTORIQUE SALAIRE / PRIME",
       school: coordinationPdfInstitution(coordination, contextSchool),
       subtitle: "École : " + (historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles") + " | Période : " + (historyDay(historyStart) || "Début") + " au " + (historyDay(historyEnd) || "Fin"),
       sections: personnelPayrollHistoryPdfSections(payments, schools) });
@@ -174,14 +174,14 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       for (let offset = 0; offset < exportRows.length; offset += 50) {
         Object.assign(details, await loadCoordinationStudentArrearsDetailsBatch(exportRows.slice(offset, offset + 50).map((row) => row.student.id)));
       }
-      await renderAcadPdfPreview({ filename: `controle-arrieres-${contextSchool.id}.pdf`, title: "Rapport d'arriérés", school: coordinationPdfInstitution(coordination, contextSchool),
+      await renderAcadPdfPreview({ vectorText: true, filename: `controle-arrieres-${contextSchool.id}.pdf`, title: "Rapport d'arriérés", school: coordinationPdfInstitution(coordination, contextSchool),
         subtitle: `École : ${contextSchool.name} | Critère : Arriérés ${arrearsCriterion[2] === "gte" ? "≥" : "<"} ${amountThreshold ? formatCurrencyMoney(Number(amountThreshold), resolveSchoolCurrency(contextSchool)) : "tous"}`,
         studentCount: exportRows.length,
         sections: controlArrearsPdfSections(exportRows.map((row) => row.student), details, resolveSchoolCurrency(contextSchool), contextSchool),
       });
       return;
     }
-    await renderAcadPdfPreview({ filename: `controle-coordination-${selectedSchoolId || "toutes"}.pdf`, title: "Contrôle", school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Classe : ${classChoices.find((item) => item.value === classKey)?.label ?? "Toutes"} | Montant : ${amountOptions.find((item) => item.value === amountComparator)?.label ?? "Tous"} ${amountThreshold}`.trim(), studentCount: exportRows.length, sections: [pdfSection("Suivi des paiements", pdfTable([
+    await renderAcadPdfPreview({ vectorText: true, filename: `controle-coordination-${selectedSchoolId || "toutes"}.pdf`, title: "Contrôle", school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${selectedSchoolId ? contextSchool.name : "Toutes les écoles"} | Classe : ${classChoices.find((item) => item.value === classKey)?.label ?? "Toutes"} | Montant : ${amountOptions.find((item) => item.value === amountComparator)?.label ?? "Tous"} ${amountThreshold}`.trim(), studentCount: exportRows.length, sections: [pdfSection("Suivi des paiements", pdfTable([
       // pdfTable protège déjà chaque cellule : une seconde protection affichait « &amp; » au lieu de « & » (17/12/2026).
       { header: "Élève", render: (row) => `${row.student.nom} ${row.student.prenom}` },
       { header: "École", render: (row) => schoolName(row.student.schoolId) },
