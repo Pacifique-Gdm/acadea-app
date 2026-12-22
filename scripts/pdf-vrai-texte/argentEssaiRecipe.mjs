@@ -268,9 +268,9 @@ async function fabriquer(version) {
     await page.getByRole('button', { name: new RegExp(title) }).first().click();
   };
   // Filtre « Montant payé » : liste déroulante (bouton), puis « Arriérés ≥ » sans seuil = tous les arriérés.
-  const chooseArrears = async (page) => {
+  const chooseArrears = async (page, label = /^Arriérés ≥$/) => {
     await page.getByRole('button', { name: 'Montant payé', exact: true }).first().click();
-    await page.getByRole('group', { name: 'Critères de montant payé' }).getByRole('button', { name: 'Arriérés ≥', exact: true }).click();
+    await page.getByRole('group', { name: 'Critères de montant payé' }).getByRole('button', { name: label }).first().click();
     await page.waitForTimeout(3000);
   };
   const pdfButton = (page) => page.locator('.pdf-export-button:visible, button:visible:has-text("PDF")').last();
@@ -348,7 +348,7 @@ async function fabriquer(version) {
       await run(`${k}-prises-en-charge-historique`, 'Prises en charge — historique', admin, async (page) => {
         await menuTool(page, 'Cas sociaux');
         await page.getByRole('button', { name: 'Bénéficiaires', exact: true }).waitFor({ timeout: 60000 });
-        await page.getByRole('button', { name: 'Historique', exact: true }).last().click();
+        await page.getByRole('button', { name: 'Nouveau', exact: true }).locator('xpath=following-sibling::button[1]').click();
         await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 });
         await page.getByRole('button', { name: 'PDF', exact: true }).click();
       });
@@ -366,17 +366,21 @@ async function fabriquer(version) {
         await pdfButton(page).click();
       });
     }
-    await run('coord-arrieres', 'Rapport d\'arriérés (coordination)', coord, async (page) => {
-      await nav(page, 'Contrôle');
-      await chooseArrears(page);
-      await pdfButton(page).click();
-    });
+    // Coordination : un rapport d'arriérés par école (USD puis CDF), comme le propose l'écran.
+    for (const [suffix, school] of [['usd', /^Arriérés — École fictive .* ≥$/], ['cdf', /^Arriérés — Complexe scolaire fictif .* ≥$/]]) {
+      await run(`coord-arrieres-${suffix}`, `Rapport d'arriérés (coordination, ${suffix.toUpperCase()})`, coord, async (page) => {
+        await nav(page, 'Contrôle');
+        await page.waitForTimeout(3000);
+        await chooseArrears(page, school);
+        await pdfButton(page).click();
+      });
+    }
     await run('coord-fiche-financiere', 'Fiche financière individuelle (coordination)', coord, async (page) => {
       await nav(page, 'Contrôle');
       await page.getByRole('button', { name: /N'Kulu/ }).first().click();
       await pdfButton(page).click();
     });
-    for (const [kind, title] of [['fees', 'Types de frais'], ['finance', 'Rapports financiers']]) {
+    for (const [kind, title] of [['fees', 'Types de frais'], ['finance', 'Rapport financier']]) {
       await run(`coord-menu-${kind}`, `Menu Coordination — ${title}`, coord, async (page) => { await menuTool(page, title); await page.waitForTimeout(2000); await pdfButton(page).click(); });
     }
   } finally {
