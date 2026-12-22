@@ -1,9 +1,10 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import "./elevesTelephone.css";
-import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
+import { Download, Edit3, Eye, GraduationCap, RefreshCw, Search, Trash2 } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
 import { ImportStudentsDrawer } from "../../components/students/ImportStudentsDrawer";
+import { AddStudentMenu } from "./AddStudentMenu";
 import { StudentsToPlaceDrawer } from "../../components/students/StudentsToPlaceDrawer";
 import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { requestTerminalStudentCompletion, requestTerminalStudentReenrollment } from "../../services/provisioning";
@@ -330,18 +331,11 @@ export function StudentsModule({
         <SectionTitle title="Élèves" subtitle="Inscrire, importer, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full">
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois data-avec-ajouter={studentCapabilities.canCreate ? "" : undefined}>
           {studentCapabilities.canCreate && (
-            // 20/12/2026 (maquette validée par Pacifique) : même place et même largeur que l'ancien « Inscrire un élève »,
-            // coupée en deux boutons égaux : « Inscrire un élève » à gauche, « Importer les élèves » (depuis Excel) à droite.
-            <div className="grid min-w-0 grid-cols-2 gap-2 lg:flex-1 lg:basis-0" data-inscrire-importer>
-              <button onClick={openAddStudentForm} type="button" aria-label="Inscrire un élève" className="primary-button min-w-0 justify-center whitespace-nowrap px-2">
-                <Plus className="h-4 w-4 shrink-0" /> Inscrire un élève
-              </button>
-              <button onClick={() => { setSaveMessage(""); setImportOpen(true); }} type="button" aria-label="Importer les élèves" className="secondary-button min-w-0 justify-center whitespace-nowrap px-2">
-                <Upload className="h-4 w-4 shrink-0" /> Importer les élèves
-              </button>
-            </div>
+            // 22/12/2026 (demande de Pacifique) : un seul bouton noir « Ajouter » ; sa liste propose « Inscrire un élève »
+            // et « Importer les élèves ». Seulement Administrateur et Secrétaire (canCreate) ; la caissière ne le reçoit jamais.
+            <AddStudentMenu onEnroll={openAddStudentForm} onImport={() => { setSaveMessage(""); setImportOpen(true); }} />
           )}
           <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
             <Search className="h-4 w-4 text-slate-400" />

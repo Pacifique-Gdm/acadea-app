@@ -352,7 +352,9 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
 
         // 1. Import Excel : compte rendu (un élève créé « à placer », une ligne refusée).
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.getByRole("button", { name: "Importer les élèves", exact: true }).click();
+        // 22/12/2026 : « Importer les élèves » est dans la liste du bouton « Ajouter ».
+        await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+        await page.getByRole("menuitem", { name: "Importer les élèves" }).click();
         const entry = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
         await expect(entry).toBeVisible();
         const rows = [[...IMPORT_HEADERS], ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"], ["Nsimba", "Lukusa", "Esther", "F", "11/11/2009", "1ère Sciences", "", ""]];

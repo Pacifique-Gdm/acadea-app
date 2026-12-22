@@ -131,7 +131,10 @@ describe("ligne des titres et colonnes (jamais de mauvaises données en silence)
     expect(result.rows.map((row) => row.line)).toEqual([2]);
   });
   it("modèle sans colonne Téléphone", () => {
-    expect(IMPORT_HEADERS).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"]);
+    // 22/12/2026 (accord de Pacifique) : titres plus clairs ; les anciens titres restent lus.
+    expect(IMPORT_HEADERS).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M ou F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités seulement)", "Sous-classe (si la classe en a une)"]);
+    const old = analyseImportRows({ sheetRows: [["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"], ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"]], choices, options, existingStudents: [], allowedSections: [] });
+    expect(old.rows.map((row) => [row.nom, row.state, row.fileClass])).toEqual([["Mbala", "ready", "1ère Primaire A"]]);
   });
   it("fichier qui n'est pas le modèle, ou vide", () => {
     expect(analyseImportRows({ sheetRows: [["a", "b"], ["c", "d"]], choices, options, existingStudents: [], allowedSections: [] }).error).toMatch(/pas le modèle Acadéa/);
@@ -185,19 +188,18 @@ describe("élèves à placer et frais", () => {
   });
 });
 
-describe("écran Élèves : « Inscrire un élève » | « Importer les élèves »", () => {
+describe("écran Élèves : bouton « Ajouter » (« Inscrire un élève » / « Importer les élèves »)", () => {
   const module = readFileSync("src/modules/students/StudentsModule.tsx", "utf8");
-  it("deux boutons égaux à la place de « Ajouter un élève », pour ceux qui peuvent déjà inscrire", () => {
-    const start = module.lastIndexOf("<div", module.indexOf("data-inscrire-importer"));
-    const block = module.slice(start, module.indexOf("</div>", start));
-    expect(block).toContain("grid-cols-2");
-    // Demande de Pacifique (20/12/2026, changement) : « Inscrire un élève » à gauche, « Importer les élèves » à droite.
-    expect(block).toMatch(/\/> Inscrire un élève\s*<\/button>/);
-    expect(block).toMatch(/\/> Importer les élèves\s*<\/button>/);
-    expect(block.indexOf('aria-label="Inscrire un élève"')).toBeLessThan(block.indexOf('aria-label="Importer les élèves"'));
-    expect(module).toMatch(/studentCapabilities\.canCreate && \(\s*\/\/[^\n]*\n[^\n]*\n\s*<div className="grid min-w-0 grid-cols-2/);
+  const menu = readFileSync("src/modules/students/AddStudentMenu.tsx", "utf8");
+  it("un seul bouton « Ajouter » à la place des deux boutons, pour ceux qui peuvent déjà inscrire", () => {
+    // 22/12/2026 (demande de Pacifique) : remplace « Inscrire un élève » | « Importer les élèves » (20/12/2026).
+    expect(module).toMatch(/studentCapabilities\.canCreate && \(\s*\/\/[^\n]*\n[^\n]*\n\s*<AddStudentMenu onEnroll=\{openAddStudentForm\} onImport=/);
     expect(module).toContain("studentCapabilities.canCreate && importOpen");
-    expect(module).not.toContain("Ajouter un élève");
+    expect(module).not.toContain("data-inscrire-importer");
+    expect(menu).toMatch(/className="primary-button[^"]*"[\s\S]*?\/> Ajouter <ChevronDown/);
+    expect(menu.indexOf('aria-label="Inscrire un élève"')).toBeLessThan(menu.indexOf('aria-label="Importer les élèves"'));
+    expect(menu).toContain('role="menu"');
+    expect(menu.match(/role="menuitem"/g)).toHaveLength(2);
   });
 
   it("compte rendu : aucun frais tant qu'ils ne sont pas placés, et le nombre d'élèves à placer", () => {

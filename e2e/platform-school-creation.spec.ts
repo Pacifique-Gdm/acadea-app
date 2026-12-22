@@ -87,7 +87,9 @@ async function cleanupPreviousFixtureSchools(page: Page, baseURL: string, token:
 
 async function openStudentForm(page: Page) {
   await page.getByRole("button", { name: "Élèves", exact: true }).click();
-  await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
+  // 22/12/2026 : « Inscrire un élève » est dans la liste du bouton « Ajouter ».
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Inscrire un élève" }).click();
   const dialog = page.getByRole("dialog", { name: "Inscrire un élève" });
   await expect(dialog).toBeVisible();
   return dialog;

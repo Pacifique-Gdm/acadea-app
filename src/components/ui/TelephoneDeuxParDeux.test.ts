@@ -30,7 +30,8 @@ describe("Élèves et Contrôle sur téléphone", () => {
     expect(phone).toMatch(/\.primary-button:first-child,\n.*\.pdf-export-button:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
   });
   it("garde l'ordre demandé dans Élèves", () => {
-    inOrder(bar("src/modules/students/StudentsModule.tsx"), ["Inscrire un élève", 'placeholder="Rechercher"', "studentStatusChoices.map", "Toutes les sections", "Toutes les classes", "Toutes les options", "pdf-export-button"]);
+    // 22/12/2026 (demande de Pacifique) : « Ajouter » (inscrire ou importer) à la place de « Inscrire un élève ».
+    inOrder(bar("src/modules/students/StudentsModule.tsx"), ["<AddStudentMenu", 'placeholder="Rechercher"', "studentStatusChoices.map", "Toutes les sections", "Toutes les classes", "Toutes les options", "pdf-export-button"]);
   });
   it("garde l'ordre demandé dans Contrôle, avec un texte d'aide court au téléphone seulement", () => {
     const control = bar("src/modules/control/ControlModule.tsx");

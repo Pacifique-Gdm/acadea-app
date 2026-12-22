@@ -1,4 +1,4 @@
-/* Élèves sur téléphone (16/12/2026, demande de Pacifique) : « Inscrire | Importer » reste seul en haut, puis
+/* Élèves sur téléphone (16/12/2026, demande de Pacifique ; « Ajouter » le 22/12/2026, voir plus bas) : bouton du haut, puis
    Rechercher | statut | sections, et classes | options | PDF : 3 par rangée, en parts égales, sans vide.
    Rien ne change à partir de 640 px (ordinateur et tablette). */
 @media screen and (max-width: 639.98px) {
@@ -12,32 +12,39 @@
   div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { gap: 0.25rem; }
 }
 
-/* « Inscrire un élève » | « Importer les élèves » (21/12/2026, décision de Pacifique, solution 1).
-   Partout : noms complets, chacun sur une ligne, jamais coupés, avec une marge visible des deux côtés.
-   - Téléphone vertical, téléphone à l'horizontale et tablette en vertical (moins de 1024 px) : les deux boutons sur une
-     rangée à eux, en haut, moitié-moitié ; le reste de la barre dessous, comme avant.
-   - Ordinateur (1024 px et plus) : les deux boutons restent sur la barre ; les listes se serrent (texte terminé par « … »)
-     pour que le bouton PDF reste sur la même ligne. */
-div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { overflow: hidden; white-space: nowrap; }
-@media screen and (max-width: 1023.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] { grid-column: 1 / -1; }
-}
+/* Bouton « Ajouter » (22/12/2026, demande de Pacifique) : un seul bouton noir avec une flèche, qui ouvre la liste
+   « Inscrire un élève » / « Importer les élèves ». Seulement quand le compte peut inscrire (data-avec-ajouter) ;
+   sans lui (autres rôles), la barre reste exactement comme avant.
+   - Téléphone vertical (moins de 640 px) : « Ajouter » | « PDF » moitié-moitié sur la première rangée, puis
+     Rechercher | statut | sections, puis classes | options.
+   - Tablette en vertical (640 à 1023 px) : « Ajouter » seul sur sa rangée, en haut ; le reste comme avant.
+   - Ordinateur (1024 px et plus) et téléphone à l'horizontale : « Ajouter » à la largeur de son nom, sur la barre. */
+div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] > button { height: 100%; overflow: hidden; white-space: nowrap; }
 @media screen and (max-width: 639.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { gap: 0.25rem; padding: 0 0.375rem; }
+  div[data-page-line="eleves"][data-eleves-trois][data-avec-ajouter] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  div[data-page-line="eleves"][data-eleves-trois][data-avec-ajouter] > * { grid-column: span 2; }
+  div[data-page-line="eleves"][data-eleves-trois][data-avec-ajouter] > div[data-ajouter] { grid-column: span 3; order: -2; }
+  div[data-page-line="eleves"][data-eleves-trois][data-avec-ajouter] > .pdf-export-button { grid-column: span 3; order: -1; }
+  div[data-page-line="eleves"][data-eleves-trois][data-avec-ajouter] > select:nth-of-type(n + 3) { grid-column: span 3; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] > button { gap: 0.375rem; padding: 0 0.5rem; }
 }
-/* Petit téléphone (moins de 400 px) : sans icône et un peu plus petit (11 px), pour que « Importer les élèves » tienne
-   en entier avec au moins 10 px de vide de chaque côté (demande de Pacifique, 21/12/2026). */
-@media screen and (max-width: 399.98px) {
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { font-size: 0.6875rem; padding: 0 0.25rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button > svg { display: none; }
+@media screen and (min-width: 640px) and (max-width: 1023.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] { grid-column: 1 / -1; }
 }
+/* La liste : sous le bouton, aussi large que lui au moins, jamais plus large que l'écran ; lisible en clair et en sombre. */
+div[data-ajouter-liste] { max-width: calc(100vw - 1rem); }
+div[data-ajouter-liste] > button { color: #14213d; background-color: transparent; }
+div[data-ajouter-liste] > button:hover,
+div[data-ajouter-liste] > button:focus-visible { background-color: #eef2f7; outline: none; box-shadow: inset 0 0 0 2px #14213d; }
+html.dark div[data-ajouter-liste] > button { color: #e2e8f0; }
+html.dark div[data-ajouter-liste] > button:hover,
+html.dark div[data-ajouter-liste] > button:focus-visible { background-color: #273449; box-shadow: inset 0 0 0 2px #60a5fa; }
 /* Ordinateur : une seule ligne ; les deux boutons à la largeur de leur nom (égaux), les listes se serrent. */
 @media screen and (min-width: 1024px) {
   div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap !important; }
   div[data-page-line="eleves"][data-eleves-trois] > * { min-width: 0; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] { flex: 0 0 auto !important; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { width: 100%; gap: 0; padding: 0 0.625rem; }
-  div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button > svg { display: none; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] { flex: 0 0 auto !important; }
+  div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] > button { gap: 0.375rem; padding: 0 0.75rem; }
   div[data-page-line="eleves"][data-eleves-trois] > select { text-overflow: ellipsis; }
   /* « PDF » toujours écrit à côté de l'icône, sur la ligne des filtres. */
   div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 auto !important; width: auto; gap: 0.375rem; padding: 0 0.75rem; font-size: 0.8125rem; }
@@ -45,11 +52,11 @@ div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > 
   div[data-page-line="eleves"][data-eleves-trois] > label { flex: 0 0 auto !important; }
   div[data-page-line="eleves"][data-eleves-trois] > label > input { flex: 0 0 auto; width: 11ch; }
 }
-/* Téléphone à l'horizontale (classe acadea-lateral) : la rangée des deux boutons passe au-dessus de la barre sur une ligne.
+/* Téléphone à l'horizontale (classe acadea-lateral) : la barre peut passer sur deux rangées ; « Ajouter » reste à la largeur de son nom.
    Placé APRÈS le bloc « ordinateur », que postcss.affichageLateral.js recopie aussi sous html.acadea-lateral. */
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: wrap !important; row-gap: 0.375rem; }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] { flex: 0 0 100% !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
-html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { gap: 0.375rem; padding: 0 0.75rem; font-size: 0.8125rem; }
+html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] { flex: 0 0 auto !important; }
+html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > div[data-ajouter] > button { gap: 0.375rem; padding: 0 0.75rem; font-size: 0.8125rem; }
 /* Filtres dessous : chacun garde une largeur lisible ; s'il n'y a pas la place, ils passent sur une deuxième rangée au
    lieu d'être coupés. « PDF » écrit à côté de l'icône (jamais l'icône seule). */
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > label { flex: 1 1 auto !important; }

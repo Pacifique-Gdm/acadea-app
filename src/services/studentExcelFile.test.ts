@@ -4,8 +4,8 @@
 import { readFileSync } from "node:fs";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { importTemplateBytes, readImportFile, readXlsxBytes, refusedRowsBytes, TOO_BIG_MESSAGE, UNREADABLE_FILE_MESSAGE } from "./studentExcelFile";
-import { analyseImportRows, IMPORT_HEADERS, schoolPlacementChoices } from "../utils/studentExcelImport";
+import { CLASSES_SHEET_NOTE, GUIDE_SENTENCES, GUIDE_SHEET_NAME, importTemplateBytes, readImportFile, readXlsxBytes, refusedRowsBytes, TOO_BIG_MESSAGE, UNREADABLE_FILE_MESSAGE } from "./studentExcelFile";
+import { analyseImportRows, EXAMPLE_ROW_NAME, IMPORT_HEADERS, schoolPlacementChoices } from "../utils/studentExcelImport";
 import type { SchoolClassRecord } from "../types";
 
 const FIXTURES = "src/utils/__fixtures__/import-excel";
@@ -48,8 +48,49 @@ describe("modèle et lignes refusées fabriqués par Acadéa", () => {
     const bytes = importTemplateBytes({ choices, options, schoolName: "C.S. « Grâce » & Fils <test>" });
     const read = await readXlsxBytes(bytes);
     // Aucune colonne Téléphone dans le modèle (décision de Pacifique, 21/12/2026).
-    expect(read.rows[0]).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"]);
+    // 22/12/2026 (accord de Pacifique) : titres plus clairs.
+    expect(read.rows[0]).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M ou F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités seulement)", "Sous-classe (si la classe en a une)"]);
     expect(read.date1904).toBe(false);
+    expect(read.rows[0].some((title) => /t[ée]l[ée]phone|gsm/i.test(String(title)))).toBe(false);
+  });
+
+  it("la ligne d'exemple grise « EXEMPLE » du modèle n'est JAMAIS importée comme un élève", async () => {
+    const read = await readXlsxBytes(importTemplateBytes({ choices, options, schoolName: "C.S. Grâce" }));
+    expect(read.rows[1][0]).toBe(EXAMPLE_ROW_NAME);
+    expect(read.rows[1].slice(1, 6)).toEqual(["MUTOMBO", "Grâce", "F", "14/03/2015", "Maternelle 3"]);
+    // Modèle tel quel : aucun élève, l'exemple est ignoré et le dit.
+    const empty = analyse(read);
+    expect(empty.error).toBe("Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres.");
+    expect(empty.exampleRowIgnored).toBe(true);
+    // Modèle rempli SANS effacer l'exemple : seuls les vrais élèves sont lus ; numéros de ligne Excel gardés.
+    const filled = analyse({ ...read, rows: [...read.rows, ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "3ème Primaire", "", ""], ["exemple", "", "", "M", "01/01/2015", "3ème Primaire", "", ""]] });
+    expect(filled.rows.map((row) => [row.line, row.nom, row.state])).toEqual([[3, "Mbala", "ready"]]);
+    expect(filled.exampleRowIgnored).toBe(true);
+  });
+
+  it("date en texte jj/mm/aaaa dans le modèle, et vraies dates Excel (nombres, calendriers 1900 et 1904) toujours acceptées", async () => {
+    const read = await readXlsxBytes(importTemplateBytes({ choices, options, schoolName: "C.S. Grâce" }));
+    const rows = [...read.rows, ["Mbala", "", "", "M", "14/03/2015", "3ème Primaire", "", ""], ["Ilunga", "", "", "F", 42077, "3ème Primaire", "", ""], ["Tshala", "", "", "F", 42076.99999999, "3ème Primaire", "", ""]];
+    expect(analyse({ rows, date1904: false }).rows.map((row) => row.birthDate)).toEqual(["2015-03-14", "2015-03-14", "2015-03-14"]);
+    // Ancien Excel sur Mac (calendrier 1904) : le même jour est rangé 1462 jours plus tôt.
+    expect(analyse({ rows: [read.rows[0], ["Ilunga", "", "", "F", 42077 - 1462, "3ème Primaire", "", ""]], date1904: true }).rows[0].birthDate).toBe("2015-03-14");
+  });
+
+  it("feuilles « Mode d'emploi » (5 à 6 phrases courtes, en français) et « Classes de l'école » (phrase sur « Élèves à placer »)", async () => {
+    const bytes = importTemplateBytes({ choices, options, schoolName: "C.S. Grâce" });
+    const guide = await readXlsxBytes(bytes, GUIDE_SHEET_NAME);
+    expect(guide.rows[0]).toEqual(["Importer les élèves dans Acadéa · C.S. Grâce"]);
+    const sentences = guide.rows.slice(1).flat().filter(Boolean);
+    expect(sentences).toEqual([...GUIDE_SENTENCES]);
+    expect(sentences.length).toBeGreaterThanOrEqual(5);
+    expect(sentences.length).toBeLessThanOrEqual(6);
+    for (const sentence of sentences) expect(String(sentence).length).toBeLessThanOrEqual(140);
+    const all = sentences.join(" ");
+    for (const point of ["une ligne par élève", "Ne changez pas les titres", "aucun numéro de téléphone", "« Élèves à placer »", "14/03/2015", "« EXEMPLE »"]) expect(all).toContain(point);
+    const classesSheet = await readXlsxBytes(bytes, "Classes de l'école");
+    expect(classesSheet.rows.flat()).toContain(CLASSES_SHEET_NOTE);
+    expect(CLASSES_SHEET_NOTE).toBe("Si la classe n'est pas dans cette liste, l'élève va dans « Élèves à placer ».");
+    expect(classesSheet.rows.flat().join(" ")).not.toMatch(/refusé/);
   });
 
   it("les lignes refusées se relisent avec la raison à côté", async () => {
@@ -136,7 +177,7 @@ describe("texte qui commence par = + - @ : toujours du texte, jamais une formule
     expect(sheet).toContain('<c r="A2" t="inlineStr" s="3"><is><t xml:space="preserve">=1+1</t></is></c>');
     expect(sheet).toContain('<c r="B2" t="inlineStr" s="3">');
     expect(sheet).toContain('<c r="C2" t="inlineStr" s="3">');
-    expect(strFromU8(files["xl/styles.xml"])).toContain('<xf numFmtId="49" applyNumberFormat="1" quotePrefix="1"/></cellXfs>');
+    expect(strFromU8(files["xl/styles.xml"])).toContain('<xf numFmtId="49" applyNumberFormat="1" quotePrefix="1"/>');
     expect((await readXlsxBytes(bytes)).rows[1].slice(0, 3)).toEqual(["=1+1", "@moi", "-x"]);
   });
 });
@@ -146,13 +187,13 @@ describe("modèle téléchargé : un .xlsx complet et valide", () => {
   const read = (path: string) => strFromU8(files[path]);
   it("toutes les parties obligatoires sont là et déclarées (types de contenu, liens, classeur, styles, feuilles)", () => {
     expect(Object.keys(files).sort()).toEqual(["[Content_Types].xml", "_rels/.rels", "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/workbook.xml",
-      "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/worksheets/sheet3.xml"]);
+      "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/worksheets/sheet3.xml", "xl/worksheets/sheet4.xml"]);
     const types = read("[Content_Types].xml");
     expect(types).toContain('<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>');
-    for (const part of ["/xl/workbook.xml", "/xl/styles.xml", "/xl/worksheets/sheet1.xml", "/xl/worksheets/sheet2.xml", "/xl/worksheets/sheet3.xml"]) expect(types).toContain(`PartName="${part}"`);
+    for (const part of ["/xl/workbook.xml", "/xl/styles.xml", "/xl/worksheets/sheet1.xml", "/xl/worksheets/sheet2.xml", "/xl/worksheets/sheet3.xml", "/xl/worksheets/sheet4.xml"]) expect(types).toContain(`PartName="${part}"`);
     expect(read("_rels/.rels")).toContain('Target="xl/workbook.xml"');
     const rels = read("xl/_rels/workbook.xml.rels");
-    for (const target of ["worksheets/sheet1.xml", "worksheets/sheet2.xml", "worksheets/sheet3.xml", "styles.xml"]) expect(rels).toContain(`Target="${target}"`);
+    for (const target of ["worksheets/sheet1.xml", "worksheets/sheet2.xml", "worksheets/sheet3.xml", "worksheets/sheet4.xml", "styles.xml"]) expect(rels).toContain(`Target="${target}"`);
   });
   it("chaque partie est un XML bien formé, en UTF-8, avec le bon espace de noms", () => {
     for (const [path, bytes] of Object.entries(files)) {
@@ -168,16 +209,30 @@ describe("modèle téléchargé : un .xlsx complet et valide", () => {
       expect(stack, path).toEqual([]);
     }
     expect(read("xl/workbook.xml")).toContain('xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"');
-    expect(read("xl/styles.xml")).toMatch(/<fonts count="2">[\s\S]*<fills count="3">[\s\S]*<borders count="1">[\s\S]*<cellStyleXfs count="1">[\s\S]*<cellXfs count="4">/);
+    expect(read("xl/styles.xml")).toMatch(/<fonts count="5">[\s\S]*<fills count="4">[\s\S]*<borders count="1">[\s\S]*<cellStyleXfs count="1">[\s\S]*<cellXfs count="7">/);
+    // Chaque compte annoncé = le nombre réel d'éléments (sinon Excel signale un fichier abîmé).
+    const styles = read("xl/styles.xml");
+    for (const [list, item] of [["fonts", "font"], ["fills", "fill"], ["cellXfs", "xf"]] as const) {
+      const body = new RegExp(`<${list} count="(\\d+)">([\\s\\S]*?)</${list}>`).exec(styles)!;
+      expect(body[2].match(new RegExp(`<${item}[ />]`, "g"))?.length, list).toBe(Number(body[1]));
+    }
   });
   it("textes rangés directement dans les cases (sans partage de chaînes) : permis par le format et lu partout", () => {
     expect(files["xl/sharedStrings.xml"]).toBeUndefined();
     expect(read("xl/worksheets/sheet1.xml")).toContain('t="inlineStr"');
     expect(read("xl/worksheets/sheet1.xml")).not.toContain('t="s"');
   });
-  it("feuilles : « Élèves » visible en premier, listes cachées, colonne date au format texte", () => {
-    expect(read("xl/workbook.xml")).toMatch(/<sheet name="Élèves" sheetId="1" r:id="rId1"\/><sheet name="Classes de l&apos;école" sheetId="2" r:id="rId2"\/><sheet name="listes" sheetId="3" state="hidden" r:id="rId3"\/>/);
-    expect(read("xl/worksheets/sheet1.xml")).toContain('<col min="5" max="5" width="20" customWidth="1" style="2"/>');
+  it("feuilles : « Mode d'emploi » en premier, puis « Élèves », « Classes de l'école », listes cachées ; colonne date au format texte", () => {
+    // 22/12/2026 (accord de Pacifique) : feuille « Mode d'emploi » ajoutée en premier.
+    expect(read("xl/workbook.xml")).toMatch(/<sheet name="Mode d&apos;emploi" sheetId="1" r:id="rId1"\/><sheet name="Élèves" sheetId="2" r:id="rId2"\/><sheet name="Classes de l&apos;école" sheetId="3" r:id="rId3"\/><sheet name="listes" sheetId="4" state="hidden" r:id="rId4"\/>/);
+    const students = read("xl/worksheets/sheet2.xml");
+    expect(students).toContain('<col min="5" max="5" width="20" customWidth="1" style="2"/>');
+    // Titres figés en haut, ligne d'exemple grise (style 4 : texte, italique gris, fond gris clair) sur les 8 cases.
+    expect(students).toContain('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>');
+    expect(students.match(/<c r="[A-H]2"[^>]* s="4"/g)).toHaveLength(8);
+    // Listes à choisir : sexe et classe (et option, sous-classe).
+    for (const range of ["D2:D501", "F2:F501", "G2:G501", "H2:H501"]) expect(students).toContain(`sqref="${range}"`);
+    expect(read("xl/worksheets/sheet1.xml")).not.toContain("<pane");
   });
 });
 
@@ -295,7 +350,8 @@ describe("vrai fichier LibreOffice 26.8.3", () => {
   it("modèle Acadéa ouvert par LibreOffice, enregistré en .ods puis en .xlsx : titres, feuille des classes et listes à choisir intacts", async () => {
     const bytes = fixture("libreoffice-26.8.3-modele-acadea-reenregistre.xlsx");
     const file = await readXlsxBytes(bytes);
-    expect(file.rows[0]).toEqual([...IMPORT_HEADERS]);
+    // Modèle d'avant le 22/12/2026 (anciens titres) : toujours lu.
+    expect(file.rows[0]).toEqual(["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"]);
     expect(analyse(file).error).toBe("Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres.");
     const classesSheet = await readXlsxBytes(bytes, "Classes de l'école");
     expect(classesSheet.rows.slice(0, 4)).toEqual([["Classe", "Option", "Sous-classe"], ["Maternelle 3", "—", "—"], ["1ère Primaire", "—", "A"], ["1ère Primaire", "—", "B"]]);

@@ -137,7 +137,9 @@ try {
       if(['school_admin','secretary'].includes(role)) {
         await check(`Recherche parent ${role}`,async()=>{
           await page.getByRole('button',{name:'Élèves',exact:true}).last().click();
-          await page.getByRole('button',{name:'Inscrire un élève',exact:true}).click();
+          // 22/12/2026 : « Inscrire un élève » est dans la liste du bouton « Ajouter ».
+          await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+          await page.getByRole('menuitem', { name: 'Inscrire un élève' }).click();
           await page.getByRole('combobox',{name:'Rechercher un parent'}).fill('emilie');
           await expect(page.getByRole('combobox',{name:'Rechercher un parent'})).toHaveValue('emilie');
           await expect(page.getByRole('option',{name:/Émilie Parent Fictif/})).toHaveCount(1);
