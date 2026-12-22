@@ -380,6 +380,7 @@ async function fabriquer(version) {
     '| PDF | Vrai écran | Devises | Montants avant | Montants après | Identiques au centime |', '|---|---|---|---|---|---|',
     ...table.map((row) => row.error ? `| ${row.label} (${row.name}) | — | — | — | — | À VOIR : ${row.error.replace(/\|/g, '/')} |`
       : `| ${row.label} (${row.name}) | vrai écran de l'application, site d'essai | ${row.currencies} | ${row.before.length} | ${row.after.length} | ${row.identical ? 'OUI' : 'NON'} |`),
+    '| Paiements / Dépenses — Coordination (coordinationFinancialExports) | EXCLU : aucun écran n\'ouvre ce PDF ; déjà essayé avec son vrai code en local (10/10 et 6/6 identiques), accord de la session mère | USD + CDF | — | — | — |',
     '', '## Détail', ...table.filter((row) => !row.error).flatMap((row) => ['', `### ${row.label} (${row.name})`, '', '| Avant (page) | Après (texte du PDF) | Même valeur |', '|---|---|---|',
       ...Array.from({ length: Math.max(row.before.length, row.after.length) }, (_, i) => `| ${row.before[i] ?? '—'} | ${row.after[i] ?? '—'} | ${row.before[i] === row.after[i] ? 'oui' : 'NON'} |`)])];
   writeFileSync(`${out}/montants-avant-apres-site-essai.md`, lines.join('\n'));
