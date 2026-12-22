@@ -118,6 +118,35 @@ describe("Super admin (P1)", () => {
   });
 });
 
+describe("Super admin : une clé par appareil (22/12/2026)", () => {
+  const terminal = { id: "t1", terminalId: "t1", schoolId: "s1", serialNumber: "SN1", brand: "HikVision", model: "DS-K1T804AMF", name: "Entrée", location: "", status: "connected",
+    createdAt: "2026-12-14T09:00:00Z", updatedAt: "2026-12-14T09:00:00Z", keyStatus: "active", keyIssuedAt: "2026-12-14T09:12:00Z", lastSyncAt: "2026-12-22T07:30:00Z",
+    keyDevices: {
+      pc: { lastSyncAt: "2026-12-22T07:00:00Z" },
+      a1b2c3d4e5f6: { name: "Téléphone", status: "active", issuedAt: "2026-12-20T08:00:00Z", revokedAt: null, lastSyncAt: "2026-12-22T07:30:00Z" },
+      ffffffffffff: { name: "Ancienne tablette", status: "revoked", issuedAt: "2026-12-15T08:00:00Z", revokedAt: "2026-12-19T08:00:00Z", lastSyncAt: null },
+    } } as BiometricTerminal;
+  const markup = renderToStaticMarkup(createElement(TerminalSyncPanel, { terminal, timeZone: "Africa/Kinshasa" }));
+  it("PC d'abord, puis chaque appareil avec son état et son dernier envoi", () => {
+    const order = ['data-terminal-device="pc"', 'data-terminal-device="ffffffffffff"', 'data-terminal-device="a1b2c3d4e5f6"'].map((mark) => markup.indexOf(mark));
+    expect(order.every((index) => index > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(markup).toContain(">Téléphone<");
+    expect(markup).toContain("le\u00a022/12/2026 à\u00a008\u00a0h\u00a030");
+    expect(markup).toContain("le\u00a022/12/2026 à\u00a008\u00a0h\u00a000");
+    expect(markup).toContain(">Annulée<");
+    expect(markup).toContain("Ajouter un appareil");
+  });
+  it("aucune clé ni empreinte de clé dans la page", () => {
+    expect(markup).not.toContain("data-terminal-key");
+    expect(markup).not.toMatch(/acs_|keyHash/);
+  });
+  it("seul le PC a « Nouvelle clé » ; un appareil annulé n'a plus de bouton", () => {
+    expect(markup.match(/Nouvelle clé</g)).toHaveLength(1);
+    expect(markup.match(/>Annuler la clé</g)).toHaveLength(2);
+  });
+});
+
 describe("Dernier passage", () => {
   const base = { personType: "student" as const, personId: "a", name: "A", terminalNumber: "ACD270162", fingerprintAt: null, cardAt: null };
   it("« 18/12 à 07 h 25 », « 18/12, à vérifier », « aucun passage compté »", () => {

@@ -273,8 +273,9 @@ export default async function handler(req, res) {
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: `platform.${requestedAction}`, ...API_RATE_LIMITS.SCHOOL_ADMIN });
       try {
         const input = { db, caller, terminalId: normalizeText(body.terminalId) };
-        sendJson(res, 200, requestedAction === "terminal-key-issue" ? await issueTerminalKey(input)
-          : requestedAction === "terminal-key-revoke" ? await revokeTerminalKey(input)
+        // Une clé par appareil (22/12/2026) : nom de l'appareil à la création, appareil à l'annulation.
+        sendJson(res, 200, requestedAction === "terminal-key-issue" ? await issueTerminalKey({ ...input, deviceName: typeof body.deviceName === "string" ? body.deviceName : undefined })
+          : requestedAction === "terminal-key-revoke" ? await revokeTerminalKey({ ...input, deviceId: typeof body.deviceId === "string" ? body.deviceId : undefined })
             : requestedAction === "terminal-delete" ? await deleteTerminal({ ...input, confirmation: body.confirmation })
               : await setTerminalVerificationRule({ ...input, rule: body.verificationRule }));
       } catch (error) {

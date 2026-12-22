@@ -8,6 +8,21 @@ import {
 
 type Row = Record<string, unknown>;
 
+// Comme Firestore : « a.b.c » dans une mise à jour change seulement ce champ imbriqué.
+function applyPatch(current: Row | undefined, patch: Row): Row {
+  const next = structuredClone(current ?? {}) as Row;
+  for (const [field, value] of Object.entries(patch)) {
+    const parts = field.split(".");
+    let target = next;
+    for (const part of parts.slice(0, -1)) {
+      if (typeof target[part] !== "object" || target[part] === null) target[part] = {};
+      target = target[part] as Row;
+    }
+    target[parts[parts.length - 1]] = structuredClone(value);
+  }
+  return next;
+}
+
 function fakeDb(seed: Record<string, Row>) {
   const rows = new Map<string, Row>(Object.entries(seed).map(([key, value]) => [key, structuredClone(value)]));
   let autoId = 0;
@@ -16,7 +31,7 @@ function fakeDb(seed: Record<string, Row>) {
     return {
       path,
       get: async () => snap(path),
-      update: async (patch: Row) => { if (!rows.has(path)) throw new Error(`absent ${path}`); rows.set(path, { ...rows.get(path), ...patch }); },
+      update: async (patch: Row) => { if (!rows.has(path)) throw new Error(`absent ${path}`); rows.set(path, applyPatch(rows.get(path), patch)); },
     };
   }
   function query(name: string, filters: Array<[string, unknown]>) {
@@ -37,7 +52,7 @@ function fakeDb(seed: Record<string, Row>) {
       const ops: Array<() => void> = [];
       return {
         set: (ref: { path: string }, data: Row, options?: { merge?: boolean }) => ops.push(() => rows.set(ref.path, options?.merge ? { ...rows.get(ref.path), ...data } : data)),
-        update: (ref: { path: string }, data: Row) => ops.push(() => rows.set(ref.path, { ...rows.get(ref.path), ...data })),
+        update: (ref: { path: string }, data: Row) => ops.push(() => rows.set(ref.path, applyPatch(rows.get(ref.path), data))),
         commit: async () => ops.forEach((op) => op()),
       };
     },
@@ -48,7 +63,7 @@ function fakeDb(seed: Record<string, Row>) {
         set: (ref: { path: string }, data: Row) => ops.push(() => rows.set(ref.path, data)),
         create: (ref: { path: string }, data: Row) => ops.push(() => { if (rows.has(ref.path)) throw new Error("existe déjà"); rows.set(ref.path, data); }),
         delete: (ref: { path: string }) => ops.push(() => rows.delete(ref.path)),
-        update: (ref: { path: string }, data: Row) => ops.push(() => { if (!rows.has(ref.path)) throw new Error(`absent ${ref.path}`); rows.set(ref.path, { ...rows.get(ref.path), ...data }); }),
+        update: (ref: { path: string }, data: Row) => ops.push(() => { if (!rows.has(ref.path)) throw new Error(`absent ${ref.path}`); rows.set(ref.path, applyPatch(rows.get(ref.path), data)); }),
       });
       ops.forEach((op) => op());
       return result;
@@ -978,5 +993,93 @@ describe("suppression complète d'un terminal (Super admin)", () => {
     expect(before.passages).toHaveLength(1);
     expect(after.passages.length).toBe(before.passages.length);
     expect(after.passages.map((row: Row) => row.deletedTerminalSerial)).toEqual(after.passages.map(() => "SN-A-001"));
+  });
+});
+
+describe("une clé par appareil (22/12/2026)", () => {
+  const sa = { uid: "sa", role: "super_admin" };
+  const keyRows = (rows: Map<string, Row>) => [...rows.keys()].filter((key) => key.startsWith("biometricTerminalKeys/"));
+
+  it("la clé d'avant reste valable (appareil « PC ») et sa fiche n'est jamais réécrite", async () => {
+    const { db, rows } = fakeDb(seed());
+    const before = structuredClone(rows.get("biometricTerminalKeys/term-a"));
+    await expect(receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00")]))).resolves.toMatchObject({ ok: true, saved: 1 });
+    expect(rows.get("biometricTerminalKeys/term-a")).toEqual(before);
+    const terminal = rows.get("biometricTerminals/term-a") as Row & { keyDevices: Record<string, Row> };
+    expect(terminal.keyDevices.pc.lastSyncAt).toBe(new Date(NOW).toISOString());
+    expect(terminal.lastSyncDeviceId).toBe("pc");
+  });
+
+  it("deux clés (PC et Téléphone) marchent ; annuler le Téléphone laisse le PC marcher, et l'inverse", async () => {
+    const { db, rows } = fakeDb(seed());
+    const pcBefore = structuredClone(rows.get("biometricTerminalKeys/term-a"));
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "  Téléphone ", nowMs: NOW });
+    expect(phone).toMatchObject({ deviceName: "Téléphone", deviceId: expect.stringMatching(/^[a-f0-9]{12}$/) });
+    expect(phone.key).toMatch(/^acs_[A-Za-z0-9_-]{43}$/);
+    // La clé n'est gardée nulle part en clair ; la fiche du PC n'a pas bougé.
+    expect(JSON.stringify([...rows.values()])).not.toContain(phone.key);
+    expect(rows.get("biometricTerminalKeys/term-a")).toEqual(pcBefore);
+    expect(rows.get(`biometricTerminalKeys/term-a__${phone.deviceId}`)).toMatchObject({ terminalId: "term-a", schoolId: "school-a", deviceId: phone.deviceId, deviceName: "Téléphone", status: "active", keyHash: hashTerminalKey(phone.key) });
+
+    await expect(receive(db, phone.key, body([event("1", "2026-12-14T07:10:00+01:00")]), NOW)).resolves.toMatchObject({ ok: true, saved: 1 });
+    await expect(receive(db, KEY_A, body([event("2", "2026-12-14T07:20:00+01:00")]), NOW + 60_000)).resolves.toMatchObject({ ok: true, saved: 1 });
+    let devices = (rows.get("biometricTerminals/term-a") as Row & { keyDevices: Record<string, Row> }).keyDevices;
+    expect(devices[phone.deviceId]).toMatchObject({ name: "Téléphone", status: "active", lastSyncAt: new Date(NOW).toISOString() });
+    expect(devices.pc.lastSyncAt).toBe(new Date(NOW + 60_000).toISOString());
+
+    // Annulation du Téléphone seulement.
+    await revokeTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: phone.deviceId, nowMs: NOW });
+    await expect(receive(db, phone.key, body([]))).rejects.toMatchObject({ statusCode: 401 });
+    await expect(receive(db, KEY_A, body([]))).resolves.toMatchObject({ ok: true });
+    expect(rows.get(`biometricTerminalKeys/term-a__${phone.deviceId}`)).toMatchObject({ status: "revoked", keyHash: null });
+    devices = (rows.get("biometricTerminals/term-a") as Row & { keyDevices: Record<string, Row> }).keyDevices;
+    expect(devices[phone.deviceId]).toMatchObject({ status: "revoked", revokedAt: new Date(NOW).toISOString() });
+
+    // Et l'inverse : un 2e téléphone, puis annulation du PC seulement.
+    const tablet = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Tablette", nowMs: NOW });
+    await revokeTerminalKey({ db, caller: sa, terminalId: "term-a", nowMs: NOW });
+    await expect(receive(db, KEY_A, body([]))).rejects.toMatchObject({ statusCode: 401 });
+    await expect(receive(db, tablet.key, body([]))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("la règle anti-doublon ne change pas : le même passage envoyé par deux appareils n'est gardé qu'une fois", async () => {
+    const { db, rows } = fakeDb(seed());
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    await receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00")]));
+    const again = await receive(db, phone.key, body([event("1", "2026-12-14T07:10:00+01:00")]));
+    expect(again.saved).toBe(0);
+    expect(passageKeys(rows)).toHaveLength(1);
+  });
+
+  it("refus : pas Super admin, nom vide ou trop long, nom déjà pris, appareil inconnu, clé d'appareil d'une autre école", async () => {
+    const { db, rows } = fakeDb(seed());
+    await expect(issueTerminalKey({ db, caller: { uid: "x", role: "school_admin" }, terminalId: "term-a", deviceName: "Téléphone" })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "   " })).rejects.toMatchObject({ code: "invalid-device-name" });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "x".repeat(41) })).rejects.toMatchObject({ code: "invalid-device-name" });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "pc" })).rejects.toMatchObject({ code: "device-name-taken" });
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "TÉLÉPHONE" })).rejects.toMatchObject({ code: "device-name-taken" });
+    await expect(revokeTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: "abcdefabcdef" })).rejects.toMatchObject({ statusCode: 404 });
+    await expect(revokeTerminalKey({ db, caller: { uid: "x", role: "school_admin" }, terminalId: "term-a", deviceId: phone.deviceId })).rejects.toMatchObject({ statusCode: 403 });
+    // La clé du téléphone de l'école A ne vaut rien pour le terminal de l'école B.
+    await expect(receive(db, phone.key, body([], { terminalSerial: "SN-B-001" }))).rejects.toMatchObject({ statusCode: 401 });
+    // Une fiche de clé mal nommée (pas « <terminal>__<appareil> ») n'est jamais acceptée.
+    rows.set("biometricTerminalKeys/autre-nom", { terminalId: "term-a", schoolId: "school-a", deviceId: "aaaaaaaaaaaa", status: "active", keyHash: hashTerminalKey("acs_fausse") });
+    await expect(receive(db, "acs_fausse", body([]))).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  it("au plus 10 appareils avec une clé valable", async () => {
+    const { db, rows } = fakeDb(seed());
+    rows.set("biometricTerminals/term-a", { ...rows.get("biometricTerminals/term-a"), keyStatus: "active" });
+    for (let index = 1; index <= 9; index += 1) await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: `Appareil ${index}`, nowMs: NOW });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Appareil 10", nowMs: NOW })).rejects.toMatchObject({ code: "too-many-devices" });
+  });
+
+  it("supprimer le terminal efface toutes ses clés (PC et appareils), pas celles des autres terminaux", async () => {
+    const { db, rows } = fakeDb(seed());
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    await deleteTerminal({ db, caller: sa, terminalId: "term-a", confirmation: DELETE_TERMINAL_CONFIRMATION, nowMs: NOW });
+    expect(keyRows(rows)).toEqual(["biometricTerminalKeys/term-b"]);
+    await expect(receive(db, phone.key, body([]))).rejects.toMatchObject({ statusCode: 401 });
   });
 });
