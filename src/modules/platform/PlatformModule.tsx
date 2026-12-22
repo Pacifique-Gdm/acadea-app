@@ -1497,10 +1497,11 @@ export function PlatformModule({
                   </label>
                 </div>
                 {/* Petit lot 1.86.2 : « Annuler | Enregistrer le terminal » toujours à 50/50 (même largeur, même hauteur),
-                    à toutes les tailles ; le texte passe à la ligne entre les mots au lieu d'être coupé. */}
+                    à toutes les tailles ; le texte passe à la ligne entre les mots au lieu d'être coupé. Téléphone : l'icône au-dessus
+                    du texte (à 320 px, « Enregistrer » et l'icône ne tiennent pas côte à côte dans un bouton de 108 px). */}
                 <div className="grid grid-cols-2 gap-2" data-terminal-form-actions>
                   <button onClick={askCloseTerminalForm} className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center sm:px-4" type="button">Annuler</button>
-                  <button onClick={saveTerminal} className="primary-button h-full w-full justify-center whitespace-normal px-2 text-center sm:px-4" type="button">
+                  <button onClick={saveTerminal} className="primary-button h-full w-full flex-col justify-center gap-1 whitespace-normal px-2 text-center sm:flex-row sm:gap-2 sm:px-4" type="button">
                     <CheckCircle2 className="h-4 w-4 shrink-0" /> <span className="min-w-0">Enregistrer le terminal</span>
                   </button>
                 </div>

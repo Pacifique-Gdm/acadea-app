@@ -22,7 +22,9 @@ describe("petit lot 1.86.2", () => {
     const block = source.slice(source.indexOf("data-terminal-form-actions") - 60, source.indexOf("Enregistrer le terminal</span>") + 60);
     expect(block).toContain('<div className="grid grid-cols-2 gap-2" data-terminal-form-actions>');
     expect(block).not.toContain("sm:grid-cols-2");
-    expect(block.match(/h-full w-full justify-center whitespace-normal/g)).toHaveLength(2);
+    expect(block).toContain('className="secondary-button h-full w-full justify-center whitespace-normal');
+    // Téléphone : icône au-dessus du texte, pour que « Enregistrer » ne dépasse pas du bouton à 320 px.
+    expect(block).toContain('className="primary-button h-full w-full flex-col justify-center gap-1 whitespace-normal px-2 text-center sm:flex-row');
   });
 
   it("3. « aucun envoi reçu » seulement s'il n'y a vraiment aucun passage (terminal supprimé : passages gardés, fiche partie)", () => {
