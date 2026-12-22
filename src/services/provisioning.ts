@@ -655,8 +655,8 @@ export function countPastBiometricPassagesRequest(input: { schoolId: string; num
 }
 
 /** Clé d'un terminal (montrée une seule fois), annulation, réglage « Carte ou empreinte » / « Carte et empreinte », suppression complète. */
-export type TerminalActionResponse = { terminalId: string; key?: string; issuedAt?: string; keyStatus?: string; revokedAt?: string; verificationRule?: string; serialNumber?: string; deletedAt?: string };
-export async function manageTerminal(input: { action: TerminalAction; terminalId: string; verificationRule?: "card_or_fingerprint" | "card_and_fingerprint"; confirmation?: string }) {
+export type TerminalActionResponse = { terminalId: string; deviceId?: string; deviceName?: string; key?: string; issuedAt?: string; keyStatus?: string; revokedAt?: string; verificationRule?: string; serialNumber?: string; deletedAt?: string };
+export async function manageTerminal(input: { action: TerminalAction; terminalId: string; verificationRule?: "card_or_fingerprint" | "card_and_fingerprint"; confirmation?: string; deviceName?: string; deviceId?: string }) {
   const token = await getCurrentFirebaseIdToken();
   const response = await fetch(resolveApiUrl("/api/manage-school"), {
     method: "POST",

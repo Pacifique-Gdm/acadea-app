@@ -1,13 +1,14 @@
 // Lot 2 présence par empreintes : partie Super admin d'un terminal (maquette P1 validée par Pacifique, 19/12/2026).
 // - Connexion d'Acadéa Sync : clé créée, annulée ou remplacée ; la clé n'est montrée qu'UNE fois (le serveur
-//   n'en garde que l'empreinte) ;
+//   n'en garde que l'empreinte) ; une clé par appareil (22/12/2026) : la clé d'avant est l'appareil « PC »,
+//   le Super admin ajoute un appareil par son nom, voit son dernier envoi et annule sa clé seule ;
 // - Vérification exigée : « Carte ou empreinte » (par défaut) ou « Carte et empreinte » ;
 // - Heure du terminal : écart d'horloge mesuré et fuseau, lus sur la fiche du terminal.
 // Tout passe par le serveur (`manage-school`, Super admin seulement) ; chaque action y est tracée.
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { manageTerminal } from "../../services/provisioning";
-import type { BiometricTerminal } from "../../types";
+import type { BiometricKeyDevice, BiometricTerminal } from "../../types";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
@@ -16,6 +17,18 @@ import { Line, Pill } from "../biometrics/PresenceDeskPage";
 import { driftText, schoolZoneLabel } from "../biometrics/presenceDesk";
 
 type Rule = "card_or_fingerprint" | "card_and_fingerprint";
+type DeviceRow = { id: string; name: string; status?: "active" | "revoked"; issuedAt?: string | null; revokedAt?: string | null; lastSyncAt?: string | null };
+
+/** Appareils du terminal : « PC » (la clé d'avant) d'abord, puis les autres par date de création. */
+function terminalDevices(terminal: Pick<BiometricTerminal, "keyStatus" | "keyIssuedAt" | "keyRevokedAt" | "lastSyncAt" | "keyDevices">): DeviceRow[] {
+  const devices = terminal.keyDevices ?? {};
+  const others = Object.entries(devices).filter(([id]) => id !== "pc")
+    .map(([id, device]: [string, BiometricKeyDevice]) => ({ id, name: device.name || "Appareil", status: device.status, issuedAt: device.issuedAt, revokedAt: device.revokedAt, lastSyncAt: device.lastSyncAt ?? null }))
+    .sort((a, b) => String(a.issuedAt ?? "").localeCompare(String(b.issuedAt ?? "")));
+  // Avant les appareils, tous les envois venaient du PC : son dernier envoi est celui du terminal.
+  const pcLast = devices.pc?.lastSyncAt ?? (others.some((device) => device.lastSyncAt) ? null : terminal.lastSyncAt ?? null);
+  return [{ id: "pc", name: "PC", status: terminal.keyStatus, issuedAt: terminal.keyIssuedAt, revokedAt: terminal.keyRevokedAt, lastSyncAt: pcLast }, ...others];
+}
 
 function Block({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return <div className="grid min-w-0 content-start gap-2 rounded border border-slate-200 bg-white p-3">
@@ -27,12 +40,14 @@ function Block({ title, description, children }: { title: string; description: s
 export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricTerminal; timeZone?: string }) {
   const [local, setLocal] = useState<Partial<BiometricTerminal>>({});
   const [key, setKey] = useState("");
+  const [keyFor, setKeyFor] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<unknown>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState("");
+  const [newDevice, setNewDevice] = useState("");
   const current = { ...terminal, ...local };
-  const keyStatus = current.keyStatus;
+  const devices = terminalDevices(current);
   const rule: Rule = current.verificationRule === "card_and_fingerprint" ? "card_and_fingerprint" : "card_or_fingerprint";
   const disabled = current.status === "disabled" || Boolean(current.replacedByTerminalId);
 
@@ -42,13 +57,25 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
   }
   const issue = () => run("issue", async () => {
     const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id });
-    setKey(result.key ?? ""); setCopied(false);
+    setKey(result.key ?? ""); setKeyFor("PC"); setCopied(false);
     setLocal((value) => ({ ...value, keyStatus: "active", keyIssuedAt: result.issuedAt ?? new Date().toISOString(), keyRevokedAt: null }));
   });
-  const revoke = () => run("revoke", async () => {
-    const result = await manageTerminal({ action: "terminal-key-revoke", terminalId: terminal.id });
-    setKey(""); setConfirmRevoke(false);
-    setLocal((value) => ({ ...value, keyStatus: "revoked", keyRevokedAt: result.revokedAt ?? new Date().toISOString() }));
+  const addDevice = () => run("add", async () => {
+    const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id, deviceName: newDevice });
+    const deviceId = result.deviceId ?? "";
+    setKey(result.key ?? ""); setKeyFor(result.deviceName ?? newDevice.trim()); setCopied(false); setNewDevice("");
+    if (deviceId) setLocal((value) => ({ ...value, keyDevices: { ...(value.keyDevices ?? terminal.keyDevices ?? {}), [deviceId]: { name: result.deviceName, status: "active", issuedAt: result.issuedAt ?? new Date().toISOString(), revokedAt: null, lastSyncAt: null } } }));
+  });
+  const revoke = (deviceId: string) => run(`revoke:${deviceId}`, async () => {
+    const result = await manageTerminal({ action: "terminal-key-revoke", terminalId: terminal.id, ...(deviceId === "pc" ? {} : { deviceId }) });
+    setKey(""); setConfirmRevoke("");
+    const revokedAt = result.revokedAt ?? new Date().toISOString();
+    if (deviceId === "pc") setLocal((value) => ({ ...value, keyStatus: "revoked", keyRevokedAt: revokedAt }));
+    else setLocal((value) => {
+      const all = { ...(value.keyDevices ?? terminal.keyDevices ?? {}) };
+      all[deviceId] = { ...all[deviceId], status: "revoked", revokedAt };
+      return { ...value, keyDevices: all };
+    });
   });
   const choose = (next: Rule) => next !== rule && run(`rule:${next}`, async () => {
     await manageTerminal({ action: "terminal-verification-rule", terminalId: terminal.id, verificationRule: next });
@@ -59,39 +86,48 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
     void navigator.clipboard.writeText(key).then(() => setCopied(true));
   };
 
-  const keyPill = keyStatus === "active" ? <Pill tone="ok">Active</Pill> : keyStatus === "revoked" ? <Pill tone="bad">Annulée</Pill> : <Pill tone="grey">Aucune clé</Pill>;
+  const pill = (status?: string) => status === "active" ? <Pill tone="ok">Active</Pill> : status === "revoked" ? <Pill tone="bad">Annulée</Pill> : <Pill tone="grey">Aucune clé</Pill>;
   const drift = typeof current.lastClockOffsetSeconds === "number" ? current.lastClockOffsetSeconds : null;
 
   return <div className="mt-4 grid min-w-0 gap-3 lg:grid-cols-2" data-terminal-sync={terminal.id}>
     <ErrorNotice error={error} className="lg:col-span-2" />
-    <Block title="Connexion d'Acadéa Sync" description="La clé permet à Acadéa Sync d'envoyer les passages de CE terminal, pour CETTE école seulement.">
-      <div className="grid min-w-0">
-        <Line label="Clé">{keyPill}</Line>
-        {current.keyIssuedAt && <Line label="Créée">{dateHourText(current.keyIssuedAt, timeZone)}</Line>}
-        {keyStatus === "revoked" && current.keyRevokedAt && <Line label="Annulée">{dateHourText(current.keyRevokedAt, timeZone)}</Line>}
-        <Line label="Dernier envoi reçu">{current.lastSyncAt ? dateHourText(current.lastSyncAt, timeZone) : "aucun"}</Line>
+    <Block title="Connexion d'Acadéa Sync" description="Chaque appareil (PC, téléphone…) a sa propre clé pour envoyer les passages de CE terminal, pour CETTE école seulement.">
+      {disabled && <p className="text-sm text-slate-600">Terminal désactivé ou remplacé : aucune clé.</p>}
+      <div className="grid min-w-0 gap-2">
+        {devices.map((device) => <div key={device.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-2" data-terminal-device={device.id}>
+          <div className="flex min-w-0 items-center justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{device.name}</b>{pill(device.status)}</div>
+          <div className="grid min-w-0">
+            {device.issuedAt && <Line label="Créée">{dateHourText(device.issuedAt, timeZone)}</Line>}
+            {device.status === "revoked" && device.revokedAt && <Line label="Annulée">{dateHourText(device.revokedAt, timeZone)}</Line>}
+            <Line label="Dernier envoi reçu">{device.lastSyncAt ? dateHourText(device.lastSyncAt, timeZone) : "aucun"}</Line>
+          </div>
+          {!disabled && <div className="grid gap-2 sm:grid-cols-2">
+            {device.id === "pc" && <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void issue()}>
+              <ButtonLoading busy={busy === "issue"} label="Création de la clé…" shortLabel="Création…">{device.status === "active" ? "Nouvelle clé" : "Créer la clé"}</ButtonLoading>
+            </button>}
+            {device.status === "active" && (confirmRevoke === device.id
+              ? <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}>
+                <ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Confirmer l'annulation</ButtonLoading>
+              </button>
+              : <button type="button" className="inline-flex items-center justify-center rounded bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100" disabled={Boolean(busy)} onClick={() => setConfirmRevoke(device.id)}>Annuler la clé</button>)}
+          </div>}
+          {confirmRevoke === device.id && <p className="text-sm text-slate-600">Après l'annulation, « {device.name} » ne pourra plus rien envoyer ; les autres appareils continuent.</p>}
+          {device.id === "pc" && device.status === "active" && <Notice tone="info">« Nouvelle clé » remplace celle du PC : Acadéa Sync sur le PC devra recevoir la nouvelle.</Notice>}
+        </div>)}
       </div>
-      {disabled
-        ? <p className="text-sm text-slate-600">Terminal désactivé ou remplacé : aucune clé.</p>
-        : <div className="grid gap-2 sm:grid-cols-2">
-          <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void issue()}>
-            <ButtonLoading busy={busy === "issue"} label="Création de la clé…" shortLabel="Création…">{keyStatus === "active" ? "Nouvelle clé" : "Créer la clé"}</ButtonLoading>
-          </button>
-          {keyStatus === "active" && (confirmRevoke
-            ? <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke()}>
-              <ButtonLoading busy={busy === "revoke"} label="Annulation…" shortLabel="Annulation…">Confirmer l'annulation</ButtonLoading>
-            </button>
-            : <button type="button" className="inline-flex items-center justify-center rounded bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100" disabled={Boolean(busy)} onClick={() => setConfirmRevoke(true)}>Annuler la clé</button>)}
-        </div>}
-      {confirmRevoke && <p className="text-sm text-slate-600">Après l'annulation, Acadéa Sync ne pourra plus rien envoyer pour ce terminal.</p>}
-      {keyStatus === "active" && <Notice tone="info">« Nouvelle clé » remplace l'ancienne : Acadéa Sync devra recevoir la nouvelle.</Notice>}
+      {!disabled && <form className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={(event) => { event.preventDefault(); if (newDevice.trim()) void addDevice(); }}>
+        <input className="input min-w-0" value={newDevice} maxLength={40} onChange={(event) => setNewDevice(event.target.value)} placeholder="Nom du nouvel appareil (ex. Téléphone)" aria-label="Nom du nouvel appareil" />
+        <button type="submit" className="secondary-button justify-center" disabled={Boolean(busy) || !newDevice.trim()}>
+          <ButtonLoading busy={busy === "add"} label="Création de la clé…" shortLabel="Création…">Ajouter un appareil</ButtonLoading>
+        </button>
+      </form>}
     </Block>
 
-    {key && <Block title="Clé créée : à copier maintenant" description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync, ne l'écrivez nulle part.">
+    {key && <Block title={`Clé créée pour « ${keyFor} » : à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
       <p className="break-all rounded bg-slate-100 p-3 font-mono text-sm font-bold text-ink" data-terminal-key>{key}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <button type="button" className="primary-button justify-center" onClick={copy}><Copy className="h-4 w-4" /> {copied ? "Copiée" : "Copier la clé"}</button>
-        <button type="button" className="secondary-button justify-center" onClick={() => { setKey(""); setCopied(false); }}>J'ai fini</button>
+        <button type="button" className="secondary-button justify-center" onClick={() => { setKey(""); setKeyFor(""); setCopied(false); }}>J'ai fini</button>
       </div>
       <p className="text-sm text-slate-500">Clé perdue : créez-en une nouvelle (l'ancienne cesse de marcher).</p>
     </Block>}

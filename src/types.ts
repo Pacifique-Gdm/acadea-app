@@ -766,6 +766,20 @@ export interface BiometricTerminal {
   timeZoneMismatch?: boolean;
   clockNeedsCheck?: boolean;
   verificationRule?: "card_or_fingerprint" | "card_and_fingerprint";
+  /**
+   * Une clé par appareil (22/12/2026, écrit par le serveur seul) : « pc » = la clé d'avant (seulement son
+   * dernier envoi ici) ; les autres = appareils ajoutés par le Super admin. Jamais de clé ni d'empreinte de clé.
+   */
+  keyDevices?: Record<string, BiometricKeyDevice>;
+  lastSyncDeviceId?: string;
+}
+
+export interface BiometricKeyDevice {
+  name?: string;
+  status?: "active" | "revoked";
+  issuedAt?: string | null;
+  revokedAt?: string | null;
+  lastSyncAt?: string | null;
 }
 
 export interface AppData {
