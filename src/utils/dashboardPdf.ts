@@ -245,7 +245,7 @@ export async function exportDashboardReportPdf({
     throw new Error("Export impossible : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.");
   }
   const filters = [`Section : ${sectionLabel}`, `Dates : ${dateLabel}`, ...(transactionsDateLabel ? [`Transactions du jour : ${transactionsDateLabel}`] : []), `Graphique : ${transactionPeriodLabel}`];
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: accueilPdfFilename(school.name), title: "Accueil – Résumé de l'école", school, year,
     subtitle: filters.join(" | "),
     generatedAtLabel: dashboardPdfGeneratedAt(new Date()),

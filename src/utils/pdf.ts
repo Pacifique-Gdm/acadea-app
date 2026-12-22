@@ -753,7 +753,7 @@ export function buildReceiptSections(payment: Payment, student: Student, feeType
 }
 
 export async function generateReceiptPdf(payment: Payment, student: Student, feeType: { name: string }, school: School, cashierName = payment.cashierName, cashierGender?: ReceiptCashierGender | null) {
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `recu-${student.matricule}-${payment.id}.pdf`,
     title: "Reçu de paiement",
     school,
@@ -800,7 +800,7 @@ export async function generateExpensePdf(expense: Expense, school: School, year?
   const beneficiary = expensePdfField(expense, ["beneficiary", "beneficiaire", "supplier", "fournisseur", "providerName", "payee"]);
   const paymentMethod = expensePdfField(expense, ["paymentMethod", "modePaiement", "paymentMode", "mode"]);
   const reference = expensePdfField(expense, ["reference", "referenceNumber", "pieceNumber", "voucherNumber", "receiptNumber"]);
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `depense-${expense.spentAt}-${expense.id}.pdf`,
     title: "Justificatif de dépense",
     school,
@@ -834,7 +834,7 @@ export async function generateExpensePdf(expense: Expense, school: School, year?
 export async function generateRefundPdf(refund: { receiptNumber: string; amount: number; currency: "USD" | "CDF"; paymentMethod: string; cashierName: string; createdAt: string },
   student: Pick<Student, "nom" | "postnom" | "prenom" | "matricule">, fromClassName: string, toClassName: string, school: School, year?: SchoolYear) {
   const studentName = [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ");
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `remboursement-${refund.receiptNumber}.pdf`,
     title: "Reçu de remboursement",
     school,

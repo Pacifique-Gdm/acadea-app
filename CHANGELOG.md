@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.88.0] — 2026-12-22 — Fonctionnalité
+- PDF d'argent en vrai texte : reçu, dépense, remboursement, bulletin de paie, avance, rapport financier, tableaux de bord de l'école et de la coordination (montants identiques au centime) ; réglage d'essai réservé au site d'essai
+
 ## [1.87.2] — 2026-12-22 — Correction
 - Petit lot d'affichage n° 2
 

@@ -49,7 +49,7 @@ export function personnelPaymentPdfSections(payment: PersonnelPayment) {
 }
 
 export function printPersonnelPaymentPdf(payment: PersonnelPayment, school: School) {
-  return renderAcadPdfPreview({
+  return renderAcadPdfPreview({ vectorText: true,
     filename: `${payment.kind === "advance" ? "justificatif-avance" : "bulletin-paie"}-${payment.reference}.pdf`,
     title: payment.kind === "advance" ? "JUSTIFICATIF D'AVANCE SUR SALAIRE" : "BULLETIN DE PAIE",
     school, generatedAt: new Date(payment.createdAt), sections: personnelPaymentPdfSections(payment),
