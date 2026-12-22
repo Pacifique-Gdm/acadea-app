@@ -46,7 +46,8 @@ describe("petit lot d'affichage n° 2", () => {
     const dashboard = read("src/modules/dashboard/Dashboard.tsx");
     expect(dashboard).toContain("const classesReady = !schoolClassesAreLive() || classesSnapshot.scope === classesScope;");
     expect(dashboard).toContain("(items) => setClassesSnapshot({ scope: `${school.id}::${year.id}`, items })");
-    expect(dashboard).toContain('{ label: "Nombre de classes", value: classesReady ? openClasses.total : undefined, detail: classesReady ? emptyClassesLabel(openClasses.empty) || undefined : undefined,');
+    expect(dashboard).toContain("const classesCard = classesReady ? { value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined } : { value: undefined, detail: undefined };");
+    expect(dashboard).toContain('{ label: "Nombre de classes", ...classesCard,');
   });
 
   it("8. étiquette d'un type de frais : même couleur que sa barre, à chaque palier", () => {

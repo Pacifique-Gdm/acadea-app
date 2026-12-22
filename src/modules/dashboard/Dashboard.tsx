@@ -466,9 +466,11 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";
   const transactionsDateLabel = transactionStartDate === transactionEndDate ? formatDashboardPdfDate(transactionStartDate) : `${transactionStartDate ? formatDashboardPdfDate(transactionStartDate) : "Début"} au ${transactionEndDate ? formatDashboardPdfDate(transactionEndDate) : "Fin"}`;
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
+  // Petit lot n° 2 : chiffre et « dont N sans élèves » seulement quand la liste des classes est arrivée (sinon, attente officielle).
+  const classesCard = classesReady ? { value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined } : { value: undefined, detail: undefined };
   const cards: SphereItem[] = [
     { label: "\u00c9l\u00e8ves actifs", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
-    { label: "Nombre de classes", value: classesReady ? openClasses.total : undefined, detail: classesReady ? emptyClassesLabel(openClasses.empty) || undefined : undefined, tone: "vert", icon: SchoolIcon },
+    { label: "Nombre de classes", ...classesCard, tone: "vert", icon: SchoolIcon },
     { label: ACTIVE_PARENTS_LABEL, value: totalUniqueParents, detail: ACTIVE_PARENTS_DETAIL, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
