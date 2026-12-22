@@ -78,8 +78,11 @@ try {
   page.on("pageerror", (error) => console.error("Erreur page :", error.message));
   page.on("console", (message) => { if (message.type() === "error") console.error("Console :", message.text()); });
   await page.route("**/*", (route) => route.request().url().startsWith("data:") ? route.continue() : route.abort());
-  await page.setContent("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"></head><body></body></html>");
+  await page.setContent("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"></head><body></body></html>", { timeout: 180000 });
   await page.addScriptTag({ path: bundlePath });
+  // ESSAI_TELEPHONE=1 : simule un téléphone sans les polices du PC (Calibri / Arial absentes → police plus large).
+  // Verdana sert de police de remplacement large : c'est une simulation, pas un vrai téléphone.
+  if (process.env.ESSAI_TELEPHONE === "1") await page.addStyleTag({ content: ".acadea-pdf, .acadea-pdf * { font-family: Verdana, sans-serif !important; }" });
   // Texte de la page HTML photographiée par l'ancien moteur : c'est exactement ce que montre l'image.
   await page.evaluate(() => {
     new MutationObserver((records) => {

@@ -61,15 +61,28 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
     expect(pdfFitTable([{ header: "A", weight: 1, render: () => "x" }, { header: "B", weight: 3, render: () => "y" }], [{}], "Vide")).toContain("<colgroup>");
   });
 
-  it("filet de sécurité : un tableau plus large que la page reprend l'ancienne règle de coupure", () => {
-    const make = (scrollWidth: number) => {
-      const classes = new Set<string>();
-      return { scrollWidth, parentElement: { clientWidth: 700 }, classList: { add: (name: string) => classes.add(name) }, classes };
+  it("filet de sécurité : d'abord retour à la ligne entre les mots, puis texte plus petit, et coupure des mots en dernier", () => {
+    globalThis.getComputedStyle ??= (() => ({ fontSize: "11px" })) as never;
+    const make = (width: (table: { classes: Set<string>; style: { fontSize: string } }) => number) => {
+      const table = {
+        classes: new Set<string>(), style: { fontSize: "" }, parentElement: { clientWidth: 700 },
+        classList: { add: (name: string) => table.classes.add(name) },
+        querySelectorAll: () => [],
+        get scrollWidth() { return width(table); },
+      };
+      return table;
     };
-    const wide = make(820), fits = make(700);
-    const element = { clientWidth: 700, querySelectorAll: () => [wide, fits] } as unknown as HTMLElement;
+    const fits = make(() => 700);
+    const wrapEnough = make((t) => (t.classes.has("pdf-table--fit-wrap") ? 690 : 760));
+    const smallerEnough = make((t) => (t.style.fontSize && Number.parseFloat(t.style.fontSize) <= 10 ? 699 : 820));
+    const never = make(() => 2000);
+    const element = { clientWidth: 700, querySelectorAll: () => [fits, wrapEnough, smallerEnough, never] } as unknown as HTMLElement;
     relaxOverflowingFitTables(element);
-    expect(wide.classes.has("pdf-table--fit-relaxed")).toBe(true);
-    expect(fits.classes.has("pdf-table--fit-relaxed")).toBe(false);
+    expect([...fits.classes]).toEqual([]);
+    expect([...wrapEnough.classes]).toEqual(["pdf-table--fit-wrap"]);
+    expect(smallerEnough.classes.has("pdf-table--fit-relaxed")).toBe(false);
+    expect(Number.parseFloat(smallerEnough.style.fontSize)).toBeLessThanOrEqual(10);
+    expect(never.classes.has("pdf-table--fit-relaxed")).toBe(true);
+    expect(Number.parseFloat(never.style.fontSize)).toBe(8.5);
   });
 });

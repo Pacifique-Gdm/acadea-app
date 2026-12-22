@@ -648,13 +648,24 @@ export function paginateConsolidatedGradeTables(element: HTMLElement, pageHeight
 /** Canvas slicing cannot repeat CSS table-header-group. Repeat the real header
  * before each continuation page without changing any table data. */
 /**
- * Filet de sécurité de la mise en page « fitContent » : si un tableau devient plus large que la page
- * (trop de colonnes gardées sur une ligne), il reprend l'ancienne règle (coupure permise partout).
+ * Filet de sécurité de la mise en page « fitContent », pour un tableau plus large que la page :
+ * 1) les valeurs courtes peuvent passer à la ligne entre deux mots ; 2) le texte du tableau rapetisse
+ * par demi-points jusqu'à 8,5 px ; 3) seulement alors, l'ancienne règle (coupure permise partout).
  */
 export function relaxOverflowingFitTables(element: HTMLElement) {
   element.querySelectorAll<HTMLTableElement>("table.pdf-table--fit").forEach((table) => {
     const available = table.parentElement?.clientWidth ?? element.clientWidth;
-    if (table.scrollWidth > available + 1) table.classList.add("pdf-table--fit-relaxed");
+    const overflows = () => table.scrollWidth > available + 1;
+    if (!overflows()) return;
+    table.classList.add("pdf-table--fit-wrap");
+    if (!overflows()) return;
+    const start = Number.parseFloat(getComputedStyle(table).fontSize) || 11;
+    for (let size = start - 0.5; size >= 8.5; size -= 0.5) {
+      table.style.fontSize = `${size}px`;
+      table.querySelectorAll<HTMLElement>("th").forEach((cell) => { cell.style.fontSize = `${size}px`; });
+      if (!overflows()) return;
+    }
+    table.classList.add("pdf-table--fit-relaxed");
   });
 }
 
@@ -1484,7 +1495,7 @@ function pdfStyles(pdfSettings: PdfGenerationSettings, renderWidth: number) {
     /* Mise en page des listes (22/12/2026) : jamais un mot coupé au milieu ; valeurs courtes sur une ligne. */
     .acadea-pdf table.pdf-table--fit th, .acadea-pdf table.pdf-table--fit th *,
     .acadea-pdf table.pdf-table--fit td, .acadea-pdf table.pdf-table--fit td * { overflow-wrap: normal; word-break: normal; }
-    .acadea-pdf table.pdf-table--fit td.pdf-nowrap, .acadea-pdf table.pdf-table--fit td.pdf-nowrap * { white-space: nowrap; }
+    .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-wrap) td.pdf-nowrap, .acadea-pdf table.pdf-table--fit:not(.pdf-table--fit-wrap) td.pdf-nowrap * { white-space: nowrap; }
     .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed th *,
     .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td, .acadea-pdf table.pdf-table--fit.pdf-table--fit-relaxed td * { overflow-wrap: anywhere; white-space: normal; }
     .pdf-table--dense { font-size: 10.5px; }
