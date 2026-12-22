@@ -337,6 +337,12 @@ async function fabriquer(version) {
       }, { switched: true });
       await run(`${k}-rapport-financier`, 'Rapport financier', admin, async (page) => { await menuTool(page, 'Rapport'); await page.waitForTimeout(1500); await pdfButton(page).click(); }, { switched: true });
       await run(`${k}-prises-en-charge`, 'Prises en charge (paysage)', admin, async (page) => { await menuTool(page, 'Cas sociaux'); await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 }); await page.getByRole('button', { name: 'PDF', exact: true }).click(); });
+      await run(`${k}-prises-en-charge-historique`, 'Prises en charge — historique', admin, async (page) => {
+        await menuTool(page, 'Cas sociaux');
+        await page.getByRole('button', { name: 'Historique', exact: true }).first().click();
+        await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 });
+        await page.getByRole('button', { name: 'PDF', exact: true }).click();
+      });
       if (k === 'a') await run('a-repartition-frais', 'Répartition des frais', admin, async (page) => { await menuTool(page, 'Répartition des frais'); await page.waitForTimeout(2000); await page.getByRole('button', { name: /PDF/ }).first().click(); });
     }
     const coord = 'coordination_admin';
