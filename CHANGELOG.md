@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.88.2] — 2026-12-22 — Correction
+- Liste du personnel en PDF : sans colonne E-mail, tableau dans la marge, noms sur une ligne, « — » pour les sections vides
+
 ## [1.88.1] — 2026-12-22 — Correction
 - Listes PDF : largeur des colonnes selon le contenu, plus aucun mot coupé (en-têtes, matricules, classes), surtout sur téléphone ; PDF sans argent seulement
 - Liste des élèves (PDF) : une seule colonne « Classe », libellée comme à l'écran (« 4ème Mécanique »), sans colonne « Option » (demande de Pacifique)
