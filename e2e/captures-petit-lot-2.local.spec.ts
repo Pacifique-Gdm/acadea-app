@@ -405,7 +405,8 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await setOrientation(page, [1440, 900]);
         await nav(page, "Menu");
-        for (const family of await page.locator('main button[aria-expanded="false"]').all()) await family.click().catch(() => undefined);
+        const children = page.getByRole("button", { name: /^Mes enfants/ }).first();
+        if (await children.getAttribute("aria-expanded") !== "true") await children.click();
         const cotes = page.getByText("Cotes de mes enfants", { exact: true }).first();
         await expect(cotes).toBeVisible({ timeout: 60_000 });
         expect.soft(await page.getByText(/Côtes/).count(), "3 : « Côtes » ne s'affiche jamais").toBe(0);
