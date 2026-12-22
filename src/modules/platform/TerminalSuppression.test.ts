@@ -25,12 +25,14 @@ describe("passages et présences d'un terminal supprimé", () => {
     expect(deletedTerminalText(passage())).toBe("");
   });
 
-  it("la présence reste comptée dans la fiche du jour (écran et PDF), avec la mention dans l'origine", () => {
+  it("la présence reste comptée dans la fiche du jour (écran et PDF), avec la mention dans l'origine à l'écran", () => {
     const [row] = buildDaySheet([person], [passage({ deletedTerminalSerial: "SN-A-001" })]).rows;
     expect(row).toMatchObject({ state: "present", time: "07:10", origin: "Empreinte · Terminal supprimé (SN-A-001)" });
     const [normal] = buildDaySheet([person], [passage()]).rows;
     expect(normal.origin).toBe("Empreinte");
-    expect(sheet).toContain('{ header: "Origine", render: (row: DaySheetRow) => row.origin }');
+    // Point C (22/12/2026, demande de Pacifique) : plus de colonne « Origine » dans le PDF ; la mention reste à l'écran.
+    expect(sheet).toContain('<td className="px-3 py-2">{row.origin}</td>');
+    expect(read("../../utils/attendancePdf.ts")).not.toContain('header: "Origine"');
   });
 
   it("écran des passages : la mention sur téléphone, dans le tableau et sur les passages à vérifier", () => {
