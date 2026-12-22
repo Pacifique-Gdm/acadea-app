@@ -471,7 +471,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             </button>
           </div>
         </div>
-        <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,3fr)_auto]">
+        <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <label className="relative min-w-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -490,7 +490,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 setSelectedClass("");
                 setSelectedOption("");
               }}
-              className="input min-w-0 flex-1 truncate max-md:px-1.5 max-md:text-xs"
+              className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs"
               aria-label="Section"
             >
               <option value="all">{compact ? "Sections" : sectionLabels.all}</option>
@@ -498,20 +498,21 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                 <option key={section} value={section}>{sectionLabels[section]}</option>
               ))}
             </select>
-            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:px-1.5 max-md:text-xs" aria-label="Classe">
+            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Classe">
               <option value="">{compact ? "Classes" : "Toutes les classes"}</option>
               {classes.map((className) => (
                 <option key={className} value={className}>{className}</option>
               ))}
             </select>
             {showOptionFilter && (
-              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:px-1.5 max-md:text-xs" aria-label="Option">
+              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Option">
                 <option value="">{compact ? "Options" : "Toutes les options"}</option>
                 {options.map((option) => (
                   <option key={option} value={option}>{option}</option>
                 ))}
               </select>
             )}
+            {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
             <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0 max-md:w-10 max-md:px-0" type="button" aria-label="PDF" title="PDF">
               <Download className="h-4 w-4" /> <span className="max-md:sr-only">PDF</span>
             </button>
@@ -577,7 +578,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                       {group.students.map((student) => {
                         const checked = manualStudentIds.includes(student.id);
                         return (
-                          <label key={student.id} className={`flex min-w-0 cursor-pointer items-start gap-3 px-3 py-2 text-sm transition ${checked ? "bg-mint/10" : "hover:bg-slate-50"}`}>
+                          <label key={student.id} className={`flex min-w-0 cursor-pointer items-start gap-3 px-3 py-2 text-sm transition ${checked ? "bg-mint/10" : ""}`}>
                             <input
                               checked={checked}
                               onChange={() => toggleManualStudent(student.id)}
