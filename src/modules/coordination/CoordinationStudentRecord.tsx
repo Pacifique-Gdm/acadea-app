@@ -80,7 +80,7 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
           { header: "Attendu", render: (row) => formatCurrencyMoney(row.expected, currency), align: "right" },
           { header: "Payé", render: (row) => formatCurrencyMoney(row.paid, currency), align: "right" },
           { header: "Restant", render: (row) => formatCurrencyMoney(row.remaining, currency), align: "right" },
-        ], getStudentFeeSummaries(student, financial.feeTypes, financial.payments), "Aucun frais.")),
+        ], getStudentFeeSummaries(student, financial.feeTypes, financial.payments), "Aucun frais.", { fitContent: true })),
         historicalArrearsPdfSection(arrears),
       ] });
     } catch { setDetailError("Impossible de générer le PDF."); }

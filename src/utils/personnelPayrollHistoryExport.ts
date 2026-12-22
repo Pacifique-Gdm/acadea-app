@@ -47,11 +47,11 @@ export function personnelPayrollHistoryPdfSections(payments: PayrollHistoryEntry
     { header: "Référence", render: (payment) => payment.reference },
     { header: "Brut", render: (payment) => formatCurrencyMoney(payment.amount, payment.currency), align: "right" },
     { header: "Net payé", render: (payment) => formatCurrencyMoney(payment.netPaid, payment.currency), align: "right" },
-  ], payments, "Aucun salaire ou prime pour ces filtres.")),
+  ], payments, "Aucun salaire ou prime pour ces filtres.", { fitContent: true })),
   pdfSection("TOTAUX PAR DEVISE", pdfTable([
     { header: "Devise", render: (item: [string, { count: number; gross: number; net: number }]) => item[0] },
     { header: "Opérations", render: (item) => item[1].count },
     { header: "Brut", render: (item) => formatCurrencyMoney(item[1].gross, item[0] as PayrollHistoryEntry["currency"]), align: "right" },
     { header: "Net payé", render: (item) => formatCurrencyMoney(item[1].net, item[0] as PayrollHistoryEntry["currency"]), align: "right" },
-  ], [...totals], "Aucune opération."))];
+  ], [...totals], "Aucune opération.", { fitContent: true }))];
 }

@@ -61,14 +61,14 @@ export async function exportCoordinationFinancialTransactions({
       { header: "École", render: (payment) => (schoolById.get(payment.schoolId)?.name ?? payment.schoolId) },
       { header: "Date", render: (payment) => (payment.paidAt) },
       { header: "Montant", render: (payment) => (formatCurrencyMoney(payment.amount, currency)) },
-    ], (rows as Payment[]).filter((payment) => payment.currency === currency), "Aucun paiement dans cette devise."))
+    ], (rows as Payment[]).filter((payment) => payment.currency === currency), "Aucun paiement dans cette devise.", { fitContent: true }))
     : pdfSection(`Dépenses — ${currency}`, pdfTable([
       { header: "École", render: (expense) => (schoolById.get(expense.schoolId)?.name ?? expense.schoolId) },
       { header: "Catégorie", render: (expense) => (expenseCategoryLabel(expense.category, expense.categoryDetail)) },
       { header: "Description", render: (expense) => (expense.description) },
       { header: "Date", render: (expense) => (expense.spentAt) },
       { header: "Montant", render: (expense) => (formatCurrencyMoney(expense.amount, currency)) },
-    ], (rows as Expense[]).filter((expense) => expense.currency === currency), "Aucune dépense dans cette devise.")));
+    ], (rows as Expense[]).filter((expense) => expense.currency === currency), "Aucune dépense dans cette devise.", { fitContent: true })));
 
   await renderAcadPdfPreview({
     filename: `coordination-${source}-${kind}-${selectedSchoolId || "toutes"}.pdf`,

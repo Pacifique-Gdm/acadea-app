@@ -23,6 +23,10 @@ import { medicalRecordPdfSections } from "../../src/modules/secretary/medicalRec
 import { reportSignatoriesPdfHtml } from "../../src/modules/secretary/reportSignatories";
 import { exportCoordinationDashboardPdf } from "../../src/modules/coordination/coordinationDashboardPdf";
 import { totalsByRecordedCurrency } from "../../src/utils/operationCurrency";
+import { exportCoordinationFinancialTransactions } from "../../src/modules/coordination/coordinationFinancialExports";
+import { controlArrearsPdfSections } from "../../src/utils/controlArrearsPdf";
+import { historicalArrearsPdfSection } from "../../src/modules/control/historicalArrearsPdf";
+import { personnelPayrollHistoryPdfSections } from "../../src/utils/personnelPayrollHistoryExport";
 import { formatCurrencyMoney } from "../../src/utils/currency";
 
 type Case = { name: string; label: string; money: boolean; run: () => Promise<unknown> };
@@ -329,7 +333,40 @@ cases.push(
   moneyTable("historique-paiements", "Historique individuel des paiements", "Historique individuel des paiements", ["Date", "Type de frais", "Montant (USD)", "Montant (CDF)", "Reçu"], Array.from({ length: 9 }, (_, index) => [`0${index + 1}/12/2026`, "Frais scolaires", usd(125.75 + index), cdf(45000 + index * 1250.5), `REC-${100 + index}`])),
   moneyTable("repartition-frais", "Répartition des frais", "Répartition des frais", ["Type de frais", "Classe", "Montant (USD)", "Montant (CDF)", "Part"], Array.from({ length: 10 }, (_, index) => [`Frais ${index + 1}`, "Toutes", usd(15.5 * (index + 1)), cdf(30250.5 * (index + 1)), `${10 + index} %`])),
   moneyTable("prises-en-charge", "Prises en charge (paysage)", "Prises en charge", ["Bénéficiaire", "Tiers payant", "Réduction (USD)", "Engagement (CDF)", "Reste (USD)"], amountRows.slice(0, 8), undefined, { orientation: "landscape" }),
+  ...(["payments", "expenses"] as const).map((kind): Case => ({
+    // Vrai code de l'application (exports financiers de la Coordination), USD et CDF au centime.
+    name: `coordination-${kind === "payments" ? "paiements" : "depenses"}`, label: `${kind === "payments" ? "Paiements" : "Dépenses"} — Coordination`, money: true,
+    run: () => {
+      const schools = [{ id: "sa", name: "École fictive « Lumière »", currency: "USD" }, { id: "sb", name: "Complexe scolaire N'Djili", currency: "CDF" }];
+      const studentsCoord = Array.from({ length: 6 }, (_, index) => ({ id: `st${index}`, schoolId: index % 2 ? "sb" : "sa", nom: index === 0 ? "N'Kulu" : `Élève${index}`, postnom: "Mbaya", prenom: "Grâce" }));
+      const payments = Array.from({ length: 10 }, (_, index) => ({ id: `p${index}`, schoolId: index % 2 ? "sb" : "sa", studentId: `st${index % 6}`, currency: index % 2 ? "CDF" : "USD", amount: index % 2 ? 125000.5 + index * 1000.25 : 12.75 + index * 3.33, paidAt: `2026-12-${String(index + 1).padStart(2, "0")}` }));
+      const expenses = Array.from({ length: 6 }, (_, index) => ({ id: `d${index}`, schoolId: index % 2 ? "sb" : "sa", currency: index % 2 ? "CDF" : "USD", amount: index % 2 ? 48500.75 * index : 9.99 * (index + 1), category: "other", categoryDetail: "Fournitures", description: "Craie et cahiers — achat fictif", spentAt: `2026-12-1${index}` }));
+      return exportCoordinationFinancialTransactions({ kind, source: "control", coordination: { id: "coord", name: "Coordination des écoles « Lumière »" } as never, schools: schools as never, selectedSchoolId: "", students: studentsCoord as never, payments: payments as never, expenses: expenses as never, filtersLabel: "Toutes les classes" });
+    },
+  })),
   moneyTable("controle-coordination", "Contrôle (coordination) et historiques", "Contrôle", ["Élève", "École", "Payé (USD)", "Payé (CDF)", "Reste (USD)"], amountRows.slice(0, 15)),
+  // Mise en page des tableaux des PDF d'argent (22/12/2026) : VRAI code de l'application (constructeurs de sections
+  // utilisés par les écrans Contrôle, Coordination et Personnel), données fictives, USD et CDF au centime.
+  ...(["USD", "CDF"] as const).map((currency): Case => ({
+    name: `arrieres-controle-${currency.toLowerCase()}`, label: `Rapport d'arriérés (Contrôle) — ${currency}`, money: true,
+    run: () => {
+      const arrearsStudents = Array.from({ length: 14 }, (_, index) => ({ id: `ar${index}`, nom: index === 0 ? "N'Kulu" : lastNames[index % 10], postnom: lastNames[(index + 4) % 10], prenom: firstNames[index % 10], matricule: `ACD-27-${String(200 + index).padStart(4, "0")}`, className: ["8ème CTEB A", "4ème Humanité", "7ème CTEB"][index % 3], option: index % 3 === 1 ? "Mécanique" : undefined }));
+      const details = Object.fromEntries(arrearsStudents.map((student, index) => [student.id, [0, 1].map((n) => ({ schoolYearId: `y${n}`, yearName: n ? "2024-2025" : "2025-2026", studentId: student.id, feeTypeId: `f${n}`, feeName: n ? "Frais de fonctionnement" : "Minerval annuel", expected: currency === "USD" ? 250.75 + index : 450000.5 + index * 1000.25, paid: currency === "USD" ? 100.25 + n : 150000.75 + n * 0.5, remaining: currency === "USD" ? 150.5 + index - n : 299999.75 + index * 1000.25 - n * 0.5, currency }))]));
+      return renderAcadPdfPreview({ filename: `arrieres-${currency}.pdf`, title: "Rapport d'arriérés", school, year, subtitle: `Devise : ${currency}`, sections: controlArrearsPdfSections(arrearsStudents as never, details as never, currency) });
+    },
+  })),
+  {
+    name: "arrieres-historiques", label: "Arriérés des années antérieures (fiche élève)", money: true,
+    run: () => renderAcadPdfPreview({ filename: "arrieres-historiques.pdf", title: "Fiche financière", school, year, sections: [historicalArrearsPdfSection(Array.from({ length: 6 }, (_, index) => ({ schoolYearId: `y${index}`, yearName: `202${index % 3}-202${(index % 3) + 1}`, studentId: "s", feeTypeId: `f${index}`, feeName: index % 2 ? "Frais de fonctionnement" : "Minerval annuel", expected: index % 2 ? 450000.5 : 250.75, paid: index % 2 ? 150000.25 : 100.1, remaining: index % 2 ? 300000.25 : 150.65, currency: index % 2 ? "CDF" : "USD" })) as never)] }),
+  },
+  {
+    name: "historique-paie", label: "Historique salaire / prime (Coordination)", money: true,
+    run: () => {
+      const schools = [{ id: "sa", name: "École fictive « Lumière »" }, { id: "sb", name: "Complexe scolaire N'Djili" }];
+      const entries = Array.from({ length: 16 }, (_, index) => ({ id: `pp${index}`, schoolId: index % 2 ? "sb" : "sa", paidAt: `2026-12-${String(1 + index).padStart(2, "0")}`, kind: index % 3 ? "salary" : "bonus", beneficiaryName: `${lastNames[index % 10]} ${firstNames[index % 10]}`, reference: `PAIE-2026-12-${String(index + 1).padStart(3, "0")}`, currency: index % 2 ? "CDF" : "USD", amount: index % 2 ? 520000.5 + index * 1000.25 : 310.45 + index * 3.33, netPaid: index % 2 ? 494000.35 + index * 1000.25 : 289.95 + index * 3.33 }));
+      return renderAcadPdfPreview({ filename: "historique-paie.pdf", title: "Historique salaire / prime", school, year, orientation: "landscape", sections: personnelPayrollHistoryPdfSections(entries as never, schools as never) });
+    },
+  },
 );
 
 declare global {
