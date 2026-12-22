@@ -25,7 +25,9 @@ if (!['preparer', 'pdf', 'effacer'].includes(phase)) throw Error('Usage : node s
 guard();
 if (projectId !== 'acadea-staging' || process.env.GOOGLE_CLOUD_PROJECT !== 'acadea-staging') throw Error('Refusé : projet autre que acadea-staging.');
 const TRIAL_CLAIM = 'acadeaPdfVraiTexteEssai';
-const origin = 'https://acadea-staging.vercel.app';
+// Aperçu séparé possible (22/12/2026) : adresse d'un aperçu du projet acadea-staging ou localhost, jamais autre chose.
+const origin = (process.env.ACADEA_PDF_ESSAI_ORIGINE || 'https://acadea-staging.vercel.app').replace(/\/$/, '');
+if (!/^https:\/\/acadea-staging(-[a-z0-9]+-pacifique-gdms-projects)?\.vercel\.app$|^http:\/\/localhost:\d+$/.test(origin)) throw Error('Refusé : adresse autre que le site d\'essai, un aperçu acadea-staging ou localhost.');
 const state = 'diagnostics/pdf-argent-staging';
 const manifestPath = `${state}/manifeste.json`;
 const out = process.env.ACADEA_PDF_ESSAI_SORTIE || state;
