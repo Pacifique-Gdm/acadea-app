@@ -7,7 +7,8 @@
 // - hauteur fixe (deux lignes réservées) : l'en-tête ne bouge pas d'un pixel ;
 // - chaque information tient sur UNE ligne, terminée par « … » si elle est trop longue, adresse comprise
 //   (11/12/2026, Pacifique : plus d'adresse sur 2 lignes ni de téléphone sur une 3e ligne) ;
-// - lecteurs d'écran : tout le texte est lu une fois, sans annoncer chaque changement (aria-live off).
+// - lecteurs d'écran : tout le texte est lu une fois, sans annoncer chaque changement (aria-live off) ;
+// - texte coupé par « … » : le texte complet s'affiche au survol (petit lot n° 2, 22/12/2026).
 import { useEffect, useState } from "react";
 
 export type HeaderRotationItem = { primary?: string | null; secondary?: string | null };
@@ -45,7 +46,7 @@ export function HeaderRotation({ items, primaryClassName = "text-sm lg:text-base
       onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <p className="sr-only" aria-live="off">{spoken}</p>
       {visible.map(({ primary, secondary }, position) => (
-        <div key={`${position}-${primary}`} aria-hidden="true" data-header-info={position + 1} data-header-info-current={position === current ? "true" : "false"}
+        <div key={`${position}-${primary}`} aria-hidden="true" title={secondary ? `${primary} · ${secondary}` : primary} data-header-info={position + 1} data-header-info-current={position === current ? "true" : "false"}
           className={`header-rotation-item absolute inset-0 flex min-w-0 flex-col justify-center ${position === current ? "opacity-100" : "pointer-events-none opacity-0"}`}>
           <p className={`truncate font-bold leading-5 text-ink ${primaryClassName}`}>{primary}</p>
           {secondary ? <p className="truncate text-xs leading-4 text-slate-500">{secondary}</p> : null}

@@ -78,7 +78,9 @@ function measure(page: Page, zones: string[]) {
             const a = rectsOf(node, i, i + 1)[0], b = rectsOf(node, j, j + 1)[0];
             if (a && b && Math.abs((a.top + a.height / 2) - (b.top + b.height / 2)) > 2) guillemetsSeuls.push(text.slice(Math.max(0, i - 12), i + 12));
           }
-          for (const rect of rectsOf(node, 0, text.length)) if (rect.right > box.right + 1 || rect.left < box.left - 1) debordeZone = true;
+          // Texte terminé par « … » (coupé exprès, nom complet au survol) : il ne déborde pas, il est rogné.
+          const clipped = getComputedStyle(node.parentElement!).textOverflow === "ellipsis";
+          if (!clipped) for (const rect of rectsOf(node, 0, text.length)) if (rect.right > box.right + 1 || rect.left < box.left - 1) debordeZone = true;
         }
       }
       const boutons = roots.flatMap((root) => [...(root.matches("button") ? [root] : []), ...root.querySelectorAll("button")]).filter(visible).map((button) => {
@@ -170,6 +172,16 @@ function measure(page: Page, zones: string[]) {
   }, zones) as Promise<Mesure>;
 }
 
+/** Le navigateur d'essai se croit toujours à l'horizontale (écran 1280×720) : on lui donne la vraie orientation de la taille
+ * essayée, pour que la tablette verticale (768×1024, 820×1180) ait l'affichage vertical et non le menu latéral. */
+async function setOrientation(page: Page, [width, height]: Size) {
+  await page.evaluate((portrait) => {
+    Object.defineProperty(screen, "orientation", { configurable: true, get: () => ({ type: portrait ? "portrait-primary" : "landscape-primary", angle: portrait ? 0 : 90, addEventListener() {}, removeEventListener() {} }) });
+    window.dispatchEvent(new Event("resize"));
+  }, height > width);
+  await page.waitForTimeout(300);
+}
+
 async function setDark(page: Page, dark: boolean) {
   await page.emulateMedia({ colorScheme: dark ? "dark" : "light" });
   await page.evaluate((value) => {
@@ -188,6 +200,7 @@ async function shoot(page: Page, name: string, sizes: Size[], zones: string[], l
       const [width, height] = size;
       const where = `${name}-${dark ? "sombre" : "clair"}-${width}x${height}`;
       await page.setViewportSize({ width, height });
+      await setOrientation(page, size);
       await expect(loading.first()).toHaveCount(0, { timeout: 60_000 }).catch(() => undefined);
       await page.waitForTimeout(700);
       await locate();
@@ -383,6 +396,16 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
           mesures[where] = m.entete;
           expect.soft(m.entete?.chevauchements ?? ["en-tête absent"], `${where} : chevauchement`).toEqual([]);
         }
+        // Pendant le fondu croisé de 1 s (choix de Pacifique du 11/12) : capture prise au milieu du changement.
+        await page.waitForTimeout(500);
+        const now1 = await page.locator('[data-header-info-current="true"]').first().getAttribute("data-header-info");
+        await expect(page.locator('[data-header-info-current="true"]').first()).not.toHaveAttribute("data-header-info", now1 ?? "", { timeout: 15_000 });
+        await page.waitForTimeout(450);
+        await page.screenshot({ path: `${OUT}/4-entete-parent-pendant-le-fondu-clair-320x720.png`, clip: { x: 0, y: 0, width: 320, height: 120 } });
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await setOrientation(page, [1440, 900]);
+        await nav(page, "Menu");
+        for (const family of await page.locator('main button[aria-expanded="false"]').all()) await family.click().catch(() => undefined);
         const cotes = page.getByText("Cotes de mes enfants", { exact: true }).first();
         await expect(cotes).toBeVisible({ timeout: 60_000 });
         expect.soft(await page.getByText(/Côtes/).count(), "3 : « Côtes » ne s'affiche jamais").toBe(0);
