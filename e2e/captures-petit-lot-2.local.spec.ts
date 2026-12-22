@@ -327,7 +327,7 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
 
         // Élèves : barre du haut sur tablette.
         await nav(page, "Élèves");
-        await expect(page.getByText(/Mukendi0/i).first()).toBeVisible({ timeout: 60_000 });
+        await expect(page.locator("main [data-page-line]").first()).toBeVisible({ timeout: 60_000 });
         await shoot(page, "5-tablette-eleves", TABLETS, ["main [data-page-line]"], top(page), (m, where) => {
           for (const pdf of m.pdf) {
             expect.soft(pdf.trou, `${where} : trou à gauche de « PDF »`).toBeLessThanOrEqual(1);
