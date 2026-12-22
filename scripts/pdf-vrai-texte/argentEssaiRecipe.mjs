@@ -190,7 +190,7 @@ async function effacer() {
   console.log('Bilan :', JSON.stringify({ documentsCrees: m.documents.length, documentsEffaces: report.documents + extra, comptesCrees: m.users.length, comptesEffaces: report.accounts }));
 }
 
-const space = (text) => String(text).replace(/[\u00a0\u202f\u2007\u2009\s]+/g, ' ').trim();
+function space(text) { return String(text).replace(/[\u00a0\u202f\u2007\u2009\s]+/g, ' ').trim(); }
 /** Montants écrits (« 1 250,50 $ », « 82 500,00 FC », « USD 12,00 », négatifs compris), dans l'ordre. */
 function amounts(text) {
   return [...space(text).matchAll(/-?\d{1,3}(?: \d{3})*,\d{2} ?(?:\$|FC|USD|CDF)/g)].map((match) => match[0].replace(/ (\$|FC|USD|CDF)$/, ' $1'));
@@ -267,6 +267,12 @@ async function fabriquer(version) {
     await page.waitForTimeout(600);
     await page.getByRole('button', { name: new RegExp(title) }).first().click();
   };
+  // Filtre « Montant payé » : liste déroulante (bouton), puis « Arriérés ≥ » sans seuil = tous les arriérés.
+  const chooseArrears = async (page) => {
+    await page.getByRole('button', { name: 'Montant payé', exact: true }).first().click();
+    await page.getByRole('group', { name: 'Critères de montant payé' }).getByRole('button', { name: 'Arriérés ≥', exact: true }).click();
+    await page.waitForTimeout(3000);
+  };
   const pdfButton = (page) => page.locator('.pdf-export-button:visible, button:visible:has-text("PDF")').last();
 
   const run = async (name, label, key, open, { switched = false } = {}) => {
@@ -304,8 +310,7 @@ async function fabriquer(version) {
       await run(`${k}-controle-paiements`, 'Contrôle des paiements', admin, async (page) => { await nav(page, 'Contrôle'); await page.getByText("N'Kulu", { exact: false }).first().waitFor({ timeout: 60000 }); await pdfButton(page).click(); });
       await run(`${k}-rapport-arrieres`, 'Rapport d\'arriérés (école)', admin, async (page) => {
         await nav(page, 'Contrôle');
-        await page.locator('select').filter({ has: page.locator('option[value="arrears-gte"]') }).first().selectOption('arrears-gte');
-        await page.waitForTimeout(3000);
+        await chooseArrears(page);
         await pdfButton(page).click();
       });
       await run(`${k}-historique-individuel`, 'Historique individuel des paiements', admin, async (page) => {
@@ -321,8 +326,9 @@ async function fabriquer(version) {
       await run(`${k}-justificatif-depense`, 'Justificatif de dépense', admin, async (page) => {
         await nav(page, 'Contrôle');
         await page.getByRole('button', { name: 'Historique', exact: true }).first().click();
-        const select = page.locator('select').filter({ has: page.locator('option', { hasText: /Dépenses/ }) }).first();
-        if (await select.count()) await select.selectOption({ label: (await select.locator('option', { hasText: /Dépenses/ }).first().innerText()).trim() });
+        const select = page.getByLabel("Type d'historique");
+        await select.selectOption({ label: (await select.locator('option', { hasText: /dépenses/i }).first().innerText()).trim() });
+        await page.waitForTimeout(2000);
         await page.locator('button[title="Télécharger le justificatif PDF"]').first().click();
       }, { switched: true });
       await run(`${k}-bulletin-paie`, 'Bulletin de paie', admin, async (page) => {
@@ -341,11 +347,12 @@ async function fabriquer(version) {
       await run(`${k}-prises-en-charge`, 'Prises en charge (paysage)', admin, async (page) => { await menuTool(page, 'Cas sociaux'); await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 }); await page.getByRole('button', { name: 'PDF', exact: true }).click(); });
       await run(`${k}-prises-en-charge-historique`, 'Prises en charge — historique', admin, async (page) => {
         await menuTool(page, 'Cas sociaux');
-        await page.getByRole('button', { name: 'Historique', exact: true }).first().click();
+        await page.getByRole('button', { name: 'Bénéficiaires', exact: true }).waitFor({ timeout: 60000 });
+        await page.getByRole('button', { name: 'Historique', exact: true }).last().click();
         await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 });
         await page.getByRole('button', { name: 'PDF', exact: true }).click();
       });
-      if (k === 'a') await run('a-repartition-frais', 'Répartition des frais', admin, async (page) => { await menuTool(page, 'Répartition des frais'); await page.waitForTimeout(2000); await page.getByRole('button', { name: /PDF/ }).first().click(); });
+      if (k === 'a' && process.env.ACADEA_PDF_ESSAI_REPARTITION === '1') await run('a-repartition-frais', 'Répartition des frais', admin, async (page) => { await menuTool(page, 'Répartition des frais'); await page.waitForTimeout(2000); await page.getByRole('button', { name: /PDF/ }).first().click(); });
     }
     const coord = 'coordination_admin';
     await run('coord-tableau-de-bord', 'Tableau de bord de la coordination', coord, async (page) => { await nav(page, 'Accueil'); await pdfButton(page).click(); }, { switched: true });
@@ -361,8 +368,7 @@ async function fabriquer(version) {
     }
     await run('coord-arrieres', 'Rapport d\'arriérés (coordination)', coord, async (page) => {
       await nav(page, 'Contrôle');
-      await page.locator('select').filter({ has: page.locator('option[value="arrears-gte"]') }).first().selectOption('arrears-gte');
-      await page.waitForTimeout(3000);
+      await chooseArrears(page);
       await pdfButton(page).click();
     });
     await run('coord-fiche-financiere', 'Fiche financière individuelle (coordination)', coord, async (page) => {
@@ -382,6 +388,7 @@ async function fabriquer(version) {
     '| PDF | Vrai écran | Devises | Montants avant | Montants après | Identiques au centime |', '|---|---|---|---|---|---|',
     ...table.map((row) => row.error ? `| ${row.label} (${row.name}) | — | — | — | — | À VOIR : ${row.error.replace(/\|/g, '/')} |`
       : `| ${row.label} (${row.name}) | vrai écran de l'application, site d'essai | ${row.currencies} | ${row.before.length} | ${row.after.length} | ${row.identical ? 'OUI' : 'NON'} |`),
+    '| Répartition des frais (FeeAllocationDrawer) | PAS ESSAYÉ : le site d\'essai refuse la répartition pour une école fictive (« Fixture hors environnement de recette ») et la publication est encore bloquée pour tous | — | — | — | — |',
     '| Paiements / Dépenses — Coordination (coordinationFinancialExports) | EXCLU : aucun écran n\'ouvre ce PDF ; déjà essayé avec son vrai code en local (10/10 et 6/6 identiques), accord de la session mère | USD + CDF | — | — | — |',
     '', '## Détail', ...table.filter((row) => !row.error).flatMap((row) => ['', `### ${row.label} (${row.name})`, '', '| Avant (page) | Après (texte du PDF) | Même valeur |', '|---|---|---|',
       ...Array.from({ length: Math.max(row.before.length, row.after.length) }, (_, i) => `| ${row.before[i] ?? '—'} | ${row.after[i] ?? '—'} | ${row.before[i] === row.after[i] ? 'oui' : 'NON'} |`)])];
