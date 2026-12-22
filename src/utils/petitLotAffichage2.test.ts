@@ -12,6 +12,7 @@ describe("petit lot d'affichage n° 2", () => {
     expect(source).toContain(`Les élèves «${nbsp}à placer${nbsp}» attendent leur classe dans «${nbsp}Élèves à${nbsp}placer${nbsp}»${nbsp}: ils ne doivent`);
     expect(source).toContain(`"À placer${nbsp}: pas encore de classe"`);
     expect(source).toContain("{frenchNbsp(row.message)}");
+    expect(source).toContain("à${nbsp}${at.getHours()}${nbsp}h${nbsp}${String(at.getMinutes())".replaceAll("${nbsp}", nbsp));
     expect(source).not.toContain("Les élèves « à placer » attendent");
     const helper = source.slice(source.indexOf("function frenchNbsp"), source.indexOf("function ReportView"));
     const frenchNbsp = new Function(`${helper.replace(/\(text: string\)/, "(text)")}; return frenchNbsp;`)() as (text: string) => string;

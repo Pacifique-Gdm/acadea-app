@@ -245,7 +245,7 @@ function frenchNbsp(text: string) {
 function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Report; userName: string; onOpenToPlace?: () => void; onClose: () => void }) {
   const toPlace = report.created.filter((item) => !item.student.className).length;
   const at = report.at;
-  const when = `le ${at.toLocaleDateString("fr-FR")} à ${at.getHours()} h ${String(at.getMinutes()).padStart(2, "0")}`;
+  const when = `le ${at.toLocaleDateString("fr-FR")} à\u00a0${at.getHours()}\u00a0h\u00a0${String(at.getMinutes()).padStart(2, "0")}`;
   return (
     <>
       <p className="text-[13px] text-slate-600">{report.fileName} · {when} · par {userName}</p>

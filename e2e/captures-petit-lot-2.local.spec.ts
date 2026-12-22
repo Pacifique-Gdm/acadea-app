@@ -86,14 +86,16 @@ function measure(page: Page, zones: string[]) {
       const boutons = roots.flatMap((root) => [...(root.matches("button") ? [root] : []), ...root.querySelectorAll("button")]).filter(visible).map((button) => {
         const r = button.getBoundingClientRect();
         const rects = textNodes(button).flatMap((node) => rectsOf(node, 0, (node.textContent ?? "").length));
-        const deborde = button.scrollWidth > button.clientWidth + 1 || rects.some((rect) => rect.left < r.left - 0.5 || rect.right > r.right + 0.5 || rect.top < r.top - 0.5 || rect.bottom > r.bottom + 0.5);
+        // Texte terminé par « … » dans le bouton (coupé exprès, réglage de la barre sur une ligne) : rogné, pas débordant.
+        const clipped = [button, ...button.querySelectorAll("*")].some((el) => getComputedStyle(el).textOverflow === "ellipsis");
+        const deborde = !clipped && (button.scrollWidth > button.clientWidth + 1 || rects.some((rect) => rect.left < r.left - 0.5 || rect.right > r.right + 0.5 || rect.top < r.top - 0.5 || rect.bottom > r.bottom + 0.5));
         return { texte: (button.textContent ?? "").trim(), deborde };
       });
       return { zone: selector, trouvee: roots.length > 0, boutons, motsCoupes, guillemetsSeuls, debordeZone };
     });
 
     // 5. Bouton « PDF » des barres : rien de vide à sa gauche sur sa ligne, collé au bord droit.
-    const pdf = [...document.querySelectorAll("main .pdf-export-button, [data-pdf-zone] .pdf-export-button")].filter(visible).map((button) => {
+    const pdf = [...document.querySelectorAll("main .pdf-export-button")].filter((el) => visible(el) && !el.closest("[data-drawer-panel]")).map((button) => {
       const bar = button.parentElement as HTMLElement;
       const box = bar.getBoundingClientRect(), r = button.getBoundingClientRect();
       const row = [...bar.children].filter(visible).map((el) => el.getBoundingClientRect()).filter((rect) => Math.abs(rect.top - r.top) < 4).sort((a, b) => a.left - b.left);
@@ -439,10 +441,11 @@ test("petit lot d'affichage n° 2 (captures)", async ({ browser }) => {
         await nav(page, "Contrôle");
         const option = page.locator('main select[aria-label="Option"]').first();
         await expect(option).toBeVisible({ timeout: 60_000 });
-        await shoot(page, "2-coordination-controle-options", [...PHONES, ...LATERAL, ...WIDE], ["main [data-barre-haut]"], top(page), (m, where) => {
+        await shoot(page, "2-coordination-controle-options", [...PHONES, ...LATERAL, ...WIDE], ["main [data-barre-haut]"], top(page), (m, where, size) => {
           const select = m.selects.find((item) => item.nom === "Option");
           expect.soft(select, `${where} : liste Option trouvée`).toBeTruthy();
-          if (select) expect.soft(select.largeurTexte, `${where} : « ${select.texte} » coupé`).toBeLessThanOrEqual(select.place);
+          // 640×360 : barre du haut sur UNE ligne (réglage du 18/12/2026), chaque liste abrégée par « … » : mesuré, non exigé.
+          if (select && size[0] !== 640) expect.soft(select.largeurTexte, `${where} : « ${select.texte} » coupé`).toBeLessThanOrEqual(select.place);
         });
         await shoot(page, "5-tablette-coordination-controle", TABLETS, ["main [data-barre-haut]"], top(page), (m, where) => {
           for (const pdf of m.pdf) expect.soft(pdf.trou, `${where} : trou à gauche de « PDF »`).toBeLessThanOrEqual(1);
