@@ -347,9 +347,9 @@ async function fabriquer(version) {
       await run(`${k}-prises-en-charge`, 'Prises en charge (paysage)', admin, async (page) => { await menuTool(page, 'Cas sociaux'); await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 }); await page.getByRole('button', { name: 'PDF', exact: true }).click(); });
       await run(`${k}-prises-en-charge-historique`, 'Prises en charge — historique', admin, async (page) => {
         await menuTool(page, 'Cas sociaux');
-        await page.getByRole('button', { name: 'Bénéficiaires', exact: true }).waitFor({ timeout: 60000 });
-        await page.getByRole('button', { name: 'Nouveau', exact: true }).locator('xpath=following-sibling::button[1]').click();
         await page.getByText("Mutombo", { exact: false }).first().waitFor({ timeout: 60000 });
+        await page.locator('button:visible', { hasText: /^\s*Historique\s*$/ }).last().click();
+        await page.waitForTimeout(4000);
         await page.getByRole('button', { name: 'PDF', exact: true }).click();
       });
       if (k === 'a' && process.env.ACADEA_PDF_ESSAI_REPARTITION === '1') await run('a-repartition-frais', 'Répartition des frais', admin, async (page) => { await menuTool(page, 'Répartition des frais'); await page.waitForTimeout(2000); await page.getByRole('button', { name: /PDF/ }).first().click(); });
