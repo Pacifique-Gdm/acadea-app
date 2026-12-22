@@ -27,7 +27,7 @@ function value(value: unknown) {
 function lines(rows: Array<{ label: string; value: unknown }>) {
   return `<div class="personnel-lines">${rows.map((row) => `
     <div class="personnel-line">
-      <span>${escapePdfHtml(row.label)} :</span>
+      <span>${escapePdfHtml(row.label)}&nbsp;:</span>
       <strong>${escapePdfHtml(value(row.value))}</strong>
     </div>`).join("")}</div>`;
 }

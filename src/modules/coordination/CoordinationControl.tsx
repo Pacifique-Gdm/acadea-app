@@ -144,7 +144,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
     try {
       await renderAcadPdfPreview({ filename: `historique-controle-${historyKind}.pdf`, title: `Historique du contrôle — ${title}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: `École : ${historySchoolId ? schoolName(historySchoolId) : selectedSchoolId ? schoolName(selectedSchoolId) : "Toutes les écoles"} | Période : ${historyDay(historyStart) || "Début"} au ${historyDay(historyEnd) || "Fin"}`, sections: [pdfSection(title, pdfTable([
         { header: "École", render: (row) => row.school }, { header: "Date", render: (row) => row.date }, { header: "Libellé", render: (row) => row.label }, { header: "Montant / devise", render: (row) => row.amount, align: "right" },
-      ], reportRows, "Aucune opération pour ces filtres."))] });
+      ], reportRows, "Aucune opération pour ces filtres.", { fitContent: true }))] });
     } catch { setDocumentError("Impossible d’exporter l’historique."); }
   }
 
@@ -191,7 +191,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       { header: "Prévu", render: (row) => rowMoney(row.student, row.balance.expected), align: "right" },
       { header: "Payé", render: (row) => rowMoney(row.student, row.balance.paid), align: "right" },
       { header: "Solde", render: (row) => rowMoney(row.student, row.balance.remaining), align: "right" },
-    ], exportRows, "Aucun élève ne correspond aux filtres."))] });
+    ], exportRows, "Aucun élève ne correspond aux filtres.", { fitContent: true }))] });
   }
 
   function operationSchool(operation: { schoolId: string }) {

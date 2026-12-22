@@ -1216,8 +1216,7 @@ export function ControlModule({
           pdfTable(
             studentPaymentColumns,
             [...rows].sort((first, second) => compareStudentsForPdfByClass(first.student, second.student)),
-            "Aucun élève ne correspond aux filtres appliqués.",
-          ),
+            "Aucun élève ne correspond aux filtres appliqués.", { fitContent: true }),
         ),
       ],
     });
@@ -1261,7 +1260,7 @@ export function ControlModule({
             ],
             selectedHistoryFeeSummaries,
             "Aucun type de frais applicable pour cet élève.",
-            {
+            { fitContent: true,
               footerHtml: `
                 <tr>
                   <td>Totaux généraux</td>
@@ -1284,7 +1283,7 @@ export function ControlModule({
             ],
             selectedHistoryRows,
             "Aucun paiement enregistré pour cet élève.",
-            {
+            { fitContent: true,
               footerHtml: `
                 <tr>
                   <td colspan="2">Totaux</td>

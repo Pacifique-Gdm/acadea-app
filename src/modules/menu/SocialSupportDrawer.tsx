@@ -464,6 +464,7 @@ export function SocialSupportDrawer({
                 ],
                 history,
                 "Aucune opération.",
+                { fitContent: true },
               )
             : beneficiariesPdfTable(
                 filtered,

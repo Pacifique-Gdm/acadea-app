@@ -35,6 +35,9 @@ describe("fiche individuelle du personnel", () => {
     // Pas d'e-mail sur la fiche : identifiant de connexion, inutile sur papier (demande de Pacifique, 22/12/2026).
     expect(serialized).not.toContain("E-mail");
     expect(serialized).not.toContain("alice@example.test");
+    // « : » jamais seul à la ligne : espace insécable avant (22/12/2026).
+    expect(serialized).toContain("Numéro pour le terminal&nbsp;:");
+    expect(serialized).not.toMatch(/[a-zé] :<\/span>/);
     expect(serialized).not.toMatch(/Service/);
   });
 
