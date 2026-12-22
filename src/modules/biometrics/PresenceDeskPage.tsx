@@ -16,7 +16,7 @@ import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
   acceptedPassages, dayLateAfter, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, outcomeLabel, outcomeTone, passagesToCheck, personFunction,
-  deletedTerminalText, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
+  deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 
 const TONE_CLASS: Record<Tone, string> = {
@@ -105,7 +105,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     return [...counts.entries()].sort((left, right) => left[0].localeCompare(right[0], "fr", { numeric: true }));
   }, [people, groupOf]);
   const shownPeople = filter ? people.filter((person) => groupOf(person) === filter) : people;
-  const lastSync = (overview?.terminals ?? []).map((terminal) => terminal.lastSyncAt).filter(Boolean).sort().pop() ?? null;
+  const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const lateAfter = dayLateAfter(passages);
   const zone = schoolZoneLabel(overview?.timeZone);
   const peopleWord = students ? (people.length > 1 ? "élèves" : "élève") : (people.length > 1 ? "membres" : "membre");
@@ -276,7 +276,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     </div>
 
     <div ref={(node) => { sections.current.passages = node; }} className="scroll-mt-4">
-      <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi ${dateHourText(lastSync, overview.timeZone)}` : "aucun envoi reçu"].filter(Boolean).join(" · ")}>
+      <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi ${dateHourText(lastSync, overview.timeZone)}` : nothingReceived ? "aucun envoi reçu" : ""].filter(Boolean).join(" · ")}>
         {passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-passages-list>
           {passages.map((passage) => {

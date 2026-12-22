@@ -49,7 +49,10 @@ function EditSection({ title, children }: { title: string; children: ReactNode }
 }
 
 function NativeField({ label, type = "text", value, onChange, readOnly = false }: { label: string; type?: string; value: string; onChange?: (value: string) => void; readOnly?: boolean }) {
-  return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<input className="input min-w-0" type={type} value={value} readOnly={readOnly} onChange={(event) => onChange?.(event.target.value)} /></label>;
+  // Lecture seule (petit lot 1.86.2) : texte qui passe à la ligne entre les mots, jamais coupé à 320 px
+  // (une case de saisie ne peut pas passer à la ligne : « Attribué automatiquement à l'enregistrement » était coupé).
+  if (readOnly) return <div className="grid min-w-0 gap-1 text-sm font-semibold"><span>{label}</span><span role="textbox" aria-readonly="true" aria-label={label} className="input block min-w-0 whitespace-normal break-words font-normal" data-readonly-field>{value}</span></div>;
+  return <label className="grid min-w-0 gap-1 text-sm font-semibold">{label}<input className="input min-w-0" type={type} value={value} onChange={(event) => onChange?.(event.target.value)} /></label>;
 }
 
 /** Recherche dans la liste du personnel : nom, téléphone, e-mail ou matricule (avec ou sans tirets). */

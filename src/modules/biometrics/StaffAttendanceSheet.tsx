@@ -12,7 +12,7 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
 import { Card, Pill } from "./PresenceDeskPage";
-import { buildDaySheet, dayLateAfter, functionChoices, functionGroup, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
+import { buildDaySheet, dayLateAfter, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
 
 const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
 const timeLabel = (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}` : "—";
@@ -44,10 +44,10 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const shownPeople = useMemo(() => people.filter((person) => (!group || functionGroup(person) === group) && matchesSearch(person, query)), [people, group, query]);
   const { rows, totals } = useMemo(() => buildDaySheet(shownPeople, passages), [shownPeople, passages]);
   const lateAfter = dayLateAfter(passages);
-  const lastSync = (overview?.terminals ?? []).map((terminal) => terminal.lastSyncAt).filter(Boolean).sort().pop() ?? null;
+  const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
   const lastSyncText = lastSync ? dateHourText(lastSync, overview?.timeZone ?? zoneSource) : "";
-  const description = [`Heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSyncText ? `dernier envoi du terminal ${lastSyncText}` : "aucun envoi du terminal reçu"].filter(Boolean).join(" · ")
+  const description = [`Heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSyncText ? `dernier envoi du terminal ${lastSyncText}` : nothingReceived ? "aucun envoi du terminal reçu" : ""].filter(Boolean).join(" · ")
     + ". Absent = aucun passage ce jour de travail.";
 
   const tiles = [
