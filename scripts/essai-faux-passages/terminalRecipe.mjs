@@ -13,7 +13,7 @@ import { purgeStagingFixture, fixtureLeftovers } from '../stagingFixturePurge.mj
 import { readBiometricOverview } from '../../api/_lib/biometricSync.js';
 
 const phase = process.argv[2] ?? 'essai';
-if (!['essai', 'effacer'].includes(phase)) throw Error('Usage : node scripts/essai-faux-passages/terminalRecipe.mjs [effacer]');
+if (!['essai', 'deux-appareils', 'effacer'].includes(phase)) throw Error('Usage : node scripts/essai-faux-passages/terminalRecipe.mjs [deux-appareils|effacer]');
 guard();
 if (projectId !== 'acadea-staging' || process.env.GOOGLE_CLOUD_PROJECT !== 'acadea-staging') throw Error('Refusé : projet autre que acadea-staging.');
 const origin = 'https://acadea-staging.vercel.app';
@@ -121,6 +121,7 @@ async function essai() {
   if (!ok('Clé temporaire créée par l\'action du Super admin (gardée en mémoire)', issue.status === 200 && key.startsWith('acs_'), `statut ${issue.status}`)) throw Error('Clé non créée.');
   const keyDoc = (await s.db.doc(`biometricTerminalKeys/${terminal}`).get()).data();
   ok('Base : seule l\'empreinte de la clé est gardée', keyDoc?.status === 'active' && /^[a-f0-9]{64}$/.test(keyDoc?.keyHash ?? '') && !JSON.stringify(keyDoc).includes(key));
+  if (phase === 'deux-appareils') return deuxAppareils({ key, serial, school, student, staff, studentMatricule, staffMatricule });
 
   // 3. Envois.
   const send = async (body, useKey = key) => {
@@ -198,6 +199,81 @@ async function essai() {
   ok('Écran Administrateur : personnel + numéro inconnu, pas l\'élève', report.ecranAdministrateur.includes('staff:') && report.ecranAdministrateur.includes('inconnu:unknown_person') && !report.ecranAdministrateur.includes('student:'), report.ecranAdministrateur);
   ok('Écran Directeur de discipline : élève (a) et (e) + numéro inconnu, pas le personnel', disciplineView.passages?.filter((p) => p.personType === 'student').length === 2 && !report.ecranDiscipline.includes('staff:'), report.ecranDiscipline);
   writeFileSync(`${state}/reponses.json`, JSON.stringify({ version, report }, null, 2));
+}
+
+/** Heure murale d'un instant dans un fuseau donné, avec son décalage (« 2026-12-22T07:25:03+01:00 »). */
+function zoneTime(ms, timeZone) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'longOffset' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const offset = p.timeZoneName === 'GMT' ? '+00:00' : p.timeZoneName.replace('GMT', '');
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}${offset}`;
+}
+
+// Essai « deux appareils » (demande de Pacifique, 22/12/2026) : le même passage envoyé par deux appareils Acadéa Sync
+// (PC et téléphone) ne doit compter qu'une fois, même avec d'autres idempotencyKey, un autre eventNo ou un autre fuseau.
+async function deuxAppareils({ key, serial, school, student, staff, studentMatricule, staffMatricule }) {
+  const send = async (passages) => {
+    const response = await fetch(syncUrl, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-acadea-terminal-key': key }, body: JSON.stringify({ terminalSerial: serial, passages }) });
+    return { status: response.status, json: await response.json().catch(() => ({})) };
+  };
+  const nowMs = Math.floor(Date.now() / 1000) * 1000;
+  // Ce que fait Acadéa Sync : le terminal garde l'heure affichée (heure de Kinshasa) avec l'étiquette +08:00 ;
+  // l'appareil calcule eventTime / eventTimeUtc avec SON réglage de fuseau.
+  const passage = (label, number, minutesAgo, { device, eventNo = minutesAgo, timeZone = 'Africa/Kinshasa' } = {}) => {
+    const instant = nowMs - minutesAgo * 60_000;
+    const wall = kinshasaWall(instant);
+    const eventTime = timeZone === 'Africa/Kinshasa' ? `${wall}+01:00` : `${wall}${zoneTime(instant, timeZone).slice(19)}`;
+    return { idempotencyKey: `${serial}:${label}-${device}`, terminalSerial: serial, employeeNo: number, eventTime, eventTimeUtc: new Date(Date.parse(eventTime)).toISOString(), terminalTime: `${wall}+08:00`, verification: 'fingerprint', clockDriftSeconds: 0, schoolTimeZone: timeZone, terminalOffset: '+08:00', eventNo, terminalVerifyMode: 'cardOrFp' };
+  };
+  const studentNo = studentMatricule.replaceAll('-', '');
+  const staffNo = staffMatricule.replaceAll('-', '');
+  const lot = (device) => [passage('eleve', studentNo, 12, { device }), passage('personnel', staffNo, 11, { device }), passage('inconnu', '999999', 10, { device })];
+  const rows = [];
+  const countFor = async (labels) => {
+    const all = (await s.db.collection('biometricPassages').where('schoolId', '==', school).get()).docs.map((d) => d.data());
+    return all.filter((p) => labels.some((l) => p.idempotencyKey.startsWith(`${serial}:${l}-`))).length;
+  };
+  const statuses = (j) => (j.results ?? []).map((r) => `${r.idempotencyKey.split(':').pop()}=${r.status}`).join(', ');
+  const sum = (j) => `saved ${j.saved}, duplicates ${j.duplicates}`;
+
+  // Cas 1 : même lot de 3 passages, PC puis téléphone.
+  const c1a = await send(lot('pc'));
+  const c1b = await send(lot('tel'));
+  ok('Cas 1 envoi 1 (PC) : 3 enregistrés', c1a.status === 200 && c1a.json.saved === 3 && c1a.json.duplicates === 0, `${sum(c1a.json)} ; ${statuses(c1a.json)}`);
+  ok('Cas 1 envoi 2 (téléphone) : 3 doublons, 0 enregistré, « duplicate » par passage', c1b.status === 200 && c1b.json.saved === 0 && c1b.json.duplicates === 3
+    && c1b.json.results?.length === 3 && c1b.json.results.every((r) => r.status === 'duplicate' && r.idempotencyKey.endsWith('-tel')), `${sum(c1b.json)} ; ${statuses(c1b.json)}`);
+  const n1 = await countFor(['eleve', 'personnel', 'inconnu']);
+  ok('Cas 1 base : 3 passages, pas 6', n1 === 3, `${n1} passages`);
+  rows.push({ cas: '1. Même lot de 3, PC puis téléphone', envoi1: sum(c1a.json), envoi2: `${sum(c1b.json)} (${statuses(c1b.json)})`, passages: n1 });
+
+  // Cas 2 : même passage, eventNo différent (terminal remis à zéro), autre appareil.
+  const c2 = await send([passage('eleve', studentNo, 12, { device: 'remise-a-zero', eventNo: 1 })]);
+  const n2 = await countFor(['eleve']);
+  ok('Cas 2 : même passage avec un autre eventNo = doublon', c2.status === 200 && c2.json.saved === 0 && c2.json.duplicates === 1 && c2.json.results?.[0]?.status === 'duplicate', `${sum(c2.json)} ; ${statuses(c2.json)}`);
+  ok('Cas 2 base : toujours 1 passage pour l\'élève', n2 === 1, `${n2} passage(s)`);
+  rows.push({ cas: '2. Même passage, eventNo différent (remise à zéro)', envoi1: 'déjà reçu au cas 1', envoi2: `${sum(c2.json)} (${statuses(c2.json)})`, passages: n2 });
+
+  // Cas 4 de Pacifique : deux appareils réglés sur des fuseaux différents, même terminalTime brut.
+  const f1 = passage('fuseau', staffNo, 8, { device: 'kinshasa', timeZone: 'Africa/Kinshasa' });
+  const f2 = passage('fuseau', staffNo, 8, { device: 'shanghai', timeZone: 'Asia/Shanghai' });
+  const c4a = await send([f1]);
+  const c4b = await send([f2]);
+  const n4 = await countFor(['fuseau']);
+  ok('Cas 3 : même terminalTime brut des deux côtés', f1.terminalTime === f2.terminalTime && f1.eventTime !== f2.eventTime, `terminalTime ${f1.terminalTime} ; appareil 1 ${f1.eventTime} / ${f1.eventTimeUtc} ; appareil 2 ${f2.eventTime} / ${f2.eventTimeUtc}`);
+  ok('Cas 3 envoi 1 (Kinshasa) : enregistré', c4a.status === 200 && c4a.json.saved === 1, `${sum(c4a.json)} ; ${statuses(c4a.json)}`);
+  ok('Cas 3 envoi 2 (Shanghai) : doublon', c4b.status === 200 && c4b.json.saved === 0 && c4b.json.duplicates === 1 && c4b.json.results?.[0]?.status === 'duplicate', `${sum(c4b.json)} ; ${statuses(c4b.json)}`);
+  ok('Cas 3 base : 1 seul passage', n4 === 1, `${n4} passage(s)`);
+  const [kept] = (await s.db.collection('biometricPassages').where('schoolId', '==', school).get()).docs.map((d) => d.data()).filter((p) => p.idempotencyKey.startsWith(`${serial}:fuseau-`));
+  ok('Cas 3 base : heure lue = heure du terminal (Kinshasa), quel que soit l\'appareil', kept?.localTime === f1.terminalTime.slice(11, 16) && kept?.occurredAt === new Date(`${f1.terminalTime.slice(0, 19)}+01:00`).toISOString(), `gardé : ${kept?.idempotencyKey.split(':').pop()}, heure locale ${kept?.localTime}, instant ${kept?.occurredAt}`);
+  rows.push({ cas: '3. Fuseaux différents (Kinshasa / Shanghai), même heure brute', envoi1: sum(c4a.json), envoi2: `${sum(c4b.json)} (${statuses(c4b.json)})`, passages: n4 });
+
+  const all = (await s.db.collection('biometricPassages').where('schoolId', '==', school).get()).size;
+  const attendance = (await s.db.collection('attendance').where('schoolId', '==', school).get()).docs.map((d) => d.data());
+  ok('Base totale : 4 passages, 1 seule présence (l\'élève)', all === 4 && attendance.length === 1 && attendance[0].studentId === student, `${all} passages, ${attendance.length} présence(s)`);
+  for (const row of rows) row.presences = row.cas.startsWith('3.') ? '0 (personnel : pas de fiche de présence élève)' : attendance.length;
+  console.log('\nTABLEAU');
+  console.table(rows);
+  writeFileSync(`${state}/deux-appareils.json`, JSON.stringify({ rows, totalPassages: all, presences: attendance.length, staff }, null, 2));
 }
 
 async function effacer() {

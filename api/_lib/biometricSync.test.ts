@@ -358,6 +358,53 @@ describe("doublons après remise à zéro du terminal", () => {
   });
 });
 
+// Essai « deux appareils » (demande de Pacifique, 22/12/2026) : le même terminal lu par deux appareils
+// Acadéa Sync (PC et téléphone). Chaque appareil donne ses propres idempotencyKey, eventNo et réglage de fuseau ;
+// seule l'heure brute du terminal (étiquette +08:00) est la même. Chaque passage ne compte qu'une fois.
+describe("deux appareils Acadéa Sync pour un même terminal", () => {
+  // Heure affichée par le terminal : 07:10 à Kinshasa, avec la fausse étiquette +08:00.
+  const fromDevice = (device: string, employeeNo: string, wall: string, extra: Row = {}) => event(`${device}-${employeeNo}`, `${wall}+01:00`, {
+    idempotencyKey: `hikvision:SN-A-001:${employeeNo}-${wall}-${device}`, employeeNo, terminalTime: `${wall}+08:00`, terminalOffset: "+08:00", clockDriftSeconds: 0, ...extra,
+  });
+  const lot = (device: string) => [fromDevice(device, "12", "2026-12-14T07:10:00"), fromDevice(device, "40", "2026-12-14T07:11:00"), fromDevice(device, "999", "2026-12-14T07:12:00")];
+
+  it("même lot de 3 envoyé par le PC puis par le téléphone (autres idempotencyKey) : 3 passages, 1 présence, le 2e envoi tout en doublon", async () => {
+    const { db, rows } = fakeDb(seed());
+    const first = await receive(db, KEY_A, body(lot("pc")));
+    expect(first).toMatchObject({ saved: 3, duplicates: 0, attendanceWritten: 1, unknownPerson: 1 });
+    const second = await receive(db, KEY_A, body(lot("tel")));
+    expect(second).toMatchObject({ received: 3, saved: 0, duplicates: 3, attendanceWritten: 0 });
+    expect(second.results.map((result: Row) => [result.idempotencyKey, result.status])).toEqual(lot("tel").map((passage) => [passage.idempotencyKey, "duplicate"]));
+    expect(passageKeys(rows)).toHaveLength(3);
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([attendancePath]);
+    // Le passage gardé est celui du premier appareil.
+    expect(passageKeys(rows).map((key) => rows.get(key)?.idempotencyKey)).toEqual(expect.arrayContaining(lot("pc").map((passage) => passage.idempotencyKey)));
+  });
+
+  it("même passage avec un autre eventNo (terminal remis à zéro) depuis l'autre appareil : doublon", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receive(db, KEY_A, body(lot("pc")));
+    const again = await receive(db, KEY_A, body([fromDevice("tel", "12", "2026-12-14T07:10:00", { eventNo: 1 })]));
+    expect(again).toMatchObject({ saved: 0, duplicates: 1, results: [{ status: "duplicate" }] });
+    expect(passageKeys(rows)).toHaveLength(3);
+  });
+
+  it("appareils réglés sur des fuseaux différents (Kinshasa / Shanghai), même heure brute du terminal : un seul passage, à l'heure de Kinshasa", async () => {
+    const { db, rows } = fakeDb(seed());
+    const wall = "2026-12-14T07:10:00";
+    const kinshasa = fromDevice("pc", "12", wall);
+    const shanghai = fromDevice("tel", "12", wall, { schoolTimeZone: "Asia/Shanghai", eventTime: `${wall}+08:00`, eventTimeUtc: new Date(`${wall}+08:00`).toISOString() });
+    expect(shanghai.terminalTime).toBe(kinshasa.terminalTime);
+    expect(shanghai.eventTimeUtc).not.toBe(kinshasa.eventTimeUtc);
+    expect(await receive(db, KEY_A, body([kinshasa]))).toMatchObject({ saved: 1, attendanceWritten: 1 });
+    expect(await receive(db, KEY_A, body([shanghai]))).toMatchObject({ saved: 0, duplicates: 1, attendanceWritten: 0, results: [{ idempotencyKey: shanghai.idempotencyKey, status: "duplicate" }] });
+    expect(passageKeys(rows)).toHaveLength(1);
+    expect(rows.get(passageKeys(rows)[0])).toMatchObject({ localTime: "07:10", occurredAt: "2026-12-14T06:10:00.000Z", idempotencyKey: kinshasa.idempotencyKey });
+    expect(rows.get(passageKeys(rows)[0])?.flags).toContain("timezone_mismatch");
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([attendancePath]);
+  });
+});
+
 describe("paquets", () => {
   // Les 68 passages en attente sur le téléphone (n° 272 à 339), chacun à sa vraie heure, sur 4 jours.
   const pending = () => Array.from({ length: 68 }, (_, index) => {
