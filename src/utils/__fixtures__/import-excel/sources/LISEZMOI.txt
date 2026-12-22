@@ -7,6 +7,10 @@ VRAIS fichiers enregistrés par un vrai logiciel :
     tsx fabriquer-modele.ts modele.xlsx     (modèle Acadéa actuel)
     soffice.com -env:UserInstallation=file:///<dossier temporaire> --headless --convert-to "xlsx:Calc MS Excel 2007 XML" *.fods
     modèle : soffice --convert-to ods modele.xlsx, puis --convert-to "xlsx:Calc MS Excel 2007 XML" modele.ods
+  libreoffice-26.8.3-modele-acadea-2026-12-22-reenregistre.xlsx : modèle du 22/12/2026 (Mode d'emploi, ligne EXEMPLE),
+  même méthode (ods puis xlsx).
+  Le même modèle a aussi été ouvert dans Microsoft Excel 16 sur le PC (22/12/2026) ; la copie enregistrée par Excel
+  n'est PAS rangée ici : elle contient le nom du compte Windows.
   libreoffice-26.8.3-depuis-csv-telephone-nombre.xlsx : libreoffice-depuis-csv.csv ouvert puis enregistré par LibreOffice
   (seul fichier avec une colonne Téléphone : elle doit être IGNORÉE par l'import).
 

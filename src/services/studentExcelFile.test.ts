@@ -347,6 +347,22 @@ describe("vrai fichier LibreOffice 26.8.3", () => {
     expect(JSON.stringify(result.rows)).not.toMatch(/243|810 000/);
   });
 
+  it("modèle du 22/12/2026 (Mode d'emploi, ligne EXEMPLE) ouvert par LibreOffice, enregistré en .ods puis en .xlsx : relu sans perte, exemple jamais importé", async () => {
+    const bytes = fixture("libreoffice-26.8.3-modele-acadea-2026-12-22-reenregistre.xlsx");
+    const file = await readXlsxBytes(bytes);
+    expect(file.rows[0]).toEqual([...IMPORT_HEADERS]);
+    expect(file.rows[1]).toEqual([EXAMPLE_ROW_NAME, "MUTOMBO", "Grâce", "F", "14/03/2015", "Maternelle 3", "", ""]);
+    const alone = analyse(file);
+    expect(alone.error).toBe("Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres.");
+    expect(alone.exampleRowIgnored).toBe(true);
+    const filled = analyse({ ...file, rows: [...file.rows, ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"]] });
+    expect(filled.rows.map((row) => [row.line, row.nom, row.state, row.fileClass])).toEqual([[3, "Mbala", "ready", "1ère Primaire A"]]);
+    expect((await readXlsxBytes(bytes, GUIDE_SHEET_NAME)).rows.flat().filter(Boolean).slice(1)).toEqual([...GUIDE_SENTENCES]);
+    expect((await readXlsxBytes(bytes, "Classes de l'école")).rows.at(-1)).toEqual([CLASSES_SHEET_NOTE]);
+    const validations = Object.entries(unzipSync(bytes)).filter(([path]) => path.startsWith("xl/worksheets/")).map(([, part]) => strFromU8(part)).join("");
+    for (const range of ["D2:D501", "F2:F501", "G2:G501", "H2:H501"]) expect(validations).toMatch(new RegExp(`<(?:x:)?dataValidation [^>]*type="list"[^>]*sqref="${range}"|<(?:x:)?dataValidation [^>]*sqref="${range}"[^>]*type="list"`));
+  });
+
   it("modèle Acadéa ouvert par LibreOffice, enregistré en .ods puis en .xlsx : titres, feuille des classes et listes à choisir intacts", async () => {
     const bytes = fixture("libreoffice-26.8.3-modele-acadea-reenregistre.xlsx");
     const file = await readXlsxBytes(bytes);

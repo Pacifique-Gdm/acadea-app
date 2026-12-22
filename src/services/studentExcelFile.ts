@@ -154,7 +154,10 @@ function sheetXml(sheet: Sheet) {
   const validations = sheet.validations?.length
     ? `<dataValidations count="${sheet.validations.length}">${sheet.validations.map((item) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${item.range}"><formula1>${escapeXml(item.formula)}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
   const pane = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "";
-  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}<cols>${cols}</cols><sheetData>${rows}</sheetData>${validations}</worksheet>`;
+  // Impression (feuilles visibles) : paysage, A4, toute la largeur sur une page (jamais une colonne coupée sur une autre page).
+  const fit = sheet.hidden ? "" : '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
+  const print = sheet.hidden ? "" : '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${fit}${pane}<cols>${cols}</cols><sheetData>${rows}</sheetData>${validations}${print}</worksheet>`;
 }
 
 // Polices : 0 normale ; 1 titres (gras, blanc) ; 2 exemple (italique, gris) ; 3 titre du mode d'emploi (gras, 14, bleu nuit) ; 4 phrases (12).
