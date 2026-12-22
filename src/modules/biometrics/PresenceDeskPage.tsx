@@ -15,7 +15,7 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, dayLateAfter, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, outcomeLabel, outcomeTone, passagesToCheck, personFunction,
+  acceptedPassages, dayLateAfter, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 
@@ -94,6 +94,8 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const pending = useMemo(() => overview?.pending ?? [], [overview]);
   const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
   const accepted = useMemo(() => acceptedPassages(passages), [passages]);
+  // Règle arrivée / départ : le départ et les passages en plus ne sont jamais marqués « En retard ».
+  const roles = useMemo(() => passageRoles(passages), [passages]);
   const unknownNumbers = useMemo(() => groupUnknownNumbers(pending), [pending]);
   // Numéro déjà attribué à la main mais anciens passages pas encore comptés : « Les compter aussi » reste proposé.
   const assignedTo = useMemo(() => new Map((overview?.numbers ?? []).map((row) => [row.number, byKey.get(personKey(row.personType, row.personId))?.name ?? "une personne de l'école"])), [overview, byKey]);
@@ -285,7 +287,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
             return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
               <div className="min-w-0"><b className="block break-words text-sm text-ink">{nameOf(passage)}</b>
                 <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.resolution?.action === "accepted" ? `heure acceptée (terminal ${hourText(passage.localTime)})` : passage.outcome === "to_check" ? "heure du terminal" : "", deletedTerminalText(passage)].filter(Boolean).join(" · ")}</small></div>
-              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></div>
+              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></div>
             </div>;
           })}
         </div>
@@ -303,7 +305,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
                 <td className="px-3 py-2">{nameOf(passage)}</td>
                 <td className="px-3 py-2">{detailOf(passage) || "—"}</td>
                 <td className="px-3 py-2">{verificationLabel(passage.verification)}{deletedTerminalText(passage) && <small className="block text-xs text-slate-600">{deletedTerminalText(passage)}</small>}</td>
-                <td className="px-3 py-2"><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></td>
+                <td className="px-3 py-2"><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></td>
               </tr>;
             })}</tbody>
           </table>

@@ -27,8 +27,9 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
 
   it("les PDF sans argent de la liste A utilisent la nouvelle mise en page pour tous leurs tableaux", () => {
     const files = [
-      "components/discipline/DisciplineAttendanceDrawer.tsx", "components/students/YearPassageConsultation.tsx", "modules/advisors/advisorStudentsPdf.ts",
-      "modules/biometrics/StaffAttendanceSheet.tsx", "modules/coordination/CoordinationStudents.tsx", "modules/discipline/DisciplinePortal.tsx",
+      // 22/12/2026 : les tableaux des deux fiches de présence (DisciplineAttendanceDrawer, StaffAttendanceSheet) vivent dans utils/attendancePdf.ts.
+      "utils/attendancePdf.ts", "components/students/YearPassageConsultation.tsx", "modules/advisors/advisorStudentsPdf.ts",
+      "modules/coordination/CoordinationStudents.tsx", "modules/discipline/DisciplinePortal.tsx",
       "modules/secretary/SecretaryMedicalTools.tsx", "modules/secretary/secretaryListPdf.ts", "utils/parentsDirectoryPdf.ts", "utils/personnelPdf.ts", "utils/studentPdf.ts",
     ];
     for (const file of files) {

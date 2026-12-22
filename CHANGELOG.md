@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.89.0] — 2026-12-22 — Fonctionnalité
+- Directeur de discipline : présence, sanctions et PDF
+
 ## [1.88.4] — 2026-12-22 — Correction
 - PDF d'argent : mise en page des tableaux (colonnes selon le contenu), montants identiques au centime, toujours en image ; fiche du personnel : « : » jamais seul à la ligne
 

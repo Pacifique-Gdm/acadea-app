@@ -161,6 +161,8 @@ export type DaySheetRow = {
   state: DayState;
   /** Heure retenue (« 07:15 ») ; pour « à vérifier », l'heure corrigée proposée. */
   time: string | null;
+  /** Heure du départ (dernier passage compté, à 10 min ou plus de l'arrivée) ; null = « — ». */
+  departure: string | null;
   verification: BiometricVerification | null;
   passage: BiometricPassageRow | null;
   /** Texte de l'origine : « Empreinte », « Empreinte · heure acceptée par … », « Terminal 07 h 25, écart +10 min ». */
@@ -171,6 +173,80 @@ export type DaySheetTotals = { members: number; present: number; late: number; t
 const withDeletedTerminal = (origin: string, passage: BiometricPassageRow) => [origin, deletedTerminalText(passage)].filter(Boolean).join(" · ");
 const isStaff = (person: BiometricDeskPerson) => person.personType === "teacher" || person.personType === "staff";
 
+// ---------------------------------------------------------------------------
+// Règle arrivée / départ (demande de Pacifique, 22/12/2026) : chaque personne pointe deux fois par jour.
+// 1er passage compté = ARRIVÉE (lui seul décide « à l'heure » ou « en retard ») ; dernier passage compté
+// = DÉPART, seulement s'il est à 10 minutes ou plus de l'arrivée (sinon « — »). Calcul à l'affichage :
+// les passages enregistrés ne changent pas.
+// ---------------------------------------------------------------------------
+export const DEPARTURE_MIN_GAP_MINUTES = 10;
+export type CountedPassage = { passage: BiometricPassageRow; state: "present" | "late"; time: string };
+export type PassageRole = "arrival" | "departure" | "extra";
+
+const minutesOf = (time: string) => {
+  const match = /^(\d{1,2}):(\d{2})/.exec(time);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+/** Passage qui compte : présent ou en retard, ou heure corrigée acceptée ; jamais un passage ignoré. */
+export function countedPassage(passage: BiometricPassageRow): CountedPassage | null {
+  if (passage.resolution?.action === "ignored") return null;
+  if (passage.resolution?.action === "accepted") {
+    const outcome = passage.resolution.acceptedOutcome;
+    const time = passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime;
+    return (outcome === "present" || outcome === "late") && time ? { passage, state: outcome, time } : null;
+  }
+  return passage.outcome === "present" || passage.outcome === "late" ? { passage, state: passage.outcome, time: passage.localTime } : null;
+}
+
+/** Arrivée et départ d'une personne pour un jour, à partir de ses passages de ce jour. */
+export function arrivalDeparture(passages: BiometricPassageRow[]): { arrival: CountedPassage | null; departure: CountedPassage | null } {
+  const counted = passages.map(countedPassage).filter((item): item is CountedPassage => Boolean(item))
+    .sort((left, right) => left.time.localeCompare(right.time) || String(left.passage.occurredAt).localeCompare(String(right.passage.occurredAt)));
+  const arrival = counted[0] ?? null;
+  if (!arrival) return { arrival: null, departure: null };
+  const last = counted[counted.length - 1];
+  const start = minutesOf(arrival.time);
+  const end = minutesOf(last.time);
+  const departure = last !== arrival && start !== null && end !== null && end - start >= DEPARTURE_MIN_GAP_MINUTES ? last : null;
+  return { arrival, departure };
+}
+
+const passageOwner = (passage: BiometricPassageRow) => passage.personId && passage.personType ? `${passage.personType}:${passage.personId}:${passage.localDate}` : "";
+
+/** Rôle de chaque passage compté (arrivée, départ ou passage en plus), par personne et par jour. */
+export function passageRoles(passages: BiometricPassageRow[]) {
+  const byOwner = new Map<string, BiometricPassageRow[]>();
+  for (const passage of passages) {
+    const owner = passageOwner(passage);
+    if (owner) byOwner.set(owner, [...(byOwner.get(owner) ?? []), passage]);
+  }
+  const roles = new Map<string, PassageRole>();
+  for (const own of byOwner.values()) {
+    const { arrival, departure } = arrivalDeparture(own);
+    for (const passage of own) {
+      if (!countedPassage(passage)) continue;
+      roles.set(passage.id, passage.id === arrival?.passage.id ? "arrival" : passage.id === departure?.passage.id ? "departure" : "extra");
+    }
+  }
+  return roles;
+}
+
+/** Libellé d'un passage dans la liste : le départ et les passages en plus ne disent jamais « En retard ». */
+export function passageRoleLabel(role: PassageRole | undefined, outcome: string | null | undefined, gender?: string | null) {
+  if (role === "departure") return "Départ";
+  if (role === "extra") return "Passage en plus";
+  return outcomeLabel(outcome, gender);
+}
+export function passageRoleTone(role: PassageRole | undefined, outcome: string | null | undefined): Tone {
+  return role === "departure" || role === "extra" ? "grey" : outcomeTone(outcome);
+}
+
+/** « 07 h 55 / 15 h 30 », « 07 h 55 / — ». */
+export function arrivalDepartureText(arrival: string | null, departure: string | null) {
+  return arrival ? `${hourText(arrival)} / ${departure ? hourText(departure) : "—"}` : "—";
+}
+
 export function buildDaySheet(people: BiometricDeskPerson[], passages: BiometricPassageRow[]) {
   const byPerson = new Map<string, BiometricPassageRow[]>();
   for (const passage of passages) {
@@ -180,20 +256,12 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
   }
   const rows: DaySheetRow[] = people.filter(isStaff).map((person) => {
     const own = byPerson.get(`${person.personType}:${person.personId}`) ?? [];
-    // 1. Passages qui comptent : présent ou en retard, ou heure corrigée acceptée. Le plus tôt gagne.
-    const counted = own.flatMap((passage) => {
-      if (passage.resolution?.action === "ignored") return [];
-      if (passage.resolution?.action === "accepted") {
-        const outcome = passage.resolution.acceptedOutcome;
-        const time = passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime;
-        return (outcome === "present" || outcome === "late") && time ? [{ passage, state: outcome as DayState, time }] : [];
-      }
-      return passage.outcome === "present" || passage.outcome === "late" ? [{ passage, state: passage.outcome as DayState, time: passage.localTime }] : [];
-    }).sort((left, right) => left.time.localeCompare(right.time));
-    if (counted.length) {
-      const { passage, state, time } = counted[0];
+    // 1. Arrivée = 1er passage qui compte (son heure seule décide du retard) ; départ = dernier, à 10 min ou plus.
+    const { arrival, departure } = arrivalDeparture(own);
+    if (arrival) {
+      const { passage, state, time } = arrival;
       const accepted = passage.resolution?.action === "accepted" ? ` · heure acceptée par ${passage.resolution.byName ?? "un membre de l'école"}` : "";
-      return { person, state, time, verification: passage.verification, passage, origin: withDeletedTerminal(`${verificationLabel(passage.verification)}${accepted}`, passage) };
+      return { person, state, time, departure: departure?.time ?? null, verification: passage.verification, passage, origin: withDeletedTerminal(`${verificationLabel(passage.verification)}${accepted}`, passage) };
     }
     // 2. Sinon, un passage encore à vérifier : rien n'a été compté tout seul.
     const toCheck = own.find((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && !passage.resolution);
@@ -201,13 +269,13 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
       const origin = toCheck.outcome === "incomplete"
         ? `${verificationLabel(toCheck.verification)} seule : carte et empreinte exigées`
         : `Terminal ${hourText(toCheck.localTime)}, écart ${driftText(toCheck.clockDriftSeconds)}`;
-      return { person, state: "to_check", time: toCheck.correctedLocalTime ?? toCheck.localTime, verification: toCheck.verification, passage: toCheck, origin: withDeletedTerminal(origin, toCheck) };
+      return { person, state: "to_check", time: toCheck.correctedLocalTime ?? toCheck.localTime, departure: null, verification: toCheck.verification, passage: toCheck, origin: withDeletedTerminal(origin, toCheck) };
     }
     // 3. Passé un jour sans classe : ni présent ni absent.
     const offDay = own.find((passage) => passage.outcome === "not_school_day" && !passage.resolution);
-    if (offDay) return { person, state: "not_school_day", time: offDay.localTime, verification: offDay.verification, passage: offDay, origin: withDeletedTerminal(verificationLabel(offDay.verification), offDay) };
+    if (offDay) return { person, state: "not_school_day", time: offDay.localTime, departure: null, verification: offDay.verification, passage: offDay, origin: withDeletedTerminal(verificationLabel(offDay.verification), offDay) };
     // 4. Absent : aucun passage ce jour de travail.
-    return { person, state: "absent", time: null, verification: null, passage: null, origin: "Aucun passage" };
+    return { person, state: "absent", time: null, departure: null, verification: null, passage: null, origin: "Aucun passage" };
   });
   const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, not_school_day: 1, absent: 2 };
   rows.sort((left, right) => order[left.state] - order[right.state] || String(left.time ?? "").localeCompare(String(right.time ?? "")) || left.person.name.localeCompare(right.person.name, "fr"));
