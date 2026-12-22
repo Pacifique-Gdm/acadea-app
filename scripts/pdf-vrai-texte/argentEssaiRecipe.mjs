@@ -132,7 +132,7 @@ async function preparer(apiKey) {
     tokens[u.key] = (await response.json()).idToken;
   }
   const api = async (key, body, path = '/api/manage-financial-transaction') => {
-    const response = await fetch(origin + path, { method: 'POST', headers: { Authorization: `Bearer ${tokens[key]}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientRequestId: `${tag}-${randomUUID().slice(0, 12)}`, ...body }) });
+    const response = await fetch(origin + path, { method: 'POST', headers: { Authorization: `Bearer ${tokens[key]}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body.requestId ? body : { clientRequestId: `${tag}-${randomUUID().slice(0, 12)}`, ...body }) });
     const text = await response.text();
     if (response.status !== 200) throw Error(`${body.action} (${key}) : statut ${response.status} — ${text.slice(0, 240)}`);
     return JSON.parse(text);
@@ -148,7 +148,7 @@ async function preparer(apiKey) {
         recoveries: [], deduction: kind === 'salary' ? (usd ? 12.3 : 15000.3) : 0, ...(kind === 'salary' ? { deductionReason: 'Retenue fictive' } : {}),
         cnss: kind === 'salary' ? (usd ? 5.05 : 7000.05) : 0, tax: kind === 'salary' ? (usd ? 3.1 : 4000.1) : 0, description: 'Paie fictive — essai PDF' });
     }
-    await api(`${k}-school_admin`, { action: 'save-social-support', schoolYearId: school.year, studentId: `${tag}-${k}-s1`, reason: 'social', nature: 'percent', personnelId: '', observation: 'Décision fictive', lines: [{ feeTypeId: school.fees[0], value: 50 }] });
+    await api(`${k}-school_admin`, { action: 'save-social-support', schoolYearId: school.year, studentId: `${tag}-${k}-s1`, reason: 'social', nature: 'percent', personnelId: '', observation: 'Décision fictive', lines: [{ feeTypeId: school.fees[1], value: 50 }] /* frais de fonctionnement : Mutombo a déjà tout payé le minerval */ });
   }
   ok('Paiements, dépenses, paie (salaire, prime, avance) et prise en charge enregistrés par l\'API du site', true);
   // Répartition des frais (école USD) : configuration publiée, comme un administrateur.
