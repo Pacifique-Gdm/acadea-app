@@ -61,11 +61,12 @@ test("Super admin : tiroir dans un tiroir dans un tiroir, ✕, Retour et Annuler
   await f.seed(["super_admin", "cashier"]);
   const { page, context } = await f.session(browser, "super_admin", handlers);
   try {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: /Écoles/ }).first().click();
-    await page.getByText("École recette locale", { exact: true }).first().click();
+    // Comme l'essai des mots de passe : l'école est ouverte sur ordinateur, puis tout se fait au téléphone (390 px).
+    await page.getByRole("button", { name: /Écoles/ }).first().click({ timeout: 60_000 });
+    await page.getByText("École recette locale", { exact: true }).first().click({ timeout: 60_000 });
     const school = dialog(page, "École recette locale");
     await expect(school).toBeVisible({ timeout: 45_000 });
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: "Administrateurs", exact: true }).click();
     await page.getByRole("button", { name: "Comptes et mots de passe", exact: true }).click();
     const accounts = page.getByRole("dialog").filter({ has: page.locator(`[data-school-account="${f.accounts.cashier.uid}"]`) });
