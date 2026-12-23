@@ -3,7 +3,7 @@ import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, RotateCcw, Search } from "lucide-react";
 import { requestBiometricOverview, type BiometricPassageRow } from "../../services/provisioning";
-import { attendanceStatusLabels, groupStudentPassages, weeklyAttendancePdfSections } from "../../utils/attendancePdf";
+import { attendanceStatusLabels, groupStudentPassages, pastSchoolDayFor, weeklyAttendancePdfSections, weeklyDayIsAbsent } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
@@ -433,7 +433,12 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const passagesForPdf = groupStudentPassages(dayPassages.flat());
     const sections = weeklyAttendancePdfSections({
       groups: groupedStudents,
-      days: weekDateKeys.map((key, dayIndex) => ({ key, label: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}` })),
+      // « Absent » sans aucun passage : jour de cours déjà passé (même règle que l'écran, pastSchoolDayFor).
+      days: weekDateKeys.map((key, dayIndex) => ({
+        key,
+        label: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
+        pastSchoolDay: (group: { students: Student[] }) => pastSchoolDayFor(key, todayKey, settings, group.students),
+      })),
       studentName: studentFullName,
       records: recordsForPdf,
       passages: passagesForPdf,
@@ -650,13 +655,18 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                       <td className="px-3 py-3 text-slate-600">{studentOption(student)}</td>
                       {weekDateKeys.map((dateKey) => {
                         const record = attendanceByStudentDate.get(`${student.id}__${dateKey}`);
+                        // Décision de Pacifique (22/12/2026, « comme le PDF ») : même règle que la fiche de la semaine,
+                        // à l'affichage seulement. Une arrivée comptée écrit toujours une présence : l'écran lit les présences.
+                        const absent = weeklyDayIsAbsent(record, undefined, pastSchoolDayFor(dateKey, todayKey, settings, group.students));
                         return (
                           <td key={`${student.id}-${dateKey}`} className="px-3 py-3 text-center align-middle">
                             <div className="flex min-h-10 flex-col items-center justify-center">
                               {record ? (
-                                <span className="inline-flex items-center justify-center rounded bg-mint/10 px-2 py-1 text-center text-xs font-bold text-mint">
+                                <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${record.status === "absent" || record.status === "late" ? "bg-red-50 text-red-700" : "bg-mint/10 text-mint"}`}>
                                   {statusLabels[record.status]}
                                 </span>
+                              ) : absent ? (
+                                <span className="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe>Absent</span>
                               ) : (
                                 <span className="text-slate-300">—</span>
                               )}
