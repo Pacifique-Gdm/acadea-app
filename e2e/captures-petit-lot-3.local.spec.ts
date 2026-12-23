@@ -114,7 +114,6 @@ async function nav(page: Page, label: string) {
   await page.waitForTimeout(1500);
 }
 
-test.describe.configure({ mode: "serial" });
 
 test("petit lot d'affichage n° 3 : écrans (captures)", async ({ browser }) => {
   test.setTimeout(1_500_000);
