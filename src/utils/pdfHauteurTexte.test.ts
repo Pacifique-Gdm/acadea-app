@@ -32,7 +32,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); drawn.length = 0;
 
 describe("hauteur du texte dans tous les PDF", () => {
   // Gain 3 : jspdf est chargé à la demande ; on le charge ici avant les faux document/window du test.
-  beforeAll(async () => { await import("jspdf"); });
+  beforeAll(async () => { await import("jspdf"); }, 30_000); // premier chargement de jspdf : lent sur un PC chargé
   it.each([["plusieurs pages", false], ["une seule page", true]])("un PDF ordinaire est dessiné avec la hauteur exacte, sans rien demander (%s)", async (_label, singlePageFit) => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("document", {
@@ -54,5 +54,5 @@ describe("hauteur du texte dans tous les PDF", () => {
   it("aucun PDF ne revient à l'ancienne hauteur", () => {
     const files = (readdirSync("src", { recursive: true }) as string[]).filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file));
     expect(files.filter((file) => /exactTextBaseline\s*[:=]\s*false/.test(readFileSync(`src/${file}`, "utf8")))).toEqual([]);
-  });
+  }, 30_000); // relit tous les fichiers : lent sur un PC chargé
 });

@@ -151,7 +151,8 @@ describe("périmètre réel du refresh scolaire", () => {
     expect(result).not.toBeNull();
     expect(report).toHaveBeenCalledWith("messages", expect.objectContaining({ code: "client-timeout" }));
     expect(report).toHaveBeenCalledWith("auditLogs", expect.objectContaining({ code: "client-timeout" }));
-    expect(report).toHaveBeenCalledWith("attendance", null);
+    // Gain 2 (accord de Pacifique) : plus de lecture des fiches de présence pour l'Administrateur.
+    expect(report.mock.calls.map(([section]) => section)).not.toContain("attendance");
   });
 
 });

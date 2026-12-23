@@ -231,8 +231,8 @@ export function startSchoolRefresh(user: AppUser, schoolYearId: string, report: 
   groups.push(group("valves", [{ key: "valves", name: "valves", filters: annual }]));
   groups.push(group("auditLogs", [{ key: "auditLogs", name: "auditLogs", filters: user.role === "cashier" ? [...school, ["actorId", user.id]] : school }]));
   if (user.role === "school_admin") groups.push(group("attendance", [
-    // Lot lectures 2 : fenêtre de 31 jours (l'Administrateur n'a pas d'écran de présences ; notifications récentes).
-    { key: "attendance", name: "attendance", filters: annual, load: () => loadAttendanceWindow(annual, true, false) },
+    // Gain 2 « Alléger Acadéa » (23/12/2026) : l'Administrateur n'a aucun écran qui lit les fiches de présence
+    // (passages et fiche du personnel viennent du serveur) ; seuls les réglages (jours de classe) sont lus.
     { key: "attendanceSettings", name: "attendanceSettings", filters: annual },
   ]));
   return { done: Promise.all(groups).then(() => undefined), stop: () => { active = false; cancellations.forEach(cancel => cancel()); } };
@@ -566,19 +566,14 @@ export async function loadFirestoreData(
         readSecondarySchoolData("auditLogs", async () => ({
           auditLogs: await loadCollection<AppData["auditLogs"][number]>("auditLogs", filters, true),
         }), options.onSecondaryResult),
-        user.role === "school_admin" ? readSecondarySchoolData("attendance", async () => {
-          const [attendance, attendanceSettings] = await Promise.all([
-            loadAttendanceWindow(annualFilter, true),
-            loadCollection<AppData["attendanceSettings"][number]>("attendanceSettings", annualFilter, true),
-          ]);
-          return { attendance, attendanceSettings };
-        }, options.onSecondaryResult) : Promise.resolve({}),
+        // Gain 2 : réglages de présence seulement (jours de classe des écrans d'études), jamais les fiches.
+        user.role === "school_admin" ? loadAttendanceSettingsCollection(annualFilter).then((attendanceSettings) => ({ attendanceSettings })) : Promise.resolve({}),
       ]);
       Object.assign(scopedData, audit, presence);
     } else if (user.role === "school_admin") {
-      [scopedData.auditLogs, scopedData.attendance, scopedData.attendanceSettings] = await Promise.all([
+      // Gain 2 : plus de fiches de présence pour l'Administrateur (cette branche lisait toute l'année).
+      [scopedData.auditLogs, scopedData.attendanceSettings] = await Promise.all([
         loadCollection<AppData["auditLogs"][number]>("auditLogs", schoolFilter),
-        loadAttendanceCollection(annualFilter),
         loadAttendanceSettingsCollection(annualFilter),
       ]);
     } else if (user.role === "cashier") {
@@ -722,11 +717,12 @@ export async function loadFirestoreYearData(user: AppUser, schoolYearId: string,
     secondary("messages", async () => ({ messages: await loadSchoolMessages(user, user.schoolId!, schoolYearId, true) })),
     secondary("valves", async () => ({ valves: user.role === "parent" ? await loadParentValves(annualFilter, user.parentId ?? "") : await loadCollection<AppData["valves"][number]>("valves", annualFilter, true) })),
     secondary("attendance", async () => {
+      // Gain 2 : l'Administrateur ne relit que les réglages ; les autres rôles gardent la fenêtre de présences.
       const [attendance, attendanceSettings] = await Promise.all([
-        loadAttendanceWindow(annualFilter, true),
+        user.role === "school_admin" ? Promise.resolve(undefined) : loadAttendanceWindow(annualFilter, true),
         loadCollection<AppData["attendanceSettings"][number]>("attendanceSettings", annualFilter, true),
       ]);
-      return { attendance, attendanceSettings };
+      return attendance ? { attendance, attendanceSettings } : { attendanceSettings };
     }),
     reportSecondary && (user.role === "school_admin" || user.role === "cashier") ? secondary("auditLogs", async () => ({
       auditLogs: await loadCollection<AppData["auditLogs"][number]>(
