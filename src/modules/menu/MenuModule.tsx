@@ -1479,7 +1479,7 @@ export function MenuModule({
       {cashierArchiveOpen && <SchoolYearArchiveDrawer schoolId={school.id} activeSchoolYearId={school.activeSchoolYearId} currentYear={selectedYear} onClose={() => setCashierArchiveOpen(false)} />}
       {activeMenuSection === "library" && <LibraryDrawer audience={user.role === "cashier" ? "cashier" : "school_admin"} onClose={closeActiveMenuSection} />}
       {activeMenuSection && activeMenuSection !== "library" && activeMenuSectionConfig && !createPersonnelOpen && (
-        <AdminDrawer title={activeMenuSection === "biometrics" ? "Empreintes et Cartes · Enseignants et personnel" : activeMenuSectionConfig.title} width={activeMenuSection === "biometrics" || activeMenuSection === "staffAttendance" ? "full" : undefined} onClose={closeActiveMenuSection} closeLabel={`Fermer ${activeMenuSectionConfig.title}`}>
+        <AdminDrawer title={activeMenuSection === "biometrics" ? "Empreintes et Cartes · Enseignants et personnel" : activeMenuSectionConfig.title} shortTitle={activeMenuSection === "biometrics" ? "Empreintes et Cartes" : undefined} width={activeMenuSection === "biometrics" || activeMenuSection === "staffAttendance" ? "full" : undefined} onClose={closeActiveMenuSection} closeLabel={`Fermer ${activeMenuSectionConfig.title}`}>
           {renderMenuSectionForm(activeMenuSection)}
         </AdminDrawer>
       )}
