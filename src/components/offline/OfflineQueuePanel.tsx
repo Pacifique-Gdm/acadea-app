@@ -22,6 +22,7 @@ import { Notice } from "../ui/Notice";
 import { useLoadFailure } from "../ui/loadFailures";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
+import { useBackLevel } from "../ui/drawerLevel";
 
 const kindLabel: Record<OfflineOperationKind, string> = {
   grade: "Cote", attendance: "Présence", student_enrollment: "Inscription d'élève",
@@ -184,6 +185,8 @@ export function OfflineQueuePanel({ scope, autoSync, role, initialOpen = false }
   const refusalsKey = loading ? "" : refusedPaymentsNoticeKey({ operations, unreadableCount, authRequired, readError: error, syncError: action.error });
   const refusalsRead = refusalsKey !== "" && refusalsKey === readRefusals;
   const closeOperations = () => { setOpen(false); if (refusalsKey) { refusalsReadSinceLaunch = refusalsKey; setReadRefusals(refusalsKey); } };
+  // Panneau flottant : le Retour du téléphone le ferme, lui seul (un niveau).
+  useBackLevel(open && !initialOpen, closeOperations);
   const showOperations = needsIntervention || !online || hasRetryable || authRequired;
   const canHideNotice = !needsIntervention && waitingPaymentCount > 0;
   useEffect(() => {

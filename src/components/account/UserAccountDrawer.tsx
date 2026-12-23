@@ -62,7 +62,9 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
 
   const personnel = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"].includes(detail?.account.role ?? "");
   const initialParts: NameParts = detail?.nameParts ?? { lastName: detail?.account.name ?? "", middleName: "", firstName: "" };
-  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || parts.gender !== (detail?.gender ?? "");
+  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || parts.gender !== (detail?.gender || DEFAULT_PERSON_GENDER);
+  // 23/12/2026 : sans sexe enregistré, le formulaire affiche le sexe par défaut ; ce n'est pas une saisie. Avant, le
+  // tiroir se croyait modifié dès l'ouverture : ✕ et Retour posaient « Abandonner la saisie ? » au lieu de fermer.
   // Petit lot 2 : téléphone remis ; vide au départ et laissé vide = inchangé.
   const phoneChanged = phone.trim() !== (detail?.phone ?? "");
   const emailChanged = email.trim().toLowerCase() !== (detail?.account.email ?? "").toLowerCase();

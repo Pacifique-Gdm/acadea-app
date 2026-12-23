@@ -32,7 +32,7 @@ describe("chaque bouton de la carte ouvre son action", () => {
 
   it("Remplacer : fenêtre avec ✕, phrase d'explication, formulaire pré-rempli ; rien ne change au clic", () => {
     const dialog = source.slice(source.indexOf("{replacingTerminal && terminalFormOpen && ("), source.indexOf("{terminalDeleteTarget && ("));
-    expect(dialog).toContain('<AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} closeLabel="Annuler le remplacement du terminal">');
+    expect(dialog).toContain('<AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} asksBeforeClose closeLabel="Annuler le remplacement du terminal">');
     expect(dialog).toContain("dans cette école ; l'ancien sera désactivé quand le nouveau sera enregistré ; ses passages et présences sont gardés.");
     expect(dialog).toContain("{terminalFormBody}");
     const open = source.slice(source.indexOf("function openReplaceTerminal("), source.indexOf("function openDeleteTerminalDialog("));

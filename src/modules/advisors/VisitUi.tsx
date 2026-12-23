@@ -6,6 +6,7 @@ import { Trash2, TriangleAlert, type LucideIcon } from "lucide-react";
 import { ErrorNotice } from "../../components/ui";
 import { VISIT_TONE_CLASS, type VisitTone } from "./visitDisplay";
 import { ButtonLoading } from "../../components/ui";
+import { useBackLevel } from "../../components/ui/drawerLevel";
 
 export const visitCard = "grid min-w-0 content-start gap-2 rounded border border-slate-200 bg-white p-3 shadow-sm";
 export const visitArticle = "flex h-full min-w-0 flex-col items-stretch gap-2 rounded border border-slate-200 bg-white p-3 text-left shadow-sm";
@@ -34,6 +35,8 @@ export const PageTitle = ({ title, children }: { title: string; children?: React
 export function DeleteQuestion({ title, summary, warning, busy, error, onCancel, onConfirm }: {
   title: string; summary: string; warning: string; busy: boolean; error: unknown; onCancel: () => void; onConfirm: () => void;
 }) {
+  // Retour du téléphone et croix du tiroir : ferment cette question seule, comme « Annuler ».
+  const cancel = useBackLevel(true, () => { if (!busy) onCancel(); });
   const dialog = <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/40 p-4" data-delete-question>
     <div role="alertdialog" aria-modal="true" aria-label={title} className="grid w-full min-w-0 max-w-md gap-3 rounded bg-white p-4 text-left shadow-2xl">
       <p className="break-words text-lg font-bold text-ink">{title}</p>
@@ -41,7 +44,7 @@ export function DeleteQuestion({ title, summary, warning, busy, error, onCancel,
       <div className="flex min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800"><TriangleAlert className="h-5 w-5 shrink-0" aria-hidden="true" /><p className="min-w-0 break-words">{warning}</p></div>
       <ErrorNotice error={error} />
       <TwoButtons>
-        <VisitButton onClick={onCancel} disabled={busy}>Annuler</VisitButton>
+        <VisitButton onClick={cancel} disabled={busy}>Annuler</VisitButton>
         <VisitButton primary danger icon={Trash2} onClick={onConfirm} disabled={busy}><ButtonLoading busy={busy} label="Suppression de la fiche…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading></VisitButton>
       </TwoButtons>
     </div>

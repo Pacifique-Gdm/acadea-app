@@ -14,7 +14,8 @@ describe("fiche Parent — déliaison d'un élève", () => {
 
   it("désactive la confirmation pendant la mutation et permet l'annulation", () => {
     expect(source).toContain("disabled={studentUnlinkBusy}");
-    expect(source).toContain("onClick={closeStudentUnlink}");
+    expect(source).toContain("onClick={cancelStudentUnlink}");
+    expect(source).toContain("const cancelStudentUnlink = useBackLevel(Boolean(studentUnlinkTarget), () => closeStudentUnlink());");
     expect(source).toContain("Déliaison…");
   });
 });
