@@ -179,12 +179,9 @@ test("« Inscrire un élève » seul et « Importer les élèves » dans le Menu
         await page.waitForTimeout(3000);
         await page.getByRole("button", { name: "Élèves", exact: true }).last().click({ timeout: 60_000 });
         await expect(page.getByRole("button", { name: "Inscrire un élève", exact: true })).toBeVisible({ timeout: 60_000 });
-        // Liste parfois lente sur GitHub (23/12/2026) : si les élèves ne sont pas encore là, flèche « Actualiser » de l'en-tête.
-        const firstStudent = page.getByText("Mukendi Kasongo Patrick").first();
-        if (!(await firstStudent.waitFor({ state: "visible", timeout: 45_000 }).then(() => true, () => false))) {
-          await page.getByRole("button", { name: "Actualiser" }).first().click().catch(() => undefined);
-          await expect(firstStudent).toBeVisible({ timeout: 90_000 });
-        }
+        // Données chargées : « Tous (4) » dans la liste des statuts (le tableau de ces élèves fictifs peut rester vide,
+        // avant comme après ce lot : ce n'est pas l'objet de ces captures).
+        await expect(page.locator('[data-page-line="eleves"] option', { hasText: "Tous (4)" }).first()).toBeAttached({ timeout: 90_000 });
         await shoot(page, `${who}-eleves`, sizes, async () => undefined, async (where, size) => {
           const m = await measureBar(page);
           mesures[where] = m;

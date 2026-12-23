@@ -232,6 +232,8 @@ test("petit lot d'affichage 1.86.2 (captures)", async ({ browser }) => {
         await page.locator('[data-menu-tool="biometrics"]').first().click({ timeout: 30_000 });
         const desk = page.getByRole("dialog", { name: /Empreintes et Cartes/ });
         await expect(desk).toBeVisible({ timeout: 30_000 });
+        // 1.94.0 (PR 388) : « Passages du jour » est derrière l'onglet « Passages ».
+        await desk.locator('[data-tab="passages"]').first().click({ timeout: 30_000 }).catch(() => undefined);
         const passages = desk.locator("section", { has: page.getByRole("heading", { name: "Passages du jour" }) }).first();
         await expect(passages).toContainText("Terminal supprimé (SN-ANCIEN-01)", { timeout: 60_000 });
         const description = await passages.locator("h3 + p").first().textContent();
