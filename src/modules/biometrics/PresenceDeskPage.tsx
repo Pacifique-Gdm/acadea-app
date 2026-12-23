@@ -15,7 +15,7 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, dayLateAfter, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
+  acceptedPassages, dayLateAfter, firstPassagesOnly, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 
@@ -94,8 +94,10 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const pending = useMemo(() => overview?.pending ?? [], [overview]);
   const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
   const accepted = useMemo(() => acceptedPassages(passages), [passages]);
-  // Règle de l'arrivée : seul le 1er passage du jour peut être « En retard » ; les suivants sont des « passages en plus ».
+  // Règle de l'arrivée : seul le 1er passage du jour peut être « En retard » ; les suivants ne sont pas affichés.
   const roles = useMemo(() => passageRoles(passages), [passages]);
+  // Décision de Pacifique (22/12/2026) : la liste montre seulement le 1er passage de chaque personne par jour.
+  const shownPassages = useMemo(() => firstPassagesOnly(passages), [passages]);
   const unknownNumbers = useMemo(() => groupUnknownNumbers(pending), [pending]);
   // Numéro déjà attribué à la main mais anciens passages pas encore comptés : « Les compter aussi » reste proposé.
   const assignedTo = useMemo(() => new Map((overview?.numbers ?? []).map((row) => [row.number, byKey.get(personKey(row.personType, row.personId))?.name ?? "une personne de l'école"])), [overview, byKey]);
@@ -163,7 +165,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
 
   const tabs = [
     { key: "numbers" as const, title: "Numéros", detail: `${people.length} ${peopleWord}` },
-    { key: "passages" as const, title: "Passages", detail: `${passages.length} aujourd'hui` },
+    { key: "passages" as const, title: "Passages", detail: `${shownPassages.length} aujourd'hui` },
     { key: "pending" as const, title: "À traiter", detail: String(pendingCount) },
   ];
 
@@ -279,9 +281,9 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
 
     <div ref={(node) => { sections.current.passages = node; }} className="scroll-mt-4">
       <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi ${dateHourText(lastSync, overview.timeZone)}` : nothingReceived ? "aucun envoi reçu" : ""].filter(Boolean).join(" · ")}>
-        {passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
+        {shownPassages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-passages-list>
-          {passages.map((passage) => {
+          {shownPassages.map((passage) => {
             const person = byKey.get(personKey(passage.personType, passage.personId));
             const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
             return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
@@ -291,12 +293,12 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
             </div>;
           })}
         </div>
-        {passages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
+        {shownPassages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>
               {["Heure", "Numéro pour le terminal", students ? "Élève" : "Membre", students ? "Classe" : "Fonction", "Vérification", "Résultat"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
             </tr></thead>
-            <tbody>{passages.map((passage) => {
+            <tbody>{shownPassages.map((passage) => {
               const person = byKey.get(personKey(passage.personType, passage.personId));
               const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
               return <tr key={passage.id} className="border-t border-slate-100">
