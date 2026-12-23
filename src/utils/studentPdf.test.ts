@@ -26,7 +26,9 @@ describe("compteur de la liste PDF Élèves", () => {
     const html = vi.mocked(renderAcadPdfPreview).mock.calls.at(-1)?.[0].sections.join("") ?? "";
     expect(html).toContain("Date de naissance");
     expect(html).toContain("25/09/2012");
-    expect(html).toContain("Non renseignée");
+    // Petit lot d'affichage n° 3 (23/12/2026) : date absente écrite « — » dans le tableau PDF, plus « Non renseignée ».
+    expect(html).not.toContain("Non renseignée");
+    expect(html).toContain(">—<");
     expect(html).not.toContain("Téléphone");
     expect(html).not.toContain("0999000000");
     expect(students[0].phone).toBe("0999000000");

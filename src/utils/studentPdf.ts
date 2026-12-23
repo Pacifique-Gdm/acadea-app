@@ -10,6 +10,13 @@ import { schoolOptionDisplayName } from "./schoolOptions";
 import { formatPercentFr } from "./percentFr";
 import { sexLabel } from "./sexLabel";
 
+/** Tableaux PDF (petit lot d'affichage n° 3, 23/12/2026) : date de naissance au format de l'application (jj/mm/aaaa),
+ *  jamais « 2012-09-25 » ; « — » si elle manque ou ne se lit pas, au lieu de « Non renseignée ». */
+export function pdfStudentBirthDate(value?: string) {
+  const shown = displayStudentBirthDate(value);
+  return shown === "Non renseignée" ? "—" : shown;
+}
+
 export function formatStudentPdfClassName(student: Student, classes: readonly SchoolClassRecord[] = []) {
   return getClassSection(student.className) === "Secondaire"
     ? student.className
@@ -70,7 +77,7 @@ export async function exportStudentsPdf(school: School, year: SchoolYear, studen
     { header: "Nom complet", render: (student) => [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim() || "-" },
     { header: "Sexe", render: (student) => sexLabel(student.sexe) || "-", align: "center" },
     { header: "Classe", render: (student) => (student.className ? formatOperationalStudentClassName({ ...student, option: student.option ? schoolOptionDisplayName(school, student.option) : student.option }, classes) : "") || "-" },
-    { header: "Date de naissance", render: (student) => displayStudentBirthDate(student.birthDate) },
+    { header: "Date de naissance", render: (student) => pdfStudentBirthDate(student.birthDate) },
   ];
   await renderAcadPdfPreview({ vectorText: true,
     filename: `eleves-${year.name}.pdf`,
@@ -279,7 +286,7 @@ export async function exportAgeHomogeneityPdf(school: School, year: SchoolYear, 
             { header: "Matricule", render: (row) => row.student.matricule || "—" },
             { header: "Nom et prénom", render: (row) => `${row.student.nom} ${row.student.postnom} ${row.student.prenom}`.replace(/\s+/g, " ").trim() || "—" },
             { header: "Sexe", render: (row) => sexLabel(row.student.sexe), align: "center" },
-            { header: "Date de naissance", render: (row) => row.student.birthDate || "—", align: "center" },
+            { header: "Date de naissance", render: (row) => pdfStudentBirthDate(row.student.birthDate), align: "center" },
             { header: "Âge", render: (row) => formatAge(row.age), align: "center" },
             { header: "Classe", render: (row) => formatStudentClassName(row.student) },
             { header: "Âge théorique", render: (row) => formatAge(row.theoreticalAge), align: "center" },
