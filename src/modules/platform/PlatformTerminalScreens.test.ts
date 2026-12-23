@@ -1,5 +1,5 @@
 // Super admin : « Passages des terminaux » et « Terminaux et appareils » (oui de Pacifique, 22/12/2026).
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 const platform = read("./PlatformModule.tsx");
 
 function allSources(dir: URL): Array<[string, string]> {
-  const { readdirSync, statSync } = require("node:fs") as typeof import("node:fs");
   return readdirSync(dir).flatMap((name) => {
     const url = new URL(`${name}${statSync(new URL(name, dir)).isDirectory() ? "/" : ""}`, dir);
     if (statSync(url).isDirectory()) return allSources(url);
