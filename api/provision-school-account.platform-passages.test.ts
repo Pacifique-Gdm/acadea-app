@@ -143,6 +143,14 @@ describe("Super admin : passages et terminaux (lecture seule)", () => {
     expect(JSON.stringify(response.body)).not.toMatch(/Élève Secret|keyHash|acs_|1500|900|photo|balance|fees|SN-A|SN-B/);
     expect(mocks.writes).toEqual([]);
   });
+
+  it("terminaux : version de Sync de chaque appareil (23/12/2026) ; valeur piégée en base → « — »", async () => {
+    const terminal = mocks.rows.get("biometricTerminals/term-a") as Row & { keyDevices: Record<string, Row> };
+    mocks.rows.set("biometricTerminals/term-a", { ...terminal, keyDevices: { ...terminal.keyDevices, pc: { ...terminal.keyDevices.pc, syncVersion: "1.4.2" }, "0a1b2c3d4e5f": { ...terminal.keyDevices["0a1b2c3d4e5f"], syncVersion: "<b>9</b>" } } });
+    const rows = (await request({ action: "platform-biometric-terminals" })).body.rows as Row[];
+    expect(rows.map((row) => [row.terminalName, row.deviceName, row.syncVersion])).toEqual([["Portail", "PC", null], ["Entrée", "Portable", null], ["Entrée", "PC", "1.4.2"]]);
+    expect(mocks.writes).toEqual([]);
+  });
 });
 
 describe("couleur d'un appareil", () => {

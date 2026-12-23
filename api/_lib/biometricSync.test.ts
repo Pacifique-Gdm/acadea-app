@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { dateHourText } from "../../src/utils/schoolTime.js";
 import {
-  acceptPassageTime, assignBiometricNumber, countPastPassages, deleteTerminal, DELETE_TERMINAL_CONFIRMATION, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview, readPersonEnrollment, enrollmentId,
+  acceptPassageTime, assignBiometricNumber, cleanSyncVersion, SYNC_VERSION_HEADER, countPastPassages, deleteTerminal, DELETE_TERMINAL_CONFIRMATION, hashTerminalKey, ignorePassages, matriculeToTerminalNumber, terminalNumberToMatricule, interpretTerminalTime, issueTerminalKey, passageId, readBiometricOverview, readPersonEnrollment, enrollmentId,
   receiveTerminalPassages, resolveArrivalRule, revokeTerminalKey, setTerminalVerificationRule, validateSyncPayload,
 } from "./biometricSync.js";
 
@@ -1101,5 +1101,54 @@ describe("clé refusée : date notée sur la fiche du terminal (22/12/2026)", ()
     expect(JSON.stringify([...rows.entries()])).toBe(before);
     // La bonne clé passe toujours.
     await expect(receive(db, KEY_A, body([]), NOW + 12 * 60_000)).resolves.toMatchObject({ ok: true });
+  });
+});
+
+describe("version d'Acadéa Sync : en-tête facultatif, gardée par appareil (oui de Pacifique, 23/12/2026)", () => {
+  const sa = { uid: "sa", role: "super_admin" };
+  const devices = (rows: Map<string, Row>) => (rows.get("biometricTerminals/term-a") as Row & { keyDevices: Record<string, Row> }).keyDevices;
+  const passageRows = (rows: Map<string, Row>) => [...rows.keys()].filter((key) => key.startsWith("biometricPassages/")).length;
+
+  it("nom de l'en-tête et nettoyage : lettres, chiffres, points et tirets, 32 caractères au plus", () => {
+    expect(SYNC_VERSION_HEADER).toBe("x-acadea-sync-version");
+    expect(cleanSyncVersion(" 1.4.2 ")).toBe("1.4.2");
+    expect(cleanSyncVersion("2.0.0-beta.1")).toBe("2.0.0-beta.1");
+    expect(cleanSyncVersion("A".repeat(32))).toBe("A".repeat(32));
+    expect(cleanSyncVersion("1.0\n")).toBe("1.0"); // espaces et retour à la ligne au bout : enlevés
+    for (const trap of ["A".repeat(33), "", "   ", "1.4.2<script>", "1.4.2; rm -rf", "1/4/2", "1 4 2", "../../x", "é1.0", "1.0\n2.0", null, undefined, 142, ["1.4.2"], { version: "1.4.2" }]) {
+      expect(cleanSyncVersion(trap)).toBeNull();
+    }
+  });
+
+  it("version acceptée et gardée sur l'appareil qui envoie, à côté de son dernier envoi", async () => {
+    const { db, rows } = fakeDb(seed());
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    await expect(receiveTerminalPassages({ db, key: KEY_A, body: body([event("1", "2026-12-14T07:10:00+01:00")]), syncVersion: "1.4.2", nowMs: NOW, rateLimit: noLimit })).resolves.toMatchObject({ ok: true, saved: 1 });
+    await expect(receiveTerminalPassages({ db, key: phone.key, body: body([event("2", "2026-12-14T07:20:00+01:00")]), syncVersion: "1.5.0", nowMs: NOW, rateLimit: noLimit })).resolves.toMatchObject({ ok: true, saved: 1 });
+    expect(devices(rows).pc).toMatchObject({ lastSyncAt: new Date(NOW).toISOString(), syncVersion: "1.4.2" });
+    expect(devices(rows)[phone.deviceId]).toMatchObject({ lastSyncAt: new Date(NOW).toISOString(), syncVersion: "1.5.0" });
+    // Jamais sur la fiche de la clé.
+    expect(JSON.stringify([...rows.entries()].filter(([key]) => key.startsWith("biometricTerminalKeys/")))).not.toContain("1.4.2");
+  });
+
+  it("valeur piégée : pas gardée, et l'envoi est accepté comme avant", async () => {
+    const { db, rows } = fakeDb(seed());
+    await expect(receiveTerminalPassages({ db, key: KEY_A, body: body([event("1", "2026-12-14T07:10:00+01:00")]), syncVersion: "1.4.2<script>alert(1)</script>", nowMs: NOW, rateLimit: noLimit })).resolves.toMatchObject({ ok: true, saved: 1 });
+    expect(devices(rows).pc.lastSyncAt).toBe(new Date(NOW).toISOString());
+    expect(devices(rows).pc).not.toHaveProperty("syncVersion");
+    expect(JSON.stringify([...rows.values()])).not.toContain("<script>");
+  });
+
+  it("envoi sans version (ancien Acadéa Sync) : toujours accepté, la version d'avant reste, les doublons restent refusés", async () => {
+    const { db, rows } = fakeDb(seed());
+    await receiveTerminalPassages({ db, key: KEY_A, body: body([event("1", "2026-12-14T07:10:00+01:00")]), syncVersion: "1.4.2", nowMs: NOW, rateLimit: noLimit });
+    const count = passageRows(rows);
+    await expect(receive(db, KEY_A, body([event("1", "2026-12-14T07:10:00+01:00"), event("2", "2026-12-14T07:20:00+01:00")]), NOW + 60_000)).resolves.toMatchObject({ ok: true, saved: 1, duplicates: 1 });
+    expect(passageRows(rows)).toBe(count + 1);
+    expect(devices(rows).pc).toMatchObject({ lastSyncAt: new Date(NOW + 60_000).toISOString(), syncVersion: "1.4.2" });
+  });
+
+  it("un champ « syncVersion » dans le corps reste refusé : la version passe seulement par l'en-tête", () => {
+    expect(() => validateSyncPayload({ ...body([]), syncVersion: "1.4.2" })).toThrow(/Champ refusé : syncVersion/);
   });
 });
