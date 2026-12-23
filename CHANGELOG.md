@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.94.0] — 2026-12-23 — Fonctionnalité
 - « Importer les élèves » passe dans le Menu (rubrique « Personnes », juste après « Élèves à placer », Administrateur et Secrétaire) ; l'écran Élèves garde « Inscrire un élève » seul ; modèle Excel plus clair (feuille « Mode d'emploi », ligne d'exemple grisée jamais importée, liste des classes)
 
+## [1.93.5] — 2026-12-23 — Correction
+- Essai GitHub avec comptes de test : limite portée de 25 à 45 minutes (accord de Pacifique)
+
 ## [1.93.4] — 2026-12-23 — Correction
 - Administrateur : les fiches de présence ne sont plus lues au démarrage (aucun écran ne s'en sert)
 
