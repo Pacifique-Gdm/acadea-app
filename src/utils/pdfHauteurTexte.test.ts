@@ -1,6 +1,6 @@
 // 8/12/2026 — tous les PDF (reçus, listes, rapports…) dessinent leurs textes à la vraie hauteur, plus seulement l'Accueil.
 import { readdirSync, readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { School } from "../types";
 import { renderAcadPdfPreview } from "./pdf";
 
@@ -31,6 +31,8 @@ function fakeElement(): Record<string, unknown> {
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); drawn.length = 0; styles.length = 0; });
 
 describe("hauteur du texte dans tous les PDF", () => {
+  // Gain 3 : jspdf est chargé à la demande ; on le charge ici avant les faux document/window du test.
+  beforeAll(async () => { await import("jspdf"); });
   it.each([["plusieurs pages", false], ["une seule page", true]])("un PDF ordinaire est dessiné avec la hauteur exacte, sans rien demander (%s)", async (_label, singlePageFit) => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("document", {

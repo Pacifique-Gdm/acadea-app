@@ -1,4 +1,6 @@
-import jsPDF from "jspdf";
+// Gain 3 « Alléger Acadéa » (23/12/2026) : jsPDF (≈ 120 Ko compressés) n'est plus chargé au démarrage de
+// l'application, seulement au moment de fabriquer un PDF. Le moteur et le contenu des PDF ne changent pas.
+import type jsPDF from "jspdf";
 import type { Expense, Payment, School, SchoolYear, Student } from "../types";
 import { formatRecordedOperation } from "./operationCurrency";
 import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
@@ -218,16 +220,19 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
-  const doc = new jsPDF({ unit: "mm", format: layout.jsPdfFormat, orientation, compress: true });
-  // Lot Accueil (5/12/2026) : le PDF porte son vrai nom (affiché par le lecteur de PDF) au lieu d'un code.
-  doc.setProperties({ title: filename.replace(/\.pdf$/i, "") });
-  doc.viewerPreferences({ DisplayDocTitle: true });
-  const engineReadyAt = performance.now();
+  // Le moteur est demandé tout de suite (en parallèle) ; la fenêtre de chargement s'ouvre sans l'attendre.
+  const engine = import("jspdf");
   const viewer = openPdfViewerShell({ filename, title });
   // Toute la fabrication est protégée : une erreur, même avant le dessin des pages, remplace le chargement par un
   // message clair, jamais un chargement sans fin. Le code de fabrication et son ordre ne changent pas.
   const element = document.createElement("div");
   try {
+    const { default: JsPdf } = await engine;
+    const doc = new JsPdf({ unit: "mm", format: layout.jsPdfFormat, orientation, compress: true });
+    // Lot Accueil (5/12/2026) : le PDF porte son vrai nom (affiché par le lecteur de PDF) au lieu d'un code.
+    doc.setProperties({ title: filename.replace(/\.pdf$/i, "") });
+    doc.viewerPreferences({ DisplayDocTitle: true });
+    const engineReadyAt = performance.now();
     const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
     const resourcesReadyAt = performance.now();
     element.className = "acadea-pdf";
