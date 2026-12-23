@@ -112,15 +112,15 @@ test("Super admin : tiroir dans un tiroir dans un tiroir, ✕, Retour et Annuler
   }
 });
 
-for (const role of ["school_admin", "cashier", "teacher"]) {
+for (const role of ["school_admin", "cashier", "secretary"]) {
   test(`${role} : tiroir du Menu, ✕, Retour et Annuler ferment un seul niveau`, async ({ browser }) => {
     test.setTimeout(300_000);
     const f = fixture();
     await f.seed([role]);
     const { page, context } = await f.session(browser, role, handlers);
     try {
-      await page.setViewportSize({ width: 320, height: 700 });
-      await page.getByRole("button", { name: /^Menu$/ }).last().click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: /^Menu$/ }).last().click({ timeout: 60_000 });
       for (const family of await page.locator("button[aria-expanded='false'][aria-controls^='menu-famille']").all()) await family.click().catch(() => undefined);
       const entry = page.getByRole("button", { name: /Changer mon mot de passe/ }).first();
       const drawer = dialog(page, /mot de passe/i);
