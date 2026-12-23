@@ -110,4 +110,8 @@ describe("toutes les petites fenêtres et confirmations passent par le mécanism
   it("« Remplacer le terminal » : une seule question « Abandonner la saisie ? »", () => {
     expect(read("src/modules/platform/PlatformModule.tsx")).toContain('onClose={askCloseReplaceTerminal} asksBeforeClose');
   });
+
+  it("« Modifier l'utilisateur » ne se croit plus modifié à l'ouverture (sexe par défaut affiché) : ✕ et Retour ferment", () => {
+    expect(read("src/components/account/UserAccountDrawer.tsx")).toContain("parts.gender !== (detail?.gender || DEFAULT_PERSON_GENDER)");
+  });
 });

@@ -126,9 +126,11 @@ for (const role of ["school_admin", "cashier", "secretary"]) {
     try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByRole("button", { name: /^Menu$/ }).last().click({ timeout: 60_000 });
-      for (const family of await page.locator("button[aria-expanded='false'][aria-controls^='menu-famille']").all()) await family.click().catch(() => undefined);
-      const entry = page.getByRole("button", { name: /Changer mon mot de passe/ }).first();
-      const drawer = dialog(page, /mot de passe/i);
+      // Menu en familles (14/12/2026) : « Moi » contient « Changer mon mot de passe ».
+      const family = page.locator('[data-menu-family="moi"] > button');
+      if (await family.getAttribute("aria-expanded") === "false") await family.click();
+      const entry = page.locator('[data-menu-tool="ownPassword"]').first();
+      const drawer = dialog(page, "Changer mon mot de passe");
       for (const how of ["croix", "retour", "annuler"] as const) {
         await entry.click();
         await expect(drawer).toBeVisible({ timeout: 30_000 });
