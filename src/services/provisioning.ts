@@ -641,6 +641,22 @@ export type BiometricOverview = {
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
 }
+// Super admin seulement (oui de Pacifique, 22/12/2026) : lecture seule, matricule seul, jamais de nom ni d'argent.
+export type PlatformPassageResult = "received" | "unknown_number" | "to_check";
+export type PlatformPassageRow = { schoolId: string; schoolName: string; number: string; localDate: string; localTime: string; occurredAt: string; verification: "card" | "fingerprint" | "card_and_fingerprint" | null; result: PlatformPassageResult };
+export type PlatformPassages = { date: string; schoolId: string | null; limit: number; truncated: boolean; passages: PlatformPassageRow[] };
+export function requestPlatformPassages(input: { date: string; schoolId?: string }) {
+  return provisionSchoolAccount<PlatformPassages>({ action: "platform-biometric-passages", ...input });
+}
+export type PlatformTerminalReason = "key_refused" | "nothing_7_days" | "not_read_1_day" | "never_received" | "clock" | "time_zone" | "no_key";
+export type PlatformTerminalRow = {
+  schoolId: string; schoolName: string; terminalId: string; terminalName: string; deviceId: string | null; deviceName: string;
+  lastReceivedAt: string | null; passagesToday: number; clockOffsetSeconds: number | null; timeZone: string; lastKeyRefusedAt: string | null;
+  syncVersion: string | null; status: "green" | "orange" | "red"; reasons: PlatformTerminalReason[];
+};
+export function requestPlatformTerminals() {
+  return provisionSchoolAccount<{ checkedAt: string; rows: PlatformTerminalRow[] }>({ action: "platform-biometric-terminals" });
+}
 export function assignBiometricNumberRequest(input: { schoolId: string; personType: "student" | "teacher" | "staff"; personId: string; number: string }) {
   return provisionSchoolAccount<{ personType: string; personId: string; number: string | null }>({ action: "assign-biometric-number", ...input });
 }

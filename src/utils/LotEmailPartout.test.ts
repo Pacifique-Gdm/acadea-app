@@ -13,9 +13,15 @@ const sources = (dir: string): string[] => readdirSync(join(root, dir)).flatMap(
   return /\.(tsx?|js)$/.test(name) && !/\.(test|spec)\./.test(name) ? [path] : [];
 });
 
+// Exceptions nommées : seul le texte exact indiqué est retiré avant la recherche, le reste du fichier est vérifié.
+const IMPOSED: Record<string, string> = {
+  // Format imposé par le modèle HikVision, colonne vide, jamais affiché.
+  "src/utils/terminalExport.ts": '"Contact", "Email", "Effective Time"',
+};
+
 describe("« E-mail » partout", () => {
   it("plus aucun mot « Email » tout seul dans le code de l'application et du serveur", () => {
-    const left = [...sources("src"), ...sources("api")].filter((path) => /\bEmail\b/.test(read(path)));
+    const left = [...sources("src"), ...sources("api")].filter((path) => /\bEmail\b/.test(read(path).split(IMPOSED[path] ?? "\u0000").join("")));
     expect(left).toEqual([]);
   }, 60000); // relit tous les fichiers : lent sur un PC chargé
 

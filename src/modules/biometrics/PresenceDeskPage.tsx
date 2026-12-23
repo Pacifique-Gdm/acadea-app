@@ -18,6 +18,7 @@ import {
   acceptedPassages, dayLateAfter, firstPassagesOnly, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
+import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 
 const TONE_CLASS: Record<Tone, string> = {
   ok: "bg-emerald-50 text-emerald-800 border-emerald-200",
@@ -61,9 +62,13 @@ function NumberCell({ person }: { person: BiometricDeskPerson }) {
   return person.terminalNumber ? <span className="whitespace-nowrap font-mono font-bold text-ink">{person.terminalNumber}</span> : <Pill tone="wait">Sans matricule</Pill>;
 }
 
-type Props = { schoolId: string; scope: "students" | "personnel" };
+type Props = {
+  schoolId: string; scope: "students" | "personnel";
+  /** Onglet « Préparer le terminal » (22/12/2026) : donné seulement par les menus de l'Administrateur et du Secrétaire. */
+  terminalExport?: TerminalExportProps;
+};
 
-export function PresenceDeskPage({ schoolId, scope }: Props) {
+export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   const students = scope === "students";
   const [overview, setOverview] = useState<BiometricOverview | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -75,7 +80,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const [filter, setFilter] = useState("");
   /** « Plus tard » : le numéro attribué est replié jusqu'à la prochaine ouverture (rien ne change dans la base). */
   const [later, setLater] = useState<string[]>([]);
-  const [active, setActive] = useState<"numbers" | "passages" | "pending">("pending");
+  const [active, setActive] = useState<"numbers" | "passages" | "pending" | "export">("pending");
   const sections = useRef<Record<string, HTMLDivElement | null>>({});
   const today = schoolToday(overview?.timeZone);
 
@@ -155,9 +160,9 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     return `${result.counted} passage(s) compté(s) pour le n° ${number}.${manual}`;
   });
 
-  const jump = (target: "numbers" | "passages" | "pending") => {
+  const jump = (target: "numbers" | "passages" | "pending" | "export") => {
     setActive(target);
-    sections.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (target !== "export") requestAnimationFrame(() => sections.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
@@ -167,15 +172,17 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     { key: "numbers" as const, title: "Numéros", detail: `${people.length} ${peopleWord}` },
     { key: "passages" as const, title: "Passages", detail: `${shownPassages.length} aujourd'hui` },
     { key: "pending" as const, title: "À traiter", detail: String(pendingCount) },
+    ...(terminalExport ? [{ key: "export" as const, title: "Préparer le terminal", detail: "Fichier Excel" }] : []),
   ];
 
   return <div className="grid min-w-0 gap-4" data-presence-desk={scope}>
-    <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Parties de l'écran">
+    <div className={`grid gap-2 ${terminalExport ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`} role="tablist" aria-label="Parties de l'écran">
       {tabs.map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={active === tab.key} onClick={() => jump(tab.key)}
         className={`grid min-w-0 rounded border px-2 py-2 text-center text-sm font-bold ${active === tab.key ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-ink"}`}>
         <span className="break-words">{tab.title}</span><small className={`break-words text-xs font-semibold ${active === tab.key ? "text-white/80" : "text-slate-500"}`}>{tab.detail}</small>
       </button>)}
     </div>
+    {active === "export" && terminalExport ? <TerminalExportPanel {...terminalExport} people={people} /> : <>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
     {loadError ? <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être rechargés" onRetry={load} /> : null}
@@ -314,5 +321,6 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
         </div>}
       </Card>
     </div>
+    </>}
   </div>;
 }

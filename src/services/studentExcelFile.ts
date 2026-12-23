@@ -132,15 +132,18 @@ const columnName = (index: number) => { let name = ""; for (let value = index + 
  * même si la personne retouche la case dans Excel, Google Sheets ou LibreOffice. */
 const FORMULA_LIKE = /^[=+\-@]/;
 
-type Sheet = { name: string; rows: string[][]; widths: number[]; hidden?: boolean; validations?: { range: string; formula: string }[]; textColumns?: number[] };
+type Sheet = { name: string; rows: string[][]; widths: number[]; hidden?: boolean; validations?: { range: string; formula: string }[]; textColumns?: number[];
+  /** Ligne des titres (à partir de 0) : en gras, figée en haut. 0 si absente (fichiers de l'import des élèves). */
+  headerRow?: number };
 
 function sheetXml(sheet: Sheet) {
+  const header = sheet.headerRow ?? 0;
   const cols = sheet.widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"${sheet.textColumns?.includes(index) ? ' style="2"' : ""}/>`).join("");
-  const rows = sheet.rows.map((cells, rowIndex) => `<row r="${rowIndex + 1}"${rowIndex === 0 && !sheet.hidden ? ' ht="30" customHeight="1"' : ""}>${cells.map((value, column) => value === ""
-    ? "" : `<c r="${columnName(column)}${rowIndex + 1}" t="inlineStr"${rowIndex === 0 && !sheet.hidden ? ' s="1"' : FORMULA_LIKE.test(value) ? ' s="3"' : ""}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join("")}</row>`).join("");
+  const rows = sheet.rows.map((cells, rowIndex) => `<row r="${rowIndex + 1}"${rowIndex === header && !sheet.hidden ? ' ht="30" customHeight="1"' : ""}>${cells.map((value, column) => value === ""
+    ? "" : `<c r="${columnName(column)}${rowIndex + 1}" t="inlineStr"${rowIndex === header && !sheet.hidden ? ' s="1"' : FORMULA_LIKE.test(value) ? ' s="3"' : ""}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`).join("")}</row>`).join("");
   const validations = sheet.validations?.length
     ? `<dataValidations count="${sheet.validations.length}">${sheet.validations.map((item) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${item.range}"><formula1>${escapeXml(item.formula)}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
-  const pane = sheet.hidden ? "" : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+  const pane = sheet.hidden ? "" : `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${header + 1}" topLeftCell="A${header + 2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`;
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${pane}<cols>${cols}</cols><sheetData>${rows}</sheetData>${validations}</worksheet>`;
 }
 
@@ -157,7 +160,7 @@ export function buildXlsx(sheets: Sheet[]): Uint8Array {
   return zipSync(files, { level: 6 });
 }
 
-function download(bytes: Uint8Array, fileName: string) {
+export function downloadXlsx(bytes: Uint8Array, fileName: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_TYPE }));
   const link = document.createElement("a");
   link.href = url;
@@ -192,7 +195,7 @@ export function importTemplateBytes({ choices, options, schoolName }: { choices:
 }
 
 export async function downloadImportTemplate(input: { choices: readonly PlacementChoice[]; options: readonly string[]; schoolName: string }) {
-  download(importTemplateBytes(input), "modele-eleves-acadea.xlsx");
+  downloadXlsx(importTemplateBytes(input), "modele-eleves-acadea.xlsx");
 }
 
 /** Lignes refusées, avec la raison à côté : à corriger puis à importer de nouveau. */
@@ -202,5 +205,5 @@ export function refusedRowsBytes(rows: readonly ImportRow[]) {
 }
 
 export async function downloadRefusedRows(rows: readonly ImportRow[]) {
-  download(refusedRowsBytes(rows), "eleves-lignes-refusees.xlsx");
+  downloadXlsx(refusedRowsBytes(rows), "eleves-lignes-refusees.xlsx");
 }

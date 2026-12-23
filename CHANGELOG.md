@@ -3,8 +3,17 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.90.2] — 2026-12-23 — Correction
-- Petit lot d'affichage n° 3 : « Administrateurs » et « Rechercher » entiers à 320 px, dates de naissance jj/mm/aaaa dans le PDF d'homogénéité d'âge, « — » au lieu de « Non renseigné(e) » dans les tableaux PDF des élèves, du personnel et des parents
+## [1.93.1] — 2026-12-23 — Correction
+- Petit lot d'affichage n° 3 (Administrateurs et Rechercher à 320, dates jj/mm/aaaa, « — » au lieu de « Non renseigné »)
+
+## [1.93.0] — 2026-12-23 — Fonctionnalité
+- Super admin : Passages des terminaux et Terminaux et appareils (lecture seule, matricule seul)
+
+## [1.92.0] — 2026-12-23 — Fonctionnalité
+- Exporter pour le terminal (onglet Préparer le terminal)
+
+## [1.91.0] — 2026-12-23 — Fonctionnalité
+- PDF d'argent : 11 PDF de plus en vrai texte (contrôle, arriérés, historiques, fiche financière, cas sociaux, Menu Coordination, paiements et dépenses de la Coordination), essayés au centime ; répartition des frais toujours en image
 
 ## [1.90.1] — 2026-12-23 — Correction
 - Présence : arrivée en retard en rouge avec R, « Absent » et « En retard » en rouge, « Absent » les jours de cours passés (PDF et écran), titre de classe jamais seul en bas de page ; Empreintes et Cartes › Passages : seulement le premier passage de chaque personne par jour (les suivants restent enregistrés, pour le départ en 2027)

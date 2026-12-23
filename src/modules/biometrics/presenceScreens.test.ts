@@ -67,9 +67,11 @@ describe("Droits : chacun son écran", () => {
   const src = (path: string) => readFileSync(new URL(path, root), "utf8");
   it("Directeur de discipline : élèves ; Administrateur et Secrétaire : personnel", () => {
     expect(src("modules/discipline/DisciplinePortal.tsx")).toContain('<PresenceDeskPage schoolId={school.id} scope="students" />');
-    expect(src("modules/menu/MenuModule.tsx")).toContain('if (sectionId === "biometrics" && canReadAdmin) return <PresenceDeskPage schoolId={school.id} scope="personnel" />;');
+    // 22/12/2026 : + onglet « Préparer le terminal » (terminalExport), donné seulement à l'Administrateur et au Secrétaire.
+    expect(src("modules/menu/MenuModule.tsx")).toContain('if (sectionId === "biometrics" && canReadAdmin) return <PresenceDeskPage schoolId={school.id} scope="personnel" terminalExport={{ schoolId: school.id, schoolYearId: selectedYear.id, schoolName: school.name, students: yearData.students }} />;');
     expect(src("modules/menu/MenuModule.tsx")).toContain('if (sectionId === "staffAttendance" && canReadAdmin) return <StaffAttendanceSheet school={school} />;');
-    expect(src("modules/secretary/SecretaryMenuModule.tsx")).toContain('<PresenceDeskPage schoolId={school.id} scope="personnel" />');
+    expect(src("modules/secretary/SecretaryMenuModule.tsx")).toContain('<PresenceDeskPage schoolId={school.id} scope="personnel" terminalExport={user.role === "secretary" ? { schoolId: school.id, schoolYearId: year.id, schoolName: school.name, students: yearData.students } : undefined} />');
+    expect(src("modules/discipline/DisciplinePortal.tsx")).not.toContain("terminalExport");
   });
   it("aucun écran ne lit la base directement : tout passe par le serveur", () => {
     for (const source of screens) expect(source).not.toMatch(/firebase\/firestore|onSnapshot|getDocs|collection\(/);
