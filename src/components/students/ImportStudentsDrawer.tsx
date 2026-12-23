@@ -8,7 +8,7 @@ import type { School, SchoolClassRecord, SchoolSection, SchoolYear, Student } fr
 import { saveManualStudent } from "../../services/provisioning";
 import { resolveStudentParentClass, studentSchoolClassOptionKey } from "../../services/schoolSubclasses";
 import { downloadImportTemplate, downloadRefusedRows, readImportFile } from "../../services/studentExcelFile";
-import { analyseImportRows, importRowFullName, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type ImportAnalysis, type ImportRow } from "../../utils/studentExcelImport";
+import { analyseImportRows, EXAMPLE_IGNORED_MESSAGE, importRowFullName, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type ImportAnalysis, type ImportRow } from "../../utils/studentExcelImport";
 import { normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { knownStudentSection } from "../../utils/studentSectionRequired.js";
 import { studentForPersistence } from "../../utils/studentUtils";
@@ -188,6 +188,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
     <>
       <p className="text-[13px] text-slate-600">{fileName} · {analysis.rows.length} {plural(analysis.rows.length, "ligne", "lignes")} · rien n'est encore enregistré</p>
       {analysis.phoneColumnIgnored && <p className="rounded border border-amber-200 bg-amber-50 p-2 text-[13px] font-semibold text-amber-900" data-phone-ignored>{PHONE_IGNORED_MESSAGE}</p>}
+      {analysis.exampleRowIgnored && <p className="rounded border border-slate-200 bg-slate-50 p-2 text-[13px] font-semibold text-slate-700" data-example-ignored>{EXAMPLE_IGNORED_MESSAGE}</p>}
       <div className="grid grid-cols-3 gap-2" data-import-counters>
         <Counter value={analysis.ready} label={plural(analysis.ready, "prêt", "prêts")} tone="border-green-200 bg-green-50 text-green-800" />
         <Counter value={analysis.toPlace} label="à placer" tone="border-blue-200 bg-blue-50 text-blue-900" />

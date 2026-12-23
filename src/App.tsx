@@ -85,6 +85,7 @@ import { useStudentsToPlace } from "./hooks/useStudentsToPlace";
 import { YearPassageCardEntry } from "./components/students/YearPassageCard";
 import { StudentsToPlaceReminder } from "./components/students/StudentsToPlaceReminder";
 import { StudentsToPlaceEntry } from "./components/students/StudentsToPlaceEntry";
+import { ImportStudentsEntry } from "./components/students/ImportStudentsEntry";
 import { MENU_OPEN_EVENT, requestMenuFamily } from "./utils/menuIntent";
 import { publishStaffPaymentNotificationIds, publishStaffSchoolYears, staffPaymentNotificationIds } from "./services/staffChildren";
 import { useInstallPwa } from "./pwaInstallContext";
@@ -1512,7 +1513,7 @@ export default function App() {
             canAttachFiles
           /></NestedScreen>
         )}
-        renderMenu={() => <div className="grid gap-6"><NestedScreen><SecretaryMenuModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} onYearChange={enterSchoolYear} updateData={updateData} createId={uid} onLogout={logout} valvesUploadsEnabled={billingControls.controls.valvesUploadsEnabled} maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES} initialBiometricView={secretaryBiometricView} onBiometricViewChange={(view) => navigate(view === "fingerprints" ? "/secretariat/empreintes" : view === "cards" ? "/secretariat/cartes" : view === "menu" ? "/secretariat/empreintes-cartes" : "/dashboard")} renderPublishedTimetable={() => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />} renderStaffChildren={() => <StaffChildrenEntry school={school} menu="secretary" />} studentsToPlaceTool={studentsToPlace.enabled ? { count: studentsToPlace.count, render: (trigger) => <StudentsToPlaceEntry school={currentSchool} schoolYearId={selectedYear.id} placement={studentsToPlace} trigger={trigger} /> } : undefined} /></NestedScreen><PushNotificationSettings user={user} /></div>}
+        renderMenu={() => <div className="grid gap-6"><NestedScreen><SecretaryMenuModule user={user} data={data} yearData={yearData} school={school} year={selectedYear} onYearChange={enterSchoolYear} updateData={updateData} createId={uid} onLogout={logout} valvesUploadsEnabled={billingControls.controls.valvesUploadsEnabled} maxValveDocumentBytes={MAX_VALVE_DOCUMENT_BYTES} initialBiometricView={secretaryBiometricView} onBiometricViewChange={(view) => navigate(view === "fingerprints" ? "/secretariat/empreintes" : view === "cards" ? "/secretariat/cartes" : view === "menu" ? "/secretariat/empreintes-cartes" : "/dashboard")} renderPublishedTimetable={() => <PublishedTimetableDrawerEntry user={user} school={school} year={selectedYear} />} renderStaffChildren={() => <StaffChildrenEntry school={school} menu="secretary" />} studentsToPlaceTool={studentsToPlace.enabled ? { count: studentsToPlace.count, render: (trigger) => <StudentsToPlaceEntry school={currentSchool} schoolYearId={selectedYear.id} placement={studentsToPlace} trigger={trigger} /> } : undefined} studentsImportTool={studentsToPlace.enabled ? { render: (trigger) => <ImportStudentsEntry school={currentSchool} year={selectedYear} userName={user.name || user.email || ""} students={data.students} placement={studentsToPlace} uid={uid} updateData={updateData} trigger={trigger} /> } : undefined} /></NestedScreen><PushNotificationSettings user={user} /></div>}
         renderStudents={() => secretaryStudentDetailMatch ? (
           <StudentDetailPage
             studentId={secretaryStudentDetailMatch[1]}
@@ -1700,6 +1701,7 @@ export default function App() {
             onOpenBiometrics={(mode) => navigate(mode === "fingerprints" ? "/admin/empreintes" : "/admin/cartes")}
             initialBiometricsOpen={biometricParentRoute}
             studentsToPlaceTool={studentsToPlace.enabled && user.role === "school_admin" ? { count: studentsToPlace.count, render: (trigger) => <StudentsToPlaceEntry school={currentSchool} schoolYearId={selectedYear.id} placement={studentsToPlace} trigger={trigger} /> } : undefined}
+            studentsImportTool={studentsToPlace.enabled && user.role === "school_admin" ? { render: (trigger) => <ImportStudentsEntry school={currentSchool} year={selectedYear} userName={user.name || user.email || ""} students={data.students} placement={studentsToPlace} uid={uid} updateData={updateData} trigger={trigger} /> } : undefined}
           /></div>
         )}
       </main>
