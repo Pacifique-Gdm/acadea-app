@@ -162,6 +162,16 @@ test("Sanctions et présence manuelle : 5 tailles de téléphone et l'ordinateur
     await bouton(page, "Annuler").click();
     await expect(page.getByRole("alertdialog", { name: "Abandonner la saisie ?" })).toBeVisible();
     await page.screenshot({ path: join(OUT, `tiroir-question-fermer-${nom}.png`) });
+    // Retour d'un seul niveau (règle commune 1.96.6) : la ✕ du tiroir et Échap ferment la question seule ;
+    // le tiroir reste ouvert et les élèves restent cochés.
+    await page.locator("[data-drawer-panel]").getByRole("button", { name: "Fermer la classe" }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.locator("[data-presence-manuelle-compteur]")).toContainText("11 élèves cochés");
+    await bouton(page, "Annuler").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(page.locator("[data-drawer-panel]")).toHaveCount(1);
+    await bouton(page, "Annuler").click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Abandonner" }).click();
     await expect(page.locator("[data-drawer-panel]")).toHaveCount(0);
 

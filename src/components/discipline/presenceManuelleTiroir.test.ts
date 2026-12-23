@@ -87,6 +87,13 @@ describe("présence manuelle : tiroir de la classe", () => {
     expect(tiroirSource).toMatch(/onSaved\(savedMessage\(result\)\);\r?\n\s*onClose\(\);/);
     expect(tiroirSource).not.toMatch(/setChecked\(\[\]\);\s*setError/);
   });
+
+  it("retour d'un seul niveau : ✕, Retour du téléphone et « Annuler » ferment d'abord la question seule", () => {
+    expect(tiroirSource).toContain('import { BackLevel } from "../ui/drawerLevel";');
+    expect(tiroirSource).toContain("<BackLevel open={Boolean(confirmation)} close={() => setConfirmation(null)} />");
+    expect(tiroirSource).toContain("onClose={requestClose} locked={saving} asksBeforeClose");
+    expect(tiroirSource).toContain("if (confirmation) { setConfirmation(null); return; }");
+  });
 });
 
 describe("Sanctions : barre du haut", () => {

@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AttendanceRecord, AttendanceStatus, Student } from "../../types";
 import { AdminDrawer } from "../ui/AdminDrawer";
+import { BackLevel } from "../ui/drawerLevel";
 import { ButtonLoading } from "../ui/ButtonLoading";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoadingSkeleton } from "../ui/Skeleton";
@@ -198,6 +199,9 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
       <p className="text-xs font-semibold text-slate-500">Source enregistrée : manuel. Aucune empreinte n'est stockée. Une seule présence par élève et par date.</p>
       </>}
 
+      {/* Retour d'un seul niveau (règle commune, 1.96.6) : la question posée par-dessus la liste compte comme un niveau ;
+          la ✕ du tiroir, Échap, le Retour du téléphone et « Annuler » la ferment elle seule, les élèves restent cochés. */}
+      <BackLevel open={Boolean(confirmation)} close={() => setConfirmation(null)} />
       {confirmation && (
         <div className="absolute inset-0 z-20 flex items-center justify-center rounded bg-ink/40 p-4" data-presence-manuelle-question>
           <div role="alertdialog" aria-label={confirmation.kind === "close" ? "Abandonner la saisie ?" : "Élèves déjà marqués"} className="grid w-full max-w-sm gap-3 rounded bg-white p-4 shadow-2xl">
