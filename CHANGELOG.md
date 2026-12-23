@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.92.0] — 2026-12-23 — Fonctionnalité
+- Exporter pour le terminal (onglet Préparer le terminal)
+
 ## [1.91.0] — 2026-12-23 — Fonctionnalité
 - PDF d'argent : 11 PDF de plus en vrai texte (contrôle, arriérés, historiques, fiche financière, cas sociaux, Menu Coordination, paiements et dépenses de la Coordination), essayés au centime ; répartition des frais toujours en image
 
