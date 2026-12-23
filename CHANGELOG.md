@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.96.3] — 2026-12-23 — Correction
+- Retour en arrière : ✕, Retour du téléphone et Annuler ferment un seul niveau dans tous les tiroirs et formulaires
+
 ## [1.96.2] — 2026-12-23 — Correction
 - Mise en ligne : le site d'essai est mis à la même version que le vrai site juste après chaque mise en ligne (règle de paire)
 
