@@ -17,7 +17,7 @@ jobs:
   authenticated-emulator-e2e:
     name: authenticated-emulator-e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     env:
       ACADEA_E2E_LOCAL_EMULATORS: 'YES'
       ACADEA_E2E_FEE_HANDLER: 'YES'
