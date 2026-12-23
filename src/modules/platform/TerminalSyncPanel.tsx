@@ -89,8 +89,8 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
   const pill = (status?: string) => status === "active" ? <Pill tone="ok">Active</Pill> : status === "revoked" ? <Pill tone="bad">Annulée</Pill> : <Pill tone="grey">Aucune clé</Pill>;
   const drift = typeof current.lastClockOffsetSeconds === "number" ? current.lastClockOffsetSeconds : null;
 
-  return <div className="mt-4 grid min-w-0 gap-3 lg:grid-cols-2" data-terminal-sync={terminal.id}>
-    <ErrorNotice error={error} className="lg:col-span-2" />
+  return <div className="mt-4 grid min-w-0 gap-3" data-terminal-sync={terminal.id}>
+    <ErrorNotice error={error} />
     <Block title="Connexion d'Acadéa Sync" description="Chaque appareil (PC, téléphone…) a sa propre clé pour envoyer les passages de CE terminal, pour CETTE école seulement.">
       {disabled && <p className="text-sm text-slate-600">Terminal désactivé ou remplacé : aucune clé.</p>}
       <div className="grid min-w-0 gap-2">
@@ -101,7 +101,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
             {device.status === "revoked" && device.revokedAt && <Line label="Annulée">{dateHourText(device.revokedAt, timeZone)}</Line>}
             <Line label="Dernier envoi reçu">{device.lastSyncAt ? dateHourText(device.lastSyncAt, timeZone) : "aucun"}</Line>
           </div>
-          {!disabled && <div className="grid gap-2 sm:grid-cols-2">
+          {!disabled && <div className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
             {device.id === "pc" && <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void issue()}>
               <ButtonLoading busy={busy === "issue"} label="Création de la clé…" shortLabel="Création…">{device.status === "active" ? "Nouvelle clé" : "Créer la clé"}</ButtonLoading>
             </button>}
@@ -115,7 +115,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
           {device.id === "pc" && device.status === "active" && <Notice tone="info">« Nouvelle clé » remplace celle du PC : Acadéa Sync sur le PC devra recevoir la nouvelle.</Notice>}
         </div>)}
       </div>
-      {!disabled && <form className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" onSubmit={(event) => { event.preventDefault(); if (newDevice.trim()) void addDevice(); }}>
+      {!disabled && <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (newDevice.trim()) void addDevice(); }}>
         <input className="input min-w-0" value={newDevice} maxLength={40} onChange={(event) => setNewDevice(event.target.value)} placeholder="Nom du nouvel appareil (ex. Téléphone)" aria-label="Nom du nouvel appareil" />
         <button type="submit" className="secondary-button justify-center" disabled={Boolean(busy) || !newDevice.trim()}>
           <ButtonLoading busy={busy === "add"} label="Création de la clé…" shortLabel="Création…">Ajouter un appareil</ButtonLoading>
@@ -125,7 +125,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
 
     {key && <Block title={`Clé créée pour « ${keyFor} » : à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
       <p className="break-all rounded bg-slate-100 p-3 font-mono text-sm font-bold text-ink" data-terminal-key>{key}</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2">
         <button type="button" className="primary-button justify-center" onClick={copy}><Copy className="h-4 w-4" /> {copied ? "Copiée" : "Copier la clé"}</button>
         <button type="button" className="secondary-button justify-center" onClick={() => { setKey(""); setKeyFor(""); setCopied(false); }}>J'ai fini</button>
       </div>
