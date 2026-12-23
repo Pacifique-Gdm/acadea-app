@@ -111,7 +111,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
         <button onClick={onNewSanction} className="primary-button w-full justify-center whitespace-nowrap" type="button" data-sanctions-nouvelle>
           <Plus className="h-4 w-4" /> Nouvelle sanction
         </button>
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] items-stretch gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto] md:gap-2" data-sanctions-barre>
+        <div className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,0.85fr)_minmax(0,1.25fr)_auto] items-stretch gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto] md:gap-2" data-sanctions-barre>
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -128,7 +128,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
             <option value="all">{compact ? "Classes" : "Toutes les classes"}</option>
             {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
-          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0 max-md:w-9 max-md:px-0" type="button" aria-label="PDF" title="PDF">
+          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0 max-md:w-9 max-md:px-0" type="button" title="PDF">
             <Download className="h-4 w-4" /> <span className="max-md:sr-only"><ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></span>
           </button>
         </div>
