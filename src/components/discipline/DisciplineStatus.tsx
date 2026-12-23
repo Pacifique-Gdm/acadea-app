@@ -115,7 +115,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="input min-w-0 max-md:px-2 max-md:text-xs"
+            className="input min-w-0 max-md:px-1.5 max-md:text-xs"
             placeholder={compact ? "Nom" : "Rechercher nom ou matricule"}
             aria-label="Rechercher nom ou matricule"
           />
