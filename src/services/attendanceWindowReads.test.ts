@@ -47,14 +47,14 @@ describe("lot lectures 2 — présences : fenêtre de 31 jours au lieu de toute 
     expect(requests.flatMap((request) => dateFilter(request)?.value as string[])).toEqual(attendanceWindowDates());
   });
 
-  it("l'Administrateur aussi (actualisation et rechargement de l'année)", async () => {
+  // Gain 2 « Alléger Acadéa » (23/12/2026, accord de Pacifique) : aucun écran de l'Administrateur ne lit les fiches.
+  it("l'Administrateur ne lit plus aucune fiche de présence (actualisation et rechargement de l'année)", async () => {
     const task = startSchoolRefresh(user("school_admin"), "year-a", vi.fn());
     await task.done;
     task.stop();
     await loadFirestoreYearData(user("school_admin"), "year-a");
-    const requests = attendanceQueries();
-    expect(requests.length).toBeGreaterThanOrEqual(2);
-    expect(requests.every((request) => dateFilter(request)?.op === "in")).toBe(true);
+    expect(attendanceQueries()).toHaveLength(0);
+    expect(calls.queries.some((request) => request.path === "attendanceSettings")).toBe(true);
   });
 
   it("le mode hors ligne du Directeur de discipline ne lit plus messages, notifications, parents, valves ni sanctions", async () => {
