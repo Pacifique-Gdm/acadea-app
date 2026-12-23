@@ -324,7 +324,7 @@ export function StudentsModule({
       <div className="min-w-0">
         <SectionTitle title="Élèves" subtitle="Inscrire, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
-        <div className="mb-3 w-full min-w-0 max-w-full">
+        <div className="mb-3 w-full min-w-0 max-w-full" data-eleves-barre>
           <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
           {studentCapabilities.canCreate && (
             // 23/12/2026 (accord de Pacifique) : « Inscrire un élève » reste à sa place, seul ; « Importer les élèves » est
@@ -370,8 +370,11 @@ export function StudentsModule({
               <option key={option} value={option}>{schoolOptionDisplayName(school, option)}</option>
             ))}
           </select>
-          <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" className="pdf-export-button min-w-0 px-3 lg:flex-1 lg:basis-0">
-            <Download className="h-4 w-4" /> <ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
+          {/* Petit lot n° 5 (Pacifique) : icône de téléchargement seule, dans la ligne des filtres (comme Présence) ;
+              jamais seul sur sa ligne. Nom lu et info-bulle : « Télécharger le PDF » (pendant la génération, le nom lu
+              est la description du chargement). Contenu du PDF inchangé. */}
+          <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" data-pdf-icone>
+            <Download className="h-4 w-4" /><ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…"><span className="sr-only">{"PDF"}</span></ButtonLoading>
           </button>
           </div>
         </div>
@@ -381,8 +384,8 @@ export function StudentsModule({
         {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
         {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" />}
         {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
-        <ReliefTable simple><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
-          <table className="min-w-[980px] w-full text-left text-sm">
+        <ReliefTable simple barreEnHautALHorizontale><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">
+          <table className="min-w-[980px] w-full text-left text-sm" data-eleves-tableau>
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-3 py-3">Matricule</th>

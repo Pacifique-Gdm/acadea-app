@@ -36,8 +36,8 @@ describe("lot B : fiche élève officielle depuis « Enregistrer un paiement »"
     expect(banner).toContain("flex h-9 w-9 shrink-0");
   });
 
-  it("met « Inscrire un élève » à gauche de « Enregistrer », sur deux colonnes égales", () => {
-    const row = control.slice(control.indexOf('grid min-w-0 grid-cols-2 gap-2'), control.indexOf("{paymentStudentRecord && ("));
+  it("met « Inscrire un élève » à gauche de « Enregistrer », en 50/50 ou l'un sous l'autre (petit lot n° 5)", () => {
+    const row = control.slice(control.indexOf("data-enregistrer-boutons"), control.indexOf("{paymentStudentRecord && ("));
     expect(row.indexOf("Inscrire un élève")).toBeGreaterThan(0);
     expect(row.indexOf("Inscrire un élève")).toBeLessThan(row.indexOf('"Enregistrer"'));
     expect(control).toContain('setPaymentStudentRecord({ mode: "create" })');
