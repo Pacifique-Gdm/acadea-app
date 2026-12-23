@@ -139,8 +139,28 @@ describe("Super admin : passages et terminaux (lecture seule)", () => {
     expect(rows[0]).toMatchObject({ reasons: ["key_refused", "nothing_7_days", "clock"], lastKeyRefusedAt: "2026-12-21T07:00:00.000Z", passagesToday: 1, timeZone: "Africa/Lubumbashi", syncVersion: null });
     expect(rows[1]).toMatchObject({ reasons: ["not_read_1_day"], lastReceivedAt: "2026-12-20T07:00:00.000Z", passagesToday: 3, clockOffsetSeconds: 4 });
     expect(rows[2]).toMatchObject({ reasons: [], lastReceivedAt: "2026-12-22T08:50:00.000Z", timeZone: "Africa/Kinshasa" });
-    for (const row of rows) expect(Object.keys(row).sort()).toEqual(["clockOffsetSeconds", "deviceId", "deviceName", "lastKeyRefusedAt", "lastReceivedAt", "passagesToday", "reasons", "schoolId", "schoolName", "status", "syncVersion", "terminalId", "terminalName", "timeZone"]);
+    for (const row of rows) expect(Object.keys(row).sort()).toEqual(["clockOffsetSeconds", "deviceId", "deviceName", "lastKeyRefusedAt", "lastReceivedAt", "passagesToday", "passagesTodayByResult", "reasons", "schoolId", "schoolName", "status", "syncVersion", "terminalId", "terminalName", "timeZone"]);
+    // 23/12/2026 : détail du jour, mêmes mots que « Passages des terminaux » (reçu, numéro inconnu, à vérifier).
+    expect(rows[0].passagesTodayByResult).toEqual({ received: 0, unknownNumber: 0, toCheck: 1 });
+    expect(rows[1].passagesTodayByResult).toEqual({ received: 2, unknownNumber: 1, toCheck: 0 });
     expect(JSON.stringify(response.body)).not.toMatch(/Élève Secret|keyHash|acs_|1500|900|photo|balance|fees|SN-A|SN-B/);
+    expect(mocks.writes).toEqual([]);
+  });
+
+  it("les deux écrans comptent pareil (23/12/2026) : un terminal désactivé, remplacé ou supprimé est signalé à part", async () => {
+    mocks.rows.set("biometricTerminals/term-off", { schoolId: "school-a", name: "Arrêté", serialNumber: "SN-OFF", status: "disabled" });
+    mocks.rows.set("biometricPassages/q1", { schoolId: "school-a", terminalId: "term-old", localDate: "2026-12-22", localTime: "07:30", occurredAt: "2026-12-22T06:30:00.000Z", personNumber: "CS1A0002", outcome: "present" });
+    mocks.rows.set("biometricPassages/q2", { schoolId: "school-a", terminalId: "term-off", localDate: "2026-12-22", localTime: "07:31", occurredAt: "2026-12-22T06:31:00.000Z", personNumber: "1", outcome: "unknown_person" });
+    mocks.rows.set("biometricPassages/q3", { schoolId: "school-a", terminalId: "term-efface", localDate: "2026-12-22", localTime: "07:32", occurredAt: "2026-12-22T06:32:00.000Z", personNumber: "2", outcome: "unknown_person" });
+    const passages = await request({ action: "platform-biometric-passages", date: "2026-12-22" });
+    expect(passages.body).toMatchObject({ outOfServicePassages: 3 });
+    expect(passages.body.passages as Row[]).toHaveLength(7);
+    expect(typeof passages.body.readAt).toBe("string");
+    const terminals = await request({ action: "platform-biometric-terminals" });
+    const inService = [...new Map((terminals.body.rows as Row[]).map((row) => [row.terminalId, row.passagesToday as number])).values()].reduce((sum, count) => sum + count, 0);
+    // 7 passages du jour = 4 des terminaux en service (« Terminaux et appareils ») + 3 signalés à part.
+    expect(inService).toBe(4);
+    expect(inService + (passages.body.outOfServicePassages as number)).toBe((passages.body.passages as Row[]).length);
     expect(mocks.writes).toEqual([]);
   });
 
