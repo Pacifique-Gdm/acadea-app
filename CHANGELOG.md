@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.91.0] — 2026-12-23 — Fonctionnalité
+- PDF d'argent : 11 PDF de plus en vrai texte (contrôle, arriérés, historiques, fiche financière, cas sociaux, Menu Coordination, paiements et dépenses de la Coordination), essayés au centime ; répartition des frais toujours en image
+
 ## [1.90.1] — 2026-12-23 — Correction
 - Présence : arrivée en retard en rouge avec R, « Absent » et « En retard » en rouge, « Absent » les jours de cours passés (PDF et écran), titre de classe jamais seul en bas de page ; Empreintes et Cartes › Passages : seulement le premier passage de chaque personne par jour (les suivants restent enregistrés, pour le départ en 2027)
 
