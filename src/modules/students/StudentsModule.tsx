@@ -371,8 +371,9 @@ export function StudentsModule({
             ))}
           </select>
           {/* Petit lot n° 5 (Pacifique) : icône de téléchargement seule, dans la ligne des filtres (comme Présence) ;
-              jamais seul sur sa ligne. Nom lu et info-bulle : « Télécharger le PDF ». Contenu du PDF inchangé. */}
-          <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" aria-label="Télécharger le PDF" title="Télécharger le PDF" className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" data-pdf-icone>
+              jamais seul sur sa ligne. Nom lu et info-bulle : « Télécharger le PDF » (pendant la génération, le nom lu
+              est la description du chargement). Contenu du PDF inchangé. */}
+          <button onClick={() => void printStudentsPdf()} disabled={isExporting} type="button" aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" className="pdf-export-button min-w-0 w-10 shrink-0 justify-center px-0" data-pdf-icone>
             <Download className="h-4 w-4" /><ButtonLoading busy={isExporting} label="Génération du PDF des élèves…" shortLabel="PDF…"><span className="sr-only">{"PDF"}</span></ButtonLoading>
           </button>
           </div>

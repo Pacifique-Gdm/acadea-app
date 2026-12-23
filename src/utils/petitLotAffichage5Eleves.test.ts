@@ -13,7 +13,7 @@ const bar = students.slice(students.indexOf('data-page-line="eleves"'), students
 describe("écran Élèves : bouton PDF", () => {
   it("icône de téléchargement seule dans la ligne des filtres, nom lu et info-bulle « Télécharger le PDF »", () => {
     const button = bar.slice(bar.indexOf("<button onClick={() => void printStudentsPdf()}"));
-    expect(button).toContain('aria-label="Télécharger le PDF" title="Télécharger le PDF"');
+    expect(button).toContain('aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF"');
     expect(button).toContain('<Download className="h-4 w-4" />');
     expect(button).toContain('<span className="sr-only">{"PDF"}</span>');
     // Dernier élément de la ligne des filtres, après la liste des options.
