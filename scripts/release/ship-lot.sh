@@ -7,7 +7,7 @@
 #
 # Étapes : contrôles GitHub tous verts → version et CHANGELOG vérifiés → fusion → construction de production
 # (sans domaine) → 9 vérifications → mise en ligne (vercel promote) → 9 vérifications sur le site en ligne →
-# journal. Arrêt (code 1) au moindre échec ; rien n'est mis en ligne avant les 9 vérifications réussies.
+# journal → site d'essai mis à la même version (règle de paire). Arrêt (code 1) au moindre échec ; rien n'est mis en ligne avant les 9 vérifications réussies.
 #
 # Variables : ACADEA_DEPLOY_DIR = dossier de déploiement (clone propre de main, lié au projet Vercel acadea-app) ;
 #             ACADEA_JOURNAL    = journal local facultatif (en plus de CHANGELOG.md, versionné).
@@ -122,3 +122,15 @@ if [ -f "$PASS" ]; then
 else
   echo "  ATTENTION : PASSATION introuvable ($PASS) : la mettre à jour à la main"
 fi
+
+# 8. Site d'essai DE PAIRE (règle permanente de Pacifique, 23/12/2026) : acadea-staging.vercel.app est mis à la même
+#    version que le vrai site, tout de suite après, sans attendre d'accord. Les données d'essai ne sont jamais touchées
+#    et aucune règle de la base n'est envoyée. Un échec ici n'annule rien (le vrai site est déjà en ligne) : un message
+#    demande la mise à jour à la main (bash scripts/release/sync-staging.sh <commit> <version>).
+STAGING=$(ACADEA_DEPLOY_DIR="$DEPLOY" bash "$DEPLOY/scripts/release/sync-staging.sh" "$SHA" "$NEWV" 2>&1); echo "$STAGING" | sed 's/^/  /'
+LIVE_PROD=$(curl -s --max-time 60 "https://acadea-app.vercel.app/version.json?t=$RANDOM" | grep -o '"appVersion": *"[^"]*"' | grep -o '[0-9][^"]*')
+LIVE_STAGING=$(curl -s --max-time 60 "https://acadea-staging.vercel.app/version.json?t=$RANDOM" | grep -o '"appVersion": *"[^"]*"' | grep -o '[0-9][^"]*')
+echo "DEUX SITES : vrai site ${LIVE_PROD:-?} ; site d'essai ${LIVE_STAGING:-?}"
+echo "  retour arrière vrai site : vercel promote $PREV --scope pacifique-gdms-projects --yes"
+echo "$STAGING" | grep -o "retour arrière : vercel alias set .*" | sed 's/^retour arrière :/  retour arrière site d'\''essai :/'
+[ "$LIVE_STAGING" = "$NEWV" ] || echo "  ATTENTION : site d'essai pas à la même version : le mettre à jour à la main (règle de paire)"
