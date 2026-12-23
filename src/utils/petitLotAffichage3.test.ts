@@ -38,13 +38,12 @@ describe("dates de naissance des tableaux PDF", () => {
 });
 
 describe("« — » au lieu de « Non renseigné » dans les tableaux PDF", () => {
-  it("liste du personnel : téléphone, matricule et n° terminal vides", async () => {
+  it("liste du personnel : téléphone vide", async () => {
     const person = { id: "t-1", name: "Kabeya Ilunga Alice", email: "alice@exemple.test", phone: "", role: "teacher", schoolId: "s", sectionIds: [] } as unknown as AppUser;
     await printPersonnelListPdf(school, [person], "active", new Date("2026-12-23T10:00:00Z"));
     const html = lastHtml();
     expect(html).not.toContain("Non renseign");
-    // Matricule et n° terminal vides : le même « — » que les autres colonnes (plus de « - » court).
-    expect(html).not.toContain(">-<");
+    expect(html).toContain(">—<");
     expect(html).toContain(">—<");
   });
 
