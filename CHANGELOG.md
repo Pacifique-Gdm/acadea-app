@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.96.2] — 2026-12-23 — Correction
+- Petit lot d'affichage n° 5 : « Inscrire un élève » de la caissière (Contrôle › Enregistrer) jamais coupé, à taille normale ; les deux boutons en 50/50 s'ils tiennent, sinon l'un sous l'autre
+
 ## [1.96.1] — 2026-12-23 — Correction
 - Petit lot d'affichage n° 4 : « Aucune option » entier dans la liste grisée des Élèves à 320 px ; chiffres des cartes de l'Accueil à la même hauteur sur ordinateur (« Parents actifs » compris)
 
