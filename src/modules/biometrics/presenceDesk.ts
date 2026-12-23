@@ -316,3 +316,14 @@ export function lastPassageText(person: Pick<BiometricDeskPerson, "last">) {
   return last.localTime ? `${shortDayText(last.localDate)} à ${hourText(last.localTime)}` : shortDayText(last.localDate);
 }
 
+
+/** Recherche (23/12/2026) : sans accents, en minuscules ; « Kabéya » se trouve en tapant « kabeya ». */
+export function searchText(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+/** Liste « Numéros » (23/12/2026) : rangée par numéro (PER000001, PER000002…), « Sans matricule » en premier. */
+export function byTerminalNumber(left: Pick<BiometricDeskPerson, "terminalNumber" | "name">, right: Pick<BiometricDeskPerson, "terminalNumber" | "name">) {
+  if (!left.terminalNumber !== !right.terminalNumber) return left.terminalNumber ? 1 : -1;
+  return (left.terminalNumber ?? "").localeCompare(right.terminalNumber ?? "", "fr", { numeric: true }) || left.name.localeCompare(right.name, "fr");
+}
