@@ -41,9 +41,9 @@ describe("écran Élèves : tableau à l'horizontale", () => {
 
   it("barre de défilement au-dessus du tableau, accrochée sous l'en-tête : visible et jamais sur la première ligne", () => {
     expect(students).toContain("<ReliefTable simple barreEnHautALHorizontale>");
-    expect(renderToStaticMarkup(createElement(ReliefTable, { simple: true, barreEnHautALHorizontale: true, children: createElement("div", { className: "overflow-x-auto" }) }))).toContain('data-barre-haut=""');
-    expect(renderToStaticMarkup(createElement(ReliefTable, { simple: true, children: createElement("div", { className: "overflow-x-auto" }) }))).not.toContain("data-barre-haut");
-    expect(css).toContain("html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place { grid-row: 1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }");
+    expect(renderToStaticMarkup(createElement(ReliefTable, { simple: true, barreEnHautALHorizontale: true, children: createElement("div", { className: "overflow-x-auto" }) }))).toContain('data-barre-au-dessus=""');
+    expect(renderToStaticMarkup(createElement(ReliefTable, { simple: true, children: createElement("div", { className: "overflow-x-auto" }) }))).not.toContain("data-barre-au-dessus");
+    expect(css).toContain("html.acadea-lateral .barre-tableau[data-barre-au-dessus] > .relief-barre-place { grid-row: 1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }");
     const relief = readFileSync("src/modules/dashboard/AccueilRelief.tsx", "utf8");
     expect(relief).toContain("const floating = !enHaut && table.top < bottom - 90");
   });

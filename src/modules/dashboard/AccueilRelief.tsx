@@ -150,7 +150,7 @@ export function ReliefTable({ children, simple = false, barreEnHautALHorizontale
   };
 
   return (
-    <div ref={root} className={simple ? "barre-tableau min-w-0" : "relief-tableau min-w-0"} data-barre-haut={barreEnHautALHorizontale ? "" : undefined}>
+    <div ref={root} className={simple ? "barre-tableau min-w-0" : "relief-tableau min-w-0"} data-barre-au-dessus={barreEnHautALHorizontale ? "" : undefined}>
       {children}
       <div className="relief-barre-place" hidden>
         <div

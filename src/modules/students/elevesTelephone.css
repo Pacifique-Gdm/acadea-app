@@ -83,8 +83,7 @@ html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-expor
    - La barre de défilement passe AU-DESSUS du tableau et reste accrochée sous l'en-tête en défilant (AccueilRelief.tsx) :
      elle reste visible et ne passe plus sur la première ligne. */
 html.acadea-lateral table[data-eleves-tableau] :is(th, td) { white-space: nowrap; }
-html.acadea-lateral .barre-tableau[data-barre-haut] { display: grid; grid-template-columns: minmax(0, 1fr); }
-/* Hauteur du tableau gardée : sans cette ligne, la boîte qui défile de côté pouvait se réduire à rien dans la grille. */
-html.acadea-lateral .barre-tableau[data-barre-haut] > :not(.relief-barre-place) { grid-row: 2; min-height: max-content; }
-html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place { grid-row: 1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }
-html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place[hidden] { display: none; }
+html.acadea-lateral .barre-tableau[data-barre-au-dessus] { display: grid; grid-template-columns: minmax(0, 1fr); }
+html.acadea-lateral .barre-tableau[data-barre-au-dessus] > :not(.relief-barre-place) { grid-row: 2; }
+html.acadea-lateral .barre-tableau[data-barre-au-dessus] > .relief-barre-place { grid-row: 1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }
+html.acadea-lateral .barre-tableau[data-barre-au-dessus] > .relief-barre-place[hidden] { display: none; }
