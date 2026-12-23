@@ -2,7 +2,7 @@ import { useFreshDrawer } from "./loadFailures";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
-import { DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
+import { chooseDrawerClose, DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
 import { registerOpenDrawer } from "./drawerNavigation";
 import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
@@ -11,6 +11,21 @@ import { useLoneFormFields } from "./formGridLoneFields";
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
 let initialOverflow: { body: string; html: string } | undefined;
+
+/**
+ * Retour en arrière, un seul niveau (23/12/2026) : bouton « Annuler » d'un formulaire ouvert dans le corps de ce
+ * tiroir (pas dans un tiroir posé dessus). Le dernier de la page, c'est-à-dire le plus intérieur. Un « Annuler »
+ * déjà utilisé et toujours là (il vide le formulaire sans le fermer) n'est pas repris : la croix ferme alors le tiroir.
+ */
+export function innerCancel(panel: HTMLElement | null, last: { current: HTMLButtonElement | null }): HTMLButtonElement | null {
+  const body = panel?.querySelector(":scope > [data-drawer-body]");
+  if (!body) return null;
+  const found = Array.from(body.querySelectorAll<HTMLButtonElement>("button")).filter((button) => button.textContent?.trim() === "Annuler"
+    && button.closest("[data-drawer-panel]") === panel
+    && button.getClientRects().length > 0).at(-1) ?? null;
+  if (!found || found.disabled || found === last.current) return null;
+  return found;
+}
 
 export function AdminDrawer({
   title,
@@ -72,10 +87,25 @@ export function AdminDrawer({
     if (pendingClose) { setPendingClose(null); return; }
     if (blocked) return;
     const current = Array.from(levels, (level) => level.current);
-    const action = current.find((level) => level.back)?.back ?? leave;
-    if (dirty || current.some((level) => level.dirty) || typed()) setPendingClose(() => action);
+    const asked = dirty || current.some((level) => level.dirty);
+    const found: { cancel: HTMLButtonElement | null } = { cancel: null };
+    const choice = chooseDrawerClose(current, () => Boolean(found.cancel = innerCancel(drawerRef.current, lastCancelRef)));
+    // Petite fenêtre ou confirmation par-dessus le contenu : elle seule se ferme, la saisie dessous reste.
+    if (choice.kind === "above") { choice.run(); return; }
+    if (choice.kind === "cancel" && found.cancel) {
+      // Formulaire ouvert dans le tiroir : la croix et le Retour passent par son « Annuler » (un seul niveau).
+      // Le texte tapé est protégé par la question de « Annuler » elle-même ; le reste par celle du tiroir.
+      const button = found.cancel;
+      lastCancelRef.current = button;
+      if (!typed() && asked) setPendingClose(() => () => button.click());
+      else button.click();
+      return;
+    }
+    const action = choice.kind === "back" ? choice.run : leave;
+    if (asked || typed()) setPendingClose(() => action);
     else action();
   }
+  const lastCancelRef = useRef<HTMLButtonElement | null>(null);
   /** Texte tapé et pas enregistré, même si le contenu du tiroir ne le signale pas lui-même. */
   function typed() { return !asksBeforeClose && hasTypedText(drawerRef.current); }
   // Retour du téléphone : la même fonction que la croix, question comprise.

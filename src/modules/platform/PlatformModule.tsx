@@ -71,6 +71,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { replacedTerminal, terminalFromForm, toggleTerminalStatus } from "./terminalActions";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
+import { BackLevel } from "../../components/ui/drawerLevel";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
@@ -1458,6 +1459,8 @@ export function PlatformModule({
   // Formulaire d'un terminal : « Ajouter » / « Modifier » dans la liste, « Remplacer » dans sa fenêtre.
   const terminalFormBody = (
               <div ref={terminalFormRef} className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+                {/* Formulaire du terminal : ✕ du tiroir et Retour du téléphone le ferment seul (un niveau). */}
+                <BackLevel open={!replacingTerminal} close={askCloseTerminalForm} />
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
@@ -2144,7 +2147,7 @@ export function PlatformModule({
       )}
 
       {replacingTerminal && terminalFormOpen && (
-        <AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} closeLabel="Annuler le remplacement du terminal">
+        <AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} asksBeforeClose closeLabel="Annuler le remplacement du terminal">
           <div className="grid min-w-0 gap-4" data-terminal-replace-dialog>
             <Notice tone="info">
               Le nouveau terminal prendra la place de « {replacingTerminal.name} » ({replacingTerminal.serialNumber}) dans cette école ; l'ancien sera désactivé quand le nouveau sera enregistré ; ses passages et présences sont gardés.
