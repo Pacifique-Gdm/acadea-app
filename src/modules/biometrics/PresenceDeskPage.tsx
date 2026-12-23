@@ -31,8 +31,9 @@ export function Pill({ tone, children }: { tone: Tone; children: React.ReactNode
   return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${TONE_CLASS[tone]}`}>{children}</span>;
 }
 
-export function Card({ title, description, children, wide = false, id }: { title: string; description?: React.ReactNode; children: React.ReactNode; wide?: boolean; id?: string }) {
-  return <section id={id} className={`grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4 ${wide ? "lg:col-span-2" : ""}`}>
+export function Card({ title, description, children, wide = false, id, flushOnPhone = false }: { title: string; description?: React.ReactNode; children: React.ReactNode; wide?: boolean; id?: string; flushOnPhone?: boolean }) {
+  // flushOnPhone (23/12/2026) : sous 640 px, ni cadre ni marge, pour laisser la place aux cartes de la liste.
+  return <section id={id} className={`grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm sm:p-4 ${flushOnPhone ? "max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none" : ""} ${wide ? "lg:col-span-2" : ""}`}>
     <div className="min-w-0">
       <h3 className="break-words text-base font-bold text-ink">{title}</h3>
       {description && <p className="mt-1 break-words text-sm text-slate-600">{description}</p>}
@@ -61,8 +62,8 @@ function EnrollState({ label, at, inline = false }: { label: "Empreinte" | "Cart
   </span>;
 }
 
-function NumberCell({ person }: { person: BiometricDeskPerson }) {
-  return person.terminalNumber ? <span className="whitespace-nowrap font-mono font-bold text-ink">{person.terminalNumber}</span> : <Pill tone="wait">Sans matricule</Pill>;
+function NumberCell({ person, small = false }: { person: BiometricDeskPerson; small?: boolean }) {
+  return person.terminalNumber ? <span className={`whitespace-nowrap font-mono font-bold text-ink${small ? " text-xs leading-5" : ""}`}>{person.terminalNumber}</span> : <Pill tone="wait">Sans matricule</Pill>;
 }
 
 type TabKey = "numbers" | "passages" | "pending" | "export";
@@ -187,7 +188,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   ];
 
   return <div className="grid min-w-0 gap-4" data-presence-desk={scope}>
-    <div role="tablist" aria-label="Parties de l'écran" data-presence-tabs className="sticky top-0 z-20 -mt-4 flex min-w-0 gap-1 border-b border-slate-200 bg-white pt-2">
+    <div role="tablist" aria-label="Parties de l'écran" data-presence-tabs className="sticky -top-4 z-20 -mt-4 flex min-w-0 gap-1 border-b border-slate-200 bg-white pt-4">
       {tabs.map((tab) => {
         const selected = active === tab.key;
         return <button key={tab.key} type="button" role="tab" aria-selected={selected} aria-label={`${tab.title}, ${tab.detail}`} onClick={() => setChosen(tab.key)} data-tab={tab.key}
@@ -272,7 +273,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
     </div>}
 
     {active === "numbers" && <div data-tab-panel="numbers">
-      <Card title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
+      <Card flushOnPhone title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
           <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
@@ -283,7 +284,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         {shownPeople.length === 0 && <p className="text-sm text-slate-500">{needle ? "Aucun nom ni matricule ne correspond à la recherche." : students ? "Aucun élève dans vos sections." : "Aucun membre du personnel."}</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-people-list>
           {shownPeople.map((person) => <div key={personKey(person.personType, person.personId)} className="grid min-w-0 gap-1 rounded border border-slate-200 px-3 py-2" data-person-card>
-            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 text-sm text-ink">{person.name}</b><NumberCell person={person} /></div>
+            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 text-sm text-ink">{person.name}</b><NumberCell person={person} small /></div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
               <span className="min-w-0">{students ? shortClassName(person.className) || "Sans classe" : groupOf(person) === "Enseignants" ? personFunction(person) : groupOf(person)}</span>
               <span className="flex shrink-0 gap-1"><EnrollState label="Empreinte" at={person.fingerprintAt} inline /><EnrollState label="Carte" at={person.cardAt} inline /></span>
