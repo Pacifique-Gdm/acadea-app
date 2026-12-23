@@ -29,7 +29,7 @@ const students = [
   pupil("155", { nom: "Sans", prenom: "Sexe", sexe: "" as Student["sexe"] }),
   pupil("156", { nom: "Sans", prenom: "Matricule", matricule: "" }),
   pupil("157", { nom: "N".repeat(70) }),
-  pupil("158", { nom: "Archivé", status: "ARCHIVED" }),
+  pupil("158", { nom: "Archivé", status: "TRANSFERRED" }),
   pupil("159", { nom: "Autre école", schoolId: "autre" }),
 ];
 const input = { schoolId: "ecole", schoolYearId: "annee", schoolName: "Complexe Scolaire Essai", students, classes };
