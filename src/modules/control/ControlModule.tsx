@@ -1386,7 +1386,9 @@ export function ControlModule({
   if (selectedHistoryStudent) {
     return (
       <section className="grid min-w-0 gap-4">
-        {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le bouton « PDF », alignés à droite. */}
+        {/* Fiche de l'élève (16/12/2026) : la croix en haut à droite et, juste dessous, le PDF, alignés à droite.
+            23/12/2026 (Pacifique) : le PDF n'est plus qu'une icône de téléchargement, dans un carré exactement de la
+            taille de la croix (32 px) ; nom lu et info-bulle « Télécharger le PDF », comme dans la liste des élèves. */}
         <div className="flex min-w-0 items-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
           <div className="min-w-0 flex-1">
             <h1 className="break-words text-2xl font-bold text-ink">{studentFullName(selectedHistoryStudent)}</h1>
@@ -1397,29 +1399,32 @@ export function ControlModule({
           <div className="flex shrink-0 flex-col items-end gap-2" data-fiche-actions>
             <button
               onClick={askCloseHistoryStudent}
-              className={closeButtonClass}
+              className={`${closeButtonClass} inline-flex h-8 w-8 shrink-0 items-center justify-center`}
+              data-fiche-croix
               aria-label="Retour au contrôle"
               title="Retour au contrôle"
               type="button"
             >
               <X className="h-4 w-4" />
             </button>
-            <button onClick={() => void createStudentHistoryPdf("print")} className="primary-button justify-center px-3" type="button" aria-label={historyPdfLoading ? "Préparation du PDF" : "PDF"} disabled={historyPdfLoading || refreshing || Boolean(refreshError)}>
-              <Download className="h-4 w-4" /> {historyPdfLoading ? "…" : "PDF"}
+            <button onClick={() => void createStudentHistoryPdf("print")} className="pdf-export-button h-8 w-8 shrink-0 gap-0 p-0" type="button" aria-label={historyPdfLoading ? undefined : "Télécharger le PDF"} title="Télécharger le PDF" disabled={historyPdfLoading || refreshing || Boolean(refreshError)} data-pdf-icone>
+              <Download className="h-4 w-4 shrink-0" /><ButtonLoading busy={historyPdfLoading} label="Préparation du PDF…" shortLabel="PDF…"><span className="sr-only">{"PDF"}</span></ButtonLoading>
             </button>
           </div>
         </div>
         <ErrorNotice error={historyPdfError} />
 
-        <div className="grid min-w-0 grid-cols-3 divide-x divide-slate-200 rounded border border-slate-200 bg-slate-50 shadow-sm">
+        {/* 23/12/2026 (Pacifique) : bande nette — fond plein, chiffres foncés en gras, libellés lisibles, trois cases égales
+            et traits bien marqués, en clair comme en sombre (couleurs dans styles.css, [data-totaux-fiche]). Montants inchangés. */}
+        <div className="grid min-w-0 grid-cols-3 divide-x divide-slate-200 rounded border border-slate-200 bg-white shadow-sm" data-totaux-fiche>
           {([
             ["Total attendu", selectedHistoryFeeTotals.expected],
             ["Total payé", selectedHistoryFeeTotals.paid],
             ["Total restant", selectedHistoryFeeTotals.remaining],
           ] as const).map(([label, amount]) => (
             <div key={label} className="min-w-0 px-1 py-2 text-center sm:px-3 sm:py-3">
-              <p className="break-words text-[10px] leading-tight text-slate-600 sm:text-xs">{label}</p>
-              <p className="mt-1 min-w-0 break-words text-[11px] font-bold leading-tight text-ink sm:text-base">{formatMoney(amount)}</p>
+              <p className="break-words text-xs font-semibold leading-tight" data-totaux-libelle>{label}</p>
+              <p className="mt-1 min-w-0 break-words text-[13px] font-extrabold leading-tight tabular-nums sm:text-base" data-totaux-montant>{formatMoney(amount)}</p>
             </div>
           ))}
         </div>
