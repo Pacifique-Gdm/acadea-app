@@ -12,7 +12,11 @@ test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/presence-manuelle-sanctions";
 const LARGEURS = [320, 360, 390, 412, 430, 1440] as const;
 const THEMES = ["clair", "sombre"] as const;
-const TEXTES = [100, 125] as const;
+const TEXTES = (process.env.ACADEA_TEXTES ? process.env.ACADEA_TEXTES.split(",").map(Number) : [100, 125]) as readonly number[];
+// Police d'essai plus large (ex. « Verdana ») : reproduit sur un PC Windows les polices plus larges des machines de GitHub.
+const POLICE = process.env.ACADEA_POLICE_ESSAI ?? "";
+/** Marge exigée (px) entre un texte et la place dont il dispose : les polices changent d'un ordinateur à l'autre. */
+const MARGE = 2;
 const mesures: Record<string, unknown> = {};
 
 async function ouvrir(page: Page, ecran: "presence" | "sanctions", theme: string, texte: number, largeur: number) {
@@ -21,13 +25,14 @@ async function ouvrir(page: Page, ecran: "presence" | "sanctions", theme: string
   await page.goto(`/e2e/fixtures/presence-manuelle.html?ecran=${ecran}&theme=${theme}`);
   // Texte agrandi : même effet que la taille de police du navigateur (toutes les tailles en rem suivent).
   if (texte !== 100) await page.addStyleTag({ content: `html { font-size: ${texte}% !important; }` });
+  if (POLICE) await page.addStyleTag({ content: `*, *::placeholder { font-family: ${POLICE} !important; }` });
   await page.waitForSelector(ecran === "sanctions" ? "[data-sanctions-barre]" : "[data-presence-manuelle-choix-classe]");
   await page.waitForTimeout(300);
 }
 
 /** Largeur du texte affiché dans un champ (valeur choisie ou texte d'aide) comparée à la place disponible. */
 function textesCoupes(page: Page, selecteur: string) {
-  return page.evaluate((selector) => {
+  return page.evaluate(([selector, marge]) => {
     const canvas = document.createElement("canvas").getContext("2d")!;
     return [...document.querySelectorAll<HTMLInputElement | HTMLSelectElement>(selector)].flatMap((field) => {
       const style = getComputedStyle(field);
@@ -36,9 +41,9 @@ function textesCoupes(page: Page, selecteur: string) {
       const fleche = field instanceof HTMLSelectElement && style.appearance !== "none" ? 20 : 0;
       const place = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - fleche;
       const largeur = canvas.measureText(text).width;
-      return largeur > place + 1 ? [`${text} (${Math.round(largeur)} > ${Math.round(place)})`] : [];
+      return largeur + marge > place ? [`${text} (${Math.round(largeur)} > ${Math.round(place)})`] : [];
     });
-  }, selecteur);
+  }, [selecteur, MARGE] as const);
 }
 
 /** Boutons dont le texte passe sur deux lignes ou dépasse (« Tout cocher » coupé en deux, par exemple). */

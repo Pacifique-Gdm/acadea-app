@@ -18,6 +18,10 @@ function fullName(student: Student) {
   return [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim();
 }
 
+/** Pied « Annuler | Enregistrer » toujours moitié-moitié : sur les écrans les plus étroits, le texte ne dépasse jamais
+ * la place réelle de l'écran (4,2 % de sa largeur), même avec un texte agrandi par le navigateur. */
+const FOOT_TEXT = "px-2 text-[length:min(0.875rem,4.2vw)]";
+
 type Confirmation = { kind: "close" } | { kind: "existing"; existing: number; others: number };
 
 export function ManualAttendanceClassDrawer({ title, students, todayKey, existingRecords, loadDate, onSave, onClose, onSaved }: {
@@ -117,9 +121,10 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
       <p className="text-sm font-bold text-mint" aria-live="polite" data-presence-manuelle-compteur>
         {checkedCountLabel(checked.length)} <span className="font-semibold text-slate-500">sur {students.length}</span>
       </p>
-      <div className="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-tout>
-        <button type="button" className="secondary-button min-w-0 justify-center whitespace-nowrap px-3 max-[399px]:px-1 max-[399px]:text-xs" onClick={() => setChecked((current) => nextChecked(current, { type: "all", ids: allIds }))} disabled={busy || students.length === 0 || checked.length === students.length}>Tout cocher</button>
-        <button type="button" className="secondary-button min-w-0 justify-center whitespace-nowrap px-3 max-[399px]:px-1 max-[399px]:text-xs" onClick={() => setChecked((current) => nextChecked(current, { type: "none" }))} disabled={busy || checked.length === 0}>Tout décocher</button>
+      {/* Côte à côte s'ils tiennent, l'un sous l'autre sinon (texte agrandi, écran étroit) : jamais de texte coupé. */}
+      <div className="flex min-w-0 flex-wrap gap-2" data-presence-manuelle-tout>
+        <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "all", ids: allIds }))} disabled={busy || students.length === 0 || checked.length === students.length}>Tout cocher</button>
+        <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "none" }))} disabled={busy || checked.length === 0}>Tout décocher</button>
       </div>
     </div>
   );
@@ -128,8 +133,8 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
     <div className="grid min-w-0 gap-2">
       <ErrorNotice error={error} />
       <div className="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied>
-        <button type="button" className="secondary-button min-w-0 justify-center" onClick={requestClose} disabled={saving}>Annuler</button>
-        <button type="button" className="primary-button min-w-0 justify-center" onClick={requestSave} disabled={!canSaveManual(checked.length, busy)} data-presence-manuelle-enregistrer>
+        <button type="button" className={`secondary-button min-w-0 justify-center whitespace-nowrap ${FOOT_TEXT}`} onClick={requestClose} disabled={saving}>Annuler</button>
+        <button type="button" className={`primary-button min-w-0 justify-center whitespace-nowrap ${FOOT_TEXT}`} onClick={requestSave} disabled={!canSaveManual(checked.length, busy)} data-presence-manuelle-enregistrer>
           <ButtonLoading busy={saving} label="Enregistrement…" shortLabel="Envoi…">{"Enregistrer"}</ButtonLoading>
         </button>
       </div>
