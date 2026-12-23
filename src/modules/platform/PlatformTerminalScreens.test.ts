@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PlatformPassagesScreen, PlatformTerminalsScreen, shiftDate, terminalReasonText } from "./PlatformTerminalScreens";
+import { PlatformPassagesScreen, PlatformTerminalsScreen, passagesBreakdown, readAtText, resultBreakdownText, shiftDate, terminalReasonText } from "./PlatformTerminalScreens";
 import type { PlatformPassages, PlatformTerminalRow } from "../../services/provisioning";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -53,7 +53,7 @@ describe("écrans", () => {
   it("passages : tous les passages (le 1er comme les suivants), matricule, résultat, plafond affiché ; aucun bouton Actualiser", () => {
     const html = renderToStaticMarkup(createElement(PlatformPassagesScreen, { schools: [{ id: "school-a", name: "École Fictive A" }], refreshToken: 0, initial: passages }));
     expect(html.match(/CS1A0001/g)?.length).toBe(4); // 2 passages × (liste téléphone + tableau)
-    for (const text of ["07 h 10", "15 h 40", "Reçu", "Numéro inconnu", "À vérifier", "Empreinte", "Carte", "22/12/2026 : 4 passages · 2 écoles", "seuls les 500 premiers", "Jour d&#x27;avant", "Jour d&#x27;après", "Toutes les écoles"]) expect(html).toContain(text);
+    for (const text of ["07 h 10", "15 h 40", "Reçu", "Numéro inconnu", "À vérifier", "Empreinte", "Carte", "22/12/2026 : 4 passages · 2 reçus · 1 numéro inconnu · 1 à vérifier · 2 écoles", "seuls les 500 premiers", "Jour d&#x27;avant", "Jour d&#x27;après", "Toutes les écoles"]) expect(html).toContain(text);
     expect(html).not.toMatch(/Actualiser/);
   });
 
@@ -67,6 +67,29 @@ describe("écrans", () => {
     for (const text of ["Problème", "À surveiller", "Tout va bien", "1 en rouge", "1 en orange", "1 en vert", "Clé refusée le\u00a021/12/2026", "Rien reçu depuis 7 jours", "Pas relevé depuis 1 jour", "Écart d&#x27;horloge à vérifier", "Entrée · Portable", "Portail · PC", "Lubumbashi (UTC+2)", "Kinshasa (UTC+1)", "Version de Sync"]) expect(html).toContain(text);
     expect(html.match(/>—</g)?.length).toBeGreaterThanOrEqual(6);
     expect(html).not.toMatch(/Actualiser/);
+  });
+
+  it("23/12/2026 : même détail sur les deux écrans, heure de lecture, passages d'un terminal hors service signalés", () => {
+    const html = renderToStaticMarkup(createElement(PlatformPassagesScreen, { schools: [], refreshToken: 0, initial: { ...passages, truncated: false, readAt: "2026-12-23T13:13:00.000Z", outOfServicePassages: 2 } }));
+    expect(html).toContain("Dont 2 passages d&#x27;un terminal désactivé, remplacé ou supprimé : ils ne sont pas comptés dans « Terminaux et appareils ».");
+    expect(readAtText("2026-12-23T13:13:00.000Z")).toMatch(/^Chiffres lus le\s23\/12\/2026 à\s14\sh\s13 \(heure de Kinshasa\)\. La flèche ronde de l'en-tête les relit\.$/);
+    expect(html).toContain(readAtText("2026-12-23T13:13:00.000Z").replace("'", "&#x27;"));
+    const plain = renderToStaticMarkup(createElement(PlatformPassagesScreen, { schools: [], refreshToken: 0, initial: passages }));
+    expect(plain).not.toContain("terminal désactivé");
+    const terminals = renderToStaticMarkup(createElement(PlatformTerminalsScreen, { refreshToken: 0, initialCheckedAt: "2026-12-23T13:10:00.000Z", initialRows: [
+      row({ passagesToday: 9, passagesTodayByResult: { received: 5, unknownNumber: 4, toCheck: 0 } }),
+      row({ terminalId: "term-b", deviceId: "pc-b", passagesToday: 3, passagesTodayByResult: { received: 3, unknownNumber: 0, toCheck: 0 } }),
+    ] }));
+    expect(terminals).toContain(readAtText("2026-12-23T13:10:00.000Z").replace("'", "&#x27;"));
+    expect(terminals.match(/5 reçus · 4 numéros inconnus/g)).toHaveLength(2); // liste téléphone + tableau
+    expect(terminals).not.toContain("3 reçus"); // détail inutile quand tout est reçu
+  });
+
+  it("détail par résultat", () => {
+    expect(resultBreakdownText({ received: 7, unknownNumber: 2, toCheck: 0 })).toBe("7 reçus · 2 numéros inconnus");
+    expect(resultBreakdownText({ received: 1, unknownNumber: 1, toCheck: 1 })).toBe("1 reçu · 1 numéro inconnu · 1 à vérifier");
+    expect(resultBreakdownText({ received: 0, unknownNumber: 0, toCheck: 0 })).toBe("");
+    expect(passagesBreakdown(passages.passages)).toEqual({ received: 2, unknownNumber: 1, toCheck: 1 });
   });
 
   it("textes et dates", () => {
