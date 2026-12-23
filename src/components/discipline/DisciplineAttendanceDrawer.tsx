@@ -2,9 +2,12 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, RotateCcw, Search } from "lucide-react";
+import { requestBiometricOverview, type BiometricPassageRow } from "../../services/provisioning";
+import { attendanceStatusLabels, groupStudentPassages, pastSchoolDayFor, weeklyAttendancePdfSections, weeklyDayIsAbsent } from "../../utils/attendancePdf";
+import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
-import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { attendanceSchoolDayFromDate, attendanceSchoolDayLabels, resolveAllAttendanceSchoolDays, resolveAttendanceSchoolDays } from "../../utils/attendance";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import { userFacingError } from "../../utils/userFacingError";
@@ -45,15 +48,18 @@ type DisciplineAttendanceDrawerProps = {
   onSaveManualAttendance: (input: ManualAttendanceInput[]) => Promise<ManualAttendanceSaveResult>;
   /** Lot lectures 2 : lit (si besoin) les présences d'une semaine plus ancienne que la fenêtre chargée au départ. */
   onShowWeek?: (dateKeys: string[]) => Promise<AttendanceRecord[]>;
+  /** Point D (22/12/2026) : passages du terminal d'un jour (heure d'arrivée), lus par le serveur. Remplaçable pour les essais. */
+  loadDayPassages?: (schoolId: string, date: string) => Promise<BiometricPassageRow[]>;
 };
 
+/** Passages du jour lus par la lecture « biometric-overview » qui existe déjà (élèves des sections du compte seulement). */
+async function defaultLoadDayPassages(schoolId: string, date: string) {
+  const overview = await requestBiometricOverview({ schoolId, date });
+  return overview.passages ?? [];
+}
+
 const manualReasons = ["panne du terminal", "coupure d'électricité", "doigt blessé", "empreinte non reconnue", "élève non enrôlé", "autre"];
-const statusLabels: Record<AttendanceStatus, string> = {
-  present: "Présent",
-  absent: "Absent",
-  late: "Retard",
-  excused: "Excusé",
-};
+const statusLabels = attendanceStatusLabels;
 const sectionLabels: Record<AttendanceSectionFilter, string> = {
   all: "Toutes les sections",
   ...schoolSectionLabels,
@@ -193,7 +199,8 @@ const noClassRecords: SchoolClassRecord[] = [];
 /** Lot « Présence rapide » : redessiné seulement si ses données changent (pas à chaque changement d'onglet). */
 export const DisciplineAttendanceDrawer = memo(DisciplineAttendanceView);
 
-function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek }: DisciplineAttendanceDrawerProps) {
+function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages }: DisciplineAttendanceDrawerProps) {
+  const compact = useCompactControls();
   const [weekStart, setWeekStart] = useState(() => formatDateKey(startOfWeek(new Date())));
   const [selectedSection, setSelectedSection] = useState<AttendanceSectionFilter>("all");
   const [selectedClass, setSelectedClass] = useState("");
@@ -318,30 +325,22 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     return () => window.clearTimeout(timer);
   }, [shownGroups, groupedStudents]);
   const hasManualStudentSearch = normalizeSearch(manualStudentSearch).length > 0;
-  const manualStudentResults = useMemo(() => {
+  // Point A3 (22/12/2026) : la recherche affiche des CLASSES, chacune avec ses élèves (toute la classe si la recherche
+  // désigne la classe, sinon les élèves trouvés), pour cocher toute une classe d'un coup puis décocher les absents.
+  const manualClassResults = useMemo(() => {
     const normalizedSearch = normalizeSearch(manualStudentSearch);
     if (!normalizedSearch) return [];
-    return students
+    const scoped = students
       .filter((student) => selectedSection === "all" || classSection(studentClassName(student)) === selectedSection)
       .filter((student) => !selectedClass || studentClassName(student) === selectedClass)
-      .filter((student) => !showOptionFilter || !selectedOption || student.option === selectedOption)
-      .filter((student) => {
-        if (!normalizedSearch) return true;
-        const haystack = [
-          student.nom,
-          student.postnom,
-          student.prenom,
-          studentFullName(student),
-          student.matricule,
-          studentClassName(student),
-          student.option,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLocaleLowerCase("fr");
-        return haystack.includes(normalizedSearch);
-      })
-      .sort((first, second) => compareStudentNames(first, second));
+      .filter((student) => !showOptionFilter || !selectedOption || student.option === selectedOption);
+    return groupStudents(scoped).flatMap((group) => {
+      const classText = `${group.className} ${group.option !== "—" ? group.option : ""}`.toLocaleLowerCase("fr");
+      if (classText.includes(normalizedSearch)) return [group];
+      const found = group.students.filter((student) => [student.nom, student.postnom, student.prenom, studentFullName(student), student.matricule]
+        .filter(Boolean).join(" ").toLocaleLowerCase("fr").includes(normalizedSearch));
+      return found.length ? [{ ...group, students: found }] : [];
+    });
   }, [manualStudentSearch, selectedClass, selectedOption, selectedSection, showOptionFilter, students]);
   const selectedManualStudents = useMemo(
     () => manualStudentIds.map((studentId) => students.find((student) => student.id === studentId)).filter((student): student is Student => Boolean(student)),
@@ -366,6 +365,12 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const timer = window.setTimeout(() => setSuccess(""), 4000);
     return () => window.clearTimeout(timer);
   }, [success]);
+
+  function toggleManualClass(groupStudentIds: string[], select: boolean) {
+    setManualStudentIds((current) => select
+      ? [...current, ...groupStudentIds.filter((id) => !current.includes(id))]
+      : current.filter((id) => !groupStudentIds.includes(id)));
+  }
 
   function toggleManualStudent(studentId: string) {
     setManualStudentIds((current) =>
@@ -422,33 +427,22 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     catch (loadError) { setError(loadErrorMessage(loadError)); return; }
     const recordsForPdf = new Map(attendanceByStudentDate);
     weekRecords.forEach((record) => { if (!recordsForPdf.has(`${record.studentId}__${record.attendanceDate}`)) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, record); });
-    const sections = groupedStudents.map((group, index) =>
-      pdfSection(
-        `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""}`,
-        [
-          pdfInfoGrid([
-            { label: "Classe", value: group.className },
-            { label: "Option", value: group.option },
-            { label: "Période", value: periodLabel },
-          ]),
-          pdfTable(
-            [
-              { header: "N°", render: (_student, studentIndex) => studentIndex + 1, align: "center" },
-              { header: "Nom et post-nom", render: (student) => studentFullName(student) },
-              ...weekDateKeys.map((dateKey, dayIndex) => ({
-                header: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
-                render: (student: Student) => {
-                  const record = recordsForPdf.get(`${student.id}__${dateKey}`);
-                  return record ? statusLabels[record.status] : "—";
-                },
-              })),
-            ],
-            group.students,
-            "Aucun élève pour cette sélection.", { fitContent: true }),
-        ].join(""),
-        { pageBreakBefore: index > 0 },
-      ),
-    );
+    // Point D (22/12/2026) : chaque jour affiche l'heure d'arrivée (1er passage qui compte) ; départ reporté à 2027.
+    // Les passages sont lus jour par jour ; si la lecture échoue, la case garde le libellé de la présence enregistrée.
+    const dayPassages = await Promise.all(weekDateKeys.map((dateKey) => loadDayPassages(school.id, dateKey).catch(() => [] as BiometricPassageRow[])));
+    const passagesForPdf = groupStudentPassages(dayPassages.flat());
+    const sections = weeklyAttendancePdfSections({
+      groups: groupedStudents,
+      // « Absent » sans aucun passage : jour de cours déjà passé (même règle que l'écran, pastSchoolDayFor).
+      days: weekDateKeys.map((key, dayIndex) => ({
+        key,
+        label: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
+        pastSchoolDay: (group: { students: Student[] }) => pastSchoolDayFor(key, todayKey, settings, group.students),
+      })),
+      studentName: studentFullName,
+      records: recordsForPdf,
+      passages: passagesForPdf,
+    });
 
     await renderAcadPdfPreview({ vectorText: true,
       filename: `presence-${year.name}-${weekStart}.pdf`,
@@ -456,6 +450,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       school,
       year,
       subtitle: `Période : ${periodLabel}`,
+      orientation: "landscape",
       sections: sections.length > 0 ? sections : [pdfSection("Présence des élèves", "Aucun élève pour cette sélection.")],
     });
   }
@@ -468,15 +463,16 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             <p className="text-sm font-semibold text-slate-500">Semaine</p>
             <h2 className="break-words text-lg font-bold text-ink">{periodLabel}</h2>
           </div>
-          <div className="grid gap-2 md:flex md:flex-nowrap">
-            <button onClick={() => setWeekStart(formatDateKey(addDays(parseLocalDate(weekStart), -7)))} className="secondary-button w-full justify-center md:w-auto" type="button">
-              <ChevronLeft className="h-4 w-4" /> Précédente
+          {/* Point A1 (22/12/2026) : les trois boutons sur UNE ligne, même à 320 px (flèches seules sur téléphone). */}
+          <div className="flex min-w-0 flex-nowrap gap-2" data-semaine-boutons>
+            <button onClick={() => setWeekStart(formatDateKey(addDays(parseLocalDate(weekStart), -7)))} className="secondary-button shrink-0 justify-center px-3 md:px-4" type="button" aria-label="Semaine précédente" title="Semaine précédente">
+              <ChevronLeft className="h-4 w-4" /> <span className="hidden md:inline">Précédente</span>
             </button>
-            <button onClick={() => setWeekStart(formatDateKey(startOfWeek(new Date())))} className="secondary-button w-full justify-center md:w-auto" type="button">
-              <RotateCcw className="h-4 w-4" /> Semaine actuelle
+            <button onClick={() => setWeekStart(formatDateKey(startOfWeek(new Date())))} className="secondary-button min-w-0 flex-1 justify-center whitespace-nowrap px-3 md:flex-none md:px-4" type="button">
+              <RotateCcw className="hidden h-4 w-4 shrink-0 min-[360px]:block" /> Semaine actuelle
             </button>
-            <button onClick={() => setWeekStart(formatDateKey(addDays(parseLocalDate(weekStart), 7)))} className="secondary-button w-full justify-center md:w-auto" type="button">
-              Suivante <ChevronRight className="h-4 w-4" />
+            <button onClick={() => setWeekStart(formatDateKey(addDays(parseLocalDate(weekStart), 7)))} className="secondary-button shrink-0 justify-center px-3 md:px-4" type="button" aria-label="Semaine suivante" title="Semaine suivante">
+              <span className="hidden md:inline">Suivante</span> <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -490,39 +486,42 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
               placeholder="Nom, matricule ou classe"
             />
           </label>
-          <select
-            value={selectedSection}
-            onChange={(event) => {
-              setSelectedSection(event.target.value as AttendanceSectionFilter);
-              setSelectedClass("");
-              setSelectedOption("");
-            }}
-            className="input"
-            aria-label="Section"
-          >
-            <option value="all">{sectionLabels.all}</option>
-            {sectionChoices.map((section) => (
-              <option key={section} value={section}>{sectionLabels[section]}</option>
-            ))}
-          </select>
-          <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input" aria-label="Classe">
-            <option value="">Toutes les classes</option>
-            {classes.map((className) => (
-              <option key={className} value={className}>{className}</option>
-            ))}
-          </select>
-          {showOptionFilter && (
-            <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input" aria-label="Option">
-              <option value="">Toutes les options</option>
-              {options.map((option) => (
-                <option key={option} value={option}>{option}</option>
+          {/* Point A2 (22/12/2026) : sections, classes, options et PDF sur UNE ligne ; mots courts et « PDF » en icône sur téléphone. */}
+          <div className="flex min-w-0 flex-nowrap gap-1.5 md:contents" data-presence-filtres>
+            <select
+              value={selectedSection}
+              onChange={(event) => {
+                setSelectedSection(event.target.value as AttendanceSectionFilter);
+                setSelectedClass("");
+                setSelectedOption("");
+              }}
+              className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs"
+              aria-label="Section"
+            >
+              <option value="all">{compact ? "Sections" : sectionLabels.all}</option>
+              {sectionChoices.map((section) => (
+                <option key={section} value={section}>{sectionLabels[section]}</option>
               ))}
             </select>
-          )}
-          {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
-          <button onClick={exportAttendancePdf} className="pdf-export-button" type="button">
-            <Download className="h-4 w-4" /> PDF
-          </button>
+            <select value={selectedClass} onChange={(event) => setSelectedClass(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Classe">
+              <option value="">{compact ? "Classes" : "Toutes les classes"}</option>
+              {classes.map((className) => (
+                <option key={className} value={className}>{className}</option>
+              ))}
+            </select>
+            {showOptionFilter && (
+              <select value={selectedOption} onChange={(event) => setSelectedOption(event.target.value)} className="input min-w-0 flex-1 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Option">
+                <option value="">{compact ? "Options" : "Toutes les options"}</option>
+                {options.map((option) => (
+                  <option key={option} value={option}>{option}</option>
+                ))}
+              </select>
+            )}
+            {!showOptionFilter && <div className="hidden md:block" aria-hidden="true" />}
+            <button onClick={exportAttendancePdf} className="pdf-export-button shrink-0 max-md:w-10 max-md:px-0" type="button" aria-label="PDF" title="PDF">
+              <Download className="h-4 w-4" /> <span className="max-md:sr-only">PDF</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -534,13 +533,13 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         <div className="grid gap-3">
           <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <label className="relative min-w-0">
-              <span className="sr-only">La recherche affiche les résultats disponibles pour la sélection manuelle.</span>
+              <span className="sr-only">La recherche affiche les classes trouvées, chacune avec ses élèves.</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={manualStudentSearch}
                 onChange={(event) => setManualStudentSearch(event.target.value)}
                 className="input pl-10"
-                placeholder="Rechercher un élève"
+                placeholder="Classe ou élève"
               />
             </label>
             <input value={manualDate} onChange={(event) => setManualDate(event.target.value)} className="input" max={todayKey} type="date" aria-label="Date" />
@@ -560,39 +559,55 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
             </button>
           </div>
           {hasManualStudentSearch && (
-            <div className="max-h-64 overflow-y-auto rounded border border-slate-200 bg-slate-50 p-2">
-              {manualStudentResults.map((student) => {
-                const checked = manualStudentIds.includes(student.id);
+            <div className="grid max-h-96 gap-2 overflow-y-auto rounded border border-slate-200 bg-slate-50 p-2" data-presence-manuelle-classes>
+              {manualClassResults.map((group) => {
+                const ids = group.students.map((student) => student.id);
+                const checkedCount = ids.filter((id) => manualStudentIds.includes(id)).length;
+                const allChecked = checkedCount === ids.length && ids.length > 0;
+                const title = `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""}`;
                 return (
-                  <label key={student.id} className={`mb-2 flex cursor-pointer items-start gap-3 rounded bg-white p-3 text-sm transition last:mb-0 ${checked ? "ring-2 ring-mint/40" : "hover:bg-slate-100"}`}>
-                    <input
-                      checked={checked}
-                      onChange={() => toggleManualStudent(student.id)}
-                      className="mt-1 h-4 w-4 shrink-0 accent-mint"
-                      type="checkbox"
-                    />
-                    <span className="min-w-0">
-                      <span className="block break-words font-bold text-ink">{studentFullName(student)}</span>
-                      <span className="block break-words text-xs font-semibold text-slate-500">
-                        {student.matricule || "Matricule non renseigné"} · {studentClassName(student)}{student.option ? ` · ${student.option}` : ""}
-                      </span>
-                    </span>
-                  </label>
+                  <div key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white" data-presence-manuelle-classe>
+                    <label className="flex cursor-pointer items-center gap-3 border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm">
+                      <input
+                        checked={allChecked}
+                        ref={(node) => { if (node) node.indeterminate = checkedCount > 0 && !allChecked; }}
+                        onChange={() => toggleManualClass(ids, !allChecked)}
+                        className="h-4 w-4 shrink-0 accent-mint"
+                        type="checkbox"
+                        aria-label={`Cocher toute la classe ${title}`}
+                      />
+                      <span className="min-w-0 flex-1 break-words font-bold text-ink">{title}</span>
+                      <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600">{checkedCount}/{ids.length}</span>
+                    </label>
+                    <div className="grid min-w-0 sm:grid-cols-2">
+                      {group.students.map((student) => {
+                        const checked = manualStudentIds.includes(student.id);
+                        return (
+                          <label key={student.id} className={`flex min-w-0 cursor-pointer items-start gap-3 px-3 py-2 text-sm transition ${checked ? "bg-mint/10" : ""}`}>
+                            <input
+                              checked={checked}
+                              onChange={() => toggleManualStudent(student.id)}
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-mint"
+                              type="checkbox"
+                            />
+                            <span className="min-w-0">
+                              <span className="block break-words font-semibold text-ink">{studentFullName(student)}</span>
+                              <span className="block break-words text-xs font-semibold text-slate-500">{student.matricule || "Matricule non renseigné"}</span>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
-              {manualStudentResults.length === 0 && <p className="rounded bg-white p-3 text-sm font-semibold text-slate-500">Aucun élève trouvé.</p>}
+              {manualClassResults.length === 0 && <p className="rounded bg-white p-3 text-sm font-semibold text-slate-500">Aucune classe ni aucun élève trouvé.</p>}
             </div>
           )}
           {selectedManualStudents.length > 0 && (
-            <div className="flex flex-wrap gap-2 rounded bg-mint/10 p-3">
-              {selectedManualStudents.map((student) => (
-                <span key={student.id} className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-mint">
-                  <span className="min-w-0 truncate">{studentFullName(student)}</span>
-                  <button onClick={() => toggleManualStudent(student.id)} className="rounded-full p-0.5 transition hover:bg-mint/10" type="button" aria-label={`Retirer ${studentFullName(student)}`}>
-                    ×
-                  </button>
-                </span>
-              ))}
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded bg-mint/10 p-3" data-presence-manuelle-cochés>
+              <span className="text-sm font-bold text-mint">{countLabel(selectedManualStudents.length, "élève coché", "élèves cochés")}</span>
+              <button onClick={() => setManualStudentIds([])} className="secondary-button px-3 py-1 text-xs" type="button">Tout décocher</button>
             </div>
           )}
         </div>
@@ -640,13 +655,18 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                       <td className="px-3 py-3 text-slate-600">{studentOption(student)}</td>
                       {weekDateKeys.map((dateKey) => {
                         const record = attendanceByStudentDate.get(`${student.id}__${dateKey}`);
+                        // Décision de Pacifique (22/12/2026, « comme le PDF ») : même règle que la fiche de la semaine,
+                        // à l'affichage seulement. Une arrivée comptée écrit toujours une présence : l'écran lit les présences.
+                        const absent = weeklyDayIsAbsent(record, undefined, pastSchoolDayFor(dateKey, todayKey, settings, group.students));
                         return (
                           <td key={`${student.id}-${dateKey}`} className="px-3 py-3 text-center align-middle">
                             <div className="flex min-h-10 flex-col items-center justify-center">
                               {record ? (
-                                <span className="inline-flex items-center justify-center rounded bg-mint/10 px-2 py-1 text-center text-xs font-bold text-mint">
+                                <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${record.status === "absent" || record.status === "late" ? "bg-red-50 text-red-700" : "bg-mint/10 text-mint"}`}>
                                   {statusLabels[record.status]}
                                 </span>
+                              ) : absent ? (
+                                <span className="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe>Absent</span>
                               ) : (
                                 <span className="text-slate-300">—</span>
                               )}

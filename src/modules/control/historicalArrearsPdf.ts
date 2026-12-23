@@ -9,5 +9,5 @@ export function historicalArrearsPdfSection(arrears: HistoricalDebt[]) {
     { header: "Attendu", render: (debt: HistoricalDebt) => formatCurrencyMoney(debt.expected, debt.currency), align: "right" },
     { header: "Payé", render: (debt: HistoricalDebt) => formatCurrencyMoney(debt.paid, debt.currency), align: "right" },
     { header: "Restant", render: (debt: HistoricalDebt) => formatCurrencyMoney(debt.remaining, debt.currency), align: "right" },
-  ], arrears, "Aucun arriéré pour cet élève."));
+  ], arrears, "Aucun arriéré pour cet élève.", { fitContent: true }));
 }

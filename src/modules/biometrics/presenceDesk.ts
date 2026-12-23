@@ -171,6 +171,72 @@ export type DaySheetTotals = { members: number; present: number; late: number; t
 const withDeletedTerminal = (origin: string, passage: BiometricPassageRow) => [origin, deletedTerminalText(passage)].filter(Boolean).join(" · ");
 const isStaff = (person: BiometricDeskPerson) => person.personType === "teacher" || person.personType === "staff";
 
+// ---------------------------------------------------------------------------
+// Règle de l'arrivée (22/12/2026) : le 1er passage compté du jour = ARRIVÉE ; lui seul décide « à l'heure » ou
+// « en retard ». Les passages suivants sont des « passages en plus », jamais « en retard ». Le départ est reporté
+// à 2027 (décision de Pacifique) : il n'est affiché nulle part. Calcul à l'affichage : les passages ne changent pas.
+// ---------------------------------------------------------------------------
+export type CountedPassage = { passage: BiometricPassageRow; state: "present" | "late"; time: string };
+export type PassageRole = "arrival" | "extra";
+
+/** Passage qui compte : présent ou en retard, ou heure corrigée acceptée ; jamais un passage ignoré. */
+export function countedPassage(passage: BiometricPassageRow): CountedPassage | null {
+  if (passage.resolution?.action === "ignored") return null;
+  if (passage.resolution?.action === "accepted") {
+    const outcome = passage.resolution.acceptedOutcome;
+    const time = passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime;
+    return (outcome === "present" || outcome === "late") && time ? { passage, state: outcome, time } : null;
+  }
+  return passage.outcome === "present" || passage.outcome === "late" ? { passage, state: passage.outcome, time: passage.localTime } : null;
+}
+
+/** Arrivée d'une personne pour un jour : le 1er passage qui compte (le plus tôt), sinon null. */
+export function dayArrival(passages: BiometricPassageRow[]): CountedPassage | null {
+  const counted = passages.map(countedPassage).filter((item): item is CountedPassage => Boolean(item))
+    .sort((left, right) => left.time.localeCompare(right.time) || String(left.passage.occurredAt).localeCompare(String(right.passage.occurredAt)));
+  return counted[0] ?? null;
+}
+
+const passageOwner = (passage: BiometricPassageRow) => passage.personId && passage.personType ? `${passage.personType}:${passage.personId}:${passage.localDate}` : "";
+
+/** Rôle de chaque passage compté (arrivée ou passage en plus), par personne et par jour. */
+export function passageRoles(passages: BiometricPassageRow[]) {
+  const byOwner = new Map<string, BiometricPassageRow[]>();
+  for (const passage of passages) {
+    const owner = passageOwner(passage);
+    if (owner) byOwner.set(owner, [...(byOwner.get(owner) ?? []), passage]);
+  }
+  const roles = new Map<string, PassageRole>();
+  for (const own of byOwner.values()) {
+    const arrival = dayArrival(own);
+    for (const passage of own) {
+      if (!countedPassage(passage)) continue;
+      roles.set(passage.id, passage.id === arrival?.passage.id ? "arrival" : "extra");
+    }
+  }
+  return roles;
+}
+
+/**
+ * Liste des passages (décision de Pacifique, 22/12/2026) : seulement le PREMIER passage compté de chaque personne par
+ * jour ; les passages suivants ne s'affichent pas (ni dans la liste ni dans son compteur). Affichage seulement : tous
+ * les passages restent enregistrés par le serveur (le départ pourra être calculé en 2027). Les passages qui ne comptent
+ * pas (à vérifier, numéro inconnu, jour sans classe, ignoré) restent affichés comme avant.
+ */
+export function firstPassagesOnly(passages: BiometricPassageRow[]) {
+  const roles = passageRoles(passages);
+  return passages.filter((passage) => roles.get(passage.id) !== "extra");
+}
+
+/** Libellé d'un passage dans la liste : un passage en plus ne dit jamais « En retard ». */
+export function passageRoleLabel(role: PassageRole | undefined, outcome: string | null | undefined, gender?: string | null) {
+  if (role === "extra") return "Passage en plus";
+  return outcomeLabel(outcome, gender);
+}
+export function passageRoleTone(role: PassageRole | undefined, outcome: string | null | undefined): Tone {
+  return role === "extra" ? "grey" : outcomeTone(outcome);
+}
+
 export function buildDaySheet(people: BiometricDeskPerson[], passages: BiometricPassageRow[]) {
   const byPerson = new Map<string, BiometricPassageRow[]>();
   for (const passage of passages) {
@@ -180,18 +246,10 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
   }
   const rows: DaySheetRow[] = people.filter(isStaff).map((person) => {
     const own = byPerson.get(`${person.personType}:${person.personId}`) ?? [];
-    // 1. Passages qui comptent : présent ou en retard, ou heure corrigée acceptée. Le plus tôt gagne.
-    const counted = own.flatMap((passage) => {
-      if (passage.resolution?.action === "ignored") return [];
-      if (passage.resolution?.action === "accepted") {
-        const outcome = passage.resolution.acceptedOutcome;
-        const time = passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime;
-        return (outcome === "present" || outcome === "late") && time ? [{ passage, state: outcome as DayState, time }] : [];
-      }
-      return passage.outcome === "present" || passage.outcome === "late" ? [{ passage, state: passage.outcome as DayState, time: passage.localTime }] : [];
-    }).sort((left, right) => left.time.localeCompare(right.time));
-    if (counted.length) {
-      const { passage, state, time } = counted[0];
+    // 1. Arrivée = 1er passage qui compte (son heure seule décide du retard).
+    const arrival = dayArrival(own);
+    if (arrival) {
+      const { passage, state, time } = arrival;
       const accepted = passage.resolution?.action === "accepted" ? ` · heure acceptée par ${passage.resolution.byName ?? "un membre de l'école"}` : "";
       return { person, state, time, verification: passage.verification, passage, origin: withDeletedTerminal(`${verificationLabel(passage.verification)}${accepted}`, passage) };
     }

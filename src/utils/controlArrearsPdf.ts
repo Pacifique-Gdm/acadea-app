@@ -30,7 +30,7 @@ export function controlArrearsPdfSections(students: ArrearsStudent[], details: R
       { header: "Option", render: ({ student }) => arrearsPdfOption(student, school), weight: 15 },
       { header: "Matricule", render: ({ student }) => student.matricule, weight: 16 },
       { header: "Total restant", render: ({ total }) => formatCurrencyMoney(total, currency), align: "right", weight: 20 },
-    ], summary, "Aucun élève ne correspond au critère.")),
+    ], summary, "Aucun élève ne correspond au critère.", { fitContent: true })),
     pdfSection("Détail des dettes historiques impayées", pdfTable([
       { header: "Élève", render: ({ student }) => `${student.nom} ${student.prenom}`.trim() },
       { header: "Année d'origine", render: ({ debt }) => debt.yearName },
@@ -38,6 +38,6 @@ export function controlArrearsPdfSections(students: ArrearsStudent[], details: R
       { header: "Attendu", render: ({ debt }) => formatCurrencyMoney(debt.expected, currency), align: "right" },
       { header: "Payé", render: ({ debt }) => formatCurrencyMoney(debt.paid, currency), align: "right" },
       { header: "Restant", render: ({ debt }) => formatCurrencyMoney(debt.remaining, currency), align: "right" },
-    ], debts, "Aucune dette historique impayée pour ces élèves.")),
+    ], debts, "Aucune dette historique impayée pour ces élèves.", { fitContent: true })),
   ];
 }

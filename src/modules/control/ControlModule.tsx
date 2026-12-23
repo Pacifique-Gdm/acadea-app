@@ -1162,7 +1162,7 @@ export function ControlModule({
       for (let offset = 0; offset < filteredStudents.length; offset += 50) {
         Object.assign(details, await loadStudentArrearsDetailsBatch(year.id, filteredStudents.slice(offset, offset + 50).map((student) => student.id)));
       }
-      await renderAcadPdfPreview({
+      await renderAcadPdfPreview({ vectorText: true,
         filename: `controle-arrieres-${year.name}.pdf`, title: "Rapport d'arriérés", school, year,
         subtitle: `Critère : Arriérés ${amountComparator === "arrears-gte" ? "≥" : "<"} ${amountThreshold ? formatMoney(Number(amountThreshold)) : "tous"}`,
         studentCount: filteredStudents.length,
@@ -1203,7 +1203,7 @@ export function ControlModule({
     if (rows.some((row) => pdfBalanceForRow(row).overpaid > 0)) {
       studentPaymentColumns.push({ header: "Trop-perçu", render: (row) => formatMoney(pdfBalanceForRow(row).overpaid), align: "right" });
     }
-    await renderAcadPdfPreview({
+    await renderAcadPdfPreview({ vectorText: true,
       filename: `controle-paiements-${year.name}.pdf`,
       title: "Contrôle des paiements",
       school,
@@ -1216,8 +1216,7 @@ export function ControlModule({
           pdfTable(
             studentPaymentColumns,
             [...rows].sort((first, second) => compareStudentsForPdfByClass(first.student, second.student)),
-            "Aucun élève ne correspond aux filtres appliqués.",
-          ),
+            "Aucun élève ne correspond aux filtres appliqués.", { fitContent: true }),
         ),
       ],
     });
@@ -1232,7 +1231,7 @@ export function ControlModule({
       const arrears = year.status === "active"
         ? await loadStudentArrears({ schoolYearId: year.id, studentId: selectedHistoryStudent.id })
         : null;
-      await renderAcadPdfPreview({
+      await renderAcadPdfPreview({ vectorText: true,
       filename: `historique-${selectedHistoryStudent.matricule}.pdf`,
       title: action === "print" ? "Historique individuel des paiements" : "Historique individuel des paiements",
       school,
@@ -1261,7 +1260,7 @@ export function ControlModule({
             ],
             selectedHistoryFeeSummaries,
             "Aucun type de frais applicable pour cet élève.",
-            {
+            { fitContent: true,
               footerHtml: `
                 <tr>
                   <td>Totaux généraux</td>
@@ -1284,7 +1283,7 @@ export function ControlModule({
             ],
             selectedHistoryRows,
             "Aucun paiement enregistré pour cet élève.",
-            {
+            { fitContent: true,
               footerHtml: `
                 <tr>
                   <td colspan="2">Totaux</td>

@@ -8,28 +8,28 @@ const pdfFitTable = <T,>(columns: PdfTableColumn<T>[], rows: T[], empty: string)
 const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
 
 describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
-  it("aucun PDF d'argent ne reçoit la nouvelle mise en page tant que Pacifique n'a pas dit oui", () => {
+  it("PDF d'argent (oui de Pacifique, 22/12/2026) : mise en page seulement, tous leurs tableaux communs la reçoivent", () => {
     const moneyFiles = [
-      "utils/reportPdf.ts", "utils/dashboardPdf.ts", "modules/coordination/coordinationDashboardPdf.ts", "utils/personnelPayrollPdf.ts",
-      "utils/personnelPayrollHistoryExport.ts", "modules/control/ControlModule.tsx", "utils/controlArrearsPdf.ts", "modules/control/historicalArrearsPdf.ts",
-      "modules/coordination/CoordinationControl.tsx", "modules/coordination/CoordinationStudentRecord.tsx", "modules/coordination/coordinationFinancialExports.ts",
-      "modules/menu/SocialSupportDrawer.tsx", "modules/menu/FeeAllocationDrawer.tsx",
+      "utils/reportPdf.ts", "utils/personnelPayrollHistoryExport.ts", "modules/control/ControlModule.tsx", "utils/controlArrearsPdf.ts",
+      "modules/control/historicalArrearsPdf.ts", "modules/coordination/CoordinationControl.tsx", "modules/coordination/CoordinationStudentRecord.tsx",
+      "modules/coordination/coordinationFinancialExports.ts", "modules/coordination/CoordinationMenu.tsx", "modules/menu/SocialSupportDrawer.tsx",
     ];
-    for (const file of moneyFiles) expect(read(file), file).not.toMatch(/fitContent/);
-    // pdf.ts (reçu, dépense, remboursement) n'active jamais l'option lui-même.
+    for (const file of moneyFiles) {
+      const source = read(file);
+      const calls = source.split("pdfTable(").slice(1);
+      expect(calls.length, file).toBeGreaterThan(0);
+      // Chaque appel (jusqu'à l'appel suivant) porte l'option.
+      calls.forEach((call, index) => expect(call, `${file} appel ${index + 1}`).toContain("fitContent: true"));
+    }
+    // Le moteur commun ne l'active jamais tout seul.
     expect(read("utils/pdf.ts")).not.toMatch(/fitContent: true/);
-    // Menu Coordination : seulement personnel, années, historique ; jamais frais ni finances.
-    const menu = read("modules/coordination/CoordinationMenu.tsx").split("\n");
-    const fitLines = menu.filter((line) => line.includes("fitContent: true"));
-    expect(fitLines).toHaveLength(3);
-    for (const line of fitLines) expect(line).toMatch(/kind === "personnel"|kind === "years"|pdfSection\("Historique"/);
-    for (const line of menu.filter((line) => /Types de frais —|Synthèse financière —|Autres entrées de caisse —/.test(line))) expect(line).not.toContain("fitContent");
   });
 
   it("les PDF sans argent de la liste A utilisent la nouvelle mise en page pour tous leurs tableaux", () => {
     const files = [
-      "components/discipline/DisciplineAttendanceDrawer.tsx", "components/students/YearPassageConsultation.tsx", "modules/advisors/advisorStudentsPdf.ts",
-      "modules/biometrics/StaffAttendanceSheet.tsx", "modules/coordination/CoordinationStudents.tsx", "modules/discipline/DisciplinePortal.tsx",
+      // 22/12/2026 : les tableaux des deux fiches de présence (DisciplineAttendanceDrawer, StaffAttendanceSheet) vivent dans utils/attendancePdf.ts.
+      "utils/attendancePdf.ts", "components/students/YearPassageConsultation.tsx", "modules/advisors/advisorStudentsPdf.ts",
+      "modules/coordination/CoordinationStudents.tsx", "modules/discipline/DisciplinePortal.tsx",
       "modules/secretary/SecretaryMedicalTools.tsx", "modules/secretary/secretaryListPdf.ts", "utils/parentsDirectoryPdf.ts", "utils/personnelPdf.ts", "utils/studentPdf.ts",
     ];
     for (const file of files) {
@@ -110,5 +110,16 @@ describe("Mise en page des listes PDF (fitContent, 22/12/2026)", () => {
     const html = pdfFitTable([{ header: "Valeur", render: (row: { v: string }) => row.v }], [{ v: "450 000,50 FC" }, { v: "+243 99 000 11 22" }, { v: "1 212,75 $" }, { v: "Kabeya Ilunga" }], "Vide");
     expect(html.match(/pdf-keepline/g)).toHaveLength(3);
     expect(html).not.toMatch(/pdf-keepline"><span class="cell-inner">Kabeya/);
+  });
+  it("mot composé jamais coupé au tiret dans un tableau selon le contenu", () => {
+    const html = pdfFitTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Tshibangu Ange-Désiré" }, { v: "Kalala <b>" }], "Vide");
+    expect(html).toContain('<span>Tshibangu <span class="pdf-email-part">Ange-Désiré</span></span>');
+    expect(html).toContain("Kalala &lt;b&gt;");
+    expect(pdfTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Ange-Désiré" }], "Vide")).not.toContain("pdf-email-part");
+  });
+  it("nom de personne (sans virgule ni chiffre, 26 signes au plus) gardé sur une ligne", () => {
+    const html = pdfFitTable([{ header: "Nom", render: (row: { v: string }) => row.v }], [{ v: "Tshibangu Mwamba Ange-Désiré" }, { v: "Tshibangu Ange-Désiré" }, { v: "Kabeya Émilie, Kabeya Noël" }], "Vide");
+    expect(html.match(/pdf-nowrap/g)).toHaveLength(1);
+    expect(html).toMatch(/pdf-nowrap"><span class="cell-inner"><span>Tshibangu <span class="pdf-email-part">Ange-Désiré/);
   });
 });

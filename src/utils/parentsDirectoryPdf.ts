@@ -1,7 +1,6 @@
 import {  } from "./plural";
 import type { School, SchoolYear } from "../types";
 import {
-  fallbackText,
   getParentsDirectoryEntryChildren,
   type ParentsDirectoryEntry,
 } from "./parentsDirectory";
@@ -19,7 +18,6 @@ type ParentsDirectoryPdfRow = {
   index: number;
   parentName: string;
   phone: string;
-  email: string;
   childrenCount: number;
   childrenNames: string;
   classLabels: string;
@@ -39,12 +37,12 @@ export async function printParentsDirectoryPdf({
 
     return {
       index: index + 1,
-      parentName: fallbackText(entry.parent.fullName),
-      phone: fallbackText(entry.parent.phone),
-      email: fallbackText(entry.parent.email),
+      // Tableau PDF : « — » au lieu de « Non renseigné » (petit lot d'affichage n° 3, 23/12/2026) ; l'écran ne change pas.
+      parentName: entry.parent.fullName?.trim() || "—",
+      phone: entry.parent.phone?.trim() || "—",
       childrenCount: children.length,
-      childrenNames: childNames.join(", ") || "Non renseigné",
-      classLabels: classLabels.join(", ") || "Non renseigné",
+      childrenNames: childNames.join(", ") || "—",
+      classLabels: classLabels.join(", ") || "—",
     };
   });
 
@@ -72,7 +70,7 @@ export async function printParentsDirectoryPdf({
           { header: "N°", render: (row) => row.index, align: "center" },
           { header: "Parent / Tuteur", render: (row) => row.parentName },
           { header: "Téléphone", render: (row) => row.phone },
-          { header: "E-mail", render: (row) => row.email },
+          // Pas de colonne E-mail : identifiant de connexion d'Acadéa, inutile sur papier (Pacifique, 22/12/2026).
           { header: "Nombre d'enfants", render: (row) => row.childrenCount, align: "center" },
           { header: "Enfants liés", render: (row) => row.childrenNames },
           { header: "Classes", render: (row) => row.classLabels },

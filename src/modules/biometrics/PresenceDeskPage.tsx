@@ -15,9 +15,10 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, dayLateAfter, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, outcomeLabel, outcomeTone, passagesToCheck, personFunction,
+  acceptedPassages, dayLateAfter, firstPassagesOnly, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
+import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
 
 const TONE_CLASS: Record<Tone, string> = {
   ok: "bg-emerald-50 text-emerald-800 border-emerald-200",
@@ -61,9 +62,13 @@ function NumberCell({ person }: { person: BiometricDeskPerson }) {
   return person.terminalNumber ? <span className="whitespace-nowrap font-mono font-bold text-ink">{person.terminalNumber}</span> : <Pill tone="wait">Sans matricule</Pill>;
 }
 
-type Props = { schoolId: string; scope: "students" | "personnel" };
+type Props = {
+  schoolId: string; scope: "students" | "personnel";
+  /** Onglet « Préparer le terminal » (22/12/2026) : donné seulement par les menus de l'Administrateur et du Secrétaire. */
+  terminalExport?: TerminalExportProps;
+};
 
-export function PresenceDeskPage({ schoolId, scope }: Props) {
+export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   const students = scope === "students";
   const [overview, setOverview] = useState<BiometricOverview | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -75,7 +80,7 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const [filter, setFilter] = useState("");
   /** « Plus tard » : le numéro attribué est replié jusqu'à la prochaine ouverture (rien ne change dans la base). */
   const [later, setLater] = useState<string[]>([]);
-  const [active, setActive] = useState<"numbers" | "passages" | "pending">("pending");
+  const [active, setActive] = useState<"numbers" | "passages" | "pending" | "export">("pending");
   const sections = useRef<Record<string, HTMLDivElement | null>>({});
   const today = schoolToday(overview?.timeZone);
 
@@ -94,6 +99,10 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
   const pending = useMemo(() => overview?.pending ?? [], [overview]);
   const toCheck = useMemo(() => passagesToCheck(pending), [pending]);
   const accepted = useMemo(() => acceptedPassages(passages), [passages]);
+  // Règle de l'arrivée : seul le 1er passage du jour peut être « En retard » ; les suivants ne sont pas affichés.
+  const roles = useMemo(() => passageRoles(passages), [passages]);
+  // Décision de Pacifique (22/12/2026) : la liste montre seulement le 1er passage de chaque personne par jour.
+  const shownPassages = useMemo(() => firstPassagesOnly(passages), [passages]);
   const unknownNumbers = useMemo(() => groupUnknownNumbers(pending), [pending]);
   // Numéro déjà attribué à la main mais anciens passages pas encore comptés : « Les compter aussi » reste proposé.
   const assignedTo = useMemo(() => new Map((overview?.numbers ?? []).map((row) => [row.number, byKey.get(personKey(row.personType, row.personId))?.name ?? "une personne de l'école"])), [overview, byKey]);
@@ -151,9 +160,9 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
     return `${result.counted} passage(s) compté(s) pour le n° ${number}.${manual}`;
   });
 
-  const jump = (target: "numbers" | "passages" | "pending") => {
+  const jump = (target: "numbers" | "passages" | "pending" | "export") => {
     setActive(target);
-    sections.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (target !== "export") requestAnimationFrame(() => sections.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
@@ -161,17 +170,19 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
 
   const tabs = [
     { key: "numbers" as const, title: "Numéros", detail: `${people.length} ${peopleWord}` },
-    { key: "passages" as const, title: "Passages", detail: `${passages.length} aujourd'hui` },
+    { key: "passages" as const, title: "Passages", detail: `${shownPassages.length} aujourd'hui` },
     { key: "pending" as const, title: "À traiter", detail: String(pendingCount) },
+    ...(terminalExport ? [{ key: "export" as const, title: "Préparer le terminal", detail: "Fichier Excel" }] : []),
   ];
 
   return <div className="grid min-w-0 gap-4" data-presence-desk={scope}>
-    <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Parties de l'écran">
+    <div className={`grid gap-2 ${terminalExport ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`} role="tablist" aria-label="Parties de l'écran">
       {tabs.map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={active === tab.key} onClick={() => jump(tab.key)}
         className={`grid min-w-0 rounded border px-2 py-2 text-center text-sm font-bold ${active === tab.key ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-ink"}`}>
         <span className="break-words">{tab.title}</span><small className={`break-words text-xs font-semibold ${active === tab.key ? "text-white/80" : "text-slate-500"}`}>{tab.detail}</small>
       </button>)}
     </div>
+    {active === "export" && terminalExport ? <TerminalExportPanel {...terminalExport} people={people} /> : <>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
     {loadError ? <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être rechargés" onRetry={load} /> : null}
@@ -277,24 +288,24 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
 
     <div ref={(node) => { sections.current.passages = node; }} className="scroll-mt-4">
       <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi ${dateHourText(lastSync, overview.timeZone)}` : nothingReceived ? "aucun envoi reçu" : ""].filter(Boolean).join(" · ")}>
-        {passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
+        {shownPassages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-passages-list>
-          {passages.map((passage) => {
+          {shownPassages.map((passage) => {
             const person = byKey.get(personKey(passage.personType, passage.personId));
             const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
             return <div key={passage.id} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
               <div className="min-w-0"><b className="block break-words text-sm text-ink">{nameOf(passage)}</b>
                 <small className="break-words text-xs text-slate-600">{[passage.personNumber, detailOf(passage), verificationLabel(passage.verification).toLowerCase(), passage.resolution?.action === "accepted" ? `heure acceptée (terminal ${hourText(passage.localTime)})` : passage.outcome === "to_check" ? "heure du terminal" : "", deletedTerminalText(passage)].filter(Boolean).join(" · ")}</small></div>
-              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></div>
+              <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{hourText(passage.resolution?.action === "accepted" ? (passage.resolution.acceptedLocalTime ?? passage.correctedLocalTime) : passage.localTime)}</b><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></div>
             </div>;
           })}
         </div>
-        {passages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
+        {shownPassages.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-passages-table>
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-600"><tr>
               {["Heure", "Numéro pour le terminal", students ? "Élève" : "Membre", students ? "Classe" : "Fonction", "Vérification", "Résultat"].map((title) => <th key={title} className="whitespace-nowrap px-3 py-2 font-bold">{title}</th>)}
             </tr></thead>
-            <tbody>{passages.map((passage) => {
+            <tbody>{shownPassages.map((passage) => {
               const person = byKey.get(personKey(passage.personType, passage.personId));
               const shown = passage.resolution?.action === "accepted" ? (passage.resolution.acceptedOutcome ?? passage.outcome) : passage.outcome;
               return <tr key={passage.id} className="border-t border-slate-100">
@@ -303,12 +314,13 @@ export function PresenceDeskPage({ schoolId, scope }: Props) {
                 <td className="px-3 py-2">{nameOf(passage)}</td>
                 <td className="px-3 py-2">{detailOf(passage) || "—"}</td>
                 <td className="px-3 py-2">{verificationLabel(passage.verification)}{deletedTerminalText(passage) && <small className="block text-xs text-slate-600">{deletedTerminalText(passage)}</small>}</td>
-                <td className="px-3 py-2"><Pill tone={passage.resolution?.action === "ignored" ? "grey" : outcomeTone(shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : outcomeLabel(shown, person?.gender)}</Pill></td>
+                <td className="px-3 py-2"><Pill tone={passage.resolution?.action === "ignored" ? "grey" : passageRoleTone(roles.get(passage.id), shown)}>{passage.resolution?.action === "ignored" ? "Ignoré" : passageRoleLabel(roles.get(passage.id), shown, person?.gender)}</Pill></td>
               </tr>;
             })}</tbody>
           </table>
         </div>}
       </Card>
     </div>
+    </>}
   </div>;
 }

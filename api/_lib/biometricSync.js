@@ -381,15 +381,25 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
   const terminals = await db.collection("biometricTerminals").where("serialNumber", "==", serialNumber).get();
   const candidates = terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   let terminal = null;
+  let deviceId = PC_DEVICE_ID;
   for (const candidate of candidates) {
-    const keySnapshot = await db.doc(`biometricTerminalKeys/${candidate.id}`).get();
-    const keyData = keySnapshot.exists ? keySnapshot.data() : null;
-    // La clé est liée à un terminal ET à son école : un terminal passé dans une autre école perd sa clé.
-    if (keyData && keyData.status === "active" && keyData.terminalId === candidate.id && keyData.schoolId === candidate.schoolId
-      && keyMatches(keyData.keyHash, key.trim())) { terminal = candidate; break; }
+    // Une clé par appareil (22/12/2026) : la fiche « <terminal> » (clé d'avant) est l'appareil « PC », lue
+    // telle quelle ; chaque autre appareil a sa fiche « <terminal>__<appareil> ». Toutes portent terminalId.
+    const keySnapshots = await db.collection("biometricTerminalKeys").where("terminalId", "==", candidate.id).get();
+    for (const keySnapshot of keySnapshots.docs) {
+      const keyData = keySnapshot.data();
+      const owner = keyOwnerDevice(keySnapshot.id, keyData, candidate.id);
+      // La clé est liée à un terminal ET à son école : un terminal passé dans une autre école perd sa clé.
+      if (owner && keyData.status === "active" && keyData.terminalId === candidate.id && keyData.schoolId === candidate.schoolId
+        && keyMatches(keyData.keyHash, key.trim())) { terminal = candidate; deviceId = owner; break; }
+    }
+    if (terminal) break;
   }
   // Numéro de série inconnu, clé absente, fausse, révoquée ou d'une autre école : même réponse (rien à deviner).
-  if (!terminal) throw refuse(401, "unauthenticated", KEY_REFUSED);
+  if (!terminal) {
+    await noteKeyRefusal(db, candidates, nowMs);
+    throw refuse(401, "unauthenticated", KEY_REFUSED);
+  }
   if (terminal.replacedByTerminalId || terminal.status === "disabled") throw refuse(403, "terminal-disabled", "Terminal remplacé ou désactivé : passages refusés.");
   await rateLimit({ actorId: `terminal:${terminal.id}`, schoolId: String(terminal.schoolId), action: "biometric.sync", ...TERMINAL_RATE_LIMIT });
 
@@ -521,6 +531,8 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
   const clockNeedsCheck = lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS;
   const terminalPatch = {
     lastSyncAt: nowIso, updatedAt: nowIso, clockNeedsCheck,
+    // Dernier envoi de CET appareil, gardé sur la fiche du terminal (jamais sur la fiche de la clé).
+    [`keyDevices.${deviceId}.lastSyncAt`]: nowIso, lastSyncDeviceId: deviceId,
     ...(lastDrift === null ? {} : { lastClockOffsetSeconds: lastDrift, timeZoneMismatch: sawMismatch }),
     ...(terminal.status === "disabled" ? {} : { status: "connected" }),
   };
@@ -538,20 +550,63 @@ async function readTerminalForKey(db, terminalId) {
   return { id: snapshot.id ?? terminalId, ...snapshot.data() };
 }
 
+/** Appareil « PC » : la clé d'avant (fiche biometricTerminalKeys/<terminal>), gardée telle quelle. */
+export const PC_DEVICE_ID = "pc";
+export const PC_DEVICE_NAME = "PC";
+/** Au plus 10 appareils avec une clé valable par terminal. */
+export const MAX_ACTIVE_DEVICES = 10;
+export const deviceKeyDocId = (terminalId, deviceId) => `${terminalId}__${deviceId}`;
+
+/** À quel appareil appartient une fiche de clé ? null si la fiche ne suit pas la forme attendue. */
+function keyOwnerDevice(docId, keyData, terminalId) {
+  if (docId === terminalId) return PC_DEVICE_ID;
+  const deviceId = keyData?.deviceId;
+  if (typeof deviceId !== "string" || !/^[a-f0-9]{12}$/.test(deviceId)) return null;
+  return docId === deviceKeyDocId(terminalId, deviceId) ? deviceId : null;
+}
+
+/** Nom d'appareil donné par le Super admin : 1 à 40 caractères, sans caractère invisible. */
+export function normalizeDeviceName(value) {
+  const name = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  if (!name || name.length > 40 || /[\u0000-\u001f\u007f]/.test(name)) throw refuse(400, "invalid-device-name", "Nom de l'appareil invalide (1 à 40 caractères).");
+  return name;
+}
+
 function keyAudit(db, caller, terminal, action, nowIso) {
   const auditRef = db.collection("auditLogs").doc();
   return [auditRef, { id: auditRef.id, eventType: "biometric.terminal_key", schoolId: terminal.schoolId, actorId: caller.uid, actorRole: caller.role,
     actorName: caller.name ?? "Super Administrateur", action, resourceType: "biometricTerminal", resourceId: terminal.id, source: "server", createdAt: nowIso }];
 }
 
-/** Crée (ou remplace) la clé d'un terminal. La clé n'est montrée qu'une fois ; seul son hash est gardé. */
-export async function issueTerminalKey({ db, caller, terminalId, nowMs = Date.now() }) {
+/**
+ * Crée (ou remplace) une clé. La clé n'est montrée qu'une fois ; seul son hash est gardé.
+ * Sans nom d'appareil : la clé de l'appareil « PC » (fiche <terminal>, comme avant).
+ * Avec un nom : un nouvel appareil, avec sa propre fiche <terminal>__<appareil> ; la clé du PC ne change pas.
+ */
+export async function issueTerminalKey({ db, caller, terminalId, deviceName, nowMs = Date.now() }) {
   if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Action réservée au super administrateur.");
   const terminal = await readTerminalForKey(db, terminalId);
   if (terminal.replacedByTerminalId || terminal.status === "disabled") throw refuse(409, "terminal-disabled", "Terminal remplacé ou désactivé : aucune clé.");
   const key = generateTerminalKey();
   const nowIso = new Date(nowMs).toISOString();
   const batch = db.batch();
+  if (deviceName !== undefined && deviceName !== null && deviceName !== "") {
+    const name = normalizeDeviceName(deviceName);
+    const devices = terminal.keyDevices && typeof terminal.keyDevices === "object" ? terminal.keyDevices : {};
+    const active = Object.entries(devices).filter(([id, device]) => id !== PC_DEVICE_ID && device?.status === "active");
+    // « PC » est toujours réservé à la clé d'avant.
+    const activeNames = [...active.map(([, device]) => String(device.name ?? "")), PC_DEVICE_NAME];
+    if (activeNames.some((other) => other.toLowerCase() === name.toLowerCase())) throw refuse(409, "device-name-taken", "Un appareil de ce terminal porte déjà ce nom.");
+    if (active.length + (terminal.keyStatus === "active" ? 1 : 0) >= MAX_ACTIVE_DEVICES) throw refuse(409, "too-many-devices", `Au plus ${MAX_ACTIVE_DEVICES} appareils par terminal.`);
+    let deviceId = randomBytes(6).toString("hex");
+    while (devices[deviceId]) deviceId = randomBytes(6).toString("hex");
+    batch.set(db.doc(`biometricTerminalKeys/${deviceKeyDocId(terminal.id, deviceId)}`), { terminalId: terminal.id, schoolId: terminal.schoolId, deviceId, deviceName: name, keyHash: hashTerminalKey(key), status: "active", issuedAt: nowIso, issuedBy: caller.uid, revokedAt: null, revokedBy: null });
+    batch.update(db.doc(`biometricTerminals/${terminal.id}`), { [`keyDevices.${deviceId}`]: { name, status: "active", issuedAt: nowIso, revokedAt: null, lastSyncAt: null }, updatedAt: nowIso, updatedBy: caller.uid });
+    const [auditRef, audit] = keyAudit(db, caller, terminal, `Clé créée pour l'appareil « ${name} »`, nowIso);
+    batch.set(auditRef, audit);
+    await batch.commit();
+    return { terminalId: terminal.id, deviceId, deviceName: name, key, issuedAt: nowIso };
+  }
   batch.set(db.doc(`biometricTerminalKeys/${terminal.id}`), { terminalId: terminal.id, schoolId: terminal.schoolId, keyHash: hashTerminalKey(key), status: "active", issuedAt: nowIso, issuedBy: caller.uid, revokedAt: null, revokedBy: null });
   batch.update(db.doc(`biometricTerminals/${terminal.id}`), { keyStatus: "active", keyIssuedAt: nowIso, keyRevokedAt: null, updatedAt: nowIso, updatedBy: caller.uid });
   const [auditRef, audit] = keyAudit(db, caller, terminal, "Clé du terminal créée", nowIso);
@@ -560,12 +615,25 @@ export async function issueTerminalKey({ db, caller, terminalId, nowMs = Date.no
   return { terminalId: terminal.id, key, issuedAt: nowIso };
 }
 
-/** Révoque la clé : le terminal est refusé dès l'envoi suivant. */
-export async function revokeTerminalKey({ db, caller, terminalId, nowMs = Date.now() }) {
+/**
+ * Révoque une clé : l'appareil est refusé dès l'envoi suivant ; les autres appareils continuent.
+ * Sans appareil (ou « pc ») : la clé du PC, comme avant.
+ */
+export async function revokeTerminalKey({ db, caller, terminalId, deviceId, nowMs = Date.now() }) {
   if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Action réservée au super administrateur.");
   const terminal = await readTerminalForKey(db, terminalId);
   const nowIso = new Date(nowMs).toISOString();
   const batch = db.batch();
+  if (deviceId !== undefined && deviceId !== null && deviceId !== "" && deviceId !== PC_DEVICE_ID) {
+    const device = typeof deviceId === "string" && /^[a-f0-9]{12}$/.test(deviceId) ? terminal.keyDevices?.[deviceId] : null;
+    if (!device) throw refuse(404, "device-not-found", "Appareil introuvable pour ce terminal.");
+    batch.set(db.doc(`biometricTerminalKeys/${deviceKeyDocId(terminal.id, deviceId)}`), { terminalId: terminal.id, schoolId: terminal.schoolId, deviceId, status: "revoked", keyHash: null, revokedAt: nowIso, revokedBy: caller.uid }, { merge: true });
+    batch.update(db.doc(`biometricTerminals/${terminal.id}`), { [`keyDevices.${deviceId}.status`]: "revoked", [`keyDevices.${deviceId}.revokedAt`]: nowIso, updatedAt: nowIso, updatedBy: caller.uid });
+    const [auditRef, audit] = keyAudit(db, caller, terminal, `Clé de l'appareil « ${device.name ?? ""} » révoquée`, nowIso);
+    batch.set(auditRef, audit);
+    await batch.commit();
+    return { terminalId: terminal.id, deviceId, keyStatus: "revoked", revokedAt: nowIso };
+  }
   batch.set(db.doc(`biometricTerminalKeys/${terminal.id}`), { terminalId: terminal.id, schoolId: terminal.schoolId, status: "revoked", keyHash: null, revokedAt: nowIso, revokedBy: caller.uid }, { merge: true });
   batch.update(db.doc(`biometricTerminals/${terminal.id}`), { keyStatus: "revoked", keyRevokedAt: nowIso, updatedAt: nowIso, updatedBy: caller.uid });
   const [auditRef, audit] = keyAudit(db, caller, terminal, "Clé du terminal révoquée", nowIso);
@@ -612,6 +680,9 @@ export async function deleteTerminal({ db, caller, terminalId, confirmation, now
   if (typeof terminalId !== "string" || !/^[A-Za-z0-9_-]{1,160}$/.test(terminalId)) throw refuse(400, "invalid-argument", "Terminal invalide.");
   const replacing = await db.collection("biometricTerminals").where("replacedByTerminalId", "==", terminalId).get();
   const replacedTerminalIds = replacing.docs.map((doc) => doc.id);
+  // Toutes les clés du terminal (PC et autres appareils) partent avec lui.
+  const deviceKeys = await db.collection("biometricTerminalKeys").where("terminalId", "==", terminalId).get();
+  const keyIds = [...new Set([terminalId, ...deviceKeys.docs.map((doc) => doc.id)])];
   const nowIso = new Date(nowMs).toISOString();
   const terminalRef = db.doc(`biometricTerminals/${terminalId}`);
   return db.runTransaction(async (transaction) => {
@@ -634,7 +705,7 @@ export async function deleteTerminal({ db, caller, terminalId, confirmation, now
         action: "Notes du terminal biométrique supprimé", terminalId: terminal.id, terminalSchoolId: terminal.schoolId ?? null, notes,
       });
     }
-    transaction.delete(db.doc(`biometricTerminalKeys/${terminal.id}`));
+    for (const keyId of keyIds) transaction.delete(db.doc(`biometricTerminalKeys/${keyId}`));
     transaction.delete(terminalRef);
     return { terminalId: terminal.id, serialNumber: terminal.serialNumber ?? "", deletedAt: nowIso };
   });
@@ -1125,4 +1196,149 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     deskAudit(db, transaction, actor, schoolId, "biometric.passages_counted_later", `N° ${number} : ${summary.counted} ancien(s) passage(s) compté(s)`, mapping.personType, mapping.personId, nowIso);
   });
   return { number, personType: mapping.personType, personId: mapping.personId, ...summary };
+}
+
+// ---------------------------------------------------------------------------
+// Super admin : passages et terminaux de toutes les écoles (lecture seule ; oui de Pacifique, 22/12/2026).
+// Matricule seul : jamais de nom, de photo ni de donnée d'argent dans les réponses. Aucune écriture.
+// ---------------------------------------------------------------------------
+/** Au plus 500 passages par lecture (une date à la fois) ; au-delà, l'écran le dit et propose de choisir une école. */
+export const PLATFORM_PASSAGES_LIMIT = 500;
+/** La date du dernier refus de clé est notée au plus une fois toutes les 10 minutes par terminal. */
+export const KEY_REFUSAL_NOTE_MS = 10 * 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * « Clé refusée » : sur la fiche du terminal dont le numéro de série a été envoyé, seulement la date du dernier
+ * refus (jamais la clé envoyée). Une écriture qui échoue ne change pas la réponse (toujours « Clé du terminal refusée »).
+ */
+async function noteKeyRefusal(db, candidates, nowMs) {
+  for (const candidate of candidates) {
+    const last = Date.parse(String(candidate.lastKeyRefusedAt ?? ""));
+    if (Number.isFinite(last) && nowMs - last < KEY_REFUSAL_NOTE_MS) continue;
+    try { await db.doc(`biometricTerminals/${candidate.id}`).update({ lastKeyRefusedAt: new Date(nowMs).toISOString() }); } catch { /* le refus reste le même */ }
+  }
+}
+
+function requirePlatformSuperAdmin(caller) {
+  if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Lecture réservée au super administrateur.");
+}
+
+/** Résultat montré au Super admin : reçu, numéro inconnu ou à vérifier. */
+export function platformPassageResult(outcome) {
+  if (outcome === "unknown_person") return "unknown_number";
+  if (outcome === "to_check" || outcome === "incomplete") return "to_check";
+  return "received";
+}
+const platformVerification = (value) => (value === "card" || value === "fingerprint" ? value : value === "card_and_fingerprint" || value === "combination" ? "card_and_fingerprint" : null);
+const safeSchoolId = (value) => (typeof value === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(value.trim()) ? value.trim() : "");
+
+async function readSchoolsById(db, schoolIds) {
+  const schools = new Map();
+  await Promise.all([...new Set(schoolIds)].filter(Boolean).map(async (schoolId) => {
+    const snapshot = await db.doc(`schools/${schoolId}`).get();
+    const school = snapshot.exists ? snapshot.data() : null;
+    schools.set(schoolId, { name: typeof school?.name === "string" ? school.name : "", timeZone: resolveSchoolTimeZone(school?.timeZone) });
+  }));
+  return schools;
+}
+
+/** « Passages des terminaux » : une date, toutes les écoles ou une seule ; tous les passages, le premier comme les suivants. */
+export async function readPlatformPassages({ db, caller, body }) {
+  requirePlatformSuperAdmin(caller);
+  const date = typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
+  if (!date) throw refuse(400, "invalid-argument", "Date invalide.");
+  const schoolId = safeSchoolId(body?.schoolId);
+  let query = db.collection("biometricPassages").where("localDate", "==", date);
+  if (schoolId) query = query.where("schoolId", "==", schoolId);
+  const docs = (await query.limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs.map((doc) => doc.data());
+  const kept = docs.slice(0, PLATFORM_PASSAGES_LIMIT);
+  const schools = await readSchoolsById(db, kept.map((passage) => String(passage.schoolId ?? "")));
+  const passages = kept.map((passage) => ({
+    schoolId: String(passage.schoolId ?? ""),
+    schoolName: schools.get(String(passage.schoolId ?? ""))?.name ?? "",
+    number: String(passage.personNumber ?? ""),
+    localDate: String(passage.localDate ?? date),
+    localTime: String(passage.localTime ?? ""),
+    occurredAt: String(passage.occurredAt ?? ""),
+    verification: platformVerification(passage.verification),
+    result: platformPassageResult(passage.outcome),
+  })).sort((left, right) => left.schoolName.localeCompare(right.schoolName, "fr") || left.occurredAt.localeCompare(right.occurredAt));
+  return { date, schoolId: schoolId || null, limit: PLATFORM_PASSAGES_LIMIT, truncated: docs.length > PLATFORM_PASSAGES_LIMIT, passages };
+}
+
+const toMs = (value) => {
+  if (typeof value === "string") { const ms = Date.parse(value); return Number.isFinite(ms) ? ms : null; }
+  if (value && typeof value.toMillis === "function") return value.toMillis();
+  if (value && typeof value.seconds === "number") return value.seconds * 1000;
+  return null;
+};
+const isoOrNull = (ms) => (ms === null ? null : new Date(ms).toISOString());
+const localDateIn = (timeZone, nowMs) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nowMs));
+
+/**
+ * Couleur d'une ligne « Terminaux et appareils ».
+ * Rouge : clé refusée (après le dernier envoi reçu, depuis moins de 7 jours) ou rien reçu depuis 7 jours.
+ * Orange : pas relevé depuis 1 jour, écart d'horloge ou de fuseau, aucune clé active, rien reçu encore.
+ * Vert : tout va bien.
+ */
+export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, clockNeedsCheck, timeZoneMismatch, hasKey, nowMs }) {
+  const reasons = [];
+  if (lastKeyRefusedMs !== null && nowMs - lastKeyRefusedMs < 7 * DAY_MS && (lastReceivedMs === null || lastKeyRefusedMs > lastReceivedMs)) reasons.push("key_refused");
+  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
+  else if (lastReceivedMs === null && createdMs !== null && nowMs - createdMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
+  const red = reasons.length > 0;
+  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= DAY_MS && nowMs - lastReceivedMs < 7 * DAY_MS) reasons.push("not_read_1_day");
+  if (lastReceivedMs === null && !reasons.includes("nothing_7_days")) reasons.push("never_received");
+  if (clockNeedsCheck) reasons.push("clock");
+  if (timeZoneMismatch) reasons.push("time_zone");
+  if (!hasKey) reasons.push("no_key");
+  return { status: red ? "red" : reasons.length ? "orange" : "green", reasons };
+}
+
+async function countPassages(query) {
+  if (typeof query.count === "function") return (await query.count().get()).data().count;
+  return (await query.get()).docs.length;
+}
+
+/** « Terminaux et appareils » : une ligne par école et par appareil (clé active), avec sa couleur. */
+export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) {
+  requirePlatformSuperAdmin(caller);
+  const terminals = (await db.collection("biometricTerminals").get()).docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+    .filter((terminal) => !terminal.replacedByTerminalId && terminal.status !== "disabled");
+  const schools = await readSchoolsById(db, terminals.map((terminal) => String(terminal.schoolId ?? "")));
+  const rows = [];
+  for (const terminal of terminals) {
+    const schoolId = String(terminal.schoolId ?? "");
+    const school = schools.get(schoolId) ?? { name: "", timeZone: DEFAULT_SCHOOL_TIME_ZONE };
+    const today = localDateIn(school.timeZone, nowMs);
+    const passagesToday = await countPassages(db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("localDate", "==", today));
+    const keyDevices = terminal.keyDevices && typeof terminal.keyDevices === "object" ? terminal.keyDevices : {};
+    const devices = [];
+    // Comme l'écran du terminal : avant les appareils, tous les envois venaient du PC (son dernier envoi = celui du terminal).
+    const otherSent = Object.entries(keyDevices).some(([deviceId, device]) => deviceId !== PC_DEVICE_ID && device?.lastSyncAt);
+    if (terminal.keyStatus === "active") devices.push({ deviceId: PC_DEVICE_ID, name: PC_DEVICE_NAME, lastSyncMs: toMs(keyDevices[PC_DEVICE_ID]?.lastSyncAt) ?? (otherSent ? null : toMs(terminal.lastSyncAt)) });
+    for (const [deviceId, device] of Object.entries(keyDevices)) {
+      if (deviceId === PC_DEVICE_ID || device?.status !== "active") continue;
+      devices.push({ deviceId, name: String(device.name ?? ""), lastSyncMs: toMs(device.lastSyncAt) });
+    }
+    const hasKey = devices.length > 0;
+    if (!hasKey) devices.push({ deviceId: null, name: "", lastSyncMs: toMs(terminal.lastSyncAt) });
+    const lastKeyRefusedMs = toMs(terminal.lastKeyRefusedAt);
+    for (const device of devices) {
+      const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs });
+      rows.push({
+        schoolId, schoolName: school.name, terminalId: terminal.id, terminalName: String(terminal.name ?? ""),
+        deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday,
+        clockOffsetSeconds: typeof terminal.lastClockOffsetSeconds === "number" ? terminal.lastClockOffsetSeconds : null,
+        timeZone: school.timeZone, lastKeyRefusedAt: isoOrNull(lastKeyRefusedMs),
+        // Acadéa Sync n'envoie pas encore sa version : « — » à l'écran.
+        syncVersion: null, ...health,
+      });
+    }
+  }
+  const order = { red: 0, orange: 1, green: 2 };
+  rows.sort((left, right) => order[left.status] - order[right.status] || left.schoolName.localeCompare(right.schoolName, "fr") || left.terminalName.localeCompare(right.terminalName, "fr") || left.deviceName.localeCompare(right.deviceName, "fr"));
+  return { checkedAt: new Date(nowMs).toISOString(), rows };
 }

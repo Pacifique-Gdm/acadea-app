@@ -118,7 +118,7 @@ export async function exportReportPdf(
         { header: "Description", render: (inflow: CashInflow) => inflow.description },
         { header: "Caissier", render: (inflow: CashInflow) => inflow.cashierName },
         { header: "Montant", render: (inflow: CashInflow) => formatCurrencyMoney(inflow.amount, inflow.currency), align: "right" },
-      ], sortedCashInflows, "Aucune autre entrée de caisse pour cette période.")),
+      ], sortedCashInflows, "Aucune autre entrée de caisse pour cette période.", { fitContent: true })),
       pdfSection(
         "Paiements",
         pdfTable(
@@ -132,7 +132,7 @@ export async function exportReportPdf(
           ],
           sortedPayments,
           "Aucun paiement pour cette période.",
-          sortedPayments.length ? { footerHtml: totalFooter(`Total des ${sortedPayments.length} paiements`, 4, 1, totalsByRecordedCurrency(sortedPayments)) } : {},
+          sortedPayments.length ? { fitContent: true, footerHtml: totalFooter(`Total des ${sortedPayments.length} paiements`, 4, 1, totalsByRecordedCurrency(sortedPayments)) } : { fitContent: true },
         ),
       ),
       ...(arrearsPayments.length ? [pdfSection(
@@ -147,8 +147,7 @@ export async function exportReportPdf(
             { header: "Reçu", render: (payment: Payment) => payment.receiptNumber || "—" },
           ],
           arrearsPayments,
-          "Aucun règlement d'arriéré.",
-        ),
+          "Aucun règlement d'arriéré.", { fitContent: true }),
       )] : []),
       pdfSection(
         "Dépenses",
@@ -163,7 +162,7 @@ export async function exportReportPdf(
           ],
           sortedExpenses,
           "Aucune dépense pour cette période.",
-          sortedExpenses.length ? { footerHtml: totalFooter(`Total des ${sortedExpenses.length} dépenses`, 4, 1, totalsByRecordedCurrency(sortedExpenses)) } : {},
+          sortedExpenses.length ? { fitContent: true, footerHtml: totalFooter(`Total des ${sortedExpenses.length} dépenses`, 4, 1, totalsByRecordedCurrency(sortedExpenses)) } : { fitContent: true },
         ),
         { pageBreakBefore: true },
       ),

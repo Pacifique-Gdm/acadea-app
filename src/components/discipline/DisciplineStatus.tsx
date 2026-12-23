@@ -95,14 +95,16 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
   }, [className, normalizedSearch, sanctions, status, studentsById]);
 
   return (
-    <section className="grid min-w-0 gap-3">
-      <div className="grid min-w-0 gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+    // Point E (22/12/2026) : « content-start » : la zone ne s'étire plus sur toute la hauteur de l'écran
+    // (c'était le grand vide sous le titre et les boutons trop hauts).
+    <section className="grid min-w-0 content-start gap-3" data-discipline-sanctions>
+      <div className="grid min-w-0 content-start gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase text-mint">Statut</p>
+          <p className="text-xs font-semibold uppercase text-mint">Sanctions</p>
           <h1 className="break-words text-xl font-bold text-ink">Discipline</h1>
           <p className="mt-1 break-words text-sm text-slate-500">Élèves sanctionnés et suivi disciplinaire.</p>
         </div>
-        <div className="grid min-w-0 gap-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto]">
+        <div className="grid min-w-0 items-stretch gap-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto]" data-sanctions-barre>
           <button onClick={onNewSanction} className="primary-button w-full justify-center whitespace-nowrap lg:w-auto" type="button">
             <Plus className="h-4 w-4" /> Nouvelle sanction
           </button>

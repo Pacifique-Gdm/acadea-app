@@ -10,7 +10,8 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
-import { pdfInfoGrid, pdfSection, pdfTable, renderAcadPdfPreview } from "../../utils/pdf";
+import { renderAcadPdfPreview } from "../../utils/pdf";
+import { staffAttendancePdfSection } from "../../utils/attendancePdf";
 import { Card, Pill } from "./PresenceDeskPage";
 import { buildDaySheet, dayLateAfter, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
 
@@ -67,18 +68,8 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         title: "Fiche de présence du personnel",
         school,
         subtitle: `${weekdayDayText(day)} · heure de ${zone}`,
-        sections: [pdfSection("Liste du jour", [
-          pdfInfoGrid(tiles.map((tile) => ({ label: tile.label, value: String(tile.value) }))),
-          pdfTable([
-            { header: "N°", render: (_row: DaySheetRow, index) => index + 1, align: "center" },
-            { header: "Nom", render: (row: DaySheetRow) => row.person.name },
-            { header: "Fonction", render: (row: DaySheetRow) => personFunction(row.person) },
-            { header: "Numéro pour le terminal", render: (row: DaySheetRow) => row.person.terminalNumber ?? "—" },
-            { header: "Arrivée", render: (row: DaySheetRow) => timeLabel(row), align: "center" },
-            { header: "État", render: (row: DaySheetRow) => stateLabel(row) },
-            { header: "Origine", render: (row: DaySheetRow) => row.origin },
-          ], rows, "Aucun membre du personnel pour cette sélection.", { fitContent: true }),
-        ].join(""))],
+        // Point C (22/12/2026) : « Numéro terminal », Arrivée, « Statut », sans « Origine », lignes visibles.
+        sections: [staffAttendancePdfSection(tiles, rows)],
       });
     } catch (error) { setPdfError(error); }
     finally { setPdfBusy(false); }

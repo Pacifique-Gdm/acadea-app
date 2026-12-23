@@ -27,7 +27,7 @@ function value(value: unknown) {
 function lines(rows: Array<{ label: string; value: unknown }>) {
   return `<div class="personnel-lines">${rows.map((row) => `
     <div class="personnel-line">
-      <span>${escapePdfHtml(row.label)} :</span>
+      <span>${escapePdfHtml(row.label)}&nbsp;:</span>
       <strong>${escapePdfHtml(value(row.value))}</strong>
     </div>`).join("")}</div>`;
 }
@@ -47,7 +47,7 @@ export async function printPersonnelListPdf(school: School, personnel: Personnel
       { header: "Fonction", render: (item) => isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item) },
       // « — » au lieu de « Non renseignées » : tient sur une ligne (demande de Pacifique, 22/12/2026).
       { header: "Sections", render: (item) => personnelSectionsLabel(item) || "—" },
-      { header: "Téléphone", render: (item) => item.phone || "Non renseigné" },
+      { header: "Téléphone", render: (item) => item.phone?.trim() || "—" },
       // Pas de colonne E-mail : ce n'est que l'identifiant de connexion d'Acadéa, inutile sur papier (Pacifique, 22/12/2026).
       { header: "Statut", render: () => archived ? "Archivé" : "Actif" },
     ], personnel, "Aucun personnel correspondant au filtre sélectionné.", { fitContent: true })],
@@ -84,7 +84,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
       ])}</div><div class="personnel-photo-box"><span class="personnel-photo-label">PHOTO</span>${photo}</div></div>`, { className: "personnel-identification" }),
       pdfSection("COORDONNÉES", lines([
         { label: "Téléphone", value: personnel.phone },
-        ...(!isServicePersonnel(personnel) ? [{ label: "E-mail", value: personnel.email }] : []),
+        // Pas d'e-mail : identifiant de connexion d'Acadéa, inutile sur papier (Pacifique, 22/12/2026).
         { label: "Adresse", value: profile?.address ?? (isServicePersonnel(personnel) ? undefined : personnel.address) },
       ]), { className: "personnel-coordinates" }),
       pdfSection("SITUATION PROFESSIONNELLE", lines([

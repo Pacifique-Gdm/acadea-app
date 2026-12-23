@@ -16,7 +16,8 @@ export function DisciplineBottomNavigation({
   onTab: (tab: DisciplineTab) => void;
 }) {
   const tabs = [
-    { id: "status", label: "Statut", icon: CheckCircle2 },
+    // Point E (22/12/2026) : « Statut » devient « Sanctions » (seul le Directeur de discipline avait cet onglet).
+    { id: "status", label: "Sanctions", icon: CheckCircle2 },
     { id: "attendance", label: "Présence", icon: CalendarDays },
     { id: "messages", label: "Messages", icon: MessageSquare },
     { id: "children", label: "Enfants", icon: Baby },

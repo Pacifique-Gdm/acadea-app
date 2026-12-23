@@ -136,16 +136,19 @@ const FORMULA_LIKE = /^[=+\-@]/;
 const STYLE = { header: 1, text: 2, formulaText: 3, example: 4, title: 5, sentence: 6 } as const;
 
 type Sheet = { name: string; rows: string[][]; widths: number[]; hidden?: boolean; validations?: { range: string; formula: string }[]; textColumns?: number[];
-  /** Première ligne = titres (gras, colorés, figés en haut). Vrai par défaut pour une feuille visible. */
+  /** Titres (gras, colorés, figés en haut). Vrai par défaut pour une feuille visible. */
   header?: boolean;
+  /** Ligne des titres (à partir de 0) : 0 par défaut (fichiers de l'import des élèves). */
+  headerRow?: number;
   /** Style imposé à toute une ligne (numéro de ligne à partir de 0). */
   rowStyles?: Record<number, number> };
 
 function sheetXml(sheet: Sheet) {
   const header = !sheet.hidden && sheet.header !== false;
+  const headerRow = sheet.headerRow ?? 0;
   const cols = sheet.widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"${sheet.textColumns?.includes(index) ? ` style="${STYLE.text}"` : ""}/>`).join("");
-  const styleOf = (rowIndex: number, value: string) => sheet.rowStyles?.[rowIndex] ?? (rowIndex === 0 && header ? STYLE.header : FORMULA_LIKE.test(value) ? STYLE.formulaText : 0);
-  const rows = sheet.rows.map((cells, rowIndex) => `<row r="${rowIndex + 1}"${rowIndex === 0 && header ? ' ht="30" customHeight="1"' : sheet.rowStyles?.[rowIndex] === STYLE.title ? ' ht="24" customHeight="1"' : ""}>${cells.map((value, column) => {
+  const styleOf = (rowIndex: number, value: string) => sheet.rowStyles?.[rowIndex] ?? (rowIndex === headerRow && header ? STYLE.header : FORMULA_LIKE.test(value) ? STYLE.formulaText : 0);
+  const rows = sheet.rows.map((cells, rowIndex) => `<row r="${rowIndex + 1}"${rowIndex === headerRow && header ? ' ht="30" customHeight="1"' : sheet.rowStyles?.[rowIndex] === STYLE.title ? ' ht="24" customHeight="1"' : ""}>${cells.map((value, column) => {
     // Case vide d'une ligne à style imposé (ligne d'exemple) : grisée aussi, sans texte.
     if (value === "") return sheet.rowStyles?.[rowIndex] ? `<c r="${columnName(column)}${rowIndex + 1}" s="${sheet.rowStyles[rowIndex]}"/>` : "";
     const style = styleOf(rowIndex, value);
@@ -153,7 +156,7 @@ function sheetXml(sheet: Sheet) {
   }).join("")}</row>`).join("");
   const validations = sheet.validations?.length
     ? `<dataValidations count="${sheet.validations.length}">${sheet.validations.map((item) => `<dataValidation type="list" allowBlank="1" showErrorMessage="0" sqref="${item.range}"><formula1>${escapeXml(item.formula)}</formula1></dataValidation>`).join("")}</dataValidations>` : "";
-  const pane = header ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' : "";
+  const pane = header ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRow + 1}" topLeftCell="A${headerRow + 2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : "";
   // Impression (feuilles visibles) : paysage, A4, toute la largeur sur une page (jamais une colonne coupée sur une autre page).
   const fit = sheet.hidden ? "" : '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>';
   const print = sheet.hidden ? "" : '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>';
@@ -188,7 +191,7 @@ export function buildXlsx(sheets: Sheet[]): Uint8Array {
   return zipSync(files, { level: 6 });
 }
 
-function download(bytes: Uint8Array, fileName: string) {
+export function downloadXlsx(bytes: Uint8Array, fileName: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: XLSX_TYPE }));
   const link = document.createElement("a");
   link.href = url;
@@ -243,7 +246,7 @@ export function importTemplateBytes({ choices, options, schoolName }: { choices:
 }
 
 export async function downloadImportTemplate(input: { choices: readonly PlacementChoice[]; options: readonly string[]; schoolName: string }) {
-  download(importTemplateBytes(input), "modele-eleves-acadea.xlsx");
+  downloadXlsx(importTemplateBytes(input), "modele-eleves-acadea.xlsx");
 }
 
 /** Lignes refusées, avec la raison à côté : à corriger puis à importer de nouveau. */
@@ -253,5 +256,5 @@ export function refusedRowsBytes(rows: readonly ImportRow[]) {
 }
 
 export async function downloadRefusedRows(rows: readonly ImportRow[]) {
-  download(refusedRowsBytes(rows), "eleves-lignes-refusees.xlsx");
+  downloadXlsx(refusedRowsBytes(rows), "eleves-lignes-refusees.xlsx");
 }

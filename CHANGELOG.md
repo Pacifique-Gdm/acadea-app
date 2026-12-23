@@ -3,9 +3,41 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.93.3] — 2026-12-23 — Correction
+- PDF : l'outil de fabrication des PDF est chargé au moment du PDF, plus au démarrage
+
+## [1.93.2] — 2026-12-23 — Correction
+- Allègement : code découpé, moins à retélécharger après une mise à jour
+
+## [1.93.1] — 2026-12-23 — Correction
+- Petit lot d'affichage n° 3 (Administrateurs et Rechercher à 320, dates jj/mm/aaaa, « — » au lieu de « Non renseigné »)
+
+## [1.93.0] — 2026-12-23 — Fonctionnalité
+- Super admin : Passages des terminaux et Terminaux et appareils (lecture seule, matricule seul)
+
+## [1.92.0] — 2026-12-23 — Fonctionnalité
+- Exporter pour le terminal (onglet Préparer le terminal)
+
+## [1.91.0] — 2026-12-23 — Fonctionnalité
+- PDF d'argent : 11 PDF de plus en vrai texte (contrôle, arriérés, historiques, fiche financière, cas sociaux, Menu Coordination, paiements et dépenses de la Coordination), essayés au centime ; répartition des frais toujours en image
+
+## [1.90.1] — 2026-12-23 — Correction
+- Présence : arrivée en retard en rouge avec R, « Absent » et « En retard » en rouge, « Absent » les jours de cours passés (PDF et écran), titre de classe jamais seul en bas de page ; Empreintes et Cartes › Passages : seulement le premier passage de chaque personne par jour (les suivants restent enregistrés, pour le départ en 2027)
+
+## [1.90.0] — 2026-12-22 — Fonctionnalité
+- Une clé par appareil pour Acadéa Sync : la clé d'avant devient l'appareil « PC », le Super admin ajoute un appareil par son nom, voit son dernier envoi et annule sa clé seule
+
+## [1.89.1] — 2026-12-22 — Correction
+- Départ reporté à 2027 : retiré du lot discipline (PDF du personnel sans colonne Départ, fiche de la semaine avec l'heure d'arrivée seule, plus de libellé « Départ » dans la liste des passages)
+
 ## [1.89.0] — 2026-12-22 — Fonctionnalité
-- Bouton Ajouter et modèle Excel clair : écran Élèves, un seul bouton « Ajouter » (liste « Inscrire un élève » / « Importer les élèves ») pour l'Administrateur et le Secrétaire ; la caissière ne change pas
-- Modèle Excel : feuille « Mode d'emploi » en français, titres plus clairs (les anciens restent lus), ligne grise « EXEMPLE » jamais importée, phrase « Élèves à placer » corrigée, impression sur une page
+- Directeur de discipline : présence, sanctions et PDF
+
+## [1.88.4] — 2026-12-22 — Correction
+- PDF d'argent : mise en page des tableaux (colonnes selon le contenu), montants identiques au centime, toujours en image ; fiche du personnel : « : » jamais seul à la ligne
+
+## [1.88.3] — 2026-12-22 — Correction
+- PDF sans e-mail : liste des parents et fiche individuelle du personnel ; mot composé jamais coupé ; noms de personne sur une ligne
 
 ## [1.88.2] — 2026-12-22 — Correction
 - Liste du personnel en PDF : sans colonne E-mail, tableau dans la marge, noms sur une ligne, « — » pour les sections vides

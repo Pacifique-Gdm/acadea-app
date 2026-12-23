@@ -74,13 +74,13 @@ export function CoordinationStudentRecord({ student, user, coordination, schools
     if (!school || loading || arrearsLoading || detailError || arrearsError) return;
     const currency = resolveSchoolCurrency({ ...school, currency: year.currency ?? school.currency });
     try {
-      await renderAcadPdfPreview({ filename: `fiche-financiere-${student.id}.pdf`, title: "Fiche financière individuelle", school: coordinationPdfInstitution(coordination, school), subtitle: `${student.nom} ${student.postnom ?? ""} ${student.prenom} | ${school.name} | ${year.name}`, sections: [
+      await renderAcadPdfPreview({ vectorText: true, filename: `fiche-financiere-${student.id}.pdf`, title: "Fiche financière individuelle", school: coordinationPdfInstitution(coordination, school), subtitle: `${student.nom} ${student.postnom ?? ""} ${student.prenom} | ${school.name} | ${year.name}`, sections: [
         pdfSection("Frais de l'année sélectionnée", pdfTable([
           { header: "Frais", render: (row) => row.feeName },
           { header: "Attendu", render: (row) => formatCurrencyMoney(row.expected, currency), align: "right" },
           { header: "Payé", render: (row) => formatCurrencyMoney(row.paid, currency), align: "right" },
           { header: "Restant", render: (row) => formatCurrencyMoney(row.remaining, currency), align: "right" },
-        ], getStudentFeeSummaries(student, financial.feeTypes, financial.payments), "Aucun frais.")),
+        ], getStudentFeeSummaries(student, financial.feeTypes, financial.payments), "Aucun frais.", { fitContent: true })),
         historicalArrearsPdfSection(arrears),
       ] });
     } catch { setDetailError("Impossible de générer le PDF."); }

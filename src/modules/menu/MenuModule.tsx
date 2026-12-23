@@ -945,7 +945,8 @@ export function MenuModule({
     if (sectionId === "classVisits" && canReadAdmin) return <ClassVisitsContent scope={{ uid: user.id, schoolId: school.id, schoolYearId: selectedYear.id }} canWrite={false} canDelete readOnlyYear={isArchivedContext} pdf={{ school, year: selectedYear }} />;
     if (sectionId === "socialSupport" && canViewSocialSupport) return <SocialSupportDrawer user={user} school={school} years={years} data={data} readOnly={isArchivedContext} />;
     // Lot 2 présence (maquette P2b validée par Pacifique) : enseignants et personnel, avec le Secrétaire.
-    if (sectionId === "biometrics" && canReadAdmin) return <PresenceDeskPage schoolId={school.id} scope="personnel" />;
+    // 22/12/2026 : onglet « Préparer le terminal » (Administrateur seulement ici ; le Secrétaire l'a dans son menu).
+    if (sectionId === "biometrics" && canReadAdmin) return <PresenceDeskPage schoolId={school.id} scope="personnel" terminalExport={{ schoolId: school.id, schoolYearId: selectedYear.id, schoolName: school.name, students: yearData.students }} />;
     // Lot 2 présence (maquette P3) : fiche de présence de TOUT le personnel de l'école.
     if (sectionId === "staffAttendance" && canReadAdmin) return <StaffAttendanceSheet school={school} />;
     if (sectionId === "school") {

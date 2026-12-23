@@ -1,4 +1,6 @@
-import jsPDF from "jspdf";
+// Gain 3 « Alléger Acadéa » (23/12/2026) : jsPDF (≈ 120 Ko compressés) n'est plus chargé au démarrage de
+// l'application, seulement au moment de fabriquer un PDF. Le moteur et le contenu des PDF ne changent pas.
+import type jsPDF from "jspdf";
 import type { Expense, Payment, School, SchoolYear, Student } from "../types";
 import { formatRecordedOperation } from "./operationCurrency";
 import { formatCurrencyMoney, type SchoolCurrency } from "./currency";
@@ -103,6 +105,7 @@ export function pdfInfoGrid(rows: PdfMetric[], options: { className?: string; co
 
 /** Valeur courte gardée sur une ligne en mise en page « fitContent » (matricule, sexe, classe, date). */
 const PDF_FIT_NOWRAP_MAX = 18;
+const PDF_FIT_NAME_MAX = 26;
 
 export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel: string, options: {
   footerHtml?: string;
@@ -119,10 +122,15 @@ export function pdfTable<T>(columns: PdfTableColumn<T>[], rows: T[], emptyLabel:
   const fixedWeights = columns.length > 0 && columns.every((column) => (column.weight ?? 0) > 0);
   const columnWidths = fit && !fixedWeights ? [] : buildPdfColumnWidths(columns, renderedRows);
   const density = columns.length >= 8 ? "pdf-table--dense" : columns.length >= 6 ? "pdf-table--wide" : "pdf-table--standard";
-  const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? escapePdfHtml(value) : escapePdfHtml(value);
+  const cellHtml = (value: string | number) => fit ? pdfBreakableEmailHtml(String(value)) ?? pdfHyphenatedWordsHtml(String(value)) : escapePdfHtml(value);
   // Nombre, montant ou téléphone (« 450 000,50 FC », « +243 99 000 11 22 ») : jamais coupé, même pour un tableau large.
   const keepLine = (value: string | number) => fit && String(value).length <= 26 && /^[+\u2212-]?[\d\s\u00a0\u202f.,/:]+\s?(?:\$|FC|USD|CDF|%)?$/.test(String(value).trim()) ? " pdf-keepline" : "";
-  const nowrap = (value: string | number) => fit && String(value).length <= PDF_FIT_NOWRAP_MAX && !String(value).includes("\n") ? " pdf-nowrap" : "";
+  // Valeur courte, ou nom de personne (sans virgule ni chiffre, 26 signes au plus) : sur une ligne tant que le tableau tient dans la marge.
+  const nowrap = (value: string | number) => {
+    const text = String(value);
+    if (!fit || text.includes("\n")) return "";
+    return text.length <= PDF_FIT_NOWRAP_MAX || (text.length <= PDF_FIT_NAME_MAX && !/[,;\d]/.test(text)) ? " pdf-nowrap" : "";
+  };
 
   return `
     <table class="${density}${fit ? " pdf-table--fit" : ""}">
@@ -161,6 +169,13 @@ function pdfBreakableEmailHtml(value: string) {
   if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)) return undefined;
   const parts = value.replace("@", "@\u0000").replace(/\./g, "\u0000.").split("\u0000").filter(Boolean);
   return parts.map((part) => `<span class="pdf-email-part">${escapePdfHtml(part)}</span>`).join("<wbr>");
+}
+
+/** Mot composé (« Ange-Désiré », « Kabeya-Ilunga ») gardé en un seul morceau : retour à la ligne seulement entre les mots (22/12/2026). */
+function pdfHyphenatedWordsHtml(value: string) {
+  if (!/\p{L}-\p{L}/u.test(value)) return escapePdfHtml(value);
+  // Un seul morceau pour toute la cellule (la cellule range ses morceaux sans espace entre eux), le mot composé insécable dedans.
+  return `<span>${value.split(/(\s+)/).map((part) => /\p{L}-\p{L}/u.test(part) ? `<span class="pdf-email-part">${escapePdfHtml(part)}</span>` : escapePdfHtml(part)).join("")}</span>`;
 }
 
 function buildPdfColumnWidths<T>(columns: PdfTableColumn<T>[], renderedRows: Array<Array<string | number>>) {
@@ -205,16 +220,19 @@ export async function renderAcadPdfPreview({ filename, title, school, year, subt
   const profileEnabled = import.meta.env.DEV || ["staging", "preview"].includes(import.meta.env.VITE_APP_ENV ?? "");
   const profileStart = performance.now();
   const layout = getPdfLayout(pdfSettings, orientation);
-  const doc = new jsPDF({ unit: "mm", format: layout.jsPdfFormat, orientation, compress: true });
-  // Lot Accueil (5/12/2026) : le PDF porte son vrai nom (affiché par le lecteur de PDF) au lieu d'un code.
-  doc.setProperties({ title: filename.replace(/\.pdf$/i, "") });
-  doc.viewerPreferences({ DisplayDocTitle: true });
-  const engineReadyAt = performance.now();
+  // Le moteur est demandé tout de suite (en parallèle) ; la fenêtre de chargement s'ouvre sans l'attendre.
+  const engine = import("jspdf");
   const viewer = openPdfViewerShell({ filename, title });
   // Toute la fabrication est protégée : une erreur, même avant le dessin des pages, remplace le chargement par un
   // message clair, jamais un chargement sans fin. Le code de fabrication et son ordre ne changent pas.
   const element = document.createElement("div");
   try {
+    const { default: JsPdf } = await engine;
+    const doc = new JsPdf({ unit: "mm", format: layout.jsPdfFormat, orientation, compress: true });
+    // Lot Accueil (5/12/2026) : le PDF porte son vrai nom (affiché par le lecteur de PDF) au lieu d'un code.
+    doc.setProperties({ title: filename.replace(/\.pdf$/i, "") });
+    doc.viewerPreferences({ DisplayDocTitle: true });
+    const engineReadyAt = performance.now();
     const logoDataUrl = await loadLogoDataUrl(await loadSchoolLogo(school));
     const resourcesReadyAt = performance.now();
     element.className = "acadea-pdf";
