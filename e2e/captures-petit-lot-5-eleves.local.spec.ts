@@ -120,7 +120,7 @@ test("petit lot d'affichage n° 5 : écran Élèves, bouton PDF et tableau (capt
     await f.put(`classes/${p1}`, { ...base, id: p1, name: "1ère Primaire", section: "Primaire", active: true, createdAt: now });
     for (let index = 0; index < 12; index += 1) {
       const id = `s${index}-${f.tag}`;
-      await f.put(`students/${id}`, { ...base, id, matricule: `ACD-26-00${10 + index}`, nom: `Mukendi${index}`, postnom: "Kasongo", prenom: "Patrick", sexe: index % 2 ? "F" : "M", className: "1ère Primaire", classId: p1, section: "Primaire", status: "ACTIVE", birthDate: "2017-04-05", address: "", phone: "", createdAt: now });
+      await f.put(`students/${id}`, { ...base, id, matricule: `ACD-26-00${10 + index}`, nom: `Mukendi${index}`, postnom: "Kasongo", prenom: "Patrick", sexe: index % 2 ? "F" : "M", className: "1ère Primaire", classId: p1, section: "Primaire", status: "ACTIVE", searchArchived: false, sortName: `mukendi${String(index).padStart(2, "0")} kasongo patrick`, birthDate: "2017-04-05", address: "", phone: "", createdAt: now });
     }
     for (const role of ["school_admin", "secretary"] as const) {
       const who = role === "school_admin" ? "administrateur" : "secretaire";
