@@ -60,7 +60,10 @@ test("Super admin en vertical : captures du tiroir d'une école et du terminal",
   try {
     const { page, context } = await f.session(browser, "super_admin", { "/api/manage-school": manageSchool, "/api/provision-school-account": provision });
     try {
-      const version = await page.evaluate(async () => (await (await fetch("/version.json", { cache: "no-store" })).json()).appVersion as string);
+      // Version affichée sous « Déconnexion » (Menu du Super admin).
+      await page.getByRole("button", { name: "Menu", exact: true }).locator("visible=true").last().click();
+      const versionText = (await page.getByLabel("Version de l'application").first().textContent({ timeout: 60_000 })) ?? "";
+      const version = versionText.replace(/^Version\s*/, "").trim();
       mesures.versionAffichee = version;
       expect.soft(version, "version affichée").toBe(expectedVersion);
       for (const [width, height] of SIZES) {
