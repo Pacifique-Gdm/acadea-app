@@ -217,6 +217,17 @@ export function passageRoles(passages: BiometricPassageRow[]) {
   return roles;
 }
 
+/**
+ * Liste des passages (décision de Pacifique, 22/12/2026) : seulement le PREMIER passage compté de chaque personne par
+ * jour ; les passages suivants ne s'affichent pas (ni dans la liste ni dans son compteur). Affichage seulement : tous
+ * les passages restent enregistrés par le serveur (le départ pourra être calculé en 2027). Les passages qui ne comptent
+ * pas (à vérifier, numéro inconnu, jour sans classe, ignoré) restent affichés comme avant.
+ */
+export function firstPassagesOnly(passages: BiometricPassageRow[]) {
+  const roles = passageRoles(passages);
+  return passages.filter((passage) => roles.get(passage.id) !== "extra");
+}
+
 /** Libellé d'un passage dans la liste : un passage en plus ne dit jamais « En retard ». */
 export function passageRoleLabel(role: PassageRole | undefined, outcome: string | null | undefined, gender?: string | null) {
   if (role === "extra") return "Passage en plus";

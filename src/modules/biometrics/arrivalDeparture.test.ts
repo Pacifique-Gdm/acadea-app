@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AttendanceRecord } from "../../types";
 import type { BiometricDeskPerson, BiometricPassageRow } from "../../services/provisioning";
-import { buildDaySheet, dayArrival, passageRoleLabel, passageRoles } from "./presenceDesk";
+import { buildDaySheet, dayArrival, firstPassagesOnly, passageRoleLabel, passageRoles } from "./presenceDesk";
 import { applyRedText, pastSchoolDayFor, plainCellText, staffArrivalText, staffAttendancePdfSection, staffStatusText, weeklyAttendancePdfSections, weeklyCellText, weeklyDayIsAbsent, weeklyLegend } from "../../utils/attendancePdf";
 
 const NBSP = String.fromCharCode(0xa0);
@@ -49,6 +49,25 @@ describe("règle de l'arrivée (départ reporté à 2027)", () => {
     const lateDay = [passage("07:45", "late"), passage("15:30", "late")];
     expect(buildDaySheet([teacher], lateDay).rows[0].state).toBe("late");
     expect(passageRoleLabel(passageRoles(lateDay).get(lateDay[0].id), "late")).toBe("En retard");
+  });
+
+  it("liste des passages : seulement le 1er passage de chaque personne par jour ; les suivants cachés (jamais supprimés)", () => {
+    const morning = passage("07:20", "present");
+    const noon = passage("12:00", "late");
+    const evening = passage("15:30", "late");
+    const other = passage("07:40", "late", { personId: "2" });
+    const otherDay = passage("07:10", "present", { localDate: "2026-12-21" });
+    const toCheck = passage("16:00", "to_check");
+    const unknown = passage("08:00", "unknown_person", { personId: null, personType: null });
+    const all = [evening, morning, noon, other, otherDay, toCheck, unknown];
+    expect(firstPassagesOnly(all).map((item) => item.id)).toEqual([morning.id, other.id, otherDay.id, toCheck.id, unknown.id]);
+    expect(all).toHaveLength(7);
+    // Le compteur de l'onglet et la liste (téléphone et ordinateur) lisent la liste filtrée ; « À traiter » est inchangé.
+    const desk = readFileSync(new URL("./PresenceDeskPage.tsx", import.meta.url), "utf8");
+    expect(desk).toContain("const shownPassages = useMemo(() => firstPassagesOnly(passages), [passages]);");
+    expect(desk).toContain("detail: `${shownPassages.length} aujourd'hui`");
+    expect(desk.match(/shownPassages\.map\(/g)).toHaveLength(2);
+    expect(desk).not.toMatch(/\{passages\.map\(/);
   });
 
   it("passage ignoré ou encore à vérifier : jamais l'arrivée", () => {
