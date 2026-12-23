@@ -174,9 +174,10 @@ test("petit lot d'affichage n° 4 : écrans (captures)", async ({ browser }) => 
         await page.waitForTimeout(2000);
         await nav(page, "Élèves");
         await expect(page.locator('main [data-page-line="eleves"] label > input').first()).toBeVisible({ timeout: 60_000 });
-        await shoot(page, "B-secretaire-eleves-options", 'main [data-page-line="eleves"]', (m, where) => {
+        // À 1440, les listes de la barre se terminent par « … » (décision de Pacifique du 21/12/2026) : mesuré, non exigé.
+        await shoot(page, "B-secretaire-eleves-options", 'main [data-page-line="eleves"]', (m, where, size) => {
           expect.soft(m.options, `${where} : liste des options trouvée`).not.toBeNull();
-          if (m.options) expect.soft(m.options.largeurTexte, `${where} : « ${m.options.texte} » coupé`).toBeLessThanOrEqual(m.options.place);
+          if (m.options && size[0] < 640) expect.soft(m.options.largeurTexte, `${where} : « ${m.options.texte} » coupé`).toBeLessThanOrEqual(m.options.place);
         });
       } finally { await context.close(); }
     }

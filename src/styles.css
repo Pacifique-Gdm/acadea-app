@@ -1325,6 +1325,13 @@ html.dark :is(.sphere-icone, .relief-icone) { background: #334155; color: #f1f5f
 @media (min-width: 640px) {
   .sphere-block--icones .sphere-value, .sphere-block--icones .sphere-wait { margin-left: 46px; }
 }
+/* Petit lot d'affichage n° 4 (Pacifique) : sur ordinateur, le chiffre d'une carte qui a une petite phrase dessous
+   (« Parents actifs : avec un élève actif ») remontait plus haut que les chiffres des autres cartes de la même ligne.
+   Le chiffre se place toujours juste sous le titre (même hauteur partout) ; la petite phrase dessous, alignée sur lui. */
+@media (min-width: 640px) {
+  .sphere-block--icones .sphere-value { margin-top: 0; }
+  .sphere-block--icones .sphere-detail { margin-left: 46px; }
+}
 /* Accueil du Super admin (10/12/2026, demande de Pacifique) : 3 cartes par ligne sur téléphone aussi, même sans icône. */
 @media (max-width: 639px) {
   .sphere-trois .sphere-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
