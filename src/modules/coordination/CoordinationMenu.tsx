@@ -180,8 +180,8 @@ export function CoordinationMenu({ coordination, schools, selectedSchoolId, onSc
         { header: "Montant", render: (item) => formatCurrencyMoney(item.amount, group.currency) },
       ], group.cashInflowRows, "Aucune autre entrée de caisse.", { fitContent: true }),
     )));
-    // Vrai texte pour les listes sans montant (personnel, années, historique) ; types de frais et finances : après accord.
-    await renderAcadPdfPreview({ vectorText: kind === "personnel" || kind === "years" || kind === "history", filename: `coordination-${kind}-${drawerSchoolId || "toutes"}.pdf`, title: `Coordination — ${items.find(([key]) => key === kind)?.[1] ?? "Document"}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: context, sections });
+    // Vrai texte pour tous (types de frais et finances : essayés au centime au vrai écran, oui de Pacifique du 22/12/2026).
+    await renderAcadPdfPreview({ vectorText: true, filename: `coordination-${kind}-${drawerSchoolId || "toutes"}.pdf`, title: `Coordination — ${items.find(([key]) => key === kind)?.[1] ?? "Document"}`, school: coordinationPdfInstitution(coordination, contextSchool), subtitle: context, sections });
   }
 
   async function saveSettings() { if (user.role !== "coordination_admin" || settingsBusy) return; setSettingsBusy(true); setError(""); try { await updateCoordinationSettings(settingsForm); typedTextSaved(); } catch (cause) { setError(userFacingError(cause, "Enregistrement impossible.")); } finally { setSettingsBusy(false); } }

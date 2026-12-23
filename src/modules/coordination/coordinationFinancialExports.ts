@@ -70,7 +70,7 @@ export async function exportCoordinationFinancialTransactions({
       { header: "Montant", render: (expense) => (formatCurrencyMoney(expense.amount, currency)) },
     ], (rows as Expense[]).filter((expense) => expense.currency === currency), "Aucune dépense dans cette devise.", { fitContent: true })));
 
-  await renderAcadPdfPreview({
+  await renderAcadPdfPreview({ vectorText: true,
     filename: `coordination-${source}-${kind}-${selectedSchoolId || "toutes"}.pdf`,
     title: `${kind === "payments" ? "Paiements" : "Dépenses"} — Coordination`,
     school: coordinationPdfInstitution(coordination, contextSchool),

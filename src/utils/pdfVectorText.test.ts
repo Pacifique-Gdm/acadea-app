@@ -113,26 +113,33 @@ describe("PDF en vrai texte : bascule et périmètre", () => {
   });
 
   // Les PDF qui contiennent des montants restent en image tant que Pacifique n'a pas validé les chiffres avant / après.
-  it("PDF d'argent : seuls les 8 essayés au centime avec le vrai code (oui de Pacifique) sont en vrai texte", () => {
+  it("PDF d'argent : seuls les 19 essayés au centime avec le vrai code (oui de Pacifique) sont en vrai texte", () => {
     const read = (file: string) => readFileSync(join(__dirname, "..", file), "utf8");
     const count = (source: string) => (source.match(/vectorText:\s*true/g) ?? []).length;
-    // Les 8 : reçu, dépense, remboursement (pdf.ts), bulletin de paie et avance (même fonction), rapport financier,
+    const calls = (source: string) => source.split("renderAcadPdfPreview({").length - 1;
+    // Les 8 (1.88.0) : reçu, dépense, remboursement (pdf.ts), bulletin de paie et avance (même fonction), rapport financier,
     // tableau de bord de l'école, tableau de bord de la coordination.
-    const switched: Record<string, number> = { "utils/pdf.ts": 3, "utils/personnelPayrollPdf.ts": 1, "utils/reportPdf.ts": 1, "utils/dashboardPdf.ts": 1, "modules/coordination/coordinationDashboardPdf.ts": 1 };
+    // Les 11 (oui de Pacifique du 22/12/2026, essayés au centime : 421 montants au vrai écran, 32/32 identiques ;
+    // Paiements / Dépenses de la Coordination essayés au PC avec le vrai code, 10/10 et 6/6) :
+    // contrôle des paiements, rapport d'arriérés, historique individuel (ControlModule) ; historique du contrôle,
+    // historique salaire / prime, rapport d'arriérés, contrôle (CoordinationControl) ; Paiements / Dépenses (coordinationFinancialExports) ;
+    // fiche financière (CoordinationStudentRecord) ; cas sociaux, liste et historique (SocialSupportDrawer) ;
+    // Menu Coordination, types de frais et rapport financier (CoordinationMenu).
+    const switched: Record<string, number> = {
+      "utils/pdf.ts": 3, "utils/personnelPayrollPdf.ts": 1, "utils/reportPdf.ts": 1, "utils/dashboardPdf.ts": 1, "modules/coordination/coordinationDashboardPdf.ts": 1,
+      "modules/control/ControlModule.tsx": 3, "modules/coordination/CoordinationControl.tsx": 4, "modules/coordination/coordinationFinancialExports.ts": 1,
+      "modules/coordination/CoordinationStudentRecord.tsx": 1, "modules/menu/SocialSupportDrawer.tsx": 1, "modules/coordination/CoordinationMenu.tsx": 1,
+    };
     for (const [file, expected] of Object.entries(switched)) expect(count(read(file)), file).toBe(expected);
+    for (const file of Object.keys(switched).filter((name) => name.startsWith("modules/"))) expect(calls(read(file)), file).toBe(switched[file]);
     const pdf = read("utils/pdf.ts");
     for (const name of ["generateReceiptPdf", "generateExpensePdf", "generateRefundPdf"]) {
       const body = pdf.slice(pdf.indexOf(`export async function ${name}(`));
       expect(body.slice(0, body.indexOf("\nexport ", 10)), name).toMatch(/renderAcadPdfPreview\(\{ vectorText: true,/);
     }
-    // Les 12 autres PDF d'argent restent en image tant que Pacifique n'a pas vu leurs chiffres.
-    const locked = [
-      "modules/control/ControlModule.tsx", "modules/coordination/CoordinationControl.tsx", "modules/coordination/coordinationFinancialExports.ts",
-      "modules/coordination/CoordinationStudentRecord.tsx", "modules/menu/FeeAllocationDrawer.tsx", "modules/menu/SocialSupportDrawer.tsx",
-    ];
-    for (const file of locked) expect(read(file), file).not.toMatch(/vectorText:\s*true/);
-    const menu = read("modules/coordination/CoordinationMenu.tsx");
-    expect(menu).toContain('vectorText: kind === "personnel" || kind === "years" || kind === "history"');
+    // La répartition des frais reste en image : elle n'a pas pu être essayée au vrai écran (oui de Pacifique, condition 3).
+    expect(read("modules/menu/FeeAllocationDrawer.tsx")).not.toMatch(/vectorText:\s*true/);
+    expect(read("modules/coordination/CoordinationMenu.tsx")).toContain("renderAcadPdfPreview({ vectorText: true,");
   });
 
   it("tous les autres PDF (sans montant) sont en vrai texte", () => {
