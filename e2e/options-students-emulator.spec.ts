@@ -53,7 +53,7 @@ test("PR31 : renommage réel, sessions ouvertes, références, tableaux et PDF",
       // Les deux sessions étaient ouvertes avant le renommage : ni reload ni reconnexion.
       await expect(page.locator('select option[value="Sciences"]').last()).toHaveText("Technologies");
       await page.getByRole("button", { name: "Fermer le formulaire élève" }).click();
-      await page.getByRole("button", { name: "PDF", exact: true }).click();
+      await page.getByRole("button", { name: "Télécharger le PDF", exact: true } /* petit lot n° 5 : icône seule */).click();
       await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 45_000 });
       const bytes = new Uint8Array(await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer()))));
       expect(bytes.length).toBeGreaterThan(1000);

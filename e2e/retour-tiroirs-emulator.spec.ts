@@ -80,7 +80,11 @@ test("Super admin : tiroir dans un tiroir dans un tiroir, ✕, Retour et Annuler
     await openEdit();
     await shots(page, "trois-tiroirs");
     // Retour du téléphone : le tiroir du dessus seulement.
+    const where = () => page.evaluate(() => `${JSON.stringify(history.state)} ${history.length} [${Array.from(document.querySelectorAll("[role=dialog]"), (d) => d.getAttribute("aria-label") || d.querySelector("h2")?.textContent).join(" | ")}]`);
+    console.log("AVANT RETOUR :", await where());
     await page.evaluate(() => history.back());
+    await page.waitForTimeout(1500);
+    console.log("APRÈS RETOUR :", await where());
     await expect(edit).toHaveCount(0);
     await expect(accounts).toBeVisible();
     await expect(school).toBeVisible();

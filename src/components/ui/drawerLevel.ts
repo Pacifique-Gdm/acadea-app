@@ -46,13 +46,12 @@ export function BackLevel({ open = true, close }: { open?: boolean; close: () =>
 /**
  * Ce que font la croix ✕, Échap et le Retour du téléphone d'un tiroir, du plus haut niveau au plus bas :
  * 1. une petite fenêtre ou confirmation posée dessus (la dernière) ; 2. le retour d'un niveau donné par le contenu ;
- * 3. le bouton « Annuler » d'un formulaire ouvert dans le tiroir ; 4. sinon, fermer le tiroir.
+ * 3. sinon, fermer le tiroir.
  */
-export function chooseDrawerClose(levels: DrawerLevel[], hasCancel: () => boolean):
-  { kind: "above" | "back"; run: () => void } | { kind: "cancel" | "leave" } {
+export function chooseDrawerClose(levels: DrawerLevel[]): { kind: "above" | "back"; run: () => void } | { kind: "leave" } {
   const above = levels.filter((level) => level.above && level.back).at(-1)?.back;
   if (above) return { kind: "above", run: above };
   const back = levels.find((level) => !level.above && level.back)?.back;
   if (back) return { kind: "back", run: back };
-  return hasCancel() ? { kind: "cancel" } : { kind: "leave" };
+  return { kind: "leave" };
 }

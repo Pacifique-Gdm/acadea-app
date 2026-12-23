@@ -26,7 +26,7 @@ test.describe("responsive Administrateur", () => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await openAdminTab(page, "Élèves");
       await expect(page.getByPlaceholder("Rechercher")).toBeVisible();
-      await expect(page.getByRole("button", { name: "PDF", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Télécharger le PDF", exact: true } /* petit lot n° 5 : icône seule */)).toBeVisible();
       await expectNoGlobalOverflow(page, `Élèves ${viewport.name}`);
       await expectLocalTableOverflow(page);
 
@@ -101,7 +101,7 @@ async function validateStudentsInteractions(page: Page) {
     await openAdminTab(page, "Élèves");
   }
 
-  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await page.getByRole("button", { name: "Télécharger le PDF", exact: true } /* petit lot n° 5 : icône seule */).click();
   await expect(page.locator("iframe[data-pdf-frame]")).toBeVisible({ timeout: 30_000 });
   await page.locator("button[data-pdf-close]").click();
 }
@@ -129,7 +129,7 @@ async function validateControlInteractions(page: Page) {
   await expect(historyDrawer.getByPlaceholder("Rechercher par nom ou matricule")).toBeVisible();
   await page.getByRole("button", { name: /Fermer l'historique/ }).click();
 
-  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await page.getByRole("button", { name: "Télécharger le PDF", exact: true } /* petit lot n° 5 : icône seule */).click();
   await expect(page.locator("iframe[data-pdf-frame]")).toBeVisible({ timeout: 30_000 });
   await page.locator("button[data-pdf-close]").click();
 }

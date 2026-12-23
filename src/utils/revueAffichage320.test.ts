@@ -66,7 +66,8 @@ describe("revue à 320 px : composants", () => {
       "../modules/parent/ParentPublishedGradesDrawer.tsx", "../modules/secretary/SecretaryCorrespondenceModule.tsx", "../modules/secretary/SecretaryReportsModule.tsx",
       "../modules/studies/SchoolCalendarDrawer.tsx", "../modules/studies/StudySchedulesModule.tsx", "../modules/studies/StudyTeachersModule.tsx",
       "../modules/teacher/ConsolidatedGradesView.tsx", "../components/discipline/DisciplineAttendanceDrawer.tsx",
-    ]) expect(lire(chemin), chemin).toContain("<ReliefTable simple>");
+      // Petit lot n° 5 (Pacifique) : Élèves, barre au-dessus du tableau à l'horizontale (toujours visible).
+    ]) expect(lire(chemin), chemin).toContain(chemin.endsWith("StudentsModule.tsx") ? "<ReliefTable simple barreEnHautALHorizontale>" : "<ReliefTable simple>");
   });
 
   it("l'horaire publié ouvert dans une page a sa barre, et ses filtres passent sur 2 lignes sous 360 px", () => {

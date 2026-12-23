@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { chooseDrawerClose, type DrawerLevel } from "./drawerLevel";
-import { innerCancel } from "./AdminDrawer";
 import { createPhoneBack, TOP_STEP } from "./phoneBack";
 
 // 23/12/2026, demande de Pacifique : ✕, Retour du téléphone et « Annuler » reviennent d'un seul niveau,
@@ -14,62 +13,22 @@ describe("croix ✕ et Retour d'un tiroir : le niveau le plus haut seulement", (
   const level = (name: string, extra: Partial<DrawerLevel> = {}): DrawerLevel => ({ back: () => log.push(name), ...extra });
 
   it("une confirmation posée dessus se ferme en premier, la dernière ouverte d'abord", () => {
-    const choice = chooseDrawerClose([level("formulaire"), level("liste", { above: true }), level("question", { above: true })], () => true);
+    const choice = chooseDrawerClose([level("formulaire"), level("liste", { above: true }), level("question", { above: true })]);
     expect(choice.kind).toBe("above");
     if (choice.kind === "above") choice.run();
     expect(log.at(-1)).toBe("question");
   });
 
   it("une confirmation fermée (sans retour) ne compte plus : on passe au niveau du contenu", () => {
-    const choice = chooseDrawerClose([{ above: true }, level("fiche")], () => true);
+    const choice = chooseDrawerClose([{ above: true }, level("fiche")]);
     expect(choice.kind).toBe("back");
     if (choice.kind === "back") choice.run();
     expect(log.at(-1)).toBe("fiche");
   });
 
-  it("sans niveau donné par le contenu : le « Annuler » du formulaire ouvert, sinon fermer le tiroir", () => {
-    expect(chooseDrawerClose([{ dirty: true }], () => true).kind).toBe("cancel");
-    expect(chooseDrawerClose([], () => false).kind).toBe("leave");
-  });
-});
-
-/** Petit faux document : juste ce que `innerCancel` lit. */
-function fakeButton(text: string, panel: unknown, options: { disabled?: boolean; hidden?: boolean } = {}) {
-  return {
-    textContent: ` ${text} `,
-    disabled: options.disabled ?? false,
-    closest: (selector: string) => (selector === "[data-drawer-panel]" ? panel : null),
-    getClientRects: () => (options.hidden ? [] : [{}]),
-  };
-}
-function fakePanel(make: (panel: unknown) => unknown[]) {
-  const panel: { querySelector: (selector: string) => unknown } = { querySelector: () => null };
-  const buttons = make(panel);
-  panel.querySelector = (selector: string) => (selector === ":scope > [data-drawer-body]" ? { querySelectorAll: () => buttons } : null);
-  return panel as unknown as HTMLElement;
-}
-
-describe("« Annuler » d'un formulaire ouvert dans le tiroir", () => {
-  it("prend le dernier « Annuler » visible de ce tiroir, pas celui d'un tiroir posé dessus", () => {
-    const other = {};
-    let wanted: unknown;
-    const panel = fakePanel((self) => [fakeButton("Annuler", self), wanted = fakeButton("Annuler", self), fakeButton("Annuler", other), fakeButton("Enregistrer", self), fakeButton("Annuler", self, { hidden: true })]);
-    expect(innerCancel(panel, { current: null })).toBe(wanted);
-  });
-
-  it("aucun « Annuler » : rien (la croix ferme alors le tiroir)", () => {
-    expect(innerCancel(fakePanel((self) => [fakeButton("Fermer", self)]), { current: null })).toBeNull();
-    expect(innerCancel(null, { current: null })).toBeNull();
-  });
-
-  it("un « Annuler » déjà utilisé et toujours là n'est pas repris : jamais de croix sans effet", () => {
-    let button: unknown;
-    const panel = fakePanel((self) => [button = fakeButton("Annuler", self)]);
-    expect(innerCancel(panel, { current: button as HTMLButtonElement })).toBeNull();
-  });
-
-  it("un « Annuler » bloqué pendant un enregistrement n'est pas cliqué", () => {
-    expect(innerCancel(fakePanel((self) => [fakeButton("Annuler", self, { disabled: true })]), { current: null })).toBeNull();
+  it("sans niveau donné par le contenu : fermer le tiroir", () => {
+    expect(chooseDrawerClose([{ dirty: true }]).kind).toBe("leave");
+    expect(chooseDrawerClose([]).kind).toBe("leave");
   });
 });
 
