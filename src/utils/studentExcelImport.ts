@@ -24,7 +24,12 @@ export const IMPORT_MAX_ROWS = 500;
 const RESERVED_NAMES = new Set(["__proto__", "constructor", "prototype"]);
 // 21/12/2026 (décision de Pacifique) : AUCUN téléphone dans l'import. Le numéro des parents sert de mot de passe
 // temporaire : il ne doit pas circuler dans un fichier Excel. Une colonne « Téléphone » d'un fichier d'école est ignorée.
-export const IMPORT_HEADERS = ["Nom", "Post-nom", "Prénom", "Sexe (M/F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités)", "Sous-classe"] as const;
+// 22/12/2026 (accord de Pacifique) : titres plus clairs. L'import ne lit que le début du titre (« Sexe », « Option »,
+// « Sous »…) : les fichiers remplis avec les anciens titres (« Sexe (M/F) », « Option (Humanités) », « Sous-classe ») restent acceptés.
+export const IMPORT_HEADERS = ["Nom", "Post-nom", "Prénom", "Sexe (M ou F)", "Date de naissance (jj/mm/aaaa)", "Classe", "Option (Humanités seulement)", "Sous-classe (si la classe en a une)"] as const;
+/** Nom de la ligne d'exemple grise du modèle : une ligne dont le Nom est « EXEMPLE » n'est JAMAIS importée (accord de Pacifique, 22/12/2026). */
+export const EXAMPLE_ROW_NAME = "EXEMPLE";
+export const EXAMPLE_IGNORED_MESSAGE = "La ligne d'exemple « EXEMPLE » est ignorée.";
 /** La ligne des titres est cherchée dans ces premières lignes (titre de l'école au-dessus, ligne vide…). */
 export const HEADER_SEARCH_ROWS = 5;
 export const PHONE_IGNORED_MESSAGE = "La colonne Téléphone est ignorée.";
@@ -142,6 +147,8 @@ export type ImportRow = {
 export type ImportAnalysis = { rows: ImportRow[]; ready: number; toPlace: number; refused: number; error?: string;
   /** Une colonne Téléphone était dans le fichier : elle n'a pas été lue. */
   phoneColumnIgnored?: boolean;
+  /** La ligne d'exemple « EXEMPLE » du modèle était encore là : elle n'a pas été lue. */
+  exampleRowIgnored?: boolean;
   /** Numéro de ligne Excel des titres (1 pour le modèle). */
   headerLine?: number };
 const NO_ROWS = { rows: [], ready: 0, toPlace: 0, refused: 0 };
@@ -177,9 +184,13 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
   const column = (field: Field) => header.indexOf(field);
   // Seules les colonnes reconnues sont lues : le téléphone et les colonnes inconnues ne le sont jamais.
   const known = new Set(REQUIRED_COLUMNS.concat(["option", "subClass"]).map(column).filter((index) => index >= 0));
-  const body = sheetRows.slice(headerIndex + 1).map((cells, index) => ({ cells: cells ?? [], line: headerIndex + index + 2 }))
+  const filled = sheetRows.slice(headerIndex + 1).map((cells, index) => ({ cells: cells ?? [], line: headerIndex + index + 2 }))
     .filter(({ cells }) => cells.some((cell, index) => known.has(index) && cellText(cell as CellValue) !== ""));
-  if (!body.length) return { ...NO_ROWS, phoneColumnIgnored, headerLine: headerIndex + 1, error: "Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres." };
+  // Ligne d'exemple du modèle (Nom « EXEMPLE », majuscules et accents sans importance) : jamais un élève.
+  const isExample = ({ cells }: { cells: CellValue[] }) => plain(cellText(cells[column("nom")] as CellValue)) === plain(EXAMPLE_ROW_NAME);
+  const exampleRowIgnored = filled.some(isExample);
+  const body = filled.filter((row) => !isExample(row));
+  if (!body.length) return { ...NO_ROWS, phoneColumnIgnored, exampleRowIgnored, headerLine: headerIndex + 1, error: "Le fichier ne contient aucun élève : remplissez une ligne par élève sous les titres." };
   if (body.length > IMPORT_MAX_ROWS) return { ...NO_ROWS, error: `Trop de lignes (${body.length}) : ${IMPORT_MAX_ROWS} élèves au plus par fichier. Coupez le fichier en plusieurs.` };
 
   const existing = new Map<string, string>();
@@ -260,7 +271,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     kept.set(key, line);
   }
   return {
-    rows, phoneColumnIgnored, headerLine: headerIndex + 1,
+    rows, phoneColumnIgnored, exampleRowIgnored, headerLine: headerIndex + 1,
     ready: rows.filter((row) => row.state === "ready").length,
     toPlace: rows.filter((row) => row.state === "to-place").length,
     refused: rows.filter((row) => row.state === "refused").length,

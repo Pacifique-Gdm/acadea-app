@@ -10,6 +10,7 @@ import { AgeHomogeneityDrawer, ArchivedStudentsImportDrawer } from "../../compon
 import { AdminDrawer } from "../../components/ui";
 import { LogoutButton } from "../../components/ui/LogoutButton";
 import { STUDENTS_TO_PLACE_DESCRIPTION } from "../../components/students/StudentsToPlaceEntry";
+import { IMPORT_STUDENTS_DESCRIPTION, IMPORT_STUDENTS_TITLE } from "../../components/students/importStudentsLabels";
 import { takePendingMenuFamily } from "../../utils/menuIntent";
 import { MenuFamilies, type MenuFamily, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
 import { ServicePersonnelForm } from "../../components/personnel/ServicePersonnelForm";
@@ -55,6 +56,8 @@ type SecretaryMenuModuleProps = {
   renderStaffChildren?: () => ReactNode;
   /** « Élèves à placer » (année active), dans la famille « Personnes », avec son nombre (comme l'Administrateur). */
   studentsToPlaceTool?: { count: number; render: (trigger: MenuToolTrigger) => ReactNode };
+  /** « Importer les élèves » (23/12/2026) : Administrateur et Secrétaire, juste après « Élèves à placer ». */
+  studentsImportTool?: { render: (trigger: MenuToolTrigger) => ReactNode };
 };
 
 /**
@@ -70,7 +73,7 @@ export function secretaryYearSelector({ data, school, year, onYearChange }: { da
   </label>;
 }
 
-export function SecretaryMenuModule({ user, data, yearData, school, year, onYearChange, updateData, createId, onLogout, valvesUploadsEnabled, maxValveDocumentBytes, initialBiometricView, onBiometricViewChange, renderPublishedTimetable, renderStaffChildren, studentsToPlaceTool }: SecretaryMenuModuleProps) {
+export function SecretaryMenuModule({ user, data, yearData, school, year, onYearChange, updateData, createId, onLogout, valvesUploadsEnabled, maxValveDocumentBytes, initialBiometricView, onBiometricViewChange, renderPublishedTimetable, renderStaffChildren, studentsToPlaceTool, studentsImportTool }: SecretaryMenuModuleProps) {
   const [importDrawerOpen, setImportDrawerOpen] = useState(false);
   const [ageDrawerOpen, setAgeDrawerOpen] = useState(false);
   const [statisticsDrawerOpen, setStatisticsDrawerOpen] = useState(false);
@@ -142,6 +145,7 @@ export function SecretaryMenuModule({ user, data, yearData, school, year, onYear
     ] },
     { id: "personnes", title: "Personnes", subtitle: "Familles, personnel et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
       ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
+      ...(studentsImportTool ? [{ key: "studentsImport", title: IMPORT_STUDENTS_TITLE, description: IMPORT_STUDENTS_DESCRIPTION, icon: Upload, keywords: "excel modele fichier importer eleves inscrire", cardProps: { "data-menu-import-eleves": "" }, render: studentsImportTool.render }] : []),
       { key: "parentsDirectory", title: "Parents / Tuteurs", description: "Annuaire interne des parents liés aux élèves.", icon: UsersRound, onOpen: () => setParentsDrawerOpen(true) },
       // Lot 2 présence (maquette P3 validée par Pacifique) : même fiche que l'Administrateur, tout le personnel.
       { key: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint, onOpen: () => setStaffAttendanceOpen(true) },

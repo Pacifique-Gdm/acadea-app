@@ -8,6 +8,7 @@ import { canReadPublishedTimetable } from "../studies/publishedTimetableService"
 import { Baby, Building2, CalendarClock, ChartPie, CircleUserRound, GraduationCap, KeyRound, Megaphone, SunMoon, Users, Wallet } from "lucide-react";
 import { takePendingMenuFamily } from "../../utils/menuIntent";
 import { STUDENTS_TO_PLACE_DESCRIPTION } from "../../components/students/StudentsToPlaceEntry";
+import { IMPORT_STUDENTS_DESCRIPTION, IMPORT_STUDENTS_TITLE } from "../../components/students/importStudentsLabels";
 import { OwnPasswordEntry } from "../../components/account/OwnPasswordEntry";
 import { SocialSupportDrawer } from "./SocialSupportDrawer";
 import { schoolYearOpeningDecision } from "../../../api/_lib/schoolYearOpening.js";
@@ -105,6 +106,8 @@ type MenuModuleProps = {
   initialBiometricsOpen?: boolean;
   /** Outil « Élèves à placer » (Administrateur de l'école, année active) : nombre et carte avec son tiroir. */
   studentsToPlaceTool?: { count: number; render: (trigger: MenuToolTrigger) => ReactNode };
+  /** « Importer les élèves » (23/12/2026) : Administrateur et Secrétaire, juste après « Élèves à placer ». */
+  studentsImportTool?: { render: (trigger: MenuToolTrigger) => ReactNode };
 };
 
 const schoolUserProvisionLabels: Record<SchoolUserProvisionRole, string> = {
@@ -141,6 +144,7 @@ export function MenuModule({
   maxValveDocumentBytes,
   initialBiometricsOpen = false,
   studentsToPlaceTool,
+  studentsImportTool,
 }: MenuModuleProps) {
   // Famille demandée par le rappel de l'Accueil (« Élèves à placer » → famille « Personnes » dépliée).
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
@@ -1586,6 +1590,7 @@ export function MenuModule({
       ] },
       { id: "personnes", title: "Personnes", subtitle: "Personnel, familles et santé des élèves.", icon: UsersRound, colorClass: "bg-blue-600", tools: [
         ...(studentsToPlaceTool ? [{ key: "studentsToPlace", title: "Élèves à placer", description: STUDENTS_TO_PLACE_DESCRIPTION, icon: Users, badge: studentsToPlaceTool.count, keywords: "sous-classe option placer", render: studentsToPlaceTool.render }] : []),
+        ...(studentsImportTool ? [{ key: "studentsImport", title: IMPORT_STUDENTS_TITLE, description: IMPORT_STUDENTS_DESCRIPTION, icon: Upload, keywords: "excel modele fichier importer eleves inscrire", cardProps: { "data-menu-import-eleves": "" }, render: studentsImportTool.render }] : []),
         ...sectionTool("personnel"),
         ...sectionTool("staffAttendance"),
         ...sectionTool("parentsDirectory"),

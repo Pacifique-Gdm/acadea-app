@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import manageSchool from "../api/manage-school.js";
 import { fixture } from "./support/emulatorRecipe";
+import { openStudentsImportFromMenu } from "./support/importStudentsMenu";
 import { buildXlsx } from "../src/services/studentExcelFile";
 import { IMPORT_HEADERS } from "../src/utils/studentExcelImport";
 import { schoolToday } from "../src/modules/biometrics/presenceDesk";
@@ -201,7 +202,8 @@ test("petit lot d'affichage 1.86.2 (captures)", async ({ browser }) => {
 
         // Import Excel : compte rendu avec le bouton « Ouvrir « Élèves à placer » (1) ».
         await page.setViewportSize({ width: 1440, height: 900 });
-        await page.getByRole("button", { name: "Importer les élèves", exact: true }).click();
+        // 23/12/2026 : « Importer les élèves » est passé dans le Menu (famille « Personnes »).
+        await openStudentsImportFromMenu(page);
         const entry = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
         await expect(entry).toBeVisible();
         const rows = [[...IMPORT_HEADERS], ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"], ["Nsimba", "Lukusa", "Esther", "F", "11/11/2009", "1ère Sciences", "", ""]];
@@ -230,6 +232,8 @@ test("petit lot d'affichage 1.86.2 (captures)", async ({ browser }) => {
         await page.locator('[data-menu-tool="biometrics"]').first().click({ timeout: 30_000 });
         const desk = page.getByRole("dialog", { name: /Empreintes et Cartes/ });
         await expect(desk).toBeVisible({ timeout: 30_000 });
+        // 1.94.0 (PR 388) : « Passages du jour » est derrière l'onglet « Passages ».
+        await desk.locator('[data-tab="passages"]').first().click({ timeout: 30_000 }).catch(() => undefined);
         const passages = desk.locator("section", { has: page.getByRole("heading", { name: "Passages du jour" }) }).first();
         await expect(passages).toContainText("Terminal supprimé (SN-ANCIEN-01)", { timeout: 60_000 });
         const description = await passages.locator("h3 + p").first().textContent();

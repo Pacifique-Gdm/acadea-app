@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import { fixture } from "./support/emulatorRecipe";
+import { openStudentsImportFromMenu } from "./support/importStudentsMenu";
 import { buildXlsx, readXlsxBytes } from "../src/services/studentExcelFile";
 import { CLASSES_SHEET_NAME, IMPORT_HEADERS, PHONE_IGNORED_MESSAGE } from "../src/utils/studentExcelImport";
 
@@ -43,7 +44,7 @@ async function shoot(page: Page, name: string, sizes: readonly (readonly [number
         }
         return rects;
       };
-      const bar = document.querySelector("[data-inscrire-importer]");
+      const bar = document.querySelector("[data-inscrire]");
       const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => {
         const r = button.getBoundingClientRect();
         const range = document.createRange();
@@ -113,30 +114,8 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       const inscrire = page.getByRole("button", { name: "Inscrire un élève", exact: true });
       await expect(inscrire).toBeVisible({ timeout: 60_000 });
       await expect(inscrire).toHaveText("Inscrire un élève");
-      await expect(page.getByRole("button", { name: "Importer les élèves", exact: true })).toHaveText("Importer les élèves");
-      await shoot(page, "1-bouton-inscrire-importer", BOUTON);
-      // Demandes de Pacifique (21/12/2026) : aucun nom coupé ni sur deux lignes, au moins 10 px de vide entre le texte et
-      // chaque bord, « PDF » toujours écrit, pas de défilement de la page ; sur ordinateur, les deux boutons et le PDF sur la
-      // ligne des filtres et « Rechercher » entier ; ailleurs, les deux boutons sur une rangée à eux, en haut.
-      for (const [width, height] of BOUTON) {
-        type Bouton = { texte: string; largeur: number; lignesDuNom: number; coupe: boolean; margeGauche: number; margeDroite: number; rangee: number };
-        const m = mesures[`1-bouton-inscrire-importer-${width}x${height}`] as { boutons: Bouton[]; pdfMot: boolean; pdfSurLaLigneDesFiltres: boolean; pdfSurLaLigneDesBoutons: boolean; boutonsSurLeurRangee: boolean; rechercheEntier: boolean; debordement: number };
-        const where = `${width}x${height}`;
-        expect(m.boutons.map((b) => b.texte), where).toEqual(["Inscrire un élève", "Importer les élèves"]);
-        expect(m.boutons[0].largeur, where).toBe(m.boutons[1].largeur);
-        expect(m.boutons[0].rangee, where).toBe(m.boutons[1].rangee);
-        for (const b of m.boutons) {
-          expect(b.lignesDuNom, `${where} ${b.texte}`).toBe(1);
-          expect(b.coupe, `${where} ${b.texte}`).toBe(false);
-          expect(Math.min(b.margeGauche, b.margeDroite), `${where} ${b.texte}`).toBeGreaterThanOrEqual(10);
-        }
-        expect(m.pdfMot, `${where} : mot « PDF »`).toBe(true);
-        expect(m.debordement, where).toBeLessThanOrEqual(0);
-        if (width >= 1024) {
-          expect(m.pdfSurLaLigneDesFiltres && m.pdfSurLaLigneDesBoutons, `${where} : PDF sur la ligne`).toBe(true);
-          expect(m.rechercheEntier, `${where} : « Rechercher » entier`).toBe(true);
-        } else expect(m.boutonsSurLeurRangee, `${where} : rangée à eux`).toBe(true);
-      }
+      // 23/12/2026 (accord de Pacifique) : « Importer les élèves » est passé dans le Menu (famille « Personnes ») ; l'écran
+      // Élèves garde « Inscrire un élève » seul. Mesures du bouton : e2e/captures-inscrire-menu-import.local.spec.ts.
       // Le formulaire garde son titre complet.
       await page.setViewportSize({ width: 1366, height: 768 });
       await inscrire.click();
@@ -144,7 +123,7 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await shoot(page, "1b-formulaire-inscrire-un-eleve", [[1366, 768]]);
       await page.getByRole("button", { name: "Fermer le formulaire élève" }).first().click();
 
-      await page.getByRole("button", { name: "Importer les élèves", exact: true }).click();
+      await openStudentsImportFromMenu(page);
       const drawer = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
       await expect(drawer).toBeVisible();
       await shoot(page, "2-import-entree", MAIN_ANCIEN);
@@ -155,6 +134,7 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       expect(download.suggestedFilename()).toBe("modele-eleves-acadea.xlsx");
       const template = await readXlsxBytes(new Uint8Array(await readFile(await download.path() as string)));
       expect(template.rows[0]).toEqual([...IMPORT_HEADERS]);
+      expect(template.rows[1][0]).toBe("EXEMPLE");
 
       // Fichier d'une école (comme la maquette) : prêts, à placer, à corriger, et une colonne Téléphone qui doit être IGNORÉE
       // (décision de Pacifique, 21/12/2026 : aucun téléphone par l'import).
