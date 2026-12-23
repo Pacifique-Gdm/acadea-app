@@ -3,7 +3,7 @@
 // - P2b « Enseignants et personnel » : l'Administrateur et le Secrétaire, ensemble, pour tout le personnel.
 // Le serveur choisit ce que chacun voit et vérifie chaque action (jamais une autre école, tout est tracé,
 // une présence saisie à la main n'est jamais remplacée). Aucun écran ne lit la base directement.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Minus } from "lucide-react";
 import {
   acceptBiometricPassageRequest, assignBiometricNumberRequest, countPastBiometricPassagesRequest, ignoreBiometricPassagesRequest, requestBiometricOverview,
@@ -15,7 +15,7 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, dayLateAfter, firstPassagesOnly, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
+  acceptedPassages, byTerminalNumber, dayLateAfter, firstPassagesOnly, searchText, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
@@ -51,8 +51,11 @@ export function Line({ label, children }: { label: string; children: React.React
 const personKey = (personType: string | null, personId: string | null) => `${personType}:${personId}`;
 
 function EnrollState({ label, at, inline = false }: { label: "Empreinte" | "Carte"; at: string | null; inline?: boolean }) {
-  const text = at ? "enregistrée" : "pas encore";
-  if (inline) return <Pill tone={at ? "ok" : "grey"}>{label} : {text}</Pill>;
+  // Téléphone (23/12/2026) : pastille courte « Empreinte » / « Carte », verte avec ✓ si enregistrée, grise avec – sinon.
+  if (inline) return <span title={`${label} : ${at ? "enregistrée" : "pas encore"}`} aria-label={`${label} : ${at ? "enregistrée" : "pas encore"}`}
+    className={`inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${TONE_CLASS[at ? "ok" : "grey"]}`}>
+    {at ? <Check className="h-3 w-3" aria-hidden /> : <Minus className="h-3 w-3" aria-hidden />}{label}
+  </span>;
   return <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-ink">
     {at ? <Check className="h-4 w-4 text-emerald-600" aria-hidden /> : <Minus className="h-4 w-4 text-slate-400" aria-hidden />}{at ? "Enregistrée" : "Pas encore"}
   </span>;
@@ -61,6 +64,8 @@ function EnrollState({ label, at, inline = false }: { label: "Empreinte" | "Cart
 function NumberCell({ person }: { person: BiometricDeskPerson }) {
   return person.terminalNumber ? <span className="whitespace-nowrap font-mono font-bold text-ink">{person.terminalNumber}</span> : <Pill tone="wait">Sans matricule</Pill>;
 }
+
+type TabKey = "numbers" | "passages" | "pending" | "export";
 
 type Props = {
   schoolId: string; scope: "students" | "personnel";
@@ -80,8 +85,9 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   const [filter, setFilter] = useState("");
   /** « Plus tard » : le numéro attribué est replié jusqu'à la prochaine ouverture (rien ne change dans la base). */
   const [later, setLater] = useState<string[]>([]);
-  const [active, setActive] = useState<"numbers" | "passages" | "pending" | "export">("pending");
-  const sections = useRef<Record<string, HTMLDivElement | null>>({});
+  const [search, setSearch] = useState("");
+  /** Onglet choisi ; avant tout choix : « À traiter » s'il reste quelque chose, sinon « Numéros ». */
+  const [chosen, setChosen] = useState<TabKey | null>(null);
   const today = schoolToday(overview?.timeZone);
 
   const load = useCallback(async () => {
@@ -113,7 +119,14 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
     people.forEach((person) => counts.set(groupOf(person), (counts.get(groupOf(person)) ?? 0) + 1));
     return [...counts.entries()].sort((left, right) => left[0].localeCompare(right[0], "fr", { numeric: true }));
   }, [people, groupOf]);
-  const shownPeople = filter ? people.filter((person) => groupOf(person) === filter) : people;
+  // Liste rangée par numéro (PER000001, PER000002…), « Sans matricule » en premier ; recherche par nom ou matricule.
+  const sortedPeople = useMemo(() => [...people].sort(byTerminalNumber), [people]);
+  const needle = searchText(search);
+  const shownPeople = sortedPeople.filter((person) => (!filter || groupOf(person) === filter)
+    && (!needle || searchText(person.name).includes(needle) || searchText(person.terminalNumber ?? "").includes(needle.replace(/[^a-z0-9]/g, ""))));
+  /** « 07 h 12 » aujourd'hui, « 18/12 à 07 h 12 » un autre jour ; rien s'il n'y a aucun passage. */
+  const lastShort = (person: BiometricDeskPerson) => !person.last?.localDate ? null
+    : person.last.localDate === today && person.last.localTime && person.last.outcome !== "to_check" && person.last.outcome !== "incomplete" ? hourText(person.last.localTime) : lastPassageText(person);
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const lateAfter = dayLateAfter(passages);
   const zone = schoolZoneLabel(overview?.timeZone);
@@ -160,34 +173,38 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
     return `${result.counted} passage(s) compté(s) pour le n° ${number}.${manual}`;
   });
 
-  const jump = (target: "numbers" | "passages" | "pending" | "export") => {
-    setActive(target);
-    if (target !== "export") requestAnimationFrame(() => sections.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-
   if (!overview && !loadError) return <LoadingSkeleton label="Chargement des passages et des numéros…" shape="cards" count={3} />;
   if (!overview) return <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être chargés" onRetry={load} />;
 
-  const tabs = [
-    { key: "numbers" as const, title: "Numéros", detail: `${people.length} ${peopleWord}` },
-    { key: "passages" as const, title: "Passages", detail: `${shownPassages.length} aujourd'hui` },
-    { key: "pending" as const, title: "À traiter", detail: String(pendingCount) },
-    ...(terminalExport ? [{ key: "export" as const, title: "Préparer le terminal", detail: "Fichier Excel" }] : []),
+  const active: TabKey = chosen ?? (pendingCount > 0 ? "pending" : "numbers");
+  // Onglets (23/12/2026) : une rangée de petits onglets fixes en haut ; chacun n'affiche que son contenu.
+  // « title » et « detail » sont lus à voix haute ; « short » et « count » sont affichés.
+  const tabs: { key: TabKey; title: string; short: string; detail: string; count?: number; alert?: boolean }[] = [
+    { key: "numbers" as const, title: "Numéros", short: "Numéros", detail: `${people.length} ${peopleWord}`, count: people.length },
+    { key: "passages" as const, title: "Passages", short: "Passages", detail: `${shownPassages.length} aujourd'hui`, count: shownPassages.length },
+    { key: "pending" as const, title: "À traiter", short: "À traiter", detail: pendingCount ? `${pendingCount} à traiter` : "rien à traiter", count: pendingCount, alert: true },
+    ...(terminalExport ? [{ key: "export" as const, title: "Préparer le terminal", short: "Préparer", detail: "fichier Excel" }] : []),
   ];
 
   return <div className="grid min-w-0 gap-4" data-presence-desk={scope}>
-    <div className={`grid gap-2 ${terminalExport ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`} role="tablist" aria-label="Parties de l'écran">
-      {tabs.map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={active === tab.key} onClick={() => jump(tab.key)}
-        className={`grid min-w-0 rounded border px-2 py-2 text-center text-sm font-bold ${active === tab.key ? "border-ink bg-ink text-white" : "border-slate-200 bg-white text-ink"}`}>
-        <span className="break-words">{tab.title}</span><small className={`break-words text-xs font-semibold ${active === tab.key ? "text-white/80" : "text-slate-500"}`}>{tab.detail}</small>
-      </button>)}
+    <div role="tablist" aria-label="Parties de l'écran" data-presence-tabs className="sticky top-0 z-20 -mt-4 flex min-w-0 gap-1 border-b border-slate-200 bg-white pt-2">
+      {tabs.map((tab) => {
+        const selected = active === tab.key;
+        return <button key={tab.key} type="button" role="tab" aria-selected={selected} aria-label={`${tab.title}, ${tab.detail}`} onClick={() => setChosen(tab.key)} data-tab={tab.key}
+          className={`-mb-px flex min-w-0 flex-auto flex-col items-center gap-0.5 border-b-2 px-1 pb-1.5 pt-1 text-xs font-bold leading-tight min-[480px]:flex-none min-[480px]:flex-row min-[480px]:gap-1.5 min-[480px]:px-3 min-[480px]:text-sm ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
+          <span className="whitespace-nowrap">{tab.short}</span>
+          {tab.count === undefined ? null : tab.alert
+            ? tab.count > 0 && <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>
+            : <span className={`whitespace-nowrap text-[11px] font-semibold min-[480px]:text-xs ${selected ? "text-ink" : "text-slate-500"}`}>{tab.count}</span>}
+        </button>;
+      })}
     </div>
     {active === "export" && terminalExport ? <TerminalExportPanel {...terminalExport} people={people} /> : <>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
     {loadError ? <ErrorNotice error={loadError} load="Les passages du terminal n'ont pas pu être rechargés" onRetry={load} /> : null}
 
-    <div ref={(node) => { sections.current.pending = node; }} className="grid min-w-0 scroll-mt-4 gap-4 lg:grid-cols-2">
+    {active === "pending" && <div className="grid min-w-0 gap-4 lg:grid-cols-2" data-tab-panel="pending">
       <Card title="À vérifier : heure du terminal" description={students ? "L'horloge du terminal était fausse : aucune présence n'a été écrite toute seule." : "L'horloge du terminal était fausse : rien n'a été compté tout seul."}>
         {toCheck.length === 0 && accepted.length === 0 && <p className="text-sm text-slate-500">Aucun passage à vérifier.</p>}
         {toCheck.map((passage) => <div key={passage.id} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" data-to-check>
@@ -216,7 +233,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         </div>)}
       </Card>
 
-      <Card title="Numéros inconnus" description="Ce numéro n'est le matricule de personne dans l'école (ancien numéro, faute de frappe…). Il peut être un élève ou un membre du personnel.">
+      <Card title="Numéros inconnus" description="Ce numéro n'est le matricule d'aucune personne de l'école (ancien numéro, faute de frappe…). Il peut être un élève ou un membre du personnel.">
         {unknownNumbers.length === 0 && <p className="text-sm text-slate-500">Aucun numéro inconnu.</p>}
         {unknownNumbers.map((group) => {
           const owner = assigned?.number === group.number ? assigned.name : assignedTo.get(group.number);
@@ -252,20 +269,26 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
           </div>;
         })}
       </Card>
-    </div>
+    </div>}
 
-    <div ref={(node) => { sections.current.numbers = node; }} className="scroll-mt-4">
+    {active === "numbers" && <div data-tab-panel="numbers">
       <Card title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
-        <select className="input" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
-          <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
-          {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
-        </select>
-        {shownPeople.length === 0 && <p className="text-sm text-slate-500">{students ? "Aucun élève dans vos sections." : "Aucun membre du personnel."}</p>}
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
+          <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
+            <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
+            {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
+          </select>
+        </div>
+        {shownPeople.length === 0 && <p className="text-sm text-slate-500">{needle ? "Aucun nom ni matricule ne correspond à la recherche." : students ? "Aucun élève dans vos sections." : "Aucun membre du personnel."}</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-people-list>
-          {shownPeople.map((person) => <div key={personKey(person.personType, person.personId)} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3">
-            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{person.name}</b><NumberCell person={person} /></div>
-            <small className="break-words text-xs text-slate-600">{groupOf(person) === "Enseignants" ? personFunction(person) : groupOf(person)} · dernier passage : {lastPassageText(person)}</small>
-            <div className="flex flex-wrap gap-1"><EnrollState label="Empreinte" at={person.fingerprintAt} inline /><EnrollState label="Carte" at={person.cardAt} inline /></div>
+          {shownPeople.map((person) => <div key={personKey(person.personType, person.personId)} className="grid min-w-0 gap-1 rounded border border-slate-200 px-3 py-2" data-person-card>
+            <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 text-sm text-ink">{person.name}</b><NumberCell person={person} /></div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
+              <span className="min-w-0">{students ? shortClassName(person.className) || "Sans classe" : groupOf(person) === "Enseignants" ? personFunction(person) : groupOf(person)}</span>
+              <span className="flex shrink-0 gap-1"><EnrollState label="Empreinte" at={person.fingerprintAt} inline /><EnrollState label="Carte" at={person.cardAt} inline /></span>
+              {lastShort(person) && <span className="whitespace-nowrap">Dernier passage : {lastShort(person)}</span>}
+            </div>
           </div>)}
         </div>
         {shownPeople.length > 0 && <div className="hidden min-w-0 overflow-x-auto rounded border border-slate-200 min-[900px]:block" data-people-table>
@@ -279,14 +302,14 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
               <td className="px-3 py-2">{students ? shortClassName(person.className) : personFunction(person)}</td>
               <td className="px-3 py-2"><EnrollState label="Empreinte" at={person.fingerprintAt} /></td>
               <td className="px-3 py-2"><EnrollState label="Carte" at={person.cardAt} /></td>
-              <td className="whitespace-nowrap px-3 py-2">{lastPassageText(person)}</td>
+              <td className="whitespace-nowrap px-3 py-2">{lastShort(person) ?? "—"}</td>
             </tr>)}</tbody>
           </table>
         </div>}
       </Card>
-    </div>
+    </div>}
 
-    <div ref={(node) => { sections.current.passages = node; }} className="scroll-mt-4">
+    {active === "passages" && <div data-tab-panel="passages">
       <Card title="Passages du jour" description={[dayText(today), `heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSync ? `dernier envoi ${dateHourText(lastSync, overview.timeZone)}` : nothingReceived ? "aucun envoi reçu" : ""].filter(Boolean).join(" · ")}>
         {shownPassages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu aujourd'hui.</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-passages-list>
@@ -320,7 +343,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
           </table>
         </div>}
       </Card>
-    </div>
+    </div>}
     </>}
   </div>;
 }
