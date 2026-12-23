@@ -134,7 +134,7 @@ export function terminalChoices(input: { schoolId: string; schoolYearId: string;
   return { sections, labels };
 }
 
-/** Feuille complète : lignes 1 à 9 (règles), ligne 10 (titres), puis une personne par ligne. Contact, Email, dates,
+/** Feuille complète : lignes 1 à 9 (règles), ligne 10 (titres), puis une personne par ligne. Contact, E-mail, dates,
  * Card No., Room No. et Floor No. restent TOUJOURS vides (aucun téléphone, aucun e-mail). */
 export function terminalSheetRows(rows: readonly TerminalRow[]): string[][] {
   return [

@@ -9,6 +9,7 @@ import type { BiometricDeskPerson } from "../../services/provisioning";
 import { subscribeToSchoolClasses } from "../../services/schoolSubclasses";
 import { downloadTerminalExport } from "../../services/terminalExportFile";
 import { Notice } from "../../components/ui/Notice";
+import { LoadingSkeleton } from "../../components/ui";
 import {
   LARGE_EXPORT_COUNT, LARGE_EXPORT_MESSAGE, staffTerminalExport, studentTerminalExport, terminalChoices,
   type TerminalChoice, type TerminalExport,
@@ -69,7 +70,7 @@ export function TerminalExportPanel({ schoolId, schoolYearId, schoolName, studen
       </button>
     </div>
     {classesError && choice.kind !== "personnel" && <Notice tone="error" role="alert">Les classes n'ont pas pu être lues. Vérifiez la connexion, puis rouvrez cet onglet.</Notice>}
-    {!classesLoaded && !classesError && choice.kind !== "personnel" && <p className="text-sm text-slate-500">Lecture des classes…</p>}
+    {!classesLoaded && !classesError && choice.kind !== "personnel" && <LoadingSkeleton label="Lecture des classes…" shape="rows" />}
     {result && <div className="grid min-w-0 gap-2" data-terminal-export-report role="status">
       <Notice tone={result.rows.length ? "info" : "wait"}>
         {result.rows.length
