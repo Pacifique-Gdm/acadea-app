@@ -12,8 +12,9 @@ const platform = read("./PlatformModule.tsx");
 const menu = platform.slice(platform.indexOf('<KeptTab id="menu"'), platform.indexOf("<OwnPasswordEntry email={user.email} />"));
 
 describe("Super admin : affichage du Menu, de la barre du bas et de l'Accueil", () => {
-  it("6 outils du Menu au style d'« Apparence » : icône à gauche dans un carré gris clair, plus rien à droite", () => {
-    expect(menu.match(/<PlatformMenuTool /g)).toHaveLength(6);
+  it("8 outils du Menu au style d'« Apparence » : icône à gauche dans un carré gris clair, plus rien à droite", () => {
+    // 22/12/2026 : + « Passages des terminaux » et « Terminaux et appareils » (Super admin, oui de Pacifique).
+    expect(menu.match(/<PlatformMenuTool /g)).toHaveLength(8);
     expect(menu).not.toContain("justify-between");
     expect(menu).not.toContain("group-hover:text-blue-700");
     const tool = platform.slice(platform.indexOf("function PlatformMenuTool"), platform.indexOf("function StatusPill"));

@@ -1083,3 +1083,23 @@ describe("une clé par appareil (22/12/2026)", () => {
     await expect(receive(db, phone.key, body([]))).rejects.toMatchObject({ statusCode: 401 });
   });
 });
+
+describe("clé refusée : date notée sur la fiche du terminal (22/12/2026)", () => {
+  it("fausse clé : date du dernier refus notée (au plus toutes les 10 minutes), jamais la clé ; numéro inconnu : rien", async () => {
+    const { db, rows } = fakeDb(seed());
+    await expect(receive(db, "acs_cle-fausse-secrete", body([]))).rejects.toMatchObject({ statusCode: 401, code: "unauthenticated" });
+    expect(rows.get("biometricTerminals/term-a")?.lastKeyRefusedAt).toBe("2026-12-14T09:00:00.000Z");
+    expect(JSON.stringify([...rows.values()])).not.toContain("acs_cle-fausse-secrete");
+    await expect(receive(db, "acs_cle-fausse-secrete", body([]), NOW + 5 * 60_000)).rejects.toMatchObject({ statusCode: 401 });
+    expect(rows.get("biometricTerminals/term-a")?.lastKeyRefusedAt).toBe("2026-12-14T09:00:00.000Z");
+    await expect(receive(db, "acs_cle-fausse-secrete", body([]), NOW + 11 * 60_000)).rejects.toMatchObject({ statusCode: 401 });
+    expect(rows.get("biometricTerminals/term-a")?.lastKeyRefusedAt).toBe("2026-12-14T09:11:00.000Z");
+    // Le terminal de l'autre école n'est pas touché ; un numéro de série inconnu n'écrit rien.
+    expect(rows.get("biometricTerminals/term-b")).not.toHaveProperty("lastKeyRefusedAt");
+    const before = JSON.stringify([...rows.entries()]);
+    await expect(receive(db, KEY_A, body([], { terminalSerial: "SN-INCONNU" }))).rejects.toMatchObject({ statusCode: 401 });
+    expect(JSON.stringify([...rows.entries()])).toBe(before);
+    // La bonne clé passe toujours.
+    await expect(receive(db, KEY_A, body([]), NOW + 12 * 60_000)).resolves.toMatchObject({ ok: true });
+  });
+});

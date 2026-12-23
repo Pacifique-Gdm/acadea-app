@@ -396,7 +396,10 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
     if (terminal) break;
   }
   // Numéro de série inconnu, clé absente, fausse, révoquée ou d'une autre école : même réponse (rien à deviner).
-  if (!terminal) throw refuse(401, "unauthenticated", KEY_REFUSED);
+  if (!terminal) {
+    await noteKeyRefusal(db, candidates, nowMs);
+    throw refuse(401, "unauthenticated", KEY_REFUSED);
+  }
   if (terminal.replacedByTerminalId || terminal.status === "disabled") throw refuse(403, "terminal-disabled", "Terminal remplacé ou désactivé : passages refusés.");
   await rateLimit({ actorId: `terminal:${terminal.id}`, schoolId: String(terminal.schoolId), action: "biometric.sync", ...TERMINAL_RATE_LIMIT });
 
@@ -1193,4 +1196,149 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     deskAudit(db, transaction, actor, schoolId, "biometric.passages_counted_later", `N° ${number} : ${summary.counted} ancien(s) passage(s) compté(s)`, mapping.personType, mapping.personId, nowIso);
   });
   return { number, personType: mapping.personType, personId: mapping.personId, ...summary };
+}
+
+// ---------------------------------------------------------------------------
+// Super admin : passages et terminaux de toutes les écoles (lecture seule ; oui de Pacifique, 22/12/2026).
+// Matricule seul : jamais de nom, de photo ni de donnée d'argent dans les réponses. Aucune écriture.
+// ---------------------------------------------------------------------------
+/** Au plus 500 passages par lecture (une date à la fois) ; au-delà, l'écran le dit et propose de choisir une école. */
+export const PLATFORM_PASSAGES_LIMIT = 500;
+/** La date du dernier refus de clé est notée au plus une fois toutes les 10 minutes par terminal. */
+export const KEY_REFUSAL_NOTE_MS = 10 * 60_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * « Clé refusée » : sur la fiche du terminal dont le numéro de série a été envoyé, seulement la date du dernier
+ * refus (jamais la clé envoyée). Une écriture qui échoue ne change pas la réponse (toujours « Clé du terminal refusée »).
+ */
+async function noteKeyRefusal(db, candidates, nowMs) {
+  for (const candidate of candidates) {
+    const last = Date.parse(String(candidate.lastKeyRefusedAt ?? ""));
+    if (Number.isFinite(last) && nowMs - last < KEY_REFUSAL_NOTE_MS) continue;
+    try { await db.doc(`biometricTerminals/${candidate.id}`).update({ lastKeyRefusedAt: new Date(nowMs).toISOString() }); } catch { /* le refus reste le même */ }
+  }
+}
+
+function requirePlatformSuperAdmin(caller) {
+  if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Lecture réservée au super administrateur.");
+}
+
+/** Résultat montré au Super admin : reçu, numéro inconnu ou à vérifier. */
+export function platformPassageResult(outcome) {
+  if (outcome === "unknown_person") return "unknown_number";
+  if (outcome === "to_check" || outcome === "incomplete") return "to_check";
+  return "received";
+}
+const platformVerification = (value) => (value === "card" || value === "fingerprint" ? value : value === "card_and_fingerprint" || value === "combination" ? "card_and_fingerprint" : null);
+const safeSchoolId = (value) => (typeof value === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(value.trim()) ? value.trim() : "");
+
+async function readSchoolsById(db, schoolIds) {
+  const schools = new Map();
+  await Promise.all([...new Set(schoolIds)].filter(Boolean).map(async (schoolId) => {
+    const snapshot = await db.doc(`schools/${schoolId}`).get();
+    const school = snapshot.exists ? snapshot.data() : null;
+    schools.set(schoolId, { name: typeof school?.name === "string" ? school.name : "", timeZone: resolveSchoolTimeZone(school?.timeZone) });
+  }));
+  return schools;
+}
+
+/** « Passages des terminaux » : une date, toutes les écoles ou une seule ; tous les passages, le premier comme les suivants. */
+export async function readPlatformPassages({ db, caller, body }) {
+  requirePlatformSuperAdmin(caller);
+  const date = typeof body?.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
+  if (!date) throw refuse(400, "invalid-argument", "Date invalide.");
+  const schoolId = safeSchoolId(body?.schoolId);
+  let query = db.collection("biometricPassages").where("localDate", "==", date);
+  if (schoolId) query = query.where("schoolId", "==", schoolId);
+  const docs = (await query.limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs.map((doc) => doc.data());
+  const kept = docs.slice(0, PLATFORM_PASSAGES_LIMIT);
+  const schools = await readSchoolsById(db, kept.map((passage) => String(passage.schoolId ?? "")));
+  const passages = kept.map((passage) => ({
+    schoolId: String(passage.schoolId ?? ""),
+    schoolName: schools.get(String(passage.schoolId ?? ""))?.name ?? "",
+    number: String(passage.personNumber ?? ""),
+    localDate: String(passage.localDate ?? date),
+    localTime: String(passage.localTime ?? ""),
+    occurredAt: String(passage.occurredAt ?? ""),
+    verification: platformVerification(passage.verification),
+    result: platformPassageResult(passage.outcome),
+  })).sort((left, right) => left.schoolName.localeCompare(right.schoolName, "fr") || left.occurredAt.localeCompare(right.occurredAt));
+  return { date, schoolId: schoolId || null, limit: PLATFORM_PASSAGES_LIMIT, truncated: docs.length > PLATFORM_PASSAGES_LIMIT, passages };
+}
+
+const toMs = (value) => {
+  if (typeof value === "string") { const ms = Date.parse(value); return Number.isFinite(ms) ? ms : null; }
+  if (value && typeof value.toMillis === "function") return value.toMillis();
+  if (value && typeof value.seconds === "number") return value.seconds * 1000;
+  return null;
+};
+const isoOrNull = (ms) => (ms === null ? null : new Date(ms).toISOString());
+const localDateIn = (timeZone, nowMs) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(nowMs));
+
+/**
+ * Couleur d'une ligne « Terminaux et appareils ».
+ * Rouge : clé refusée (après le dernier envoi reçu, depuis moins de 7 jours) ou rien reçu depuis 7 jours.
+ * Orange : pas relevé depuis 1 jour, écart d'horloge ou de fuseau, aucune clé active, rien reçu encore.
+ * Vert : tout va bien.
+ */
+export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, clockNeedsCheck, timeZoneMismatch, hasKey, nowMs }) {
+  const reasons = [];
+  if (lastKeyRefusedMs !== null && nowMs - lastKeyRefusedMs < 7 * DAY_MS && (lastReceivedMs === null || lastKeyRefusedMs > lastReceivedMs)) reasons.push("key_refused");
+  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
+  else if (lastReceivedMs === null && createdMs !== null && nowMs - createdMs >= 7 * DAY_MS) reasons.push("nothing_7_days");
+  const red = reasons.length > 0;
+  if (lastReceivedMs !== null && nowMs - lastReceivedMs >= DAY_MS && nowMs - lastReceivedMs < 7 * DAY_MS) reasons.push("not_read_1_day");
+  if (lastReceivedMs === null && !reasons.includes("nothing_7_days")) reasons.push("never_received");
+  if (clockNeedsCheck) reasons.push("clock");
+  if (timeZoneMismatch) reasons.push("time_zone");
+  if (!hasKey) reasons.push("no_key");
+  return { status: red ? "red" : reasons.length ? "orange" : "green", reasons };
+}
+
+async function countPassages(query) {
+  if (typeof query.count === "function") return (await query.count().get()).data().count;
+  return (await query.get()).docs.length;
+}
+
+/** « Terminaux et appareils » : une ligne par école et par appareil (clé active), avec sa couleur. */
+export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) {
+  requirePlatformSuperAdmin(caller);
+  const terminals = (await db.collection("biometricTerminals").get()).docs.map((doc) => ({ id: doc.id, ...doc.data() }))
+    .filter((terminal) => !terminal.replacedByTerminalId && terminal.status !== "disabled");
+  const schools = await readSchoolsById(db, terminals.map((terminal) => String(terminal.schoolId ?? "")));
+  const rows = [];
+  for (const terminal of terminals) {
+    const schoolId = String(terminal.schoolId ?? "");
+    const school = schools.get(schoolId) ?? { name: "", timeZone: DEFAULT_SCHOOL_TIME_ZONE };
+    const today = localDateIn(school.timeZone, nowMs);
+    const passagesToday = await countPassages(db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("localDate", "==", today));
+    const keyDevices = terminal.keyDevices && typeof terminal.keyDevices === "object" ? terminal.keyDevices : {};
+    const devices = [];
+    // Comme l'écran du terminal : avant les appareils, tous les envois venaient du PC (son dernier envoi = celui du terminal).
+    const otherSent = Object.entries(keyDevices).some(([deviceId, device]) => deviceId !== PC_DEVICE_ID && device?.lastSyncAt);
+    if (terminal.keyStatus === "active") devices.push({ deviceId: PC_DEVICE_ID, name: PC_DEVICE_NAME, lastSyncMs: toMs(keyDevices[PC_DEVICE_ID]?.lastSyncAt) ?? (otherSent ? null : toMs(terminal.lastSyncAt)) });
+    for (const [deviceId, device] of Object.entries(keyDevices)) {
+      if (deviceId === PC_DEVICE_ID || device?.status !== "active") continue;
+      devices.push({ deviceId, name: String(device.name ?? ""), lastSyncMs: toMs(device.lastSyncAt) });
+    }
+    const hasKey = devices.length > 0;
+    if (!hasKey) devices.push({ deviceId: null, name: "", lastSyncMs: toMs(terminal.lastSyncAt) });
+    const lastKeyRefusedMs = toMs(terminal.lastKeyRefusedAt);
+    for (const device of devices) {
+      const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs });
+      rows.push({
+        schoolId, schoolName: school.name, terminalId: terminal.id, terminalName: String(terminal.name ?? ""),
+        deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday,
+        clockOffsetSeconds: typeof terminal.lastClockOffsetSeconds === "number" ? terminal.lastClockOffsetSeconds : null,
+        timeZone: school.timeZone, lastKeyRefusedAt: isoOrNull(lastKeyRefusedMs),
+        // Acadéa Sync n'envoie pas encore sa version : « — » à l'écran.
+        syncVersion: null, ...health,
+      });
+    }
+  }
+  const order = { red: 0, orange: 1, green: 2 };
+  rows.sort((left, right) => order[left.status] - order[right.status] || left.schoolName.localeCompare(right.schoolName, "fr") || left.terminalName.localeCompare(right.terminalName, "fr") || left.deviceName.localeCompare(right.deviceName, "fr"));
+  return { checkedAt: new Date(nowMs).toISOString(), rows };
 }
