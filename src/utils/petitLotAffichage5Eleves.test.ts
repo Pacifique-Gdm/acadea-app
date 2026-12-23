@@ -27,7 +27,7 @@ describe("écran Élèves : bouton PDF", () => {
     expect(css).toContain('div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }');
     expect(css).toContain('html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px) !important; min-width: 0; }');
     expect(css.match(/> \.pdf-export-button \{ flex: 0 0 2\.5rem( !important)?; width: 2\.5rem; padding: 0; \}/g)).toHaveLength(3);
-    expect(css.match(/@container eleves-barre \(min-width: 46rem\)/g)).toHaveLength(2);
+    expect(css.match(/@container eleves-barre \(min-width: 46rem\)/g)).toHaveLength(1);
     // Plus aucune règle qui écrit « PDF » à côté de l'icône sur cette ligne.
     expect(css).not.toMatch(/data-eleves-trois\] > \.pdf-export-button \{ flex: 0 0 auto/);
   });
@@ -43,7 +43,7 @@ describe("écran Élèves : tableau à l'horizontale", () => {
     expect(students).toContain("<ReliefTable simple barreEnHautALHorizontale>");
     expect(renderToStaticMarkup(createElement(ReliefTable, { simple: true, barreEnHautALHorizontale: true, children: createElement("div", { className: "overflow-x-auto" }) }))).toContain('data-barre-haut=""');
     expect(renderToStaticMarkup(createElement(ReliefTable, { simple: true, children: createElement("div", { className: "overflow-x-auto" }) }))).not.toContain("data-barre-haut");
-    expect(css).toContain("html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place { order: -1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }");
+    expect(css).toContain("html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place { grid-row: 1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }");
     const relief = readFileSync("src/modules/dashboard/AccueilRelief.tsx", "utf8");
     expect(relief).toContain("const floating = !enHaut && table.top < bottom - 90");
   });

@@ -55,8 +55,8 @@ html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > label > in
 /* Petit lot d'affichage n° 5 (Pacifique) : le bouton PDF n'est jamais seul sur sa ligne. Icône de téléchargement seule
    (nom lu et info-bulle « Télécharger le PDF »), dans la ligne des filtres, comme dans l'écran Présence.
    Téléphone (et tablette) en vertical comme à l'horizontale, sous « Inscrire un élève » :
-   - barre de 46rem et plus : Rechercher, statut, sections, classes, options et PDF sur UNE ligne ;
-   - sinon, toujours deux rangées de trois : Rechercher | statut | sections, puis classes | options | PDF.
+   - à l'horizontale, barre de 46rem et plus : Rechercher, statut, sections, classes, options et PDF sur UNE ligne ;
+   - sinon (et toujours en vertical), deux rangées de trois : Rechercher | statut | sections, puis classes | options | PDF.
    La largeur mesurée est celle de la barre (requête de conteneur), pas celle de l'écran. */
 div[data-eleves-barre] { container: eleves-barre / inline-size; }
 @media screen and (max-width: 1023.98px) {
@@ -65,16 +65,11 @@ div[data-eleves-barre] { container: eleves-barre / inline-size; }
   div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }
   div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem; width: 2.5rem; padding: 0; }
 }
-@container eleves-barre (min-width: 46rem) {
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap; column-gap: 0.5rem; }
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] > select { flex: 1 1 0; }
-  html:not(.acadea-lateral) div[data-page-line="eleves"][data-eleves-trois] > label { flex: 0 0 auto; }
-}
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: wrap !important; column-gap: 0.375rem; row-gap: 0.5rem; }
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px) !important; min-width: 0; }
 html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem !important; width: 2.5rem; padding: 0; }
 @container eleves-barre (min-width: 46rem) {
-  html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap !important; column-gap: 0.5rem; }
+  html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] { column-gap: 0.5rem; }
   html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > select { flex: 1 1 0 !important; }
   html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > label { flex: 0 0 auto !important; }
 }
@@ -85,6 +80,7 @@ html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > .pdf-expor
    - La barre de défilement passe AU-DESSUS du tableau et reste accrochée sous l'en-tête en défilant (AccueilRelief.tsx) :
      elle reste visible et ne passe plus sur la première ligne. */
 html.acadea-lateral table[data-eleves-tableau] :is(th, td) { white-space: nowrap; }
-html.acadea-lateral .barre-tableau[data-barre-haut] { display: flex; flex-direction: column; }
-html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place { order: -1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }
+html.acadea-lateral .barre-tableau[data-barre-haut] { display: grid; grid-template-columns: minmax(0, 1fr); }
+html.acadea-lateral .barre-tableau[data-barre-haut] > :not(.relief-barre-place) { grid-row: 2; }
+html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place { grid-row: 1; position: sticky; z-index: 5; height: auto; margin: 0; padding: 0 0 6px; }
 html.acadea-lateral .barre-tableau[data-barre-haut] > .relief-barre-place[hidden] { display: none; }

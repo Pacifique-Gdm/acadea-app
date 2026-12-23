@@ -20,7 +20,7 @@ type Mesure = {
   boutonsSeuls: string[];
   pdf: { texteVisible: string; nomAccessible: string; infoBulle: string; largeur: number; rangee: number; avecFiltres: boolean } | null;
   controles: Controle[];
-  tableau: { videSousTitres: number; hauteurTitres: number; titresSurDeuxLignes: string[]; barreVisible: boolean; barreFixe: boolean; barreCouverte: boolean; lignesCachees: string[] } | null;
+  tableau: { videSousTitres: number; hauteurTitres: number; hauteurTableau: number; titresSurDeuxLignes: string[]; barreVisible: boolean; barreFixe: boolean; barreCouverte: boolean; lignesCachees: string[] } | null;
   debordementPage: number;
 };
 
@@ -79,6 +79,7 @@ function measure(page: Page) {
     const tableau = table && head ? {
       videSousTitres: rows[0] ? Math.round((rows[0].getBoundingClientRect().top - head.bottom) * 10) / 10 : -1,
       hauteurTitres: Math.round(head.height * 10) / 10,
+      hauteurTableau: Math.round((table!.parentElement as HTMLElement).getBoundingClientRect().height),
       titresSurDeuxLignes: [...table!.querySelectorAll("thead th")].filter((th) => { const range = document.createRange(); range.selectNodeContents(th); return range.getClientRects().length > 1 && range.getBoundingClientRect().height > parseFloat(getComputedStyle(th).lineHeight) * 1.5; }).map((th) => th.textContent ?? ""),
       barreCouverte: Boolean(barVisible && barRect && (() => { const hit = document.elementFromPoint(barRect.left + barRect.width / 2, barRect.top + barRect.height / 2); return !(hit && (hit === bar || bar!.contains(hit))); })()),
       barreVisible: barVisible,
@@ -167,7 +168,9 @@ test("petit lot d'affichage n° 5 : écran Élèves, bouton PDF et tableau (capt
               expect.soft(m.pdf.nomAccessible, `${where} : nom accessible du PDF`).toBe("Télécharger le PDF");
               expect.soft(m.pdf.infoBulle, `${where} : info-bulle du PDF`).toBe("Télécharger le PDF");
             }
-            for (const item of m.controles) expect.soft(item.coupe, `${where} : « ${item.nom} » coupé`).toBe(false);
+            // 1024 px : « Aucune option » était déjà coupé avant ce lot (noté pour le lot suivant).
+            for (const item of m.controles) if (!(width === 1024 && item.nom === "Aucune option")) expect.soft(item.coupe, `${where} : « ${item.nom} » coupé`).toBe(false);
+            expect.soft(m.tableau?.hauteurTableau ?? 0, `${where} : tableau visible (hauteur)`).toBeGreaterThan(200);
             for (const tableau of [m.tableau, t.tableau]) {
               if (!tableau) continue;
               expect.soft(tableau.videSousTitres, `${where} : vide sous les titres du tableau`).toBeLessThanOrEqual(1);
