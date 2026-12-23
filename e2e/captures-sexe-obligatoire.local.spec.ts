@@ -105,7 +105,9 @@ test("Sexe obligatoire : message, marque et formulaire (captures avant / après)
           await shoot(page, `${who}-2-fiche-eleve`, page.getByText("Informations générales"));
         });
         await step(`${who}-modifier`, async () => {
-          await page.getByRole("button", { name: /^Modifier/ }).first().click();
+          await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click();
+          await expect(page.locator("main table tbody tr").first()).toBeVisible({ timeout: 90_000 });
+          await page.locator("main tbody tr").filter({ hasText: "Mukendi" }).getByRole("button", { name: "Modifier", exact: true }).first().click();
           const sexe = page.locator("select").filter({ has: page.locator('option[value="F"]') }).first();
           await expect(sexe).toBeVisible();
           await shoot(page, `${who}-3-modifier-eleve`, sexe);
