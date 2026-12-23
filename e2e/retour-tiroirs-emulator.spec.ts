@@ -117,14 +117,15 @@ test("Super admin : tiroir dans un tiroir dans un tiroir, ✕, Retour et Annuler
   }
 });
 
-for (const role of ["school_admin", "cashier", "secretary"]) {
-  test(`${role} : tiroir du Menu, ✕, Retour et Annuler ferment un seul niveau`, async ({ browser }) => {
+// Les 6 autres rôles demandés par Pacifique (le Super admin est essayé plus haut), chacun à 320 et à 390 px.
+for (const role of ["school_admin", "secretary", "cashier", "discipline_director", "teacher", "parent"]) for (const width of [320, 390]) {
+  test(`${role} à ${width} px : tiroir du Menu, ✕, Retour et Annuler ferment un seul niveau`, async ({ browser }) => {
     test.setTimeout(300_000);
     const f = fixture();
     await f.seed([role]);
     const { page, context } = await f.session(browser, role, handlers);
     try {
-      await page.setViewportSize({ width: 390, height: 844 });
+      await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
       await page.getByRole("button", { name: /^Menu$/ }).last().click({ timeout: 60_000 });
       // Menu en familles (14/12/2026) : « Moi » contient « Changer mon mot de passe ».
       const family = page.locator('[data-menu-family="moi"] > button');
