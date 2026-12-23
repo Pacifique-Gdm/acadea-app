@@ -27,6 +27,11 @@ div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { 
   div[data-page-line="eleves"][data-eleves-trois] > label > svg { width: 0.75rem; height: 0.75rem; }
   div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: 0.75rem; }
 }
+/* Petit lot d'affichage n° 4 (Pacifique) : à 320 px, la liste grisée des options affichait « Aucune… » coupé.
+   Liste grisée (aucune option à choisir) : pas de flèche, texte centré à 11 px, « Aucune option » se lit en entier. */
+@media screen and (max-width: 399.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"]:disabled { appearance: none; -webkit-appearance: none; background-image: none; padding: 0 0.25rem; font-size: 0.6875rem; text-align: center; text-align-last: center; text-overflow: clip; }
+}
 /* Ordinateur : une seule ligne ; « Inscrire un élève » à la largeur de son nom, les listes se serrent. */
 @media screen and (min-width: 1024px) {
   div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap !important; }

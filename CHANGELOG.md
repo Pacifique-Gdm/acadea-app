@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.96.1] — 2026-12-23 — Correction
+- Petit lot d'affichage n° 4 : « Aucune option » entier dans la liste grisée des Élèves à 320 px ; chiffres des cartes de l'Accueil à la même hauteur sur ordinateur (« Parents actifs » compris)
+
 ## [1.96.0] — 2026-12-23 — Fonctionnalité
 - « Importer les élèves » passe dans le Menu (rubrique « Personnes », juste après « Élèves à placer », Administrateur et Secrétaire) ; l'écran Élèves garde « Inscrire un élève » seul ; modèle Excel plus clair (feuille « Mode d'emploi », ligne d'exemple grisée jamais importée, liste des classes)
 
