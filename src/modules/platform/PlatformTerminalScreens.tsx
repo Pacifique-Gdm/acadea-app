@@ -31,6 +31,28 @@ export function shiftDate(date: string, days: number) {
 
 const passagesWord = (count: number) => `${count} passage${count > 1 ? "s" : ""}`;
 
+/** 23/12/2026 (demande de Pacifique) : même détail sur les deux écrans, « 5 reçus · 4 numéros inconnus · 1 à vérifier » (zéros omis). */
+export function resultBreakdownText({ received, unknownNumber, toCheck }: { received: number; unknownNumber: number; toCheck: number }) {
+  return [
+    received ? `${received} reçu${received > 1 ? "s" : ""}` : "",
+    unknownNumber ? `${unknownNumber} numéro${unknownNumber > 1 ? "s" : ""} inconnu${unknownNumber > 1 ? "s" : ""}` : "",
+    toCheck ? `${toCheck} à vérifier` : "",
+  ].filter(Boolean).join(" · ");
+}
+
+export function passagesBreakdown(rows: { result: PlatformPassageResult }[]) {
+  return {
+    received: rows.filter((row) => row.result === "received").length,
+    unknownNumber: rows.filter((row) => row.result === "unknown_number").length,
+    toCheck: rows.filter((row) => row.result === "to_check").length,
+  };
+}
+
+/** « Chiffres lus le 23/12/2026 à 14 h 13 » : deux écrans ouverts à des moments différents ne montrent pas les mêmes chiffres. */
+export const readAtText = (iso: string | undefined | null) => (iso ? `Chiffres lus ${dateHourText(iso, "Africa/Kinshasa")} (heure de Kinshasa). La flèche ronde de l'en-tête les relit.` : "");
+
+const outOfServiceText = (count: number) => `Dont ${passagesWord(count)} d'un terminal désactivé, remplacé ou supprimé : ${count > 1 ? "ils ne sont pas comptés" : "il n'est pas compté"} dans « Terminaux et appareils ».`;
+
 /** `initial` : données déjà lues (essais et captures) ; sans lui, l'écran lit le serveur. */
 export function PlatformPassagesScreen({ schools, refreshToken, initial }: { schools: SchoolChoice[]; refreshToken: number; initial?: PlatformPassages }) {
   const [date, setDate] = useState(() => initial?.date ?? schoolToday());
@@ -76,7 +98,9 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
     {error ? <ErrorNotice error={error} load="Les passages des terminaux n'ont pas pu être chargés" onRetry={load} /> : null}
     {!shown && loading && !error ? <LoadingSkeleton label="Chargement des passages…" shape="cards" count={3} /> : null}
     {shown && <>
-      <p className="break-words text-sm font-semibold text-ink" data-platform-passages-count>{`${dayText(shown.date)} : ${passagesWord(shown.passages.length)}${schoolId ? "" : ` · ${schoolCount} école${schoolCount > 1 ? "s" : ""}`}`}</p>
+      <p className="break-words text-sm font-semibold text-ink" data-platform-passages-count>{[`${dayText(shown.date)} : ${passagesWord(shown.passages.length)}`, resultBreakdownText(passagesBreakdown(shown.passages)), schoolId ? "" : `${schoolCount} école${schoolCount > 1 ? "s" : ""}`].filter(Boolean).join(" · ")}</p>
+      {(shown.outOfServicePassages ?? 0) > 0 && <Notice tone="wait" data-platform-passages-out-of-service>{outOfServiceText(shown.outOfServicePassages ?? 0)}</Notice>}
+      {shown.readAt && <p className="break-words text-xs text-slate-500" data-platform-passages-read-at>{readAtText(shown.readAt)}</p>}
       {shown.truncated && <Notice tone="wait" data-platform-passages-cap>{`Plus de ${shown.limit} passages ce jour-là : seuls les ${shown.limit} premiers sont affichés. Choisissez une école pour tout voir.`}</Notice>}
       {shown.passages.length === 0 && <p className="text-sm text-slate-500">Aucun passage reçu ce jour-là.</p>}
       <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-platform-passages-list>
@@ -127,16 +151,25 @@ const lastText = (row: PlatformTerminalRow) => (row.lastReceivedAt ? dateHourTex
 const deviceText = (row: PlatformTerminalRow) => `${row.terminalName || "Terminal"} · ${row.deviceName || "aucune clé"}`;
 // « — » tant qu'Acadéa Sync n'envoie pas sa version.
 const syncVersionText = (row: PlatformTerminalRow) => row.syncVersion || "—";
+// Détail sous le total, seulement s'il apprend quelque chose (pas « 3 reçus » sous « 3 »).
+const todayDetail = (row: PlatformTerminalRow) => {
+  const detail = row.passagesTodayByResult;
+  if (!detail || detail.received === row.passagesToday) return "";
+  return resultBreakdownText(detail);
+};
 
-export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refreshToken: number; initialRows?: PlatformTerminalRow[] }) {
+export function PlatformTerminalsScreen({ refreshToken, initialRows, initialCheckedAt }: { refreshToken: number; initialRows?: PlatformTerminalRow[]; initialCheckedAt?: string }) {
   const [rows, setRows] = useState<PlatformTerminalRow[] | null>(initialRows ?? null);
+  const [checkedAt, setCheckedAt] = useState<string | null>(initialCheckedAt ?? null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(!initialRows);
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setRows((await requestPlatformTerminals()).rows);
+      const result = await requestPlatformTerminals();
+      setRows(result.rows);
+      setCheckedAt(result.checkedAt ?? null);
     } catch (loadError) {
       setError(loadError);
     } finally {
@@ -154,6 +187,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refresh
       <div className="flex min-w-0 flex-wrap gap-2" data-platform-terminals-counts>
         <Pill tone="bad">{`${counts.red} en rouge`}</Pill><Pill tone="wait">{`${counts.orange} en orange`}</Pill><Pill tone="ok">{`${counts.green} en vert`}</Pill>
       </div>
+      {checkedAt && <p className="break-words text-xs text-slate-500" data-platform-terminals-read-at>{readAtText(checkedAt)}</p>}
       {rows.length === 0 && <p className="text-sm text-slate-500">Aucun terminal en service.</p>}
       <div className="grid min-w-0 gap-2 min-[1100px]:hidden" data-platform-terminals-list>
         {rows.map((row) => <div key={`${row.terminalId}-${row.deviceId ?? "aucune"}`} className={`grid min-w-0 gap-1 rounded border border-l-4 border-slate-200 bg-white p-3 ${STATUS[row.status].border}`} data-terminal-status={row.status}>
@@ -164,7 +198,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refresh
           {row.reasons.length > 0 && <ul className="grid min-w-0 gap-0.5 text-xs font-semibold text-ink">{row.reasons.map((reason) => <li key={reason} className="break-words">{terminalReasonText(reason, row)}</li>)}</ul>}
           <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 text-xs">
             <dt className="text-slate-600">Dernière réception</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{lastText(row)}</dd>
-            <dt className="text-slate-600">Passages aujourd'hui</dt><dd className="text-right font-semibold text-ink">{row.passagesToday}</dd>
+            <dt className="text-slate-600">Passages aujourd'hui</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{row.passagesToday}{todayDetail(row) && <span className="block text-xs font-normal text-slate-600">{todayDetail(row)}</span>}</dd>
             <dt className="text-slate-600">Écart d'horloge</dt><dd className="text-right font-semibold text-ink">{driftText(row.clockOffsetSeconds)}</dd>
             <dt className="text-slate-600">Fuseau</dt><dd className="min-w-0 break-words text-right font-semibold text-ink">{schoolZoneLabel(row.timeZone)}</dd>
             <dt className="text-slate-600">Version de Sync</dt><dd className="text-right font-semibold text-ink">{syncVersionText(row)}</dd>
@@ -179,7 +213,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refresh
             <td className="px-3 py-2 font-semibold">{row.schoolName || row.schoolId}</td>
             <td className="px-3 py-2">{deviceText(row)}</td>
             <td className="whitespace-nowrap px-3 py-2">{lastText(row)}</td>
-            <td className="px-3 py-2 text-center font-semibold">{row.passagesToday}</td>
+            <td className="px-3 py-2 text-center font-semibold">{row.passagesToday}{todayDetail(row) && <span className="block text-xs font-normal text-slate-600">{todayDetail(row)}</span>}</td>
             <td className="whitespace-nowrap px-3 py-2">{driftText(row.clockOffsetSeconds)}</td>
             <td className="px-3 py-2">{schoolZoneLabel(row.timeZone)}</td>
             <td className="whitespace-nowrap px-3 py-2">{syncVersionText(row)}</td>
