@@ -5,6 +5,7 @@ import type { DisciplineSanction, Student } from "../../types";
 import { useAsyncAction } from "../../hooks/useAsyncAction";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { ButtonLoading } from "../ui";
+import { useCompactControls } from "../../hooks/useSmallPhone";
 
 type DisciplineStatusProps = {
   sanctions: DisciplineSanction[];
@@ -27,6 +28,7 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
   const [className, setClassName] = useState("all");
   const [search, setSearch] = useState("");
   const pdf = useAsyncAction();
+  const compact = useCompactControls();
   const studentsById = useMemo(() => new Map(students.map((student) => [student.id, student])), [students]);
   const normalizedSearch = search.trim().toLowerCase();
   const classChoices = useMemo(() => Array.from(new Set(sanctions.map((sanction) => sanction.className).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr")), [sanctions]);
@@ -104,27 +106,30 @@ export function DisciplineStatus({ sanctions, students, onNewSanction, onOpenStu
           <h1 className="break-words text-xl font-bold text-ink">Discipline</h1>
           <p className="mt-1 break-words text-sm text-slate-500">Élèves sanctionnés et suivi disciplinaire.</p>
         </div>
-        <div className="grid min-w-0 items-stretch gap-2 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto]" data-sanctions-barre>
-          <button onClick={onNewSanction} className="primary-button w-full justify-center whitespace-nowrap lg:w-auto" type="button">
-            <Plus className="h-4 w-4" /> Nouvelle sanction
-          </button>
+        {/* 23/12/2026 (Pacifique) : « Nouvelle sanction » seul sur sa ligne, pleine largeur ; puis la recherche, « Tous »,
+            « Toutes les classes » et « PDF » sur UNE ligne, téléphone compris (mots courts et « PDF » en icône, comme la Présence). */}
+        <button onClick={onNewSanction} className="primary-button w-full justify-center whitespace-nowrap" type="button" data-sanctions-nouvelle>
+          <Plus className="h-4 w-4" /> Nouvelle sanction
+        </button>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] items-stretch gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,12rem)_auto] md:gap-2" data-sanctions-barre>
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            className="input"
-            placeholder="Rechercher nom ou matricule"
+            className="input min-w-0 max-md:px-2 max-md:text-xs"
+            placeholder={compact ? "Nom" : "Rechercher nom ou matricule"}
+            aria-label="Rechercher nom ou matricule"
           />
-          <select value={status} onChange={(event) => setStatus(event.target.value as "all" | DisciplineSanction["status"])} className="input">
+          <select value={status} onChange={(event) => setStatus(event.target.value as "all" | DisciplineSanction["status"])} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Statut de la sanction">
             <option value="all">Tous</option>
-            <option value="active">Sanction en cours</option>
+            <option value="active">{compact ? "En cours" : "Sanction en cours"}</option>
             <option value="completed">Purgée</option>
           </select>
-          <select value={className} onChange={(event) => setClassName(event.target.value)} className="input">
-            <option value="all">Toutes les classes</option>
+          <select value={className} onChange={(event) => setClassName(event.target.value)} className="input min-w-0 truncate max-md:appearance-none max-md:px-1 max-md:text-center max-md:text-xs" aria-label="Classe">
+            <option value="all">{compact ? "Classes" : "Toutes les classes"}</option>
             {classChoices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
           </select>
-          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button w-full lg:w-auto" type="button">
-            <Download className="h-4 w-4" /> <ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
+          <button onClick={() => void pdf.run("export", () => onExportPdf(filteredSanctions))} disabled={pdf.isPending("export")} className="pdf-export-button shrink-0 max-md:w-9 max-md:px-0" type="button" aria-label="PDF" title="PDF">
+            <Download className="h-4 w-4" /> <span className="max-md:sr-only"><ButtonLoading busy={pdf.isPending("export")} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></span>
           </button>
         </div>
       </div>

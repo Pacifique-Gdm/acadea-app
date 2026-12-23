@@ -1,31 +1,19 @@
-import { countLabel, isPluralCount } from "../../utils/plural";
+import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Plus, RotateCcw, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
 import { requestBiometricOverview, type BiometricPassageRow } from "../../services/provisioning";
 import { attendanceStatusLabels, groupStudentPassages, pastSchoolDayFor, weeklyAttendancePdfSections, weeklyDayIsAbsent } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
-import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
+import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
 import { pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { attendanceSchoolDayFromDate, attendanceSchoolDayLabels, resolveAllAttendanceSchoolDays, resolveAttendanceSchoolDays } from "../../utils/attendance";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
-import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { loadErrorMessage } from "../../utils/refreshErrors";
-
-type ManualAttendanceInput = {
-  studentId: string;
-  attendanceDate: string;
-  status: AttendanceStatus;
-  manualReason: string;
-};
-
-type ManualAttendanceSaveResult = {
-  created: number;
-  existing: number;
-  failed: number;
-};
+import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
+import type { ManualAttendanceInput, ManualAttendanceSaveResult } from "./manualAttendance";
 
 type AttendanceGroup = {
   key: string;
@@ -58,7 +46,6 @@ async function defaultLoadDayPassages(schoolId: string, date: string) {
   return overview.passages ?? [];
 }
 
-const manualReasons = ["panne du terminal", "coupure d'électricité", "doigt blessé", "empreinte non reconnue", "élève non enrôlé", "autre"];
 const statusLabels = attendanceStatusLabels;
 const sectionLabels: Record<AttendanceSectionFilter, string> = {
   all: "Toutes les sections",
@@ -206,18 +193,13 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const [selectedClass, setSelectedClass] = useState("");
   const [selectedOption, setSelectedOption] = useState("");
   const [search, setSearch] = useState("");
-  const [manualStudentIds, setManualStudentIds] = useState<string[]>([]);
-  const [manualStudentSearch, setManualStudentSearch] = useState("");
-  const [manualDate, setManualDate] = useState(() => formatDateKey(new Date()));
-  const [manualStatus, setManualStatus] = useState<AttendanceStatus>("present");
-  const [manualReason, setManualReason] = useState("");
-  const [saving, setSaving] = useState(false);
+  /** Présence manuelle (23/12/2026) : la classe choisie s'ouvre dans un tiroir pleine largeur. */
+  const [manualClassKey, setManualClassKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const todayKey = formatDateKey(new Date());
 
   useEffect(() => {
-    setManualStudentIds((current) => current.filter((id) => students.some((student) => student.id === id)));
     if (selectedClass && !students.some((student) => student.className === selectedClass)) {
       setSelectedClass("");
       setSelectedOption("");
@@ -324,28 +306,23 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const timer = window.setTimeout(() => setShownGroups((count) => Math.max(count + 1, groupsForStudents(groupedStudents, studentsIn(groupedStudents, count) + NEXT_STUDENTS))), 0);
     return () => window.clearTimeout(timer);
   }, [shownGroups, groupedStudents]);
-  const hasManualStudentSearch = normalizeSearch(manualStudentSearch).length > 0;
-  // Point A3 (22/12/2026) : la recherche affiche des CLASSES, chacune avec ses élèves (toute la classe si la recherche
-  // désigne la classe, sinon les élèves trouvés), pour cocher toute une classe d'un coup puis décocher les absents.
-  const manualClassResults = useMemo(() => {
-    const normalizedSearch = normalizeSearch(manualStudentSearch);
-    if (!normalizedSearch) return [];
-    const scoped = students
-      .filter((student) => selectedSection === "all" || classSection(studentClassName(student)) === selectedSection)
-      .filter((student) => !selectedClass || studentClassName(student) === selectedClass)
-      .filter((student) => !showOptionFilter || !selectedOption || student.option === selectedOption);
-    return groupStudents(scoped).flatMap((group) => {
-      const classText = `${group.className} ${group.option !== "—" ? group.option : ""}`.toLocaleLowerCase("fr");
-      if (classText.includes(normalizedSearch)) return [group];
-      const found = group.students.filter((student) => [student.nom, student.postnom, student.prenom, studentFullName(student), student.matricule]
-        .filter(Boolean).join(" ").toLocaleLowerCase("fr").includes(normalizedSearch));
-      return found.length ? [{ ...group, students: found }] : [];
+  // Présence manuelle (23/12/2026) : toutes les classes opérationnelles de l'école (sections du compte), chacune avec TOUS
+  // ses élèves rangés par nom, sans tenir compte des filtres du tableau. Les élèves sans classe reconnue gardent leur groupe.
+  const manualClassGroups = useMemo(() => {
+    const operational = canonicalOperationalClasses(classRecords, students, school.id, year.id, allowedSections);
+    const subdivided = new Set(operational.map((item) => item.parentClassId).filter(Boolean));
+    const sorted = [...students].sort(compareStudentNames);
+    const assigned = new Set<string>();
+    const groups: AttendanceGroup[] = operational.flatMap((item) => {
+      const pupils = sorted.filter((pupil) => !assigned.has(pupil.id) && studentBelongsToOperationalClass(pupil, item));
+      if (!pupils.length && subdivided.has(item.id)) return [];
+      pupils.forEach((pupil) => assigned.add(pupil.id));
+      return [{ key: item.id, className: item.name, option: "—", students: pupils }];
     });
-  }, [manualStudentSearch, selectedClass, selectedOption, selectedSection, showOptionFilter, students]);
-  const selectedManualStudents = useMemo(
-    () => manualStudentIds.map((studentId) => students.find((student) => student.id === studentId)).filter((student): student is Student => Boolean(student)),
-    [manualStudentIds, students],
-  );
+    return [...groups, ...groupStudents(sorted.filter((pupil) => !assigned.has(pupil.id)))];
+  }, [allowedSections, classRecords, school.id, students, year.id]);
+  const manualClass = manualClassGroups.find((group) => group.key === manualClassKey);
+  const loadManualDate = useMemo(() => (onShowWeek ? (date: string) => onShowWeek([date]) : undefined), [onShowWeek]);
   const periodLabel = `${weekDates[0]?.toLocaleDateString("fr-FR") ?? ""} - ${weekDates[weekDates.length - 1]?.toLocaleDateString("fr-FR") ?? ""}`;
 
   useEffect(() => {
@@ -365,60 +342,6 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const timer = window.setTimeout(() => setSuccess(""), 4000);
     return () => window.clearTimeout(timer);
   }, [success]);
-
-  function toggleManualClass(groupStudentIds: string[], select: boolean) {
-    setManualStudentIds((current) => select
-      ? [...current, ...groupStudentIds.filter((id) => !current.includes(id))]
-      : current.filter((id) => !groupStudentIds.includes(id)));
-  }
-
-  function toggleManualStudent(studentId: string) {
-    setManualStudentIds((current) =>
-      current.includes(studentId) ? current.filter((item) => item !== studentId) : [...current, studentId],
-    );
-  }
-
-  async function saveManualAttendance() {
-    setError("");
-    setSuccess("");
-    if (manualStudentIds.length === 0 || !manualDate || !manualReason) {
-      setError("Sélectionnez au moins un élève, une date et un motif.");
-      return;
-    }
-    if (manualDate > todayKey) {
-      setError("Impossible d'enregistrer une présence pour une date future.");
-      return;
-    }
-    setSaving(true);
-    try {
-      const result = await onSaveManualAttendance(
-        manualStudentIds.map((studentId) => ({
-          studentId,
-          attendanceDate: manualDate,
-          status: manualStatus,
-          manualReason,
-        })),
-      );
-      if (result.created === 0 && result.existing === 0 && result.failed > 0) {
-        setError(`${countLabel(result.failed, "présence")} ${isPluralCount(result.failed) ? "n'ont pas pu être enregistrées" : "n'a pas pu être enregistrée"}.`);
-        return;
-      }
-      setManualStudentIds([]);
-      setManualStudentSearch("");
-      setManualDate(todayKey);
-      setManualStatus("present");
-      setManualReason("");
-      const summaryParts = [];
-      if (result.created > 0) summaryParts.push(`${countLabel(result.created, "présence enregistrée", "présences enregistrées")} avec succès`);
-      if (result.existing > 0) summaryParts.push(countLabel(result.existing, "présence déjà enregistrée", "présences déjà enregistrées"));
-      if (result.failed > 0) summaryParts.push(countLabel(result.failed, "échec"));
-      setSuccess(summaryParts.length > 0 ? `${summaryParts.join(". ")}.` : "Présence enregistrée avec succès.");
-    } catch (saveError) {
-      setError(userFacingError(saveError, "Impossible d'enregistrer la présence manuelle."));
-    } finally {
-      setSaving(false);
-    }
-  }
 
   async function exportAttendancePdf() {
     // Lot lectures 2 : une semaine ancienne encore en cours de lecture est attendue, pour un PDF complet.
@@ -530,91 +453,31 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           <CalendarDays className="h-5 w-5 text-mint" />
           <h2 className="font-bold text-ink">Présence manuelle exceptionnelle</h2>
         </div>
-        <div className="grid gap-3">
-          <div className="grid gap-2 min-w-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <label className="relative min-w-0">
-              <span className="sr-only">La recherche affiche les classes trouvées, chacune avec ses élèves.</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={manualStudentSearch}
-                onChange={(event) => setManualStudentSearch(event.target.value)}
-                className="input pl-10"
-                placeholder="Classe ou élève"
-              />
-            </label>
-            <input value={manualDate} onChange={(event) => setManualDate(event.target.value)} className="input" max={todayKey} type="date" aria-label="Date" />
-            <select value={manualStatus} onChange={(event) => setManualStatus(event.target.value as AttendanceStatus)} className="input" aria-label="Statut">
-              {Object.entries(statusLabels).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </select>
-            <select value={manualReason} onChange={(event) => setManualReason(event.target.value)} className="input" required aria-label="Motif">
-              <option value="" disabled hidden>Motif</option>
-              {manualReasons.map((reason) => (
-                <option key={reason} value={reason}>{reason}</option>
-              ))}
-            </select>
-            <button onClick={saveManualAttendance} disabled={saving || manualStudentIds.length === 0 || !manualDate || !manualReason} className="primary-button justify-center self-end disabled:cursor-not-allowed disabled:opacity-50" type="button">
-              <Plus className="h-4 w-4" /> Enregistrer
-            </button>
-          </div>
-          {hasManualStudentSearch && (
-            <div className="grid max-h-96 gap-2 overflow-y-auto rounded border border-slate-200 bg-slate-50 p-2" data-presence-manuelle-classes>
-              {manualClassResults.map((group) => {
-                const ids = group.students.map((student) => student.id);
-                const checkedCount = ids.filter((id) => manualStudentIds.includes(id)).length;
-                const allChecked = checkedCount === ids.length && ids.length > 0;
-                const title = `${group.className}${group.option !== "—" ? ` - ${group.option}` : ""}`;
-                return (
-                  <div key={group.key} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white" data-presence-manuelle-classe>
-                    <label className="flex cursor-pointer items-center gap-3 border-b border-slate-200 bg-slate-100 px-3 py-2 text-sm">
-                      <input
-                        checked={allChecked}
-                        ref={(node) => { if (node) node.indeterminate = checkedCount > 0 && !allChecked; }}
-                        onChange={() => toggleManualClass(ids, !allChecked)}
-                        className="h-4 w-4 shrink-0 accent-mint"
-                        type="checkbox"
-                        aria-label={`Cocher toute la classe ${title}`}
-                      />
-                      <span className="min-w-0 flex-1 break-words font-bold text-ink">{title}</span>
-                      <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600">{checkedCount}/{ids.length}</span>
-                    </label>
-                    <div className="grid min-w-0 sm:grid-cols-2">
-                      {group.students.map((student) => {
-                        const checked = manualStudentIds.includes(student.id);
-                        return (
-                          <label key={student.id} className={`flex min-w-0 cursor-pointer items-start gap-3 px-3 py-2 text-sm transition ${checked ? "bg-mint/10" : ""}`}>
-                            <input
-                              checked={checked}
-                              onChange={() => toggleManualStudent(student.id)}
-                              className="mt-0.5 h-4 w-4 shrink-0 accent-mint"
-                              type="checkbox"
-                            />
-                            <span className="min-w-0">
-                              <span className="block break-words font-semibold text-ink">{studentFullName(student)}</span>
-                              <span className="block break-words text-xs font-semibold text-slate-500">{student.matricule || "Matricule non renseigné"}</span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-              {manualClassResults.length === 0 && <p className="rounded bg-white p-3 text-sm font-semibold text-slate-500">Aucune classe ni aucun élève trouvé.</p>}
-            </div>
-          )}
-          {selectedManualStudents.length > 0 && (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded bg-mint/10 p-3" data-presence-manuelle-cochés>
-              <span className="text-sm font-bold text-mint">{countLabel(selectedManualStudents.length, "élève coché", "élèves cochés")}</span>
-              <button onClick={() => setManualStudentIds([])} className="secondary-button px-3 py-1 text-xs" type="button">Tout décocher</button>
-            </div>
-          )}
-        </div>
-        <ErrorNotice error={error} onRetry={() => void saveManualAttendance()} />
-        {success && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{success}</p>}
+        {/* 23/12/2026 (Pacifique) : la carte ne garde que « Choisir une classe » ; date, statut, motif, Annuler et
+            Enregistrer sont dans le tiroir de la classe. */}
+        <select value="" onChange={(event) => { if (event.target.value) setManualClassKey(event.target.value); }} className="input min-w-0 truncate" aria-label="Choisir une classe" data-presence-manuelle-choix-classe>
+          <option value="" disabled>Choisir une classe</option>
+          {manualClassGroups.map((group) => (
+            <option key={group.key} value={group.key}>{`${group.className}${group.option !== "—" ? ` - ${group.option}` : ""} (${countLabel(group.students.length, "élève")})`}</option>
+          ))}
+        </select>
+        {success && <p className="rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint" role="status" data-presence-manuelle-message>{success}</p>}
         <p className="text-xs font-semibold text-slate-500">Source enregistrée : manuel. Aucune empreinte biométrique brute n'est stockée.</p>
       </section>
+      <ErrorNotice error={error} />
+      {manualClass && (
+        <ManualAttendanceClassDrawer
+          key={manualClass.key}
+          title={`${manualClass.className}${manualClass.option !== "—" ? ` - ${manualClass.option}` : ""}`}
+          students={manualClass.students}
+          todayKey={todayKey}
+          existingRecords={attendanceByStudentDate}
+          loadDate={loadManualDate}
+          onSave={onSaveManualAttendance}
+          onClose={() => setManualClassKey("")}
+          onSaved={setSuccess}
+        />
+      )}
 
       <section className="grid min-w-0 gap-4">
         <ErrorNotice error={classesError} load="La liste des classes n'a pas pu être chargée" />
