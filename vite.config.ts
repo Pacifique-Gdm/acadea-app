@@ -107,5 +107,20 @@ export default defineConfig(({ mode }) => {
   optimizeDeps: {
     exclude: ["jspdf"],
   },
+  // Gain 5 « Alléger Acadéa » (23/12/2026) : Firebase et React, qui ne changent presque jamais, sont mis dans
+  // leurs propres fichiers. Après une nouvelle version d'Acadéa, le téléphone garde ces fichiers et ne retélécharge
+  // que le code d'Acadéa. Les parties de Firebase déjà chargées à la demande (messagerie push) restent à la demande.
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          const path = id.replace(/\\/g, "/");
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(path)) return "bibliotheque-react";
+          if (/\/node_modules\/(re2js|firebase\/(app|auth|firestore|functions|storage)|@firebase\/(app|auth|component|firestore|functions|logger|storage|util|webchannel-wrapper))\//.test(path)) return "bibliotheque-firebase";
+          return undefined;
+        },
+      },
+    },
+  },
   };
 });
