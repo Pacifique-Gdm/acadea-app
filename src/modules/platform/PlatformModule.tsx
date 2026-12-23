@@ -1,4 +1,5 @@
 import { TerminalSyncPanel } from "./TerminalSyncPanel";
+import { PlatformPassagesScreen, PlatformTerminalsScreen } from "./PlatformTerminalScreens";
 import { beginLoad, trackLoad } from "../../components/ui/loadFailures";
 import { RefreshArrow } from "../../components/layout/RefreshArrow";
 import { countLabel, plural } from "../../utils/plural";
@@ -15,7 +16,7 @@ import { useVisitedTabs } from "../../components/layout/keptTabState";
 import type { ReactNode } from "react";
 import { schoolAccountEmailDomain } from "../../utils/schoolAccountCredentials";
 import type { LucideIcon } from "lucide-react";
-import { ArrowUpDown, Bell, BookOpen, Megaphone, Building2, CheckCircle2, CircleCheck, Filter, GraduationCap, Network, Users, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
+import { Activity, ArrowUpDown, Bell, BookOpen, Fingerprint, Megaphone, Building2, CheckCircle2, CircleCheck, Filter, GraduationCap, Network, Users, Image as ImageIcon, LayoutDashboard, Menu as MenuIcon, MessageSquare, Plus, Search, ShieldCheck, Sparkles, Upload, UsersRound, X } from "lucide-react";
 import { BillingControlsDrawer } from "../../components/platform/BillingControlsDrawer";
 import { AdCampaignsDrawer } from "../../components/platform/AdCampaignsDrawer";
 import { AuditTimeline, BiometricTerminalStatusBadge, InfoRow, MiniStat, SchoolLogo, SchoolSaasCard, StatusBadge } from "../../components/platform";
@@ -171,7 +172,7 @@ export function PlatformModule({
   const [schoolDrawerId, setSchoolDrawerId] = useState("");
   const [drawerYearId, setDrawerYearId] = useState("");
   const [detailTab, setDetailTab] = useState<SchoolDetailTab>("overview");
-  const [platformMenuDrawer, setPlatformMenuDrawer] = useState<"create-school" | "create-coordination" | "logo" | "login-image" | "billing-controls" | "ad-campaigns" | null>(null);
+  const [platformMenuDrawer, setPlatformMenuDrawer] = useState<"create-school" | "create-coordination" | "logo" | "login-image" | "billing-controls" | "ad-campaigns" | "terminal-passages" | "terminal-health" | null>(null);
   // Lot 9 : chaque appui sur la flèche ronde de l'en-tête relit aussi l'image de connexion du drawer.
   const [headerRefreshToken, setHeaderRefreshToken] = useState(0);
   const [search, setSearch] = useState("");
@@ -397,7 +398,7 @@ export function PlatformModule({
   // recherche locale si la liste du serveur n'est pas prête) : chargement une seule fois, à leur ouverture.
   // Lot SA-6 : Messages et la cloche cherchent leurs destinataires sur le serveur, page par page.
   const needsAllSchools = platformView === "coordinations"
-    || platformMenuDrawer === "ad-campaigns" || platformMenuDrawer === "create-coordination"
+    || platformMenuDrawer === "ad-campaigns" || platformMenuDrawer === "create-coordination" || platformMenuDrawer === "terminal-passages"
     || (platformView === "students" && serverSearch.schools === null && !serverSearch.loading);
   const allSchoolsRequested = useRef(false);
   const [allSchoolsError, setAllSchoolsError] = useState("");
@@ -1643,6 +1644,9 @@ export function PlatformModule({
                 {user.role === "super_admin" && <PlatformMenuTool icon={ImageIcon} title="Image de connexion" description="Changer la photo de l'écran de connexion, avec aperçu ordinateur et téléphone." onClick={() => setPlatformMenuDrawer("login-image")} />}
                 <PlatformMenuTool icon={ShieldCheck} title="Contrôle des pièces jointes Valves" description="Suspendre ou réactiver les nouveaux envois de fichiers dans les Valves." onClick={() => setPlatformMenuDrawer("billing-controls")} />
                 {user.role === "super_admin" && <PlatformMenuTool icon={Megaphone} title="Campagnes publicitaires" description="Bannières dans l'en-tête des écoles, dates, ciblage et statistiques." onClick={() => setPlatformMenuDrawer("ad-campaigns")} />}
+                {/* 22/12/2026 (oui de Pacifique) : Super admin seulement, lecture seule, matricule seul. */}
+                {user.role === "super_admin" && <PlatformMenuTool icon={Fingerprint} title="Passages des terminaux" description="Chaque passage de toutes les écoles : matricule, heure, carte ou empreinte, résultat." onClick={() => setPlatformMenuDrawer("terminal-passages")} />}
+                {user.role === "super_admin" && <PlatformMenuTool icon={Activity} title="Terminaux et appareils" description="Chaque école et chaque appareil en vert, orange ou rouge : réception, horloge, clé." onClick={() => setPlatformMenuDrawer("terminal-health")} />}
               </div>
 
               <OwnPasswordEntry email={user.email} />
@@ -1682,6 +1686,16 @@ export function PlatformModule({
       {platformMenuDrawer === "ad-campaigns" && user.role === "super_admin" && (
         <AdminDrawer title="Campagnes publicitaires" width="wide" onClose={() => setPlatformMenuDrawer(null)} closeLabel="Fermer les campagnes publicitaires">
           <AdCampaignsDrawer schools={visibleSchools} coordinations={coordinations} userId={user.id} />
+        </AdminDrawer>
+      )}
+      {platformMenuDrawer === "terminal-passages" && user.role === "super_admin" && (
+        <AdminDrawer title="Passages des terminaux" width="wide" onClose={() => setPlatformMenuDrawer(null)} closeLabel="Fermer les passages des terminaux">
+          <PlatformPassagesScreen schools={visibleSchools.map((school) => ({ id: school.id, name: school.name }))} refreshToken={headerRefreshToken} />
+        </AdminDrawer>
+      )}
+      {platformMenuDrawer === "terminal-health" && user.role === "super_admin" && (
+        <AdminDrawer title="Terminaux et appareils" width="wide" onClose={() => setPlatformMenuDrawer(null)} closeLabel="Fermer les terminaux et appareils">
+          <PlatformTerminalsScreen refreshToken={headerRefreshToken} />
         </AdminDrawer>
       )}
       {platformMenuDrawer === "billing-controls" && (

@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.93.0] — 2026-12-23 — Fonctionnalité
+- Super admin : Passages des terminaux et Terminaux et appareils (lecture seule, matricule seul)
+
 ## [1.92.0] — 2026-12-23 — Fonctionnalité
 - Exporter pour le terminal (onglet Préparer le terminal)
 

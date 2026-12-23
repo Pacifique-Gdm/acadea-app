@@ -20,7 +20,7 @@ import { readPersonName } from "./_lib/personName.js";
 import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
-import { BiometricSyncError, acceptPassageTime, assignBiometricNumber, countPastPassages, ignorePassages, readBiometricOverview, readPersonEnrollment } from "./_lib/biometricSync.js";
+import { BiometricSyncError, acceptPassageTime, assignBiometricNumber, countPastPassages, ignorePassages, readBiometricOverview, readPersonEnrollment, readPlatformPassages, readPlatformTerminals } from "./_lib/biometricSync.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
 export const ADVISOR_ACCOUNT_ROLES = ["pedagogical_advisor", "orientation_advisor"];
@@ -1012,6 +1012,19 @@ export default async function handler(req, res) {
       try {
         const run = { "assign-biometric-number": assignBiometricNumber, "accept-biometric-passage": acceptPassageTime, "ignore-biometric-passages": ignorePassages, "count-past-biometric-passages": countPastPassages, "biometric-overview": readBiometricOverview, "person-biometric-status": readPersonEnrollment }[action];
         sendJson(res, 200, await run({ db, caller, body }));
+      } catch (error) {
+        if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+        throw error;
+      }
+      return;
+    }
+    if (action === "platform-biometric-passages" || action === "platform-biometric-terminals") {
+      // Super admin seulement (oui de Pacifique, 22/12/2026) : passages et terminaux de toutes les écoles, en lecture
+      // seule, matricule seul (jamais de nom ni d'argent). Le rôle est vérifié ici et dans biometricSync.js.
+      if (caller.role !== "super_admin") return sendJson(res, 403, { error: "Lecture réservée au super administrateur.", code: "permission-denied" });
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: "platform", action: `biometrics.${action}`, ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
+      try {
+        sendJson(res, 200, action === "platform-biometric-passages" ? await readPlatformPassages({ db, caller, body }) : await readPlatformTerminals({ db, caller }));
       } catch (error) {
         if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
         throw error;
