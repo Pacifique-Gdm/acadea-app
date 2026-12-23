@@ -5,6 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.96.3] — 2026-12-23 — Correction
 - Petit lot d'affichage n° 5 : « Inscrire un élève » de la caissière (Contrôle › Enregistrer) jamais coupé, à taille normale ; les deux boutons en 50/50 s'ils tiennent, sinon l'un sous l'autre
+- Écran Élèves : bouton PDF en icône seule dans la ligne des filtres, jamais seul sur sa ligne ; téléphone à l'horizontale, titres du tableau sur une ligne et barre de défilement au-dessus du tableau (plus sur la première ligne)
 
 ## [1.96.2] — 2026-12-23 — Correction
 - Mise en ligne : le site d'essai est mis à la même version que le vrai site juste après chaque mise en ligne (règle de paire)

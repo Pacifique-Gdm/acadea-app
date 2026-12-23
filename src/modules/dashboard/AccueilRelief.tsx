@@ -79,10 +79,19 @@ function scrollerBottom(el: HTMLElement) {
   return Infinity;
 }
 
+/** Premier fond plein derrière l'élément (fond de la page), pour la bande de la barre accrochée en haut. */
+function pageBackground(el: HTMLElement) {
+  for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+    const color = getComputedStyle(parent).backgroundColor;
+    if (color && color !== "transparent" && !/rgba\(.*,\s*0\)$/.test(color)) return color;
+  }
+  return "";
+}
+
 /** Tableau plat. S'il est plus large que l'écran, sa barre de défilement est dessinée par l'application : elle reste
  * en bas de l'écran (ou du drawer) tant que le tableau y est, puis se range sous le tableau.
  * « simple » : la barre seulement, sans changer le style du tableau (revue à 320 px, 14/12/2026). */
-export function ReliefTable({ children, simple = false }: { children: ReactNode; simple?: boolean }) {
+export function ReliefTable({ children, simple = false, barreEnHautALHorizontale = false }: { children: ReactNode; simple?: boolean; barreEnHautALHorizontale?: boolean }) {
   const root = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null), thumb = useRef<HTMLDivElement>(null);
   const box = () => root.current?.querySelector<HTMLElement>(":scope > .overflow-x-auto") ?? null;
 
@@ -93,6 +102,11 @@ export function ReliefTable({ children, simple = false }: { children: ReactNode;
       if (!bar || !handle || !slot) return;
       slot.hidden = !el || el.scrollWidth <= el.clientWidth + 1;
       if (!el || slot.hidden) return;
+      // Petit lot n° 5 (Pacifique) : téléphone à l'horizontale (écran très bas), la barre ne passe plus sur les lignes
+      // en bas de l'écran : elle est AU-DESSUS du tableau et reste accrochée sous l'en-tête pendant le défilement.
+      const enHaut = barreEnHautALHorizontale && document.documentElement.classList.contains("acadea-lateral");
+      slot.style.top = enHaut ? `${Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0)}px` : "";
+      slot.style.backgroundColor = enHaut ? pageBackground(slot) : "";
       handle.style.width = `${(el.clientWidth / el.scrollWidth) * 100}%`;
       handle.style.left = `${(el.scrollLeft / el.scrollWidth) * 100}%`;
       bar.setAttribute("aria-valuenow", String(Math.round((100 * el.scrollLeft) / (el.scrollWidth - el.clientWidth))));
@@ -101,7 +115,7 @@ export function ReliefTable({ children, simple = false }: { children: ReactNode;
       const screenBottom = tabs && tabs.top > window.innerHeight / 2 ? tabs.top : window.innerHeight;
       const bottom = simple ? Math.min(screenBottom, scrollerBottom(el)) : screenBottom;
       const table = el.getBoundingClientRect();
-      const floating = table.top < bottom - 90 && slot.getBoundingClientRect().bottom > bottom - 6;
+      const floating = !enHaut && table.top < bottom - 90 && slot.getBoundingClientRect().bottom > bottom - 6;
       bar.classList.toggle("relief-barre--fixe", floating);
       bar.style.left = floating ? `${table.left}px` : "";
       bar.style.width = floating ? `${table.width}px` : "";
@@ -136,7 +150,7 @@ export function ReliefTable({ children, simple = false }: { children: ReactNode;
   };
 
   return (
-    <div ref={root} className={simple ? "barre-tableau min-w-0" : "relief-tableau min-w-0"}>
+    <div ref={root} className={simple ? "barre-tableau min-w-0" : "relief-tableau min-w-0"} data-barre-haut={barreEnHautALHorizontale ? "" : undefined}>
       {children}
       <div className="relief-barre-place" hidden>
         <div

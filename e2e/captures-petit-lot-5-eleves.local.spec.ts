@@ -20,7 +20,7 @@ type Mesure = {
   boutonsSeuls: string[];
   pdf: { texteVisible: string; nomAccessible: string; infoBulle: string; largeur: number; rangee: number; avecFiltres: boolean } | null;
   controles: Controle[];
-  tableau: { videSousTitres: number; barreVisible: boolean; barreFixe: boolean; lignesCachees: string[] } | null;
+  tableau: { videSousTitres: number; hauteurTitres: number; titresSurDeuxLignes: string[]; barreVisible: boolean; barreFixe: boolean; barreCouverte: boolean; lignesCachees: string[] } | null;
   debordementPage: number;
 };
 
@@ -78,9 +78,12 @@ function measure(page: Page) {
     const barRect = bar?.getBoundingClientRect();
     const tableau = table && head ? {
       videSousTitres: rows[0] ? Math.round((rows[0].getBoundingClientRect().top - head.bottom) * 10) / 10 : -1,
+      hauteurTitres: Math.round(head.height * 10) / 10,
+      titresSurDeuxLignes: [...table!.querySelectorAll("thead th")].filter((th) => { const range = document.createRange(); range.selectNodeContents(th); return range.getClientRects().length > 1 && range.getBoundingClientRect().height > parseFloat(getComputedStyle(th).lineHeight) * 1.5; }).map((th) => th.textContent ?? ""),
+      barreCouverte: Boolean(barVisible && barRect && (() => { const hit = document.elementFromPoint(barRect.left + barRect.width / 2, barRect.top + barRect.height / 2); return !(hit && (hit === bar || bar!.contains(hit))); })()),
       barreVisible: barVisible,
       barreFixe: Boolean(bar?.classList.contains("relief-barre--fixe")),
-      lignesCachees: barVisible && barRect ? rows.filter((row) => { const r = row.getBoundingClientRect(); return r.top < barRect.bottom - 1 && r.bottom > barRect.top + 1 && r.bottom > 0 && r.top < window.innerHeight; }).map((row) => (row.querySelector("td")?.textContent ?? "").trim()) : [],
+      lignesCachees: barVisible && barRect ? rows.filter((row) => { const r = row.getBoundingClientRect(); return r.top < barRect.bottom - 1 && r.bottom > barRect.top + 1 && r.bottom > 0 && r.top < window.innerHeight; }).map((row) => (row.querySelector("td")?.textContent ?? "").trim().slice(0, 11)) : [],
     } : null;
     return { rangees, boutonsSeuls, pdf, controles: controles.map((item) => ({ nom: item.nom, bouton: item.bouton, rangee: item.rangee, largeur: item.largeur, coupe: item.coupe })), tableau, debordementPage: document.documentElement.scrollWidth - window.innerWidth };
   }) as Promise<Mesure>;
@@ -173,6 +176,12 @@ test("petit lot d'affichage n° 5 : écran Élèves, bouton PDF et tableau (capt
               expect.soft(tableau.lignesCachees, `${where} : première ligne cachée par la barre de défilement`).not.toContain("ACD-26-0010");
             }
             if (width < 1024) expect.soft(t.tableau?.barreVisible, `${where} : barre de défilement visible`).toBe(true);
+            for (const tableau of [m.tableau, t.tableau]) if (tableau?.barreVisible) expect.soft(tableau.barreCouverte, `${where} : barre de défilement cachée`).toBe(false);
+            // Téléphone à l'horizontale : titres sur une ligne, donc pas d'espace vide sous les titres courts.
+            if (width > height && width < 1024) {
+              expect.soft(m.tableau?.titresSurDeuxLignes, `${where} : titre du tableau sur deux lignes`).toEqual([]);
+              expect.soft(m.tableau?.hauteurTitres ?? 0, `${where} : hauteur de la rangée des titres`).toBeLessThanOrEqual(44);
+            }
           }
         }
         await setDark(page, false);
