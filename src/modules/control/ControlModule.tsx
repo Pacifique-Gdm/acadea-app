@@ -1777,10 +1777,11 @@ export function ControlModule({
               </label>
               {/* Petit lot d'affichage n° 5 (Pacifique) : « Inscrire un élève » jamais coupé, à taille normale. Les deux boutons
                   restent côte à côte en 50/50 s'ils tiennent en entier ; sinon chacun prend toute la largeur, l'un sous l'autre
-                  (chaque bouton ne descend jamais sous la largeur de son texte : min-w-max). */}
+                  (chaque bouton ne descend jamais sous la largeur de son texte : min-w-max ; bordure invisible sur « Enregistrer » :
+                  même largeur et même hauteur que « Inscrire un élève »). */}
               <div className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>
                 {paymentStudentRecordRights.canCreate && <button type="button" onClick={() => setPaymentStudentRecord({ mode: "create" })} disabled={paymentSubmitting} className="secondary-button min-w-max flex-[1_1_0%] justify-center gap-1 whitespace-nowrap px-3 disabled:opacity-50"><Plus className="h-4 w-4 shrink-0" aria-hidden="true" /> Inscrire un élève</button>}
-                <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-max flex-[1_1_0%] justify-center whitespace-nowrap px-3" type="button"><Plus className="h-4 w-4 shrink-0" /> <ButtonLoading busy={paymentSubmitting} label="Enregistrement du paiement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
+                <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-max flex-[1_1_0%] justify-center whitespace-nowrap border border-transparent px-3" type="button"><Plus className="h-4 w-4 shrink-0" /> <ButtonLoading busy={paymentSubmitting} label="Enregistrement du paiement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
               </div>
               {paymentStudentRecord && (paymentStudentRecordRights.canCreate || paymentStudentRecordRights.canEdit) && (
                 <StudentRecordDrawer

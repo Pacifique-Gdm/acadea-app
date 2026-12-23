@@ -12,6 +12,8 @@ describe("« Inscrire un élève » de la caissière", () => {
     expect(control).toContain('<div className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>');
     expect(row.match(/min-w-max flex-\[1_1_0%\]/g)).toHaveLength(2);
     expect(row.match(/whitespace-nowrap/g)).toHaveLength(2);
+    // Bordure invisible sur « Enregistrer » : exactement la même largeur (50/50) et la même hauteur que « Inscrire un élève ».
+    expect(row).toContain('className="primary-button min-w-max flex-[1_1_0%] justify-center whitespace-nowrap border border-transparent px-3"');
   });
 
   it("taille normale : plus de texte réduit à 13 px, et toujours les deux mêmes boutons", () => {

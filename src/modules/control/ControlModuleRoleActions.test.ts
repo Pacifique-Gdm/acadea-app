@@ -54,7 +54,7 @@ describe("actions Contrôle partagées selon le rôle", () => {
 
   it("place les deux validations financières du drawer en pleine largeur (paiement : partagée avec « Inscrire un élève »)", () => {
     // Petit lot d'affichage n° 5 : seul ou à côté de « Inscrire un élève » (50/50, sinon l'un sous l'autre), toujours sur toute la place.
-    expect(source).toContain('disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-max flex-[1_1_0%] justify-center whitespace-nowrap px-3"');
+    expect(source).toContain('disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-max flex-[1_1_0%] justify-center whitespace-nowrap border border-transparent px-3"');
     expect(source).toContain('<div className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>');
     expect(source).toContain('disabled={isExpenseEntryIncomplete || expenseRubricBlocked || expenseSubmitting || expenseCashLoading || !expenseCashBalance || expenseCashInsufficient} className="primary-button w-full justify-center"');
   });
