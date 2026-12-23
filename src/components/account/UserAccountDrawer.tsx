@@ -6,6 +6,11 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { TerminalEnrollmentPanel } from "../biometrics/TerminalEnrollmentPanel";
 import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftProblem, type PersonNameDraft } from "../ui";
+import { SexToVerifyMark } from "../ui/SexToVerifyMark";
+
+const PERSONNEL_ROLES = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"];
+/** 23/12/2026 (« Sexe obligatoire ») : membre du personnel sans sexe ou « sexe à vérifier » : la liste reste vide (« à vérifier »). */
+const sexPendingOf = (loaded: ManagedAccountDetail | null) => Boolean(loaded && PERSONNEL_ROLES.includes(loaded.account.role) && (!loaded.gender || loaded.sexToVerify));
 import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
@@ -55,19 +60,23 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
       setDetail(loaded);
       setEmail(loaded.account.email);
       setPhone(loaded.phone);
-      setParts({ ...(loaded.nameParts ?? { lastName: loaded.account.name, middleName: "", firstName: "" }), gender: loaded.gender || DEFAULT_PERSON_GENDER });
+      // 23/12/2026 (« Sexe obligatoire ») : personnel sans sexe ou à vérifier : liste vide, jamais Masculin mis en silence ;
+      // les autres comptes (parents, coordination) gardent Masculin préchoisi (décision du 11/12).
+      setParts({ ...(loaded.nameParts ?? { lastName: loaded.account.name, middleName: "", firstName: "" }), gender: sexPendingOf(loaded) ? "" : loaded.gender || DEFAULT_PERSON_GENDER });
     }).catch((cause) => { if (active) setLoadError(cause); });
     return () => { active = false; };
   }, [userId]);
 
-  const personnel = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"].includes(detail?.account.role ?? "");
+  const personnel = PERSONNEL_ROLES.includes(detail?.account.role ?? "");
+  const sexPending = sexPendingOf(detail) && !parts.gender;
   const initialParts: NameParts = detail?.nameParts ?? { lastName: detail?.account.name ?? "", middleName: "", firstName: "" };
-  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || parts.gender !== (detail?.gender ?? "");
+  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || (!sexPending && parts.gender !== (detail?.gender ?? "")) || Boolean(detail?.sexToVerify && parts.gender);
   // Petit lot 2 : téléphone remis ; vide au départ et laissé vide = inchangé.
   const phoneChanged = phone.trim() !== (detail?.phone ?? "");
   const emailChanged = email.trim().toLowerCase() !== (detail?.account.email ?? "").toLowerCase();
   const dirty = Boolean(detail) && (nameChanged || phoneChanged || emailChanged || Boolean(password));
-  const nameProblem = personNameDraftProblem(parts, detail?.gender ?? "");
+  // Sexe pas encore choisi : mot de passe, téléphone, adresse… s'enregistrent sans envoyer de sexe (rien d'inventé).
+  const nameProblem = personNameDraftProblem(sexPending ? { ...parts, gender: "M" } : parts, detail?.gender ?? "");
   const problem = !detail ? "" : nameProblem ? nameProblem
     : phoneChanged && !isValidProvisioningPhone(phone) ? "Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678)."
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "Adresse de connexion invalide."
@@ -78,8 +87,8 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
     if (!detail || inFlight.current || problem || !dirty) return;
     inFlight.current = true; setSaving(true); setError(""); setSuccess("");
     try {
-      const saved = await saveManagedAccount({ userId, email: email.trim(), nameParts: { lastName: parts.lastName.trim(), middleName: parts.middleName.trim(), firstName: parts.firstName.trim() }, gender: parts.gender, ...(phoneChanged ? { phone: phone.trim() } : {}), ...(password ? { password } : {}) });
-      setDetail({ ...detail, account: saved.account, nameParts: saved.nameParts ?? detail.nameParts, gender: saved.gender || parts.gender, phone: saved.phone || phone.trim(), history: [{ at: new Date().toISOString(), actorName: "Vous", byOwner: false, changes: saved.changes }, ...detail.history].slice(0, 5) });
+      const saved = await saveManagedAccount({ userId, email: email.trim(), nameParts: { lastName: parts.lastName.trim(), middleName: parts.middleName.trim(), firstName: parts.firstName.trim() }, ...(sexPending ? {} : { gender: parts.gender }), ...(phoneChanged ? { phone: phone.trim() } : {}), ...(password ? { password } : {}) });
+      setDetail({ ...detail, account: saved.account, nameParts: saved.nameParts ?? detail.nameParts, gender: saved.gender || parts.gender, sexToVerify: parts.gender ? undefined : detail.sexToVerify, phone: saved.phone || phone.trim(), history: [{ at: new Date().toISOString(), actorName: "Vous", byOwner: false, changes: saved.changes }, ...detail.history].slice(0, 5) });
       setEmail(saved.account.email); setPhone(saved.phone || phone.trim()); if (saved.nameParts) setParts({ ...saved.nameParts, gender: saved.gender || parts.gender });
       setPassword(""); setPasswordVisible(false);
       setSuccess(password ? "Modification enregistrée. Donnez le nouveau mot de passe à la personne." : "Modification enregistrée.");
@@ -105,6 +114,7 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
       <ErrorNotice error={loadError} />
       {detail && <>
         <PersonNameFields value={parts} disabled={saving} onChange={setParts} />
+        {sexPending && <SexToVerifyMark who="personnel" inForm />}
         {personnel && <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>}
         <TextField label="Téléphone" type="tel" value={phone} disabled={saving} onChange={setPhone} />
         {phoneChanged && !isValidProvisioningPhone(phone) && <Notice tone="error" data-user-account-phone-error>Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678).</Notice>}

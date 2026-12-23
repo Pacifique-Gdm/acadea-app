@@ -11,3 +11,6 @@ export declare function numberedLoginEmail(email: string, number: number): strin
 export declare function suggestedLoginEmail(parts: PersonNameParts, domain: string, takenEmails?: Iterable<string>): string;
 export declare function personNameFields(parts: PersonNameParts, gender: unknown): { lastName: string; middleName: string; firstName: string; gender: unknown };
 export declare function readPersonName(body: unknown, legacyKey?: string): { name: string; fields: Record<string, unknown> };
+export declare const SEX_TO_VERIFY_FIELD: "sexToVerify";
+export declare const SEX_REQUIRED_MESSAGE: string;
+export declare function personnelGenderProblem(gender: unknown, keptGender?: string): string;

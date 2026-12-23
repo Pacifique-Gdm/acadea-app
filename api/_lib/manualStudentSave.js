@@ -62,7 +62,8 @@ function validatedFields(input, allowEmptyClass = false) {
   if (!result.nom?.trim() || (!result.className && !allowEmptyClass)) reject("Le nom et la classe de l’élève sont obligatoires.");
   // 20/12/2026 (session mère) : noms réservés du langage refusés.
   if (["nom", "postnom", "prenom"].some((field) => ["__proto__", "constructor", "prototype"].includes(String(result[field] ?? "").trim().toLowerCase()))) reject("Nom d’élève invalide.");
-  if (result.sexe && !["M", "F"].includes(result.sexe)) reject("Sexe invalide.");
+  // 23/12/2026 (Pacifique, « Sexe obligatoire ») : jamais d'élève enregistré sans sexe, à l'inscription comme à la modification.
+  if (!["M", "F"].includes(result.sexe)) reject("Le sexe de l’élève est obligatoire : choisissez Masculin ou Féminin.");
   if (result.photoPath === "") delete result.photoPath;
   return result;
 }
@@ -186,6 +187,10 @@ export async function saveManualStudent({ db, caller, body }) {
       biometric: input.biometric && typeof input.biometric === "object" && !Array.isArray(input.biometric) ? input.biometric : undefined,
     };
     if (existing) for (const key of OPTIONAL_FIELDS) if (!(key in fields)) delete next[key];
+    // Marque « sexe à vérifier » (import Excel sans sexe : Masculin par défaut). Gardée seulement si l'écran la renvoie ;
+    // l'écran la retire quand l'école choisit le sexe (confirmé ou corrigé) : elle disparaît alors de la fiche.
+    if (input.sexToVerify === true) next.sexToVerify = true;
+    else delete next.sexToVerify;
     // Sans classe : seulement un élève importé « à placer » (création) ou déjà à placer (modification sans classe).
     if (!next.className && !toPlaceCreate && !(existing?.toPlace === true)) reject("Le nom et la classe de l’élève sont obligatoires.");
     if (toPlaceCreate) { next.toPlace = true; if (importedClassLabel) next.importedClassLabel = importedClassLabel; }

@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.97.0] — 2026-12-23 — Fonctionnalité
+- Sexe obligatoire : jamais d'élève ni de membre du personnel enregistré sans sexe (écran et serveur) ; import Excel sans sexe = Masculin avec la marque « sexe à vérifier » ; message pour l'Administrateur et le Secrétaire à la place de l'alerte « élèves actifs sans sexe »
+
 ## [1.96.4] — 2026-12-23 — Correction
 - Petit lot d'affichage n° 5 : « Inscrire un élève » de la caissière (Contrôle › Enregistrer) jamais coupé, à taille normale ; les deux boutons en 50/50 s'ils tiennent, sinon l'un sous l'autre
 - Écran Élèves : bouton PDF en icône seule dans la ligne des filtres, jamais seul sur sa ligne ; « Aucune option » jamais coupé ; téléphone à l'horizontale, titres du tableau sur une ligne et barre de défilement au-dessus du tableau (plus sur la première ligne)

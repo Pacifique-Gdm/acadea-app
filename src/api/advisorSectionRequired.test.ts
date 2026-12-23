@@ -34,7 +34,7 @@ const { default: handler, managePersonnel } = await import("../../api/provision-
 async function create(role: string, sectionIds: string[]) {
   const res = { statusCode: 0, body: "", setHeader: () => undefined, end(text: string) { this.body = text; } };
   await handler({ method: "POST", headers: { authorization: "Bearer jeton" }, body: {
-    role, schoolId: "s1", schoolYearId: "y1", name: "Conseiller Test", email: "conseiller@ecole.cd", password: "secret123", phone: "0990000000", sectionIds,
+    role, gender: "M", schoolId: "s1", schoolYearId: "y1", name: "Conseiller Test", email: "conseiller@ecole.cd", password: "secret123", phone: "0990000000", sectionIds,
   } }, res);
   return { status: res.statusCode, body: JSON.parse(res.body || "{}") as { error?: string } };
 }

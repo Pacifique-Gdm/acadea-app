@@ -3,7 +3,8 @@
 // Un seul nom par personne : le compte Firebase, `users`, la fiche du personnel (Nom, Post-nom, Prénom) et la fiche
 // parent sont écrits ensemble. Aucune donnée financière n'est lue ni renvoyée : six champs par compte seulement.
 // Le journal dit qui, quand et quoi, jamais le mot de passe.
-import { normalizeNameParts, joinPersonName, personNameProblem, PERSON_GENDERS } from "./personName.js";
+import { FieldValue } from "firebase-admin/firestore";
+import { normalizeNameParts, joinPersonName, personNameProblem, personnelGenderProblem, PERSON_GENDERS } from "./personName.js";
 import { AUDIT_EVENT_TYPES, buildServerAudit } from "./serverAudit.js";
 
 /** Les seuls champs d'un compte que le Super admin reçoit (un test vérifie cette liste). */
@@ -101,7 +102,9 @@ export async function readUserAccount(db, userId) {
     .sort((left, right) => right.at.localeCompare(left.at))
     .slice(0, 5);
   // Le téléphone du compte sort seul, à côté des six champs (petit lot 2).
-  return { account: publicAccount(userId, data), nameParts, gender, phone: String(data.phone ?? ""), history };
+  // 23/12/2026 (« Sexe obligatoire ») : marque « sexe à vérifier » du compte ou de sa fiche du personnel.
+  const sexToVerify = data.sexToVerify === true || source.sexToVerify === true;
+  return { account: publicAccount(userId, data), nameParts, gender, ...(sexToVerify ? { sexToVerify: true } : {}), phone: String(data.phone ?? ""), history };
 }
 
 function changeList({ nameChanged, genderChanged, phoneChanged, emailChanged, passwordChanged }) {
@@ -155,6 +158,10 @@ export async function updateUserAccount({ auth, db, caller, body }) {
     const keptGender = Boolean(gender) && gender === previousGender && !PERSON_GENDERS.includes(gender);
     const problem = personNameProblem(nameParts, gender === null || keptGender ? "M" : gender);
     if (problem) fail(400, "invalid-argument", problem);
+    // 23/12/2026 (Pacifique, « Sexe obligatoire », choix B de la mère) : sexe envoyé = Masculin ou Féminin (ancien sexe
+    // gardé tel quel). Sans sexe envoyé (compte encore sans sexe), mot de passe, téléphone, adresse… s'enregistrent comme avant.
+    const genderProblem = personnel && gender !== null ? personnelGenderProblem(gender, previousGender) : "";
+    if (genderProblem) fail(400, "invalid-argument", genderProblem);
     name = joinPersonName(nameParts);
   } else {
     name = text(body.name, 200);
@@ -177,9 +184,11 @@ export async function updateUserAccount({ auth, db, caller, body }) {
   const partsChanged = Boolean(nameParts && ["lastName", "middleName", "firstName"].some((key) => String(storedParts[key] ?? "") !== nameParts[key]));
   const nameChanged = name !== previousName || partsChanged || (previousAuth.displayName ?? "") !== name;
   const genderChanged = gender !== null && gender !== previousGender;
+  // Sexe choisi alors que la fiche porte « sexe à vérifier » : la marque disparaît (sexe confirmé), même sans autre changement.
+  const sexConfirmed = personnel && gender !== null && (target.sexToVerify === true || profile?.sexToVerify === true);
   const emailChanged = email !== previousEmail || String(target.email ?? "").toLowerCase() !== email;
   const passwordChanged = Boolean(password);
-  if (!nameChanged && !genderChanged && !phoneChanged && !emailChanged && !passwordChanged) fail(400, "invalid-argument", "Aucun changement à enregistrer.");
+  if (!nameChanged && !genderChanged && !sexConfirmed && !phoneChanged && !emailChanged && !passwordChanged) fail(400, "invalid-argument", "Aucun changement à enregistrer.");
 
   const authPatch = {
     ...(nameChanged ? { displayName: name } : {}),
@@ -213,7 +222,7 @@ export async function updateUserAccount({ auth, db, caller, body }) {
       const parentRef = target.role === "parent" && safeId(target.parentId) ? db.doc(`parents/${target.parentId}`) : null;
       const parentSnapshot = parentRef ? await transaction.get(parentRef) : null;
       const phonePatch = phoneChanged ? { phone } : {};
-      const nameFields = nameParts ? { ...nameParts, ...(gender !== null ? { gender } : {}) } : {};
+      const nameFields = nameParts ? { ...nameParts, ...(gender !== null ? { gender } : {}), ...(sexConfirmed ? { sexToVerify: FieldValue.delete() } : {}) } : {};
       transaction.update(ref, { name, ...nameFields, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
       if (profile && profileRef && nameParts) transaction.update(profileRef, { ...nameFields, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
       if (parentRef && parentSnapshot?.exists) transaction.update(parentRef, { fullName: name, ...nameFields, email, ...phonePatch, updatedAt: now, updatedBy: caller.uid });
