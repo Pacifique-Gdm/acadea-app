@@ -19,9 +19,7 @@ test.describe("création rapide d'un Parent depuis un élève", () => {
 
       await login(page, role.email!, role.password!);
       await page.getByRole("button", { name: "Élèves", exact: true }).last().click();
-      // 22/12/2026 : « Inscrire un élève » est dans la liste du bouton « Ajouter ».
-      await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Inscrire un élève" }).click();
+      await page.getByRole("button", { name: "Inscrire un élève", exact: true }).click();
 
       const drawer = page.getByRole("dialog", { name: "Inscrire un élève" });
       await drawer.getByLabel("Nom", { exact: true }).fill(studentLastName);

@@ -29,9 +29,7 @@ test("PR31 : renommage réel, sessions ouvertes, références, tableaux et PDF",
       await expect(page.getByRole("columnheader", { name: "Date de naissance", exact: true })).toBeVisible();
       await expect(page.getByRole("columnheader", { name: "Téléphone", exact: true })).toHaveCount(0);
       await expect(page.getByRole("row").filter({ hasText: "ALPHA" })).toContainText("25/09/2012");
-      // 22/12/2026 : « Inscrire un élève » est dans la liste du bouton « Ajouter ».
-      await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-      await page.getByRole("menuitem", { name: "Inscrire un élève" }).click();
+      await page.getByRole("button", { name: "Inscrire un élève" }).click();
       await expect(page.locator('select option[value="Sciences"]').last()).toHaveText("Sciences");
     }
     const platform = await f.session(browser, "super_admin", handlers); sessions.push(platform.context);

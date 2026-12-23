@@ -1,11 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import "./elevesTelephone.css";
-import { Download, Edit3, Eye, GraduationCap, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Download, Edit3, Eye, GraduationCap, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { StudentRecordDrawer, type StudentRecordTarget } from "../../components/students/StudentRecordDrawer";
-import { ImportStudentsDrawer } from "../../components/students/ImportStudentsDrawer";
-import { AddStudentMenu } from "./AddStudentMenu";
-import { StudentsToPlaceDrawer } from "../../components/students/StudentsToPlaceDrawer";
 import { AdminDrawer, IconButton, SectionTitle, LoadingSkeleton } from "../../components/ui";
 import { requestTerminalStudentCompletion, requestTerminalStudentReenrollment } from "../../services/provisioning";
 import { createAuditLog } from "../../utils/audit";
@@ -79,9 +76,6 @@ export function StudentsModule({
   const [optionFilter, setOptionFilter] = useState("");
   const [archiveFilter, setArchiveFilter] = useState<StudentArchiveFilter>("all");
   const [recordTarget, setRecordTarget] = useState<StudentRecordTarget | null>(null);
-  // Import Excel (variante B, 20/12/2026) : fenêtre d'import, puis « Élèves à placer » ouvert depuis le compte rendu.
-  const [importOpen, setImportOpen] = useState(false);
-  const [toPlaceOpen, setToPlaceOpen] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [structuredClasses, setStructuredClasses] = useState<SchoolClassRecord[]>([]);
@@ -328,14 +322,18 @@ export function StudentsModule({
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
-        <SectionTitle title="Élèves" subtitle="Inscrire, importer, modifier, rechercher et filtrer par direction puis classe." />
+        <SectionTitle title="Élèves" subtitle="Inscrire, modifier, rechercher et filtrer par direction puis classe." />
         {saveMessage && <p className="mb-3 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">{saveMessage}</p>}
         <div className="mb-3 w-full min-w-0 max-w-full">
-          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois data-avec-ajouter={studentCapabilities.canCreate ? "" : undefined}>
+          <div className="grid w-full min-w-0 grid-cols-1 items-stretch gap-2 box-border sm:grid-cols-2 lg:flex lg:flex-nowrap lg:items-center" data-page-line="eleves" data-eleves-trois>
           {studentCapabilities.canCreate && (
-            // 22/12/2026 (demande de Pacifique) : un seul bouton noir « Ajouter » ; sa liste propose « Inscrire un élève »
-            // et « Importer les élèves ». Seulement Administrateur et Secrétaire (canCreate) ; la caissière ne le reçoit jamais.
-            <AddStudentMenu onEnroll={openAddStudentForm} onImport={() => { setSaveMessage(""); setImportOpen(true); }} />
+            // 23/12/2026 (accord de Pacifique) : « Inscrire un élève » reste à sa place, seul ; « Importer les élèves » est
+            // passé dans le Menu (famille « Personnes », juste après « Élèves à placer »).
+            <div className="grid min-w-0 grid-cols-1" data-inscrire>
+              <button onClick={openAddStudentForm} type="button" aria-label="Inscrire un élève" className="primary-button min-w-0 justify-center whitespace-nowrap px-3">
+                <Plus className="h-4 w-4 shrink-0" /> Inscrire un élève
+              </button>
+            </div>
           )}
           <label className="flex min-w-0 items-center gap-2 rounded border border-slate-200 bg-white px-3 py-2 lg:flex-1 lg:basis-0">
             <Search className="h-4 w-4 text-slate-400" />
@@ -488,30 +486,6 @@ export function StudentsModule({
           loadError={saveError}
           onClose={() => setRecordTarget(null)}
           onSaved={(_student, message) => { setRecordTarget(null); setSaveMessage(message); }}
-        />
-      )}
-      {studentCapabilities.canCreate && importOpen && (
-        <ImportStudentsDrawer
-          school={school}
-          year={year}
-          userName={user.name || user.email || ""}
-          classChoices={studentClassChoices}
-          structuredClasses={structuredClasses}
-          structuredClassesLoaded={structuredClassesLoaded}
-          existingStudents={studentRecords.filter((student) => student.schoolId === school.id && student.schoolYearId === year.id)}
-          allowedSections={allowedSections ?? []}
-          uid={uid}
-          onClose={() => setImportOpen(false)}
-          onImported={(created) => updateData({ students: [...studentRecords.filter((item) => !created.some((student) => student.id === item.id)), ...created] }, { persist: false })}
-          onOpenToPlace={() => { setImportOpen(false); setToPlaceOpen(true); }}
-        />
-      )}
-      {toPlaceOpen && (
-        <StudentsToPlaceDrawer
-          school={school}
-          schoolYearId={year.id}
-          placement={{ enabled: true, loaded: structuredClassesLoaded, count: 0, classes: structuredClasses, students: studentRecords.filter((student) => student.schoolYearId === year.id), allowedSections, examPending: [], examPendingError: false }}
-          onClose={() => setToPlaceOpen(false)}
         />
       )}
       {studentCapabilities.canArchive && archiveStudent && (

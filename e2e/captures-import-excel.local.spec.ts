@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import { fixture } from "./support/emulatorRecipe";
+import { openStudentsImportFromMenu } from "./support/importStudentsMenu";
 import { buildXlsx, readXlsxBytes } from "../src/services/studentExcelFile";
 import { CLASSES_SHEET_NAME, IMPORT_HEADERS, PHONE_IGNORED_MESSAGE } from "../src/utils/studentExcelImport";
 
@@ -43,7 +44,7 @@ async function shoot(page: Page, name: string, sizes: readonly (readonly [number
         }
         return rects;
       };
-      const bar = document.querySelector("[data-inscrire-importer]");
+      const bar = document.querySelector("[data-inscrire]");
       const buttons = bar ? [...bar.querySelectorAll("button")].map((button) => {
         const r = button.getBoundingClientRect();
         const range = document.createRange();
@@ -110,20 +111,19 @@ test("import Excel des élèves, variante B (captures)", async ({ browser }) => 
       await page.setViewportSize({ width: 1366, height: 768 });
       await page.waitForTimeout(3000);
       await page.getByRole("navigation").getByRole("button", { name: "Élèves", exact: true }).first().click();
-      // 22/12/2026 (demande de Pacifique) : « Inscrire un élève » | « Importer les élèves » remplacés par un seul bouton
-      // « Ajouter » (liste). Mesures et captures du bouton : e2e/captures-bouton-ajouter.local.spec.ts.
-      const ajouter = page.getByRole("button", { name: "Ajouter", exact: true });
-      await expect(ajouter).toBeVisible({ timeout: 60_000 });
+      const inscrire = page.getByRole("button", { name: "Inscrire un élève", exact: true });
+      await expect(inscrire).toBeVisible({ timeout: 60_000 });
+      await expect(inscrire).toHaveText("Inscrire un élève");
+      // 23/12/2026 (accord de Pacifique) : « Importer les élèves » est passé dans le Menu (famille « Personnes ») ; l'écran
+      // Élèves garde « Inscrire un élève » seul. Mesures du bouton : e2e/captures-inscrire-menu-import.local.spec.ts.
       // Le formulaire garde son titre complet.
       await page.setViewportSize({ width: 1366, height: 768 });
-      await ajouter.click();
-      await page.getByRole("menuitem", { name: "Inscrire un élève" }).click();
+      await inscrire.click();
       await expect(page.getByRole("dialog", { name: "Inscrire un élève" })).toBeVisible();
       await shoot(page, "1b-formulaire-inscrire-un-eleve", [[1366, 768]]);
       await page.getByRole("button", { name: "Fermer le formulaire élève" }).first().click();
 
-      await ajouter.click();
-      await page.getByRole("menuitem", { name: "Importer les élèves" }).click();
+      await openStudentsImportFromMenu(page);
       const drawer = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
       await expect(drawer).toBeVisible();
       await shoot(page, "2-import-entree", MAIN_ANCIEN);

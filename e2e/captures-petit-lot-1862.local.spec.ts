@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import provision from "../api/provision-school-account.js";
 import manageSchool from "../api/manage-school.js";
 import { fixture } from "./support/emulatorRecipe";
+import { openStudentsImportFromMenu } from "./support/importStudentsMenu";
 import { buildXlsx } from "../src/services/studentExcelFile";
 import { IMPORT_HEADERS } from "../src/utils/studentExcelImport";
 import { schoolToday } from "../src/modules/biometrics/presenceDesk";
@@ -201,9 +202,8 @@ test("petit lot d'affichage 1.86.2 (captures)", async ({ browser }) => {
 
         // Import Excel : compte rendu avec le bouton « Ouvrir « Élèves à placer » (1) ».
         await page.setViewportSize({ width: 1440, height: 900 });
-        // 22/12/2026 : « Importer les élèves » est dans la liste du bouton « Ajouter ».
-        await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-        await page.getByRole("menuitem", { name: "Importer les élèves" }).click();
+        // 23/12/2026 : « Importer les élèves » est passé dans le Menu (famille « Personnes »).
+        await openStudentsImportFromMenu(page);
         const entry = page.getByRole("dialog", { name: "Importer des élèves depuis Excel" });
         await expect(entry).toBeVisible();
         const rows = [[...IMPORT_HEADERS], ["Mbala", "Kanku", "Joseph", "M", "14/02/2019", "1ère Primaire", "", "A"], ["Nsimba", "Lukusa", "Esther", "F", "11/11/2009", "1ère Sciences", "", ""]];
