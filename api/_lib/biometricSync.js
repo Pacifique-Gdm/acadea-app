@@ -1271,6 +1271,16 @@ export async function readPlatformPassages({ db, caller, body }) {
   const docs = (await query.limit(PLATFORM_PASSAGES_LIMIT + 1).get()).docs.map((doc) => doc.data());
   const kept = docs.slice(0, PLATFORM_PASSAGES_LIMIT);
   const schools = await readSchoolsById(db, kept.map((passage) => String(passage.schoolId ?? "")));
+  // 23/12/2026 (demande de Pacifique) : « Terminaux et appareils » ne compte que les terminaux en service.
+  // Les passages d'un terminal désactivé, remplacé ou supprimé sont comptés ici à part, pour que les deux écrans s'expliquent.
+  const terminalIds = [...new Set(kept.map((passage) => String(passage.terminalId ?? "")))];
+  const inService = new Map(await Promise.all(terminalIds.map(async (terminalId) => {
+    if (!terminalId) return [terminalId, false];
+    const snapshot = await db.doc(`biometricTerminals/${terminalId}`).get();
+    const terminal = snapshot.exists ? snapshot.data() : null;
+    return [terminalId, Boolean(terminal && !terminal.replacedByTerminalId && terminal.status !== "disabled")];
+  })));
+  const outOfServicePassages = kept.filter((passage) => !inService.get(String(passage.terminalId ?? ""))).length;
   const passages = kept.map((passage) => ({
     schoolId: String(passage.schoolId ?? ""),
     schoolName: schools.get(String(passage.schoolId ?? ""))?.name ?? "",
@@ -1281,7 +1291,7 @@ export async function readPlatformPassages({ db, caller, body }) {
     verification: platformVerification(passage.verification),
     result: platformPassageResult(passage.outcome),
   })).sort((left, right) => left.schoolName.localeCompare(right.schoolName, "fr") || left.occurredAt.localeCompare(right.occurredAt));
-  return { date, schoolId: schoolId || null, limit: PLATFORM_PASSAGES_LIMIT, truncated: docs.length > PLATFORM_PASSAGES_LIMIT, passages };
+  return { date, schoolId: schoolId || null, limit: PLATFORM_PASSAGES_LIMIT, truncated: docs.length > PLATFORM_PASSAGES_LIMIT, readAt: new Date().toISOString(), outOfServicePassages, passages };
 }
 
 const toMs = (value) => {
@@ -1313,9 +1323,12 @@ export function terminalHealth({ lastReceivedMs, lastKeyRefusedMs, createdMs, cl
   return { status: red ? "red" : reasons.length ? "orange" : "green", reasons };
 }
 
-async function countPassages(query) {
-  if (typeof query.count === "function") return (await query.count().get()).data().count;
-  return (await query.get()).docs.length;
+/** Passages d'un terminal pour un jour : total, et le détail par résultat (mêmes mots que « Passages des terminaux »). */
+async function countPassagesByResult(query) {
+  const docs = (await (typeof query.select === "function" ? query.select("outcome") : query).get()).docs;
+  const counts = { total: docs.length, received: 0, unknown_number: 0, to_check: 0 };
+  for (const doc of docs) counts[platformPassageResult(doc.data()?.outcome)] += 1;
+  return counts;
 }
 
 /** « Terminaux et appareils » : une ligne par école et par appareil (clé active), avec sa couleur. */
@@ -1329,7 +1342,9 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
     const schoolId = String(terminal.schoolId ?? "");
     const school = schools.get(schoolId) ?? { name: "", timeZone: DEFAULT_SCHOOL_TIME_ZONE };
     const today = localDateIn(school.timeZone, nowMs);
-    const passagesToday = await countPassages(db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("localDate", "==", today));
+    const counted = await countPassagesByResult(db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("localDate", "==", today));
+    const passagesToday = counted.total;
+    const passagesTodayByResult = { received: counted.received, unknownNumber: counted.unknown_number, toCheck: counted.to_check };
     const keyDevices = terminal.keyDevices && typeof terminal.keyDevices === "object" ? terminal.keyDevices : {};
     const devices = [];
     // Comme l'écran du terminal : avant les appareils, tous les envois venaient du PC (son dernier envoi = celui du terminal).
@@ -1346,7 +1361,7 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
       const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs });
       rows.push({
         schoolId, schoolName: school.name, terminalId: terminal.id, terminalName: String(terminal.name ?? ""),
-        deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday,
+        deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday, passagesTodayByResult,
         clockOffsetSeconds: typeof terminal.lastClockOffsetSeconds === "number" ? terminal.lastClockOffsetSeconds : null,
         timeZone: school.timeZone, lastKeyRefusedAt: isoOrNull(lastKeyRefusedMs),
         // Version envoyée par Acadéa Sync (en-tête x-acadea-sync-version) ; « — » à l'écran tant qu'il n'en envoie pas.
