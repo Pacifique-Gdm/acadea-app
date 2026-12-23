@@ -84,7 +84,7 @@ describe("présence manuelle : tiroir de la classe", () => {
     expect(tiroirSource).toContain('<LoadingSkeleton label="Chargement des présences du jour…"');
     expect(tiroirSource).toContain(`if (checked.length > 0) setConfirmation({ kind: "close" });`);
     expect(tiroirSource).toContain("Les élèves restent cochés : réessayez.");
-    expect(tiroirSource).toContain("onSaved(savedMessage(result));\n      onClose();");
+    expect(tiroirSource).toMatch(/onSaved\(savedMessage\(result\)\);\r?\n\s*onClose\(\);/);
     expect(tiroirSource).not.toMatch(/setChecked\(\[\]\);\s*setError/);
   });
 });
