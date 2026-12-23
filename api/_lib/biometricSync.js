@@ -3,6 +3,7 @@
 //
 // Ce que le programme de l'école (Acadéa Sync) envoie, et rien d'autre :
 //   en-tête  x-acadea-terminal-key : la clé du terminal (gardée sur l'appareil de l'école) ;
+//   en-tête  x-acadea-sync-version (facultatif, 23/12/2026) : la version d'Acadéa Sync, par exemple « 1.4.2 » ;
 //   corps    { terminalSerial, passages: [ un passage = l'objet toAcadeaJson() d'Acadéa Sync ] }.
 // Jamais d'empreinte, de photo ni de nom : tout autre champ fait refuser l'envoi entier.
 // Le serveur ne garde que l'empreinte numérique (sha256) de la clé, dans « biometricTerminalKeys »,
@@ -13,6 +14,18 @@ import { getClassSection } from "./timetableValidationBundle.js";
 import { normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
 
 export const TERMINAL_KEY_HEADER = "x-acadea-terminal-key";
+/** Version d'Acadéa Sync (oui de Pacifique, 23/12/2026) : en-tête facultatif, ignoré par les anciens serveurs. */
+export const SYNC_VERSION_HEADER = "x-acadea-sync-version";
+
+/**
+ * Version d'Acadéa Sync nettoyée : 1 à 32 caractères, lettres, chiffres, points et tirets seulement
+ * (« 1.4.2 », « 2.0.0-beta.1 »). Toute autre valeur (vide, trop longue, signes, liste) → null : la version
+ * n'est pas gardée, mais l'envoi des passages est accepté comme avant.
+ */
+export function cleanSyncVersion(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return /^[A-Za-z0-9.-]{1,32}$/.test(text) ? text : null;
+}
 export const DEFAULT_SCHOOL_TIME_ZONE = "Africa/Kinshasa";
 /** Écart d'horloge à partir duquel un passage n'est plus compté tout seul (2 minutes). */
 export const CLOCK_REVIEW_SECONDS = 120;
@@ -369,7 +382,7 @@ function terminalModeMatchesRule(terminalVerifyMode, rule) {
  * retire de sa file exactement les passages confirmés ; ceux de « notProcessed » sont à renvoyer.
  * @param {{ db: any, key: string, body: any, nowMs?: number, clock?: () => number, timeBudgetMs?: number, rateLimit: (input: { actorId: string, schoolId: string, action: string, limit: number, windowMs: number }) => Promise<unknown> }} input
  */
-export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(), clock = Date.now, timeBudgetMs = SYNC_TIME_BUDGET_MS, rateLimit }) {
+export async function receiveTerminalPassages({ db, key, body, syncVersion, nowMs = Date.now(), clock = Date.now, timeBudgetMs = SYNC_TIME_BUDGET_MS, rateLimit }) {
   const startedAt = clock();
   // 1. Le terminal et sa clé d'abord : sans bonne clé, on ne dit rien du contenu.
   const serialNumber = body && typeof body === "object" && typeof body.terminalSerial === "string" ? body.terminalSerial.trim() : "";
@@ -529,10 +542,13 @@ export async function receiveTerminalPassages({ db, key, body, nowMs = Date.now(
   }
 
   const clockNeedsCheck = lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS;
+  // Version d'Acadéa Sync de CET appareil, à côté de son dernier envoi ; sans version (ou version refusée), rien ne change.
+  const version = cleanSyncVersion(syncVersion);
   const terminalPatch = {
     lastSyncAt: nowIso, updatedAt: nowIso, clockNeedsCheck,
     // Dernier envoi de CET appareil, gardé sur la fiche du terminal (jamais sur la fiche de la clé).
     [`keyDevices.${deviceId}.lastSyncAt`]: nowIso, lastSyncDeviceId: deviceId,
+    ...(version ? { [`keyDevices.${deviceId}.syncVersion`]: version } : {}),
     ...(lastDrift === null ? {} : { lastClockOffsetSeconds: lastDrift, timeZoneMismatch: sawMismatch }),
     ...(terminal.status === "disabled" ? {} : { status: "connected" }),
   };
@@ -1318,13 +1334,13 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
     const devices = [];
     // Comme l'écran du terminal : avant les appareils, tous les envois venaient du PC (son dernier envoi = celui du terminal).
     const otherSent = Object.entries(keyDevices).some(([deviceId, device]) => deviceId !== PC_DEVICE_ID && device?.lastSyncAt);
-    if (terminal.keyStatus === "active") devices.push({ deviceId: PC_DEVICE_ID, name: PC_DEVICE_NAME, lastSyncMs: toMs(keyDevices[PC_DEVICE_ID]?.lastSyncAt) ?? (otherSent ? null : toMs(terminal.lastSyncAt)) });
+    if (terminal.keyStatus === "active") devices.push({ deviceId: PC_DEVICE_ID, name: PC_DEVICE_NAME, lastSyncMs: toMs(keyDevices[PC_DEVICE_ID]?.lastSyncAt) ?? (otherSent ? null : toMs(terminal.lastSyncAt)), syncVersion: cleanSyncVersion(keyDevices[PC_DEVICE_ID]?.syncVersion) });
     for (const [deviceId, device] of Object.entries(keyDevices)) {
       if (deviceId === PC_DEVICE_ID || device?.status !== "active") continue;
-      devices.push({ deviceId, name: String(device.name ?? ""), lastSyncMs: toMs(device.lastSyncAt) });
+      devices.push({ deviceId, name: String(device.name ?? ""), lastSyncMs: toMs(device.lastSyncAt), syncVersion: cleanSyncVersion(device.syncVersion) });
     }
     const hasKey = devices.length > 0;
-    if (!hasKey) devices.push({ deviceId: null, name: "", lastSyncMs: toMs(terminal.lastSyncAt) });
+    if (!hasKey) devices.push({ deviceId: null, name: "", lastSyncMs: toMs(terminal.lastSyncAt), syncVersion: null });
     const lastKeyRefusedMs = toMs(terminal.lastKeyRefusedAt);
     for (const device of devices) {
       const health = terminalHealth({ lastReceivedMs: device.lastSyncMs, lastKeyRefusedMs, createdMs: toMs(terminal.createdAt), clockNeedsCheck: terminal.clockNeedsCheck === true, timeZoneMismatch: terminal.timeZoneMismatch === true, hasKey, nowMs });
@@ -1333,8 +1349,8 @@ export async function readPlatformTerminals({ db, caller, nowMs = Date.now() }) 
         deviceId: device.deviceId, deviceName: device.name, lastReceivedAt: isoOrNull(device.lastSyncMs), passagesToday,
         clockOffsetSeconds: typeof terminal.lastClockOffsetSeconds === "number" ? terminal.lastClockOffsetSeconds : null,
         timeZone: school.timeZone, lastKeyRefusedAt: isoOrNull(lastKeyRefusedMs),
-        // Acadéa Sync n'envoie pas encore sa version : « — » à l'écran.
-        syncVersion: null, ...health,
+        // Version envoyée par Acadéa Sync (en-tête x-acadea-sync-version) ; « — » à l'écran tant qu'il n'en envoie pas.
+        syncVersion: device.syncVersion, ...health,
       });
     }
   }

@@ -14,7 +14,7 @@ import { readLoginImage, saveLoginImage, validateLoginImageRequest } from "./_li
 import provisionSchoolAdminHandler, { PROVISION_SCHOOL_ADMIN_ROUTE } from "./_lib/provisionSchoolAdminHandler.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { listSchoolAccounts, readUserAccount, updateUserAccount } from "./_lib/userAccountAdmin.js";
-import { BiometricSyncError, TERMINAL_KEY_HEADER, deleteTerminal, issueTerminalKey, receiveTerminalPassages, revokeTerminalKey, setTerminalVerificationRule } from "./_lib/biometricSync.js";
+import { BiometricSyncError, SYNC_VERSION_HEADER, TERMINAL_KEY_HEADER, deleteTerminal, issueTerminalKey, receiveTerminalPassages, revokeTerminalKey, setTerminalVerificationRule } from "./_lib/biometricSync.js";
 
 export const YEAR_CURRENCY_LOCKED_MESSAGE = "La monnaie ne peut plus changer : cette année a déjà des paiements, des dépenses ou des entrées de caisse.";
 
@@ -163,7 +163,9 @@ async function receiveBiometricSync(req, res) {
     const rawKey = req.headers?.[TERMINAL_KEY_HEADER];
     const key = typeof rawKey === "string" ? rawKey : "";
     const body = await readBody(req);
-    const result = await receiveTerminalPassages({ db, key, body, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
+    // Version d'Acadéa Sync : en-tête facultatif ; absente ou invalide, l'envoi est accepté comme avant.
+    const rawVersion = req.headers?.[SYNC_VERSION_HEADER];
+    const result = await receiveTerminalPassages({ db, key, body, syncVersion: typeof rawVersion === "string" ? rawVersion : undefined, rateLimit: (input) => enforceApiRateLimit({ db, ...input }) });
     sendJson(res, 200, result);
   } catch (error) {
     if (sendRateLimitError(res, error)) return;
