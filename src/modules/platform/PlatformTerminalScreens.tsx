@@ -182,7 +182,7 @@ export function PlatformTerminalsScreen({ refreshToken, initialRows }: { refresh
             <td className="px-3 py-2 text-center font-semibold">{row.passagesToday}</td>
             <td className="whitespace-nowrap px-3 py-2">{driftText(row.clockOffsetSeconds)}</td>
             <td className="px-3 py-2">{schoolZoneLabel(row.timeZone)}</td>
-            <td className="px-3 py-2">{syncVersionText(row)}</td>
+            <td className="whitespace-nowrap px-3 py-2">{syncVersionText(row)}</td>
           </tr>)}</tbody>
         </table>
       </div>}
