@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import manageSchool from "../api/manage-school.js";
 import provision from "../api/provision-school-account.js";
@@ -122,7 +123,19 @@ for (const role of ["school_admin", "secretary", "cashier", "discipline_director
   test(`${role} à ${width} px : tiroir du Menu, ✕, Retour et Annuler ferment un seul niveau`, async ({ browser }) => {
     test.setTimeout(300_000);
     const f = fixture();
-    await f.seed([role]);
+    if (role === "parent") {
+      // Un parent se connecte seulement avec sa fiche Parent et un enfant (comme l'essai de la messagerie).
+      await f.seed([]);
+      const parentUid = `${f.tag}-parent`, parentId = `${f.tag}-pA`, studentId = `${f.tag}-s1`;
+      f.accounts.parent = { uid: parentUid, email: `${parentUid}@example.invalid`, password: "LocalOnly-" + randomUUID() + "!" };
+      await f.auth.createUser(f.accounts.parent);
+      await f.auth.setCustomUserClaims(parentUid, { role: "parent", schoolId: f.school, parentId });
+      await f.put(`users/${parentUid}`, { id: parentUid, role: "parent", schoolId: f.school, parentId, name: "Parent fictif", email: f.accounts.parent.email, status: "active", active: true, activeSchoolYearId: f.year });
+      await f.put(`parents/${parentId}`, { id: parentId, schoolId: f.school, schoolYearId: f.year, userId: parentUid, fullName: "Parent fictif", name: "Parent fictif", lastName: "Fictif", firstName: "Parent", phone: "+243000000000", email: f.accounts.parent.email, studentIds: [studentId], active: true, createdAt: new Date().toISOString() });
+      await f.put(`students/${studentId}`, { id: studentId, schoolId: f.school, schoolYearId: f.year, parentId, matricule: "E2E-001", nom: "Fictif", postnom: "Essai", prenom: "Enfant", sexe: "M", birthDate: "2012-03-04", address: "Kinshasa", phone: "+243000000000", className: "1ère Secondaire", section: "Secondaire", status: "ACTIVE", createdAt: new Date().toISOString() });
+    } else {
+      await f.seed([role]);
+    }
     const { page, context } = await f.session(browser, role, handlers);
     try {
       await page.setViewportSize({ width, height: width === 320 ? 700 : 844 });
