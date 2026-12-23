@@ -78,7 +78,7 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
 
   return <div className="grid min-w-0 gap-3" data-platform-passages>
     <p className="break-words text-sm text-slate-600">Lecture seule. Le matricule seul est montré, jamais le nom. Tous les passages d'une personne le même jour sont visibles, le premier comme les suivants.</p>
-    <div className="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2" data-platform-passages-filters>
       <label className="grid min-w-0 gap-1 text-sm font-semibold text-ink">
         École
         <select className="input min-w-0" value={schoolId} onChange={(event) => setSchoolId(event.target.value)} data-platform-passages-school>
