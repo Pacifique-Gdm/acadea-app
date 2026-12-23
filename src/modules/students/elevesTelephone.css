@@ -31,6 +31,13 @@ div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > 
   div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button { font-size: 0.6875rem; padding: 0 0.25rem; }
   div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire-importer] > button > svg { display: none; }
 }
+/* Petit lot d'affichage n° 3 (23/12/2026) : à 320 px, « Rechercher » était coupé dans sa case (une sur trois).
+   Loupe et marges un peu plus petites, texte à 12 px : le mot se lit en entier. Rien ne change à partir de 400 px. */
+@media screen and (max-width: 399.98px) {
+  div[data-page-line="eleves"][data-eleves-trois] > label { gap: 0.1875rem; padding: 0 0.25rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > label > svg { width: 0.75rem; height: 0.75rem; }
+  div[data-page-line="eleves"][data-eleves-trois] > label > input { font-size: 0.75rem; }
+}
 /* Ordinateur : une seule ligne ; les deux boutons à la largeur de leur nom (égaux), les listes se serrent. */
 @media screen and (min-width: 1024px) {
   div[data-page-line="eleves"][data-eleves-trois] { flex-wrap: nowrap !important; }

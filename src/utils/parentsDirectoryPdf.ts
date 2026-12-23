@@ -1,7 +1,6 @@
 import {  } from "./plural";
 import type { School, SchoolYear } from "../types";
 import {
-  fallbackText,
   getParentsDirectoryEntryChildren,
   type ParentsDirectoryEntry,
 } from "./parentsDirectory";
@@ -38,11 +37,12 @@ export async function printParentsDirectoryPdf({
 
     return {
       index: index + 1,
-      parentName: fallbackText(entry.parent.fullName),
-      phone: fallbackText(entry.parent.phone),
+      // Tableau PDF : « — » au lieu de « Non renseigné » (petit lot d'affichage n° 3, 23/12/2026) ; l'écran ne change pas.
+      parentName: entry.parent.fullName?.trim() || "—",
+      phone: entry.parent.phone?.trim() || "—",
       childrenCount: children.length,
-      childrenNames: childNames.join(", ") || "Non renseigné",
-      classLabels: classLabels.join(", ") || "Non renseigné",
+      childrenNames: childNames.join(", ") || "—",
+      classLabels: classLabels.join(", ") || "—",
     };
   });
 

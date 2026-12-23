@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.90.1] — 2026-12-23 — Correction
+- Petit lot d'affichage n° 3 : « Administrateurs » et « Rechercher » entiers à 320 px, dates de naissance jj/mm/aaaa dans le PDF d'homogénéité d'âge, « — » au lieu de « Non renseigné(e) » dans les tableaux PDF des élèves, du personnel et des parents
+
 ## [1.90.0] — 2026-12-22 — Fonctionnalité
 - Une clé par appareil pour Acadéa Sync : la clé d'avant devient l'appareil « PC », le Super admin ajoute un appareil par son nom, voit son dernier envoi et annule sa clé seule
 

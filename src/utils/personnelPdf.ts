@@ -42,12 +42,12 @@ export async function printPersonnelListPdf(school: School, personnel: Personnel
     filename: `liste-personnel-${archived ? "archive" : "actif"}.pdf`, title: `Liste du personnel ${archived ? "archivé" : "actif"}`, school, generatedAt: printedAt,
     sections: [pdfTable([
       { header: "Nom", render: (item) => item.name },
-      { header: "Matricule", render: (item) => item.matricule || "-" },
-      { header: "N° terminal", render: (item) => terminalNumber(item.matricule) || "-" },
+      { header: "Matricule", render: (item) => item.matricule || "—" },
+      { header: "N° terminal", render: (item) => terminalNumber(item.matricule) || "—" },
       { header: "Fonction", render: (item) => isServicePersonnel(item) ? item.jobTitle : personFunctionLabel(item) },
       // « — » au lieu de « Non renseignées » : tient sur une ligne (demande de Pacifique, 22/12/2026).
       { header: "Sections", render: (item) => personnelSectionsLabel(item) || "—" },
-      { header: "Téléphone", render: (item) => item.phone || "Non renseigné" },
+      { header: "Téléphone", render: (item) => item.phone?.trim() || "—" },
       // Pas de colonne E-mail : ce n'est que l'identifiant de connexion d'Acadéa, inutile sur papier (Pacifique, 22/12/2026).
       { header: "Statut", render: () => archived ? "Archivé" : "Actif" },
     ], personnel, "Aucun personnel correspondant au filtre sélectionné.", { fitContent: true })],
