@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.98.0] — 2026-12-24 — Fonctionnalité
 - Sexe obligatoire : jamais d'élève ni de membre du personnel enregistré sans sexe (écran et serveur) ; import Excel sans sexe = Masculin avec la marque « sexe à vérifier » ; message pour l'Administrateur et le Secrétaire à la place de l'alerte « élèves actifs sans sexe »
 
+## [1.97.1] — 2026-12-24 — Correction
+- Super admin, terminal : tous les appareils ont « Nouvelle clé » et « Annuler la clé », avec une confirmation Non / Oui
+
 ## [1.97.0] — 2026-12-23 — Fonctionnalité
 - Directeur de discipline : présence manuelle par classe dans un tiroir (Tout cocher, Tout décocher, une présence existante n'est jamais remplacée) ; Sanctions sur une seule ligne au téléphone
 - Fiches d'élève : PDF en icône seule et bande des totaux nette dans Contrôle (montants inchangés) ; carte du haut de la fiche Élèves (photo réduite, informations à droite, classe une seule fois)

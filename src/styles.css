@@ -1197,6 +1197,14 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
    à droite après un petit espace en plus (colonne vide entre deux espaces de 8 px : les parts restent égales). Seuil : « Tester la
    connexion » (environ 105 px) + 2 × 12 px = 129 px par bouton ; 5 × 129 + 5 × 8 px d'espaces = 685 px, arrondi à 700.
    Sinon : deux par ligne, puis « Supprimer » seul, pleine largeur, à l'écart (contre le clic par erreur). */
+/* Clés des appareils (24/12/2026), téléphone seulement : les cadres emboîtés rendent leur place aux boutons.
+   Les deux boutons sont à 50/50 quand leur texte tient ; sinon une seule ligne qui défile, jamais un texte sur 2 lignes. */
+@media (max-width: 639px) {
+  [data-terminal-sync] { margin-left: -12px; margin-right: -12px; }
+  [data-terminal-sync] > div { padding: 8px; }
+  [data-terminal-device-actions] { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; }
+  [data-terminal-device-actions] > button { white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }
+}
 .terminal-actions { container-type: inline-size; min-width: 0; }
 .terminal-actions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .terminal-actions__delete { grid-column: 1 / -1; margin-top: 8px; }
