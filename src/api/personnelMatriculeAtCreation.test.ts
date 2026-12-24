@@ -27,7 +27,7 @@ import provisionSchoolAccount from "../../api/provision-school-account.js";
 type JsonResponse = { statusCode: number; body?: Record<string, unknown>; setHeader: ReturnType<typeof vi.fn>; end: (value: string) => void };
 const response = (): JsonResponse => ({ statusCode: 0, setHeader: vi.fn(), end(value) { this.body = JSON.parse(value) as Record<string, unknown>; } });
 const request = (body: Record<string, unknown>) => ({ method: "POST", headers: { authorization: "Bearer diagnostic-token" }, body });
-const account = (role: string, extra: Record<string, unknown> = {}) => ({ role, schoolId: "school-1", schoolYearId: "year-1", name: "Naomie KAPINGA NTUMBA",
+const account = (role: string, extra: Record<string, unknown> = {}) => ({ role, gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Naomie KAPINGA NTUMBA",
   email: `${role}-${Math.random()}@example.invalid`, password: "0991234567", phone: "0991234567", sectionIds: ["Maternelle"], ...extra });
 const snapshotOf = (path: string) => { const data = store.get(path); return { exists: Boolean(data), data: () => data }; };
 const counterPath = "schools/school-1/counters/personnelMatricules";

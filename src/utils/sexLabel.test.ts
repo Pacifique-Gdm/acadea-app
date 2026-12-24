@@ -18,9 +18,11 @@ describe("Sexe : Masculin par défaut et écriture en toutes lettres", () => {
     expect(personNameDraftFrom({ name: "Kabeya", gender: "F" }).gender).toBe("F");
     expect(personNameDraftFrom({ name: "Kabeya", gender: "Autre" }).gender).toBe("Autre");
   });
-  it("Modifier l'utilisateur et la fiche du personnel montrent Masculin pour un ancien compte sans sexe", () => {
-    expect(readFileSync("src/components/account/UserAccountDrawer.tsx", "utf8")).toContain("gender: loaded.gender || DEFAULT_PERSON_GENDER");
-    expect(readFileSync("src/modules/menu/PersonnelDrawerContent.tsx", "utf8")).toContain("gender: (gender || DEFAULT_PERSON_GENDER)");
+  // 23/12/2026 (Pacifique, « Sexe obligatoire ») : personnel sans sexe = liste vide « à vérifier », jamais Masculin
+  // enregistré en silence ; les autres comptes (parents, coordination) gardent Masculin préchoisi (décision du 11/12).
+  it("Modifier l'utilisateur : Masculin préchoisi hors personnel ; personnel sans sexe : « à vérifier », jamais en silence", () => {
+    expect(readFileSync("src/components/account/UserAccountDrawer.tsx", "utf8")).toContain('gender: sexPendingOf(loaded) ? "" : loaded.gender || DEFAULT_PERSON_GENDER');
+    expect(readFileSync("src/modules/menu/PersonnelDrawerContent.tsx", "utf8")).toContain("gender: (toVerify ? undefined : gender)");
   });
   it("jamais « M » / « F » à l'écran : formulaire élève, listes, fiches et PDF", () => {
     const form = readFileSync("src/components/students/StudentForm.tsx", "utf8");

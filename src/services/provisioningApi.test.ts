@@ -178,7 +178,7 @@ describe("API de provisionnement Acadéa", () => {
     it(`crée Firebase Auth, le profil Firestore et les claims pour ${role}`, async () => {
       const res = response();
       await provisionSchoolAccount(request({
-        role, schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test",
+        role, gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test",
         email: `${role}@example.invalid`, password: "0991234567", phone: "0991234567", sectionIds: ["Primaire"],
         // 01/12/2026 (accord de Pacifique) : fonction obligatoire à la création pour la Direction des études.
         ...(role === "study_director" ? { studyFunction: "director_of_studies" } : {}),
@@ -212,19 +212,19 @@ describe("API de provisionnement Acadéa", () => {
       create: vi.fn(), set: vi.fn().mockResolvedValue(undefined),
     }));
     const allowed = response();
-    await provisionSchoolAccount(request({ role: "teacher", schoolId: "school-1", schoolYearId: "year-1", name: "Enseignant", email: "teacher@example.invalid", password: "test-password", phone: "0991234567", sectionIds: ["Primaire"] }), allowed);
+    await provisionSchoolAccount(request({ role: "teacher", gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Enseignant", email: "teacher@example.invalid", password: "test-password", phone: "0991234567", sectionIds: ["Primaire"] }), allowed);
     expect(allowed.statusCode).toBe(200);
     expect(mocks.auth.setCustomUserClaims).toHaveBeenCalledWith("created-user", { role: "teacher", schoolId: "school-1" });
 
     const denied = response();
-    await provisionSchoolAccount(request({ role: "cashier", schoolId: "school-1", schoolYearId: "year-1", name: "Caissier", email: "cashier@example.invalid", password: "test-password", phone: "0991234567", sectionIds: ["Primaire"] }), denied);
+    await provisionSchoolAccount(request({ role: "cashier", gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Caissier", email: "cashier@example.invalid", password: "test-password", phone: "0991234567", sectionIds: ["Primaire"] }), denied);
     expect(denied.statusCode).toBe(403);
   });
 
   it("accepte un mot de passe métier personnalisé différent du téléphone", async () => {
     const res = response();
     await provisionSchoolAccount(request({
-      role: "cashier", schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test",
+      role: "cashier", gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test",
       email: "cashier@example.invalid", password: "different", phone: "0991234567", sectionIds: ["Primaire"],
     }), res);
 
@@ -547,7 +547,7 @@ describe("API de provisionnement Acadéa", () => {
   it("normalise l’email et refuse proprement un doublon garanti par Firebase Auth", async () => {
     mocks.auth.createUser.mockRejectedValueOnce(Object.assign(new Error("duplicate"), { code: "auth/email-already-exists" }));
     const res = response();
-    await provisionSchoolAccount(request({ role: "cashier", schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test", email: " USER@ECOLE.CD ", password: "test-password", phone: "0991234567", sectionIds: ["Primaire"] }), res);
+    await provisionSchoolAccount(request({ role: "cashier", gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Utilisateur test", email: " USER@ECOLE.CD ", password: "test-password", phone: "0991234567", sectionIds: ["Primaire"] }), res);
     expect(mocks.auth.createUser).toHaveBeenCalledWith(expect.objectContaining({ email: "user@ecole.cd" }));
     expect(res.statusCode).toBe(409);
     expect(res.body).toMatchObject({ error: "Cette adresse e-mail est déjà utilisée", code: "auth/email-already-exists" });
@@ -556,7 +556,7 @@ describe("API de provisionnement Acadéa", () => {
 
   it("rejoue l'accusé du même compte après perte de réponse sans recréer Auth ni le profil", async () => {
     const clientRequestId = "a".repeat(32);
-    const body = { role: "secretary", schoolId: "school-1", schoolYearId: "year-1", name: "Secrétaire test", email: "secretary-retry@example.invalid", password: "test-password", sectionIds: ["Primaire"], clientRequestId };
+    const body = { role: "secretary", gender: "M", schoolId: "school-1", schoolYearId: "year-1", name: "Secrétaire test", email: "secretary-retry@example.invalid", password: "test-password", sectionIds: ["Primaire"], clientRequestId };
     const first = response();
     await provisionSchoolAccount(request(body), first);
     expect(first.statusCode).toBe(200);
@@ -623,7 +623,7 @@ describe("API de provisionnement Acadéa", () => {
     const res = response();
 
     await provisionSchoolAccount(request({
-      role: "study_director", studyFunction: "director_of_studies", schoolId: "school-1", schoolYearId: "year-1",
+      role: "study_director", gender: "M", studyFunction: "director_of_studies", schoolId: "school-1", schoolYearId: "year-1",
       name: "Direction CTEB", email: "direction-cteb@example.invalid",
       password: "test-password", sectionIds: ["cteb"],
     }), res);

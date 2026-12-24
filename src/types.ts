@@ -53,6 +53,8 @@ export interface AppUser {
   middleName?: string | null;
   firstName?: string | null;
   gender?: string;
+  /** 23/12/2026 (« Sexe obligatoire ») : sexe mis « Masculin » par défaut, à vérifier par l'école. */
+  sexToVerify?: boolean;
   createdAt?: string;
   lastLoginAt?: string;
   removedAt?: string;
@@ -145,6 +147,8 @@ export interface Student {
   postnom: string;
   prenom: string;
   sexe: "M" | "F";
+  /** 23/12/2026 (« Sexe obligatoire ») : import Excel sans sexe, « Masculin » par défaut, à vérifier par l'école. */
+  sexToVerify?: boolean;
   birthDate: string;
   address: string;
   phone: string;
@@ -408,6 +412,8 @@ export interface PersonnelProfile {
   firstName?: string;
   jobTitle?: string;
   gender?: "F" | "M" | "Autre";
+  /** 23/12/2026 (« Sexe obligatoire ») : sexe mis « Masculin » par défaut, à vérifier par l'école. */
+  sexToVerify?: boolean;
   birthDate?: string;
   birthPlace?: string;
   address?: string;
