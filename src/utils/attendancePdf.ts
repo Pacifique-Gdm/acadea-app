@@ -4,6 +4,7 @@
 // le style plus lisible (lignes visibles, colonne N° au minimum, en-tête compact) est ajouté ici, seulement pour elles.
 import type { AttendanceRecord, AttendanceSettings, AttendanceStatus, Student } from "../types";
 import { attendanceSchoolDayFromDate, resolveAttendanceSchoolDays } from "./attendance";
+import { sexLabel } from "./sexLabel";
 import { getClassSection } from "./studentClasses";
 import type { BiometricPassageRow } from "../services/provisioning";
 import { dayArrival, outcomeLabel, personFunction, type DaySheetRow } from "../modules/biometrics/presenceDesk";
@@ -149,9 +150,10 @@ export function weeklyCellText(record: AttendanceRecord | undefined, passages: B
 
 export const weeklyLegend = "Chaque jour : heure d'arrivée. En rouge avec R = arrivée en retard ; « Absent » en rouge = aucun passage un jour de cours déjà passé ; « — » = jour à venir ou sans cours ; (M) = présence saisie à la main.";
 
-type WeeklyGroup<S> = { className: string; option: string; students: S[] };
+/** subclasses : sous-classe de chaque élève, seulement si la carte en mélange (mixedSubclassLabels). */
+type WeeklyGroup<S> = { className: string; option: string; students: S[]; subclasses?: Map<string, string> };
 
-export function weeklyAttendancePdfSections<S extends { id: string }>(options: {
+export function weeklyAttendancePdfSections<S extends { id: string; sexe?: Student["sexe"] }>(options: {
   groups: WeeklyGroup<S>[];
   /** pastSchoolDay : jour de cours déjà passé pour ce groupe (pastSchoolDayFor) → « Absent » sans passage. */
   days: { key: string; label: string; pastSchoolDay?: (group: WeeklyGroup<S>) => boolean }[];
@@ -169,6 +171,9 @@ export function weeklyAttendancePdfSections<S extends { id: string }>(options: {
           [
             { header: "N°", render: (_student: S, studentIndex: number) => studentIndex + 1, align: "center" as const },
             { header: "Nom et post-nom", render: (student: S) => studentName(student) },
+            // 24/12/2026 (Pacifique) : « Sexe » à côté du nom, écrit comme dans la liste des élèves.
+            { header: "Sexe", render: (student: S) => sexLabel(student.sexe) || "-", align: "center" as const },
+            ...(group.subclasses ? [{ header: "Sous-classe", render: (student: S) => group.subclasses?.get(student.id) ?? "—", align: "center" as const }] : []),
             ...days.map((day) => ({
               header: day.label,
               render: (student: S) => weeklyCellText(records.get(passageKey(student.id, day.key)), passages.get(passageKey(student.id, day.key)), day.pastSchoolDay?.(group) ?? false),
