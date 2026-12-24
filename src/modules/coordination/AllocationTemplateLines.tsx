@@ -20,7 +20,7 @@ export function TemplateLine({ line, level, label, checked, onCheck, onChange, o
     const base: TemplateFormSub = { id: line.id, name: line.name, percent: "", ...(line.merged ? { merged: line.merged } : {}), ...(line.children ? { children: line.children } : {}) };
     onChange(next ? { ...base, mode: "fixed", usd: "", cdf: "" } : base);
   };
-  const toggle = (on: boolean) => `px-2 py-1 text-[11px] font-bold ${on ? "bg-ink text-white" : "bg-white text-slate-600"}`;
+  const toggle = (on: boolean) => `button-text px-2 py-1 text-[11px] font-bold ${on ? "bg-ink text-white" : "bg-white text-slate-600"}`;
   return <div className={`grid min-w-0 grid-cols-[22px_minmax(0,1fr)_auto] items-center gap-x-2 sm:grid-cols-[22px_minmax(0,1fr)_auto_auto] gap-y-1 border-b border-slate-100 py-1.5 ${level === 3 ? "pl-5 text-[13px]" : ""} ${checked ? "bg-emerald-50" : line.merged ? "bg-amber-50" : ""}`} data-template-line={level}>
     <input type="checkbox" className="h-4 w-4" checked={checked} onChange={onCheck} aria-label={`Cocher ${label}`} />
     <label className="flex min-w-0 items-center gap-1"><span aria-hidden="true" className="shrink-0 text-slate-500">{arrow}</span>

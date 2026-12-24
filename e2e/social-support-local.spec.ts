@@ -321,7 +321,16 @@ for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440]) {
     const boxes = await Promise.all([0, 1, 2].map((index) => tabs.nth(index).boundingBox()));
     expect(boxes.every(Boolean)).toBe(true);
     expect(Math.abs(boxes[0]!.y - boxes[2]!.y)).toBeLessThan(2);
-    expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThan(2);
+    // Barre de boutons (décision de Pacifique, 24/12/2026) : au téléphone, parts égales si les textes tiennent, sinon chaque
+    // onglet garde son texte entier, sur une ligne et à la même taille. À partir de 640 px : parts égales, comme avant.
+    if (width >= 640) expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThan(2);
+    else for (const tab of await tabs.all()) {
+      expect(await tab.evaluate((node) => {
+        const range = document.createRange(); range.selectNodeContents(node);
+        const text = range.getBoundingClientRect(), box = node.getBoundingClientRect(), style = getComputedStyle(node);
+        return { entier: text.left >= box.left - 0.5 && text.right <= box.right + 0.5, uneLigne: text.height < 1.6 * parseFloat(style.lineHeight), taille: style.fontSize };
+      })).toEqual({ entier: true, uneLigne: true, taille: "14px" });
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(page.getByRole("button", { name: "Détails", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Annuler la décision", exact: true })).toHaveCount(0);

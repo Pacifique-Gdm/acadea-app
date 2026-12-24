@@ -209,10 +209,10 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
               <>
                 <p className="text-center font-bold text-ink">Abandonner la saisie ?</p>
                 <p className="text-center text-sm text-slate-600">{checkedCountLabel(checked.length)} ne {isPluralCount(checked.length) ? "seront" : "sera"} pas {isPluralCount(checked.length) ? "enregistrés" : "enregistré"}.</p>
-                <div className="grid min-w-0 grid-cols-2 gap-2">
+                <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
                   <button type="button" autoFocus className="secondary-button w-full justify-center px-2" onClick={() => setConfirmation(null)}>Continuer</button>
                   <button type="button" className="primary-button w-full justify-center px-2" onClick={() => { setConfirmation(null); onClose(); }}>Abandonner</button>
-                </div>
+                </ButtonBar>
               </>
             ) : (
               <>

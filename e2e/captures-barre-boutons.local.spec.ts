@@ -100,8 +100,8 @@ test("barre de boutons : une ligne, même police, sur les vrais écrans", async 
       await everywhere(page, "1-controle", "[data-control-buttons], [data-page-line]");
 
       await page.getByRole("button", { name: "Menu", exact: true }).last().click({ timeout: 60_000 });
-      await page.getByRole("button", { name: /^Personnel/ }).locator("visible=true").first().click({ timeout: 60_000 });
-      const drawer = page.getByRole("dialog").last();
+      await page.getByRole("button", { name: /Personnels/ }).locator("visible=true").first().click({ timeout: 60_000 });
+      const drawer = page.getByRole("dialog", { name: "Personnels" });
       await expect(drawer).toBeVisible({ timeout: 60_000 });
       await look(page, 320, 720, false, 100);
       const status = drawer.getByRole("button", { name: /Statut/ }).first();
