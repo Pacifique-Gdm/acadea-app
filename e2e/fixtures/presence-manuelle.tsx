@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { DisciplineAttendanceDrawer } from "../../src/components/discipline/DisciplineAttendanceDrawer";
 import { DisciplineStatus } from "../../src/components/discipline/DisciplineStatus";
 import { DisciplineBottomNavigation } from "../../src/components/layout/DisciplineBottomNavigation";
+import { PhoneBackHost } from "../../src/components/layout/PhoneBackHost";
 import type { AttendanceRecord, DisciplineSanction, School, SchoolClassRecord, SchoolYear, Student } from "../../src/types";
 import "../../src/styles.css";
 
@@ -49,4 +50,5 @@ function Fixture() {
     <DisciplineAttendanceDrawer classRecords={classRecords} students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={saveManual as never} loadDayPassages={async () => []} />
   </div></Portail>;
 }
-createRoot(document.getElementById("root")!).render(<Fixture />);
+// Retour du téléphone comme dans l'application (App.tsx monte PhoneBackHost) : history.back ferme un seul niveau.
+createRoot(document.getElementById("root")!).render(<><Fixture /><PhoneBackHost /></>);
