@@ -17,6 +17,9 @@ import { fixture } from "./support/emulatorRecipe";
 // et mesure à 1280, 1366, 1440 et 1920 px, en clair et en sombre. Émulateurs et données fictives uniquement.
 // Les rôles avancent par quatre en même temps ; chaque rôle a son essai et son fichier recensement-<rôle>.json.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/espace-gauche";
+// Deux mesures avec le même parcours : « telephone » (rangées de boutons et de filtres) ou « espace » (ordinateur, en pause le 24/12).
+const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "telephone") === "telephone";
+const PHONE_SIZES = [[320, 720], [360, 780], [390, 844], [430, 932]] as const;
 const WIDTHS = [1280, 1366, 1440, 1920] as const;
 const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 90_000);
 const now = "2026-12-24T07:00:00.000Z", today = "2026-12-24";
@@ -204,12 +207,75 @@ function pageTools() {
       debord: document.documentElement.scrollWidth - innerWidth,
     };
   }
+  /** Toutes les rangées visibles : conteneurs d'au moins deux éléments (bouton, lien-bouton, liste, date, champ de filtre). */
+  function rows() {
+    const list = layers(), root = list.at(-1)?.box ?? screenRoot();
+    const CONTROL = "button, a[href], [role=button], [role=tab], [role=combobox], select, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), label:has(input[type=file]), summary";
+    const zones: Element[] = list.length ? [root] : [root, ...[...document.querySelectorAll("header")].filter((h) => !root.contains(h))];
+    const controls = zones.flatMap((zone) => [...zone.querySelectorAll(CONTROL)]).filter((el, i, all) => all.indexOf(el) === i && shown(el) && !el.closest(".mobile-bottom-navigation, [data-drawer-head]") && !el.parentElement?.closest("button, a[href], [role=button], label:has(input[type=file])"));
+    // Conteneur d'une rangée : le premier parent visible (hors « display: contents ») qui tient au moins deux éléments.
+    const groups = new Map<Element, Element[]>();
+    for (const control of controls) {
+      let node = control.parentElement;
+      while (node && !zones.includes(node)) {
+        if (getComputedStyle(node).display !== "contents" && controls.filter((other) => node!.contains(other)).length > 1) break;
+        node = node.parentElement;
+      }
+      if (node) groups.set(node, [...(groups.get(node) ?? []), control]);
+    }
+    const canvas = document.createElement("canvas").getContext("2d")!;
+    const wide = (text: string, el: Element) => { const s = getComputedStyle(el); canvas.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return canvas.measureText(text).width; };
+    const describe = (el: Element) => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el), tag = el.tagName.toLowerCase();
+      const inner = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      const sizes = new Set<number>(), tops: number[] = []; let words = "", cut = false;
+      if (tag === "select" || tag === "input") {
+        const field = el as HTMLSelectElement & HTMLInputElement, date = ["date", "month", "time"].includes(field.type);
+        words = tag === "select" ? clean(field.selectedOptions[0]?.textContent) : date ? "24/12/2026" : clean(field.value || field.placeholder);
+        // Liste : flèche du navigateur (16 px) ; date : icône du calendrier (24 px).
+        cut = words !== "" && wide(words, el) > inner - (tag === "select" && s.appearance !== "none" ? 16 : date ? 24 : 0) + 1;
+        sizes.add(parseFloat(s.fontSize));
+      } else {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const parent = node.parentElement!;
+          if (!clean(node.textContent) || parent.closest(".sr-only, option, select") || !shown(parent)) continue;
+          const range = document.createRange(); range.selectNodeContents(node);
+          const rects = [...range.getClientRects()].filter((x) => x.width > 1);
+          if (!rects.length) continue;
+          words += " " + node.textContent; sizes.add(parseFloat(getComputedStyle(parent).fontSize)); tops.push(...rects.map((x) => x.top));
+          if (rects.some((x) => x.left < r.left - 1 || x.right > r.right + 1 || x.bottom > r.bottom + 2)) cut = true;
+          for (let up: Element | null = parent; up; up = up === el ? null : up.parentElement) { const u = getComputedStyle(up); if (u.overflowX !== "visible" && up.scrollWidth > up.clientWidth + 1) cut = true; }
+        }
+      }
+      const said = clean(el.getAttribute("aria-label") || el.getAttribute("title") || el.closest("label")?.textContent), text = clean(words);
+      const download = el.classList.contains("pdf-export-button") || Boolean(el.querySelector(".lucide-download, .lucide-file-down")) || /pdf|télécharger|exporter/i.test(`${text} ${said}`);
+      const lines = tops.length ? new Set(tops.map((t) => Math.round((t - Math.min(...tops)) / 10))).size : 1;
+      return { texte: text || `[icône : ${said.slice(0, 50)}]`, type: tag === "input" ? (el as HTMLInputElement).type : tag, icone: !text, coupe: cut, lignesTexte: lines, police: [...sizes].map((n) => Math.round(n * 10) / 10),
+        telechargement: download ? (/pdf/i.test(text) ? "PDF écrit" : text ? "autre texte" : "icône seule") : "", haut: Math.round(r.top), bas: Math.round(r.bottom), gauche: Math.round(r.left), droite: Math.round(r.right) };
+    };
+    const w = window as unknown as { __rangees?: number };
+    return [...groups].filter(([, items]) => items.length > 1).map(([box, items]) => {
+      const list = items.map(describe), lines: number[][] = [];
+      // Une ligne = des éléments qui se chevauchent en hauteur (au moins la moitié du plus petit).
+      for (const item of list) { const line = lines.find(([top, bottom]) => Math.min(bottom, item.bas) - Math.max(top, item.haut) > Math.min(bottom - top, item.bas - item.haut) / 2); if (!line) lines.push([item.haut, item.bas]); }
+      let scroller: Element | null = null;
+      for (let up: Element | null = box; up && up !== root; up = up.parentElement) if (["auto", "scroll"].includes(getComputedStyle(up).overflowX)) { scroller = up; break; }
+      const scroll = Boolean(scroller && scroller.scrollWidth > scroller.clientWidth + 1);
+      if (!box.hasAttribute("data-rangee")) { w.__rangees = (w.__rangees ?? 0) + 1; box.setAttribute("data-rangee", String(w.__rangees)); }
+      const style = getComputedStyle(box), all = list.map((x) => x.haut), low = list.map((x) => x.bas);
+      return { id: box.getAttribute("data-rangee")!, barre: box.hasAttribute("data-button-bar"), affichage: style.display + (style.flexWrap === "wrap" ? " wrap" : ""), classes: (box.getAttribute("class") ?? "").slice(0, 110), fichier: origin(box),
+        elements: list.map(({ haut: _h, bas: _b, gauche: _g, droite: _d, ...rest }) => rest), lignes: lines.length, hauteur: Math.max(...low) - Math.min(...all), voisins: items.filter((el) => { let unit: Element = el; while (unit.parentElement && unit.parentElement !== box) unit = unit.parentElement; return unit.getBoundingClientRect().height <= el.getBoundingClientRect().height + 44; }).length, tableau: Boolean(box.closest("table")), menu: Boolean(box.closest("[data-menu-families]")),
+        horsEcran: !scroll && list.some((x) => x.droite > innerWidth + 1 || x.gauche < -1), conteneurDefilant: Boolean(scroller), defile: scroll, page: document.documentElement.scrollWidth - innerWidth };
+    });
+  }
   const source = () => { const top = layers().at(-1); return origin(top ? (top.kind.startsWith("tiroir") ? top.box : top.box) : screenRoot().querySelector("section, div") ?? screenRoot()); };
-  (window as unknown as Record<string, unknown>).__espace = { state, measure, source };
+  (window as unknown as Record<string, unknown>).__espace = { state, measure, source, rows };
 }
 type State = { layers: string[]; buttons: { id: string; label: string }[]; loading: boolean; heads: string; connexion: boolean };
 type Mesure = { nom: string; sorte: string; fermer: string; colonne: number; cadre: number; droite: number; premier: number | null; contenu: number | null; texte: number | null; debord: number };
-type Ligne = { role: string; onglet: string; chemin: string[]; vue: string; fichier: string; nom: string; sorte: string; fermer: string; mesures: Record<string, Mesure>; capture: string };
+type Rangee = { id: string; elements: { texte: string }[]; [name: string]: unknown };
+type Ligne = { rangees?: Record<string, Rangee[]>; role: string; onglet: string; chemin: string[]; vue: string; fichier: string; nom: string; sorte: string; fermer: string; mesures: Record<string, Mesure>; capture: string };
 
 const NEVER = /déconnexion|se déconnecter|recharger l'application|télécharger|imprimer|^pdf|exporter|excel|choisir (un|une|des) (fichier|photo|image)|prendre une photo|supprimer définitivement/i;
 /** Dans une fenêtre, les boutons qui enregistrent ou exécutent : jamais touchés, rien n'est modifié. */
@@ -233,11 +299,36 @@ async function census(browser: Browser, f: Fixture, key: string) {
     return current;
   }
   const views = new Set<string>();
+  /** Comme captures-barre-boutons : téléphone tenu droit, texte du navigateur à 100 ou 125 %. */
+  async function phone(width: number, height: number, text: number) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate((size) => {
+      Object.defineProperty(screen, "orientation", { configurable: true, get: () => ({ type: "portrait-primary", angle: 0, addEventListener() {}, removeEventListener() {} }) });
+      document.documentElement.style.fontSize = size === 100 ? "" : `${size}%`;
+      window.dispatchEvent(new Event("resize"));
+    }, text);
+    await page.waitForTimeout(110);
+  }
   async function record(tab: string, path: string[], state: State) {
-    const vue = `${tab}|${state.layers.join(">")}|${state.heads}`;
+    // Au téléphone, un même titre peut porter d'autres boutons : les boutons comptent aussi dans la vue.
+    const vue = `${tab}|${state.layers.join(">")}|${state.heads}${PHONE ? "|" + state.buttons.map((b) => b.label).join(";") : ""}`;
     if (views.has(vue)) return;
     views.add(vue);
     const mesures: Record<string, Mesure> = {};
+    if (PHONE) {
+      const rangees: Record<string, Rangee[]> = {};
+      for (const text of [100, 125]) for (const [width, height] of PHONE_SIZES) {
+        await phone(width, height, text);
+        rangees[`${width}-${text}`] = await page.evaluate(() => (window as unknown as { __espace: { rows: () => Rangee[] } }).__espace.rows());
+      }
+      await phone(320, 720, 100);
+      const capture = `${key}-${String(lines.length + 1).padStart(3, "0")}-320.png`;
+      await page.screenshot({ path: `${OUT}/${capture}` }).catch(() => undefined);
+      await phone(390, 844, 100);
+      const [m, fichier] = await page.evaluate(() => { const tools = (window as unknown as { __espace: { measure: () => Mesure; source: () => string } }).__espace; return [tools.measure(), tools.source()] as const; });
+      lines.push({ role: key, onglet: tab, chemin: path, vue: state.heads, fichier, nom: m.nom, sorte: m.sorte, fermer: m.fermer, mesures, rangees, capture });
+      return;
+    }
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       await page.waitForTimeout(90);
@@ -320,6 +411,7 @@ async function census(browser: Browser, f: Fixture, key: string) {
   let failure = "";
   try {
     await page.locator(".mobile-bottom-navigation").waitFor({ timeout: 60_000 });
+    if (PHONE) await phone(390, 844, 100);
     const tabs = await page.locator(".mobile-bottom-navigation__item:not([data-install-pwa])").evaluateAll((items) => items.map((el) => (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim()).filter((label) => !/Installer/.test(label)));
     // 1. Tous les onglets d'abord, puis le Menu (là où sont les tiroirs), puis le reste.
     for (const tab of tabs) { tabsSeen.push(tab); let state = await toTab(tab); if (tab === "Menu") state = await openFamilies(); await record(tab, [], state); }
@@ -329,7 +421,7 @@ async function census(browser: Browser, f: Fixture, key: string) {
     }
   } catch (error) { failure = String(error).slice(0, 900); await page.screenshot({ path: `${OUT}/${key}-erreur.png` }).catch(() => undefined); }
   if (late()) notes.push("Temps fini : la fin du parcours n'est pas faite.");
-  await writeFile(`${OUT}/recensement-${key}.json`, JSON.stringify({ role: key, onglets: tabsSeen, erreur: failure, notes, essayes: tried, lignes: lines }, null, 1));
+  await writeFile(`${OUT}/${PHONE ? "rangees" : "recensement"}-${key}.json`, JSON.stringify({ role: key, onglets: tabsSeen, erreur: failure, notes, essayes: tried, lignes: lines }, null, 1));
   await context.close().catch(() => undefined);
   return { count: lines.length, failure };
 }
@@ -359,7 +451,7 @@ test.beforeAll(async ({ browser }) => {
   for (let i = 0; i < 4; i++) void worker();
 });
 
-for (const key of chosen) test(`recensement de l'espace à gauche : ${key}`, async () => {
+for (const key of chosen) test(`parcours de tous les écrans : ${key}`, async () => {
   test.setTimeout(2_000_000);
   await results.get(key)!; // un échec est noté dans le fichier du rôle et rendu par le bilan, sans relancer les autres
 });
