@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
 import { expect, test } from "@playwright/test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -67,7 +67,7 @@ test("Présence : une carte par classe, écran et PDF", async ({ browser }) => {
       await page.getByRole("button", { name: "PDF" }).first().click();
       await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
       const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
-      const pdf = await getDocument({ data: new Uint8Array(bytes), disableFontFace: true }).promise;
+      const pdf = await getDocument({ data: new Uint8Array(bytes), useSystemFonts: false, standardFontDataUrl: `${resolve("node_modules/pdfjs-dist/standard_fonts")}/` }).promise;
       let texte = "";
       for (let numero = 1; numero <= pdf.numPages; numero += 1) {
         const feuille = await pdf.getPage(numero);
