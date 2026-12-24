@@ -70,7 +70,11 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
   const personnel = PERSONNEL_ROLES.includes(detail?.account.role ?? "");
   const sexPending = sexPendingOf(detail) && !parts.gender;
   const initialParts: NameParts = detail?.nameParts ?? { lastName: detail?.account.name ?? "", middleName: "", firstName: "" };
-  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || (!sexPending && parts.gender !== (detail?.gender ?? "")) || Boolean(detail?.sexToVerify && parts.gender);
+  // 23/12/2026 : sexe à choisir (liste vide) = pas une saisie tant que rien n'est choisi ; choisir, même « Masculin » déjà
+  // enregistré, confirme le sexe et s'enregistre. Pour les autres comptes sans sexe, le formulaire affiche le sexe par
+  // défaut ; ce n'est pas une saisie non plus : ✕ et Retour ferment sans « Abandonner la saisie ? ».
+  const genderTyped = sexPendingOf(detail) ? Boolean(parts.gender) : parts.gender !== (detail?.gender || DEFAULT_PERSON_GENDER);
+  const nameChanged = (["lastName", "middleName", "firstName"] as const).some((key) => parts[key].trim() !== initialParts[key]) || genderTyped;
   // Petit lot 2 : téléphone remis ; vide au départ et laissé vide = inchangé.
   const phoneChanged = phone.trim() !== (detail?.phone ?? "");
   const emailChanged = email.trim().toLowerCase() !== (detail?.account.email ?? "").toLowerCase();

@@ -92,6 +92,11 @@ test("refus de supprimer une sous-classe ou une option qui a encore des élèves
     await shot(page, "1-refus-sous-classe", SUBCLASS_MESSAGE);
 
     // 2. Option : Menu → École et organisation → Paramètres école → retirer « Commerciale et Gestion ».
+    // 23/12/2026 (demande de Pacifique, retour d'un seul niveau) : la croix ferme d'abord la suppression de
+    // sous-classe ouverte, puis la fiche.
+    await page.getByRole("button", { name: "Fermer le formulaire élève" }).click();
+    await expect(subclassDialog).toHaveCount(0);
+    await expect(drawer).toBeVisible();
     await page.getByRole("button", { name: "Fermer le formulaire élève" }).click();
     await expect(drawer).toHaveCount(0);
     await page.getByRole("button", { name: "Menu", exact: true }).last().click();

@@ -7,10 +7,10 @@ import { fixture } from "./support/emulatorRecipe";
 //   pas de sexe et ont été mis Masculin par défaut : vérifiez et corrigez », avec la liste (Administrateur et Secrétaire).
 // - Fiche de l'élève : marque « Sexe à vérifier » ; « Modifier » : la liste du sexe reste vide jusqu'au choix.
 // - Personnels : même message pour le personnel, marque dans la fiche.
-// 320 et 1440 px, clair et sombre. Images dans ACADEA_CAPTURES_DIR (jamais dans Git) ; mesures.json résume chaque écran.
+// 320, 360, 390 et 1440 px, clair et sombre. Images dans ACADEA_CAPTURES_DIR (jamais dans Git) ; mesures.json résume chaque écran.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/sexe-obligatoire";
 const now = "2026-12-23T07:00:00.000Z";
-const SIZES = [[320, 720], [1440, 900]] as const;
+const SIZES = [[320, 720], [360, 740], [390, 844], [1440, 900]] as const;
 const mesures: Record<string, unknown> = {};
 
 async function setDark(page: Page, dark: boolean) {

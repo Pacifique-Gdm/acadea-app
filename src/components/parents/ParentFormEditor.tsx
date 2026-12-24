@@ -1,5 +1,5 @@
 import { countLabel } from "../../utils/plural";
-import { useDrawerLevel } from "../ui/drawerLevel";
+import { useBackLevel, useDrawerLevel } from "../ui/drawerLevel";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Link2, X } from "lucide-react";
 import { Field, FormPanel, PasswordField, PersonNameFields, autoLoginEmail, emptyPersonName, personNameDraftFrom, personNameDraftProblem, personNameOf, personNamePayload, type PersonNameDraft } from "../ui";
@@ -111,6 +111,9 @@ export function ParentFormEditor({
     dirty: entered(form) !== entered(savedParent ?? {}) || (!savedParent && (emailManuallyEdited || passwordManuallyEdited)),
     locked: saving || studentUnlinkBusy,
   });
+  // Liste des élèves à lier, puis confirmation de déliaison : chacune est un niveau ; ✕, Retour et Annuler la ferment seule.
+  const closeStudentSelector = useBackLevel(studentSelectorOpen, () => setStudentSelectorOpen(false));
+  const cancelStudentUnlink = useBackLevel(Boolean(studentUnlinkTarget), () => closeStudentUnlink());
 
   useEffect(() => {
     if (initializedRequestIdRef.current === requestId) return;
@@ -372,7 +375,7 @@ export function ParentFormEditor({
           <section className="grid min-w-0 gap-3 rounded border border-slate-200 bg-slate-50 p-3" aria-label="Sélectionner les élèves à lier">
             <div className="flex items-center justify-between gap-3">
               <p className="font-semibold text-ink">Sélectionner un ou plusieurs élèves</p>
-              <button type="button" onClick={() => setStudentSelectorOpen(false)} className="rounded p-2 text-slate-500 hover:bg-white" aria-label="Fermer le sélecteur d'élèves"><X className="h-4 w-4" /></button>
+              <button type="button" onClick={closeStudentSelector} className="rounded p-2 text-slate-500 hover:bg-white" aria-label="Fermer le sélecteur d'élèves"><X className="h-4 w-4" /></button>
             </div>
             <input value={studentLinkSearch} onChange={(event) => setStudentLinkSearch(event.target.value)} className="input" placeholder="Nom, matricule ou classe" />
             <div className="grid min-w-0 gap-2 sm:grid-cols-2">
@@ -446,7 +449,7 @@ export function ParentFormEditor({
                 </label>
                 <ErrorNotice error={studentUnlinkError} onRetry={() => void confirmStudentUnlink()} />
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" className="secondary-button justify-center" disabled={studentUnlinkBusy} onClick={closeStudentUnlink}>Annuler</button>
+                  <button type="button" className="secondary-button justify-center" disabled={studentUnlinkBusy} onClick={cancelStudentUnlink}>Annuler</button>
                   <button type="button" className="rounded bg-red-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={studentUnlinkBusy || !isExactParentStudentUnlinkConfirmation(studentUnlinkConfirmation)} onClick={() => void confirmStudentUnlink()}>{studentUnlinkBusy ? "Déliaison…" : "Confirmer la déliaison"}</button>
                 </div>
               </div>

@@ -386,7 +386,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       )}
 
       {view === "form" && (
-        <form className="grid gap-4" data-form-grid onSubmit={(event) => { event.preventDefault(); void persist("scheduled"); }}>
+        <form className="grid gap-4" data-form-grid="single" onSubmit={(event) => { event.preventDefault(); void persist("scheduled"); }}>
           <label className="grid gap-1 text-sm font-medium text-slate-700">Marque
             <input className="input" value={draft.brand} maxLength={60} onChange={(event) => setDraft({ ...draft, brand: event.target.value })} />
           </label>
@@ -395,7 +395,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             <span className="text-xs text-slate-500">S'ouvre dans un nouvel onglet : l'utilisateur ne quitte pas Acadéa.</span>
           </label>
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3">
             <div className="grid gap-1">
               <ImageUploadField label={`Image ordinateur (${AD_DESKTOP_IMAGE.width} × ${AD_DESKTOP_IMAGE.height} px conseillé)`} value={draft.desktopImage} maxWidth={AD_DESKTOP_IMAGE.width} maxBytes={AD_DESKTOP_IMAGE.maxBytes} previewFit="contain" onChange={(value) => { setDraft((current) => ({ ...current, desktopImage: value })); setImagesChanged((current) => ({ ...current, desktop: true })); }} />
               <span className="text-xs text-slate-500">Allégée automatiquement : {Math.round(AD_DESKTOP_IMAGE.maxBytes / 1000)} Ko maximum.</span>
@@ -406,7 +406,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             </div>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3">
             <label className="grid gap-1 text-sm font-medium text-slate-700">Début
               <input className="input" type="date" value={draft.startDate} onChange={(event) => setDraft({ ...draft, startDate: event.target.value })} />
             </label>
@@ -465,7 +465,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
 
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-bold text-ink">Rôles qui voient la bannière</legend>
-            <div className="grid gap-1.5 sm:grid-cols-2">
+            <div className="grid gap-1.5">
               {AD_AUDIENCE_ROLES.map((role) => (
                 <label key={role} className="flex items-center gap-2 text-sm font-semibold text-slate-700">
                   <input type="checkbox" checked={draft.roles.includes(role)} onChange={(event) => setDraft({ ...draft, roles: event.target.checked ? [...draft.roles, role] : draft.roles.filter((value) => value !== role) })} />
@@ -492,10 +492,10 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             </ul>
           )}
 
-          <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-3">
-            <button type="button" className="secondary-button" onClick={() => leaveForm("list")} disabled={busy}>Annuler</button>
-            <button type="button" className="secondary-button" onClick={() => void persist("draft")} disabled={busy}>Enregistrer en brouillon</button>
-            <button type="submit" className="primary-button" disabled={busy}><ButtonLoading busy={busy} label="Enregistrement de la campagne…" shortLabel="Enregistrement…">{"Programmer la campagne"}</ButtonLoading></button>
+          <div className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-3" data-ad-form-actions>
+            <button type="button" className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center" onClick={() => leaveForm("list")} disabled={busy}>Annuler</button>
+            <button type="button" className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center" onClick={() => void persist("draft")} disabled={busy}>Enregistrer en brouillon</button>
+            <button type="submit" className="primary-button h-full w-full justify-center whitespace-normal px-2 text-center" disabled={busy}><ButtonLoading busy={busy} label="Enregistrement de la campagne…" shortLabel="Enregistrement…">{"Programmer la campagne"}</ButtonLoading></button>
           </div>
         </form>
       )}
@@ -508,7 +508,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           </div>
           {!stats ? <LoadingSkeleton label="Chargement des statistiques…" shape="cards" count={3} /> : (
             <>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid gap-2">
                 {[
                   ["Affichages", numberFr(stats.views)],
                   ["Clics", numberFr(stats.clicks)],
@@ -538,7 +538,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
                   </div>
                 )}
               </div>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid gap-3">
                 <div className="grid gap-2 rounded border border-slate-200 p-3 text-sm">
                   <p className="font-bold text-ink">Par appareil</p>
                   <p className="flex justify-between"><span>Ordinateur</span><b>{percent(stats.byDevice.desktop.views, stats.views)}</b></p>

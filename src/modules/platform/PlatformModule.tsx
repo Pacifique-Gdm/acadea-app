@@ -71,6 +71,7 @@ import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { replacedTerminal, terminalFromForm, toggleTerminalStatus } from "./terminalActions";
 import { formatDateAtHour } from "../../utils/roleLabels";
 import { phoneBack, usePhoneBack } from "../../components/ui/phoneBack";
+import { BackLevel } from "../../components/ui/drawerLevel";
 import { hasTypedText, typedTextSaved } from "../../components/ui/typedFields";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
 import { loadErrorMessage } from "../../utils/refreshErrors";
@@ -1402,7 +1403,7 @@ export function PlatformModule({
         {hasSecondarySection && (
           <fieldset className="grid gap-2 rounded border border-slate-200 p-3">
             <legend className="px-1 text-sm font-semibold text-slate-700">Options scolaires</legend>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2">
               {visibleSchoolOptionChoices.map((option) => (
                 <label key={option} className="flex min-w-0 items-center gap-2 rounded bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
                   <input type="checkbox" checked={selectedSchoolOptions.includes(option)} onChange={() => toggleSchoolOption(option)} className="h-4 w-4 shrink-0 accent-ink" />
@@ -1413,7 +1414,7 @@ export function PlatformModule({
             {hasCustomSchoolOption && (
               <label className="grid gap-1 text-sm font-medium text-slate-700">
                 Nouvelle option scolaire
-                <span className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <span className="grid gap-2">
                   <input
                     value={customSchoolOption}
                     onChange={(event) => {
@@ -1458,6 +1459,8 @@ export function PlatformModule({
   // Formulaire d'un terminal : « Ajouter » / « Modifier » dans la liste, « Remplacer » dans sa fenêtre.
   const terminalFormBody = (
               <div ref={terminalFormRef} className="grid gap-3 rounded border border-slate-200 bg-white p-4 shadow-sm">
+                {/* Formulaire du terminal : ✕ du tiroir et Retour du téléphone le ferment seul (un niveau). */}
+                <BackLevel open={!replacingTerminal} close={askCloseTerminalForm} />
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3 className="font-bold text-ink">{editingTerminalId ? "Modifier le terminal" : "Ajouter un terminal"}</h3>
@@ -1467,7 +1470,7 @@ export function PlatformModule({
                     <X className="h-4 w-4" />
                   </button>}
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3" data-terminal-form-fields>
                   <label className="grid gap-1 text-sm font-semibold text-slate-600">
                     Nom du terminal
                     <input value={terminalForm.name} onChange={(event) => setTerminalForm((current) => ({ ...current, name: event.target.value }))} className="input" />
@@ -1492,7 +1495,7 @@ export function PlatformModule({
                     Emplacement
                     <input value={terminalForm.location} onChange={(event) => setTerminalForm((current) => ({ ...current, location: event.target.value }))} className="input" placeholder="Entrée principale" />
                   </label>
-                  <label className="grid gap-1 text-sm font-semibold text-slate-600 sm:col-span-2">
+                  <label className="grid gap-1 text-sm font-semibold text-slate-600">
                     Notes facultatives
                     <textarea value={terminalForm.notes} onChange={(event) => setTerminalForm((current) => ({ ...current, notes: event.target.value }))} className="input min-h-24" />
                   </label>
@@ -1666,8 +1669,8 @@ export function PlatformModule({
           {createdSchool ? <div className="grid min-w-0 gap-3" data-created-school>
             <Notice tone="info" role="status">École « {createdSchool.schoolName} » et administrateur principal créés et confirmés par le serveur.</Notice>
             <TerminalEnrollmentPanel schoolId={createdSchool.schoolId} personType="personnel" personId={createdSchool.adminId} administrator />
-            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-              <button type="button" className="secondary-button w-full justify-center" onClick={() => setCreatedSchool(null)}>Créer une autre école</button>
+            <div className="grid min-w-0 grid-cols-2 gap-2">
+              <button type="button" className="secondary-button h-full w-full justify-center whitespace-normal text-center" onClick={() => setCreatedSchool(null)}>Créer une autre école</button>
               <button type="button" className="primary-button w-full justify-center" onClick={() => { setPlatformMenuDrawer(null); setCreatedSchool(null); }}>Fermer</button>
             </div>
           </div> : renderCreateSchoolForm()}
@@ -1767,7 +1770,7 @@ export function PlatformModule({
 
             {detailTab === "overview" && (
               <div className="grid gap-4">
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3" data-school-overview-stats>
                   <MiniStat label="Élèves" value={drawerStats.students} />
                   <MiniStat label="Parents" value={drawerStats.parents} />
                   <MiniStat label="Administrateurs" value={drawerStats.admins} />
@@ -1789,7 +1792,7 @@ export function PlatformModule({
                   <button type="button" className={`${isSchoolAiAssistantEnabled(drawerSchool) ? "secondary-button" : "primary-button"} w-full justify-center disabled:cursor-wait disabled:opacity-50`} disabled={aiAssistantSaving} onClick={() => openSchoolAiAssistantConfirmation(drawerSchool, !isSchoolAiAssistantEnabled(drawerSchool))}>
                     {isSchoolAiAssistantEnabled(drawerSchool) ? "Désactiver l’Assistant IA" : "Activer l’Assistant IA"}
                   </button>
-                  <div className="grid gap-3 rounded bg-slate-50 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                  <div className="grid gap-3 rounded bg-slate-50 p-3">
                     <label className="grid gap-1 text-sm font-semibold text-ink">
                       Quota mensuel
                       <span className="flex min-w-0 items-center gap-2">
@@ -1856,7 +1859,7 @@ export function PlatformModule({
             )}
 
             {detailTab === "info" && (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-3" data-school-info-fields>
                 <InfoRow label="Nom" value={drawerSchool.name} />
                 <div className="grid gap-2"><InfoRow label="Sigle" value={drawerSchool.acronym ?? "-"} /><button type="button" className="secondary-button justify-center" onClick={() => { setSchoolAcronymError(""); setSchoolAcronymTargetId(drawerSchool.id); }}>Modifier le sigle</button></div>
                 <InfoRow label="Adresse" value={drawerSchool.address || "-"} />
@@ -1882,7 +1885,7 @@ export function PlatformModule({
                 <InfoRow label="Date de création" value={drawerSchool.createdAt ? new Date(drawerSchool.createdAt).toLocaleDateString("fr-FR") : "-"} />
                 <InfoRow label="Administrateur principal" value={drawerMainAdmin?.name ?? "-"} />
                 <InfoRow label="Niveaux" value={(drawerSchool.educationLevels ?? []).join(", ") || "-"} />
-                <div className="grid gap-2 rounded bg-slate-50 p-3 text-sm sm:col-span-2">
+                <div className="grid gap-2 rounded bg-slate-50 p-3 text-sm">
                   <span className="font-semibold text-slate-500">Options scolaires</span>
                   {drawerSchoolOptions.length === 0 && <span>Aucune option</span>}
                   {drawerSchoolOptions.map((option) => <button type="button" key={option} className="secondary-button justify-start text-left" onClick={() => { setOptionRenameSchoolId(drawerSchool.id); setOptionRenameTarget(option); setOptionRenameName(schoolOptionDisplayName(drawerSchool, option)); setOptionRenameConfirmation(""); setOptionRenameError(""); }}>{schoolOptionDisplayName(drawerSchool, option)} <span className="ml-auto text-xs">Renommer</span></button>)}
@@ -2030,7 +2033,7 @@ export function PlatformModule({
                         </div>
                       </div>
                     </div>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-4 grid gap-3" data-terminal-fields>
                       <InfoRow label="Numéro de série" value={terminal.serialNumber} />
                       <InfoRow label="Identifiant de l'appareil" value={terminal.deviceId || "-"} />
                       <InfoRow label="Emplacement" value={terminal.location || "-"} />
@@ -2086,7 +2089,7 @@ export function PlatformModule({
               </Notice>
             )}
             <ErrorNotice error={aiAssistantError} />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={aiAssistantSaving} onClick={closeSchoolAiAssistantConfirmation}>
                 Annuler
               </button>
@@ -2117,7 +2120,7 @@ export function PlatformModule({
               <div className="flex justify-between gap-3"><dt>Quota mensuel</dt><dd className="font-bold">{schoolAiUsageThisMonth(aiQuotaResetTarget.aiAssistant).monthlyLimit}</dd></div>
             </dl>
             <p className="text-sm text-slate-700">La limite mensuelle et l’état d’activation de l’Assistant IA resteront inchangés. Aucune autre école ne sera affectée.</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={aiAssistantSaving} onClick={() => setAiQuotaResetTarget(null)}>Annuler</button>
               <button type="button" className="primary-button justify-center disabled:cursor-wait disabled:opacity-50" disabled={aiAssistantSaving} onClick={() => void confirmSchoolAiQuotaReset()}><ButtonLoading busy={aiAssistantSaving} label="Réinitialisation du quota…" shortLabel="Réinitialisation…">{"Confirmer la réinitialisation"}</ButtonLoading></button>
             </div>
@@ -2144,7 +2147,7 @@ export function PlatformModule({
       )}
 
       {replacingTerminal && terminalFormOpen && (
-        <AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} closeLabel="Annuler le remplacement du terminal">
+        <AdminDrawer title="Remplacer le terminal" onClose={askCloseReplaceTerminal} asksBeforeClose closeLabel="Annuler le remplacement du terminal">
           <div className="grid min-w-0 gap-4" data-terminal-replace-dialog>
             <Notice tone="info">
               Le nouveau terminal prendra la place de « {replacingTerminal.name} » ({replacingTerminal.serialNumber}) dans cette école ; l'ancien sera désactivé quand le nouveau sera enregistré ; ses passages et présences sont gardés.
@@ -2230,7 +2233,7 @@ export function PlatformModule({
               Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
             </Notice>
           )}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2">
             <button onClick={closeDeleteSchoolDialog} disabled={schoolDeleteLoading} className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
               Annuler
             </button>
@@ -2300,7 +2303,7 @@ export function PlatformModule({
               Confirmation incorrecte. Saisissez exactement : CHANGER LA DEVISE
             </Notice>
           )}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" onClick={closeCurrencyChangeDialog} disabled={currencyChangeLoading}>Annuler</button>
             <button
               type="button"
@@ -2337,7 +2340,7 @@ export function PlatformModule({
               />
             </label>
             <ErrorNotice error={adminRemovalError} onRetry={() => void confirmAdminRemoval()} />
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <button onClick={closeAdminRemovalDialog} disabled={adminRemovalLoading} className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
                 Annuler
               </button>

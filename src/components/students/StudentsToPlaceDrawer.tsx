@@ -10,6 +10,7 @@ import type { StudentsToPlaceState } from "../../hooks/useStudentsToPlace";
 import { Notice } from "../ui/Notice";
 import { Matricule } from "../ui/Matricule";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { useBackLevel } from "../ui/drawerLevel";
 
 // Liste « Élèves à placer » (maquette validée par Pacifique le 12/12/2026).
 // - Chaque classe montre ses 3 premiers élèves, puis « Voir les N autres » déplie toute la liste.
@@ -222,6 +223,8 @@ function ConfirmPlacement({ pending, busy, onCancel, onConfirm }: { pending: Pen
   const title = target.kind === "subclass"
     ? `Placer ${accepted.length} ${plural(accepted.length, "élève", "élèves")} dans ${target.label} ?`
     : `Placer ${accepted.length} ${plural(accepted.length, "élève", "élèves")} dans l'option ${target.label} (${group.label}) ?`;
+  // ✕ du tiroir, Retour du téléphone et « Annuler » : ferment cette confirmation seule (un niveau).
+  const cancel = useBackLevel(true, () => { if (!busy) onCancel(); });
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-3">
       <div role="alertdialog" aria-label="Confirmer le placement" className="grid max-h-full w-full max-w-lg min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-lg bg-white shadow-2xl">
@@ -247,7 +250,7 @@ function ConfirmPlacement({ pending, busy, onCancel, onConfirm }: { pending: Pen
           </>}
         </div>
         <div className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
-          <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onCancel}>Annuler</button>
+          <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={cancel}>Annuler</button>
           <button type="button" className="primary-button w-full justify-center" disabled={busy || accepted.length === 0} onClick={onConfirm}>Confirmer</button>
         </div>
       </div>
@@ -288,6 +291,8 @@ function ExamPendingGroup({ students, busy, onChoose }: { students: ExamPendingS
 function ConfirmExamDecision({ choice, busy, onCancel, onConfirm }: { choice: { student: ExamPendingStudent; decision: ExamPendingDecision }; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
   const { student, decision } = choice;
   const name = fullName(student);
+  // ✕ du tiroir, Retour du téléphone et « Annuler » : ferment cette confirmation seule (un niveau).
+  const cancel = useBackLevel(true, () => { if (!busy) onCancel(); });
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-3">
       <div role="alertdialog" aria-label="Confirmer la décision de l'Examen d'État" className="grid max-h-full w-full max-w-lg min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-lg bg-white shadow-2xl">
@@ -303,7 +308,7 @@ function ConfirmExamDecision({ choice, busy, onCancel, onConfirm }: { choice: { 
           <p className="text-slate-600">Cette décision ne peut pas être refaite.</p>
         </div>
         <div className="grid grid-cols-2 gap-2 border-t border-slate-200 px-4 py-3">
-          <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onCancel}>Annuler</button>
+          <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={cancel}>Annuler</button>
           <button type="button" className="primary-button w-full justify-center" disabled={busy} onClick={onConfirm}>Confirmer</button>
         </div>
       </div>

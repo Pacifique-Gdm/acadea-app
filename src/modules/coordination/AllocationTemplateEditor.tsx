@@ -15,6 +15,7 @@ import { LoadingSkeleton } from "../../components/ui";
 import { confirmationMatches } from "../../../api/_lib/confirmationPhrase.js";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { BackLevel } from "../../components/ui/drawerLevel";
 
 /** Phrase à taper exactement pour pouvoir publier. */
 export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
@@ -279,7 +280,7 @@ export function AllocationTemplateEditor() {
       <input className="input min-w-0 w-full" value={phrase} autoComplete="off" autoCapitalize="characters" spellCheck={false} onChange={(event) => setPhrase(event.target.value)} />
     </label>
     {draftAt && confirmDiscard
-      ? <div className="grid min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3" role="alertdialog" aria-label="Abandonner le brouillon">
+      ? <div className="grid min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3" role="alertdialog" aria-label="Abandonner le brouillon"><BackLevel close={() => { if (!busy) setConfirmDiscard(false); }} />
         <p>Abandonner le brouillon ? {published ? `Le formulaire reviendra à la version ${published.version} publiée.` : "Le formulaire sera vidé."}</p>
         <div {...twoButtons}>
           <button type="button" autoFocus className={`secondary-button ${pairButton}`} disabled={busy} onClick={() => setConfirmDiscard(false)}>Annuler</button>

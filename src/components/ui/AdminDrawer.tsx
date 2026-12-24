@@ -2,7 +2,7 @@ import { useFreshDrawer } from "./loadFailures";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { X } from "lucide-react";
-import { DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
+import { chooseDrawerClose, DrawerLevelContext, type DrawerLevel, type DrawerLevelRegistry } from "./drawerLevel";
 import { registerOpenDrawer } from "./drawerNavigation";
 import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
@@ -72,7 +72,10 @@ export function AdminDrawer({
     if (pendingClose) { setPendingClose(null); return; }
     if (blocked) return;
     const current = Array.from(levels, (level) => level.current);
-    const action = current.find((level) => level.back)?.back ?? leave;
+    const choice = chooseDrawerClose(current);
+    // Petite fenêtre ou confirmation par-dessus le contenu : elle seule se ferme, la saisie dessous reste.
+    if (choice.kind === "above") { choice.run(); return; }
+    const action = choice.kind === "back" ? choice.run : leave;
     if (dirty || current.some((level) => level.dirty) || typed()) setPendingClose(() => action);
     else action();
   }

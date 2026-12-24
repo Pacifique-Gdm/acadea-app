@@ -49,7 +49,7 @@ export function SchoolInformationEditDrawer({
         </div>
       )}
     >
-      <div className="grid min-w-0 gap-4" data-form-grid>
+      <div className="grid min-w-0 gap-4" data-form-grid="single">
         <ImageUploadField
           label="Logo de l'école"
           value={draft.logoChanged ? draft.logoUrl : currentLogo}

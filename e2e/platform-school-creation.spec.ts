@@ -184,6 +184,7 @@ test("propage le niveau canonique et les options jusqu'aux formulaires Admin et 
         schoolId: provisioned.school.id,
         schoolYearId: provisioned.schoolYear.id,
         name: "Secrétaire secondaire E2E",
+        gender: "M",
         email: secretaryEmail,
         password: secretaryPassword,
         phone: "+243810000000",

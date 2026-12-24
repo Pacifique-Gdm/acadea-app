@@ -92,4 +92,8 @@ describe("personnel : sexe obligatoire (règle commune du serveur)", () => {
     expect(admin).toContain("personnel && gender !== null ? personnelGenderProblem(gender, previousGender)");
     expect(admin).toContain("sexToVerify: FieldValue.delete()");
   });
+
+  it("« Modifier l'utilisateur » : liste du sexe vide = pas une saisie ; choisir, même Masculin déjà enregistré, s'enregistre", () => {
+    expect(readFileSync("src/components/account/UserAccountDrawer.tsx", "utf8")).toContain("sexPendingOf(detail) ? Boolean(parts.gender) : parts.gender !== (detail?.gender || DEFAULT_PERSON_GENDER)");
+  });
 });

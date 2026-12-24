@@ -10,6 +10,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { ButtonLoading } from "../../components/ui";
+import { useBackLevel } from "../../components/ui/drawerLevel";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
 
@@ -39,6 +40,8 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
       .catch((cause: unknown) => { if (active) setHistoryError(loadErrorMessage(cause)); });
     return () => { active = false; };
   }, [feeId]);
+  // ✕, Annuler et le Retour du téléphone ferment cette fenêtre seule (un niveau).
+  const askCloseDialog = useBackLevel(dialogOpen, () => closeDialog());
 
   if (!fee) {
     return <div className="grid gap-1 rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500" data-testid="fee-arrears-new">
@@ -106,7 +109,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
                 <h2 id="fee-arrears-title" className="break-words text-lg font-bold text-ink">{next ? "Reporter ce frais" : "Ne plus reporter ce frais"}</h2>
                 <p className="mt-1 break-words text-sm text-slate-500">{feeLabel || fee.name}</p>
               </div>
-              <button onClick={closeDialog} disabled={saving} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Fermer sans changer le report"><X className="h-4 w-4" /></button>
+              <button onClick={askCloseDialog} disabled={saving} type="button" className="rounded bg-slate-100 p-2 text-slate-700 disabled:opacity-50" aria-label="Fermer sans changer le report"><X className="h-4 w-4" /></button>
             </div>
             <ul className="grid list-disc gap-1 pl-5 text-sm text-slate-700">
               <li>Au prochain passage d'année, le reste non payé de ce frais {next ? <>sera <b>reporté</b> en arriéré.</> : <>ne sera <b>pas</b> reporté en arriéré.</>}</li>
@@ -121,7 +124,7 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
             {triedEarly && !matches && <Notice tone="error" role="alert">Phrase incomplète. Tapez exactement : {phrase}</Notice>}
             <ErrorNotice error={error} />
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={closeDialog} disabled={saving} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
+              <button onClick={askCloseDialog} disabled={saving} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
               <button type="submit" aria-disabled={!matches || saving} className={`primary-button min-w-0 justify-center ${!matches || saving ? "opacity-50" : ""}`}><ButtonLoading busy={saving} label="Enregistrement du report des arriérés…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
             </div>
           </form>
