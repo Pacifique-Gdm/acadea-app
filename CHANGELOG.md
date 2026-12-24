@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.97.2] — 2026-12-24 — Correction
+- Super admin, terminal : « Nouvelle clé » demande de taper à la main « GÉNÉRER UNE NOUVELLE CLÉ », pour chaque appareil
+
 ## [1.97.1] — 2026-12-24 — Correction
 - Super admin, terminal : tous les appareils ont « Nouvelle clé » et « Annuler la clé », avec une confirmation Non / Oui
 
