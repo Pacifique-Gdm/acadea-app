@@ -6,7 +6,7 @@ import { SecretaryCorrespondenceModule } from "./SecretaryCorrespondenceModule";
 import { OutgoingCorrespondenceForm } from "./OutgoingCorrespondenceForm";
 import { SecretaryDocumentFormActions } from "./SecretaryDocumentFormActions";
 
-const state = vi.hoisted(() => ({ index: 0, values: new Map<number, unknown>() }));
+const state = vi.hoisted(() => ({ index: 0, values: new Map<number, unknown>(), phone: false }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
   useState: (initial: unknown) => {
@@ -17,8 +17,8 @@ vi.mock("react", async (original) => ({
   useMemo: (factory: () => unknown) => factory(),
   useEffect: () => undefined,
 }));
-// Affichage de l'ordinateur : la taille de l'écran ne change aucun droit.
-vi.mock("../../hooks/useSmallPhone", async (original) => ({ ...await original<typeof import("../../hooks/useSmallPhone")>(), usePhone: () => false }));
+// Ordinateur puis téléphone : la taille de l'écran ne change aucun droit, les mêmes vérifications passent deux fois.
+vi.mock("../../hooks/useSmallPhone", async (original) => ({ ...await original<typeof import("../../hooks/useSmallPhone")>(), usePhone: () => state.phone }));
 function descendants(node: ReactNode): Array<{ type: unknown; props: Record<string, unknown> }> {
   if (Array.isArray(node)) return node.flatMap(descendants);
   if (!isValidElement<Record<string, unknown>>(node)) return [];
@@ -26,7 +26,12 @@ function descendants(node: ReactNode): Array<{ type: unknown; props: Record<stri
 }
 beforeEach(() => { state.index = 0; state.values.clear(); });
 
-describe.each([false, true])("documents historiques — coordination=%s", (coordinated) => {
+describe.each([
+  { ecran: "ordinateur", phone: false, coordinated: false }, { ecran: "ordinateur", phone: false, coordinated: true },
+  { ecran: "téléphone", phone: true, coordinated: false }, { ecran: "téléphone", phone: true, coordinated: true },
+])("documents historiques — $ecran, coordination=$coordinated", ({ phone, coordinated }) => {
+  beforeEach(() => { state.phone = phone; });
+
   const school: School = { id: "s", name: "École test", address: "", email: "", phone: "", activeSchoolYearId: "active", status: "active", subscriptionPlan: "Starter", subscriptionAmount: 0, ...(coordinated ? { activeCoordinationId: "coord" } : {}) };
   const user: AppUser = { id: "secretary", name: "Test", email: "test@example.invalid", role: "secretary", schoolId: school.id, status: "active" };
   const year: SchoolYear = { id: "old", schoolId: school.id, name: "2026-2027", status: "archived", startsAt: "2026-09-01", endsAt: "2027-07-01" };

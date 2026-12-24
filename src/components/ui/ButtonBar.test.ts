@@ -116,7 +116,7 @@ const ROWS: Record<string, number> = {
   "modules/platform/PlatformMessages": 1,
   "modules/platform/PlatformModule": 11,
   "modules/platform/PlatformTerminalScreens": 1,
-  "modules/platform/TerminalSyncPanel": 2,
+  "modules/platform/TerminalSyncPanel": 3,
   "modules/secretary/SecretaryAiAssistant": 1,
   "modules/secretary/SecretaryCorrespondenceModule": 2,
   "modules/secretary/SecretaryDocumentDeleteDialog": 1,

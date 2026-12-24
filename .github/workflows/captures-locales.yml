@@ -7,15 +7,23 @@ name: captures-locales
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'e2e/captures-*.local.spec.ts'
 
 permissions:
   contents: read
 
+# Une exécution devenue inutile (nouvel envoi sur la même PR) est annulée ; seule la dernière compte.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   captures-locales:
     name: captures-locales
+    # PR en brouillon : travail lourd sauté (Pacifique, 24/12/2026) ; il part quand la PR sort de brouillon.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:

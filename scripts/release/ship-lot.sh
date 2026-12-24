@@ -15,6 +15,20 @@ set -u
 PR="${1:-}"; REPO="Pacifique-Gdm/acadea-app"
 DEPLOY="${ACADEA_DEPLOY_DIR:-C:/Users/Pacifique BILOMBI/Documents/AC-production-deploy}"
 stop() { echo "ARRÊT : $1"; exit 1; }
+
+# Contrôles de la PR (24/12/2026). GitHub compte un contrôle SAUTÉ comme réussi, et les contrôles lourds sont sautés
+# sur une PR en brouillon. Donc : tout contrôle doit être « pass » (seul offline-staging-e2e, lancé à la demande, peut
+# être « skipping »), et chaque contrôle obligatoire doit être présent. Vérifié aussi à la reprise d'une PR déjà fusionnée.
+REQUIRED_CHECKS="application-and-functions authenticated-emulator-e2e offline-emulator-e2e firebase-rules version-check"
+verify_checks() {
+  local checks name
+  checks=$(gh pr checks "$PR" --repo "$REPO" 2>&1); echo "$checks" | awk -F'\t' '{print "  " $1 ": " $2}'
+  for name in $REQUIRED_CHECKS; do
+    echo "$checks" | awk -F'\t' -v n="$name" '$1==n {seen=1; if ($2!="pass") bad=1} END {exit !(seen && !bad)}' \
+      || stop "contrôle $name absent, sauté ou non vert"
+  done
+  echo "$checks" | awk -F'\t' '$2!="pass" && !($1=="offline-staging-e2e" && $2=="skipping") {bad=1} END {exit bad}' || stop "contrôle non vert ou sauté"
+}
 [ -n "$PR" ] || stop "numéro de PR manquant (bash scripts/release/ship-lot.sh <PR>)"
 git -C "$DEPLOY" rev-parse --git-dir >/dev/null 2>&1 || stop "dossier de déploiement introuvable : $DEPLOY (variable ACADEA_DEPLOY_DIR)"
 
@@ -26,16 +40,16 @@ if [ "${PRSTATE%% *}" = "MERGED" ]; then
   [ -n "$SHA" ] && [ "$(git -C "$DEPLOY" rev-parse origin/main)" = "$SHA" ] || stop "PR déjà fusionnée, mais main a avancé depuis : mettre en ligne la PR suivante"
   NEWV=$(git -C "$DEPLOY" show "$SHA:package.json" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).version))')
   echo "  reprise : PR déjà fusionnée ($SHA, version $NEWV), étape 4"
+  verify_checks
   RESUME=1
 fi
 
 if [ -z "${RESUME:-}" ]; then
-# 1. Contrôles GitHub (dont version-check).
+# 1. PR sortie de brouillon, puis contrôles GitHub (dont version-check).
+[ "$(gh pr view "$PR" --repo "$REPO" --json isDraft --jq .isDraft)" = "false" ] || stop "PR en brouillon : la sortir de brouillon, attendre les contrôles, puis relancer"
 sleep 20
 gh pr checks "$PR" --repo "$REPO" --watch --interval 30 >/dev/null 2>&1
-checks=$(gh pr checks "$PR" --repo "$REPO" 2>&1); echo "$checks" | awk -F'\t' '{print "  " $1 ": " $2}'
-echo "$checks" | grep -q "version-check" || stop "contrôle version-check absent de la PR"
-echo "$checks" | awk -F'\t' '$2!="pass" && $2!="skipping" {bad=1} END {exit bad}' || stop "contrôle non vert"
+verify_checks
 
 # 2. Version et liste des changements de la PR (même règle que le contrôle GitHub).
 BR=$(gh pr view "$PR" --repo "$REPO" --json headRefName --jq .headRefName) || stop "branche de la PR introuvable"

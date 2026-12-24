@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { TerminalEnrollmentPanel } from "../biometrics/TerminalEnrollmentPanel";
-import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftProblem, type PersonNameDraft } from "../ui";
+import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftEditProblem, oldNameInOneBox, OLD_NAME_MESSAGE, type PersonNameDraft } from "../ui";
 import { SexToVerifyMark } from "../ui/SexToVerifyMark";
 
 const PERSONNEL_ROLES = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"];
@@ -80,12 +80,14 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
   const emailChanged = email.trim().toLowerCase() !== (detail?.account.email ?? "").toLowerCase();
   const dirty = Boolean(detail) && (nameChanged || phoneChanged || emailChanged || Boolean(password));
   // Sexe pas encore choisi : mot de passe, téléphone, adresse… s'enregistrent sans envoyer de sexe (rien d'inventé).
-  const nameProblem = personNameDraftProblem(sexPending ? { ...parts, gender: "M" } : parts, detail?.gender ?? "");
+  const nameProblem = personNameDraftEditProblem(sexPending ? { ...parts, gender: "M" } : parts, initialParts, detail?.gender ?? "");
   const problem = !detail ? "" : nameProblem ? nameProblem
     : phoneChanged && !isValidProvisioningPhone(phone) ? "Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678)."
     : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ? "Adresse de connexion invalide."
       : password && password.length < PASSWORD_MIN_LENGTH ? `Le mot de passe doit avoir au moins ${PASSWORD_MIN_LENGTH} caractères.`
         : "";
+  // 24/12/2026 (Pacifique) : « Enregistrer » gris avec une saisie en cours : la raison est toujours écrite juste au-dessus.
+  const blockedReason = dirty && !saving && !problem.startsWith("Téléphone") ? problem : "";
 
   async function save() {
     if (!detail || inFlight.current || problem || !dirty) return;
@@ -106,11 +108,14 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
 
   const subtitle = [detail ? roleLabel(detail.account.role) : "", context].filter(Boolean).join(" · ");
   return <AdminDrawer title={administrator ? "Modifier l'administrateur" : "Modifier l'utilisateur"} closeLabel="Fermer la modification de l'utilisateur" onClose={onClose} width={personnel && schoolId ? "full" : "default"} dirty={dirty} locked={saving}
-    footer={<div className="grid min-w-0 grid-cols-2 gap-2">
+    footer={<div className="grid min-w-0 gap-2">
+      {blockedReason && <div className="min-w-0" data-user-account-blocked><Notice tone="wait">{blockedReason}</Notice></div>}
+      <div className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" className="secondary-button w-full min-w-0 justify-center" disabled={saving} onClick={onClose}>Annuler</button>
       <button type="button" className="primary-button w-full min-w-0 justify-center" disabled={!detail || saving || Boolean(problem) || !dirty} onClick={() => void save()} data-user-account-save>
         <CheckCircle2 className="h-4 w-4 shrink-0" /> <ButtonLoading busy={saving} label="Enregistrement du compte…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
       </button>
+      </div>
     </div>}>
     <form className="grid min-w-0 gap-3" data-user-account-form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {subtitle && <p className="break-words text-sm text-slate-500">{subtitle}</p>}
@@ -119,6 +124,7 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
       {detail && <>
         <PersonNameFields value={parts} disabled={saving} onChange={setParts} />
         {sexPending && <SexToVerifyMark who="personnel" inForm />}
+        {oldNameInOneBox(parts, initialParts) && <Notice tone="info">{OLD_NAME_MESSAGE}</Notice>}
         {personnel && <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>}
         <TextField label="Téléphone" type="tel" value={phone} disabled={saving} onChange={setPhone} />
         {phoneChanged && !isValidProvisioningPhone(phone) && <Notice tone="error" data-user-account-phone-error>Téléphone invalide : au moins 6 chiffres (ex. +243 812 345 678).</Notice>}

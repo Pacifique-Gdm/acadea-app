@@ -44,9 +44,11 @@ export function Card({ title, description, children, wide = false, id, flushOnPh
 }
 
 export function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 py-1.5 text-sm last:border-b-0">
-    <span className="min-w-0 text-slate-600">{label}</span>
-    <span className="min-w-0 text-right font-semibold text-ink">{children}</span>
+  // 24/12/2026 : si le libellé et la valeur ne tiennent pas côte à côte (320 px, grand texte), la valeur passe
+  // entière sur la ligne du dessous, à droite : jamais collée au libellé, jamais hors de la carte.
+  return <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 border-b border-slate-100 py-1.5 text-sm last:border-b-0">
+    <span className="min-w-0 max-w-full break-words text-slate-600">{label}</span>
+    <span className="ml-auto min-w-0 max-w-full break-words text-right font-semibold text-ink">{children}</span>
   </div>;
 }
 
