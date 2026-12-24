@@ -11,6 +11,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { attendanceStatusLabels } from "../../utils/attendancePdf";
 import { countLabel, isPluralCount } from "../../utils/plural";
+import { ABSENCE_STATUSES } from "../../../api/_lib/attendanceConnection.js";
 import { MANUAL_REASONS, canSaveManual, checkedCountLabel, nextChecked, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
@@ -25,7 +26,7 @@ const FOOT_TEXT = "px-2";
 
 type Confirmation = { kind: "close" } | { kind: "existing"; existing: number; others: number };
 
-export function ManualAttendanceClassDrawer({ title, students, todayKey, existingRecords, loadDate, onSave, onClose, onSaved }: {
+export function ManualAttendanceClassDrawer({ title, students, todayKey, existingRecords, loadDate, onSave, onClose, onSaved, absenceAllowed }: {
   title: string;
   /** Élèves de la classe, déjà rangés par nom. */
   students: Student[];
@@ -37,6 +38,8 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
   onSave: (input: ManualAttendanceInput[]) => Promise<ManualAttendanceSaveResult>;
   onClose: () => void;
   onSaved: (message: string) => void;
+  /** 24/12/2026 : une absence peut-elle être notée ce jour-là ? (école connectée à un terminal, à partir du premier envoi) */
+  absenceAllowed: (date: string) => boolean;
 }) {
   const [checked, setChecked] = useState<string[]>([]);
   const [date, setDate] = useState(todayKey);
@@ -70,6 +73,9 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
     });
     return byId;
   }, [date, existingRecords, loaded, students]);
+
+  const canMarkAbsent = absenceAllowed(date);
+  useEffect(() => { if (!canMarkAbsent && ABSENCE_STATUSES.includes(status)) setStatus("present"); }, [canMarkAbsent, status]);
 
   const allIds = useMemo(() => students.map((student) => student.id), [students]);
   const checkedSet = useMemo(() => new Set(checked), [checked]);
@@ -162,7 +168,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
                     <span className="block truncate text-sm font-semibold text-ink" title={fullName(student)}>{fullName(student) || "Élève sans nom"}</span>
                     <span className="block truncate text-xs font-semibold text-slate-500">
                       {student.matricule || "Matricule non renseigné"}
-                      {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>Déjà marqué : {attendanceStatusLabels[marked]}</span>}
+                      {marked && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-amber-800" data-presence-manuelle-deja>{canMarkAbsent || !ABSENCE_STATUSES.includes(marked) ? `Déjà marqué : ${attendanceStatusLabels[marked]}` : "Déjà marqué"}</span>}
                     </span>
                   </span>
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center">
@@ -184,7 +190,7 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">
           Statut
           <select value={status} onChange={(event) => setStatus(event.target.value as AttendanceStatus)} className="input min-w-0" disabled={saving}>
-            {Object.entries(attendanceStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {Object.entries(attendanceStatusLabels).filter(([value]) => canMarkAbsent || !ABSENCE_STATUSES.includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
         <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-600">

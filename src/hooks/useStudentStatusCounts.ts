@@ -20,4 +20,4 @@ export const studentStatusChoices = Object.keys(labels) as StudentStatusChoice[]
 export const studentStatusLabel = (choice: StudentStatusChoice, counts: StudentStatusCounts | null) =>
   counts ? `${labels[choice]} (${counts[choice]})` : labels[choice];
 // 23/12/2026 (Pacifique, « Sexe obligatoire ») : l'ancienne alerte orange « élèves actifs sans sexe » est remplacée par
-// le message « sexe à vérifier » (components/ui/SexToVerifyMark.tsx).
+// un message, retiré à son tour le 24/12/2026 (Pacifique).

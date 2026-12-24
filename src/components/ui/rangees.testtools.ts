@@ -139,7 +139,7 @@ export function scan(sources: Record<string, string>) {
     return text.slice(0, 40).trim();
   };
 
-  const rows: Row[] = [], silentPdf: Finding[] = [], ownFont: Finding[] = [];
+  const seenRows: (Row & { start: number; end: number })[] = [], silentPdf: Finding[] = [], ownFont: Finding[] = [];
   for (const { file, tree } of files) {
     const visit = (node: ts.Node, inBar: boolean, inForm: boolean) => {
       if (isEl(node)) {
@@ -162,7 +162,7 @@ export function scan(sources: Record<string, string>) {
             : layout === "ligne" ? count(slots) >= 2 && (slots.every(({ found }) => found.length <= 2) || alone.length >= 2 || alone.some((kind) => /liste|date|pdf/.test(kind)))
               : layout === "suite" ? count(direct) >= 2 && slots.length > 1 && !direct.every(({ child }) => /(^|[\s"'`])(w-full|block|grid|absolute)(?=[\s"'`]|$)/.test(attr(child.node, "className")))
                 : direct.filter(({ found }) => /liste|date/.test(found[0].kind) && !draft(found[0])).length >= 2;
-          if (isRow) rows.push({ file, line, bar, key: [...new Set(all.map((item) => `${item.kind} ${label(item)}`.trim()))].slice(0, 6).join(" · ") });
+          if (isRow) seenRows.push({ start: node.getStart(), end: node.end, file, line, bar, key: [...new Set(all.map((item) => `${item.kind} ${label(item)}`.trim()))].slice(0, 6).join(" · ") });
         }
         if (bar) inBar = true;
       }
@@ -170,5 +170,16 @@ export function scan(sources: Record<string, string>) {
     };
     visit(tree, false, false);
   }
+  // Un cadre qui ne montre que la rangée qu'il contient n'est pas une deuxième rangée : une exception sur le cadre cacherait la vraie.
+  const rows = seenRows.filter((row) => !seenRows.some((inner) => inner !== row && inner.file === row.file && inner.key === row.key && inner.start > row.start && inner.end <= row.end))
+    .map(({ file, line, key, bar }): Row => ({ file, line, key, bar }));
   return { rows, silentPdf, ownFont };
+}
+
+/** Écrans écrits en texte HTML dans un fichier .ts (l'aperçu PDF) : chaque cadre d'au moins deux contrôles, barre s'il porte « data-button-bar ». */
+export function scanHtml(sources: Record<string, string>): Row[] {
+  return Object.entries(sources).flatMap(([file, code]) => [...code.matchAll(/<(div|p|span|nav|section|footer|header)\b([^>]*)>((?:(?!<\/?\1\b)[^])*)<\/\1>/g)].flatMap((found) => {
+    const items = [...found[3].matchAll(/<(button|a|select|input)\b[^>]*>([^<]*)/g)];
+    return items.length < 2 ? [] : [{ file, line: code.slice(0, found.index).split("\n").length, bar: /\bdata-button-bar\b/.test(found[2]), key: items.map((item) => clean(`${item[1]} ${item[2]}`)).join(" · ") }];
+  }));
 }

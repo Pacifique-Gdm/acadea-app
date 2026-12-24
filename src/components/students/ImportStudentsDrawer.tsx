@@ -206,7 +206,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
             <li key={row.line} className={`min-w-0 rounded border border-slate-200 p-2 text-sm ${STATE_STYLE[row.state].row}`}>
               <p className="flex min-w-0 flex-wrap items-center justify-between gap-1"><span className="min-w-0 break-words font-bold">Ligne {row.line} · {importRowFullName(row) || "sans nom"}</span>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATE_STYLE[row.state].badge}`}>{STATE_LABEL[row.state]}</span></p>
-              <p className="text-[13px] text-slate-600">{[row.fileClass || "—", row.sexToVerify ? `${row.sexe} (sexe à vérifier)` : row.sexe || "?", row.birthDisplay || "—"].join(" · ")}</p>
+              <p className="text-[13px] text-slate-600">{[row.fileClass || "—", row.sexe || "?", row.birthDisplay || "—"].join(" · ")}</p>
               <p className={`text-[13px] font-semibold ${STATE_STYLE[row.state].text}`}>{row.message || "Matricule : donné à l'enregistrement"}</p>
             </li>
           ))}
@@ -220,7 +220,7 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
                   <td className="px-2 py-2">{row.line}</td>
                   <td className="px-2 py-2"><span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${STATE_STYLE[row.state].badge}`}>{STATE_LABEL[row.state]}</span></td>
                   <td className="px-2 py-2">{importRowFullName(row)}</td>
-                  <td className="px-2 py-2">{row.state === "refused" && !["M", "F"].includes(row.sexe) ? "—" : row.sexToVerify ? <span data-sexe-a-verifier className="whitespace-nowrap font-semibold text-amber-900">{row.sexe} · à vérifier</span> : row.sexe}</td>
+                  <td className="px-2 py-2">{row.state === "refused" && !["M", "F"].includes(row.sexe) ? "—" : row.sexe}</td>
                   <td className="px-2 py-2">{row.birthDisplay || "—"}</td>
                   <td className="px-2 py-2">{row.fileClass || "—"}</td>
                   <td className="px-2 py-2">{row.state === "refused" ? "—" : "donné à l'enregistrement"}</td>
@@ -264,7 +264,7 @@ function ReportView({ report, userName, onOpenToPlace, onClose }: { report: Repo
         <ul className="grid min-w-0 gap-1">
           {report.created.map(({ student }) => (
             <li key={student.id} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-slate-100 pt-1 text-sm">
-              <span className="min-w-0 break-words font-semibold">{importRowFullName(student)}{student.sexToVerify && <span data-sexe-a-verifier className="ml-2 whitespace-nowrap rounded bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-amber-900">Masculin par défaut · sexe à vérifier</span>}</span>
+              <span className="min-w-0 break-words font-semibold">{importRowFullName(student)}</span>
               <span className={`min-w-0 break-words ${student.className ? "text-slate-600" : "font-semibold text-blue-900"}`}>{student.className ? [student.className, student.option].filter(Boolean).join(" ") : "À placer\u00a0: pas encore de classe"}</span>
               <span className="whitespace-nowrap text-slate-500"><Matricule value={student.matricule} /></span>
             </li>

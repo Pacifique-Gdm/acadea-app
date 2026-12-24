@@ -2,9 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { lastTerminalSend } from "../biometrics/presenceDesk";
-import { sexToVerifyMessage } from "../../components/ui/SexToVerifyMark";
 
-const NBSP = String.fromCharCode(0xa0);
 const read = (path: string) => readFileSync(path, "utf8");
 
 describe("petit lot 1.86.2", () => {
@@ -43,12 +41,5 @@ describe("petit lot 1.86.2", () => {
   it("4. bouton « Ouvrir « Élèves à placer » (1) » : seul « Ouvrir » peut passer au-dessus, jamais « (1) » seul", () => {
     const drawer = read("src/components/students/ImportStudentsDrawer.tsx");
     expect(drawer).toContain("whitespace-normal text-center\" onClick={onOpenToPlace}>{`Ouvrir «\\u00a0Élèves\\u00a0à\\u00a0placer\\u00a0»\\u00a0(${toPlace})`}</button>");
-  });
-
-  // 23/12/2026 (« Sexe obligatoire ») : l'alerte « sans sexe renseigné » est remplacée par le message « sexe à vérifier ».
-  it("5. message orange « sexe à vérifier » : guillemets jamais seuls en bout de ligne", () => {
-    const notice = sexToVerifyMessage("student", 1);
-    expect(notice).toContain(`«${NBSP}Masculin${NBSP}» par défaut${NBSP}:`);
-    expect(notice).not.toMatch(/« | »/);
   });
 });

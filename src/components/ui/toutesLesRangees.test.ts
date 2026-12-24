@@ -4,7 +4,7 @@
 // Limite connue : des champs simplement empilés, dont la valeur est un brouillon, sont lus comme un formulaire.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { scan, type Finding } from "./rangees.testtools";
+import { scan, scanHtml, type Finding } from "./rangees.testtools";
 
 const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
   {
@@ -210,9 +210,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "modules/secretary/SecretaryMedicalTools": [
         "bouton Consulter la fiche médicale de ${student · bouton Créer",
       ],
-      "modules/students/StudentsModule": [
-        "bouton Inscrire un élève · champ Rechercher · liste {archiveFilter} · liste {sectionFilter} · liste {classFilter} · liste Option",
-      ],
       "modules/studies/StudySchedulesModule": [
         "bouton Continuer · liste Section de l’horaire · liste Version de l’horaire · bouton Générer · bouton Vérifier · bouton Valider",
       ],
@@ -231,12 +228,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "components/school/YearScreen": [
         "bouton Active au",
       ],
-      "modules/advisors/ClassVisitsContent": [
-        "bouton {onClick}",
-      ],
-      "modules/advisors/OrientationNotesContent": [
-        "bouton {onClick}",
-      ],
       "modules/coordination/SubCoordinationManagement": [
         "bouton {() => void changeSchool(school.id, \"add",
       ],
@@ -248,9 +239,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/studies/SchoolCalendarDrawer": [
         "bouton {scheduled.map((item) => item.title).joi",
-      ],
-      "modules/teacher/TeacherVisitsDrawer": [
-        "bouton {onClick}",
       ],
     },
   },
@@ -334,6 +322,9 @@ const ICON_ONLY = { "components/messages/MessageAttachments": "Pièce jointe d'u
 
 const screens = () => Object.fromEntries((readdirSync("src", { recursive: true }) as string[]).filter((path) => path.endsWith(".tsx") && !path.includes(".test."))
   .map((path) => [path.replace(/\\/g, "/").replace(/\.tsx$/, ""), readFileSync(`src/${path}`, "utf8")]));
+/** Écrans écrits en texte HTML, hors React : l'aperçu PDF. */
+const htmlScreens = () => Object.fromEntries((readdirSync("src", { recursive: true }) as string[]).filter((path) => path.endsWith(".ts") && !path.includes(".test"))
+  .map((path) => [path.replace(/\\/g, "/"), readFileSync(`src/${path}`, "utf8")]));
 const say = ({ file, line, key }: Finding) => `${file}.tsx:${line} — ${key}`;
 
 /** Rangées hors de la barre et sans exception ; exceptions qui ne correspondent plus à rien. */
@@ -352,6 +343,11 @@ describe("tous les écrans", () => {
   const all = check(screens());
   it("la lecture du code voit bien les écrans", () => { expect(all.bars).toBeGreaterThan(130); });
   it("chaque rangée de filtres ou de boutons est dans la barre commune, ou dans les exceptions", () => { expect(all.outside).toEqual([]); });
+  it("aperçu PDF (écran écrit en texte HTML) : ses boutons sont dans la barre commune", () => {
+    const rows = scanHtml(htmlScreens());
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((row) => !row.bar).map(({ file, line, key }) => `${file}:${line} — ${key}`)).toEqual([]);
+  });
   it("aucune exception inutile, chacune avec sa raison", () => {
     expect(all.unused).toEqual([]);
     for (const { reason } of EXCEPTIONS) expect(reason.length).toBeGreaterThan(30);
@@ -380,6 +376,15 @@ describe("preuve : le test devient rouge", () => {
   ])("%s", (_, body) => { expect(screen(body).outside).toHaveLength(1); });
   it("rangée cachée dans une variable, une condition ou un autre composant", () => {
     expect(check({ "modules/essai/Ecran": 'const Choix = () => <select value={classe} />; export function Ecran() { const pdf = <button>PDF</button>; return ok ? <div className="flex"><Choix />{pdf}</div> : null; }' }, []).outside).toHaveLength(1);
+  });
+  it("le cadre autour d'une rangée ne compte pas à sa place", () => {
+    const rows = scan({ "modules/essai/Ecran": `export const Ecran = () => <div className="flex"><div className="grid grid-cols-2">${filters}</div></div>;` }).rows;
+    expect(rows).toHaveLength(1);
+  });
+  it("rangée écrite en texte HTML", () => {
+    const html = (mark: string) => scanHtml({ "utils/essai.ts": `x.innerHTML = \`<div class="cadre"><div class="actions"${mark}><a href="#">Ouvrir</a><button>Fermer</button></div></div>\`;` }).filter((row) => !row.bar);
+    expect(html("")).toHaveLength(1);
+    expect(html(" data-button-bar")).toEqual([]);
   });
   it("une rangée de plus dans un écran qui a déjà des exceptions, ou un bouton ajouté à une exception", () => {
     const rule = [{ reason: "essai", rows: { "modules/essai/Ecran": ["bouton A · bouton B"] } }];

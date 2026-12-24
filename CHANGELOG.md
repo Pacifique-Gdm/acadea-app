@@ -9,9 +9,10 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 - Super admin : « Supprimer » un terminal est en dernier, en rouge, avec une question Non / Oui (la phrase à taper reste demandée)
 - Super admin, terminal : « Annuler la clé » n'est plus coupé au téléphone ; les boutons de la phrase à taper et de la clé créée suivent la même barre
 - Heures réservées : la barre des jours montre toute seule le jour choisi, et les jours choisis sont écrits dessous
+- Petits défauts au téléphone : dates du terminal biométrique jamais coupées ni collées, guillemets jamais seuls en bout de ligne
 
 ## [1.98.3] — 2026-12-24 — Correction
-- Petits défauts au téléphone : dates du terminal biométrique jamais coupées ni collées, guillemets jamais seuls en bout de ligne
+- Aucune absence pour une école sans terminal connecté, ni avant le premier envoi ; plus d'avertissement « sexe à vérifier »
 
 ## [1.98.2] — 2026-12-24 — Correction
 - Super admin, terminal : « Nouvelle clé » demande de taper à la main « GÉNÉRER UNE NOUVELLE CLÉ », pour chaque appareil ; la clé créée se montre sur la carte de l’appareil cliqué

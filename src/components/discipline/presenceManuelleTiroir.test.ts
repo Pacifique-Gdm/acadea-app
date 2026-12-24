@@ -17,7 +17,7 @@ const eleve = (id: string, nom: string, prenom: string) => ({ id, schoolId: "e",
 const eleves = [eleve("1", "Banza", "Ruth"), eleve("2", "Ilunga", "Jean"), eleve("3", "Kabeya", "Grâce")];
 const rendreTiroir = (students: Student[], existingRecords = new Map<string, AttendanceRecord>()) => renderToStaticMarkup(createElement(ManualAttendanceClassDrawer, {
   title: "1ère année primaire", students, todayKey: "2026-12-23", existingRecords,
-  onSave: async () => ({ created: 0, existing: 0, failed: 0 }), onClose: () => undefined, onSaved: () => undefined,
+  onSave: async () => ({ created: 0, existing: 0, failed: 0 }), onClose: () => undefined, onSaved: () => undefined, absenceAllowed: () => true,
 }));
 
 describe("présence manuelle : cases du tiroir", () => {

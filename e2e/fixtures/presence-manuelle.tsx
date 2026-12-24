@@ -47,7 +47,7 @@ function Portail({ children, onglet }: { children: ReactNode; onglet: "attendanc
 function Fixture() {
   if (ecran === "sanctions") return <Portail onglet="status"><DisciplineStatus students={students} sanctions={sanctions} onNewSanction={noop} onOpenStudent={noop} onExportPdf={async () => undefined} /></Portail>;
   return <Portail onglet="attendance"><div className="min-w-0">
-    <DisciplineAttendanceDrawer classRecords={classRecords} students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={saveManual as never} loadDayPassages={async () => []} />
+    <DisciplineAttendanceDrawer classRecords={classRecords} students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={saveManual as never} loadDayPassages={async () => []} initialConnection={{ connected: true, since: "2026-12-01" }} />
   </div></Portail>;
 }
 // Retour du téléphone comme dans l'application (App.tsx monte PhoneBackHost) : history.back ferme un seul niveau.
