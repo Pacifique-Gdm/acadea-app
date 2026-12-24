@@ -43,7 +43,7 @@ describe("Fiche de présence (P3)", () => {
     expect(sheet).not.toMatch(/sm:w-auto|md:w-auto|lg:w-auto/);
   });
   it("chiffres sur la même sélection que la liste (recherche et fonction)", () => {
-    expect(sheet).toContain("const { rows, totals } = useMemo(() => buildDaySheet(shownPeople, passages)");
+    expect(sheet).toContain("const { rows, totals } = useMemo(() => buildDaySheet(shownPeople, passages, absencesCounted)");
   });
 });
 

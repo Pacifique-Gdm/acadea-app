@@ -155,7 +155,8 @@ export function acceptedPassages(passages: BiometricPassageRow[]) {
 // ---------------------------------------------------------------------------
 // Fiche de présence du jour (P3) : tout le personnel de l'école, un état par personne.
 // ---------------------------------------------------------------------------
-export type DayState = "present" | "late" | "to_check" | "absent" | "not_school_day";
+/** « not_counted » (24/12/2026) : aucun passage un jour d'avant le premier envoi du terminal ; jamais « Absent ». */
+export type DayState = "present" | "late" | "to_check" | "absent" | "not_school_day" | "not_counted";
 export type DaySheetRow = {
   person: BiometricDeskPerson;
   state: DayState;
@@ -237,7 +238,8 @@ export function passageRoleTone(role: PassageRole | undefined, outcome: string |
   return role === "extra" ? "grey" : outcomeTone(outcome);
 }
 
-export function buildDaySheet(people: BiometricDeskPerson[], passages: BiometricPassageRow[]) {
+/** absencesCounted : faux si l'école n'est pas connectée à un terminal, ou avant le jour du premier envoi (24/12/2026). */
+export function buildDaySheet(people: BiometricDeskPerson[], passages: BiometricPassageRow[], absencesCounted = true) {
   const byPerson = new Map<string, BiometricPassageRow[]>();
   for (const passage of passages) {
     if (!passage.personId || (passage.personType !== "teacher" && passage.personType !== "staff")) continue;
@@ -264,10 +266,11 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
     // 3. Passé un jour sans classe : ni présent ni absent.
     const offDay = own.find((passage) => passage.outcome === "not_school_day" && !passage.resolution);
     if (offDay) return { person, state: "not_school_day", time: offDay.localTime, verification: offDay.verification, passage: offDay, origin: withDeletedTerminal(verificationLabel(offDay.verification), offDay) };
-    // 4. Absent : aucun passage ce jour de travail.
+    // 4. Absent : aucun passage ce jour de travail, si les absences comptent ce jour-là.
+    if (!absencesCounted) return { person, state: "not_counted", time: null, verification: null, passage: null, origin: "—" };
     return { person, state: "absent", time: null, verification: null, passage: null, origin: "Aucun passage" };
   });
-  const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, not_school_day: 1, absent: 2 };
+  const order: Record<DayState, number> = { present: 0, late: 0, to_check: 0, not_school_day: 1, absent: 2, not_counted: 2 };
   rows.sort((left, right) => order[left.state] - order[right.state] || String(left.time ?? "").localeCompare(String(right.time ?? "")) || left.person.name.localeCompare(right.person.name, "fr"));
   const totals: DaySheetTotals = {
     members: rows.length,

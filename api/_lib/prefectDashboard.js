@@ -5,6 +5,8 @@ import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js
 import { canonicalOperationalClasses, openClassCount } from "../../src/utils/operationalClasses.js";
 import { authoritySections, comparableSection, teacherSections } from "./studySectionScope.js";
 import { getSchoolSections } from "./sectionAuthority.js";
+import { absenceCountedOn, NOT_CONNECTED, readAttendanceConnection } from "./attendanceConnection.js";
+import { resolveSchoolTimeZone } from "./biometricSync.js";
 import { NO_SECTION } from "../../src/utils/sectionRoles.js";
 
 // Lot P1 (Préfet d'études) : tableau de pilotage de SES sections.
@@ -66,14 +68,14 @@ export async function requirePrefect(db, caller, schoolId, schoolYearId) {
   if (!school.exists || ["suspended", "inactive", "deleting"].includes(school.data()?.status) || !year.exists || year.data()?.schoolId !== schoolId) {
     fail(403, "École ou année scolaire invalide.");
   }
-  return { profile, ...prefectScope(profile, school.data()) };
+  return { profile, timeZone: school.data()?.timeZone, ...prefectScope(profile, school.data()) };
 }
 
 // 11/12/2026 : section CERTAINE d'une classe (champ, parente, nom sans ambiguïté) ; inconnue = jamais dans des sections limitées.
 const sectionOfClassIn = (classes) => createClassSectionResolver({ classes });
 
 /** Calcul pur (testable) : effectifs, présence du jour, élèves en difficulté, absences approuvées. */
-export function computePrefectDashboard({ sections, wholeSchool = false, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers = [] }) {
+export function computePrefectDashboard({ connection = NOT_CONNECTED, sections, wholeSchool = false, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers = [] }) {
   const allowed = new Set(sections), scope = { sections, wholeSchool };
   const scopedStudents = students.filter((student) => sectionInScope(scope, student.section) && (student.status ?? "ACTIVE") === "ACTIVE" && !student.deletedAt);
   const studentIds = new Set(scopedStudents.map((student) => student.id));
@@ -86,7 +88,9 @@ export function computePrefectDashboard({ sections, wholeSchool = false, today, 
   for (const record of attendance) if (record.attendanceDate === today && studentIds.has(record.studentId)) todayRecords.set(record.studentId, record.status);
   const recorded = todayRecords.size;
   const present = [...todayRecords.values()].filter((status) => status === "present" || status === "late").length;
-  const presence = { recorded, present, absent: recorded - present, rate: recorded ? Math.round(present / recorded * 100) : null };
+  // 24/12/2026 (Pacifique) : école sans terminal connecté = aucune absence comptée, ni taux qui en dépend.
+  const counted = absenceCountedOn(connection, today);
+  const presence = { recorded, present, absent: counted ? recorded - present : 0, rate: counted && recorded ? Math.round(present / recorded * 100) : null };
 
   const sectionOfClass = sectionOfClassIn(classes);
   const scopedClasses = classes.filter((item) => sectionInScope(scope, sectionOfClass(item)));
@@ -140,7 +144,8 @@ export async function loadPrefectDashboard({ db, caller, body }) {
   const { sections, wholeSchool } = scope;
   if (emptyPrefectScope(scope)) return computePrefectDashboard({ sections, today, students: [], attendance: [], classes: [], subjects: [], assignments: [], configs: [], entries: [], teachers: [], requests: [] });
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
-  const [students, attendance, classes, subjects, assignments, teachers, requests, teacherUsers] = await Promise.all([
+  const [connection, students, attendance, classes, subjects, assignments, teachers, requests, teacherUsers] = await Promise.all([
+    readAttendanceConnection({ db, schoolId, timeZone: resolveSchoolTimeZone(scope.timeZone) }),
     prefectScopedStudents(scoped, scope),
     scoped("attendance").where("attendanceDate", "==", today).get().then(serialize),
     scoped("classes").get().then(serialize),
@@ -155,5 +160,5 @@ export async function loadPrefectDashboard({ db, caller, body }) {
     .concat(assignments.filter((item) => classes.some((schoolClass) => schoolClass.id === item.classId && sectionInScope(scope, sectionOfClass(schoolClass)))).map((item) => item.classId)))];
   const byClass = async (name) => (await Promise.all(chunks(classIds).map((part) => scoped(name).where("classId", "in", part).get()))).flatMap(serialize);
   const [configs, entries] = classIds.length ? await Promise.all([byClass("courseGradingConfigs"), byClass("gradeEntries")]) : [[], []];
-  return computePrefectDashboard({ sections, wholeSchool, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers });
+  return computePrefectDashboard({ connection, sections, wholeSchool, today, students, attendance, classes, subjects, assignments, configs, entries, teachers, requests, teacherUsers });
 }
