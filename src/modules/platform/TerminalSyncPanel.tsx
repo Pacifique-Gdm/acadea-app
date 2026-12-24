@@ -5,10 +5,11 @@
 //   24/12/2026 (Pacifique) : TOUS les appareils ont les mêmes actions et le même aspect (« Nouvelle clé » et
 //   « Annuler la clé », 50/50, note bleue à leur nom), et chaque action demande une confirmation Non / Oui ;
 //   « Nouvelle clé » demande en plus, après « Oui », de taper à la main « GÉNÉRER UNE NOUVELLE CLÉ » ;
+//   la clé créée se montre sur la carte de SON appareil, à l'endroit du clic, et l'écran défile jusqu'à elle ;
 // - Vérification exigée : « Carte ou empreinte » (par défaut) ou « Carte et empreinte » ;
 // - Heure du terminal : écart d'horloge mesuré et fuseau, lus sur la fiche du terminal.
 // Tout passe par le serveur (`manage-school`, Super admin seulement) ; chaque action y est tracée.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { manageTerminal } from "../../services/provisioning";
 import type { BiometricKeyDevice, BiometricTerminal } from "../../types";
@@ -42,10 +43,27 @@ function Block({ title, description, children }: { title: string; description: s
   </div>;
 }
 
+/** Clé créée, montrée une seule fois : sur la carte de l'appareil, et toujours amenée à l'écran. */
+function CreatedKey({ name, value, copied, onCopy, onDone }: { name: string; value: string; copied: boolean; onCopy: () => void; onDone: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: "center" }); }, [value]);
+  return <div ref={box} className="min-w-0" data-terminal-created-key>
+    <Block title={`Clé créée pour « ${name} » : à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
+      <p className="break-all rounded bg-slate-100 p-3 font-mono text-sm font-bold text-ink" data-terminal-key>{value}</p>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-2">
+        <button type="button" className="primary-button justify-center !px-2" onClick={onCopy}><Copy className="h-4 w-4 shrink-0" /> {copied ? "Copiée" : "Copier la clé"}</button>
+        <button type="button" className="secondary-button justify-center !px-2" onClick={onDone}>J'ai fini</button>
+      </div>
+      <p className="text-sm text-slate-500">Clé perdue : créez-en une nouvelle (l'ancienne cesse de marcher).</p>
+    </Block>
+  </div>;
+}
+
 export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricTerminal; timeZone?: string }) {
   const [local, setLocal] = useState<Partial<BiometricTerminal>>({});
   const [key, setKey] = useState("");
   const [keyFor, setKeyFor] = useState("");
+  const [keyDevice, setKeyDevice] = useState("");
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -66,7 +84,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
   /** Crée ou remplace la clé d'UN appareil, le même geste pour tous ; les autres appareils ne changent pas. */
   const issue = (device: DeviceRow) => run(`issue:${device.id}`, async () => {
     const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id, ...(device.id === "pc" ? {} : { deviceId: device.id }) });
-    setKey(result.key ?? ""); setKeyFor(device.name); setCopied(false); setQuestion(null); setPhrase("");
+    setKey(result.key ?? ""); setKeyFor(device.name); setKeyDevice(device.id); setCopied(false); setQuestion(null); setPhrase("");
     const issuedAt = result.issuedAt ?? new Date().toISOString();
     if (device.id === "pc") setLocal((value) => ({ ...value, keyStatus: "active", keyIssuedAt: issuedAt, keyRevokedAt: null }));
     else setLocal((value) => {
@@ -78,7 +96,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
   const addDevice = () => run("add", async () => {
     const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id, deviceName: newDevice });
     const deviceId = result.deviceId ?? "";
-    setKey(result.key ?? ""); setKeyFor(result.deviceName ?? newDevice.trim()); setCopied(false); setNewDevice("");
+    setKey(result.key ?? ""); setKeyFor(result.deviceName ?? newDevice.trim()); setKeyDevice(deviceId); setCopied(false); setNewDevice("");
     if (deviceId) setLocal((value) => ({ ...value, keyDevices: { ...(value.keyDevices ?? terminal.keyDevices ?? {}), [deviceId]: { name: result.deviceName, status: "active", issuedAt: result.issuedAt ?? new Date().toISOString(), revokedAt: null, lastSyncAt: null } } }));
   });
   const revoke = (deviceId: string) => run(`revoke:${deviceId}`, async () => {
@@ -100,6 +118,8 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
     if (!key || !navigator.clipboard) return;
     void navigator.clipboard.writeText(key).then(() => setCopied(true));
   };
+
+  const createdKey = key ? <CreatedKey name={keyFor} value={key} copied={copied} onCopy={copy} onDone={() => { setKey(""); setKeyFor(""); setKeyDevice(""); setCopied(false); }} /> : null;
 
   const block = (event: { preventDefault: () => void }) => event.preventDefault();
   const pill = (status?: string) => status === "active" ? <Pill tone="ok">Active</Pill> : status === "revoked" ? <Pill tone="bad">Annulée</Pill> : <Pill tone="grey">Aucune clé</Pill>;
@@ -154,9 +174,11 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
                 : <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}><ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Oui</ButtonLoading></button>}
             </div>
           </div>}
+          {keyDevice === device.id && createdKey}
           {!disabled && device.status === "active" && <Notice tone="info">{`« Nouvelle clé » remplace celle de « ${device.name} » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}
         </div>)}
       </div>
+      {!devices.some((device) => device.id === keyDevice) && createdKey}
       {!disabled && <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (newDevice.trim()) void addDevice(); }}>
         <input className="input min-w-0" value={newDevice} maxLength={40} onChange={(event) => setNewDevice(event.target.value)} placeholder="Nom (ex. Téléphone)" aria-label="Nom du nouvel appareil" />
         <button type="submit" className="secondary-button justify-center" disabled={Boolean(busy) || !newDevice.trim()}>
@@ -164,15 +186,6 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
         </button>
       </form>}
     </Block>
-
-    {key && <Block title={`Clé créée pour « ${keyFor} » : à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
-      <p className="break-all rounded bg-slate-100 p-3 font-mono text-sm font-bold text-ink" data-terminal-key>{key}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="primary-button justify-center" onClick={copy}><Copy className="h-4 w-4" /> {copied ? "Copiée" : "Copier la clé"}</button>
-        <button type="button" className="secondary-button justify-center" onClick={() => { setKey(""); setKeyFor(""); setCopied(false); }}>J'ai fini</button>
-      </div>
-      <p className="text-sm text-slate-500">Clé perdue : créez-en une nouvelle (l'ancienne cesse de marcher).</p>
-    </Block>}
 
     <Block title="Vérification exigée" description="Ce qui compte comme présence pour ce terminal.">
       <div className="grid gap-2" role="radiogroup" aria-label="Vérification exigée">

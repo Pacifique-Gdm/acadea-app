@@ -128,7 +128,41 @@ test("nouvelle clé : phrase tapée à la main pour chaque appareil", async ({ b
       await go.click();
       await expect(page.getByText("Clé créée pour « Téléphone Tecno » : à copier maintenant")).toBeVisible({ timeout: 60_000 });
       await expect(shown).toHaveCount(1);
+      // La clé se montre sur la carte de l'appareil cliqué, déjà à l'écran sans défiler ; son texte est masqué sur l'image.
+      const keySeen = async (id: string, name: string, tag: string) => {
+        const box = page.locator(`${card(id)} [data-terminal-created-key]`);
+        await expect(box).toBeVisible({ timeout: 60_000 });
+        await expect(page.locator("[data-terminal-created-key]")).toHaveCount(1);
+        await expect(box).toContainText(`Clé créée pour « ${name} » : à copier maintenant`);
+        await expect(box.getByRole("button", { name: "Copier la clé", exact: true })).toBeInViewport({ ratio: 1 });
+        await expect(shown).toBeInViewport();
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: `${OUT}/4-cle-${tag}.png`, mask: [shown] });
+        expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${tag} : rien ne déborde`).toBeLessThanOrEqual(0);
+      };
+      await keySeen(PHONE, "Téléphone Tecno", "telephone-1440");
       await expect(page.locator(card("pc")).getByRole("button", { name: "Nouvelle clé", exact: true })).toBeVisible();
+      // Même endroit au téléphone, pour le PC, puis pour un appareil ajouté depuis le formulaire du bas.
+      for (const [width, height, text] of [[320, 720, 100], [320, 720, 125], [740, 360, 100], [1440, 900, 100]] as const) {
+        await page.setViewportSize({ width, height });
+        await open();
+        await look(page, width === 740, text);
+        const pc = page.locator(card("pc"));
+        await pc.getByRole("button", { name: "Nouvelle clé", exact: true }).click();
+        await pc.getByRole("button", { name: "Oui", exact: true }).click();
+        await pc.locator("[data-terminal-key-phrase]").pressSequentially(PHRASE);
+        await pc.getByRole("button", { name: "Générer", exact: true }).click();
+        await keySeen("pc", "PC", `pc-${width}-${text}`);
+        if (width === 320 && text === 100) {
+          await pc.getByRole("button", { name: "J'ai fini", exact: true }).click();
+          await expect(shown).toHaveCount(0);
+          await page.getByLabel("Nom du nouvel appareil").fill("Tablette neuve");
+          await page.getByRole("button", { name: "Ajouter un appareil", exact: true }).click();
+          await expect(shown).toHaveCount(1, { timeout: 60_000 });
+          const added = await page.locator("[data-terminal-device]", { has: shown }).getAttribute("data-terminal-device");
+          await keySeen(String(added), "Tablette neuve", "ajoute-320");
+        }
+      }
     } finally {
       await context.close();
     }
