@@ -2,6 +2,8 @@
 // - Connexion d'Acadéa Sync : clé créée, annulée ou remplacée ; la clé n'est montrée qu'UNE fois (le serveur
 //   n'en garde que l'empreinte) ; une clé par appareil (22/12/2026) : la clé d'avant est l'appareil « PC »,
 //   le Super admin ajoute un appareil par son nom, voit son dernier envoi et annule sa clé seule ;
+//   24/12/2026 (Pacifique) : TOUS les appareils ont les mêmes actions et le même aspect (« Nouvelle clé » et
+//   « Annuler la clé », 50/50, note bleue à leur nom), et chaque action demande une confirmation Non / Oui ;
 // - Vérification exigée : « Carte ou empreinte » (par défaut) ou « Carte et empreinte » ;
 // - Heure du terminal : écart d'horloge mesuré et fuseau, lus sur la fiche du terminal.
 // Tout passe par le serveur (`manage-school`, Super admin seulement) ; chaque action y est tracée.
@@ -12,6 +14,7 @@ import type { BiometricKeyDevice, BiometricTerminal } from "../../types";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
+import { useBackLevel } from "../../components/ui/drawerLevel";
 import { dateHourText } from "../../utils/schoolTime.js";
 import { Line, Pill } from "../biometrics/PresenceDeskPage";
 import { driftText, schoolZoneLabel } from "../biometrics/presenceDesk";
@@ -44,8 +47,10 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<unknown>(null);
-  const [confirmRevoke, setConfirmRevoke] = useState("");
+  const [question, setQuestion] = useState<{ action: "issue" | "revoke"; deviceId: string } | null>(null);
   const [newDevice, setNewDevice] = useState("");
+  // Question Non / Oui : la croix du tiroir et le Retour du téléphone la ferment elle seule.
+  const closeQuestion = useBackLevel(Boolean(question), () => { if (!busy) setQuestion(null); });
   const current = { ...terminal, ...local };
   const devices = terminalDevices(current);
   const rule: Rule = current.verificationRule === "card_and_fingerprint" ? "card_and_fingerprint" : "card_or_fingerprint";
@@ -55,10 +60,17 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
     setBusy(name); setError(null);
     try { await action(); } catch (failure) { setError(failure); } finally { setBusy(""); }
   }
-  const issue = () => run("issue", async () => {
-    const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id });
-    setKey(result.key ?? ""); setKeyFor("PC"); setCopied(false);
-    setLocal((value) => ({ ...value, keyStatus: "active", keyIssuedAt: result.issuedAt ?? new Date().toISOString(), keyRevokedAt: null }));
+  /** Crée ou remplace la clé d'UN appareil, le même geste pour tous ; les autres appareils ne changent pas. */
+  const issue = (device: DeviceRow) => run(`issue:${device.id}`, async () => {
+    const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id, ...(device.id === "pc" ? {} : { deviceId: device.id }) });
+    setKey(result.key ?? ""); setKeyFor(device.name); setCopied(false); setQuestion(null);
+    const issuedAt = result.issuedAt ?? new Date().toISOString();
+    if (device.id === "pc") setLocal((value) => ({ ...value, keyStatus: "active", keyIssuedAt: issuedAt, keyRevokedAt: null }));
+    else setLocal((value) => {
+      const all = { ...(value.keyDevices ?? terminal.keyDevices ?? {}) };
+      all[device.id] = { ...all[device.id], status: "active", issuedAt, revokedAt: null };
+      return { ...value, keyDevices: all };
+    });
   });
   const addDevice = () => run("add", async () => {
     const result = await manageTerminal({ action: "terminal-key-issue", terminalId: terminal.id, deviceName: newDevice });
@@ -68,7 +80,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
   });
   const revoke = (deviceId: string) => run(`revoke:${deviceId}`, async () => {
     const result = await manageTerminal({ action: "terminal-key-revoke", terminalId: terminal.id, ...(deviceId === "pc" ? {} : { deviceId }) });
-    setKey(""); setConfirmRevoke("");
+    setKey(""); setQuestion(null);
     const revokedAt = result.revokedAt ?? new Date().toISOString();
     if (deviceId === "pc") setLocal((value) => ({ ...value, keyStatus: "revoked", keyRevokedAt: revokedAt }));
     else setLocal((value) => {
@@ -101,22 +113,31 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
             {device.status === "revoked" && device.revokedAt && <Line label="Annulée">{dateHourText(device.revokedAt, timeZone)}</Line>}
             <Line label="Dernier envoi reçu">{device.lastSyncAt ? dateHourText(device.lastSyncAt, timeZone) : "aucun"}</Line>
           </div>
-          {!disabled && <div className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
-            {device.id === "pc" && <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void issue()}>
-              <ButtonLoading busy={busy === "issue"} label="Création de la clé…" shortLabel="Création…">{device.status === "active" ? "Nouvelle clé" : "Créer la clé"}</ButtonLoading>
-            </button>}
-            {device.status === "active" && (confirmRevoke === device.id
-              ? <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}>
-                <ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Confirmer l'annulation</ButtonLoading>
-              </button>
-              : <button type="button" className="inline-flex items-center justify-center rounded bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100" disabled={Boolean(busy)} onClick={() => setConfirmRevoke(device.id)}>Annuler la clé</button>)}
+          {!disabled && question?.deviceId !== device.id && <div className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
+            {device.status === "active"
+              ? <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "issue", deviceId: device.id })}>Nouvelle clé</button>
+              : <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={() => void issue(device)}>
+                <ButtonLoading busy={busy === `issue:${device.id}`} label="Création de la clé…" shortLabel="Création…">Créer la clé</ButtonLoading>
+              </button>}
+            {device.status === "active" && <button type="button" className="inline-flex min-w-0 items-center justify-center rounded bg-red-50 px-2 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "revoke", deviceId: device.id })}>Annuler la clé</button>}
           </div>}
-          {confirmRevoke === device.id && <p className="text-sm text-slate-600">Après l'annulation, « {device.name} » ne pourra plus rien envoyer ; les autres appareils continuent.</p>}
-          {device.id === "pc" && device.status === "active" && <Notice tone="info">« Nouvelle clé » remplace celle du PC : Acadéa Sync sur le PC devra recevoir la nouvelle.</Notice>}
+          {!disabled && question?.deviceId === device.id && <div className="grid min-w-0 gap-2 rounded border border-amber-300 bg-amber-50 p-2" role="group" aria-label="Confirmation" data-terminal-device-question={question.action}>
+            <p className="break-words text-sm font-bold text-ink">{question.action === "issue" ? `Créer une nouvelle clé pour « ${device.name} » ?` : `Annuler la clé de « ${device.name} » ?`}</p>
+            <p className="break-words text-sm text-slate-700">{question.action === "issue"
+              ? "La clé actuelle cessera de marcher tout de suite. Cet appareil n'enverra plus de passages tant que la nouvelle clé ne sera pas mise dans Acadéa Sync. Les autres appareils continuent."
+              : "Cet appareil ne pourra plus envoyer de passages. Les autres appareils continuent. Les passages déjà reçus sont gardés."}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={closeQuestion}>Non</button>
+              {question.action === "issue"
+                ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void issue(device)}><ButtonLoading busy={busy === `issue:${device.id}`} label="Création de la clé…" shortLabel="Création…">Oui</ButtonLoading></button>
+                : <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}><ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Oui</ButtonLoading></button>}
+            </div>
+          </div>}
+          {!disabled && device.status === "active" && <Notice tone="info">{`« Nouvelle clé » remplace celle de « ${device.name} » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}
         </div>)}
       </div>
       {!disabled && <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (newDevice.trim()) void addDevice(); }}>
-        <input className="input min-w-0" value={newDevice} maxLength={40} onChange={(event) => setNewDevice(event.target.value)} placeholder="Nom du nouvel appareil (ex. Téléphone)" aria-label="Nom du nouvel appareil" />
+        <input className="input min-w-0" value={newDevice} maxLength={40} onChange={(event) => setNewDevice(event.target.value)} placeholder="Nom (ex. Téléphone)" aria-label="Nom du nouvel appareil" />
         <button type="submit" className="secondary-button justify-center" disabled={Boolean(busy) || !newDevice.trim()}>
           <ButtonLoading busy={busy === "add"} label="Création de la clé…" shortLabel="Création…">Ajouter un appareil</ButtonLoading>
         </button>

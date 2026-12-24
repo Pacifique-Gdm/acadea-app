@@ -1068,6 +1068,34 @@ describe("une clé par appareil (22/12/2026)", () => {
     await expect(receive(db, "acs_fausse", body([]))).rejects.toMatchObject({ statusCode: 401 });
   });
 
+  it("« Nouvelle clé » d'un appareil : l'ancienne est refusée, la nouvelle acceptée, les autres appareils continuent", async () => {
+    const { db, rows } = fakeDb(seed());
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    const tablet = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Tablette", nowMs: NOW });
+    const before = keyRows(rows);
+    const next = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: phone.deviceId, nowMs: NOW });
+    expect(next).toMatchObject({ deviceId: phone.deviceId, deviceName: "Téléphone" });
+    expect(next.key).not.toBe(phone.key);
+    expect(keyRows(rows)).toEqual(before);
+    expect(JSON.stringify([...rows.values()])).not.toContain(next.key);
+    await expect(receive(db, phone.key, body([]))).rejects.toMatchObject({ statusCode: 401 });
+    for (const key of [next.key, tablet.key, KEY_A]) await expect(receive(db, key, body([]))).resolves.toMatchObject({ ok: true });
+  });
+
+  it("clé d'un appareil annulée puis recréée ; refus : autre rôle, appareil inconnu, nom repris entre-temps", async () => {
+    const { db } = fakeDb(seed());
+    const phone = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    await expect(issueTerminalKey({ db, caller: { uid: "x", role: "school_admin" }, terminalId: "term-a", deviceId: phone.deviceId })).rejects.toMatchObject({ statusCode: 403 });
+    for (const deviceId of ["abcdefabcdef", "constructor", "../autre"]) await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId })).rejects.toMatchObject({ code: "device-not-found" });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-b", deviceId: phone.deviceId })).rejects.toMatchObject({ code: "device-not-found" });
+    await revokeTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: phone.deviceId, nowMs: NOW });
+    const again = await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: phone.deviceId, nowMs: NOW });
+    await expect(receive(db, again.key, body([]))).resolves.toMatchObject({ ok: true });
+    await revokeTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: phone.deviceId, nowMs: NOW });
+    await issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceName: "Téléphone", nowMs: NOW });
+    await expect(issueTerminalKey({ db, caller: sa, terminalId: "term-a", deviceId: phone.deviceId, nowMs: NOW })).rejects.toMatchObject({ code: "device-name-taken" });
+  });
+
   it("au plus 10 appareils avec une clé valable", async () => {
     const { db, rows } = fakeDb(seed());
     rows.set("biometricTerminals/term-a", { ...rows.get("biometricTerminals/term-a"), keyStatus: "active" });

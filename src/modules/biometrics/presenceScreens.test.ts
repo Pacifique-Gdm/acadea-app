@@ -143,9 +143,30 @@ describe("Super admin : une clé par appareil (22/12/2026)", () => {
     expect(markup).not.toContain("data-terminal-key");
     expect(markup).not.toMatch(/acs_|keyHash/);
   });
-  it("seul le PC a « Nouvelle clé » ; un appareil annulé n'a plus de bouton", () => {
-    expect(markup.match(/Nouvelle clé</g)).toHaveLength(1);
+  // 24/12/2026 (Pacifique) : tous les appareils ont exactement les mêmes actions et le même aspect.
+  const cardOf = (id: string) => { const start = markup.indexOf(`data-terminal-device="${id}"`); const next = markup.indexOf("data-terminal-device=", start + 5); return markup.slice(start, next < 0 ? markup.indexOf("<form", start) : next); };
+  const actionsOf = (id: string) => { const card = cardOf(id); const start = card.indexOf("data-terminal-device-actions"); return card.slice(start, card.indexOf("</div>", start)); };
+  it("PC et Téléphone : « Nouvelle clé » et « Annuler la clé » identiques, note bleue au nom de l'appareil", () => {
+    expect(markup.match(/>Nouvelle clé</g)).toHaveLength(2);
     expect(markup.match(/>Annuler la clé</g)).toHaveLength(2);
+    expect(actionsOf("a1b2c3d4e5f6")).toBe(actionsOf("pc"));
+    expect(cardOf("pc")).toContain("« Nouvelle clé » remplace celle de « PC » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.");
+    expect(cardOf("a1b2c3d4e5f6")).toContain("« Nouvelle clé » remplace celle de « Téléphone » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.");
+  });
+  it("appareil annulé : seulement « Créer la clé », pour tous, PC compris", () => {
+    const revokedPc = renderToStaticMarkup(createElement(TerminalSyncPanel, { terminal: { ...terminal, keyStatus: "revoked" } as BiometricTerminal, timeZone: "Africa/Kinshasa" }));
+    const tablet = actionsOf("ffffffffffff");
+    expect(tablet).toContain("Créer la clé");
+    expect(tablet).not.toMatch(/Nouvelle clé|Annuler la clé/);
+    expect(revokedPc.slice(revokedPc.indexOf("data-terminal-device-actions"))).toContain(tablet);
+  });
+  it("aucune action sur une clé valable sans la question Non / Oui ; la croix ferme la question seule", () => {
+    expect(panel).toContain('onClick={() => setQuestion({ action: "issue", deviceId: device.id })}>Nouvelle clé<');
+    expect(panel).toContain('onClick={() => setQuestion({ action: "revoke", deviceId: device.id })}>Annuler la clé<');
+    expect(panel).toContain("onClick={closeQuestion}>Non<");
+    expect(panel.match(/>Oui<\/ButtonLoading>/g)).toHaveLength(2);
+    expect(panel).toContain("useBackLevel(Boolean(question)");
+    expect(markup).not.toContain("data-terminal-device-question");
   });
 });
 
