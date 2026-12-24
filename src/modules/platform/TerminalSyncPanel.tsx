@@ -125,7 +125,8 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
               </button>}
             {device.status === "active" && <button type="button" className="inline-flex min-w-0 items-center justify-center rounded bg-red-50 px-2 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "revoke", deviceId: device.id })}>Annuler la clé</button>}
           </div>}
-          {!disabled && question?.deviceId === device.id && question.action === "phrase" && <div className="grid min-w-0 gap-2 rounded border border-amber-300 bg-amber-50 p-2" role="group" aria-label="Phrase de confirmation" data-terminal-device-phrase>
+          {/* data-saisie-gardee : une phrase de confirmation n'est pas une saisie à garder, « Annuler » ferme sans autre question. */}
+          {!disabled && question?.deviceId === device.id && question.action === "phrase" && <div className="grid min-w-0 gap-2 rounded border border-amber-300 bg-amber-50 p-2" role="group" aria-label="Phrase de confirmation" data-terminal-device-phrase data-saisie-gardee>
             <p className="break-words text-sm font-bold text-ink">{`L'ancienne clé de «\u00a0${device.name}\u00a0» cesse de marcher tout de suite.`}</p>
             <p className="select-none text-sm text-slate-700" onCopy={block} onContextMenu={block}>Pour confirmer, tapez à la main :<br /><strong className="text-ink">{NEW_KEY_PHRASE}</strong></p>
             <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">Phrase de confirmation
@@ -149,7 +150,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
             <div className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={closeQuestion}>Non</button>
               {question.action === "issue"
-                ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => { setPhrase(""); setQuestion({ action: "phrase", deviceId: device.id }); }}><ButtonLoading busy={false} label="Oui">Oui</ButtonLoading></button>
+                ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => { setPhrase(""); setQuestion({ action: "phrase", deviceId: device.id }); }}><ButtonLoading busy={false} label="Oui" shortLabel="Oui">Oui</ButtonLoading></button>
                 : <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}><ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Oui</ButtonLoading></button>}
             </div>
           </div>}

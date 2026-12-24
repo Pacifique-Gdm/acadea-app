@@ -26,6 +26,7 @@ describe("phrase « GÉNÉRER UNE NOUVELLE CLÉ »", () => {
   });
   it("consigne non copiable, collage et glisser bloqués, rappel au nom de l'appareil", () => {
     expect(panel).toContain('<p className="select-none text-sm text-slate-700" onCopy={block} onContextMenu={block}>');
+    expect(panel).toContain("data-terminal-device-phrase data-saisie-gardee>");
     expect(panel).toContain("onPaste={block} onDrop={block} onDragOver={block} onContextMenu={block}");
     expect(panel).toContain("L'ancienne clé de «\\u00a0${device.name}\\u00a0» cesse de marcher tout de suite.");
   });
