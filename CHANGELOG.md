@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.97.2] — 2026-12-24 — Correction
+- Petits défauts au téléphone : dates du terminal biométrique jamais coupées ni collées, guillemets jamais seuls en bout de ligne
+
 ## [1.97.1] — 2026-12-24 — Correction
 - Super admin, terminal : tous les appareils ont « Nouvelle clé » et « Annuler la clé », avec une confirmation Non / Oui
 

@@ -3,6 +3,7 @@ name: authenticated-emulator-ci
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +17,8 @@ concurrency:
 jobs:
   authenticated-emulator-e2e:
     name: authenticated-emulator-e2e
+    # PR en brouillon : travail lourd sauté (Pacifique, 24/12/2026) ; il part quand la PR sort de brouillon.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
