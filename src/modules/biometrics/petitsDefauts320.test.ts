@@ -14,7 +14,7 @@ describe("terminal biométrique à 320 px", () => {
   });
   it("jamais un guillemet, un « : » ou un « ? » seul en bout de ligne", () => {
     const source = readFileSync("src/modules/platform/TerminalSyncPanel.tsx", "utf8");
-    for (const text of ["pour «\\u00a0${device.name}\\u00a0»\\u00a0?", "de «\\u00a0${device.name}\\u00a0»\\u00a0?", "celle de «\\u00a0${device.name}\\u00a0»\\u00a0: Acadéa", "pour «\\u00a0${keyFor}\\u00a0»\\u00a0: à copier"]) expect(source).toContain(text);
+    for (const text of ["pour «\\u00a0${device.name}\\u00a0»\\u00a0?", "de «\\u00a0${device.name}\\u00a0»\\u00a0?", "celle de «\\u00a0${device.name}\\u00a0»\\u00a0: Acadéa", "pour «\\u00a0${name}\\u00a0»\\u00a0: à copier"]) expect(source).toContain(text);
     // Note un peu plus serrée sous 360 px : « Téléphone » reste entier avec son guillemet.
     expect(source).toContain('<Notice tone="info" className="max-[359px]:gap-x-2 max-[359px]:p-2">');
   });

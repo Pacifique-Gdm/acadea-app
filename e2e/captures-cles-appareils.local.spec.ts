@@ -152,6 +152,10 @@ test("clés des appareils : mêmes actions partout, Non / Oui, clé vraiment rem
       const shown = page.locator("[data-terminal-key]");
       await phone.getByRole("button", { name: "Nouvelle clé", exact: true }).click();
       await phone.getByRole("button", { name: "Oui", exact: true }).click();
+      // 24/12/2026 (Pacifique) : après « Oui », rien n'est créé avant la phrase tapée à la main.
+      await expect(shown).toHaveCount(0);
+      await phone.locator("[data-terminal-key-phrase]").pressSequentially("GÉNÉRER UNE NOUVELLE CLÉ");
+      await phone.getByRole("button", { name: "Générer", exact: true }).click();
       await expect(page.getByText("Clé créée pour « Téléphone Tecno » : à copier maintenant")).toBeVisible({ timeout: 60_000 });
       await expect(shown).toHaveCount(1);
       await phone.getByRole("button", { name: "Annuler la clé", exact: true }).click();
