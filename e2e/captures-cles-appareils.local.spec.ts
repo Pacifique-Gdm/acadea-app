@@ -79,6 +79,11 @@ test("clés des appareils : mêmes actions partout, Non / Oui, clé vraiment rem
           await open();
           await look(page, dark, text);
           for (const id of ["pc", PHONE, TABLET]) mesures.push({ tag, appareil: id, boutons: await buttons(page, `${card(id)} [data-terminal-device-actions]`) });
+          for (const id of ["pc", PHONE, TABLET]) mesures.push({ tag, appareil: id, ...(await page.locator(card(id)).evaluate((node) => {
+            const row = node.querySelector("[data-terminal-device-actions]")!;
+            const right = node.getBoundingClientRect().right;
+            return { defile: row.scrollWidth > row.clientWidth + 1, sortDeLaCarte: [...node.querySelectorAll("*")].filter((el) => !row.contains(el) && el.getBoundingClientRect().right > right + 0.5).map((el) => el.textContent) };
+          })) });
           await shot("1-pc", "pc");
           await shot("2-telephone", PHONE);
           await shot("3-tablette", TABLET);
@@ -118,11 +123,14 @@ test("clés des appareils : mêmes actions partout, Non / Oui, clé vraiment rem
   }
   for (const m of mesures) {
     if (typeof m.debordementPage === "number") { expect.soft(m.debordementPage, `${m.tag} : rien ne déborde`).toBeLessThanOrEqual(0); continue; }
+    if (m.sortDeLaCarte) { expect.soft(m.sortDeLaCarte, `${m.tag} ${m.appareil} : rien ne sort de la carte`).toEqual([]); continue; }
     const row = m.boutons as Awaited<ReturnType<typeof buttons>>;
     const name = JSON.stringify(m);
     expect.soft(row.length, name).toBe(m.appareil === TABLET ? 1 : 2);
     expect.soft(new Set(row.map((b) => b.haut)).size, `${name} : une seule rangée`).toBe(1);
-    expect.soft(Math.max(...row.map((b) => b.largeur)) - Math.min(...row.map((b) => b.largeur)), `${name} : 50/50`).toBeLessThanOrEqual(1);
+    // 50/50 quand le texte tient ; sinon la rangée défile sur une seule ligne (règle des boutons au téléphone).
+    const scrolls = mesures.some((other) => other.tag === m.tag && other.appareil === m.appareil && other.defile === true);
+    if (!scrolls) expect.soft(Math.max(...row.map((b) => b.largeur)) - Math.min(...row.map((b) => b.largeur)), `${name} : 50/50`).toBeLessThanOrEqual(1);
     expect.soft(new Set(row.map((b) => b.police)).size, `${name} : même police`).toBe(1);
     expect.soft(row.every((b) => b.lignes === 1 && !b.depasse), `${name} : texte entier sur une ligne`).toBe(true);
   }
