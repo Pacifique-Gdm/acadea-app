@@ -76,6 +76,29 @@ function layout(page: Page, selector: string) {
   });
 }
 
+/** Fait défiler la barre jusqu'à chaque bouton : il doit être vu en entier, texte net (hors du fondu), et la barre reste dans la carte. */
+function defilement(page: Page, carte: string, barre: string) {
+  return page.locator(`${carte} ${barre}`).evaluate(async (bar, selecteur) => {
+    const cadre = bar.closest(selecteur)!.getBoundingClientRect();
+    const depart = bar.scrollLeft;
+    const defauts: string[] = [];
+    for (const button of bar.querySelectorAll<HTMLElement>("button")) {
+      const avant = bar.getBoundingClientRect(), place = button.getBoundingClientRect();
+      bar.scrollLeft += (place.left + place.right - avant.left - avant.right) / 2;
+      await new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(fini)));
+      const vue = bar.getBoundingClientRect(), box = button.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(button);
+      const text = range.getBoundingClientRect(), cotes = (bar.getAttribute("data-more") ?? "").split(" ");
+      const fondu = (cote: string) => cotes.includes(cote) ? parseFloat((bar as HTMLElement).style.getPropertyValue(`--fade-${cote}`)) : 0;
+      if (vue.left < cadre.left - 0.5 || vue.right > cadre.right + 0.5) defauts.push("la barre sort de la carte");
+      if (box.left < vue.left - 1 || box.right > vue.right + 1) defauts.push(`${button.textContent} : jamais entier`);
+      if (text.left < vue.left + fondu("left") - 1 || text.right > vue.right - fondu("right") + 1) defauts.push(`${button.textContent} : texte pâli`);
+    }
+    bar.scrollLeft = depart;
+    return { boutons: [...bar.querySelectorAll("button")].map((button) => button.textContent?.trim()), defauts };
+  }, carte);
+}
+
 test("clés des appareils : mêmes actions partout, Non / Oui, clé vraiment remplacée", async ({ browser }) => {
   test.setTimeout(1_200_000);
   if (process.env.VITE_FIREBASE_PROJECT_ID !== "demo-acadea" || process.env.ACADEA_E2E_LOCAL_EMULATORS !== "YES") test.skip(true, "Émulateurs locaux seulement.");
@@ -131,6 +154,7 @@ test("clés des appareils : mêmes actions partout, Non / Oui, clé vraiment rem
             const right = node.getBoundingClientRect().right;
             return { defile: row.scrollWidth > row.clientWidth + 1, sortDeLaCarte: [...node.querySelectorAll("*")].filter((el) => !row.contains(el) && el.getBoundingClientRect().right > right + 0.5).map((el) => el.textContent) };
           })) });
+          for (const id of ["pc", PHONE, TABLET]) expect.soft(await defilement(page, card(id), "[data-terminal-device-actions]"), `${tag} ${id} : défilement`).toEqual({ boutons: id === TABLET ? ["Créer la clé"] : ["Nouvelle clé", "Annuler la clé"], defauts: [] });
           for (const id of ["pc", PHONE, TABLET]) mesures.push({ tag, zone: id, ...(await layout(page, card(id))) });
           await shot("1-pc", "pc");
           await shot("2-telephone", PHONE);

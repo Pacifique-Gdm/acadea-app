@@ -2,7 +2,7 @@
 // Composants réels, données fictives, aucune base ni serveur. ?theme=clair|sombre
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Download } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { PaidAmountDropdown } from "../../src/components/PaidAmountDropdown";
 import { ButtonBar } from "../../src/components/ui/ButtonBar";
 import { MultiSelectDropdown } from "../../src/components/ui/MultiSelectDropdown";
@@ -28,6 +28,7 @@ function Page() {
     <ButtonBar className="grid grid-cols-4 gap-2" data-essai="menus"><Liste nom="Classe" choix={classes} /><PaidAmountDropdown value={montant} onChange={setMontant} options={montants} /><input className="input" placeholder="Filtre" aria-label="Montant" /><button type="button" className="secondary-button">Avertissement</button><button type="button" className="secondary-button">Historique</button><Pdf /></ButtonBar>
     <ButtonBar className="grid gap-2" data-essai="libelles"><label className="grid gap-1 text-sm">Du<input type="date" className="input" defaultValue="2026-12-01" /></label><label className="grid gap-1 text-sm">Au<input type="date" className="input" defaultValue="2026-12-24" /></label><MultiSelectDropdown label="Rôles" options={["Secrétaire", "Enseignant", "Directeur de discipline"].map((label) => ({ value: label, label }))} values={roles} onChange={setRoles} /></ButtonBar>
     <ButtonBar className="grid grid-cols-2 gap-2" data-essai="deux"><button type="button" className="secondary-button">Annuler</button><button type="button" className="primary-button">Enregistrer</button></ButtonBar>
+    <div style={{ width: "11rem" }} data-carte><ButtonBar className="grid grid-cols-2 gap-2" data-essai="etroite"><button type="button" className="primary-button justify-center"><Copy className="h-4 w-4 shrink-0" /> Copier la clé</button><button type="button" className="secondary-button justify-center">J'ai fini</button></ButtonBar></div>
     <div className="h-[420px]" />
   </main>;
 }

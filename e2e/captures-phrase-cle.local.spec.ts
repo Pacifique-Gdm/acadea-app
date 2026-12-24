@@ -37,6 +37,29 @@ function buttons(page: Page, selector: string) {
   }));
 }
 
+/** Fait défiler la barre jusqu'à chaque bouton : il doit être vu en entier, texte net (hors du fondu), et la barre reste dans la carte. */
+function defilement(page: Page, carte: string, barre: string) {
+  return page.locator(`${carte} ${barre}`).evaluate(async (bar, selecteur) => {
+    const cadre = bar.closest(selecteur)!.getBoundingClientRect();
+    const depart = bar.scrollLeft;
+    const defauts: string[] = [];
+    for (const button of bar.querySelectorAll<HTMLElement>("button")) {
+      const avant = bar.getBoundingClientRect(), place = button.getBoundingClientRect();
+      bar.scrollLeft += (place.left + place.right - avant.left - avant.right) / 2;
+      await new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(fini)));
+      const vue = bar.getBoundingClientRect(), box = button.getBoundingClientRect();
+      const range = document.createRange(); range.selectNodeContents(button);
+      const text = range.getBoundingClientRect(), cotes = (bar.getAttribute("data-more") ?? "").split(" ");
+      const fondu = (cote: string) => cotes.includes(cote) ? parseFloat((bar as HTMLElement).style.getPropertyValue(`--fade-${cote}`)) : 0;
+      if (vue.left < cadre.left - 0.5 || vue.right > cadre.right + 0.5) defauts.push("la barre sort de la carte");
+      if (box.left < vue.left - 1 || box.right > vue.right + 1) defauts.push(`${button.textContent} : jamais entier`);
+      if (text.left < vue.left + fondu("left") - 1 || text.right > vue.right - fondu("right") + 1) defauts.push(`${button.textContent} : texte pâli`);
+    }
+    bar.scrollLeft = depart;
+    return { boutons: [...bar.querySelectorAll("button")].map((button) => button.textContent?.trim()), defauts };
+  }, carte);
+}
+
 test("nouvelle clé : phrase tapée à la main pour chaque appareil", async ({ browser }) => {
   test.setTimeout(1_200_000);
   if (process.env.VITE_FIREBASE_PROJECT_ID !== "demo-acadea" || process.env.ACADEA_E2E_LOCAL_EMULATORS !== "YES") test.skip(true, "Émulateurs locaux seulement.");
@@ -101,7 +124,12 @@ test("nouvelle clé : phrase tapée à la main pour chaque appareil", async ({ b
             await expect(go).toBeEnabled();
             await shot(`3-exacte-${id === "pc" ? "pc" : "telephone"}`, id);
             mesures.push({ tag, question: id, boutons: await buttons(page, `${card(id)} [data-terminal-device-phrase]`) });
-            mesures.push({ tag, appareil: id, sortDeLaCarte: await page.locator(card(id)).evaluate((node) => { const right = node.getBoundingClientRect().right; return [...node.querySelectorAll("[data-terminal-device-phrase], [data-terminal-device-phrase] *")].filter((el) => el.getBoundingClientRect().right > right + 0.5).map((el) => el.textContent); }) });
+            mesures.push({ tag, appareil: id, sortDeLaCarte: await page.locator(card(id)).evaluate((node) => { const right = node.getBoundingClientRect().right; return [...node.querySelectorAll("[data-terminal-device-phrase], [data-terminal-device-phrase] *")].filter((el) => !el.parentElement?.closest("[data-button-bar]") && el.getBoundingClientRect().right > right + 0.5).map((el) => el.textContent); }) });
+            // Les boutons cachés par la barre ne comptent pas comme sortis de la carte : chacun doit donc se voir en entier en la faisant défiler.
+            expect.soft(await defilement(page, card(id), "[data-terminal-phrase-actions]"), `${tag} ${id} : défilement`).toEqual({ boutons: ["Annuler", "Générer"], defauts: [] });
+            await expect(go).toBeEnabled();
+            await input.fill("");
+            await expect(go).toBeDisabled();
             await box.getByRole("button", { name: "Annuler", exact: true }).click();
             await expect(box).toHaveCount(0);
             await expect(device.getByRole("button", { name: "Nouvelle clé", exact: true })).toBeVisible();
@@ -142,6 +170,7 @@ test("nouvelle clé : phrase tapée à la main pour chaque appareil", async ({ b
         await expect(shown).toBeInViewport();
         await page.waitForTimeout(300);
         await page.screenshot({ path: `${OUT}/4-cle-${tag}.png`, mask: [shown] });
+        expect.soft(await defilement(page, card(id), "[data-terminal-created-key-actions]"), `${tag} : défilement de la clé`).toEqual({ boutons: ["Copier la clé", "J'ai fini"], defauts: [] });
         mesures.push({ tag: tag.replace(/^\D+/, ""), cle: name, boutons: await buttons(page, `${card(id)} [data-terminal-created-key-actions]`) });
         expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${tag} : rien ne déborde`).toBeLessThanOrEqual(0);
       };

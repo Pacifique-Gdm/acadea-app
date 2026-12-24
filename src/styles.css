@@ -1205,21 +1205,21 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root :is(.grid, .flex) > :has([data-button-bar]) { min-width: 0; }
   :root [data-button-bar]:empty { display: none !important; }
   :root [data-button-bar] > :not(.sr-only) { grid-area: auto !important; width: 100% !important; min-width: var(--button-min, max-content) !important; max-width: none !important; min-height: 2.5rem; margin: 0 !important; }
-  :root [data-button-bar] :is(button, a, label, [role="button"]) { max-width: none !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+  :root [data-button-bar] :is(button, a, label, [role="button"]) { max-width: none !important; padding-left: calc(0.5rem + var(--bar-room, 0px)) !important; padding-right: calc(0.5rem + var(--bar-room, 0px)) !important; }
   :root [data-button-bar] :is(button, a, label, [role="button"]):focus-visible { outline-offset: -2px; }
   :root [data-button-bar] :is(button, a, label, select, input, [role="button"]),
   :root [data-button-bar] :is(button, a, label, [role="button"]) :not(svg, svg *, .sr-only) { font-size: var(--button-text-size) !important; line-height: 1.25rem; white-space: nowrap !important; }
   :root [data-button-bar] .truncate { overflow: visible; }
   /* Filtres dans la barre : listes, dates et champs gardent leur valeur entière (field-sizing : la largeur suit la valeur choisie). */
-  :root [data-button-bar] :is(select, input):not([type="checkbox"], [type="radio"], [type="file"]) { width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; padding-left: 0.5rem; padding-right: 0.5rem; field-sizing: content; }
-  :root [data-button-bar] input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]) { min-width: 6rem !important; }
+  :root [data-button-bar] :is(select, input):not([type="checkbox"], [type="radio"], [type="file"]) { width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; padding-left: calc(0.5rem + var(--bar-room, 0px)); padding-right: calc(0.5rem + var(--bar-room, 0px)); field-sizing: content; }
+  :root [data-button-bar] input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]) { min-width: calc(6rem + 2 * var(--bar-room, 0px)) !important; }
   :root [data-button-bar]:has(> label.grid) { align-items: end !important; }
   :root [data-button-bar] > label.grid { padding: 0 !important; }
   :root [data-button-bar] .flex-wrap { flex-wrap: nowrap !important; }
-  /* Fondu au bord où il reste des boutons : on devine que la barre défile. */
-  :root [data-button-bar][data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
-  :root [data-button-bar][data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent); }
-  :root [data-button-bar][data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+  /* Fondu au bord où il reste des boutons : on devine que la barre défile. Largeur : fadeWidth (ButtonBar.tsx), un bouton entier garde son texte net. */
+  :root [data-button-bar][data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-right, 2rem)), transparent); mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-right, 2rem)), transparent); }
+  :root [data-button-bar][data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-left, 2rem)), transparent); mask-image: linear-gradient(to left, #000 calc(100% - var(--fade-left, 2rem)), transparent); }
+  :root [data-button-bar][data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 2rem), #000 calc(100% - var(--fade-right, 2rem)), transparent); mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 2rem), #000 calc(100% - var(--fade-right, 2rem)), transparent); }
   /* Bouton seul : même police, forme inchangée. */
   :root .button-text { font-size: var(--button-text-size) !important; }
 }

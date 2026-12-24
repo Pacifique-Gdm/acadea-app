@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ButtonBar, hiddenSides, scrollToShow } from "./ButtonBar";
+import { ButtonBar, fadeWidth, hiddenSides, hintRoom, scrollToShow } from "./ButtonBar";
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const css = read("src/styles.css");
@@ -56,6 +56,25 @@ describe("composant", () => {
     expect(hiddenSides(0, 300, 480)).toBe("right");
     expect(hiddenSides(90, 300, 480)).toBe("left right");
     expect(hiddenSides(180, 300, 480)).toBe("left");
+  });
+  it("pâlit seulement le bouton coupé par le bord ; un bouton entier garde son texte net", () => {
+    const bar = { left: 0, right: 200 };
+    // Le bouton coupé montre 60 px : fondu normal ; 20 px : le fondu s'arrête à lui.
+    expect(fadeWidth(bar, [{ left: 0, right: 130 }, { left: 140, right: 260 }], "right", 16)).toBe(32);
+    expect(fadeWidth(bar, [{ left: 0, right: 172 }, { left: 180, right: 260 }], "right", 16)).toBe(20);
+    // Bouton entier au bord, le suivant tout à fait caché : seulement la marge du bouton.
+    expect(fadeWidth(bar, [{ left: 0, right: 198 }, { left: 206, right: 260 }], "right", 16)).toBe(10);
+    expect(fadeWidth(bar, [{ left: -90, right: -8 }, { left: 0, right: 150 }], "left", 16)).toBe(8);
+    expect(fadeWidth(bar, [{ left: -90, right: 40 }, { left: 48, right: 150 }], "left", 16)).toBe(32);
+  });
+  it("la barre se devine toujours : un bouton est coupé par le bord dès que d'autres sont cachés", () => {
+    // Dernier bouton visible fini juste au bord (195 sur 200) : 2 boutons élargis de 2 × 5,25 px, le deuxième dépasse d'un « rem ».
+    expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 195 }, { left: 203, right: 260 }], 16)).toBe(5.25);
+    expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 160 }, { left: 168, right: 260 }], 16)).toBe(0);
+    expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 200 }], 16)).toBe(0);
+    // Coupé de 8 px seulement alors qu'un autre bouton suit : cela ne se voit pas assez.
+    expect(hintRoom(200, [{ left: 0, right: 90 }, { left: 98, right: 208 }, { left: 216, right: 260 }], 16)).toBe(2);
+    expect(hintRoom(200, [{ left: 0, right: 195 }, { left: 203, right: 260 }], 16)).toBe(0);
   });
   it("se place pour montrer le bouton choisi en entier, hors du fondu", () => {
     const bar = { left: 20, right: 300 };
