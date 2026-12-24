@@ -4,6 +4,8 @@ export declare const PERSON_GENDER_LABELS: Record<"M" | "F", string>;
 export declare function normalizeNameParts(parts: unknown): { lastName: string; middleName: string; firstName: string };
 export declare function joinPersonName(parts: PersonNameParts): string;
 export declare function personNameProblem(parts: PersonNameParts, gender: unknown): string;
+export declare function personNameEditProblem(parts: PersonNameParts, previousParts: PersonNameParts, gender: unknown): string;
+export declare function sameNameParts(parts: PersonNameParts, previousParts: PersonNameParts): boolean;
 export declare function plainEmailLabel(value: unknown): string;
 export declare function loginEmailLocalPart(parts: PersonNameParts): string;
 export declare function loginEmailDomain(acronym: unknown): string;

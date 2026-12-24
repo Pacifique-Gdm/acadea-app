@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.1] — 2026-12-24 — Correction
+- Modifier l'utilisateur et Modifier le personnel : un ancien compte dont le nom est dans une seule case peut enregistrer le sexe ou le téléphone ; la raison d'un bouton gris est écrite
+
 ## [1.98.0] — 2026-12-24 — Fonctionnalité
 - Sexe obligatoire : jamais d'élève ni de membre du personnel enregistré sans sexe (écran et serveur) ; import Excel sans sexe = Masculin avec la marque « sexe à vérifier » ; message pour l'Administrateur et le Secrétaire à la place de l'alerte « élèves actifs sans sexe »
 
