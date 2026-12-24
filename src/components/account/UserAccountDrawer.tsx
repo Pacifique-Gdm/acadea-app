@@ -108,12 +108,14 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
 
   const subtitle = [detail ? roleLabel(detail.account.role) : "", context].filter(Boolean).join(" · ");
   return <AdminDrawer title={administrator ? "Modifier l'administrateur" : "Modifier l'utilisateur"} closeLabel="Fermer la modification de l'utilisateur" onClose={onClose} width={personnel && schoolId ? "full" : "default"} dirty={dirty} locked={saving}
-    footer={<div className="grid min-w-0 grid-cols-2 gap-2">
-      {blockedReason && <div className="col-span-2 min-w-0" data-user-account-blocked><Notice tone="wait">{blockedReason}</Notice></div>}
+    footer={<div className="grid min-w-0 gap-2">
+      {blockedReason && <div className="min-w-0" data-user-account-blocked><Notice tone="wait">{blockedReason}</Notice></div>}
+      <div className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" className="secondary-button w-full min-w-0 justify-center" disabled={saving} onClick={onClose}>Annuler</button>
       <button type="button" className="primary-button w-full min-w-0 justify-center" disabled={!detail || saving || Boolean(problem) || !dirty} onClick={() => void save()} data-user-account-save>
         <CheckCircle2 className="h-4 w-4 shrink-0" /> <ButtonLoading busy={saving} label="Enregistrement du compte…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
       </button>
+      </div>
     </div>}>
     <form className="grid min-w-0 gap-3" data-user-account-form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       {subtitle && <p className="break-words text-sm text-slate-500">{subtitle}</p>}
