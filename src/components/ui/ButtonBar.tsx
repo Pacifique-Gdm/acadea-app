@@ -1,13 +1,15 @@
 import { createElement, useLayoutEffect, useRef, type HTMLAttributes } from "react";
 import { usePhone } from "../../hooks/useSmallPhone";
 
-/** Rangée de boutons commune à tous les écrans (demande de Pacifique, 24/12/2026).
+/** Rangée de boutons et de filtres (listes, dates, champs) commune à tous les écrans (demande de Pacifique, 24/12/2026).
  *
  * Au téléphone seulement (styles.css, « Barre de boutons ») :
  * - une seule ligne, un texte jamais à la ligne, une seule taille de police (--button-text-size) ;
  * - les boutons se partagent la largeur (50/50 à deux) quand leur texte tient en entier ;
  * - sinon la rangée défile au doigt, avec un fondu au bord où il reste des boutons ;
- * - la barre se place toute seule pour montrer le bouton choisi.
+ * - la barre se place toute seule pour montrer le bouton choisi, l'élément atteint au clavier ou la liste ouverte.
+ * Une barre qui défile coupe ce qui dépasse d'elle : une liste ouverte est dessinée dans la page (createPortal, comme
+ * MultiSelectDropdown et PaidAmountDropdown) ou par le téléphone (select, date), jamais en « absolute » dans la barre.
  * Tablette et ordinateur : seules les classes de `className` comptent, comme un simple <div>. */
 type Props = HTMLAttributes<HTMLElement> & {
   as?: "div" | "span";
@@ -16,6 +18,8 @@ type Props = HTMLAttributes<HTMLElement> & {
 };
 
 const CHOSEN = '[aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]';
+
+const OPENED = '[aria-expanded="true"]';
 
 export type BarEdges = { left: number; right: number };
 
@@ -61,11 +65,13 @@ export function ButtonBar({ as = "div", phoneOnly = false, children, ...rest }: 
     watchSizes();
     const changes = typeof MutationObserver === "undefined" ? undefined : new MutationObserver((records) => {
       if (records.some((record) => record.type === "childList")) watchSizes();
-      const chosen = records.find(({ type, target }) => type === "attributes" && (target as Element).matches(CHOSEN))?.target;
+      const chosen = records.find(({ type, target }) => type === "attributes" && (target as Element).matches(`${CHOSEN}, ${OPENED}`))?.target;
       if (chosen) show(chosen as Element); else mark();
     });
-    changes?.observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-selected", "aria-checked"] });
-    return () => { bar.removeEventListener("scroll", mark); sizes?.disconnect(); changes?.disconnect(); bar.removeAttribute("data-more"); };
+    changes?.observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-pressed", "aria-selected", "aria-checked", "aria-expanded"] });
+    const focused = (event: FocusEvent) => { if ((event.target as Element).matches(":focus-visible")) show(event.target as Element); };
+    bar.addEventListener("focusin", focused);
+    return () => { bar.removeEventListener("scroll", mark); bar.removeEventListener("focusin", focused); sizes?.disconnect(); changes?.disconnect(); bar.removeAttribute("data-more"); };
   }, [phone, plain]);
 
   if (plain) return <>{children}</>;

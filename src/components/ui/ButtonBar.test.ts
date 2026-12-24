@@ -31,6 +31,10 @@ describe("une ligne, même police, au téléphone seulement", () => {
   it("un fondu montre qu'il reste des boutons, à droite, à gauche ou des deux côtés", () => {
     for (const side of ["right", "left", "left right"]) expect(block).toContain(`[data-button-bar][data-more="${side}"] { -webkit-mask-image:`);
   });
+  it("listes, dates et champs : même police, valeur entière, jamais écrasés", () => {
+    expect(block).toContain(':root [data-button-bar] :is(button, a, label, select, input, [role="button"]),');
+    expect(block).toMatch(/\[data-button-bar\] :is\(select, input\)[^{]*\{[^}]*min-width: max-content !important;[^}]*field-sizing: content;/);
+  });
   it("rien ne change à partir de 640 px : toute la règle est réservée au téléphone", () => {
     expect(block).toContain("@media screen and (max-width: 639.98px) {");
     expect(css.replace(block, "")).not.toContain("data-button-bar");
@@ -60,6 +64,23 @@ describe("composant", () => {
     expect(scrollToShow(bar, { left: -60, right: 20 }, 32)).toBe(-112);
     // Bouton plus large que la barre : on montre son début.
     expect(scrollToShow(bar, { left: 200, right: 700 }, 32)).toBe(148);
+  });
+});
+
+describe("une liste ouverte n'est jamais coupée par la barre qui défile", () => {
+  // La barre coupe ce qui dépasse d'elle : les menus maison utilisables dedans se dessinent dans la page (createPortal).
+  const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".tsx") && !file.includes(".test."));
+  it("les menus maison se dessinent dans la page et suivent leur bouton", () => {
+    for (const path of ["src/components/ui/MultiSelectDropdown.tsx", "src/components/PaidAmountDropdown.tsx"]) {
+      const source = read(path);
+      expect(source, path).toContain("document.body)");
+      expect(source, path).toContain('window.addEventListener("scroll", update, true)');
+    }
+  });
+  it("aucune liste « absolute » ni « inline » à l'intérieur d'une barre", () => {
+    const faults = files.flatMap((file) => [...read(join("src", file)).matchAll(/<ButtonBar\b[\s\S]*?<\/ButtonBar>/g)]
+      .filter(([bar]) => /role="listbox"|<MultiSelectDropdown[^>]*\sinline\b/.test(bar)).map(() => file));
+    expect(faults).toEqual([]);
   });
 });
 
