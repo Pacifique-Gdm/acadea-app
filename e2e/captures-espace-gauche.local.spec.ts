@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Timestamp } from "firebase-admin/firestore";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
@@ -10,7 +11,8 @@ import coordinationRecipients from "../api/coordination-message-recipients.js";
 import provision from "../api/provision-school-account.js";
 import sendParentMessage from "../api/send-parent-message.js";
 import sendSchoolMessage from "../api/send-school-message.js";
-import { fixture } from "./support/emulatorRecipe";
+import { fixture, invoke, origin, type Handler } from "./support/emulatorRecipe";
+import { parcourirRangees } from "./support/parcoursRangees.mjs";
 
 // Recensement de l'espace entre la colonne des onglets et le cadre (demande de Pacifique, 24/12/2026). MESURE SEULEMENT.
 // Pour chaque rôle, l'essai ouvre les onglets, puis tout ce qui s'ouvre depuis eux (tiroirs, fenêtres, sous-fenêtres),
@@ -21,7 +23,7 @@ const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/espace-gauche";
 const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "telephone") === "telephone";
 const PHONE_SIZES = [[320, 720], [360, 780], [390, 844], [430, 932]] as const;
 const WIDTHS = [1280, 1366, 1440, 1920] as const;
-const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 90_000);
+const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 480_000);
 const now = "2026-12-24T07:00:00.000Z", today = "2026-12-24";
 const ALL_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 
@@ -281,6 +283,56 @@ const NEVER = /déconnexion|se déconnecter|recharger l'application|télécharge
 /** Dans une fenêtre, les boutons qui enregistrent ou exécutent : jamais touchés, rien n'est modifié. */
 const FINAL = /^(enregistrer|créer$|créer l|confirmer|publier|envoyer|valider|oui|appliquer|ajouter$|transférer|activer|désactiver|clôturer|annuler|fermer|retour|revenir|continuer la saisie|abandonner|générer|payer|encaisser|effacer|réinitialiser les filtres)/i;
 
+/**
+ * Répartition des frais ACTIVÉE dans l'école fictive des émulateurs. Le site d'essai la refuse à une école de recette
+ * (protection voulue) : ses écrans ne se mesurent donc qu'ici. Chaque étape ratée est écrite, sans arrêter le parcours.
+ */
+async function activerRepartition(f: Fixture) {
+  const u = (key: string) => `${f.tag}-${key}`, marque = `e2e-allocation-${randomUUID().replaceAll("-", "")}`, date = new Date();
+  for (const path of [`payments/${u("paiement")}`, `expenses/${u("depense")}`]) await f.db.doc(path).delete();
+  await f.db.doc(`schools/${f.school}`).update({ fixtureId: marque, schoolId: f.school });
+  await f.db.doc(`feeAllocationTestScopes/${marque}`).create({ fixtureId: marque, schoolId: f.school, schoolIds: [f.school], projectId: "demo-acadea", status: "active", createdAt: date.toISOString(), expiresAt: new Date(date.getTime() + 7_200_000).toISOString() });
+  await f.db.doc(`feeTypes/${u("frais")}`).update({ className: "1ère Humanité", classOptionKey: "1ère Humanité::option::Sciences" });
+  const tokens = { admin: await f.token("administrateur"), caisse: await f.token("caissier"), coord: await f.token("coordination") };
+  const go = async (body: Record<string, unknown>, token = tokens.admin, handler: unknown = manageFinancial) => {
+    const result = await invoke(handler as Handler, token, body);
+    if (result.status !== 200) throw new Error(`${body.action} : ${result.status} ${JSON.stringify(result.payload).slice(0, 200)}`);
+    return result.payload as unknown;
+  };
+  const allocation = (action: string, extra: Record<string, unknown> = {}) => go({ action: `fee-allocation.${action}`, requestId: randomUUID(), ...extra });
+  const etape = async (nom: string, run: () => Promise<unknown>) => { try { await run(); } catch (error) { console.log(`Répartition, étape « ${nom} » ratée : ${String(error).slice(0, 300)}`); } };
+  const feeTypeId = u("frais"); let rubricId = "", autre = "";
+  await etape("activation", async () => {
+    rubricId = (await allocation("create-rubric", { name: "Fonctionnement" }) as { rubric: { id: string } }).rubric.id;
+    autre = (await allocation("create-rubric", { name: "Personnel" }) as { rubric: { id: string } }).rubric.id;
+    await allocation("save-draft", { feeTypeId, expectedRevision: 0, rubrics: [{ id: rubricId, name: "Fonctionnement", mode: "percent", basisPoints: 5000 }, { id: autre, name: "Personnel", mode: "percent", basisPoints: 3000 }] });
+    const prepared = await allocation("prepare-version", { feeTypeId, expectedRevision: 1 }) as { version: { id: string } };
+    await allocation("publish-configuration", { versionId: prepared.version.id });
+    let run = (await allocation("start-reconciliation") as { run: { id: string; sequence: number; status: string } }).run;
+    for (let i = 0; run.status === "RUNNING" && i < 60; i++) run = (await go({ action: "fee-allocation.advance-reconciliation", runId: run.id, sequence: run.sequence }) as { run: typeof run }).run;
+    const opening = await allocation("prepare-opening", { cashCountMinor: 0, lines: [{ rubricId, amountMinor: 0 }, { rubricId: autre, amountMinor: 0 }], confirmation: "RAPPROCHER LA CAISSE" }) as { openingId: string };
+    await allocation("approve-opening", { openingId: opening.openingId, confirmation: "APPROUVER LE RAPPROCHEMENT" });
+    await allocation("activate", { openingId: opening.openingId, confirmation: "ACTIVER LA REPARTITION FICTIVE" });
+    console.log("Répartition fictive activée.");
+  });
+  await etape("paiement", () => go({ action: "create-payment", schoolYearId: f.year, studentId: u("eleve-h1"), feeTypeId, amount: 400, clientRequestId: randomUUID() }, tokens.caisse));
+  await etape("dépense", () => go({ action: "create-expense", schoolYearId: f.year, amount: 50, category: "Fournitures", description: "Fictif", beneficiary: "Fictif", paymentMethod: "Espèces", allocationRubricId: rubricId, clientRequestId: randomUUID() }, tokens.caisse));
+  await etape("paie", () => go({ action: "create-personnel-payment", schoolYearId: f.year, beneficiaryId: u("enseignant"), kind: "salary", periodMonth: 12, periodYear: 2026, paidAt: date.toISOString().slice(0, 10), amount: 20, deduction: 0, deductionReason: "", cnss: 0, tax: 0, recoveries: [], description: "Fictif", allocationRubricId: autre, clientRequestId: randomUUID() }, tokens.caisse));
+  await etape("sous-rubriques", () => allocation("save-sub-rubrics", { rubricId, confirmation: "ENREGISTRER LES SOUS-RUBRIQUES", subRubrics: [{ name: "Eau", mode: "percent", basisPoints: 4000 }, { name: "Courant", mode: "percent", basisPoints: 3000 }] }));
+  await etape("partage", () => allocation("set-rubric-share", { expectedRevision: null, rubricId, all: true, userIds: [] }));
+  await etape("modèle", () => go({ action: "allocation-template-publish", expectedVersion: 0, name: "Modèle fictif", rubrics: [{ id: "personnel01", name: "Personnel", subRubrics: [{ id: "enseignant1", name: "Enseignant", basisPoints: 3000 }] }, { id: "fonction001", name: "Fonctionnement", subRubrics: [] }],
+    feeTypes: [{ id: "minerval01", label: "Minerval", allocations: [{ rubricId: "personnel01", basisPoints: 4000 }, { rubricId: "fonction001", basisPoints: 3000 }] }], defaultAllocations: [{ rubricId: "fonction001", basisPoints: 6000 }] }, tokens.coord, manageCoordination));
+}
+
+/** Téléphone : parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures). */
+async function censusTelephone(browser: Browser, f: Fixture, key: string) {
+  const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
+  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-emulateurs", version: "1.98.2, émulateurs", outils: pageTools.toString(), accueil: `${origin}/`,
+    onglets: process.env.ACADEA_RECENSEMENT_ONGLETS, noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => { await page.goto(`${origin}/`); } });
+  await context.close().catch(() => undefined);
+  return { count: result.vues, failure: result.erreur };
+}
+
 async function census(browser: Browser, f: Fixture, key: string) {
   const lines: Ligne[] = [], notes: string[] = [], tried: string[] = [], tabsSeen: string[] = [];
   const end = Date.now() + BUDGET, late = () => Date.now() > end;
@@ -426,7 +478,7 @@ async function census(browser: Browser, f: Fixture, key: string) {
   return { count: lines.length, failure };
 }
 
-const chosen = (process.env.ACADEA_RECENSEMENT_ROLES || Object.keys(ROLES).join(",")).split(",").filter((key) => ROLES[key]);
+const chosen = (process.env.ACADEA_RECENSEMENT_ROLES || (PHONE ? "administrateur,caissier,coordination,sous-coordination,secretaire,directeur-etudes,enseignant,parent" : Object.keys(ROLES).join(","))).split(",").filter((key) => ROLES[key]);
 const results = new Map<string, Promise<{ count: number; failure: string }>>();
 
 test.beforeAll(async ({ browser }) => {
@@ -442,7 +494,7 @@ test.beforeAll(async ({ browser }) => {
   for (const key of chosen) results.set(key, new Promise((resolve) => settled.set(key, resolve)));
   const worker = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
-      const outcome = await (async () => { const f = fixture(); await seed(f); return census(browser, f, key); })().catch((error) => ({ count: 0, failure: String(error).slice(0, 900) }));
+      const outcome = await (async () => { const f = fixture(); await seed(f); if (!PHONE) return census(browser, f, key); await activerRepartition(f); return censusTelephone(browser, f, key); })().catch((error) => ({ count: 0, failure: String(error).slice(0, 900) }));
       if (outcome.failure) await writeFile(`${OUT}/echec-${key}.json`, JSON.stringify(outcome));
       console.log(`${key} : ${outcome.count} vues mesurées ${outcome.failure}`);
       settled.get(key)!(outcome);
