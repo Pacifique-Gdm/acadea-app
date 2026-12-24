@@ -135,7 +135,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
                 onChange={(event) => { if (!notTyped((event.nativeEvent as InputEvent).inputType)) setPhrase(event.target.value); }} />
             </label>
             {phrase && !newKeyPhraseMatches(phrase) && <Notice tone="wait">La phrase n'est pas encore exacte.</Notice>}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-2">
               <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={closeQuestion}>Annuler</button>
               <button type="button" className="primary-button justify-center !px-2 disabled:cursor-not-allowed disabled:opacity-50" disabled={Boolean(busy) || !newKeyPhraseMatches(phrase)} onClick={() => { if (newKeyPhraseMatches(phrase)) void issue(device); }}>
                 <ButtonLoading busy={busy === `issue:${device.id}`} label="Création de la clé…" shortLabel="Création…">Générer</ButtonLoading>

@@ -142,7 +142,8 @@ test("nouvelle clé : phrase tapée à la main pour chaque appareil", async ({ b
     const row = m.boutons as Awaited<ReturnType<typeof buttons>>;
     const name = JSON.stringify(m);
     expect.soft(row.length, name).toBe(2);
-    expect.soft(new Set(row.map((b) => b.haut)).size, `${name} : une seule rangée`).toBe(1);
+    // Texte agrandi à 125 % sur 320 : les deux mots ne tiennent plus côte à côte, les boutons passent l'un sous l'autre.
+    expect.soft(new Set(row.map((b) => b.haut)).size, `${name} : rangées`).toBe(String(m.tag).startsWith("320-125") ? 2 : 1);
     expect.soft(Math.max(...row.map((b) => b.largeur)) - Math.min(...row.map((b) => b.largeur)), `${name} : 50/50`).toBeLessThanOrEqual(1);
     expect.soft(new Set(row.map((b) => b.police)).size, `${name} : même police`).toBe(1);
     expect.soft(row.every((b) => b.lignes === 1 && !b.depasse), `${name} : texte entier sur une ligne`).toBe(true);
