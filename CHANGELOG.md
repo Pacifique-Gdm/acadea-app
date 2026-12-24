@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.97.2] — 2026-12-24 — Correction
+- Téléphone : barre de boutons commune à tous les écrans, une seule ligne, même taille de texte ; deux boutons à 50/50 quand leur texte tient, sinon la rangée défile avec un fondu au bord (ordinateur inchangé)
+- Contrôle au téléphone : les champs restent en place, les boutons sont dans la barre juste dessous
+- Super admin : « Supprimer » un terminal est en dernier, en rouge, avec une question Non / Oui (la phrase à taper reste demandée)
+- Heures réservées : la barre des jours montre toute seule le jour choisi, et les jours choisis sont écrits dessous
+
 ## [1.97.1] — 2026-12-24 — Correction
 - Super admin, terminal : tous les appareils ont « Nouvelle clé » et « Annuler la clé », avec une confirmation Non / Oui
 

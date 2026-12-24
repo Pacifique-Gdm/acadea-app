@@ -193,7 +193,7 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
       {tabs.map((tab) => {
         const selected = active === tab.key;
         return <button key={tab.key} type="button" role="tab" aria-selected={selected} aria-label={`${tab.title}, ${tab.detail}`} onClick={() => setChosen(tab.key)} data-tab={tab.key}
-          className={`-mb-px flex min-w-0 flex-auto flex-col items-center gap-0.5 border-b-2 px-1 pb-1.5 pt-1 text-xs font-bold leading-tight min-[480px]:flex-none min-[480px]:flex-row min-[480px]:gap-1.5 min-[480px]:px-3 min-[480px]:text-sm ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
+          className={`-mb-px flex min-w-0 flex-auto items-center justify-center gap-1.5 border-b-2 px-1 pb-1.5 pt-1 text-sm font-bold leading-tight min-[480px]:flex-none min-[480px]:px-3 ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
           <span className="whitespace-nowrap">{tab.short}</span>
           {tab.count === undefined ? null : tab.alert
             ? tab.count > 0 && <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>

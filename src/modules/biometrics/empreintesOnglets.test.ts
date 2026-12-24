@@ -11,8 +11,8 @@ describe("onglets : une seule rangée fixe en haut, seul le contenu défile", ()
   it("rangée collée en haut du tiroir, en ligne (jamais 2 × 2), alignée à gauche sur ordinateur", () => {
     expect(desk).toContain('<div className="sticky -top-4 z-20 -mt-4 border-b border-slate-200 bg-white pt-4"><ButtonBar role="tablist" aria-label="Parties de l\'écran" data-presence-tabs className="flex min-w-0 gap-1">');
     expect(desk).not.toContain("grid-cols-2 sm:grid-cols-4");
-    // Téléphone : chaque onglet prend sa place (flex-auto) ; à partir de 480 px, taille normale, nom et nombre sur une ligne.
-    expect(desk).toMatch(/flex-auto flex-col items-center[^"]*min-\[480px\]:flex-none min-\[480px\]:flex-row/);
+    // Téléphone : chaque onglet prend sa place (flex-auto) ; nom et nombre sur une ligne, taille normale partout (24/12/2026).
+    expect(desk).toMatch(/flex-auto items-center justify-center gap-1\.5 [^"]*text-sm [^"]*min-\[480px\]:flex-none/);
     expect(desk).toContain('<span className="whitespace-nowrap">{tab.short}</span>');
   });
 

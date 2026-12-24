@@ -1201,8 +1201,10 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
     overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
   }
   :root [data-button-bar]::-webkit-scrollbar { display: none; }
+  /* Le cadre d'une barre garde la largeur de l'écran : c'est la barre qui défile, jamais la page. */
+  :root :is(.grid, .flex) > :has([data-button-bar]) { min-width: 0; }
   :root [data-button-bar]:empty { display: none !important; }
-  :root [data-button-bar] > :not(.sr-only) { grid-area: auto !important; width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; margin: 0 !important; }
+  :root [data-button-bar] > :not(.sr-only) { grid-area: auto !important; width: 100% !important; min-width: var(--button-min, max-content) !important; max-width: none !important; min-height: 2.5rem; margin: 0 !important; }
   :root [data-button-bar] :is(button, a, label, [role="button"]) { max-width: none !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
   :root [data-button-bar] :is(button, a, label, [role="button"]):focus-visible { outline-offset: -2px; }
   :root [data-button-bar] :is(button, a, label, [role="button"]),

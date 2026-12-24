@@ -240,7 +240,7 @@ export function CoordinationControl({ user, coordination, schools, selectedSchoo
       <ButtonBar phoneOnly className="col-span-full" data-control-buttons>
       {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule) ; ordinateur inchangé. */}
       <button type="button" data-compact-hide className="secondary-button min-w-0 w-full justify-center lg:w-auto max-sm:hidden" onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }}><RotateCcw className="h-4 w-4"/> Réinitialiser</button>
-      <ResetFiltersButton onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }} className="h-10 min-w-0 w-full sm:hidden" />
+      <ResetFiltersButton onClick={() => { setClassKey(""); setAmountComparator(""); setAmountThreshold(""); page.setSelectedYearId(COORDINATION_ACTIVE_YEAR); page.setStatus("all"); page.setOption(""); }} className="h-10 min-w-0 w-full [--button-min:3rem] sm:hidden" />
       <button type="button" className="secondary-button min-w-0 w-full justify-center lg:w-auto" onClick={() => { const today = defaultControlHistoryDate(); setHistoryStart(today); setHistoryEnd(today); setHistoryKind("payments"); }}>Historique</button>
       <button type="button" className="pdf-export-button min-w-0 w-full lg:w-auto" disabled={pdfExporting || loading || Boolean(loadError)} onClick={() => void runPdfExport(exportPdf)}><Download className="h-4 w-4"/> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>
       </ButtonBar>
