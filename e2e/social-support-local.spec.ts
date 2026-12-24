@@ -321,10 +321,16 @@ for (const width of [320, 360, 375, 390, 414, 768, 1024, 1280, 1440]) {
     const boxes = await Promise.all([0, 1, 2].map((index) => tabs.nth(index).boundingBox()));
     expect(boxes.every(Boolean)).toBe(true);
     expect(Math.abs(boxes[0]!.y - boxes[2]!.y)).toBeLessThan(2);
-    // Barre de boutons (décision de Pacifique, 24/12/2026) : au téléphone, parts égales si les textes tiennent, sinon chaque
-    // onglet garde son texte entier, sur une ligne et à la même taille. À partir de 640 px : parts égales, comme avant.
-    if (width >= 640) expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThan(2);
-    else for (const tab of await tabs.all()) {
+    // Barre de boutons (décision de Pacifique, 24/12/2026) : au téléphone, parts égales dès que le texte le plus long
+    // tient dans sa part ; sinon chaque onglet garde son texte entier. Toujours une ligne et la même taille. À partir de 640 px : parts égales, comme avant.
+    const needed = await Promise.all((await tabs.all()).map((tab) => tab.evaluate((node: Element) => {
+        const range = document.createRange(); range.selectNodeContents(node);
+        const style = getComputedStyle(node);
+        return range.getBoundingClientRect().width + [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((sum, value) => sum + parseFloat(value), 0);
+      })));
+    const share = boxes.reduce((sum, box) => sum + box!.width, 0) / boxes.length;
+    if (width >= 640 || Math.max(...needed) <= share + 1) expect(Math.abs(boxes[0]!.width - boxes[2]!.width)).toBeLessThan(2);
+    if (width < 640) for (const tab of await tabs.all()) {
       expect(await tab.evaluate((node) => {
         const range = document.createRange(); range.selectNodeContents(node);
         const text = range.getBoundingClientRect(), box = node.getBoundingClientRect(), style = getComputedStyle(node);

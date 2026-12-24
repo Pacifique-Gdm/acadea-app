@@ -162,6 +162,17 @@ test("Sanctions et présence manuelle : 5 tailles de téléphone et l'ordinateur
     await bouton(page, "Annuler").click();
     await expect(page.getByRole("alertdialog", { name: "Abandonner la saisie ?" })).toBeVisible();
     await page.screenshot({ path: join(OUT, `tiroir-question-fermer-${nom}.png`) });
+    // 24/12/2026 : « Continuer » | « Abandonner » sur une ligne, texte entier dans son bouton, rien ne sort de la question.
+    expect(await boutonsSurDeuxLignes(page, "[data-presence-manuelle-question]"), `Question ${nom}`).toEqual([]);
+    expect(await page.locator("[data-presence-manuelle-question] [role=alertdialog]").evaluate((question) => {
+      const cadre = question.getBoundingClientRect();
+      const boutons = [...question.querySelectorAll("button")].map((button) => {
+        const range = document.createRange(); range.selectNodeContents(button);
+        const texte = range.getBoundingClientRect(), place = button.getBoundingClientRect();
+        return { nom: button.textContent, haut: Math.round(place.top), entier: texte.left >= place.left - 0.5 && texte.right <= place.right + 0.5, dansLaQuestion: place.right <= cadre.right + 0.5 };
+      });
+      return { noms: boutons.map((item) => item.nom), uneLigne: new Set(boutons.map((item) => item.haut)).size === 1, entiers: boutons.every((item) => item.entier), dedans: boutons.every((item) => item.dansLaQuestion) };
+    }), `Question ${nom}`).toEqual({ noms: ["Continuer", "Abandonner"], uneLigne: true, entiers: true, dedans: true });
     // Retour d'un seul niveau (règle commune 1.96.6) : le Retour du téléphone et Échap (même chemin que la ✕ du tiroir,
     // couverte par le voile de la question) ferment la question seule ; le tiroir reste ouvert, les élèves restent cochés.
     await page.evaluate(() => history.back());
