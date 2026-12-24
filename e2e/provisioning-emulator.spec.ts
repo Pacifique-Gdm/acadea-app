@@ -24,6 +24,8 @@ test("créations de personnel et Parent confirmées sans doublon après perte de
         password: `LocalOnly-${randomBytes(16).toString("hex")}`, phone: "0991234567", clientRequestId,
         // 01/12/2026 (accord de Pacifique) : fonction obligatoire à la création pour la Direction des études.
         ...(scenario.role === "study_director" ? { studyFunction: "director_of_studies" } : {}),
+        // 23/12/2026 (accord de Pacifique, « Sexe obligatoire ») : sexe obligatoire à la création du personnel (pas du Parent).
+        ...(scenario.role === "parent" ? {} : { gender: "M" }),
         // 13/12/2026 (accord de Pacifique) : au moins une section pour un rôle à sections ; école d'essai « Secondaire uniquement ».
         ...(scenario.role === "school_admin" || scenario.role === "parent" ? {} : { sectionIds: ["Secondaire"] }) };
       const token = await f.token(scenario.caller);

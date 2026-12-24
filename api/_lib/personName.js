@@ -33,6 +33,19 @@ export function personNameProblem(parts, gender) {
   return "";
 }
 
+// 23/12/2026 (Pacifique, « Sexe obligatoire ») : une fiche dont le sexe a été mis « Masculin » par défaut (import Excel
+// sans sexe, ancienne fiche du personnel) porte la marque « sexe à vérifier » (sexToVerify: true) ; elle disparaît dès
+// que l'école enregistre le sexe en le choisissant (confirmé ou corrigé).
+export const SEX_TO_VERIFY_FIELD = "sexToVerify";
+export const SEX_REQUIRED_MESSAGE = "Le Sexe est obligatoire : choisissez Masculin ou Féminin.";
+
+/** Personnel : sexe obligatoire (Masculin ou Féminin) ; un ancien sexe déjà enregistré (« Autre ») reste accepté tel quel. */
+export function personnelGenderProblem(gender, keptGender = "") {
+  if (PERSON_GENDERS.includes(gender)) return "";
+  if (typeof gender === "string" && gender && gender === keptGender) return "";
+  return SEX_REQUIRED_MESSAGE;
+}
+
 /** Lettres simples et chiffres seulement, en minuscules (« Agapé » → « agape »). */
 export function plainEmailLabel(value) {
   return String(value ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
@@ -88,5 +101,6 @@ export function readPersonName(body, legacyKey = "name") {
     if (problem) throw Object.assign(new Error(problem), { statusCode: 400, status: 400, code: "invalid-argument" });
     return { name: joinPersonName(parts), fields: personNameFields(parts, body.gender) };
   }
-  return { name: clean(body?.[legacyKey]), fields: {} };
+  // 23/12/2026 (« Sexe obligatoire ») : l'ancienne forme (nom en une case) garde le sexe envoyé (Masculin ou Féminin).
+  return { name: clean(body?.[legacyKey]), fields: PERSON_GENDERS.includes(body?.gender) ? { gender: body.gender } : {} };
 }

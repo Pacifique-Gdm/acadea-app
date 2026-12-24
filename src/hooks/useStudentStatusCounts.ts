@@ -19,6 +19,5 @@ export type StudentStatusChoice = keyof typeof labels;
 export const studentStatusChoices = Object.keys(labels) as StudentStatusChoice[];
 export const studentStatusLabel = (choice: StudentStatusChoice, counts: StudentStatusCounts | null) =>
   counts ? `${labels[choice]} (${counts[choice]})` : labels[choice];
-export const missingSexNotice = (counts: StudentStatusCounts | null) => counts && counts.missingSex > 0
-  ? `${counts.missingSex} élève${counts.missingSex > 1 ? "s" : ""} actif${counts.missingSex > 1 ? "s" : ""} sans sexe renseigné : ${counts.missingSex > 1 ? "ils n'apparaissent" : "il n'apparaît"} que dans «\u00a0Tous\u00a0» et «\u00a0Actifs\u00a0». Complétez ${counts.missingSex > 1 ? "leur fiche" : "sa fiche"}.`
-  : "";
+// 23/12/2026 (Pacifique, « Sexe obligatoire ») : l'ancienne alerte orange « élèves actifs sans sexe » est remplacée par
+// le message « sexe à vérifier » (components/ui/SexToVerifyMark.tsx).

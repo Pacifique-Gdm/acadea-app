@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { SchoolClassRecord, Student } from "../types";
-import { analyseImportRows, IMPORT_HEADERS, parseBirthDate, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type CellValue } from "./studentExcelImport";
+import { analyseImportRows, IMPORT_HEADERS, IMPORT_SEX_DEFAULT_NOTE, parseBirthDate, PHONE_IGNORED_MESSAGE, schoolPlacementChoices, type CellValue } from "./studentExcelImport";
 import { studentsToPlace } from "./studentPlacement.js";
 import { feeAppliesToStudent } from "./feeTargets";
 import { feeAppliesToStudent as statsFeeAppliesToStudent } from "./stats";
@@ -39,7 +39,8 @@ describe("lecture du fichier et contrôle ligne par ligne", () => {
   const line = (n: number) => result.rows.find((row) => row.line === n)!;
 
   it("compte prêts, à placer et à corriger (lignes vides ignorées, numéros de ligne Excel)", () => {
-    expect([result.ready, result.toPlace, result.refused]).toEqual([4, 1, 6]);
+    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : la ligne 6 (Sexe vide) n'est plus refusée : prête, Masculin à vérifier.
+    expect([result.ready, result.toPlace, result.refused]).toEqual([5, 1, 5]);
     expect(result.rows.map((row) => row.line)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]);
   });
 
@@ -56,8 +57,19 @@ describe("lecture du fichier et contrôle ligne par ligne", () => {
     expect(line(5).message).toBe("Classe inconnue : « 1ère Sciences » n'existe pas. L'élève sera créé dans « Élèves à placer », sans classe : placez-le ensuite.");
   });
 
+  it("Sexe vide (23/12/2026) : « Masculin » par défaut, marque « sexe à vérifier » et mention dans le rapport", () => {
+    expect(line(6)).toMatchObject({ state: "ready", sexe: "M", sexToVerify: true, message: IMPORT_SEX_DEFAULT_NOTE });
+    expect(line(2).sexToVerify).toBeUndefined();
+    const other = analyse([["Kasa", "Mbo", "Lea", "X", "05/04/2017", "3ème Primaire", "", "", ""]]);
+    expect(other.rows[0]).toMatchObject({ state: "refused" });
+    expect(other.rows[0].sexToVerify).toBeUndefined();
+    // Les autres cases obligatoires restent obligatoires.
+    const emptyBirth = analyse([["Kasa", "Mbo", "Lea", "", "", "3ème Primaire", "", "", ""]]);
+    expect(emptyBirth.rows[0]).toMatchObject({ state: "refused" });
+    expect(emptyBirth.rows[0].message).toMatch(/^Case vide : /);
+  });
+
   it("refus : case vide, option et sous-classe manquantes, date impossible, élève déjà existant", () => {
-    expect(line(6).message).toBe("Case vide : Sexe.");
     expect(line(7).message).toBe("Option manquante : choisissez Scientifique, Commerciale ou Pédagogie.");
     expect(line(8).message).toBe("Sous-classe manquante : A ou B.");
     expect(line(10).message).toBe("Date de naissance illisible : le 31/02 n'existe pas.");

@@ -19,7 +19,9 @@ import { canonicalAnnualClassName, isEligibleForAnnualTransition, isImmediatelyP
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import { useStudentPage } from "../../hooks/useStudentPage";
 import { countStudentStatusesWithFallback, loadAllStudentResults, STUDENT_SOURCE_PAGE_SIZE, studentQueryKey, type StudentArchiveFilter, type StudentQueryFilters } from "../../services/studentPagination";
-import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
+import { studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
+import { listStudentsWithSexToVerify } from "../../services/studentSexToVerify";
+import { SexToVerifyNotice } from "../../components/ui/SexToVerifyMark";
 import { studentOptionFilterChoices } from "./studentOptionFilterChoices";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
@@ -157,6 +159,19 @@ export function StudentsModule({
   const statusCounts = useStudentStatusCounts(studentQueryKey({ ...studentFilters, archive: "all" }), () => countStudentStatusesWithFallback(studentFilters, yearData.students));
   const students = studentPage.students;
   const visibleStudents = students;
+  // 23/12/2026 (Pacifique, « Sexe obligatoire ») : remplace l'ancienne alerte orange « élèves actifs sans sexe ».
+  // Administrateur et Secrétaire : élèves mis « Masculin » par défaut (import sans sexe), à vérifier ; relu après chaque
+  // enregistrement (la liste disparaît quand plus aucune fiche n'est à vérifier).
+  const showSexToVerify = ["school_admin", "secretary"].includes(user.role) && year.status === "active";
+  const [sexToVerify, setSexToVerify] = useState<Student[]>([]);
+  useEffect(() => {
+    if (!showSexToVerify) { setSexToVerify([]); return undefined; }
+    let active = true;
+    void listStudentsWithSexToVerify(school.id, year.id, yearData.students)
+      .then((list) => { if (active) setSexToVerify(list.filter((student) => !allowedSectionsKey || allowedSectionsKey.split("|").includes(student.section ?? getClassSection(student.className)))); })
+      .catch(() => { if (active) setSexToVerify([]); });
+    return () => { active = false; };
+  }, [allowedSectionsKey, school.id, showSexToVerify, students, year.id, yearData.students]);
   const page = studentPage.page;
   const pageCount = studentPage.pageCount;
   const studentRecords = useMemo(() => {
@@ -382,7 +397,7 @@ export function StudentsModule({
         {/* 16/12/2026 (Pacifique) : plus de texte bleu « Aucune option disponible… » (section, classe ou classes accessibles) :
             la liste grisée affiche déjà « Aucune option » et la section ou la classe choisie reste visible dans sa liste. */}
         <ErrorNotice error={pdfError} onRetry={() => void printStudentsPdf()} />
-        {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
+        <SexToVerifyNotice kind="student" items={sexToVerify.map((student) => ({ id: student.id, label: [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ") + (student.matricule ? ` (${student.matricule})` : "") }))} onOpen={onOpenStudent} />
         {studentPage.error && <LoadErrorCard readiness={{ pending: true, error: studentPage.error, retry: studentPage.retry }} load="Les élèves n'ont pas pu être chargés" />}
         {studentPage.loading && students.length === 0 && <LoadingSkeleton label="Chargement des élèves…" shape="rows" count={5} />}
         <ReliefTable simple barreEnHautALHorizontale><div className="max-w-full overflow-x-auto rounded border border-slate-200 bg-white">

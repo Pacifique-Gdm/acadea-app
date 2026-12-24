@@ -18,7 +18,7 @@ class MemoryDb {
     return result;
   }
 }
-const body = { action: "create-service-personnel", schoolId: "school-a", name: "Vigile E2E", phone: "+243812345678", jobTitle: "Vigile" };
+const body = { action: "create-service-personnel", schoolId: "school-a", name: "Vigile E2E", gender: "M", phone: "+243812345678", jobTitle: "Vigile" };
 function seeded() {
   const db = new MemoryDb();
   db.values.set("schools/school-a", { status: "active" });
