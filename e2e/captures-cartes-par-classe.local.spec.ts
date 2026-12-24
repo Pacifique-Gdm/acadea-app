@@ -26,20 +26,24 @@ test("Présence : une carte par classe, écran et PDF", async ({ browser }) => {
     await page.route("**/*", (route) => ["127.0.0.1", "localhost"].includes(new URL(route.request().url()).hostname) || !route.request().url().startsWith("http") ? route.continue() : route.abort());
     await page.goto(`/e2e/fixtures/cartes-par-classe.html?theme=${theme}`);
     const cartes = page.locator("[data-attendance-class]");
-    await expect(cartes).toHaveCount(3);
-    for (let index = 0; index < 3; index += 1) {
+    // 5ème Primaire : 2 élèves sans sous-classe, puis 10 de sous-classes fermées A et B = deux cartes (regroupement d'avant).
+    await expect(cartes).toHaveCount(4);
+    const matricules = await cartes.locator("tbody tr td:nth-child(2) span").allTextContents();
+    expect(matricules, `${nom} : tous les élèves`).toHaveLength(36);
+    expect(new Set(matricules).size, `${nom} : aucun élève en double`).toBe(36);
+    for (let index = 0; index < 4; index += 1) {
       const carte = cartes.nth(index);
       await carte.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await page.waitForTimeout(400);
       const titre = (await carte.locator("h2").textContent())!;
-      const melange = titre.startsWith("5ème");
+      const melange = index === 3;
       const colonnes = await carte.locator("th").evaluateAll((cells) => cells.map((cell) => cell.firstChild?.textContent ?? ""));
       const barre = await carte.evaluate((el) => {
         const boite = el.querySelector<HTMLElement>(".overflow-x-auto")!;
         const rail = el.querySelector<HTMLElement>(".relief-barre")?.getBoundingClientRect();
         return { defile: boite.scrollWidth > boite.clientWidth + 1, visible: Boolean(rail && rail.height > 0 && rail.top >= 0 && rail.bottom <= window.innerHeight), debordePage: document.documentElement.scrollWidth - window.innerWidth };
       });
-      mesures[`${nom}-${titre}`] = { colonnes, barre };
+      mesures[`${nom}-carte${index + 1}-${titre}`] = { colonnes, barre };
       await page.screenshot({ path: join(OUT, `presence-${nom}-carte${index + 1}.png`) });
       expect(colonnes.slice(0, melange ? 4 : 3), `${nom} ${titre}`).toEqual(["N°", "Nom et post-nom", "Sexe", ...(melange ? ["Sous-classe"] : [])]);
       expect(JOURS, `${nom} ${titre}`).toContain(colonnes[melange ? 4 : 3]);

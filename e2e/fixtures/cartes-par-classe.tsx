@@ -15,7 +15,7 @@ const school = { id: "ecole-essai", name: "Complexe Scolaire Essai", schoolType:
 const year = { id: "annee-essai", name: "2026-2027", schoolId: "ecole-essai" } as unknown as SchoolYear;
 const noms = ["Kabeya", "Ilunga", "Mwamba", "Ngalula", "Tshibangu", "Kalala", "Mbuyi", "Kasongo", "Lukusa", "Mutombo", "Banza", "Kapinga"];
 const prenoms = ["Béatrice", "Jean", "Grâce", "Paul", "Ruth", "David", "Esther", "Joël", "Sarah", "Daniel", "Merveille", "Caleb"];
-// Deux classes à option, puis une classe entière dont les sous-classes A et B sont fermées : sa carte les mélange.
+// Deux classes à option, puis une classe dont les sous-classes A et B sont fermées : leurs 10 élèves partagent une carte, les 2 autres ont la leur.
 const groupes = [
   { className: "1ère Humanité", option: "Mécanique", section: "Secondaire" },
   { className: "1ère Humanité", option: "Pédagogie générale", section: "Secondaire" },
