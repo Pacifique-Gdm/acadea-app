@@ -20,12 +20,18 @@ for (const etat of AVANT ? ["non-connectee"] as const : ["non-connectee", "conne
     await page.clock.setFixedTime(new Date("2026-12-24T09:00:00Z"));
     const connection = ETATS[etat];
     const overview = { scope: "teachers", numbers: [], teachers: [], people, passages: [], pending: [], terminals: [], timeZone: "Africa/Kinshasa", connection };
-    await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), (route) => route.fulfill({ contentType: "text/javascript", body:
-      `export const requestBiometricConnection = async () => (${JSON.stringify(connection)}); export const requestBiometricOverview = async () => (${JSON.stringify(overview)});` }));
+    // Le vrai fichier est gardé (d'autres écrans en utilisent le reste) ; seules ces deux réponses du serveur sont fictives.
+    await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text())
+        .replace(/export (async )?function requestBiometricOverview\b/, "$1function requestBiometricOverviewServeur")
+        .replace(/export (async )?function requestBiometricConnection\b/, "$1function requestBiometricConnectionServeur");
+      await route.fulfill({ response, body: `${body}\nexport const requestBiometricConnection = async () => (${JSON.stringify(connection)}); export const requestBiometricOverview = async () => (${JSON.stringify(overview)});` });
+    });
     for (const ecran of ["eleves", "personnel"] as const) for (const largeur of [320, 360, 390, 430, 1440]) {
       await page.setViewportSize({ width: largeur, height: largeur >= 1024 ? 900 : 780 });
       await page.goto(`/e2e/fixtures/presence-sans-terminal.html?ecran=${ecran}&theme=${theme}`);
-      await page.waitForSelector(ecran === "eleves" ? "[data-attendance-class]" : "[data-staff-attendance-sheet]");
+      await page.waitForSelector(ecran === "eleves" ? "[data-attendance-class]" : "[data-staff-attendance-sheet]", { timeout: 60_000 });
       await page.waitForTimeout(400);
       const nom = `${ecran}-${etat}-${theme}-${largeur}`;
       await page.screenshot({ path: join(OUT, `${nom}.png`), fullPage: true });
