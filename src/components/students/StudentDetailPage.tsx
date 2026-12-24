@@ -28,6 +28,7 @@ import { hasTypedText } from "../ui/typedFields";
 import { sexLabel } from "../../utils/sexLabel";
 import { Matricule } from "../ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
+import { SexToVerifyMark } from "../ui/SexToVerifyMark";
 
 const BACK_LABEL = "Retour à la liste des élèves";
 /** À l'écran seulement : la base, les imports et les exports gardent M / F. */
@@ -279,6 +280,7 @@ export function StudentDetailPage({
       <section className="grid min-w-0 gap-4">
         <FormPanel title="Informations générales">
           <Metric label="Sexe" value={sexLabel(student.sexe)} />
+          {student.sexToVerify && <SexToVerifyMark who="student" />}
           <Metric label="Date de naissance" value={displayStudentBirthDate(student.birthDate)} />
           <Metric label="Adresse" value={student.address?.trim() || "Non renseignée"} />
           {!showParent ? null : parentLoading ? <LoadingSkeleton label="Chargement du parent…" shape="rows" count={1} /> : parentError ? <ErrorNotice error={parentError} /> : parent && canManageParentLink ? (

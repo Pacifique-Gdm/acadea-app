@@ -3,7 +3,8 @@
 // Disposition EXACTE du modèle HikVision « Person Information Template.xlsx » : une feuille « Sheet1 », lignes 1 à 9 =
 // les règles du modèle (texte recopié tel quel, tabulation de début comprise), ligne 10 = les titres, puis une
 // personne par ligne à partir de la ligne 11. Le fichier est fabriqué sur l'appareil ; rien n'est gardé sur le serveur.
-// Aucune donnée inventée : une personne sans matricule, sans sexe clair ou au nom trop long va dans le compte rendu.
+// Aucune donnée inventée : une personne sans matricule, sans sexe clair ou au nom trop long va dans le compte rendu
+// (élèves : sexe toujours présent depuis « Sexe obligatoire », 23/12/2026 ; « Masculin » par défaut s'il manquait).
 import type { SchoolClassRecord, SchoolSection, Student } from "../types";
 import { formatOperationalStudentClassName } from "../services/schoolSubclasses";
 import { getStudentSection } from "./studentClasses";
@@ -111,7 +112,9 @@ export function studentTerminalExport(input: { schoolId: string; schoolYearId: s
   return split(chosen.filter((student) => !toPlaceIds.has(student.id)).map((student) => personRow({
     name: joinName(student.nom, student.postnom, student.prenom),
     matricule: student.matricule,
-    gender: student.sexe,
+    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : un élève a toujours un sexe (Masculin par défaut s'il manquait,
+    // avec la marque « sexe à vérifier ») : plus aucun élève signalé « sexe manquant » dans le compte rendu.
+    gender: terminalGender(student.sexe) ? student.sexe : "M",
     organization: terminalOrganization(schoolName, terminalClassLabel(student, classes)),
   })), toPlace.length);
 }

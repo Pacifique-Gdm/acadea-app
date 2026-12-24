@@ -297,7 +297,7 @@ describe("vrai fichier LibreOffice 26.8.3", () => {
       [5, "ready", '=HYPERLINK("http://exemple.invalid")', "-Ngoy", "@Sarah", "2010-06-21", ""],
       [6, "to-place", "+Nsimba", "Lukusa", "Esther", "2009-11-11", "Classe inconnue : « 1ère Sciences » n'existe pas. L'élève sera créé dans « Élèves à placer », sans classe : placez-le ensuite."],
       [7, "ready", "Kanku", "Ngalula", "Bénédicte", "2016-12-31", ""],
-      [8, "refused", "Mukendi", "Kasongo", "Patrick", "2017-04-05", "Case vide : Sexe."],
+      [8, "ready", "Mukendi", "Kasongo", "Patrick", "2017-04-05", "Sexe vide : « Masculin » mis par défaut, sexe à vérifier."],
     ]);
     expect(result.rows[0].choice).toMatchObject({ className: "1ère Primaire", subClassId: "p1a" });
     expect(result.rows[2].choice).toMatchObject({ className: "1ère Humanité", option: "Scientifique" });

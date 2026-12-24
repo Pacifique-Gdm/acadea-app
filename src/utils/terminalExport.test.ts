@@ -54,6 +54,8 @@ describe("fichier pour le terminal : disposition exacte du modèle HikVision", (
       ["ACD270152", "Complexe Scolaire Essai/1ère année primaire", "Kabeya Mutombo Béatrice", "2"],
       ["ACD270153", "Complexe Scolaire Essai/1ère année primaire", "Ilunga Mutombo Jean", "1"],
       ["ACD270154", "Complexe Scolaire Essai/4ème Mécanique", "Mwamba Mutombo Béatrice", "1"],
+      // 23/12/2026 (Pacifique, « Sexe obligatoire ») : ancienne fiche sans sexe : « Masculin » (1), plus jamais écartée.
+      ["ACD270155", "Complexe Scolaire Essai/1ère année primaire", "Sans Mutombo Sexe", "1"],
     ]);
     // Matricules et sexe en TEXTE (jamais un nombre) ; Contact, Email, dates, Card No., Room No., Floor No. vides.
     const xml = strFromU8(files["xl/worksheets/sheet1.xml"]);
@@ -91,10 +93,13 @@ describe("ce qui va dans le fichier, et le compte rendu", () => {
     expect([terminalGender("M"), terminalGender("F"), terminalGender("Autre"), terminalGender(undefined)]).toEqual(["1", "2", null, null]);
   });
 
-  it("sans sexe, sans matricule ou nom trop long : jamais inventé, dans le compte rendu (nom + ce qui manque)", () => {
-    const { leftOut } = studentTerminalExport({ ...input, choice: { kind: "school" } });
+  it("sans matricule ou nom trop long : jamais inventé, dans le compte rendu (nom + ce qui manque)", () => {
+    const { rows, leftOut } = studentTerminalExport({ ...input, choice: { kind: "school" } });
+    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : un élève a toujours un sexe ; une ancienne fiche sans sexe sort
+    // « Masculin » (1) et n'est plus signalée « sexe manquant ».
+    expect(rows.find((row) => row.name === "Sans Mutombo Sexe")?.gender).toBe("1");
+    expect(leftOut.some((item) => item.missing === "sexe manquant")).toBe(false);
     expect(leftOut).toEqual([
-      { name: "Sans Mutombo Sexe", missing: "sexe manquant" },
       { name: "Sans Mutombo Matricule", missing: "matricule manquant" },
       { name: `${"N".repeat(70)} Mutombo Béatrice`, missing: `nom trop long (${70 + 17} caractères, ${MAX_NAME_LENGTH} au plus)` },
     ]);
