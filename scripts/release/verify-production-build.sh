@@ -5,7 +5,7 @@
 set -u
 URL="$1"; SHA="$2"; SCOPE="pacifique-gdms-projects"; DEPLOY_DIR="${ACADEA_DEPLOY_DIR:-C:/Users/Pacifique BILOMBI/Documents/AC-production-deploy}"
 WORK="$(cygpath -m "$(mktemp -d)")"; ok=0; ko=0
-get() { (cd "$DEPLOY_DIR" && MSYS_NO_PATHCONV=1 timeout 90 vercel curl "$1" --deployment "$URL" --scope "$SCOPE" -- -s -o "$2" -w "%{http_code}" "${@:3}" 2>/dev/null); }
+get() { (cd "$DEPLOY_DIR" && MSYS_NO_PATHCONV=1 timeout 300 vercel curl "$1" --deployment "$URL" --scope "$SCOPE" -- -s --compressed -o "$2" -w "%{http_code}" "${@:3}" 2>/dev/null); }
 check() { if [ "$2" = "1" ]; then echo "  OK   $1"; ok=$((ok+1)); else echo "  ÉCHEC $1"; ko=$((ko+1)); fi; }
 
 code=$(get /version.json "$WORK/v.json"); v=$(node -e 'try{console.log(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).version)}catch{console.log("")}' "$WORK/v.json")

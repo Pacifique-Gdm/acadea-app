@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.97.0] — 2026-12-23 — Fonctionnalité
+- Directeur de discipline : présence manuelle par classe dans un tiroir (Tout cocher, Tout décocher, une présence existante n'est jamais remplacée) ; Sanctions sur une seule ligne au téléphone
+- Fiches d'élève : PDF en icône seule et bande des totaux nette dans Contrôle (montants inchangés) ; carte du haut de la fiche Élèves (photo réduite, informations à droite, classe une seule fois)
+
 ## [1.96.6] — 2026-12-23 — Correction
 - Retour en arrière : ✕, Retour du téléphone et Annuler ferment un seul niveau dans tous les tiroirs et formulaires
 
