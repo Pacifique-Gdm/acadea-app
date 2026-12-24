@@ -598,14 +598,35 @@ function keyAudit(db, caller, terminal, action, nowIso) {
  * Crée (ou remplace) une clé. La clé n'est montrée qu'une fois ; seul son hash est gardé.
  * Sans nom d'appareil : la clé de l'appareil « PC » (fiche <terminal>, comme avant).
  * Avec un nom : un nouvel appareil, avec sa propre fiche <terminal>__<appareil> ; la clé du PC ne change pas.
+ * Avec un appareil déjà connu (24/12/2026) : sa clé seule est remplacée ; l'ancienne est refusée dès l'envoi suivant,
+ * les autres appareils continuent, son nom et son dernier envoi sont gardés.
  */
-export async function issueTerminalKey({ db, caller, terminalId, deviceName, nowMs = Date.now() }) {
+export async function issueTerminalKey({ db, caller, terminalId, deviceName, deviceId: knownDeviceId, nowMs = Date.now() }) {
   if (caller?.role !== "super_admin") throw refuse(403, "permission-denied", "Action réservée au super administrateur.");
   const terminal = await readTerminalForKey(db, terminalId);
   if (terminal.replacedByTerminalId || terminal.status === "disabled") throw refuse(409, "terminal-disabled", "Terminal remplacé ou désactivé : aucune clé.");
   const key = generateTerminalKey();
   const nowIso = new Date(nowMs).toISOString();
   const batch = db.batch();
+  if (knownDeviceId !== undefined && knownDeviceId !== null && knownDeviceId !== "" && knownDeviceId !== PC_DEVICE_ID) {
+    const devices = terminal.keyDevices && typeof terminal.keyDevices === "object" ? terminal.keyDevices : {};
+    const device = typeof knownDeviceId === "string" && /^[a-f0-9]{12}$/.test(knownDeviceId) && Object.hasOwn(devices, knownDeviceId) ? devices[knownDeviceId] : null;
+    if (!device) throw refuse(404, "device-not-found", "Appareil introuvable pour ce terminal.");
+    const name = normalizeDeviceName(device.name);
+    const wasActive = device.status === "active";
+    if (!wasActive) {
+      // Clé annulée puis recréée : mêmes limites qu'un nouvel appareil (nom libre, au plus 10 clés valables).
+      const active = Object.entries(devices).filter(([id, other]) => id !== PC_DEVICE_ID && id !== knownDeviceId && other?.status === "active");
+      if (active.some(([, other]) => String(other.name ?? "").toLowerCase() === name.toLowerCase())) throw refuse(409, "device-name-taken", "Un appareil de ce terminal porte déjà ce nom.");
+      if (active.length + (terminal.keyStatus === "active" ? 1 : 0) >= MAX_ACTIVE_DEVICES) throw refuse(409, "too-many-devices", `Au plus ${MAX_ACTIVE_DEVICES} appareils par terminal.`);
+    }
+    batch.set(db.doc(`biometricTerminalKeys/${deviceKeyDocId(terminal.id, knownDeviceId)}`), { terminalId: terminal.id, schoolId: terminal.schoolId, deviceId: knownDeviceId, deviceName: name, keyHash: hashTerminalKey(key), status: "active", issuedAt: nowIso, issuedBy: caller.uid, revokedAt: null, revokedBy: null });
+    batch.update(db.doc(`biometricTerminals/${terminal.id}`), { [`keyDevices.${knownDeviceId}.status`]: "active", [`keyDevices.${knownDeviceId}.issuedAt`]: nowIso, [`keyDevices.${knownDeviceId}.revokedAt`]: null, updatedAt: nowIso, updatedBy: caller.uid });
+    const [auditRef, audit] = keyAudit(db, caller, terminal, `${wasActive ? "Clé remplacée" : "Clé recréée"} pour l'appareil « ${name} »`, nowIso);
+    batch.set(auditRef, audit);
+    await batch.commit();
+    return { terminalId: terminal.id, deviceId: knownDeviceId, deviceName: name, key, issuedAt: nowIso };
+  }
   if (deviceName !== undefined && deviceName !== null && deviceName !== "") {
     const name = normalizeDeviceName(deviceName);
     const devices = terminal.keyDevices && typeof terminal.keyDevices === "object" ? terminal.keyDevices : {};
