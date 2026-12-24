@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { lastTerminalSend } from "../biometrics/presenceDesk";
 
-const NBSP = String.fromCharCode(0xa0);
 const read = (path: string) => readFileSync(path, "utf8");
 
 describe("petit lot 1.86.2", () => {
