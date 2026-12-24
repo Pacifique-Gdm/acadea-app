@@ -90,6 +90,9 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "champ {value}",
         "champ {value}",
       ],
+      "modules/menu/SubRubricsPanel": [
+        "liste {line.mode} · champ {line.value}",
+      ],
       "modules/menu/SocialSubRubrics": [
         "liste Mode ${line.name} · champ Valeur ${line.name} · bouton Retirer la ligne ${line.name}",
         "champ Valeur ${line.name} · bouton Retirer la ligne ${line.name}",
@@ -376,6 +379,11 @@ describe("preuve : le test devient rouge", () => {
   ])("%s", (_, body) => { expect(screen(body).outside).toHaveLength(1); });
   it("rangée cachée dans une variable, une condition ou un autre composant", () => {
     expect(check({ "modules/essai/Ecran": 'const Choix = () => <select value={classe} />; export function Ecran() { const pdf = <button>PDF</button>; return ok ? <div className="flex"><Choix />{pdf}</div> : null; }' }, []).outside).toHaveLength(1);
+  });
+  it("rangée dont la disposition vient d'un autre fichier ou d'un style", () => {
+    const two = "<button>Annuler</button><button>Répartir</button>";
+    expect(check({ "modules/essai/mots": 'export const BUTTON_ROW = "grid grid-cols-2 gap-2";', "modules/essai/Ecran": `export const Ecran = () => <div className={BUTTON_ROW}>${two}</div>;` }, []).outside).toHaveLength(1);
+    expect(screen('<div className="grid gap-1" style={{ gridTemplateColumns: colonnes }}>{jours.map((jour) => <button key={jour}>{jour}</button>)}</div>').outside).toHaveLength(1);
   });
   it("le cadre autour d'une rangée ne compte pas à sa place", () => {
     const rows = scan({ "modules/essai/Ecran": `export const Ecran = () => <div className="flex"><div className="grid grid-cols-2">${filters}</div></div>;` }).rows;

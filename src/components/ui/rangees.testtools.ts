@@ -119,9 +119,9 @@ export function scan(sources: Record<string, string>) {
   /** Un composant qui met ses enfants dans la barre commune (TwoButtons) vaut la barre elle-même. */
   const wrapsBar = new Set([...shared].filter(([, defs]) => defs.some(({ body }) => /<ButtonBar\b[^]*\{children\}/.test(body.getText()))).map(([name]) => name));
   const isBar = (el: El) => tagOf(el) === "ButtonBar" || wrapsBar.has(tagOf(el));
-  /** Classes d'un élément ; une constante du fichier (« BUTTON_ROW ») est remplacée par son texte. */
+  /** Classes d'un élément ; une constante du fichier, ou importée d'un autre (« BUTTON_ROW »), est remplacée par son texte. */
   const classes = (el: El, file: string) => attr(el, "className").replace(/\b[A-Za-z_]\w*\b/g, (word) => {
-    const body = local.get(`${file}#${word}`)?.[0]?.body;
+    const body = (local.get(`${file}#${word}`) ?? (/^[A-Z][A-Z\d_]+$/.test(word) ? shared.get(word) : undefined))?.[0]?.body;
     return body && (ts.isStringLiteral(body) || ts.isNoSubstitutionTemplateLiteral(body)) ? `"${body.text}"` : word;
   });
   const layoutOf = (el: El, file: string): Layout => {
@@ -129,6 +129,7 @@ export function scan(sources: Record<string, string>) {
     const name = classes(el, file), all = opening(el).attributes.getText();
     if (/data-(page-line|drawer-line|barre-haut|line-group|drawer-line-group)|equal-row/.test(all)) return "ligne";
     if (/(^|[\s"'`{])(inline-)?flex(?![\w-])/.test(name) && !/(^|[\s"'`])flex-col\b/.test(name)) return "ligne";
+    if (/gridTemplateColumns|gridAutoFlow/.test(attr(el, "style"))) return "ligne";
     if (/grid-cols-(?!1\b)|grid-flow-col|auto-cols-|:flex-row|:flex\b|\bbutton-pair\b/.test(name)) return "ligne";
     if (/(^|[\s"'`])(grid|flex-col|space-y-\S+)(?=[\s"'`]|$)/.test(name)) return "empilée";
     return "suite";
