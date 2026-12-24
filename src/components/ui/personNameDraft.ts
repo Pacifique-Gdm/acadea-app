@@ -2,7 +2,7 @@
 // partout où un compte ou une fiche de personne (hors élèves) est créé ou modifié. Obligatoires : Nom, Post-nom ou
 // Prénom, et Sexe. Le nom enregistré reste « Nom Post-nom Prénom ». Une ancienne fiche dont le sexe vaut autre chose
 // (« Autre ») garde sa valeur : elle reste proposée dans la liste.
-import { joinPersonName, personNameProblem, suggestedLoginEmail } from "../../../api/_lib/personName.js";
+import { joinPersonName, personNameEditProblem, personNameProblem, sameNameParts, suggestedLoginEmail } from "../../../api/_lib/personName.js";
 
 export type PersonNameDraft = { lastName: string; middleName: string; firstName: string; gender: string };
 
@@ -29,6 +29,17 @@ export const personNameOf = (draft: PersonNameDraft): string => joinPersonName(d
 export function personNameDraftProblem(draft: PersonNameDraft, keptGender = ""): string {
   return personNameProblem(draft, keptGender && draft.gender === keptGender ? "M" : draft.gender);
 }
+
+/** 24/12/2026 : modification d'un compte ou d'une fiche ; un ancien nom resté dans une seule case ne bloque rien s'il n'est pas touché. */
+export function personNameDraftEditProblem(draft: PersonNameDraft, previous: Pick<PersonNameDraft, "lastName" | "middleName" | "firstName">, keptGender = ""): string {
+  return personNameEditProblem(draft, previous, keptGender && draft.gender === keptGender ? "M" : draft.gender);
+}
+
+/** Ancien nom complet dans la seule case « Nom », pas encore touché : l'écran l'explique. */
+export function oldNameInOneBox(draft: PersonNameDraft, previous: Pick<PersonNameDraft, "lastName" | "middleName" | "firstName">): boolean {
+  return !previous.middleName.trim() && !previous.firstName.trim() && sameNameParts(draft, previous);
+}
+export const OLD_NAME_MESSAGE = "Ancien compte : le nom complet est dans la case «\u00a0Nom\u00a0». Vous pouvez enregistrer le sexe ou le téléphone sans y toucher. Pour corriger le nom, remplissez aussi «\u00a0Post-nom\u00a0» ou «\u00a0Prénom\u00a0».";
 
 /** Ce que le serveur reçoit : les 3 cases et le sexe. */
 export const personNamePayload = (draft: PersonNameDraft) => ({
