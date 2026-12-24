@@ -1,3 +1,5 @@
+import { absenceCountedOn } from "../../../api/_lib/attendanceConnection.js";
+import { rememberedAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { OfflineAccess } from "../../services/offlineAccess";
 import { loadOfflineContext, type OfflineContext } from "../../services/offlineContext";
@@ -40,6 +42,9 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
   const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [attendanceStatus, setAttendanceStatus] = useState<"present" | "absent" | "late">("present");
   const [reason, setReason] = useState("");
+  // 24/12/2026 (Pacifique) : pas d'absence sans terminal connecté, ni avant le premier envoi (le serveur le revérifie).
+  const canMarkAbsent = role === "discipline_director" && absenceCountedOn(rememberedAttendanceConnection(scope.schoolId), attendanceDate);
+  useEffect(() => { if (!canMarkAbsent && attendanceStatus === "absent") setAttendanceStatus("present"); }, [attendanceStatus, canMarkAbsent]);
   const [classId, setClassId] = useState("");
   const [chosenSection, setChosenSection] = useState<SchoolSection | "">("");
   const [nom, setNom] = useState("");
@@ -146,7 +151,7 @@ function ScopedOfflineDraftForms({ scope, role }: { scope: OfflineScope; role: O
     {role === "discipline_director" && <>
       <select className="input" aria-label="Élève" value={studentId} onChange={(event) => setStudentId(event.target.value)}><option value="">Choisir un élève</option>{students.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
       <input className="input" aria-label="Date de présence" type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} />
-      <select className="input" aria-label="Présence" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option><option value="absent">Absent</option><option value="late">En retard</option></select>
+      <select className="input" aria-label="Présence" value={attendanceStatus} onChange={(event) => setAttendanceStatus(event.target.value as typeof attendanceStatus)}><option value="present">Présent</option>{canMarkAbsent && <option value="absent">Absent</option>}<option value="late">En retard</option></select>
       <input className="input" aria-label="Motif manuel" value={reason} onChange={(event) => setReason(event.target.value)} />
     </>}
     {(role === "school_admin" || role === "secretary") && <>

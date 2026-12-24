@@ -10,6 +10,7 @@
 // collection fermée à tous les écrans (règle générale « tout refuser » de firestore.rules).
 // L'école vient TOUJOURS de la fiche du terminal reconnu par sa clé, jamais de l'envoi.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { getClassSection } from "./timetableValidationBundle.js";
 import { normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
 
@@ -544,7 +545,10 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, nowM
   const clockNeedsCheck = lastDrift === null ? terminal.clockNeedsCheck === true : Math.abs(lastDrift) >= CLOCK_REVIEW_SECONDS;
   // Version d'Acadéa Sync de CET appareil, à côté de son dernier envoi ; sans version (ou version refusée), rien ne change.
   const version = cleanSyncVersion(syncVersion);
+  // 24/12/2026 (Pacifique) : jour du premier envoi, pour ne compter les absences qu'à partir de là. Noté une seule fois par école.
+  const firstSyncNoted = terminal.firstSync?.schoolId === schoolId && terminal.firstSync.at;
   const terminalPatch = {
+    ...(firstSyncNoted ? {} : { firstSync: { schoolId, at: await firstSyncOf(db, terminal) ?? nowIso } }),
     lastSyncAt: nowIso, updatedAt: nowIso, clockNeedsCheck,
     // Dernier envoi de CET appareil, gardé sur la fiche du terminal (jamais sur la fiche de la clé).
     [`keyDevices.${deviceId}.lastSyncAt`]: nowIso, lastSyncDeviceId: deviceId,
@@ -908,6 +912,7 @@ export async function readBiometricOverview({ db, caller, body }) {
     }
   }
   const people = await listDeskPeople(db, actor, schoolId, enrollments);
+  const connection = await readAttendanceConnection({ db, schoolId, timeZone: resolveSchoolTimeZone(actor.school.timeZone) });
   let teachers = [];
   if (actor.teachers) {
     const snapshot = await db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get();
@@ -917,12 +922,19 @@ export async function readBiometricOverview({ db, caller, body }) {
   }
   return {
     scope: actor.role === STUDENT_DESK_ROLE ? "students" : "teachers",
-    numbers: numberRows, teachers, people, timeZone: resolveSchoolTimeZone(actor.school.timeZone),
+    connection, numbers: numberRows, teachers, people, timeZone: resolveSchoolTimeZone(actor.school.timeZone),
     passages: passageRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     pending: pendingRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     terminals: terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
       .map(({ id, name, location, status, lastSyncAt, timeZoneMismatch, clockNeedsCheck, replacedByTerminalId, verificationRule }) => ({ id, name: name ?? "", location: location ?? "", status: status ?? "unconfigured", lastSyncAt: lastSyncAt ?? null, timeZoneMismatch: timeZoneMismatch === true, clockNeedsCheck: clockNeedsCheck === true, replaced: Boolean(replacedByTerminalId), verificationRule: VERIFICATION_RULES.includes(verificationRule) ? verificationRule : DEFAULT_VERIFICATION_RULE })),
   };
+}
+
+/** École connectée à un terminal ? Lecture légère pour l'écran Présence (mêmes droits que le tableau du jour). */
+export async function readBiometricConnection({ db, caller, body }) {
+  const schoolId = typeof body?.schoolId === "string" ? body.schoolId.trim() : "";
+  const actor = await resolveDeskActor(db, caller, schoolId);
+  return readAttendanceConnection({ db, schoolId, timeZone: resolveSchoolTimeZone(actor.school.timeZone) });
 }
 
 // Comptes du personnel de l'école (tous sauf parents et élèves).

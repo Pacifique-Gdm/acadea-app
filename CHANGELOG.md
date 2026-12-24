@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.3] — 2026-12-24 — Correction
+- Aucune absence pour une école sans terminal connecté, ni avant le premier envoi ; plus d'avertissement « sexe à vérifier »
+
 ## [1.98.2] — 2026-12-24 — Correction
 - Super admin, terminal : « Nouvelle clé » demande de taper à la main « GÉNÉRER UNE NOUVELLE CLÉ », pour chaque appareil ; la clé créée se montre sur la carte de l’appareil cliqué
 

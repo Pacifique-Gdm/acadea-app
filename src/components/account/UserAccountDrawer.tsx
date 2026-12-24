@@ -6,11 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { TerminalEnrollmentPanel } from "../biometrics/TerminalEnrollmentPanel";
 import { AdminDrawer, ErrorNotice, PasswordField, PersonNameFields, DEFAULT_PERSON_GENDER, emptyPersonName, personNameDraftEditProblem, oldNameInOneBox, OLD_NAME_MESSAGE, type PersonNameDraft } from "../ui";
-import { SexToVerifyMark } from "../ui/SexToVerifyMark";
 
 const PERSONNEL_ROLES = ["school_admin", "cashier", "discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"];
 /** 23/12/2026 (« Sexe obligatoire ») : membre du personnel sans sexe ou « sexe à vérifier » : la liste reste vide (« à vérifier »). */
-const sexPendingOf = (loaded: ManagedAccountDetail | null) => Boolean(loaded && PERSONNEL_ROLES.includes(loaded.account.role) && (!loaded.gender || loaded.sexToVerify));
+const sexPendingOf = (loaded: ManagedAccountDetail | null) => Boolean(loaded && PERSONNEL_ROLES.includes(loaded.account.role) && !loaded.gender);
 import { roleLabel } from "../../utils/roleLabels";
 import { isValidProvisioningPhone } from "../../utils/schoolAccountCredentials";
 import { generatePassword, loadManagedAccount, PASSWORD_MIN_LENGTH, saveManagedAccount, type ManagedAccount, type ManagedAccountDetail, type NameParts } from "../../services/userAccounts";
@@ -123,7 +122,6 @@ export function UserAccountDrawer({ userId, context, schoolId, administrator = f
       <ErrorNotice error={loadError} />
       {detail && <>
         <PersonNameFields value={parts} disabled={saving} onChange={setParts} />
-        {sexPending && <SexToVerifyMark who="personnel" inForm />}
         {oldNameInOneBox(parts, initialParts) && <Notice tone="info">{OLD_NAME_MESSAGE}</Notice>}
         {personnel && <p className="break-words text-xs text-slate-500">Mêmes cases que la fiche du personnel : le nom change dans le compte et dans la fiche en même temps.</p>}
         <TextField label="Téléphone" type="tel" value={phone} disabled={saving} onChange={setPhone} />

@@ -1,0 +1,20 @@
+// Page d'essai locale (24/12/2026) : présences d'une école SANS terminal connecté, puis connectée. Composants réels, données
+// fictives ; les réponses du serveur sont remplacées par l'essai. ?ecran=eleves|personnel&theme=clair|sombre
+import { createRoot } from "react-dom/client";
+import { DisciplineAttendanceDrawer } from "../../src/components/discipline/DisciplineAttendanceDrawer";
+import { StaffAttendanceSheet } from "../../src/modules/biometrics/StaffAttendanceSheet";
+import type { AttendanceRecord, School, SchoolYear, Student } from "../../src/types";
+import "../../src/styles.css";
+
+const params = new URLSearchParams(location.search);
+if (params.get("theme") === "sombre") { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
+const school = { id: "ecole-essai", name: "Complexe Scolaire Essai", schoolType: "Primaire uniquement", educationLevels: ["Primaire"], timeZone: "Africa/Kinshasa" } as unknown as School;
+const year = { id: "annee-essai", name: "2026-2027", schoolId: "ecole-essai" } as unknown as SchoolYear;
+const students = ["Kabeya", "Ilunga", "Mwamba", "Ngalula"].map((nom, index) => ({ id: `e${index}`, schoolId: "ecole-essai", schoolYearId: "annee-essai", nom, postnom: "Fictif", prenom: "", matricule: `ACD-27-010${index}`, className: "1ère année primaire", sexe: index % 2 ? "M" : "F", status: "ACTIVE" })) as unknown as Student[];
+// Lundi 21/12/2026 : un « présent » et un « absent » saisis à la main.
+const attendance = [["e0", "present"], ["e1", "absent"]].map(([studentId, status], index) => ({ id: `a${index}`, schoolId: "ecole-essai", schoolYearId: "annee-essai", studentId, attendanceDate: "2026-12-21", status, source: "manual", recordedAt: "2026-12-21T07:00:00Z" })) as unknown as AttendanceRecord[];
+
+createRoot(document.getElementById("root")!).render(<main className="grid min-w-0 gap-4 bg-[#f6f8fb] px-3 py-5 sm:px-6">
+  {params.get("ecran") === "personnel" ? <StaffAttendanceSheet school={school} />
+    : <DisciplineAttendanceDrawer students={students} attendance={attendance} school={school} year={year} onSaveManualAttendance={async () => ({ created: 0, existing: 0, failed: 0 })} loadDayPassages={async () => []} />}
+</main>);

@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Download, Search } from "lucide-react";
 import { requestBiometricOverview, type BiometricOverview } from "../../services/provisioning";
 import type { School } from "../../types";
+import { absenceCountedOn, NOT_CONNECTED_MESSAGE } from "../../../api/_lib/attendanceConnection.js";
+import { Notice } from "../../components/ui/Notice";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { ButtonLoading } from "../../components/ui/ButtonLoading";
@@ -13,7 +15,7 @@ import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import { renderAcadPdfPreview } from "../../utils/pdf";
 import { staffAttendancePdfSection } from "../../utils/attendancePdf";
 import { Card, Pill } from "./PresenceDeskPage";
-import { buildDaySheet, dayLateAfter, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
+import { buildDaySheet, dayLateAfter, dayText, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
 
 const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
 const timeLabel = (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}` : "—";
@@ -43,20 +45,24 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
   const passages = useMemo(() => overview?.passages ?? [], [overview]);
   const choices = useMemo(() => functionChoices(people), [people]);
   const shownPeople = useMemo(() => people.filter((person) => (!group || functionGroup(person) === group) && matchesSearch(person, query)), [people, group, query]);
-  const { rows, totals } = useMemo(() => buildDaySheet(shownPeople, passages), [shownPeople, passages]);
+  // 24/12/2026 (Pacifique) : fiche seulement pour une école connectée à un terminal ; absences à partir du premier envoi.
+  const connection = overview?.connection;
+  const connected = connection?.connected === true;
+  const absencesCounted = absenceCountedOn(connection, day);
+  const { rows, totals } = useMemo(() => buildDaySheet(shownPeople, passages, absencesCounted), [shownPeople, passages, absencesCounted]);
   const lateAfter = dayLateAfter(passages);
   const { lastSync, nothingReceived } = lastTerminalSend(overview?.terminals ?? [], passages.length);
   const zone = schoolZoneLabel(overview?.timeZone ?? zoneSource);
   const lastSyncText = lastSync ? dateHourText(lastSync, overview?.timeZone ?? zoneSource) : "";
   const description = [`Heure de ${zone}`, lateAfter ? `heure limite ${hourText(lateAfter)}` : "", lastSyncText ? `dernier envoi du terminal ${lastSyncText}` : nothingReceived ? "aucun envoi du terminal reçu" : ""].filter(Boolean).join(" · ")
-    + ". Absent = aucun passage ce jour de travail.";
+    + (absencesCounted ? ". Absent = aucun passage ce jour de travail." : `. Absences comptées à partir du ${dayText(connection?.since)}, jour du premier envoi du terminal.`);
 
   const tiles = [
     { label: "Membres", value: totals.members },
     { label: "Présents", value: totals.present },
     { label: "En retard", value: totals.late },
     { label: "À vérifier", value: totals.toCheck },
-    { label: "Absents", value: totals.absent },
+    ...(absencesCounted ? [{ label: "Absents", value: totals.absent }] : []),
     ...(totals.notSchoolDay ? [{ label: "Jour sans classe", value: totals.notSchoolDay }] : []),
   ];
 
@@ -74,6 +80,10 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
     } catch (error) { setPdfError(error); }
     finally { setPdfBusy(false); }
   }
+
+  if (overview && !connected) return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
+    <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>
+  </div>;
 
   return <div className="grid min-w-0 gap-4" data-staff-attendance-sheet>
     <div className="grid min-w-0 gap-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -104,7 +114,7 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-sheet-list>
           {rows.map((row) => <div key={`${row.person.personType}:${row.person.personId}`} className="flex min-w-0 items-start justify-between gap-3 rounded border border-slate-200 p-3">
             <div className="min-w-0"><b className="block break-words text-sm text-ink">{row.person.name}</b>
-              <small className="break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule", row.state === "absent" ? "aucun passage" : row.origin.charAt(0).toLowerCase() + row.origin.slice(1)].join(" · ")}</small></div>
+              <small className="break-words text-xs text-slate-600">{[personFunction(row.person), row.person.terminalNumber ?? "sans matricule", row.state === "absent" || row.state === "not_counted" ? "aucun passage" : row.origin.charAt(0).toLowerCase() + row.origin.slice(1)].join(" · ")}</small></div>
             <div className="grid shrink-0 justify-items-end gap-1"><b className="whitespace-nowrap text-sm text-ink">{timeLabel(row)}</b><Pill tone={outcomeTone(row.state)}>{stateLabel(row)}</Pill></div>
           </div>)}
         </div>
