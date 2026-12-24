@@ -10,7 +10,7 @@ export const PASSWORD_MIN_LENGTH = 6;
 export type ManagedAccount = { id: string; name: string; email: string; role: string; status: "active" | "inactive"; lastLoginAt: string | null };
 export type NameParts = { lastName: string; middleName: string; firstName: string };
 export type AccountHistoryLine = { at: string; actorName: string; byOwner: boolean; changes: string };
-export type ManagedAccountDetail = { account: ManagedAccount; nameParts: NameParts | null; gender: string; phone: string; history: AccountHistoryLine[] };
+export type ManagedAccountDetail = { account: ManagedAccount; nameParts: NameParts | null; gender: string; sexToVerify?: boolean; phone: string; history: AccountHistoryLine[] };
 
 async function post<T>(endpoint: string, body: Record<string, unknown>, fallback: string, idToken?: string): Promise<T> {
   const token = idToken ?? await getCurrentFirebaseIdToken();
@@ -49,12 +49,12 @@ function parseNameParts(value: unknown): NameParts | null {
 }
 
 export async function loadManagedAccount(userId: string): Promise<ManagedAccountDetail> {
-  const payload = await post<{ account?: unknown; nameParts?: unknown; gender?: unknown; phone?: unknown; history?: unknown[] }>("/api/manage-school", { action: "user-account", userId }, "Impossible d'ouvrir ce compte.");
+  const payload = await post<{ account?: unknown; nameParts?: unknown; gender?: unknown; sexToVerify?: unknown; phone?: unknown; history?: unknown[] }>("/api/manage-school", { action: "user-account", userId }, "Impossible d'ouvrir ce compte.");
   const history = (payload.history ?? []).map((item) => {
     const line = (item ?? {}) as Record<string, unknown>;
     return { at: text(line.at), actorName: text(line.actorName), byOwner: line.byOwner === true, changes: text(line.changes) };
   });
-  return { account: parseManagedAccount(payload.account), nameParts: parseNameParts(payload.nameParts), gender: text(payload.gender), phone: text(payload.phone), history };
+  return { account: parseManagedAccount(payload.account), nameParts: parseNameParts(payload.nameParts), gender: text(payload.gender), ...(payload.sexToVerify === true ? { sexToVerify: true } : {}), phone: text(payload.phone), history };
 }
 
 export async function saveManagedAccount(input: { userId: string; name?: string; nameParts?: NameParts; gender?: string; phone?: string; email: string; password?: string }) {

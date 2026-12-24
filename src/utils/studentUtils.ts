@@ -21,6 +21,9 @@ export function isArchivedStudent(student: Student) {
 export function validateStudentForSave(student: Student, schoolId: string, schoolYearId: string) {
   if (!schoolId || !schoolYearId) return "L’école et l’année scolaire actives sont obligatoires.";
   if (!student.nom.trim()) return "Le nom de l’élève est obligatoire.";
+  // 23/12/2026 (Pacifique, « Sexe obligatoire ») : jamais sans sexe ; une fiche « sexe à vérifier » demande de le choisir.
+  if (!["M", "F"].includes(student.sexe)) return "Le sexe de l’élève est obligatoire : choisissez Masculin ou Féminin.";
+  if (student.sexToVerify) return "Sexe à vérifier : choisissez Masculin ou Féminin pour confirmer ou corriger le sexe de l’élève.";
   if (!student.className) return "La classe de l’élève est obligatoire.";
   return "";
 }

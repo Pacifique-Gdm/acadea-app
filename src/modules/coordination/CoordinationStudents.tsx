@@ -19,7 +19,7 @@ import type { CoordinationStudentStatus } from "../../utils/coordinationSupervis
 import { COORDINATION_ACTIVE_YEAR, COORDINATION_STUDENT_PAGE_SIZE, coordinationActiveYearLabel, coordinationYearChoices, loadCoordinationStudentPage, loadCoordinationStudentYears, type CoordinationStudentCursor, type CoordinationStudentFilters, type CoordinationStudentPage } from "../../services/coordinationStudentPagination";
 import { CoordinationStudentRecord } from "./CoordinationStudentRecord";
 import { countCoordinationStudentStatuses } from "../../services/coordinationStudentPagination";
-import { missingSexNotice, studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
+import { studentStatusChoices, studentStatusLabel, useStudentStatusCounts } from "../../hooks/useStudentStatusCounts";
 import { LoadingSkeleton } from "../../components/ui";
 import { sexLabel } from "../../utils/sexLabel";
 import { schoolChoiceLabel } from "../../utils/schoolChoiceLabel";
@@ -167,7 +167,7 @@ export function CoordinationStudents({ user, coordination, schools, selectedScho
     </div>
     {classChoicesReady && options.length === 0 && <Notice tone="info" role="status">{classKey ? "Aucune option disponible pour la classe sélectionnée." : "Aucune option disponible pour les classes accessibles."}</Notice>}
     {!classChoicesReady && !classMetadataError && <LoadingSkeleton label="Chargement des choix de classes…" shape="line" />}
-    {missingSexNotice(statusCounts) && <Notice tone="wait" role="status">{missingSexNotice(statusCounts)}</Notice>}
+    {/* 23/12/2026 (Pacifique, « Sexe obligatoire ») : plus d'alerte « élèves actifs sans sexe » : un élève a toujours un sexe. */}
     {(yearsLoading || loading || (!classMetadataError && !classFilterReady)) && <LoadingSkeleton label="Chargement des élèves…" shape="rows" />}
     <ErrorNotice error={yearsError} onRetry={retryYears} load="Les années scolaires n'ont pas pu être chargées" />
     <ErrorNotice error={classMetadataError} onRetry={retryClasses} load="Les choix de classes n'ont pas pu être chargés" />

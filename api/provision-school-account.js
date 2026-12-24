@@ -16,7 +16,8 @@ import { findProvisioningReceipt, provisioningReceipt, provisioningRequestId } f
 import { createAuthUserOnce } from "./_lib/accountEmailLock.js";
 import { confirmationMatches } from "./_lib/confirmationPhrase.js";
 import { recordOwnPasswordChange } from "./_lib/userAccountAdmin.js";
-import { readPersonName } from "./_lib/personName.js";
+import { personnelGenderProblem, readPersonName } from "./_lib/personName.js";
+import { FieldValue } from "firebase-admin/firestore";
 import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
@@ -691,6 +692,9 @@ export async function createServicePersonnel({ db, caller, body }) {
   if (!callerSnapshot.exists || callerSnapshot.data()?.role !== caller.role || callerSnapshot.data()?.schoolId !== schoolId || callerSnapshot.data()?.status === "inactive" || callerSnapshot.data()?.active === false) {
     throw Object.assign(new Error("Compte de création du personnel non autorisé."), { statusCode: 403, code: "permission-denied" });
   }
+  // 23/12/2026 (Pacifique, « Sexe obligatoire ») : jamais de fiche de personnel sans sexe (contrôlé après les droits).
+  const genderProblem = personnelGenderProblem(nameFields.gender);
+  if (genderProblem) throw Object.assign(new Error(genderProblem), { statusCode: 400, code: "invalid-argument" });
   const accountSnapshot = await db.collection("users").where("schoolId", "==", schoolId).get();
   if (accountSnapshot.docs.some((snapshot) => servicePhoneDigits(snapshot.data()?.phone) === servicePhoneDigits(phone))) {
     throw Object.assign(new Error("Un compte de cette école utilise déjà ce téléphone ; vérifiez la fiche existante."), { statusCode: 409, code: "already-exists" });
@@ -741,6 +745,12 @@ async function manageServicePersonnel({ db, caller, body, action, schoolId, pers
   const name = normalizeText(body.name);
   const phone = requireServicePhone(body.phone);
   const profile = normalizePersonnelProfile(body.profile);
+  // 23/12/2026 (Pacifique, « Sexe obligatoire », choix B de la mère) : modification = sexe contrôlé quand il est envoyé ;
+  // sans sexe envoyé (fiche encore sans sexe), la fiche s'enregistre comme avant (sections, téléphone…), sans sexe inventé.
+  // Sexe choisi : la marque « sexe à vérifier » disparaît (sexe confirmé ou corrigé).
+  const serviceGenderSent = Boolean(profile.gender);
+  const serviceGenderProblem = serviceGenderSent ? personnelGenderProblem(profile.gender, String(previous.gender ?? "")) : "";
+  if (serviceGenderProblem) throw Object.assign(new Error(serviceGenderProblem), { statusCode: 400, code: "invalid-argument" });
   const requestedTitle = profile.jobTitle ?? previous.jobTitle;
   const jobTitle = normalizeServiceJobTitle(serviceJobTitles.has(requestedTitle) ? requestedTitle : "Autre fonction", requestedTitle);
   if (!name || name.length > 250) throw Object.assign(new Error("Nom du personnel requis."), { statusCode: 400, code: "invalid-argument" });
@@ -764,10 +774,12 @@ async function manageServicePersonnel({ db, caller, body, action, schoolId, pers
       transaction.create(newLockRef, { schoolId, personnelId, createdAt: now });
       transaction.delete(oldLockRef);
     }
-    transaction.update(personnelRef, patch);
+    transaction.update(personnelRef, serviceGenderSent ? { ...patch, sexToVerify: FieldValue.delete() } : patch);
     transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.USER_UPDATED, actor: caller, schoolId, resourceType: "personnelProfile", resourceId: personnelId, metadata: { kind: "service" } }));
   });
-  return { personnel: { ...previous, ...patch } };
+  const shown = { ...previous, ...patch };
+  if (serviceGenderSent) delete shown.sexToVerify;
+  return { personnel: shown };
 }
 
 export async function managePersonnel({ auth, db, caller, body, action }) {
@@ -806,6 +818,12 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
     const sectionIds = normalizeSectionIds(body.sectionIds ?? (section ? [section] : []));
     const email = normalizeEmail(body.email);
     const profile = normalizePersonnelProfile(body.profile);
+    // 23/12/2026 (Pacifique, « Sexe obligatoire », choix B de la mère) : sexe contrôlé quand il est envoyé ; sans sexe
+    // envoyé (138 anciens comptes encore sans sexe), sections, téléphone, photo… s'enregistrent comme avant, sans sexe
+    // inventé. Sexe choisi : la marque « sexe à vérifier » disparaît du compte et de la fiche.
+    const accountGenderSent = Boolean(profile.gender);
+    const accountGenderProblem = accountGenderSent ? personnelGenderProblem(profile.gender, String(target.gender ?? "")) : "";
+    if (accountGenderProblem) throw Object.assign(new Error(accountGenderProblem), { statusCode: 400, code: "invalid-argument" });
     if (!name || !phone || !email) throw Object.assign(new Error("Nom, téléphone et e-mail sont requis."), { statusCode: 400, code: "invalid-argument" });
     if (isSectionRole(target.role) && !sectionIds.length) throw Object.assign(new Error(SECTIONS_REQUIRED_MESSAGE), { statusCode: 400, code: "invalid-argument" });
     const schoolSnapshot = await db.doc(`schools/${schoolId}`).get();
@@ -832,8 +850,9 @@ export async function managePersonnel({ auth, db, caller, body, action }) {
         // 10/12/2026 : les 3 cases du nom et le sexe de la fiche sont aussi gardés sur le compte (« Modifier l'utilisateur »).
         const nameFields = profile.lastName ? { lastName: profile.lastName, middleName: profile.middleName ?? "", firstName: profile.firstName ?? "", ...(profile.gender ? { gender: profile.gender } : {}) } : {};
         // 19/12/2026 : le matricule est aussi gardé sur le compte, pour que le Secrétaire le voie dans la liste.
-        transaction.update(targetRef, { name, ...nameFields, phone, email, matricule, section: sectionIds[0] ?? null, sectionIds, updatedAt: now, updatedBy: caller.uid });
-        transaction.set(profileRef, administrativeProfile);
+        transaction.update(targetRef, { name, ...nameFields, phone, email, matricule, section: sectionIds[0] ?? null, sectionIds, ...(accountGenderSent ? { sexToVerify: FieldValue.delete() } : {}), updatedAt: now, updatedBy: caller.uid });
+        // Sans sexe envoyé : la fiche garde son sexe et sa marque « sexe à vérifier » (jamais effacés en silence).
+        transaction.set(profileRef, accountGenderSent ? administrativeProfile : { ...administrativeProfile, ...(existing?.gender ? { gender: existing.gender } : {}), ...(existing?.sexToVerify === true ? { sexToVerify: true } : {}) });
         transaction.create(auditRef, buildServerAudit({ id: auditRef.id, eventType: AUDIT_EVENT_TYPES.USER_UPDATED, actor: caller, schoolId, resourceType: "user", resourceId: personnelId, metadata: { role: target.role } }));
         return administrativeProfile;
       });
@@ -1191,6 +1210,13 @@ export default async function handler(req, res) {
     }
     await requireActiveSchoolYear(db, schoolId, schoolYearId);
 
+    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : tout compte du personnel est créé avec son sexe (contrôlé après
+    // les droits, les sections et la fonction : un refus garde sa raison d'origine).
+    const newAccountGenderProblem = role === "parent" ? "" : personnelGenderProblem(nameFields.gender);
+    if (newAccountGenderProblem) {
+      sendJson(res, 400, { error: newAccountGenderProblem, code: "invalid-argument" });
+      return;
+    }
     const parentId = role === "parent" ? normalizeText(body.parentId) || uid("parent") : "";
     const studentIds = role === "parent" && Array.isArray(body.studentIds) ? [...new Set(body.studentIds.map(normalizeText).filter(Boolean))] : [];
     const requestId = provisioningRequestId(body.clientRequestId);

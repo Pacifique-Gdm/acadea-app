@@ -142,7 +142,12 @@ export type ImportRow = {
   choice?: PlacementChoice;
   /** Section d'un élève à placer (devinée d'après la classe du fichier). */
   section?: SchoolSection;
+  /** 23/12/2026 (« Sexe obligatoire ») : case Sexe vide, « Masculin » mis par défaut : sexe à vérifier par l'école. */
+  sexToVerify?: boolean;
 };
+
+/** Mention du rapport d'import pour une ligne sans sexe. */
+export const IMPORT_SEX_DEFAULT_NOTE = "Sexe vide : « Masculin » mis par défaut, sexe à vérifier.";
 
 export type ImportAnalysis = { rows: ImportRow[]; ready: number; toPlace: number; refused: number; error?: string;
   /** Une colonne Téléphone était dans le fichier : elle n'a pas été lue. */
@@ -213,7 +218,10 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     };
     rows.push(row);
     const refuse = (message: string) => { row.state = "refused"; row.message = message; };
-    const empty = (["nom", "sexe", "birthDate", "className"] as Field[]).filter((field) => !(field === "nom" ? nom : field === "sexe" ? sexeRaw : field === "birthDate" ? cellText(birthCell) : rawClass));
+    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : une case Sexe vide ne refuse plus la ligne : « Masculin » par
+    // défaut, avec la marque « sexe à vérifier » (rapport d'import, fiche de l'élève, message de l'Administrateur).
+    if (!sexeRaw) { row.sexe = "M"; row.sexToVerify = true; }
+    const empty = (["nom", "birthDate", "className"] as Field[]).filter((field) => !(field === "nom" ? nom : field === "birthDate" ? cellText(birthCell) : rawClass));
     if (empty.length) { refuse(`Case vide : ${empty.map((field) => FIELD_LABELS[field]).join(", ")}.`); continue; }
     if (!["M", "F"].includes(row.sexe)) { refuse("Sexe : écrivez M ou F."); continue; }
     if ("error" in birth && birth.error) { refuse(birth.error); continue; }
@@ -269,6 +277,7 @@ export function analyseImportRows({ sheetRows, choices, options, existingStudent
     const matricule = existing.get(key);
     if (matricule) { refuse(`Élève déjà existant : même nom, post-nom et prénom (${matricule}).`); continue; }
     kept.set(key, line);
+    if (row.sexToVerify) row.message = [row.message, IMPORT_SEX_DEFAULT_NOTE].filter(Boolean).join(" ");
   }
   return {
     rows, phoneColumnIgnored, exampleRowIgnored, headerLine: headerIndex + 1,
