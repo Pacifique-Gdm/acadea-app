@@ -50,6 +50,12 @@ test("Présence : une carte par classe, écran et PDF", async ({ browser }) => {
       expect(new Set(await carte.locator("tbody tr td:nth-child(3)").allTextContents()), `${nom} ${titre}`).toEqual(new Set(["Masculin", "Féminin"]));
       expect(barre.debordePage, `${nom} ${titre}`).toBeLessThanOrEqual(0);
       if (barre.defile) expect(barre.visible, `Barre de défilement ${nom} ${titre}`).toBe(true);
+      // Téléphone vertical : tableau poussé jusqu'à « Sexe » (et « Sous-classe »), lisible en entier à côté du nom.
+      if (width === 320) {
+        await carte.locator(".overflow-x-auto").evaluate((el) => { el.scrollLeft = 150; });
+        await page.waitForTimeout(200);
+        await page.screenshot({ path: join(OUT, `presence-${nom}-carte${index + 1}-sexe.png`) });
+      }
       // Tableau poussé vers la droite : les jours de la semaine restent lisibles jusqu'au dernier.
       if (barre.defile && index === 0) {
         await carte.locator(".overflow-x-auto").evaluate((el) => { el.scrollLeft = el.scrollWidth; });
@@ -61,7 +67,7 @@ test("Présence : une carte par classe, écran et PDF", async ({ browser }) => {
       await page.getByRole("button", { name: "PDF" }).first().click();
       await expect(page.locator("[data-pdf-download]")).toHaveAttribute("href", /^blob:/, { timeout: 90_000 });
       const bytes = await page.evaluate(async () => Array.from(new Uint8Array(await (await fetch(document.querySelector<HTMLAnchorElement>("[data-pdf-download]")!.href)).arrayBuffer())));
-      const pdf = await getDocument({ data: new Uint8Array(bytes) }).promise;
+      const pdf = await getDocument({ data: new Uint8Array(bytes), disableFontFace: true }).promise;
       let texte = "";
       for (let numero = 1; numero <= pdf.numPages; numero += 1) {
         const feuille = await pdf.getPage(numero);
