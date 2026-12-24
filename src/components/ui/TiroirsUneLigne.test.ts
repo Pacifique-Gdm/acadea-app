@@ -48,7 +48,7 @@ describe("Tiroirs : une seule ligne sur ordinateur", () => {
     ["modules/studies/GradeValidationContent.tsx", '<div className="grid gap-4" data-drawer-line>', "{!status && !loadError", ['<ChoiceList label="Classe"', '"list">Période']],
     ["modules/teacher/TeacherGradingDrawer.tsx", '<div className="grid gap-4" data-drawer-line>', "Cote maximale", ['"list">Cours', '"list">Période']],
     ["modules/secretary/SecretaryMedicalTools.tsx", 'shadow-sm" data-drawer-line>', "filteredStudents.length === 0 ?", ["Type de filtre", "Réinitialiser le filtre", "/> PDF</button>", '"list">Section', '"list">Classe précise']],
-    ["modules/biometrics/BiometricStudentsPage.tsx", '<div className="grid gap-2" data-drawer-line>', "</AdminDrawer>", ["Ajouter une empreinte", "Remplacer l’empreinte", "Désactiver l’empreinte", "Historique des empreintes"]],
+    ["modules/biometrics/BiometricStudentsPage.tsx", '<ButtonBar className="grid gap-2" data-drawer-line>', "</AdminDrawer>", ["Ajouter une empreinte", "Remplacer l’empreinte", "Désactiver l’empreinte", "Historique des empreintes"]],
     ["modules/menu/FeeAllocationDrawer.tsx", 'data-drawer-line={filter.kind === "period" && filter.value === "custom" ? "" : undefined}', "Comprendre les montants", ["+ Ajouter", 'aria-label="Filtre"', "Valeur correspondante", ">PDF</Action>", '"date">Du', '"date">Au']],
     ["modules/platform/PlatformModule.tsx", 'shadow-sm" data-drawer-line>', "{schoolDetailLoading && (", ['data-line="tabs"', "schoolTabLabel(tab)", 'data-line="actions"', "Modifier", "Suspendre", "Terminal biométrique", "Supprimer"]],
   ])("%s : même ordre, sur la ligne « %s »", (path, start, end, labels) => {

@@ -14,14 +14,14 @@ import { countLabel, isPluralCount } from "../../utils/plural";
 import { MANUAL_REASONS, canSaveManual, checkedCountLabel, nextChecked, savedMessage, type ManualAttendanceInput, type ManualAttendanceSaveResult } from "./manualAttendance";
 import { userFacingError } from "../../utils/userFacingError";
 import { loadErrorMessage } from "../../utils/refreshErrors";
+import { ButtonBar } from "../ui/ButtonBar";
 
 function fullName(student: Student) {
   return [student.nom, student.postnom, student.prenom].filter(Boolean).join(" ").trim();
 }
 
-/** Pied « Annuler | Enregistrer » toujours moitié-moitié : sur les écrans les plus étroits, le texte ne dépasse jamais
- * la place réelle de l'écran (4,2 % de sa largeur), même avec un texte agrandi par le navigateur. */
-const FOOT_TEXT = "px-2 text-[length:min(0.875rem,4.2vw)]";
+/** Pied « Annuler | Enregistrer » : moitié-moitié, même taille de texte que partout (ButtonBar, 24/12/2026). */
+const FOOT_TEXT = "px-2";
 
 type Confirmation = { kind: "close" } | { kind: "existing"; existing: number; others: number };
 
@@ -123,22 +123,22 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
         {checkedCountLabel(checked.length)} <span className="font-semibold text-slate-500">sur {students.length}</span>
       </p>
       {/* Côte à côte s'ils tiennent, l'un sous l'autre sinon (texte agrandi, écran étroit) : jamais de texte coupé. */}
-      <div className="flex min-w-0 flex-wrap gap-2" data-presence-manuelle-tout>
+      <ButtonBar className="flex min-w-0 flex-wrap gap-2" data-presence-manuelle-tout>
         <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "all", ids: allIds }))} disabled={busy || students.length === 0 || checked.length === students.length}>Tout cocher</button>
         <button type="button" className="secondary-button min-w-0 flex-[1_1_auto] justify-center whitespace-nowrap px-3" onClick={() => setChecked((current) => nextChecked(current, { type: "none" }))} disabled={busy || checked.length === 0}>Tout décocher</button>
-      </div>
+      </ButtonBar>
     </div>
   );
 
   const footer = (
     <div className="grid min-w-0 gap-2">
       <ErrorNotice error={error} />
-      <div className="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied>
+      <ButtonBar className="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied>
         <button type="button" className={`secondary-button min-w-0 justify-center whitespace-nowrap ${FOOT_TEXT}`} onClick={requestClose} disabled={saving}>Annuler</button>
         <button type="button" className={`primary-button min-w-0 justify-center whitespace-nowrap ${FOOT_TEXT}`} onClick={requestSave} disabled={!canSaveManual(checked.length, busy)} data-presence-manuelle-enregistrer>
           <ButtonLoading busy={saving} label="Enregistrement…" shortLabel="Envoi…">{"Enregistrer"}</ButtonLoading>
         </button>
-      </div>
+      </ButtonBar>
     </div>
   );
 
@@ -221,12 +221,12 @@ export function ManualAttendanceClassDrawer({ title, students, todayKey, existin
                   {isPluralCount(confirmation.existing) ? "Leur présence est gardée telle quelle" : "Sa présence est gardée telle quelle"} : une seule présence par élève et par date.
                   {confirmation.others > 0 ? ` Enregistrer ${countLabel(confirmation.others, "autre élève", "autres élèves")} ?` : " Aucun autre élève coché à enregistrer."}
                 </p>
-                <div className={`grid min-w-0 gap-2 ${confirmation.others > 0 ? "grid-cols-2" : ""}`}>
+                <ButtonBar className={`grid min-w-0 gap-2 ${confirmation.others > 0 ? "grid-cols-2" : ""}`}>
                   <button type="button" autoFocus className="secondary-button w-full justify-center px-2" onClick={() => setConfirmation(null)}>Retour</button>
                   {confirmation.others > 0 && (
                     <button type="button" className="primary-button w-full justify-center px-2" onClick={() => void save(checked.filter((id) => !alreadyMarked.has(id)))}>Enregistrer</button>
                   )}
-                </div>
+                </ButtonBar>
               </>
             )}
           </div>

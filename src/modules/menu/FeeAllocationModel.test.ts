@@ -35,7 +35,7 @@ describe("carte du modèle", () => {
     const html = card(model({ copy: copy(2) }));
     expect(html).toContain("Nouvelle version disponible");
     expect(html).toContain("Modèle — version 3");
-    expect(html).toMatch(/class="secondary-button mt-2 w-full justify-center" aria-expanded="false">Voir les différences<\/button><div class="mt-2 grid w-full grid-cols-2 gap-2">/);
+    expect(html).toMatch(/class="secondary-button mt-2 w-full justify-center" aria-expanded="false">Voir les différences<\/button><div class="mt-2 grid w-full grid-cols-2 gap-2" data-button-bar="">/);
     expect(html.indexOf("Garder ma version")).toBeLessThan(html.indexOf("Appliquer à ma copie"));
   });
   it("sous-rubriques en attente : proposées seulement après l'activation", () => {

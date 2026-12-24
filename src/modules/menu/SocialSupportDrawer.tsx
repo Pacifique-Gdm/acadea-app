@@ -46,6 +46,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -488,7 +489,7 @@ export function SocialSupportDrawer({
   if (financialReadiness.pending || financialReadiness.error) return <FinancialWaiting readiness={financialReadiness} />;
   return (
     <div className="grid min-w-0 gap-4" data-social-line>
-      {!editingDecision && <div role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
+      {!editingDecision && <ButtonBar role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
         {(readOnly ? ["Bénéficiaires", "Historique"] : ["Bénéficiaires", "Nouveau", "Historique"]).map(
           (t) => (
             <button
@@ -502,7 +503,7 @@ export function SocialSupportDrawer({
             </button>
           ),
         )}
-      </div>}
+      </ButtonBar>}
       <ErrorNotice error={loadError} load="Les données des cas sociaux n'ont pas pu être chargées" />
       {error && (
         <Notice tone="error" role="alert">
@@ -890,7 +891,7 @@ export function SocialSupportDrawer({
                   {formatDateAtHour(event.at)} · {event.actorName} ({roleLabel(event.actorRole, "rôle historique inconnu")})
                 </p>
                 {/* 01/12/2026 : petit espace entre les deux boutons, à toutes les largeurs. */}
-                <div className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
+                <ButtonBar className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
                   <button
                     className="secondary-button"
                     onClick={() => setDetail({ snapshot: event.after, decision, key: `${event.id}:after`, title: SUPPORT_DETAIL_TITLE })}
@@ -905,7 +906,7 @@ export function SocialSupportDrawer({
                       Anciennes valeurs
                     </button>
                   )}
-                </div>
+                </ButtonBar>
               </article>
             ))
           ) : (

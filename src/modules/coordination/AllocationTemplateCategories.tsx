@@ -3,6 +3,7 @@ import { visibleSections } from "./allocationTemplateView";
 import {
   newTemplateId, optionSchools, removeCategory, unrankedSchoolOptions, type TemplateForm, type TemplateFormCategory, type TemplateSchools, type TemplateSection,
 } from "../../services/coordinationAllocationTemplate";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Modèle ECP — section « Catégories » du Coordinateur (maquette acceptée le 30/11/2026).
  * Tout vient des écoles réelles de la coordination : sections, classes (liste fixe d'Acadéa) et options, écrites comme
@@ -74,10 +75,10 @@ function CategoryEditor({ form, index, schools, update, onClose }: { form: Templ
         </span>
       </label>
     </>}
-    <div className={pair}>
+    <ButtonBar className={pair}>
       <button type="button" className={pairButton} onClick={() => { update((draft) => removeCategory(draft, category.id)); onClose(); }}>Supprimer la catégorie</button>
       <button type="button" className={pairButton} onClick={onClose}>Fermer</button>
-    </div>
+    </ButtonBar>
   </div>;
 }
 

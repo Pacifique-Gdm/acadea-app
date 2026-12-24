@@ -12,6 +12,7 @@ import type { AppData, AppUser, ParentProfile, School, SchoolYear, Student } fro
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Matricule } from "../ui/Matricule";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type ParentFormYearData = {
   parents: ParentProfile[];
@@ -448,10 +449,10 @@ export function ParentFormEditor({
                   <input className="input bg-white" value={studentUnlinkConfirmation} disabled={studentUnlinkBusy} placeholder={PARENT_STUDENT_UNLINK_CONFIRMATION} onChange={(event) => setStudentUnlinkConfirmation(event.target.value)} />
                 </label>
                 <ErrorNotice error={studentUnlinkError} onRetry={() => void confirmStudentUnlink()} />
-                <div className="grid grid-cols-2 gap-2">
+                <ButtonBar className="grid grid-cols-2 gap-2">
                   <button type="button" className="secondary-button justify-center" disabled={studentUnlinkBusy} onClick={cancelStudentUnlink}>Annuler</button>
                   <button type="button" className="rounded bg-red-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={studentUnlinkBusy || !isExactParentStudentUnlinkConfirmation(studentUnlinkConfirmation)} onClick={() => void confirmStudentUnlink()}>{studentUnlinkBusy ? "Déliaison…" : "Confirmer la déliaison"}</button>
-                </div>
+                </ButtonBar>
               </div>
             )}
           </div>

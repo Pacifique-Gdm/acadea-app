@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { TemplateAmounts, TemplateFormSub } from "../../services/coordinationAllocationTemplate";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Modèle ECP — lignes d'un groupe (sous-rubriques d'une rubrique, ou sous-sous-rubriques d'une sous-rubrique) :
  * case à cocher, nom, choix « % » ou « Fixe », valeur ; composition d'une ligne fusionnée et « Défaire la fusion ». */
@@ -48,7 +49,7 @@ export function TemplateLine({ line, level, label, checked, onCheck, onChange, o
  * « Fusionner » s'active dès 2 lignes cochées d'un même groupe ; « Ajouter » dès qu'une sous-rubrique est cochée. */
 export function LineButtons({ mergeCount, addTo, onMerge, onAdd }: { mergeCount: number; addTo: string | null; onMerge: () => void; onAdd: () => void }) {
   const button = "secondary-button w-full min-w-0 justify-center whitespace-normal px-2 text-center max-sm:text-xs";
-  return <div className="grid min-w-0 grid-cols-2 gap-2" data-template-line-buttons>
+  return <ButtonBar className="grid min-w-0 grid-cols-2 gap-2" data-template-line-buttons>
     <button type="button" className={button} disabled={mergeCount < 2} onClick={onMerge}>
       <span className="max-sm:hidden">{mergeCount >= 2 ? `Fusionner les ${mergeCount} lignes cochées` : "Fusionner les lignes cochées"}</span>
       <span className="sm:hidden">{mergeCount >= 2 ? `Fusionner (${mergeCount})` : "Fusionner"}</span>
@@ -57,5 +58,5 @@ export function LineButtons({ mergeCount, addTo, onMerge, onAdd }: { mergeCount:
       <span className="max-sm:hidden">{addTo ? `Ajouter une sous-sous-rubrique à « ${addTo} »` : "Ajouter une sous-sous-rubrique"}</span>
       <span className="break-words sm:hidden [overflow-wrap:anywhere]">{addTo ? `Ajouter dans « ${addTo} »` : "Ajouter dans…"}</span>
     </button>
-  </div>;
+  </ButtonBar>;
 }

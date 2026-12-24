@@ -50,7 +50,7 @@ describe("présence manuelle : tiroir de la classe", () => {
     expect(html).toContain("0 élève coché");
   });
   it("pied fixe « Annuler » | « Enregistrer » moitié-moitié ; en-tête fixe avec compteur et Tout cocher / Tout décocher", () => {
-    expect(html).toMatch(/data-drawer-foot[^>]*><div class="grid min-w-0 gap-2"><div class="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied="true"><button[^>]*>Annuler<\/button><button[^>]*>.*Enregistrer/);
+    expect(html).toMatch(/data-drawer-foot[^>]*><div class="grid min-w-0 gap-2"><div class="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied="true" data-button-bar=""><button[^>]*>Annuler<\/button><button[^>]*>.*Enregistrer/);
     expect(html).toMatch(/data-drawer-toolbar[^>]*>.*data-presence-manuelle-compteur.*Tout cocher.*Tout décocher/);
     expect(tiroirSource).toContain(`width="full"`);
   });

@@ -47,8 +47,8 @@ describe("3 à 11. présentation", () => {
     // Le nom du bouton reste « Répartition des frais » (la description est liée, pas ajoutée au nom).
     expect(drawer).toContain("aria-label=\"Répartition des frais\" aria-describedby=\"menu-repartition-description\"");
   });
-  it("4. les 4 commandes sur une seule ligne à parts égales, téléphone compris", () => {
-    expect(drawer).toContain("grid min-w-0 items-center gap-1 sm:gap-2 ${configurable ? 'grid-cols-4' : 'grid-cols-3'}");
+  it("4. les 4 commandes sur une seule ligne, à parts égales ; au téléphone, les boutons gardent leur texte entier (24/12/2026)", () => {
+    expect(drawer).toContain("grid min-w-0 items-center gap-1 sm:gap-2 ${configurable ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'}");
     expect(drawer).not.toContain("grid-cols-2 items-center gap-2 ${configurable");
   });
   it("5. renommer : phrase tapée à la main, ni coller ni remplissage automatique", () => {

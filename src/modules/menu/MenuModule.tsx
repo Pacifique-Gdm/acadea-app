@@ -68,6 +68,7 @@ import { historyDay } from "../../utils/auditLabels";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type SchoolUserProvisionRole = "cashier" | "discipline_director" | "study_director" | "secretary" | "teacher" | "pedagogical_advisor" | "orientation_advisor";
 
@@ -1016,10 +1017,10 @@ export function MenuModule({
                       </div>
                       <input aria-label="Confirmation de suppression de l’option" value={schoolOptionDeleteConfirmation} onChange={(event) => setSchoolOptionDeleteConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" />
                       <ErrorNotice error={schoolOptionDeleteError} onRetry={() => void confirmSchoolOptionRemoval()} retryOnlyIfUseful />
-                      <div className="grid w-full grid-cols-2 gap-2">
+                      <ButtonBar className="grid w-full grid-cols-2 gap-2">
                         <button type="button" className="secondary-button min-w-0 w-full justify-center" onClick={closeSchoolOptionRemoval} disabled={schoolOptionDeleting}>Annuler</button>
                         <button type="button" className="primary-button min-w-0 w-full justify-center disabled:cursor-not-allowed disabled:opacity-60" onClick={() => void confirmSchoolOptionRemoval()} disabled={!isSchoolOptionDeleteConfirmation(schoolOptionDeleteConfirmation) || schoolOptionDeleting}>Supprimer</button>
-                      </div>
+                      </ButtonBar>
                     </div>
                   )}
                 </Fragment>
@@ -1034,10 +1035,10 @@ export function MenuModule({
                 {schoolOptionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3 sm:col-span-2">
                   <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{canonicalSchoolOption(schoolOptionDraft)}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                   <input aria-label="Phrase de confirmation de l'ajout de l'option" value={schoolOptionAddConfirmation} onChange={(event) => setSchoolOptionAddConfirmation(event.target.value)} className="input min-w-0 w-full" autoComplete="off" disabled={schoolOptionAdding} />
-                  <div className="grid grid-cols-2 gap-2">
+                  <ButtonBar className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setSchoolOptionAddPending(false); setSchoolOptionAddConfirmation(""); }} disabled={schoolOptionAdding}>Annuler</button>
                     <button type="button" className="primary-button justify-center" onClick={() => void addSchoolFormOption()} disabled={schoolOptionAdding || !isSchoolOptionAddConfirmation(schoolOptionAddConfirmation)}>Confirmer l'ajout</button>
-                  </div>
+                  </ButtonBar>
                 </div>}
               </div>
             )}
@@ -1091,14 +1092,14 @@ export function MenuModule({
                 Confirmation obligatoire
                 <input value={newYearConfirmation} onChange={(event) => setNewYearConfirmation(event.target.value)} className="input" placeholder="CRÉER UNE NOUVELLE ANNÉE" />
               </label>
-              <div className="flex flex-wrap gap-2">
+              <ButtonBar className="flex flex-wrap gap-2">
                 <button onClick={createNewSchoolYear} type="button" className="primary-button">
                   <CheckCircle2 className="h-4 w-4" /> Créer l'année
                 </button>
                 <button onClick={() => setNewYearOpen(false)} type="button" className="secondary-button">
                   Annuler
                 </button>
-              </div>
+              </ButtonBar>
             </div>
           )}
           <div className="space-y-2">
@@ -1113,10 +1114,10 @@ export function MenuModule({
                   <p className="text-xs text-slate-500">{historyDay(year.startsAt)} au {historyDay(year.endsAt)}</p>
                 </button>
                 {canManageYears && (
-                  <div className="flex flex-wrap gap-2">
+                  <ButtonBar className="flex flex-wrap gap-2">
                     <button onClick={() => openYearAction("activate", year.id)} className="rounded bg-mint px-3 py-2 text-xs font-semibold text-white" type="button">Activer</button>
                     {year.status !== "archived" && <button onClick={() => openYearAction("archive", year.id)} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">Archiver</button>}
-                  </div>
+                  </ButtonBar>
                 )}
               </div>
             ))}
@@ -1141,7 +1142,7 @@ export function MenuModule({
                   placeholder={yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"}
                 />
               </label>
-              <div className="flex flex-wrap gap-2">
+              <ButtonBar className="flex flex-wrap gap-2">
                 <button
                   onClick={confirmYearAction}
                   disabled={!confirmationMatches(yearActionConfirmation, (yearAction.type === "archive" ? "ARCHIVER ÉCOLE" : "ACTIVER ÉCOLE"))}
@@ -1153,7 +1154,7 @@ export function MenuModule({
                 <button onClick={closeYearAction} type="button" className="secondary-button">
                   Annuler
                 </button>
-              </div>
+              </ButtonBar>
             </div>
           )}
         </div>
@@ -1226,8 +1227,10 @@ export function MenuModule({
           <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
             <strong className="whitespace-nowrap">{formatCurrencyMoney(fee.amount, feeCurrency)}</strong>
             <FeeArrearsTag fee={fee} />
+            <ButtonBar phoneOnly className="basis-full">
             <button onClick={() => editFee(fee)} disabled={newFeePending || newFeeSaving} type="button" className="whitespace-nowrap rounded bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50">Modifier</button>
             <button onClick={() => deleteFee(fee)} disabled={newFeePending || newFeeSaving} type="button" className="whitespace-nowrap rounded bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">Supprimer</button>
+            </ButtonBar>
           </div>
         </div>
       );
@@ -1333,10 +1336,10 @@ export function MenuModule({
                   <Notice tone="wait">Pour confirmer la modification, saisissez exactement : MODIFIER CE FRAIS</Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeEditConfirmation} onChange={(event) => setFeeEditConfirmation(event.target.value)} className="input" placeholder="MODIFIER CE FRAIS" /></label>
                   {feeEditConfirmation && feeEditConfirmation !== "MODIFIER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : MODIFIER CE FRAIS</Notice>}
-                  <div className="grid grid-cols-2 gap-2">
+                  <ButtonBar className="grid grid-cols-2 gap-2">
                     <button onClick={askCloseFeeEdit} disabled={feeSubmitting} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeEditConfirmation)} disabled={feeSubmitting || feeEditConfirmation !== "MODIFIER CE FRAIS"} type="button" className="primary-button min-w-0 justify-center disabled:opacity-50"><ButtonLoading busy={feeSubmitting} label="Enregistrement du frais…" shortLabel="Enregistrement…">{"Confirmer la modification"}</ButtonLoading></button>
-                  </div>
+                  </ButtonBar>
                 </div>
               </section>
             </div>
@@ -1373,7 +1376,7 @@ export function MenuModule({
                       Phrase incorrecte. Veuillez saisir exactement : SUPPRIMER LE FRAIS
                     </Notice>
                   )}
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <ButtonBar className="grid gap-2 sm:grid-cols-2">
                      <button onClick={askCloseFeeDelete} disabled={feeDeleteSaving} type="button" className="secondary-button justify-center disabled:opacity-50">
                       Annuler
                     </button>
@@ -1385,7 +1388,7 @@ export function MenuModule({
                     >
                        <Trash2 className="h-4 w-4" /> <ButtonLoading busy={feeDeleteSaving} label="Suppression du frais…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
                     </button>
-                  </div>
+                  </ButtonBar>
                 </div>
               </section>
             </div>
@@ -1401,10 +1404,10 @@ export function MenuModule({
                   <Notice tone="wait">Pour confirmer l'ajout, saisissez exactement : AJOUTER CE FRAIS</Notice>
                   <label className="grid gap-1 text-sm font-semibold text-slate-700">Phrase de confirmation<input value={feeAddConfirmation} onChange={(event) => setFeeAddConfirmation(event.target.value)} className="input" placeholder="AJOUTER CE FRAIS" /></label>
                   {feeAddConfirmation && feeAddConfirmation !== "AJOUTER CE FRAIS" && <Notice tone="error" role="alert">Phrase incorrecte. Veuillez saisir exactement : AJOUTER CE FRAIS</Notice>}
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <ButtonBar className="grid gap-2 sm:grid-cols-2">
                     <button onClick={askCloseFeeAdd} disabled={feeSubmitting} type="button" className="secondary-button justify-center disabled:opacity-50">Annuler</button>
                     <button onClick={() => void saveFee(feeAddConfirmation)} disabled={feeSubmitting || feeAddConfirmation !== "AJOUTER CE FRAIS"} type="button" className="primary-button justify-center disabled:opacity-50"><ButtonLoading busy={feeSubmitting} label="Ajout du frais…" shortLabel="Ajout…">{"Confirmer l'ajout"}</ButtonLoading></button>
-                  </div>
+                  </ButtonBar>
                 </div>
               </section>
             </div>
@@ -1551,7 +1554,7 @@ export function MenuModule({
               />
             </label>
             <ErrorNotice error={parentDeleteError} onRetry={() => void confirmDeleteParent()} />
-            <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonBar className="grid gap-2 sm:grid-cols-2">
               <button onClick={closeParentDeleteDrawer} type="button" className="secondary-button justify-center" disabled={parentDeleteSaving}>
                 Annuler
               </button>
@@ -1563,7 +1566,7 @@ export function MenuModule({
               >
                 <Trash2 className="h-4 w-4" /> <ButtonLoading busy={parentDeleteSaving} label="Suppression du parent…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}

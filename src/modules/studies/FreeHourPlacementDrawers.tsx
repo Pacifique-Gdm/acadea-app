@@ -8,6 +8,7 @@ import type { ClassHours } from "./blockedHours";
 import { FREE_HOUR_PLACEMENTS, placementForSection, placementTitle, type FreeHourPlacement } from "./freeHourPlacement";
 import { saveFreeHourPlacement, type ManagedFreeHourPlacement } from "./hourBlocksClient";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const choice = (selected: boolean) => `secondary-button min-w-0 justify-center px-1 ${selected ? "horaire-choisi" : ""}`;
 /** « du Primaire », « de la Maternelle ». */
@@ -51,7 +52,7 @@ export function FreeHourPlacementDrawer({ schoolId, schoolYearId, placement, ini
       {!canEdit ? <p className="rounded border border-slate-200 bg-white p-3 text-sm">Ce choix est réglé par le responsable de l’école. Choix actuel : « {placementTitle(placementForSection(placement, initialSection).placement)} ».</p> : <>
         {placement.canManageSchool && sections.length > 0 && <div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!section} className={choice(!section)} onClick={() => pickSection(undefined)}>Toute l’école</button><button type="button" aria-pressed={Boolean(section)} className={choice(Boolean(section))} onClick={() => pickSection(section ?? sections[0])}>Une section</button></div>}
         {section && sections.length > 1 && <label className="grid gap-1 text-sm font-semibold">Section<select className="input font-normal" value={section} onChange={(event) => pickSection(event.target.value as SchoolSection)}>{sections.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>}
-        {section && <div className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!own} className={choice(!own)} onClick={() => { setOwn(false); setValue(placement.school); }}>Comme l’école</button><button type="button" aria-pressed={own} className={choice(own)} onClick={() => setOwn(true)}>Choix de la section</button></div>}
+        {section && <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" aria-pressed={!own} className={choice(!own)} onClick={() => { setOwn(false); setValue(placement.school); }}>Comme l’école</button><button type="button" aria-pressed={own} className={choice(own)} onClick={() => setOwn(true)}>Choix de la section</button></ButtonBar>}
         {section && !own ? <p className="rounded border border-slate-200 bg-white p-3 text-sm">Choix de l’école : <b>« {placementTitle(placement.school)} »</b>.</p>
           : <div role="radiogroup" aria-label="Place des heures libres" className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-4">{FREE_HOUR_PLACEMENTS.map((item) => {
             const selected = value === item.value;
@@ -125,7 +126,7 @@ export function GenerationSummaryDrawer({ rows, focusClassId, detail, section, s
           </div>
         </div>
       </>}
-      {overloaded.length ? <div className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" onClick={onOpenBlocks}>Heures réservées</button>{onOpenPeriods ? <button type="button" className="secondary-button justify-center" onClick={onOpenPeriods}>Périodes</button> : <button type="button" className="secondary-button justify-center" onClick={onClose}>Fermer</button>}</div>
+      {overloaded.length ? <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="primary-button justify-center" onClick={onOpenBlocks}>Heures réservées</button>{onOpenPeriods ? <button type="button" className="secondary-button justify-center" onClick={onOpenPeriods}>Périodes</button> : <button type="button" className="secondary-button justify-center" onClick={onClose}>Fermer</button>}</ButtonBar>
         : <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={!focus} onClick={onGenerate}>Générer</button></div>}
     </div>
   </AdminDrawer>;

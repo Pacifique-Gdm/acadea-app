@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import type { OfflineAccess } from "../../services/offlineAccess";
 import { OfflineQueuePanel } from "../offline/OfflineQueuePanel";
 import { formatDateAtHour } from "../../utils/roleLabels";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const roleLabels: Record<OfflineAccess["role"], string> = {
   teacher: "Enseignant", discipline_director: "Directeur de discipline", school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier",
@@ -27,7 +28,9 @@ export function OfflineAccessScreen({ access, onLogout }: {
         Les données non préchargées restent indisponibles.</p>
     </div>
     <OfflineQueuePanel scope={{ userId: access.userId, schoolId: access.schoolId, schoolYearId: access.schoolYearId }} role={access.role} autoSync={false} initialOpen />
-    <button type="button" className="primary-button justify-center" onClick={onReconnect}>Réessayer la connexion sécurisée</button>
-    <button type="button" className="secondary-button justify-center" onClick={onLogout}>Se déconnecter de cet appareil</button>
+    <ButtonBar phoneOnly>
+      <button type="button" className="primary-button justify-center" onClick={onReconnect}>Réessayer la connexion sécurisée</button>
+      <button type="button" className="secondary-button justify-center" onClick={onLogout}>Se déconnecter de cet appareil</button>
+    </ButtonBar>
   </main>;
 }

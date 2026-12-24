@@ -11,6 +11,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const initialFilter = (): ConsolidatedFilter => ({ mode: "period", choice: "", placeSlot: "period_1" });
 const gradeModes: Array<[ConsolidatedFilterMode, string]> = [["period", "Par période"], ["course", "Par cours"], ["student", "Par élèves"]];
@@ -36,10 +37,10 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
   }
 
   return <div className="grid min-w-0 gap-4">
-    <div role="tablist" aria-label="Fiche consolidée" className="grid grid-cols-2 gap-2">
+    <ButtonBar role="tablist" aria-label="Fiche consolidée" className="grid grid-cols-2 gap-2">
       <button type="button" role="tab" aria-selected={tab === "grades"} className={(tab === "grades" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("grades"); setError(""); }}>Tableau de cotes</button>
       <button type="button" role="tab" aria-selected={tab === "ranking"} className={(tab === "ranking" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("ranking"); setError(""); }}>PALMARÈS</button>
-    </div>
+    </ButtonBar>
     {/* Palmarès par place, sur ordinateur : « Période de référence » sur la même ligne (data-drawer-line, styles.css). */}
     <div className="grid min-w-0 gap-4" data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}>
     <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3" data-drawer-line-group>

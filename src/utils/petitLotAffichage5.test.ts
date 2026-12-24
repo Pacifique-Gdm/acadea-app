@@ -5,11 +5,11 @@ import { describe, expect, it } from "vitest";
 describe("« Inscrire un élève » de la caissière", () => {
   const control = readFileSync("src/modules/control/ControlModule.tsx", "utf8");
   const start = control.indexOf("data-enregistrer-boutons");
-  const row = control.slice(start, control.indexOf("</div>", start));
+  const row = control.slice(start, control.indexOf("</ButtonBar>", start));
 
-  it("50/50 s'ils tiennent, sinon l'un sous l'autre sur toute la largeur ; jamais plus étroit que son texte", () => {
+  it("50/50 s'ils tiennent, sinon une barre qui défile au téléphone (24/12/2026) ; jamais plus étroit que son texte", () => {
     expect(start).toBeGreaterThan(0);
-    expect(control).toContain('<div className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>');
+    expect(control).toContain('<ButtonBar className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>');
     expect(row.match(/min-w-max flex-\[1_1_0%\]/g)).toHaveLength(2);
     expect(row.match(/whitespace-nowrap/g)).toHaveLength(2);
     // Bordure invisible sur « Enregistrer » : exactement la même largeur (50/50) et la même hauteur que « Inscrire un élève ».

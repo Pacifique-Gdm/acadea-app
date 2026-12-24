@@ -534,11 +534,9 @@ html.dark .acadea-shimmer::after {
 @media screen and (max-width: 639.98px) {
   div[data-parents-ligne] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   div[data-parents-ligne] > :only-child { grid-column: 1 / -1; }
-  div[data-parents-boutons] { flex-direction: row; }
-  div[data-parents-boutons] > button { flex: 1 1 0; }
+  div[data-parents-boutons], div[data-parents-ligne]:has(> [data-parents-boutons]) > label { grid-column: 1 / -1; }
   div[data-parents-ligne] :is(button, input, select) { height: 2.5rem; min-width: 0; font-size: 0.8125rem; white-space: nowrap; }
   div[data-parents-ligne] :is(button, select) { padding: 0 0.5rem; }
-  div[data-parents-boutons] > button { gap: 0.25rem; padding: 0 0.25rem; }
   div[data-parents-ligne] input { padding-left: 2rem; padding-right: 0.25rem; }
   div[data-parents-ligne] label svg { left: 0.625rem; }
 }
@@ -1192,18 +1190,41 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .horaire-semaine { display: none; }
 @container (min-width: 720px) { .horaire-semaine { display: grid; } .horaire-jour { display: none; } }
 
+/* Barre de boutons (demande de Pacifique, 24/12/2026), voir ButtonBar.tsx. Téléphone seulement.
+   Une seule taille de texte pour les boutons des écrans : --button-text-size. Elle suit le texte agrandi.
+   Colonnes « au moins le texte entier, sinon parts égales » : deux boutons qui tiennent sont à 50/50, les autres défilent. */
+:root { --button-text-size: 0.875rem; }
+@media screen and (max-width: 639.98px) {
+  :root [data-button-bar] {
+    display: grid !important; grid-template: none !important; grid-auto-flow: column !important; grid-auto-columns: minmax(max-content, 1fr) !important;
+    gap: 0.5rem !important; align-items: stretch !important; min-width: 0; max-width: 100%;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+  }
+  :root [data-button-bar]::-webkit-scrollbar { display: none; }
+  :root [data-button-bar]:empty { display: none !important; }
+  :root [data-button-bar] > :not(.sr-only) { grid-area: auto !important; width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; margin: 0 !important; }
+  :root [data-button-bar] :is(button, a, label, [role="button"]) { max-width: none !important; padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+  :root [data-button-bar] :is(button, a, label, [role="button"]):focus-visible { outline-offset: -2px; }
+  :root [data-button-bar] :is(button, a, label, [role="button"]),
+  :root [data-button-bar] :is(button, a, label, [role="button"]) :not(svg, svg *, .sr-only) { font-size: var(--button-text-size) !important; line-height: 1.25rem; white-space: nowrap !important; }
+  :root [data-button-bar] .truncate { overflow: visible; }
+  /* Fondu au bord où il reste des boutons : on devine que la barre défile. */
+  :root [data-button-bar][data-more="right"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent); }
+  :root [data-button-bar][data-more="left"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent); }
+  :root [data-button-bar][data-more="left right"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2rem, #000 calc(100% - 2rem), transparent); }
+  /* Bouton seul : même police, forme inchangée. */
+  :root .button-text { font-size: var(--button-text-size) !important; }
+}
+
 /* Carte d'un terminal biométrique (demande de Pacifique, 21/12/2026) : boutons à parts égales, même hauteur par rangée,
    12 px de marge de chaque côté du texte. Carte d'au moins 700 px : les cinq sur une ligne (20 % chacun), « Supprimer »
    à droite après un petit espace en plus (colonne vide entre deux espaces de 8 px : les parts restent égales). Seuil : « Tester la
    connexion » (environ 105 px) + 2 × 12 px = 129 px par bouton ; 5 × 129 + 5 × 8 px d'espaces = 685 px, arrondi à 700.
    Sinon : deux par ligne, puis « Supprimer » seul, pleine largeur, à l'écart (contre le clic par erreur). */
-/* Clés des appareils (24/12/2026), téléphone seulement : les cadres emboîtés rendent leur place aux boutons.
-   Les deux boutons sont à 50/50 quand leur texte tient ; sinon une seule ligne qui défile, jamais un texte sur 2 lignes. */
+/* Clés des appareils (24/12/2026), téléphone seulement : les cadres emboîtés rendent leur place aux boutons (ButtonBar). */
 @media (max-width: 639px) {
   [data-terminal-sync] { margin-left: -12px; margin-right: -12px; }
   [data-terminal-sync] > div { padding: 8px; }
-  [data-terminal-device-actions] { grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; }
-  [data-terminal-device-actions] > button { white-space: nowrap; padding-left: 4px !important; padding-right: 4px !important; }
 }
 .terminal-actions { container-type: inline-size; min-width: 0; }
 .terminal-actions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

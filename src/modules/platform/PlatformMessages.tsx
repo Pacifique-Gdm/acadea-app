@@ -19,6 +19,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { StatusLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const roleLabels: Record<PlatformRecipientRole, string> = { coordination_admin: "Coordinations", sub_coordination_admin: "Sous-coordinations", school_admin: "Administrateurs d'école" };
 const searchPlaceholders: Record<PlatformRecipientRole, string> = {
@@ -228,6 +229,6 @@ function ReplyToSender({ onSend }: { onSend: (text: string) => Promise<void> }) 
   if (!open) return <button type="button" className="secondary-button mt-2 w-fit" onClick={() => setOpen(true)}>Répondre</button>;
   return <div className="mt-2 grid gap-2">
     <textarea aria-label="Votre réponse" className="input min-h-20" value={text} onChange={(event) => setText(event.target.value)} />
-    <div className="flex gap-2"><button type="button" className="primary-button" disabled={!text.trim()} onClick={() => void onSend(text).then(() => { setText(""); setOpen(false); })}>Envoyer la réponse</button><button type="button" className="secondary-button" onClick={() => setOpen(false)}>Annuler</button></div>
+    <ButtonBar className="flex gap-2"><button type="button" className="primary-button" disabled={!text.trim()} onClick={() => void onSend(text).then(() => { setText(""); setOpen(false); })}>Envoyer la réponse</button><button type="button" className="secondary-button" onClick={() => setOpen(false)}>Annuler</button></ButtonBar>
   </div>;
 }

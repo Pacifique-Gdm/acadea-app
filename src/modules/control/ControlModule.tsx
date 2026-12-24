@@ -68,6 +68,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { StatusLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type ControlYearData = {
   students: Student[];
@@ -1534,12 +1535,9 @@ export function ControlModule({
     );
   }
 
-  // Téléphone (demande de Pacifique, 16/12/2026) : les 8 éléments 4 par rangée, en parts égales, sur 2 lignes :
-  // Classe | Montant payé | Filtre | Nom ou matricule, puis Réinitialiser | Avertissement (Caissier : Historique) |
-  // Historique (Caissier : Enregistrer) | PDF. Au téléphone seulement : l'ordinateur et la tablette ne changent pas.
+  // Téléphone (décision de Pacifique, 24/12/2026) : les 4 champs restent en place sur une ligne, et les boutons
+  // passent dans la barre commune juste dessous. Au téléphone seulement : l'ordinateur et la tablette ne changent pas.
   const phoneCell = phone ? { paddingInline: "0.25rem", gap: "0.25rem", fontSize: "0.75rem" } : undefined;
-  // Caissier sans droit d'encaisser : 7 éléments, « PDF » prend les 2 dernières places (pas de vide).
-  const phoneLastPdf = phone ? { ...phoneCell, ...(user.role === "cashier" && !canPay ? { gridColumn: "span 2 / span 2" } : {}) } : undefined;
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0">
@@ -1567,27 +1565,29 @@ export function ControlModule({
                   aria-label="Rechercher un élève dans le contrôle"
                 />
               </label>
+              <ButtonBar phoneOnly className="col-span-full" data-control-buttons>
               {/* Téléphone : le même bouton « Réinitialiser » que l'Accueil (icône filtre barré seule). */}
               {compact ? <ResetFiltersButton onClick={resetControlFilters} className="h-10 min-w-0" /> : <button onClick={resetControlFilters} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Réinitialiser" aria-label="Réinitialiser"><RotateCcw className="h-4 w-4" /> Réinitialiser</button>}
-              {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" style={phoneCell} type="button" title="Avertissement" aria-label="Avertissement">
+              {user.role !== "cashier" && <button onClick={() => setWarningOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 lg:flex-1 lg:basis-0" type="button" title="Avertissement" aria-label="Avertissement">
                 {/* Téléphone (décision de Pacifique, 16/12/2026) : le triangle d'avertissement seul, pas la cloche (déjà celle des
                     notifications en haut) ; le nom « Avertissement » reste annoncé par aria-label. Ordinateur inchangé. */}
                 {compact ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Bell className="h-4 w-4" />} <span className="max-sm:hidden" data-compact-hide>Avertissement</span>
               </button>}
-              <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" style={phoneCell} type="button">
+              <button onClick={() => setHistoryOpen(true)} className="secondary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" type="button">
                 Historique
               </button>
-              {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs max-sm:[&>svg]:hidden" style={phoneCell} type="button">
+              {user.role === "cashier" && canPay && <button onClick={() => { setCashierControlFeedback(""); setCashierControlFeedbackDrawer(null); setCashierControlDrawer("payment"); }} className="primary-button h-10 min-w-0 justify-center px-2 text-sm lg:flex-1 lg:basis-0 lg:text-xs" type="button">
               <Plus className="h-4 w-4" /> Enregistrer
               </button>}
-              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" style={phoneLastPdf} type="button">
+              <button onClick={() => void printFilteredStudents()} disabled={pdfExporting || amountSearching || Boolean(filterArrearsError) || refreshing || Boolean(refreshError)} className="pdf-export-button h-10 min-w-0 px-2 lg:flex-1 lg:basis-0" type="button">
                 <Download className="h-4 w-4" /> <ButtonLoading busy={pdfExporting} label="Génération du PDF…" shortLabel="PDF…">{"PDF"}</ButtonLoading>
               </button>
+              </ButtonBar>
           </div>
         </div>
         {recordedPersonnelPayment && <div role="status" className="flex min-w-0 flex-wrap items-center gap-2 rounded border border-mint/30 bg-mint/10 p-3 text-sm font-semibold text-mint">
           <span className="min-w-0 flex-1 break-words">Paiement du personnel enregistré : {recordedPersonnelPayment.reference}</span>
-          <button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(recordedPersonnelPayment, school)}>{recordedPersonnelPayment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin de paie"}</button>
+          <ButtonBar phoneOnly className="order-last basis-full"><button type="button" className="secondary-button justify-center" onClick={() => void printPersonnelPaymentPdf(recordedPersonnelPayment, school)}>{recordedPersonnelPayment.kind === "advance" ? "Télécharger le justificatif" : "Télécharger le bulletin de paie"}</button></ButtonBar>
           <button type="button" aria-label="Fermer la confirmation du paiement" onClick={() => setRecordedPersonnelPayment(undefined)}><X className="h-4 w-4" /></button>
         </div>}
         <div className="grid min-w-0 gap-3">
@@ -1784,10 +1784,10 @@ export function ControlModule({
                   restent côte à côte en 50/50 s'ils tiennent en entier ; sinon chacun prend toute la largeur, l'un sous l'autre
                   (chaque bouton ne descend jamais sous la largeur de son texte : min-w-max ; bordure invisible sur « Enregistrer » :
                   même largeur et même hauteur que « Inscrire un élève »). */}
-              <div className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>
+              <ButtonBar className="flex min-w-0 flex-wrap gap-2" data-enregistrer-boutons>
                 {paymentStudentRecordRights.canCreate && <button type="button" onClick={() => setPaymentStudentRecord({ mode: "create" })} disabled={paymentSubmitting} className="secondary-button min-w-max flex-[1_1_0%] justify-center gap-1 whitespace-nowrap px-3 disabled:opacity-50"><Plus className="h-4 w-4 shrink-0" aria-hidden="true" /> Inscrire un élève</button>}
                 <button onClick={savePayment} disabled={isPaymentEntryDisabled || paymentSubmitting} className="primary-button min-w-max flex-[1_1_0%] justify-center whitespace-nowrap border border-transparent px-3" type="button"><Plus className="h-4 w-4 shrink-0" /> <ButtonLoading busy={paymentSubmitting} label="Enregistrement du paiement…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button>
-              </div>
+              </ButtonBar>
               {paymentStudentRecord && (paymentStudentRecordRights.canCreate || paymentStudentRecordRights.canEdit) && (
                 <StudentRecordDrawer
                   data={data}
@@ -1954,7 +1954,7 @@ export function ControlModule({
               <label className="grid gap-1">Raison obligatoire<textarea className="input" maxLength={500} value={paymentEditReason} onChange={(event) => setPaymentEditReason(event.target.value)} /></label>
               <label className="grid gap-1">Saisissez exactement MODIFIER CE PAIEMENT<input className="input" autoComplete="off" value={paymentEditConfirmation} onChange={(event) => setPaymentEditConfirmation(event.target.value)} /></label>
               <ErrorNotice error={paymentEditError} onRetry={() => void savePaymentCorrection()} />
-              <div className="flex flex-wrap gap-2"><button type="button" className="primary-button justify-center" disabled={Boolean(financialMutationId) || !paymentEditReason.trim() || !(Number(paymentEditAmount) > 0) || paymentEditConfirmation !== "MODIFIER CE PAIEMENT"} onClick={() => void savePaymentCorrection()}>Enregistrer</button><button type="button" className="secondary-button justify-center" onClick={() => setPaymentEditTarget(null)}>Annuler</button></div>
+              <ButtonBar className="flex flex-wrap gap-2"><button type="button" className="primary-button justify-center" disabled={Boolean(financialMutationId) || !paymentEditReason.trim() || !(Number(paymentEditAmount) > 0) || paymentEditConfirmation !== "MODIFIER CE PAIEMENT"} onClick={() => void savePaymentCorrection()}>Enregistrer</button><button type="button" className="secondary-button justify-center" onClick={() => setPaymentEditTarget(null)}>Annuler</button></ButtonBar>
             </div>}
             {renderPaymentHistoryPagination()}
           </>}
@@ -2009,12 +2009,12 @@ export function ControlModule({
             />
           </label>
           <ErrorNotice error={expenseEditError} onRetry={() => void updateExpense()} />
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ButtonBar className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button onClick={closeEditExpense} className="secondary-button justify-center" type="button">Annuler</button>
             <button onClick={updateExpense} disabled={!canManageExpenses || financialMutationId === expenseEditTarget.id || expenseEditDeltaCents > 0 && (expenseCashLoading || !expenseCashBalance || expenseEditCashInsufficient)} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
               <ButtonLoading busy={financialMutationId === expenseEditTarget.id} label="Enregistrement de la dépense…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
             </button>
-          </div>
+          </ButtonBar>
         </AdminDrawer>
       )}
       {expenseDeleteTarget && (
@@ -2026,12 +2026,12 @@ export function ControlModule({
             <p className="font-semibold text-ink">{expenseDeleteTarget.description || expenseDeleteTarget.category}</p>
             <p className="text-slate-500">{formatExpenseDateTime(expenseDeleteTarget)} | {formatMoney(expenseDeleteTarget.amount)} | {expenseDeleteTarget.cashierName}</p>
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <ButtonBar className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <button onClick={() => setExpenseDeleteTarget(null)} className="secondary-button justify-center" type="button">Annuler</button>
             <button onClick={() => deleteExpense(expenseDeleteTarget)} disabled={!canManageExpenses || financialMutationId === expenseDeleteTarget.id} className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
               Supprimer
             </button>
-          </div>
+          </ButtonBar>
         </AdminDrawer>
       )}
     </section>

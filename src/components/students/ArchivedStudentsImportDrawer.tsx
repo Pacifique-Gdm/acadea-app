@@ -18,6 +18,7 @@ import { yearWithPassageProgress } from "../../utils/yearPassageCard";
 import { YearPassageConsultation } from "./YearPassageConsultation";
 import { Matricule } from "../ui/Matricule";
 import "./passageExplication.css";
+import { ButtonBar } from "../ui/ButtonBar";
 export { traceLabel };
 
 /** Phrase à saisir, identique au bouton final (1.74.0). */
@@ -199,10 +200,10 @@ export function ArchivedStudentsImportDrawer({ open, onClose, user, data, school
   if (!open) return null;
   return <AdminDrawer title="Passage d'année" onClose={close} closeLabel="Fermer le passage d'année">
     <div className="grid min-w-0 gap-4">
-      <div className="grid grid-cols-2 gap-1 rounded border border-slate-200 p-1 text-sm" role="tablist" aria-label="Passage d'année">
+      <ButtonBar className="grid grid-cols-2 gap-1 rounded border border-slate-200 p-1 text-sm" role="tablist" aria-label="Passage d'année">
         <button type="button" role="tab" aria-selected={view === "passage"} className={`rounded px-2 py-1.5 font-semibold ${view === "passage" ? "bg-blue-600 text-white" : "text-slate-700"}`} onClick={() => setView("passage")}>Faire le passage</button>
         <button type="button" role="tab" aria-selected={view === "consult"} className={`rounded px-2 py-1.5 font-semibold ${view === "consult" ? "bg-blue-600 text-white" : "text-slate-700"}`} onClick={() => setView("consult")} disabled={busy}>Consulter</button>
-      </div>
+      </ButtonBar>
       {view === "consult" && <YearPassageConsultation school={school} years={data.schoolYears.filter((item) => item.schoolId === school.id)} />}
       {view === "passage" && <>
       <Notice tone="info" className="passage-explication-justifiee">Le passage d'année reprend les élèves éligibles, leurs fiches médicales et les configurations de frais et pédagogiques. Paiements, reçus, présences, notes, cotes, sanctions, messages et historiques restent dans leur année d'origine.</Notice>

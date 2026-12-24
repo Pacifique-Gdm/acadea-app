@@ -4,6 +4,7 @@ import { BUTTON_ROW, HandTypedPhraseField, RENAME_PHRASE, ShareRubricButton } fr
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { LoadingSkeleton } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const message = (cause: unknown) => userFacingError(cause, "Rubriques indisponibles.");
 
@@ -53,11 +54,11 @@ export function RubricCatalogPanel({ schoolId, onChanged, order = [], shares, on
           <span className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" onClick={() => setEditing(null)}>Annuler</button>
           <button type="button" className="primary-button w-full justify-center" disabled={!!busy || !editing.name.trim() || renameTyped !== RENAME_PHRASE} onClick={() => { if (renameTyped !== RENAME_PHRASE) return; void run(`rename-${rubric.id}`, async () => { await renameRubric(schoolId, rubric.id, editing.name); setEditing(null); }); }}>Enregistrer</button></span></span>
         : <><span className="font-semibold">{rubric.name}{shareLabel(rubric.id) && <span className="ml-2 rounded bg-emerald-50 px-2 py-0.5 text-xs font-normal text-emerald-800">{shareLabel(rubric.id)}</span>}</span>
-          <span className={BUTTON_ROW}>
+          <ButtonBar as="span" className={BUTTON_ROW}>
             <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => { setEditing({ id: rubric.id, name: rubric.name }); setRenameTyped(""); }}>Renommer</button>
             {shares && onSharesChanged && <ShareRubricButton schoolId={schoolId} rubric={rubric} rubrics={sorted} shares={shares} onChanged={onSharesChanged} />}
             {rubric.used === false && <button type="button" className="secondary-button w-full justify-center" disabled={!!busy} onClick={() => void run(`delete-${rubric.id}`, () => deleteRubric(schoolId, rubric.id))}>Supprimer</button>}
-          </span></>}
+          </ButtonBar></>}
     </li>)}</ul>
     {rubrics && !sorted.length && <p className="mt-2 text-slate-600">Aucune rubrique pour cette année. Utilisez «&nbsp;+&nbsp;Ajouter&nbsp;» puis «&nbsp;+&nbsp;Nouvelle rubrique…&nbsp;».</p>}
   </details>;

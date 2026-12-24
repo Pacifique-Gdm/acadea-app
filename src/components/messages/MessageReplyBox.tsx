@@ -9,6 +9,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui/ButtonLoading";
 import { Notice } from "../ui/Notice";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const ROLE_LABELS: Record<string, string> = {
   school_admin: "Administrateur", cashier: "Caissier", secretary: "Secrétaire", discipline_director: "Directeur de discipline",
@@ -92,10 +93,10 @@ export function MessageReplyBox({ message, user, schoolYearId, senderRole }: { m
   const visibleRecipients = (recipients ?? []).filter((item) => !words || `${item.name} ${ROLE_LABELS[item.role] ?? ""}`.toLowerCase().includes(words));
 
   return <div className="mt-3 grid min-w-0 gap-2" data-message-actions>
-    {!mode && <div className={`grid min-w-0 gap-2 ${route && canForward ? "grid-cols-2" : "grid-cols-1"}`}>
+    {!mode && <ButtonBar className={`grid min-w-0 gap-2 ${route && canForward ? "grid-cols-2" : "grid-cols-1"}`}>
       {route && <button type="button" className="secondary-button w-full min-w-0" onClick={() => { setMode("reply"); setStatus(null); }}>Répondre</button>}
       {canForward && <button type="button" className="secondary-button w-full min-w-0" onClick={() => void openForward()}>Transférer</button>}
-    </div>}
+    </ButtonBar>}
 
     {mode === "reply" && <div className="grid min-w-0 gap-2" data-message-reply>
       <p className="break-words text-xs font-semibold text-slate-600">Réponse à {message.senderName?.trim() || "l'expéditeur"} · {replySubject(message.subject)}</p>

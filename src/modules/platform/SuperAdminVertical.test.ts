@@ -58,7 +58,7 @@ describe("Super admin en vertical : un élément par ligne", () => {
     const sync = read("src/modules/platform/TerminalSyncPanel.tsx");
     expect(sync).toContain('<div className="mt-4 grid min-w-0 gap-3" data-terminal-sync={terminal.id}>');
     // Boutons d'un appareil : côte à côte à parts égales, qu'il y en ait un ou deux (jamais de trou).
-    expect(sync).toContain('<div className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>');
+    expect(sync).toContain('<ButtonBar className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>');
     // Vérification exigée : chaque choix sur sa ligne.
     expect(sync).toContain('<div className="grid gap-2" role="radiogroup" aria-label="Vérification exigée">');
   });
@@ -76,7 +76,7 @@ describe("Super admin en vertical : un élément par ligne", () => {
 
   it("deux boutons ensemble restent côte à côte, même sur téléphone (jamais un bouton seul sur sa ligne)", () => {
     for (const path of superAdminFiles) expect(read(path), path).not.toContain("grid-cols-1 gap-2 sm:grid-cols-2");
-    expect(read("src/components/platform/AdCampaignsDrawer.tsx")).toContain('<div className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-3" data-ad-form-actions>');
-    expect(read("src/modules/platform/CoordinationAdminActions.tsx")).toContain('<div className="grid min-w-0 grid-cols-3 gap-2" data-coordinator-actions>');
+    expect(read("src/components/platform/AdCampaignsDrawer.tsx")).toContain('<ButtonBar className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-3" data-ad-form-actions>');
+    expect(read("src/modules/platform/CoordinationAdminActions.tsx")).toContain('<ButtonBar className="grid min-w-0 grid-cols-3 gap-2" data-coordinator-actions>');
   });
 });

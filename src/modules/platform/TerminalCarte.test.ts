@@ -86,7 +86,7 @@ describe("Remplacer et Modifier", () => {
 describe("rangement des boutons de la carte", () => {
   const css = readFileSync(new URL("../../styles.css", import.meta.url), "utf8").replaceAll("\r\n", "\n");
   it("ordre : Modifier, Remplacer, Désactiver/Réactiver, Tester la connexion, Supprimer — dans la même grille", () => {
-    const grid = card.slice(card.indexOf('<div className="terminal-actions__grid">'), card.indexOf("<TerminalSyncPanel"));
+    const grid = card.slice(card.indexOf('<ButtonBar className="terminal-actions__grid">'), card.indexOf("<TerminalSyncPanel"));
     const order = ["data-terminal-edit=", "data-terminal-replace=", "data-terminal-toggle=", "data-terminal-test=", "data-terminal-delete="].map((mark) => grid.indexOf(mark));
     expect(order.every((index) => index > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);

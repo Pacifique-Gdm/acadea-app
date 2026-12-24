@@ -8,6 +8,7 @@ import { formatStudentClassName } from "../../utils/studentClasses";
 import type { Student } from "../../types";
 import { Notice } from "../../components/ui/Notice";
 import { Matricule } from "../../components/ui/Matricule";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type BiometricMode = "fingerprints" | "cards";
 
@@ -75,12 +76,12 @@ export function BiometricStudentsPage({ mode, students, loading, error, onBack }
               <p className="font-semibold text-ink"><Matricule value={selectedStudent.matricule} /></p>
               <p className="text-sm text-slate-500">{formatStudentClassName(selectedStudent)}</p>
             </FormPanel>
-            <div className="grid gap-2" data-drawer-line>
+            <ButtonBar className="grid gap-2" data-drawer-line>
               <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide">{isFingerprintMode ? <Fingerprint className="h-4 w-4" /> : <Radio className="h-4 w-4" />} {isFingerprintMode ? "Ajouter une empreinte" : "Associer une carte"}</button>
               <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide"><RefreshCw className="h-4 w-4" /> {isFingerprintMode ? "Remplacer l’empreinte" : "Remplacer la carte"}</button>
               <button type="button" onClick={unavailable} className="secondary-button justify-center" data-line="button-wide"><Ban className="h-4 w-4" /> {isFingerprintMode ? "Désactiver l’empreinte" : "Désactiver la carte"}</button>
               <button type="button" onClick={() => setHistoryOpen(true)} className="secondary-button justify-center" data-line="button-wide"><FileText className="h-4 w-4" /> {isFingerprintMode ? "Historique des empreintes" : "Historique des cartes"}</button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}

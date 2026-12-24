@@ -17,6 +17,8 @@ vi.mock("react", async (original) => ({
   useMemo: (factory: () => unknown) => factory(),
   useEffect: () => undefined,
 }));
+// Affichage de l'ordinateur : la taille de l'écran ne change aucun droit.
+vi.mock("../../hooks/useSmallPhone", async (original) => ({ ...await original<typeof import("../../hooks/useSmallPhone")>(), usePhone: () => false }));
 function descendants(node: ReactNode): Array<{ type: unknown; props: Record<string, unknown> }> {
   if (Array.isArray(node)) return node.flatMap(descendants);
   if (!isValidElement<Record<string, unknown>>(node)) return [];

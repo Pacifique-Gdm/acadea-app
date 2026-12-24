@@ -39,6 +39,7 @@ import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
 import { ValueLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type DashboardData = {
   students: Student[];
@@ -148,7 +149,7 @@ export function TransactionComboChart({
     <section className="relief-bloc max-w-full" data-testid="cash-flow-chart">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <h3 className="min-w-0 break-words font-bold text-ink">{title}</h3>
-        <div className="relief-periodes grid min-w-0 grid-cols-3 text-xs font-semibold text-slate-600">
+        <ButtonBar className="relief-periodes grid min-w-0 grid-cols-3 text-xs font-semibold text-slate-600">
           {(Object.keys(transactionPeriodLabels) as TransactionPeriod[]).map((item) => (
             <button
               key={item}
@@ -162,7 +163,7 @@ export function TransactionComboChart({
               {transactionPeriodLabels[item]}
             </button>
           ))}
-        </div>
+        </ButtonBar>
       </div>
       {summary.empty ? (
         <p className="relief-ligne mt-4 p-3 text-sm text-slate-500">{CASH_FLOW_EMPTY_TEXT}</p>

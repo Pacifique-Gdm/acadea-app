@@ -17,10 +17,10 @@ describe("petit lot 1.86.2", () => {
     expect(field).not.toMatch(/break-all|overflow-wrap:anywhere|wrap-anywhere|truncate/);
   });
 
-  it("2. « Annuler | Enregistrer le terminal » : 50/50 à toutes les tailles, même hauteur, texte qui passe à la ligne", () => {
+  it("2. « Annuler | Enregistrer le terminal » : 50/50 à toutes les tailles, même hauteur (téléphone : barre commune, 24/12/2026)", () => {
     const source = read("src/modules/platform/PlatformModule.tsx");
     const block = source.slice(source.indexOf("data-terminal-form-actions") - 60, source.indexOf("Enregistrer le terminal</span>") + 60);
-    expect(block).toContain('<div className="grid grid-cols-2 gap-2" data-terminal-form-actions>');
+    expect(block).toContain('<ButtonBar className="grid grid-cols-2 gap-2" data-terminal-form-actions>');
     expect(block).not.toContain("sm:grid-cols-2");
     expect(block).toContain('className="secondary-button h-full w-full justify-center whitespace-normal');
     // Téléphone : icône au-dessus du texte, pour que « Enregistrer » ne dépasse pas du bouton à 320 px.

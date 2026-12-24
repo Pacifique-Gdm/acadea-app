@@ -11,6 +11,8 @@ import { Notice } from "../ui/Notice";
 import { Matricule } from "../ui/Matricule";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { useBackLevel } from "../ui/drawerLevel";
+import { ButtonBar } from "../ui/ButtonBar";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 // Liste « Élèves à placer » (maquette validée par Pacifique le 12/12/2026).
 // - Chaque classe montre ses 3 premiers élèves, puis « Voir les N autres » déplie toute la liste.
@@ -40,6 +42,7 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
   placement: StudentsToPlaceState;
   onClose: () => void;
 }) {
+  const phone = usePhone();
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [choice, setChoice] = useState<Record<string, string>>({});
@@ -142,6 +145,13 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
           const visible = open ? group.students : group.students.slice(0, FIRST_ROWS);
           const hiddenCount = group.students.length - visible.length;
           const targets = targetsOf(group);
+          // Téléphone (24/12/2026) : dans la même rangée que « Placer ».
+          const more = <>
+              {hiddenCount > 0 && <button type="button" className="w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50"
+                onClick={() => setExpanded((current) => ({ ...current, [group.key]: true }))}>Voir les {hiddenCount} autres</button>}
+              {open && group.students.length > FIRST_ROWS && <button type="button" className="w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                onClick={() => setExpanded((current) => ({ ...current, [group.key]: false }))}>Réduire la liste</button>}
+          </>;
           if (group.code === "no-class") return <NoClassGroup key={group.key} group={group} />;
           return (
             <section key={group.key} aria-label={`À placer : ${group.label}`} className="min-w-0 overflow-hidden rounded border border-slate-200 bg-white">
@@ -173,18 +183,18 @@ export function StudentsToPlaceDrawer({ school, schoolYearId, placement, onClose
                   </li>
                 ))}
               </ul>
-              {hiddenCount > 0 && <button type="button" className="w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-blue-700 hover:bg-blue-50"
-                onClick={() => setExpanded((current) => ({ ...current, [group.key]: true }))}>Voir les {hiddenCount} autres</button>}
-              {open && group.students.length > FIRST_ROWS && <button type="button" className="w-full border-t border-slate-100 px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50"
-                onClick={() => setExpanded((current) => ({ ...current, [group.key]: false }))}>Réduire la liste</button>}
+              {!phone && more}
               <div className="grid min-w-0 gap-2 border-t border-slate-200 bg-slate-50 p-3">
                 <select className="input min-w-0" aria-label={`Placer les cochés de ${group.label} dans`} value={choice[group.key] ?? ""} disabled={busy || !targets.length}
                   onChange={(event) => setChoice((current) => ({ ...current, [group.key]: event.target.value }))}>
                   <option value="">{group.code === "missing-option" ? "Placer les cochés dans… (option)" : "Placer les cochés dans…"}</option>
                   {targets.map((target) => <option key={targetValue(target)} value={targetValue(target)}>{target.short}</option>)}
                 </select>
-                <button type="button" className="primary-button w-full justify-center" disabled={busy || !checked.length || !choice[group.key]}
-                  onClick={() => void prepare(group)}>Placer ({checked.length})</button>
+                <ButtonBar phoneOnly>
+                  {phone && more}
+                  <button type="button" className="primary-button w-full justify-center" disabled={busy || !checked.length || !choice[group.key]}
+                    onClick={() => void prepare(group)}>Placer ({checked.length})</button>
+                </ButtonBar>
               </div>
             </section>
           );
@@ -277,10 +287,10 @@ function ExamPendingGroup({ students, busy, onChoose }: { students: ExamPendingS
           <li key={student.id} className="grid min-w-0 gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0">
             <p className="min-w-0 break-words text-sm"><span className="font-bold">{student.nom}</span> {student.postnom} {student.prenom}
               <span className="block text-[13px] text-slate-500">{[student.matricule, examPendingClass(student)].filter(Boolean).join(" · ")}</span></p>
-            <div className="grid min-w-0 grid-cols-2 gap-2" data-exam-pending-actions>
+            <ButtonBar className="grid min-w-0 grid-cols-2 gap-2" data-exam-pending-actions>
               <button type="button" className="secondary-button w-full justify-center whitespace-normal px-2 text-center leading-tight" disabled={busy} onClick={() => onChoose(student, "passed")}>Réussi : fin de scolarité</button>
               <button type="button" className="primary-button w-full justify-center whitespace-normal px-2 text-center leading-tight" disabled={busy} onClick={() => onChoose(student, "resume")}>Reprend l'année</button>
-            </div>
+            </ButtonBar>
           </li>
         ))}
       </ul>

@@ -28,6 +28,7 @@ import { hasTypedText } from "../ui/typedFields";
 import { sexLabel } from "../../utils/sexLabel";
 import { Matricule } from "../ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const BACK_LABEL = "Retour à la liste des élèves";
 /** À l'écran seulement : la base, les imports et les exports gardent M / F. */
@@ -389,7 +390,7 @@ export function StudentDetailPage({
                   />
                 </label>
                 <ErrorNotice error={parentLinkError} />
-                <div className="grid grid-cols-2 gap-2">
+                <ButtonBar className="grid grid-cols-2 gap-2">
                   <button type="button" className="secondary-button justify-center" onClick={() => { setParentLinkTarget(null); setParentLinkConfirmation(""); setParentLinkError(""); }}>Annuler</button>
                   <button
                     type="button"
@@ -405,7 +406,7 @@ export function StudentDetailPage({
                   >
                     Confirmer la liaison
                   </button>
-                </div>
+                </ButtonBar>
               </div>
             )}
           </div>
@@ -430,7 +431,7 @@ export function StudentDetailPage({
               />
             </label>
             <ErrorNotice error={parentUnlinkError} onRetry={() => void confirmParentUnlink()} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={parentUnlinkBusy} onClick={closeParentUnlink}>Annuler</button>
               <button
                 type="button"
@@ -440,7 +441,7 @@ export function StudentDetailPage({
               >
                 {parentUnlinkBusy ? "Déliaison…" : "Confirmer la déliaison"}
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}

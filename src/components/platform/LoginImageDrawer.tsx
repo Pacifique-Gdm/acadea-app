@@ -15,6 +15,7 @@ import {
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type Draft = { dataUrl: string; bytes: number; blurDataUrl: string };
 type Pending = "save" | "reset" | null;
@@ -169,7 +170,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
         </div>
       )}
 
-      <div className="grid gap-2">
+      <ButtonBar className="grid gap-2">
         <button type="button" className="primary-button w-full justify-center disabled:opacity-50" disabled={!draft || saving || compressing} onClick={() => { setPending("save"); setMessage(""); setError(""); }}>
           <CheckCircle2 className="h-4 w-4" /> Enregistrer l'image
         </button>
@@ -181,7 +182,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
         <button type="button" className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50" disabled={!savedImage || saving || loading} onClick={() => { setPending("reset"); setMessage(""); setError(""); }}>
           <RotateCcw className="mr-1 inline h-4 w-4" /> Revenir à l'image d'origine
         </button>
-      </div>
+      </ButtonBar>
     </div>
   );
 }

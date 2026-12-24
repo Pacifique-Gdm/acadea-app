@@ -31,6 +31,7 @@ import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
 import { terminalNumber } from "../../utils/terminalNumber";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 export interface StudentModuleCapabilities {
   canCreate: boolean;
@@ -585,14 +586,14 @@ export function StudentsModule({
                 />
               </label>
             )}
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <ButtonBar className="flex flex-col gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={closeReactivateStudentDialog} className="secondary-button justify-center">
                 Annuler
               </button>
               <button type="button" onClick={reactivateStudent} disabled={!reactivationReason || !finalReactivationReason} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50">
                 Réactiver
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}

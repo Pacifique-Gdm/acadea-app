@@ -18,6 +18,7 @@ import { useBackLevel } from "../../components/ui/drawerLevel";
 import { dateHourText } from "../../utils/schoolTime.js";
 import { Line, Pill } from "../biometrics/PresenceDeskPage";
 import { driftText, schoolZoneLabel } from "../biometrics/presenceDesk";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type Rule = "card_or_fingerprint" | "card_and_fingerprint";
 type DeviceRow = { id: string; name: string; status?: "active" | "revoked"; issuedAt?: string | null; revokedAt?: string | null; lastSyncAt?: string | null };
@@ -113,14 +114,14 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
             {device.status === "revoked" && device.revokedAt && <Line label="Annulée">{dateHourText(device.revokedAt, timeZone)}</Line>}
             <Line label="Dernier envoi reçu">{device.lastSyncAt ? dateHourText(device.lastSyncAt, timeZone) : "aucun"}</Line>
           </div>
-          {!disabled && question?.deviceId !== device.id && <div className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
+          {!disabled && question?.deviceId !== device.id && <ButtonBar className="grid auto-cols-fr grid-flow-col gap-2" data-terminal-device-actions>
             {device.status === "active"
               ? <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "issue", deviceId: device.id })}>Nouvelle clé</button>
               : <button type="button" className="secondary-button justify-center !px-2" disabled={Boolean(busy)} onClick={() => void issue(device)}>
                 <ButtonLoading busy={busy === `issue:${device.id}`} label="Création de la clé…" shortLabel="Création…">Créer la clé</ButtonLoading>
               </button>}
             {device.status === "active" && <button type="button" className="inline-flex min-w-0 items-center justify-center rounded bg-red-50 px-2 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50" disabled={Boolean(busy)} onClick={() => setQuestion({ action: "revoke", deviceId: device.id })}>Annuler la clé</button>}
-          </div>}
+          </ButtonBar>}
           {!disabled && question?.deviceId === device.id && <div className="grid min-w-0 gap-2 rounded border border-amber-300 bg-amber-50 p-2" role="group" aria-label="Confirmation" data-terminal-device-question={question.action}>
             <p className="break-words text-sm font-bold text-ink">{question.action === "issue" ? `Créer une nouvelle clé pour « ${device.name} » ?` : `Annuler la clé de « ${device.name} » ?`}</p>
             <p className="break-words text-sm text-slate-700">{question.action === "issue"
@@ -146,10 +147,10 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
 
     {key && <Block title={`Clé créée pour « ${keyFor} » : à copier maintenant`} description="Elle ne sera plus jamais montrée. Collez-la vous-même dans Acadéa Sync sur cet appareil, ne l'écrivez nulle part.">
       <p className="break-all rounded bg-slate-100 p-3 font-mono text-sm font-bold text-ink" data-terminal-key>{key}</p>
-      <div className="grid grid-cols-2 gap-2">
+      <ButtonBar className="grid grid-cols-2 gap-2">
         <button type="button" className="primary-button justify-center" onClick={copy}><Copy className="h-4 w-4" /> {copied ? "Copiée" : "Copier la clé"}</button>
         <button type="button" className="secondary-button justify-center" onClick={() => { setKey(""); setKeyFor(""); setCopied(false); }}>J'ai fini</button>
-      </div>
+      </ButtonBar>
       <p className="text-sm text-slate-500">Clé perdue : créez-en une nouvelle (l'ancienne cesse de marcher).</p>
     </Block>}
 

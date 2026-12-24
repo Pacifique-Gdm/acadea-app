@@ -33,11 +33,12 @@ describe("Répartition des frais : « Consulter les versions »", () => {
 
 describe("Parents / Tuteurs sur téléphone", () => {
   const source = read("src/components/parents/ParentsDirectoryDrawer.tsx");
-  it("recherche 50 %, « Créer » et « Supp. » 25 % chacun, puis classes et « Imprimer » moitié-moitié", () => {
+  it("recherche sur toute la ligne, « Créer » et « Supp. » dans la barre commune dessous (24/12/2026), puis classes et « Imprimer » moitié-moitié", () => {
     const phone = block("/* Parents / Tuteurs sur téléphone");
     expect(phone).toContain("@media screen and (max-width: 639.98px)");
     expect(phone).toContain("div[data-parents-ligne] { grid-template-columns: repeat(2, minmax(0, 1fr)); }");
-    expect(phone).toContain("div[data-parents-boutons] > button { flex: 1 1 0; }");
+    expect(phone).toContain("div[data-parents-boutons], div[data-parents-ligne]:has(> [data-parents-boutons]) > label { grid-column: 1 / -1; }");
+    expect(source).toMatch(/<ButtonBar className="[^"]*" data-drawer-line-group data-parents-boutons>/);
     expect(source.match(/data-parents-ligne/g)).toHaveLength(2);
   });
   it("noms courts au téléphone seulement ; le nom complet reste pour l'ordinateur et les lecteurs d'écran", () => {

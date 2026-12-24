@@ -8,6 +8,7 @@ import { SUB_REST_NAME } from "../../utils/feeAllocationView";
 import { BUTTON_ROW, HandTypedPhraseField } from "./FeeAllocationSharing";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Lots 5 et 6 : sous-rubriques d'une rubrique (Administrateur). Une seule répartition pour tous les frais.
  * Montant fixe = par élève et par frais payé, converti en % ; ce qui n'est pas réparti va dans « Reste ».
@@ -98,10 +99,10 @@ export function SubRubricsPanel({ schoolId, rubric, currency, onSaved }: { schoo
     <div className={BUTTON_ROW}><button type="button" className="secondary-button w-full justify-center" onClick={() => setLines((rows) => [...rows, { name: "", mode: "percent", value: "", functions: [] }])}>+ Ajouter une sous-rubrique</button></div>
     {changed && "subRubrics" in payload && <HandTypedPhraseField phrase={SUB_RUBRICS_PHRASE} value={typed} onChange={setTyped} />}
     <ErrorNotice error={error} />
-    <div className={BUTTON_ROW}>
+    <ButtonBar className={BUTTON_ROW}>
       <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={() => { setLines(saved.map(toLine)); setTyped(""); setError(""); }}>Annuler</button>
       <button type="button" className="primary-button w-full justify-center" disabled={busy || !("subRubrics" in payload) || (changed && typed !== SUB_RUBRICS_PHRASE)} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement des sous-rubriques…" shortLabel="Enregistrement…">{"Enregistrer les sous-rubriques"}</ButtonLoading></button>
-    </div>
+    </ButtonBar>
   </section>;
 }
 

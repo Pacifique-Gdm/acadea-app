@@ -13,6 +13,7 @@ import { normalizeSchoolOptions } from "../../utils/schoolOptions";
 import { knownStudentSection } from "../../utils/studentSectionRequired.js";
 import { studentForPersistence } from "../../utils/studentUtils";
 import { userFacingError } from "../../utils/userFacingError";
+import { ButtonBar } from "../ui/ButtonBar";
 
 // Import Excel des élèves, variante B (maquette validée par Pacifique le 19/12/2026) :
 // 1. modèle Excel → 2. aperçu (rien n'est enregistré) → 3. enregistrement par le serveur d'inscription habituel → 4. compte rendu.
@@ -170,10 +171,10 @@ function Entry({ file, busy, inputRef, onTemplate, onFile, onPreview, onCancel }
           </label>
         </div>
       </Step>
-      <div className="grid grid-cols-2 gap-2">
+      <ButtonBar className="grid grid-cols-2 gap-2">
         <button type="button" className="primary-button w-full justify-center" disabled={!file || busy} onClick={onPreview}><ButtonLoading busy={busy} label="Lecture du fichier…" shortLabel="Lecture…">{"Voir l'aperçu"}</ButtonLoading></button>
         <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onCancel}>Annuler</button>
-      </div>
+      </ButtonBar>
     </>
   );
 }
@@ -228,12 +229,12 @@ function Preview({ fileName, analysis, busy, onSave, onOther }: { fileName: stri
           </table>
         </div>
       </section>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <ButtonBar className="grid gap-2 sm:grid-cols-2">
         <button type="button" className="primary-button w-full justify-center whitespace-normal text-center" disabled={busy || total === 0} onClick={onSave}>
           <ButtonLoading busy={busy} label="Enregistrement des élèves…" shortLabel="Enregistrement…">{`Enregistrer les ${total} ${plural(total, "élève prêt", "élèves prêts")}${analysis.toPlace ? ` (dont ${analysis.toPlace} à placer)` : ""}`}</ButtonLoading>
         </button>
         <button type="button" className="secondary-button w-full justify-center" disabled={busy} onClick={onOther}>Choisir un autre fichier</button>
-      </div>
+      </ButtonBar>
     </>
   );
 }

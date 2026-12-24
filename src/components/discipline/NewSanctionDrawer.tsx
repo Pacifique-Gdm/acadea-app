@@ -7,6 +7,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
 import { Matricule } from "../ui/Matricule";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type NewSanctionInput = {
   students: Student[];
@@ -306,10 +307,10 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
               }} className="input bg-white" />
             </label>
             <ErrorNotice error={choiceError} onRetry={() => void addChoice()} />
-            <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonBar className="grid gap-2 sm:grid-cols-2">
               <button onClick={closeChoicePanel} className="secondary-button justify-center" type="button">Annuler</button>
               <button onClick={addChoice} className="primary-button justify-center" type="button">Ajouter</button>
-            </div>
+            </ButtonBar>
           </div>
         )}
         <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
@@ -320,12 +321,12 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
           Observation
           <textarea value={observation} onChange={(event) => setObservation(event.target.value)} className="input min-h-20" />
         </label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <ButtonBar className="grid gap-2 sm:grid-cols-2">
           <button onClick={onCancel} className="secondary-button justify-center" type="button">Annuler</button>
           <button onClick={submit} disabled={!canSave} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
             <ButtonLoading busy={isSaving} label="Enregistrement de la sanction…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
           </button>
-        </div>
+        </ButtonBar>
       </div>
     </aside>
   );

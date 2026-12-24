@@ -34,7 +34,7 @@ describe("formulaires de répartition : mise en page (1.20.1)", () => {
   });
   it("« Annuler » à gauche de « Publier la partie 2 », moitié-moitié ; il ferme sans rien publier", () => {
     const block = social.slice(social.indexOf("data-social-publish-actions"));
-    expect(social).toContain('<div className="grid w-full grid-cols-2 gap-2" data-social-publish-actions>');
+    expect(social).toContain('<ButtonBar className="grid w-full grid-cols-2 gap-2" data-social-publish-actions>');
     expect(block.indexOf(">Annuler</button>")).toBeLessThan(block.indexOf('"Publier la partie 2"'));
     expect(block).toMatch(/disabled=\{busy\} onClick=\{onClose\}>Annuler<\/button>/);
   });

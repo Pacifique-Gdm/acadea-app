@@ -14,6 +14,7 @@ import { Notice } from "../../components/ui/Notice";
 import { dateHourText } from "../../utils/schoolTime.js";
 import { Pill } from "../biometrics/PresenceDeskPage";
 import { dayText, driftText, schoolToday, schoolZoneLabel, verificationLabel, type Tone } from "../biometrics/presenceDesk";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type SchoolChoice = { id: string; name: string };
 
@@ -91,10 +92,10 @@ export function PlatformPassagesScreen({ schools, refreshToken, initial }: { sch
         <input type="date" className="input min-w-0" value={date} max={schoolToday()} onChange={(event) => { if (/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) setDate(event.target.value); }} data-platform-passages-date />
       </label>
     </div>
-    <div className="grid min-w-0 grid-cols-2 gap-2">
+    <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" className="secondary-button w-full justify-center" onClick={() => setDate(shiftDate(date, -1))}><ChevronLeft className="h-4 w-4" aria-hidden />Jour d'avant</button>
       <button type="button" className="secondary-button w-full justify-center" disabled={date >= schoolToday()} onClick={() => setDate(shiftDate(date, 1))}>Jour d'après<ChevronRight className="h-4 w-4" aria-hidden /></button>
-    </div>
+    </ButtonBar>
     {error ? <ErrorNotice error={error} load="Les passages des terminaux n'ont pas pu être chargés" onRetry={load} /> : null}
     {!shown && loading && !error ? <LoadingSkeleton label="Chargement des passages…" shape="cards" count={3} /> : null}
     {shown && <>

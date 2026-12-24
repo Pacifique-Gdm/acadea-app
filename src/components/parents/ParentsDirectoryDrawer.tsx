@@ -16,6 +16,7 @@ import { usePhone } from "../../hooks/useSmallPhone";
 import { activeParentCount } from "../../utils/dashboardPopulationStats";
 import { formatCount } from "../../utils/numberFormat";
 import { ButtonLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 /** Lot 2 (16/12/2026) : toute la fenêtre défile ; on garde la position de la zone qui défile autour de la liste. */
 function scrollParentOf(element: HTMLElement | null): HTMLElement | null {
@@ -194,7 +195,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
             </span>
           </label>
           {(onCreateParent || onDeleteParent) && (
-            <div className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end" data-drawer-line-group data-parents-boutons>
+            <ButtonBar className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end" data-drawer-line-group data-parents-boutons>
               {onCreateParent && (
                 <button onClick={onCreateParent} aria-label="Créer un parent" data-line="button" type="button" className="primary-button w-full justify-center whitespace-nowrap sm:w-auto">
                   <Plus className="h-4 w-4" /> {phone ? "Créer" : "Créer un parent"}
@@ -205,7 +206,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
                   <Trash2 className="h-4 w-4" /> {phone ? "Supp." : "Supprimer un parent"}
                 </button>
               )}
-            </div>
+            </ButtonBar>
           )}
         </div>
 
@@ -235,7 +236,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
             data-line="button"
             disabled={printing || filteredEntries.length === 0}
             type="button"
-            className="primary-button w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            className="primary-button button-text w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…">{"Imprimer"}</ButtonLoading>
           </button>

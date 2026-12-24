@@ -5,6 +5,7 @@ import {
   libraryDescription, selectLibraryResources,
   type LibraryAccess, type LibraryAudience, type LibraryLanguage, type LibraryOrigin, type LibraryResource,
 } from "./libraryCatalog";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /**
  * Lot 2 (16/12/2026) : « Partager » ouvre le partage du téléphone ; sans lui (ordinateur), le lien est copié.
@@ -63,13 +64,13 @@ function ResourceCard({ resource, audience }: { resource: LibraryResource; audie
       {resource.official && <span className="rounded bg-blue-50 px-2 py-1 text-blue-700">Officiel RDC</span>}
       {resource.featured && <span className="rounded bg-blue-50 px-2 py-1 text-blue-700">À la une</span>}
     </div>
-    <div className="mt-4 grid min-w-0 grid-cols-2 gap-2" data-bibliotheque-actions>
+    <ButtonBar className="mt-4 grid min-w-0 grid-cols-2 gap-2" data-bibliotheque-actions>
       <a href={resource.url} target="_blank" rel="noopener noreferrer" className="primary-button inline-flex min-w-0 items-center justify-center gap-2">
         {resource.order >= 12 ? "Voir le cours" : "Visiter le site"} <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="sr-only">{resource.name} — ouvre un nouvel onglet</span>
       </a>
       <ShareButton resource={resource} />
-    </div>
+    </ButtonBar>
   </article>;
 }
 

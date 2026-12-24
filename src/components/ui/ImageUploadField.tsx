@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "./ErrorNotice";
+import { ButtonBar } from "./ButtonBar";
 
 const acceptedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const acceptedImageExtensions = "JPG, JPEG, PNG, WEBP";
@@ -149,7 +150,7 @@ export function ImageUploadField({
             Aucune image sélectionnée
           </div>
         )}
-        <div className="flex w-full flex-wrap gap-2">
+        <ButtonBar className="flex w-full flex-wrap gap-2">
           <input id={inputId} type="file" accept={acceptedMimeTypes} onChange={handleFileChange} disabled={disabled || processing} className="sr-only" />
           <label htmlFor={inputId} className={`secondary-button w-full cursor-pointer justify-center ${disabled || processing ? "pointer-events-none opacity-60" : ""}`}>
             {processing ? "Compression..." : value ? "Remplacer l'image" : "Choisir une image"}
@@ -159,7 +160,7 @@ export function ImageUploadField({
               Supprimer
             </button>
           )}
-        </div>
+        </ButtonBar>
         <p className="text-xs font-medium text-slate-500">{acceptedExtensions} uniquement. Largeur max {maxWidth}px, objectif {Math.round(maxBytes / 1024)} Ko.</p>
         <ErrorNotice error={error} />
       </div>

@@ -14,6 +14,7 @@ import type { ConsolidatedClassReport } from "../teacher/consolidatedGrades";
 import { editableGradingSlots, gradingSlotLabels, type EditableGradingSlot } from "../teacher/teacherGrading";
 import { cancelGradeValidation, loadGradeValidationStatus, loadTitularClasses, loadTitularReport, missingCoursesText, validateGrades, type TitularClass, type TitularValidationStatus } from "./gradeValidation";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const tones = {
   warning: "border-amber-200 bg-amber-50 text-amber-900",
@@ -121,12 +122,12 @@ export function GradeValidationContent({ school, year, direction, initialSlot = 
       </section>}
       {status?.singleTeacher && !direction && <p className="rounded border border-slate-200 bg-white p-3 text-sm text-slate-600">En Maternelle et au Primaire, l'enseignant de la classe est son titulaire d'office.</p>}
       {archived && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
-      {status && period && <div className="button-pair">
+      {status && period && <ButtonBar className="button-pair">
         <button type="button" className="secondary-button" onClick={() => void openReport()}>Voir la fiche</button>
         {state?.validated
           ? <button type="button" className="secondary-button" disabled={busy || archived} onClick={() => void act("cancel")}>Annuler la validation</button>
           : <button type="button" className="primary-button" disabled={busy || archived || !state || !period?.canValidate} onClick={() => void act("validate")}><ButtonLoading busy={busy} label="Validation des cotes…" shortLabel="Validation…">{"Valider"}</ButtonLoading></button>}
-      </div>}
+      </ButtonBar>}
       {showReport && (report ? <ConsolidatedGradesView report={report} school={school} year={year} className={selected.name} /> : !error && <LoadingSkeleton label="Chargement de la fiche…" shape="rows" />)}
     </>}
   </div>;

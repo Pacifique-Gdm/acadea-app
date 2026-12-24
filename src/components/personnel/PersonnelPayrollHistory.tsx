@@ -12,6 +12,7 @@ import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const months = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
@@ -142,7 +143,7 @@ export function PersonnelPayrollHistory({ schoolId = "", schools = [], refreshTo
       <strong>Net à payer : {formatCurrencyMoney(Number(nextAmount || 0) - Number(editTarget.recoveredAmount ?? 0) - Number(deduction || 0) - Number(cnss || 0) - Number(tax || 0), editTarget.currency)}</strong>
       <label className="grid gap-1">Raison obligatoire<textarea className="input" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
       <label className="grid gap-1">Saisissez exactement {editTarget.kind === "salary" ? "MODIFIER CE SALAIRE" : "MODIFIER CETTE PRIME"}<input className="input" autoComplete="off" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} /></label>
-      <div className="flex flex-wrap gap-2"><button type="button" className="primary-button justify-center" disabled={Boolean(busyId) || !reason.trim() || !paidAt || Number(nextAmount || 0) - Number(editTarget.recoveredAmount ?? 0) - Number(deduction || 0) - Number(cnss || 0) - Number(tax || 0) <= 0 || Number(deduction || 0) > 0 && !deductionReason.trim() || confirmation !== (editTarget.kind === "salary" ? "MODIFIER CE SALAIRE" : "MODIFIER CETTE PRIME")} onClick={() => void saveEdit()}>Enregistrer la modification</button><button type="button" className="secondary-button justify-center" onClick={() => setEditTarget(null)}>Annuler</button></div>
+      <ButtonBar className="flex flex-wrap gap-2"><button type="button" className="primary-button justify-center" disabled={Boolean(busyId) || !reason.trim() || !paidAt || Number(nextAmount || 0) - Number(editTarget.recoveredAmount ?? 0) - Number(deduction || 0) - Number(cnss || 0) - Number(tax || 0) <= 0 || Number(deduction || 0) > 0 && !deductionReason.trim() || confirmation !== (editTarget.kind === "salary" ? "MODIFIER CE SALAIRE" : "MODIFIER CETTE PRIME")} onClick={() => void saveEdit()}>Enregistrer la modification</button><button type="button" className="secondary-button justify-center" onClick={() => setEditTarget(null)}>Annuler</button></ButtonBar>
     </div>}
     {cursor && <button type="button" className="secondary-button w-full justify-center" disabled={loadingMore} onClick={() => void loadMore()}><ButtonLoading busy={loadingMore} label="Chargement des paiements du personnel…" shortLabel="Chargement…">{"Charger plus"}</ButtonLoading></button>}
   </div>;

@@ -38,7 +38,7 @@ describe("Cas sociaux et prises en charge : une seule ligne sur ordinateur", () 
   it("onglets et filtres côte à côte dès 1024 px, téléphone inchangé", () => {
     const tiroir = lire("modules/menu/SocialSupportDrawer.tsx");
     expect(tiroir).toContain('<div className="grid min-w-0 gap-4" data-social-line>');
-    expect(tiroir).toContain('<div role="tablist" data-social-tabs');
+    expect(tiroir).toContain('<ButtonBar role="tablist" data-social-tabs');
     expect(tiroir).toContain("<div data-social-filters className=");
     const css = lire("styles.css");
     const bloc = css.slice(css.indexOf("@media screen and (min-width: 1024px) {\n  [data-drawer-panel]:has([data-social-line])"));
