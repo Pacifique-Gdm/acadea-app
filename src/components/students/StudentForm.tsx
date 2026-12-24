@@ -212,9 +212,10 @@ export function StudentForm({
       <label className="grid gap-1 text-sm font-medium text-slate-700">
         Sexe
         {/* 23/12/2026 (Pacifique, « Sexe obligatoire ») : fiche « sexe à vérifier » (Masculin mis par défaut) : la liste
-            reste vide tant que l'école n'a pas choisi ; le choix confirme ou corrige le sexe et retire la marque. */}
-        <select value={form.sexToVerify ? "" : form.sexe} required aria-invalid={form.sexToVerify ? true : undefined} onChange={(event) => setForm({ ...form, sexe: event.target.value as "M" | "F", sexToVerify: undefined })} className="input">
-          {form.sexToVerify && <option value="" disabled>Sexe à vérifier : choisissez</option>}
+            reste vide tant que l'école n'a pas choisi ; le choix confirme ou corrige le sexe et retire la marque.
+            Ancienne fiche encore sans sexe : même liste vide, jamais « Masculin » affiché sans être choisi. */}
+        <select value={form.sexToVerify ? "" : form.sexe} required aria-invalid={form.sexToVerify || !form.sexe ? true : undefined} onChange={(event) => setForm({ ...form, sexe: event.target.value as "M" | "F", sexToVerify: undefined })} className="input">
+          {(form.sexToVerify || !form.sexe) && <option value="" disabled>Sexe à vérifier : choisissez</option>}
           <option value="M">Masculin</option>
           <option value="F">Féminin</option>
         </select>

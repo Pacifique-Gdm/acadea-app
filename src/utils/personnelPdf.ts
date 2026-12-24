@@ -32,7 +32,7 @@ function lines(rows: Array<{ label: string; value: unknown }>) {
     </div>`).join("")}</div>`;
 }
 
-function genderLabel(gender?: PersonnelProfile["gender"]) {
+function genderLabel(gender?: string) {
   return sexLabel(gender) || "-";
 }
 
@@ -79,7 +79,7 @@ export async function printPersonnelProfilePdf(school: School, personnel: Person
         { label: "Nom", value: identity.lastName },
         { label: "Post-nom", value: identity.middleName },
         { label: "Prénom", value: identity.firstName },
-        { label: "Sexe", value: genderLabel(profile?.gender) },
+        { label: "Sexe", value: genderLabel(profile?.gender || personnel.gender) },
         { label: "Date et lieu de naissance", value: birthDateAndPlace },
       ])}</div><div class="personnel-photo-box"><span class="personnel-photo-label">PHOTO</span>${photo}</div></div>`, { className: "personnel-identification" }),
       pdfSection("COORDONNÉES", lines([

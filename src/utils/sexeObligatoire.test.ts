@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { emptyStudent, validateStudentForSave } from "./studentUtils";
 import { personnelGenderProblem, SEX_REQUIRED_MESSAGE } from "../../api/_lib/personName.js";
 import { SexToVerifyMark, SexToVerifyNotice, sexToVerifyMessage } from "../components/ui/SexToVerifyMark";
+import { PersonnelProfileReadOnly } from "../components/personnel/PersonnelProfileReadOnly";
 import { studentsWithSexToVerifyLocally } from "../services/studentSexToVerify";
 import type { Student } from "../types";
 
@@ -91,6 +92,17 @@ describe("personnel : sexe obligatoire (règle commune du serveur)", () => {
     const admin = read("api/_lib/userAccountAdmin.js");
     expect(admin).toContain("personnel && gender !== null ? personnelGenderProblem(gender, previousGender)");
     expect(admin).toContain("sexToVerify: FieldValue.delete()");
+  });
+
+  it("ancienne fiche d'élève sans sexe : liste vide à choisir, jamais « Masculin » affiché sans être choisi", () => {
+    expect(read("src/components/students/StudentForm.tsx")).toContain('{(form.sexToVerify || !form.sexe) && <option value="" disabled>Sexe à vérifier : choisissez</option>}');
+  });
+
+  it("fiche du personnel (écran) : sans fiche administrative, le sexe gardé sur le compte est affiché", () => {
+    const account = { id: "u1", role: "teacher", name: "Kabeya Jean", email: "k@example.invalid", schoolId: "s", gender: "M", sexToVerify: true } as unknown as Parameters<typeof PersonnelProfileReadOnly>[0]["personnel"];
+    expect(renderToStaticMarkup(createElement(PersonnelProfileReadOnly, { personnel: account }))).toContain("Masculin");
+    expect(renderToStaticMarkup(createElement(PersonnelProfileReadOnly, { personnel: account, profile: { gender: "F" } as never }))).toContain("Féminin");
+    expect(read("src/utils/personnelPdf.ts")).toContain("genderLabel(profile?.gender || personnel.gender)");
   });
 
   it("« Modifier l'utilisateur » : liste du sexe vide = pas une saisie ; choisir, même Masculin déjà enregistré, s'enregistre", () => {
