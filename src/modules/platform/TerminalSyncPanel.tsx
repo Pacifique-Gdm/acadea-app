@@ -133,7 +133,7 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
                 : <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}><ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Oui</ButtonLoading></button>}
             </div>
           </div>}
-          {!disabled && device.status === "active" && <Notice tone="info">{`«\u00a0Nouvelle clé\u00a0» remplace celle de «\u00a0${device.name}\u00a0»\u00a0: Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}
+          {!disabled && device.status === "active" && <Notice tone="info" className="max-[359px]:gap-x-2 max-[359px]:p-2">{`«\u00a0Nouvelle clé\u00a0» remplace celle de «\u00a0${device.name}\u00a0»\u00a0: Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}
         </div>)}
       </div>
       {!disabled && <form className="grid min-w-0 gap-2" onSubmit={(event) => { event.preventDefault(); if (newDevice.trim()) void addDevice(); }}>

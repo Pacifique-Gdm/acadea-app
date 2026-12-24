@@ -55,6 +55,11 @@ function layout(page: Page, selector: string) {
     const walker = document.createTreeWalker(zone, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const text = node.textContent ?? "";
+      // Note bleue et questions : aucun mot coupé au milieu.
+      if (node.parentElement?.closest(".acadea-notice__text, [data-terminal-device-question]")) for (const word of text.matchAll(/[^\s]+/g)) {
+        const tops = rects(node, word.index, word.index + word[0].length).map((rect) => rect.top);
+        if (Math.max(...tops) - Math.min(...tops) > 3) defauts.push(`mot coupé « ${word[0]} » : ${text}`);
+      }
       for (let i = 0; i < text.length; i += 1) {
         const step = text[i] === "«" ? 1 : /[»:?]/.test(text[i]) ? -1 : 0;
         if (!step) continue;
