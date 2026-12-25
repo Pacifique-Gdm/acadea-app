@@ -80,19 +80,19 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     // Caissier : lundi à samedi, 08 h 00 à 15 h 00.
     await row(page, "Caissier").click();
     await page.getByLabel(/^Heures propres/).check();
-    await page.getByLabel("Arrivée").fill("08:00"); await page.getByLabel("Fin").fill("15:00");
-    await page.getByLabel("Jours choisis").check(); await page.getByLabel("Samedi").check();
+    await page.getByLabel("Arrivée", { exact: true }).fill("08:00"); await page.getByLabel("Fin", { exact: true }).fill("15:00");
+    await page.getByLabel("Jours choisis", { exact: true }).check(); await page.getByLabel("Samedi", { exact: true }).check();
     await check(page, `${name}-2-fonction`);
     await button(page, "Enregistrer").click();
     await expect(row(page, "Caissier")).toContainText("Lundi à samedi");
     // Exception d'une seule personne.
     await button(page, "Ajouter une exception").click();
-    await page.getByLabel("Personne").selectOption({ label: "Mbuyi Kalala Jeanne · Caissier" });
+    await page.getByLabel("Personne", { exact: true }).selectOption({ label: "Mbuyi Kalala Jeanne · Caissier" });
     await page.getByLabel(/^Heures propres/).check();
-    await page.getByLabel("Arrivée").fill("15:00"); await page.getByLabel("Fin").fill("08:00");
+    await page.getByLabel("Arrivée", { exact: true }).fill("15:00"); await page.getByLabel("Fin", { exact: true }).fill("08:00");
     await button(page, "Enregistrer").click();
     await expect(page.getByText("L'heure de fin doit être après l'heure d'arrivée.")).toBeVisible();
-    await page.getByLabel("Arrivée").fill("07:30"); await page.getByLabel("Fin").fill("12:30");
+    await page.getByLabel("Arrivée", { exact: true }).fill("07:30"); await page.getByLabel("Fin", { exact: true }).fill("12:30");
     await check(page, `${name}-3-exception`);
     await button(page, "Enregistrer").click();
     await expect(row(page, "Caissier").first()).toContainText("2 personnes · 1 exception");
