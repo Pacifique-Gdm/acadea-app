@@ -63,3 +63,27 @@ describe("Qui est en pause ou en congé", () => {
     expect(resumeDate([noel, autre], "Primaire", "2027-01-04")).toBe("2027-01-06");
   });
 });
+
+describe("école fermée : seulement les jours où TOUTES ses sections sont en pause en même temps (Pacifique, 25/12/2026)", () => {
+  const all = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
+  const range = (section: string, from: number, to: number) => ({ name: `Pause ${section}`, ranges: [{ section, from: `2027-02-${String(from).padStart(2, "0")}`, to: `2027-02-${String(to).padStart(2, "0")}` }] });
+  const pauses = [range("Maternelle", 1, 15), range("Primaire", 5, 18), range("CTEB", 10, 14), range("Secondaire", 10, 14)];
+  const closedDays = (list: typeof pauses, sections: string[]) => Array.from({ length: 20 }, (_, index) => index + 1).filter((day) => schoolPauseOn(list, sections, `2027-02-${String(day).padStart(2, "0")}`));
+
+  it("exemple de Pacifique : fermée du 10 au 14 seulement, ouverte du 01 au 09 et du 15 au 18", () => {
+    expect(closedDays(pauses, all)).toEqual([10, 11, 12, 13, 14]);
+    for (const day of ["2027-02-10", "2027-02-12", "2027-02-14"]) expect(schoolPauseUntil(pauses, all, day)).toBe("2027-02-14");
+    for (const day of ["2027-02-09", "2027-02-15"]) expect(schoolPauseUntil(pauses, all, day)).toBeNull();
+  });
+  it("une section que l'école n'a pas ne compte pas ; une section sans pause garde l'école ouverte", () => {
+    const withoutNursery = pauses.slice(1);
+    expect(closedDays(withoutNursery, all)).toEqual([]);
+    expect(closedDays(withoutNursery, all.slice(1))).toEqual([10, 11, 12, 13, 14]);
+    expect(closedDays(pauses.slice(0, 3), all)).toEqual([]);
+  });
+  it("le jour change à minuit, heure de l'école", () => {
+    const instant = Date.parse("2027-02-14T22:30:00Z");
+    expect(schoolPauseUntil(pauses, all, schoolToday(instant, "Africa/Kinshasa"))).toBe("2027-02-14");
+    expect(schoolPauseUntil(pauses, all, schoolToday(instant, "Africa/Lubumbashi"))).toBeNull();
+  });
+});
