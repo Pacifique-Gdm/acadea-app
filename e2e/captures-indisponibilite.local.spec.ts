@@ -69,7 +69,7 @@ async function check(page: Page, name: string) {
   const seen = await page.evaluate(() => {
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
     const pairs = [...document.querySelectorAll("[data-button-bar]")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
-    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.outerHTML.slice(0, 90)),
+    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
       pairs: pairs.map(([left, right]) => ({ width: Math.abs(left!.width - right!.width), row: Math.abs(left!.top - right!.top), height: Math.abs(left!.height - right!.height) })), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
