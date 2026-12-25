@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.10] — 2026-12-25 — Correction
+- Accueil : les chiffres déjà connus restent affichés au retour sur l'onglet, pour tous les rôles ; les deux petites notes sous les cartes sont retirées
+
 ## [1.98.9] — 2026-12-25 — Correction
 - Boutons : ils ne bougent plus à l'ouverture d'un écran ; barres sur une seule ligne qui défile, mots entiers et icône près du texte
 
