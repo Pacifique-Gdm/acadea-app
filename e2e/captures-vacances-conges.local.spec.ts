@@ -154,9 +154,9 @@ test("Secrétaire et Administrateur en même temps : rien n'est effacé en silen
   expect(rows.get(key)).toMatchObject({ name: "Journée des enseignants", version: 2 });
 });
 
-// Qui voit quoi (Pacifique, 25/12/2026, VC3 à VC8), à 320 et à 1440.
+// Qui voit quoi (Pacifique, 25/12/2026, VC3 à VC8), à 320, 390 et 1440.
 const EDIT = /\+ Ajouter|Modifier|Supprimer|Fixer/, SECRET = /Maternité|Maladie|Autre|mariage|reconstruction|rendez-vous|Ajouté par/;
-for (const [width, height] of [[320, 720], [1440, 900]] as const) {
+for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
   test(`Secrétaire, mêmes droits, ${width}`, async ({ page }) => {
     await mkdir(OUT, { recursive: true });
     const { db } = await seeded();

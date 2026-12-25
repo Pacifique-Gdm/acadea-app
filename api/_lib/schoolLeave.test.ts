@@ -187,3 +187,54 @@ describe("Qui voit quoi", () => {
     await expect(call(saveSchoolPause, db, who("adminb", "school_admin", "b"), { schoolId: "b", name: "x", ranges: [{ section: null, from: "2027-01-10", to: "2027-01-10" }], id, version: 1 })).rejects.toMatchObject({ statusCode: 404 });
   });
 });
+
+// 25/12/2026 (Pacifique) : un essai par rôle, refus compris. Le serveur décide seul : ce que l'écran envoie ne change rien.
+describe("Chaque rôle, refus compris", () => {
+  const LOCKED = ["cashier", "discipline_director", "study_director", "teacher", "pedagogical_advisor", "orientation_advisor", "prefect", "librarian", "parent"];
+  const forbidden = ["genou", "sickness", "Maladie", "reason", "\"type\"", "createdBy", "updatedBy"];
+  const prepared = async (role: string) => {
+    const { db, rows } = fakeDb({ ...seed(), "users/lui": { role, schoolId: "a", name: "Compte Fictif", ...(role === "parent" ? { parentId: "par" } : {}) } });
+    const pause = await call(saveSchoolPause, db, admin, { ...noel, ranges: [{ section: null, from: "2027-02-08", to: "2027-02-12" }] });
+    const leave = await call(saveStaffLeave, db, admin, { ...sick, from: "2027-02-08", to: "2027-02-12" });
+    return { db, rows, pause: pause.id, leave: leave.id, caller: who("lui", role) };
+  };
+
+  for (const role of LOCKED) it(`${role} : ni ajouter, ni modifier, ni supprimer ; rien ne change dans la base`, async () => {
+    const { db, rows, pause, leave, caller } = await prepared(role), before = JSON.stringify([...rows]);
+    for (const [run, body] of [
+      [saveSchoolPause, noel], [saveSchoolPause, { ...noel, id: pause, version: 1 }], [deleteSchoolLeave, { kind: "schoolPauses", id: pause, version: 1 }],
+      [saveStaffLeave, sick], [saveStaffLeave, { ...sick, id: leave, version: 1 }], [saveStaffLeave, { ...sick, personId: "lui" }], [deleteSchoolLeave, { kind: "staffLeaves", id: leave, version: 1 }],
+    ] as const) await expect(call(run, db, caller, { ...body }), JSON.stringify(body)).rejects.toMatchObject({ statusCode: 403 });
+    expect(JSON.stringify([...rows])).toBe(before);
+    // Une autre école, demandée par l'écran : refusée aussi en lecture.
+    await expect(call(readSchoolLeave, db, caller, { schoolId: "b" })).rejects.toMatchObject({ statusCode: 403 });
+  });
+
+  for (const role of LOCKED.filter((item) => item !== "teacher" && item !== "parent")) it(`${role} : voit les dates, jamais le type, le motif ni l'auteur`, async () => {
+    const { db, caller } = await prepared(role), seen = await view(db, caller);
+    expect(seen).toMatchObject({ canEdit: false, leaves: [{ personName: "Caissier Fictif", from: "2027-02-08", to: "2027-02-12" }] });
+    expect(seen.pauses).toHaveLength(1);
+    for (const secret of forbidden) expect(JSON.stringify(seen), secret).not.toContain(secret);
+  });
+
+  for (const role of ["teacher", "parent"]) it(`${role} : le congé d'un autre n'arrive jamais, même avec un identifiant envoyé par l'écran`, async () => {
+    const { db, caller } = await prepared(role);
+    for (const extra of [{}, { personId: "caisse" }, { userId: "caisse", uid: "caisse" }, { role: "school_admin", withClasses: true }]) {
+      const seen = JSON.stringify(await call(readSchoolLeave, db, caller, extra));
+      for (const secret of [...forbidden.filter((word) => word !== "reason"), "Caissier", "uncovered", "people"]) expect(seen, secret).not.toContain(secret);
+    }
+  });
+
+  it("parent de plusieurs enfants : les sections de tous ses enfants, jamais celles d'un autre", async () => {
+    const { db } = fakeDb({ ...seed(), "schools/a": { ...seed()["schools/a"], educationLevels: ["Maternelle", "Primaire", "Secondaire"] },
+      "students/e2": { schoolId: "a", schoolYearId: "y", parentId: "par", status: "ACTIVE", className: "1ère Maternelle" }, "students/e3": { schoolId: "a", schoolYearId: "y", parentId: "autre", status: "ACTIVE", className: "3e Humanités" } });
+    await call(saveSchoolPause, db, admin, { name: "Repos", ranges: ["Maternelle", "Primaire", "Secondaire"].map((section, index) => ({ section, from: `2027-02-0${index + 1}`, to: `2027-02-0${index + 1}` })) });
+    const { pauses } = await view(db, who("parent", "parent"));
+    expect((pauses[0].ranges as Row[]).map((range) => range.section).sort()).toEqual(["Maternelle", "Primaire"]);
+  });
+
+  it("Coordination, Sous-coordination et Super admin : aucun accès ouvert", async () => {
+    const { db } = fakeDb({ ...seed(), ...Object.fromEntries(["coordination_admin", "sub_coordination_admin", "super_admin"].map((role) => [`users/${role}`, { role, schoolId: "a", name: role }])) });
+    for (const role of ["coordination_admin", "sub_coordination_admin", "super_admin"]) await expect(view(db, who(role, role))).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
