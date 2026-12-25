@@ -305,8 +305,7 @@ export function PlatformModule({
   const totalStudents = platformStats?.students ?? "—";
   const totalParents = platformStats?.parents ?? "—";
   const totalAdmins = platformStats?.admins ?? "—";
-  // Sphères : attente pendant la lecture ; « — » seulement si la lecture a échoué.
-  const statsReady = Boolean(platformStats || platformLoadError);
+  // Sphères : dernier chiffre connu ou attente pendant la lecture ; « — » seulement si la lecture a échoué sans chiffre connu.
   const schoolStatusChart = platformStats ? schoolStatusDistribution(platformStats.schools) : null;
   const coordinationStatusChart = coordinationStatusDistribution(coordinations);
   const schoolSections = educationLevelsForSchoolLevel(schoolLevel);
@@ -1553,14 +1552,14 @@ export function PlatformModule({
             // 10/12/2026 (demande de Pacifique) : 3 cartes par ligne sur téléphone aussi ; plus aucune ligne d'explication sous les cartes.
             // 11/12/2026 (accord de Pacifique) : une icône par carte, dans un petit carré gris clair.
             <div className="sphere-trois"><SphereGrid items={[
-              { label: "Écoles", value: statsReady ? totalSchools : undefined, tone: "turquoise", icon: Building2 },
-              { label: "Élèves totalisés", value: statsReady ? totalStudents : undefined, tone: "bleu", icon: GraduationCap },
-              { label: "Parents", value: statsReady ? totalParents : undefined, tone: "violet", icon: Users },
-              { label: "Administrateurs", value: statsReady ? totalAdmins : undefined, tone: "orange", icon: ShieldCheck },
+              { label: "Écoles", value: platformStats ? totalSchools : undefined, missing: platformLoadError ? "—" : undefined, tone: "turquoise", icon: Building2 },
+              { label: "Élèves totalisés", value: platformStats ? totalStudents : undefined, missing: platformLoadError ? "—" : undefined, tone: "bleu", icon: GraduationCap },
+              { label: "Parents", value: platformStats ? totalParents : undefined, missing: platformLoadError ? "—" : undefined, tone: "violet", icon: Users },
+              { label: "Administrateurs", value: platformStats ? totalAdmins : undefined, missing: platformLoadError ? "—" : undefined, tone: "orange", icon: ShieldCheck },
               // Deux chiffres déjà lus pour les répartitions plus bas : aucune lecture en plus, deux lignes pleines.
-              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : coordinationLoadError ? "—" : undefined, tone: "indigo", icon: Network },
-              { label: "Écoles actives", value: statsReady ? platformStats?.schools.active ?? "—" : undefined, tone: "vert", icon: CircleCheck },
-            ]} /></div>
+              { label: "Coordinations", value: coordinationsLoaded ? coordinations.length : undefined, missing: coordinationLoadError ? "—" : undefined, tone: "indigo", icon: Network },
+              { label: "Écoles actives", value: platformStats?.schools.active, missing: platformLoadError ? "—" : undefined, tone: "vert", icon: CircleCheck },
+            ]} memory={`plateforme|${user.id}`} /></div>
           )}
 
           {platformView === "dashboard" && (

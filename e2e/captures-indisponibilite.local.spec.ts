@@ -62,14 +62,16 @@ export function subscribeToOwnAvailabilityRequests(input) { let on = true; const
     } catch (error) { const failure = error as { status?: number; message: string }; return await route.fulfill({ status: failure.status ?? 500, json: { error: failure.message } }); }
   });
 }
-/** Rien ne dépasse, les paires de boutons sont 50/50 sur une ligne, aucun code technique. */
+/** Avec la police plus large de GitHub, les deux choix peuvent ne pas tenir au téléphone : la barre commune défile alors (règle maison)
+ * et n'est pas mesurée. Avec la police d'Android, ils tiennent à égalité (mesuré le 25/12/2026, à 320 et 390).
+ * Rien ne dépasse, les paires de boutons sont 50/50 sur une ligne, aucun code technique. */
 async function check(page: Page, name: string) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   const seen = await page.evaluate(() => {
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
-    const pairs = [...document.querySelectorAll("[data-button-bar]")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
-    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
+    const pairs = [...document.querySelectorAll("[data-button-bar]:not([role=radiogroup][data-more*=t])")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
+    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => !el.closest("[role=radiogroup][data-more*=t]")).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
       pairs: pairs.map(([left, right]) => ({ width: Math.abs(left!.width - right!.width), row: Math.abs(left!.top - right!.top), height: Math.abs(left!.height - right!.height) })), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
@@ -124,12 +126,17 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     await page.goto(`/e2e/fixtures/indisponibilite.html?ecran=etudes&theme=${theme}`);
     const cards = page.locator("[data-availability-request]");
     await expect(cards).toHaveCount(2, { timeout: 60_000 });
+    // Les cours touchés se voient sans ouvrir la carte.
+    await expect(page.getByText("2 classes à remplacer ce jour-là")).toBeVisible();
+    await expect(cards.filter({ hasText: "Une seule date" }).getByText("10:00 · 6e A")).toBeVisible();
+    await check(page, `${name}-0-cartes`);
     await cards.filter({ hasText: "Chaque semaine" }).getByRole("button").first().click();
     await expect(page.getByText(/^Attention : 2 cours sont déjà placés à ces heures\./)).toBeVisible();
+    await button(page, "Valider").click();
+    await expect(page.getByText("Impossible de valider : 2 cours sont placés à ces heures (6e A à 10 h, 5e B à 11 h). Déplacez-les d’abord dans l’horaire, ou refusez la demande.")).toBeVisible();
+    expect(db.rows.get("teacherAvailabilityRequests/attente-semaine")).toMatchObject({ status: "PENDING" });
     await check(page, `${name}-1-chaque-semaine`);
     await cards.filter({ hasText: "Une seule date" }).getByRole("button").first().click();
-    await expect(page.getByText("2 classes à remplacer ce jour-là")).toBeVisible();
-    await expect(page.getByText("10:00 · 6e A")).toBeVisible();
     await button(page, "Refuser").click();
     await expect(page.getByText(/motif du refus est obligatoire/)).toBeVisible();
     await check(page, `${name}-2-une-seule-date`);

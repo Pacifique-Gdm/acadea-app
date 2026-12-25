@@ -3,6 +3,16 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.100.0] — 2026-12-25 — Fonctionnalité
+- Indisponibilité des enseignants : « Chaque semaine » ou « Une seule date », avec l'effet sur les cours avant l'envoi
+- Directeur des études : une demande « Chaque semaine » ne peut pas être validée si des cours sont déjà placés à ces heures ; les cours touchés se voient sur la carte ; « Validée par » et « Refusée par » avec le nom et la date
+
+## [1.99.0] — 2026-12-25 — Fonctionnalité
+- Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
+
+## [1.98.11] — 2026-12-25 — Correction
+- Accueil : les chiffres déjà connus restent affichés au retour sur l'onglet, pour tous les rôles ; les deux petites notes sous les cartes sont retirées
+
 ## [1.98.10] — 2026-12-25 — Correction
 - Personnel : le retard se juge avec sa propre heure (horaire publié de l'enseignant, journée de l'école pour les autres), jamais avec l'heure limite des élèves ; « Passages du jour » et « Fiche de présence » donnent le même résultat
 - Terminal : un envoi vide ne rend plus l'école « connectée » et ne fait plus passer le terminal pour joint
