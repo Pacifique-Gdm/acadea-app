@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { AppData, AppUser, School, SchoolYear, UserRole } from "../../types";
+import type { AppData, AppUser, School, SchoolYear } from "../../types";
 import { ARCHIVED_YEAR_MESSAGE_NOTICE, MessagesModule } from "./MessagesModule";
 
 vi.mock("../../hooks/useSchoolMessageRecipients", () => ({
@@ -10,7 +10,7 @@ vi.mock("../../hooks/useSchoolMessageRecipients", () => ({
   useSchoolStaffChangeSignal: () => undefined,
 }));
 
-const show = (role: UserRole, status: "active" | "archived") => renderToStaticMarkup(createElement(MessagesModule, {
+const show = (role: AppUser["role"], status: "active" | "archived") => renderToStaticMarkup(createElement(MessagesModule, {
   user: { id: "u1", role, schoolId: "e1", name: "Essai" } as AppUser, data: { users: [] } as unknown as AppData, yearData: { parents: [], students: [], messages: [] },
   school: { id: "e1", name: "École" } as School, year: { id: "a1", schoolId: "e1", name: "2025-2026", status } as SchoolYear, updateData: () => undefined, createId: (prefix) => prefix,
 }));
