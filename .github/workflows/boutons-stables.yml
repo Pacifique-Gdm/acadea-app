@@ -2,7 +2,7 @@ name: boutons-stables
 
 # 25/12/2026 (Pacifique : « les boutons ne doivent plus bouger à l'ouverture d'un écran »).
 # Données retardées sur émulateurs (projet demo-acadea, aucun service distant), 15 rôles, 320, 390 et 1440 px.
-# Six parties en parallèle, chacune avec ses propres émulateurs : aucune ne surcharge les autres.
+# Une partie par rôle, chacune avec ses propres émulateurs : aucune ne surcharge les autres.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -26,15 +26,14 @@ concurrency:
 
 jobs:
   boutons-stables:
-    name: boutons-stables (${{ matrix.taille }}, ${{ matrix.partie }})
+    name: boutons-stables (${{ matrix.role }})
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        taille: ['320', '390', '1440']
-        partie: ['1/2', '2/2']
+        role: [super-admin, coordination, sous-coordination, administrateur, secretaire, caissier, directeur-etudes, prefet, directeur-primaire, directrice-maternelle, directeur-discipline, conseiller-pedagogique, conseiller-orientation, enseignant, parent]
     env:
       ACADEA_E2E_LOCAL_EMULATORS: 'YES'
       ACADEA_E2E_BASE_URL: http://127.0.0.1:4173
@@ -44,8 +43,7 @@ jobs:
       FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
       FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
       ACADEA_CAPTURES_DIR: test-results/captures
-      ACADEA_STABLES_TAILLES: ${{ matrix.taille }}
-      ACADEA_STABLES_PARTIE: ${{ matrix.partie }}
+      ACADEA_STABLES_ROLES: ${{ matrix.role }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -77,10 +75,10 @@ jobs:
         run: >-
           npx --yes firebase-tools@15.25.0 emulators:exec
           --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage
-          "npx playwright test e2e/boutons-stables.local.spec.ts --workers=1 --retries=0 --output=test-results/essais"
+          "bash scripts/ci/boutons-stables.sh"
       - name: Nom du résultat
         if: always()
-        run: echo "NOM=boutons-stables-${{ matrix.taille }}-$(echo '${{ matrix.partie }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+        run: echo "NOM=boutons-stables-${{ matrix.role }}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

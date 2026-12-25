@@ -182,7 +182,7 @@ export function MessageDrawerContent({
   useEffect(() => {
     if (!focusedMessageId) return;
     focusedMessageRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [focusedMessageId, feedItems.length]);
+  }, [focusedMessageId, feedItems.length, loading]);
 
   function messageTextTone(title?: string, preview?: string): NotificationFeedItem["tone"] {
     const text = `${title ?? ""} ${preview ?? ""}`.toLowerCase();
@@ -355,9 +355,10 @@ export function MessageDrawerContent({
           <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-500">{feedItems.length}</span>
         </div>
         <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 pr-2 scrollbar-thin">
-          {feedItems.length === 0 && loading && <LoadingSkeleton label="Chargement des messages…" shape="cards" count={2} />}
+          {/* 25/12/2026 : tout le fil d'un coup ; un message arrivé après les autres faisait descendre les boutons « Répondre ». */}
+          {loading && <LoadingSkeleton label="Chargement des messages…" shape="cards" count={2} />}
           {feedItems.length === 0 && !loading && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun message ou notification à afficher.</p>}
-          {feedItems.map((item) => (
+          {!loading && feedItems.map((item) => (
             <div
               key={item.key}
               ref={item.type === "message" && item.message.id === focusedMessageId ? focusedMessageRef : undefined}

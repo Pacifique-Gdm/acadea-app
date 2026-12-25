@@ -13,5 +13,6 @@ export function useAllocationModel(schoolId: string) {
     if (current === run.current) setState({ schoolId, model });
   }, [schoolId]);
   useEffect(() => { const runs = run; void reload(); return () => { runs.current++; }; }, [reload]);
-  return { model: schoolId && state.schoolId === schoolId ? state.model : null, reload };
+  // checked : la réponse est arrivée (ou rien n'est à demander) ; l'écran attend pour ne pas faire descendre ses boutons.
+  return { checked: !schoolId || state.schoolId === schoolId, model: schoolId && state.schoolId === schoolId ? state.model : null, reload };
 }

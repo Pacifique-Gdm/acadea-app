@@ -38,7 +38,7 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
 
   return <div className="grid min-w-0 gap-4">
     {/* Téléphone (25/12/2026) : onglets, filtres et « PDF » sur une seule ligne qui défile. */}
-    <ButtonBar className="grid min-w-0 gap-4">
+    <ButtonBar className={`grid min-w-0 gap-4 ${tab === "ranking" && filter.mode === "place" ? "" : "lg:grid-cols-2 lg:gap-2"}`}>
     <BarGroup role="tablist" aria-label="Fiche consolidée" className="grid grid-cols-2 gap-2">
       <button type="button" role="tab" aria-selected={tab === "grades"} className={(tab === "grades" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("grades"); setError(""); }}>Tableau de cotes</button>
       <button type="button" role="tab" aria-selected={tab === "ranking"} className={(tab === "ranking" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("ranking"); setError(""); }}>PALMARÈS</button>
