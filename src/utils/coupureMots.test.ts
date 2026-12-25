@@ -1,7 +1,7 @@
 // 25/12/2026 : textes justifiés, coupure des mots en français, jamais un nom de personne, un matricule ou un numéro de série.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { texteSansNom, etiquetteCourte, ligneInfo } from "./coupureMots";
+import { texteSansNom, etiquetteCourte, espacesInsecables, ligneInfo } from "./coupureMots";
 
 const read = (path: string) => readFileSync(path, "utf8").split("\r\n").join("\n");
 
@@ -33,6 +33,15 @@ describe("coupure des mots", () => {
     const css = read("src/styles/textesJustifies.css").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toMatch(/\[data-ligne-info\][^{}]*\{ text-align: justify;/);
     expect(css).toMatch(/\[data-ligne-info\]:not\([^{]*\{ text-align: left; \}/);
+  });
+
+  it("guillemets et deux-points gardés avec leur mot ; phrase à recopier et reste du texte inchangés", () => {
+    expect(espacesInsecables("Les années passées sont dans l’onglet « Historique ».")).toBe("Les années passées sont dans l’onglet «\u00a0Historique\u00a0».");
+    expect(espacesInsecables("Actuellement : Automatique")).toBe("Actuellement\u00a0: Automatique");
+    expect(espacesInsecables("tapez « RENOMMER CETTE RUBRIQUE »").replace(/[«»\u00a0]/g, "").trim()).toBe("tapez RENOMMER CETTE RUBRIQUE");
+    for (const texte of ["RENOMMER CETTE RUBRIQUE", "08:00 – 10:00", "1 000,00 FC", "https://acadea.example/?a=1"]) expect(espacesInsecables(texte)).toBe(texte);
+    const code = read("src/utils/coupureMots.ts");
+    for (const exclu of ["input", "textarea", "select", "option", ".acadea-pdf", ".acadea-pdf-viewer"]) expect(code.match(/const SANS_ESPACES = "([^"]*)"/)?.[1].split(", ")).toContain(exclu);
   });
 
   it("aucun mot coupé par défaut ; permis seulement avec la marque ; démarré avec l'application", () => {
