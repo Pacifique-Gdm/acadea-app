@@ -4,8 +4,6 @@ name: boutons-stables
 # Données retardées sur émulateurs (projet demo-acadea, aucun service distant), 15 rôles, 320, 390 et 1440 px.
 # Une partie par rôle, chacune avec ses propres émulateurs : aucune ne surcharge les autres.
 on:
-  push:
-    branches: [claude/boutons-stables-mesure]
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
