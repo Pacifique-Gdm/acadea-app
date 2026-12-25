@@ -54,7 +54,7 @@ const finir = (page: Page) => page.evaluate(() => { const etat = (window as unkn
  * Vrai geste tactile : le doigt se pose, avance par petits pas de plus en plus rapides, puis se lève. Le processeur est
  * ralenti 4 fois (téléphone modeste) : c'est là que la barre et le tableau se disputaient la position.
  */
-async function glisser(page: Page, x: number, y: number, distance: number, pas = 30, pendant?: () => Promise<unknown>) {
+async function glisser(page: Page, x: number, y: number, distance: number, pas = 30, pendant?: () => Promise<unknown>, tenir = 0) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
   const point = (part: number) => [{ x: x + distance * part, y }];
@@ -65,6 +65,8 @@ async function glisser(page: Page, x: number, y: number, distance: number, pas =
      envois.push(cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point((i / pas) ** 1.5) })); await new Promise((suite) => setTimeout(suite, 14));
   }
   await Promise.all(envois);
+  // Doigt immobile un instant avant de se lever : pas d'élan, le tableau doit être exactement sous le doigt.
+  if (tenir) await page.waitForTimeout(tenir);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(700);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
@@ -93,7 +95,7 @@ for (const [width, height] of TAILLES) for (const scene of SCENES) test(`${scene
     await page.screenshot({ path: join(OUT, `${nom}-${theme}-debut.png`) });
     expect(max, "le tableau dépasse bien de l'écran").toBeGreaterThan(100);
     const course = Math.min(max * 0.6, boite.width - 80);
-    await commencer(page); await glisser(page, droite, y, -course);
+    await commencer(page); await glisser(page, droite, y, -course, 30, undefined, 400);
     const aller = await finir(page);
     await page.screenshot({ path: join(OUT, `${nom}-${theme}-milieu.png`) });
     await commencer(page); await glisser(page, gauche, y, course / 2, 14);

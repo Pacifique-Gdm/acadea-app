@@ -27,7 +27,8 @@ export async function mesurerTableaux(): Promise<MesureTableau[]> {
     const nom = table.getAttribute("aria-label") || [...table.querySelectorAll("th")].slice(0, 6).map((cell) => cell.textContent?.trim()).join(" | ").slice(0, 120);
     const max = boite.scrollWidth - boite.clientWidth, lignes = [...table.rows].slice(0, 12);
     const largeurs = () => lignes.map((row) => [...row.cells].map((cell) => cell.getBoundingClientRect().width.toFixed(1)).join("/")).join(";");
-    boite.scrollIntoView({ block: "nearest" }); (window as unknown as { __mene?: Element }).__mene = boite;
+    // Tableau et place de sa barre : la barre d'un tableau court est rangée juste dessous.
+    (boite.closest(".barre-tableau, .relief-tableau") ?? boite).scrollIntoView({ block: "center" }); (window as unknown as { __mene?: Element }).__mene = boite;
     boite.scrollLeft = 0; await image(); await image(); await image();
     const vues = new Set([largeurs()]), reculs: number[] = []; let doigt = 0;
     const pas = Math.max(10, Math.ceil(max / 14));
