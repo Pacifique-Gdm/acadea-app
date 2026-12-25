@@ -57,12 +57,12 @@ test("« PDF » écrit partout à la place de « Imprimer »", async ({ browser 
       await expect(parents.getByText("Parent Fictif").first()).toBeVisible();
       await shoot(page, parents, "parents-tuteurs");
       await page.reload();
-      const list = await openTool(page, /^Personnes|^Santé|^Élèves/, /^Fiches médicales/, "Fiches médicales");
+      const list = await openTool(page, /^Personnes/, /^Fiches médicales/, "Fiches médicales");
       await list.getByPlaceholder("Rechercher un élève").fill("Eleve");
       await list.locator("[data-medical-student-row] button").first().click();
       await shoot(page, page.getByRole("dialog", { name: /^Fiche médicale ·/ }), "fiche-medicale");
       await page.reload();
-      await shoot(page, await openTool(page, /^Pédagogie|^Élèves|^Personnes/, /homogénéité d’âge/, "Tableau d’homogénéité d’âge"), "homogeneite-age");
+      await shoot(page, await openTool(page, /^Pédagogie/, /homogénéité d’âge/, "Tableau d’homogénéité d’âge"), "homogeneite-age");
     } finally { await secretary.context.close(); }
     const admin = await f.session(browser, "school_admin", handlers);
     try { await shoot(admin.page, await openTool(admin.page, /^Personnes/, /^Personnels/, "Personnels"), "personnels"); }
