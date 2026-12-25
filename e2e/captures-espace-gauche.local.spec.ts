@@ -141,7 +141,8 @@ async function serveApi(context: BrowserContext) {
 
 /** Fonctions posées dans la page : état des fenêtres ouvertes, boutons à essayer, mesure. */
 function pageTools() {
-  const shown = (el: Element) => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0.05; };
+  // checkVisibility : le contenu d'une partie repliée (details) garde une taille, mais ne se voit pas ; une personne ne peut pas y appuyer.
+  const shown = (el: Element) => { if (!el.checkVisibility()) return false; const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) > 0.05; };
   const clean = (value: string | null | undefined) => (value ?? "").replace(/\s+/g, " ").trim();
   const alpha = (color: string) => { const m = color.match(/[\d.]+/g); return !m ? 0 : m.length > 3 ? Number(m[3]) : 1; };
   const nameOf = (el: Element) => { const by = el.getAttribute("aria-labelledby"); return clean(el.getAttribute("aria-label") || (by && document.getElementById(by)?.textContent) || el.querySelector("h1,h2,h3")?.textContent || el.textContent?.slice(0, 60)); };
@@ -268,8 +269,10 @@ function pageTools() {
     rules.forEach((rule) => { rule.media.mediaText = "not all"; });
     const sans = look();
     rules.forEach((rule, i) => { rule.media.mediaText = medias[i]; });
+    const encore = look(); // feuille remise : un élément qui n'est pas revenu à sa place bouge de lui-même, pas à cause de la feuille
     const name = (el: Element) => `${(el.getAttribute("class") ?? el.tagName).slice(0, 90)} « ${clean(el.textContent).slice(0, 40)} »`;
-    return { feuille: rules.length, elements: elements.length, deplaces: avec.filter((a, i) => a.place !== sans[i].place).length, coupes: elements.filter((_, i) => avec[i].coupe && !sans[i].coupe).slice(0, 8).map(name) };
+    return { feuille: rules.length, elements: elements.length, deplaces: avec.filter((a, i) => a.place !== sans[i].place && a.place === encore[i].place).length,
+      detail: elements.flatMap((el, i) => (avec[i].place !== sans[i].place && innerWidth < 1280 ? [`${name(el)} : avec ${avec[i].place}, sans ${sans[i].place}, encore ${encore[i].place}`] : [])).slice(0, 4), coupes: elements.filter((_, i) => avec[i].coupe && !sans[i].coupe).slice(0, 8).map(name) };
   }
   /** Toutes les rangées visibles : conteneurs d'au moins deux éléments (bouton, lien-bouton, liste, date, champ de filtre). */
   function rows() {
@@ -438,8 +441,10 @@ test("bilan : chaque rôle a été ouvert et mesuré", async () => {
   }
 });
 
+/** Fenêtres que le parcours complet doit avoir ouvertes et mesurées, visibles ; absentes = mesure ratée. */
+const EXIGES: Record<string, RegExp[]> = { "super-admin": [/^Créer une école/], "administrateur": [/^Partager «/, /^↳ /] };
 type Mesure = { sorte: string; colonne: number; bord: number; droite: number; entete: number | null; debord: number; places: { gauche: number }[] };
-type Vue = { onglet: string; nom: string; capture: string; mesures: Record<string, Mesure>; comparaison: Record<string, { feuille: number; deplaces: number; coupes: string[] }> };
+type Vue = { onglet: string; nom: string; capture: string; mesures: Record<string, Mesure>; comparaison: Record<string, { feuille: number; deplaces: number; detail: string[]; coupes: string[] }> };
 test("règle : 32 px partout sur ordinateur, téléphone et tablette inchangés", async () => {
   test.skip(PHONE, "mesure au téléphone demandée");
   const ecarts: string[] = []; let vues = 0;
@@ -447,6 +452,7 @@ test("règle : 32 px partout sur ordinateur, téléphone et tablette inchangés"
     if ((await results.get(key)!).count === 0) continue; // déjà rendu par le bilan
     const suite = PASSAGE === "complement" ? "-complement" : "-emulateurs";
     const { lignes } = JSON.parse(await readFile(`${OUT}/espace-${key}${suite}.json`, "utf8")) as { lignes: Vue[] };
+    if (PASSAGE === "complet") for (const nom of EXIGES[key] ?? []) if (!lignes.some((vue) => nom.test(vue.nom))) ecarts.push(`${key} : ${nom} non mesuré`);
     for (const vue of lignes) {
       const ou = `${vue.capture} (${vue.nom || vue.onglet})`, loin = (n: number | null | undefined) => n !== null && (n === undefined || Math.abs(n - 32) > 1);
       if (Object.values(vue.mesures)[0].colonne === 0) continue; // écran « Votre session reste active » : sans colonne
@@ -460,7 +466,7 @@ test("règle : 32 px partout sur ordinateur, téléphone et tablette inchangés"
       }
       for (const [largeur, c] of Object.entries(vue.comparaison)) {
         if (c.feuille !== 1) ecarts.push(`${ou} ${largeur} : feuille trouvée ${c.feuille} fois`);
-        if (Number(largeur) < 1280 && c.deplaces) ecarts.push(`${ou} ${largeur} : ${c.deplaces} élément(s) déplacé(s)`);
+        if (Number(largeur) < 1280 && c.deplaces) ecarts.push(`${ou} ${largeur} : ${c.deplaces} élément(s) déplacé(s) ${c.detail.join(" ; ")}`);
         if (Number(largeur) >= 1280 && c.coupes.length) ecarts.push(`${ou} ${largeur} : coupé ${c.coupes.join(" ; ")}`);
       }
     }
