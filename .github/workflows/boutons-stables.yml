@@ -1,0 +1,81 @@
+name: boutons-stables
+
+# 25/12/2026 (Pacifique : « les boutons ne doivent plus bouger à l'ouverture d'un écran »).
+# Données retardées sur émulateurs (projet demo-acadea, aucun service distant), 15 rôles, 320, 390 et 1440 px.
+# Six parties en parallèle, chacune avec ses propres émulateurs : aucune ne surcharge les autres.
+on:
+  push:
+    branches: [claude/boutons-stables]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boutons-stables:
+    name: boutons-stables (${{ matrix.taille }}, ${{ matrix.partie }})
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        taille: ['320', '390', '1440']
+        partie: ['1/2', '2/2']
+    env:
+      ACADEA_E2E_LOCAL_EMULATORS: 'YES'
+      ACADEA_E2E_BASE_URL: http://127.0.0.1:4173
+      VITE_LOCAL_EMULATORS: 'true'
+      VITE_FIREBASE_PROJECT_ID: demo-acadea
+      FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+      FIREBASE_STORAGE_EMULATOR_HOST: 127.0.0.1:9199
+      ACADEA_CAPTURES_DIR: test-results/captures
+      ACADEA_STABLES_TAILLES: ${{ matrix.taille }}
+      ACADEA_STABLES_PARTIE: ${{ matrix.partie }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Outils de test gardés (émulateurs Firebase et navigateur)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/firebase/emulators
+            ~/.cache/ms-playwright
+          key: outils-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-firebase-15.25.0
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Application en mode émulateurs
+        run: |
+          npx vite --mode test --host 127.0.0.1 --port 4173 > /tmp/acadea-preview.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4173/version.json > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Boutons mesurés avant et après l'arrivée des données
+        run: >-
+          npx --yes firebase-tools@15.25.0 emulators:exec
+          --project demo-acadea --config firebase.emulators.recipe.json --only auth,firestore,storage
+          "npx playwright test e2e/captures-boutons-stables.local.spec.ts --workers=1 --retries=0 --output=test-results/essais"
+      - name: Nom du résultat
+        if: always()
+        run: echo "NOM=boutons-stables-${{ matrix.taille }}-$(echo '${{ matrix.partie }}' | cut -d/ -f1)" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.NOM }}
+          path: |
+            test-results/**/*.png
+            test-results/**/*.json
+          retention-days: 7
