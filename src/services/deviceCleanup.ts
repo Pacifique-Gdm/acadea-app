@@ -1,11 +1,13 @@
 // P4, lot 2 : UNE seule fonction de nettoyage de l'appareil, appelée à chaque fin de session.
 // Après elle, rien du compte précédent ne reste sur l'appareil, SAUF ses brouillons non envoyés
 // (ils restent chiffrés, réservés à son compte, et partent à sa prochaine connexion).
+import { clearSphereMemory } from "../components/ui/sphereMemory";
 import { clearPersistentMemo } from "../hooks/usePersistentMemo";
 import { clearControlArrearsTotals } from "./controlArrearsTotals";
 import { clearExpenseCurrencyCache } from "./expenseCurrencyCache";
 import { clearHistoricalArrearsCache } from "./historicalArrearsCache";
 import { deleteOfflineContexts, deleteOldConfirmedOperations } from "./offlineQueue";
+import { clearSchoolClassesMemory } from "./schoolClassesMemory";
 import { clearStudentPhotoUrls } from "./studentPhotoStorage";
 
 export type DeviceCleanupReport = { memory: boolean; expenseCurrencies: boolean; offlineContexts: number; sessionStorage: boolean; notifications: number };
@@ -24,6 +26,7 @@ export async function cleanDeviceAfterSession(): Promise<DeviceCleanupReport> {
   const report: DeviceCleanupReport = { memory: false, expenseCurrencies: false, offlineContexts: 0, sessionStorage: false, notifications: 0 };
   // Mémoire de l'onglet (calculs, arriérés, photos lues avec l'identité du compte).
   clearPersistentMemo(); clearControlArrearsTotals(); clearHistoricalArrearsCache(); clearStudentPhotoUrls();
+  clearSphereMemory(); clearSchoolClassesMemory();
   report.memory = true;
   // Devises des dépenses : mémoire + stockage du navigateur.
   clearExpenseCurrencyCache(true); report.expenseCurrencies = true;

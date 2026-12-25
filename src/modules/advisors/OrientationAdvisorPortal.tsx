@@ -67,13 +67,13 @@ export function OrientationAdvisorPortal({ user, school, year, appData, updateDa
       <ErrorNotice error={results.error} fallback="Résultats indisponibles." onRetry={results.retry} load="Les résultats n'ont pas pu être chargés" />
       {/* 16/12/2026 (Pacifique) : petites icônes, 3 cartes par rangée sur téléphone et ordinateur. */}
       <SphereGrid items={[
-        { label: "Élèves suivis", value: figures?.followedStudents ?? notesMissing, tone: "turquoise", icon: UserCheck },
-        { label: "Notes de suivi du mois", value: figures?.notesThisMonth ?? notesMissing, tone: "indigo", icon: CalendarCheck },
-        { label: "Notes de suivi (année)", value: figures?.totalNotes ?? notesMissing, tone: "rose", icon: NotebookPen },
-        { label: "Élèves de mes sections", value: priorities.students ?? (students.error ? "—" : undefined), tone: "bleu", icon: GraduationCap, onClick: () => setActiveTab("students") },
-        { label: "Élèves en difficulté", value: priorities.struggling ?? (results.error ? "—" : undefined), tone: "ambre", icon: TrendingDown, detail: `moyenne < ${ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète`, onClick: () => setActiveTab("results") },
-        { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote ?? (results.error ? "—" : notesMissing), tone: "corail", icon: AlertTriangle, detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
-      ]} /></section>}
+        { label: "Élèves suivis", value: figures?.followedStudents, missing: notesMissing, tone: "turquoise", icon: UserCheck },
+        { label: "Notes de suivi du mois", value: figures?.notesThisMonth, missing: notesMissing, tone: "indigo", icon: CalendarCheck },
+        { label: "Notes de suivi (année)", value: figures?.totalNotes, missing: notesMissing, tone: "rose", icon: NotebookPen },
+        { label: "Élèves de mes sections", value: priorities.students, missing: students.error ? "—" : undefined, tone: "bleu", icon: GraduationCap, onClick: () => setActiveTab("students") },
+        { label: "Élèves en difficulté", value: priorities.struggling, missing: results.error ? "—" : undefined, tone: "ambre", icon: TrendingDown, detail: `moyenne < ${ORIENTATION_DIFFICULTY_THRESHOLD} % · dernière période complète`, onClick: () => setActiveTab("results") },
+        { label: "En difficulté, sans suivi", value: priorities.strugglingWithoutNote, missing: results.error ? "—" : notesMissing, tone: "corail", icon: AlertTriangle, detail: "aucune note de suivi cette année", onClick: () => setActiveTab("notes") },
+      ]} memory={`orientation|${scope.uid}|${scope.schoolId}|${scope.schoolYearId}`} /></section>}
     {activeTab === "students" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Élèves</h1><AdvisorStudentsContent scope={scope} pdf={{ school, year }} /></section>}
     {activeTab === "notes" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Notes de suivi</h1><OrientationNotesContent scope={scope} canWrite readOnlyYear={year.status === "archived"} pdf={{ school, year }} /></section>}
     {activeTab === "results" && <section className="grid gap-3"><h1 className="text-2xl font-bold text-ink">Résultats</h1><AdvisorResultsContent scope={scope} /></section>}
