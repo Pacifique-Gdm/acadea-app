@@ -2,6 +2,7 @@
 // publié, jours de cours, pauses, congés, horaires du personnel, envois du terminal), puis applique presenceRules.js.
 // Lecture seule : rien n'est jamais écrit ici, et aucune présence enregistrée ne change.
 import { operationalBaseClassId } from "../../src/utils/studentYearTransition.js";
+import { classShift } from "./attendanceLimits.js";
 import { absenceCountedOn, firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { resolveSchoolTimeZone, wallTimeToInstant } from "./biometricSync.js";
 import { addDays, leaveOn, pauseOn, schoolPauseOn, schoolToday } from "./leaveRules.js";
@@ -156,6 +157,12 @@ export function studentClass(context, student) {
   const own = { ...scope, ...student };
   const subClass = student.subClassId && context.classes.find((item) => item.id === student.subClassId && item.active !== false);
   return subClass || (context.classes.find((item) => item.active !== false && studentMatchesAssignment(own, { classId: item.id, ...scope }, { ...scope, ...item }, context.classes.find((base) => base.id === operationalBaseClassId(item)))) ?? null);
+}
+
+/** Vacation et début des cours de l'élève ce jour-là, pour choisir SA limite de retard ; null = classe inconnue. */
+export function studentShift(context, student, date) {
+  const schoolClass = student.className ? studentClass(context, { status: "ACTIVE", ...student }) : null;
+  return schoolClass ? classShift(schoolClass, { periods: context.periods, settings: context.settings, date }) : null;
 }
 
 /**

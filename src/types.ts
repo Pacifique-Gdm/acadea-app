@@ -735,6 +735,8 @@ export interface AttendanceSettings {
   defaultSchedule?: Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>;
   sectionSchedule?: Partial<Record<SchoolSection, Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>>>;
   classSchedule?: Record<string, Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>>;
+  /** H2 (25/12/2026) : limites de l'avant-midi et de l'après-midi, après la classe et la section, avant l'école. */
+  vacationSchedule?: Partial<Record<"morning" | "afternoon", Partial<Record<AttendanceSchoolDay, AttendanceDaySchedule>>>>;
   defaultLateAfter?: string;
   sectionLateAfter?: Partial<Record<SchoolSection, string>>;
   classLateAfter?: Record<string, string>;

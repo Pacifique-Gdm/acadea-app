@@ -50,6 +50,13 @@ function cleanSectionMap(value, cleanValue) {
   return Object.fromEntries(Object.entries(value).map(([section, item]) => [section, cleanValue(item)]).filter(([, item]) => Array.isArray(item) ? item.length > 0 : Object.keys(item).length > 0));
 }
 
+/** H2 (25/12/2026) : limites de l'avant-midi et de l'après-midi, pour toute l'école. */
+function cleanVacationMap(value) {
+  if (value === undefined || value === null) return {};
+  if (!plainObject(value) || Object.keys(value).some((key) => !["morning", "afternoon"].includes(key))) invalid();
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cleanDaySchedule(item)]).filter(([, item]) => Object.keys(item).length > 0));
+}
+
 function cleanClassMap(value) {
   if (value === undefined || value === null) return {};
   if (!plainObject(value) || Object.keys(value).length > MAX_CLASS_RULES || Object.keys(value).some((key) => !validId(key) || key.length > 200)) invalid();
@@ -74,12 +81,13 @@ export function attendanceSettingsScope({ actor, school }) {
 /** Document complet d'un compte non limité : mêmes champs que l'écran d'aujourd'hui. */
 export function fullAttendanceSettings(input, { id, schoolId, schoolYearId, now, uid }) {
   if (!plainObject(input)) invalid();
-  const sectionSchoolDays = cleanSectionMap(input.sectionSchoolDays, cleanDays);
+  const sectionSchoolDays = cleanSectionMap(input.sectionSchoolDays, cleanDays), vacationSchedule = cleanVacationMap(input.vacationSchedule);
   return {
     id, schoolId, schoolYearId,
     schoolDays: Array.isArray(input.schoolDays) && input.schoolDays.length ? cleanDays(input.schoolDays) : invalid(),
     ...(Object.keys(sectionSchoolDays).length ? { sectionSchoolDays } : {}),
     defaultSchedule: cleanDaySchedule(input.defaultSchedule),
+    ...(Object.keys(vacationSchedule).length ? { vacationSchedule } : {}),
     sectionSchedule: cleanSectionMap(input.sectionSchedule, cleanDaySchedule),
     classSchedule: cleanClassMap(input.classSchedule),
     updatedAt: now,

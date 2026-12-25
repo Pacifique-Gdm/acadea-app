@@ -14,10 +14,13 @@ import { allClassesChoiceLabel } from "../../utils/allClassesChoice";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { LateLimitAlerts, useLateLimits } from "../../components/discipline/LateLimitAlerts";
 
 const periodTypeLabel = (type: SchedulePeriod["type"]) => type === "course" ? "Cours" : type === "break" ? "Pause" : "Récréation";
 
 export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser; school: School; year: SchoolYear; data: ReturnType<typeof useStudyData> }) {
+  // H3 (25/12/2026) : contradiction entre ses heures de cours et la limite de retard du Directeur de discipline.
+  const limits = useLateLimits(school.id, year.id, `${data.attendanceSettings?.updatedAt ?? ""}|${data.periods.length}|${data.periods.map((item) => item.updatedAt ?? "").sort().at(-1) ?? ""}`);
   const [editing, setEditing] = useState<SchedulePeriod>();
   const [editorOpen, setEditorOpen] = useState(false);
   const [confirmation, setConfirmation] = useState("");
@@ -120,6 +123,7 @@ export function StudyPeriodsModule({ user, school, year, data }: { user: AppUser
   </div>;
 
   return <section className="grid gap-5">
+    <LateLimitAlerts issues={limits?.issues} />
     <p className="text-sm text-slate-600">Configuration Discipline : {schoolDays.map((day) => DAY_LABELS[day]).join(", ")}{hasSectionSchoolDays(data.attendanceSettings) ? " (certaines sections ont leurs propres jours de cours)" : ""}. Les périodes historiques restent partagées ; les nouvelles périodes ciblent les classes et jours sélectionnés.</p>
     {success && <Notice tone="info" role="status">{success}</Notice>}
     <div className="grid gap-3 rounded border bg-white p-3">

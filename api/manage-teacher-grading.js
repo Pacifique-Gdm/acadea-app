@@ -11,6 +11,7 @@ import { listPrefectDiscipline } from "./_lib/prefectDiscipline.js";
 import { listPrefectStaff } from "./_lib/prefectStaff.js";
 import { loadPrefectPayments } from "./_lib/prefectPayments.js";
 import { listStaffLabels } from "./_lib/staffLabels.js";
+import { readAttendanceLimits } from "./_lib/attendanceLimits.js";
 import { executeAttendanceSettings } from "./_lib/attendanceSettingsScope.js";
 import { deleteClassVisit, listAdvisorStudents, listClassVisits, listTeacherVisits, loadAdvisorGrades, loadAdvisorOverview, markTeacherVisitRead, saveClassVisit, saveTeacherVisitReply } from "./_lib/advisors.js";
 import { deleteOrientationNote, listOrientationNotes, loadAdvisorResults, saveOrientationNote } from "./_lib/orientationAdvisor.js";
@@ -75,6 +76,12 @@ export default async function handler(req, res) {
       await requireActiveApiUser(db, caller);
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: action === "attendance-settings-save" ? "discipline.attendance-settings-save" : "discipline.attendance-settings-scope", ...(action === "attendance-settings-save" ? API_RATE_LIMITS.FINANCE_MUTATE : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
       return send(res, 200, await executeAttendanceSettings({ db, caller, body }));
+    }
+    // H3 (25/12/2026) : heures de cours, limites de retard et contradictions, pour le Directeur de discipline et le Directeur des études.
+    if (action === "attendance-limits") {
+      await requireActiveApiUser(db, caller);
+      await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId ?? ""), action: "discipline.attendance-limits", ...API_RATE_LIMITS.MESSAGE_RECIPIENTS });
+      return send(res, 200, await readAttendanceLimits({ db, caller, body }));
     }
     // Lots 10 et 11 : conseillers (lecture des enseignants, élèves sans argent, cotes ; fiches de visite).
     const advisorActions = { "advisor-overview": loadAdvisorOverview, "advisor-students": listAdvisorStudents, "advisor-grades": loadAdvisorGrades, "class-visits-list": listClassVisits, "class-visit-save": saveClassVisit,
