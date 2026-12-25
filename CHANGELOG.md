@@ -3,6 +3,10 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.101.0] — 2026-12-25 — Fonctionnalité
+- Administrateur : message simple quand le terminal ne répond pas, avec quoi faire ; jamais la nuit ni pendant les vacances
+- Super admin : terminaux en vert ou en rouge seulement, rouge après 24 heures sans envoi (école ouverte)
+
 ## [1.100.0] — 2026-12-25 — Fonctionnalité
 - Élèves : heure limite de retard par vacation (avant-midi, après-midi) ; une classe de l'après-midi n'est jamais en retard à cause de la limite du matin
 - Heures de cours affichées à côté de la limite ; une contradiction ou un réglage manquant est dit au Directeur de discipline et au Directeur des études
