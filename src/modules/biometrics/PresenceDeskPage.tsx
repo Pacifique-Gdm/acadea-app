@@ -199,8 +199,9 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
           className={`-mb-px flex min-w-0 flex-auto items-center justify-center gap-1.5 border-b-2 px-1 pb-1.5 pt-1 text-sm font-bold leading-tight min-[480px]:flex-none min-[480px]:px-3 ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
           <span className="whitespace-nowrap">{tab.short}</span>
           {tab.count === undefined ? null : tab.alert
-            ? tab.count === 0 ? <span className="min-w-[1.25rem]" aria-hidden="true" /> : <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>
+            ? tab.count > 0 && <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>
             : <span className={`whitespace-nowrap text-[11px] font-semibold min-[480px]:text-xs ${selected ? "text-ink" : "text-slate-500"}`}><Reserved longest="0000">{tab.count}</Reserved></span>}
+          {tab.alert && tab.count === 0 && <span className="min-w-[1.25rem]" aria-hidden="true" />}
         </button>;
       })}
     </ButtonBar></div>
