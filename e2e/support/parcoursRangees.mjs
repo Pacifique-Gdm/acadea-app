@@ -51,6 +51,8 @@ export async function parcourirRangees(p) {
   async function recordEspace(tab, path, st) {
     const mesures = {}, shot = `${key}${SUITE}-${String(lines.length + 1).padStart(3, '0')}`;
     await page.evaluate(() => { if (!document.getElementById('sans-transition')) { const x = document.createElement('style'); x.id = 'sans-transition'; x.textContent = '*{transition:none!important}'; document.head.append(x); } });
+    // Écran encore vide (émulateurs lents) : on attend son contenu, sinon la mesure est ratée, jamais « bonne ».
+    for (let i = 0; i < 60 && !(await page.evaluate(() => window.__espace.espace().places.length)); i++) await page.waitForTimeout(500);
     for (const width of [1280, 1366, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(110);
       for (const theme of ['clair', 'sombre']) {

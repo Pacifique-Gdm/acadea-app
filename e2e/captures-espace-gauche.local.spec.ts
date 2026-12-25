@@ -379,9 +379,7 @@ async function activerRepartition(f: Fixture) {
 
 /** Parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures), au téléphone ou sur ordinateur. */
 async function census(browser: Browser, f: Fixture, key: string) {
-  // Machine chargée : une seule deuxième connexion quand la première reste sur l'écran d'accueil.
-  const ouvrir = () => f.session(browser, key, {}, undefined, (target) => serveApi(target));
-  const { page, context } = await ouvrir().catch(() => ouvrir());
+  const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
   const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: PASSAGE === "complement" ? "-complement" : "-emulateurs", version: "1.98.6, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
     onglets: process.env.ACADEA_RECENSEMENT_ONGLETS ?? (PASSAGE === "complement" ? COMPLEMENT[key] : ""), noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
       await page.goto(`${origin}/`);
@@ -402,19 +400,23 @@ const chosen = (process.env.ACADEA_RECENSEMENT_ROLES || (PHONE ? "administrateur
 const results = new Map<string, Promise<{ count: number; failure: string }>>();
 
 test.beforeAll(async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   await mkdir(OUT, { recursive: true });
   const context = await browser.newContext({ baseURL: process.env.ACADEA_E2E_BASE_URL || "http://127.0.0.1:4173", serviceWorkers: "block" });
   const page = await context.newPage();
   await page.goto("/login", { timeout: 280_000 });
   await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => undefined);
   await context.close();
+  // Toutes les écoles fictives AVANT les parcours : pendant les parcours, les émulateurs mettaient jusqu'à 7 minutes à les
+  // créer, et la connexion du rôle suivant dépassait ses 40 secondes (vraie cause des échecs du 25/12/2026).
+  const ecoles = new Map<string, Fixture>();
+  for (const key of chosen) { const f = fixture(); await seed(f); await activerRepartition(f); ecoles.set(key, f); }
   // Cinq rôles à la fois, trois au deuxième passage, chacun dans sa propre école fictive ; les émulateurs sont jetés à la fin.
   const queue = [...chosen], settled = new Map<string, (value: { count: number; failure: string }) => void>();
   for (const key of chosen) results.set(key, new Promise((resolve) => settled.set(key, resolve)));
   const worker = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
-      const outcome = await (async () => { const f = fixture(); await seed(f); await activerRepartition(f); return census(browser, f, key); })().catch((error) => ({ count: 0, failure: String(error).slice(0, 900) }));
+      const outcome = await census(browser, ecoles.get(key)!, key).catch((error) => ({ count: 0, failure: String(error).slice(0, 900) }));
       if (outcome.failure) await writeFile(`${OUT}/echec-${key}.json`, JSON.stringify(outcome));
       console.log(`${key} : ${outcome.count} vues mesurées ${outcome.failure}`);
       settled.get(key)!(outcome);
