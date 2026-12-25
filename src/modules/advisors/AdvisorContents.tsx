@@ -8,7 +8,7 @@ import { usePhone } from "../../hooks/useSmallPhone";
 import { sexLabel } from "../../utils/sexLabel";
 import { advisorStudentAllLabel, advisorStudentFilterChoices, advisorStudentFilterKinds, advisorStudentFilterSummary, applyAdvisorStudentFilter, type AdvisorStudentFilter, type AdvisorStudentFilterKind } from "./advisorStudentsFilter";
 import { exportAdvisorStudentsPdf } from "./advisorStudentsPdf";
-import type { AppUser, School, SchoolYear } from "../../types";
+import type { School, SchoolYear } from "../../types";
 import { ButtonLoading, ErrorNotice, LoadingSkeleton } from "../../components/ui";
 import { filterAdvisorStudents, useAdvisorData, type AdvisorGradeClass, type AdvisorOverview, type AdvisorStudent, type AdvisorTeacher } from "./advisorService";
 import { Matricule } from "../../components/ui/Matricule";
