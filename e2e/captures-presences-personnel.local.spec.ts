@@ -93,6 +93,8 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await button(page, "Enregistrer").click();
     await expect(page.getByText("L'heure de fin doit être après l'heure d'arrivée.")).toBeVisible();
     await page.getByLabel("Arrivée", { exact: true }).fill("07:30"); await page.getByLabel("Fin", { exact: true }).fill("12:30");
+    // Le message part dès que l'heure est corrigée.
+    await expect(page.getByText("L'heure de fin doit être après l'heure d'arrivée.")).toHaveCount(0);
     await check(page, `${name}-3-exception`);
     await button(page, "Enregistrer").click();
     await expect(row(page, "Caissier").first()).toContainText("2 personnes · 1 exception");
