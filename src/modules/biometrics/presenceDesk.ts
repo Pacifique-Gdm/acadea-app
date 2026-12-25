@@ -388,6 +388,20 @@ export function byTerminalNumber(left: Pick<BiometricDeskPerson, "terminalNumber
 
 export const WEEK_DAYS = [["monday", "Lundi"], ["tuesday", "Mardi"], ["wednesday", "Mercredi"], ["thursday", "Jeudi"], ["friday", "Vendredi"], ["saturday", "Samedi"]] as const;
 /** « Lundi à vendredi », « Lundi, samedi » : jours qui se suivent réunis. */
+/** « 2 personnes, dont 1 avec un horaire spécial » (mots de Pacifique, 25/12/2026). */
+export function peopleCountText(people: number, special: number) {
+  const count = `${people} personne${people > 1 ? "s" : ""}`;
+  return !special ? count : people === 1 ? `${count}, avec un horaire spécial` : `${count}, dont ${special} avec un horaire spécial`;
+}
+
+/** Cadre bleu des horaires : toujours la date du jour, donnée par le serveur à l'heure de l'école ; jamais un autre jour sans le dire. */
+export function fullDayNotice({ today, fullDay }: { today: string; fullDay: { date: string; hours: { start: string; end: string } | null } | null }) {
+  const now = `Aujourd'hui, ${weekdayDayText(today)}`;
+  if (!fullDay) return `${now}. Aucun jour de cours dans les deux semaines qui viennent.`;
+  const day = fullDay.date === today ? `${now}.` : `${now} : pas de cours. Prochain jour de cours : ${weekdayDayText(fullDay.date)}.`;
+  return `${day} ${fullDay.hours ? "De la première à la dernière heure de cours de l'école." : "Le Directeur des études n'a pas encore réglé les périodes de cours : ni retard ni absence ne sont comptés pour le personnel en journée complète."}`;
+}
+
 export function daysText(days: readonly string[]) {
   const indexes = WEEK_DAYS.map(([key], index) => (days.includes(key) ? index : -1)).filter((index) => index >= 0);
   const names = indexes.map((index) => WEEK_DAYS[index][1]);

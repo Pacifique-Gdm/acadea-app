@@ -1,5 +1,7 @@
-// « Horaires du personnel » (oui de Pacifique, 25/12/2026) : l'Administrateur seul, par fonction, exceptions par personne.
+// « Horaires du personnel » (oui de Pacifique, 25/12/2026) : l'Administrateur seul, par fonction, horaires spéciaux par personne.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fullDayNotice, peopleCountText } from "../../src/modules/biometrics/presenceDesk";
 import { staffRule } from "./presenceRules.js";
 import { readStaffSchedule, saveStaffSchedule } from "./staffSchedule.js";
 
@@ -40,7 +42,7 @@ describe("Horaires du personnel", () => {
     expect(functions.map((item) => [item.name, item.rule.mode, item.people.length])).toEqual([["Administrateur", "full_day", 1], ["Caissier", "full_day", 2], ["Directeur de discipline", "full_day", 1], ["Gardien", "manual_only", 1], ["Secrétaire", "full_day", 1]]);
   });
 
-  it("une fonction, puis l'exception d'une personne, puis retour à sa fonction ; tracé au journal", async () => {
+  it("une fonction, puis l'horaire spécial d'une personne, puis retour à sa fonction ; tracé au journal", async () => {
     const { db, rows } = fakeDb(seed());
     await save(db, { functionName: "caissier", rule: own("08:00", "15:00") });
     await save(db, { personId: "caisse2", rule: own("07:30", "12:30") });
@@ -50,6 +52,22 @@ describe("Horaires du personnel", () => {
     expect((await caisse()).people[0].exception).toBeNull();
     expect([...rows.values()].filter((item) => item.eventType === "staff_schedule.saved")).not.toHaveLength(0);
     expect([...rows.keys()].filter((key) => key.startsWith("attendance/") || key.startsWith("staffAttendance/"))).toEqual([]);
+  });
+
+  it("date du jour : celle de l'école, jamais une date figée ; à la même heure, deux fuseaux donnent deux jours", async () => {
+    const at = async (zone: string, time: string) => fullDayNotice((await readStaffSchedule({ db: fakeDb({ ...seed(), "schools/a": { ...seed()["schools/a"], timeZone: zone } }).db, caller: admin, body: { schoolId: "a" }, nowMs: Date.parse(time) } as never)) as never);
+    expect(await at("Africa/Kinshasa", "2026-12-15T09:00:00Z")).toMatch(/^Aujourd'hui, mardi 15\/12\/2026/);
+    expect(await at("Africa/Kinshasa", "2026-12-28T09:00:00Z")).toMatch(/^Aujourd'hui, lundi 28\/12\/2026/);
+    expect(await at("Africa/Kinshasa", "2026-12-28T22:30:00Z")).toMatch(/^Aujourd'hui, lundi 28\/12\/2026/);
+    expect(await at("Africa/Lubumbashi", "2026-12-28T22:30:00Z")).toMatch(/^Aujourd'hui, mardi 29\/12\/2026/);
+    // Un dimanche : la date du jour d'abord, puis le prochain jour de cours.
+    expect(await at("Africa/Kinshasa", "2026-12-27T09:00:00Z")).toMatch(/^Aujourd'hui, dimanche 27\/12\/2026 : pas de cours\. Prochain jour de cours : lundi 28\/12\/2026\./);
+  });
+  it("textes : « dont 1 avec un horaire spécial », jamais « exception »", () => {
+    expect([peopleCountText(1, 0), peopleCountText(2, 0), peopleCountText(2, 1), peopleCountText(3, 2), peopleCountText(1, 1)]).toEqual(["1 personne", "2 personnes", "2 personnes, dont 1 avec un horaire spécial", "3 personnes, dont 2 avec un horaire spécial", "1 personne, avec un horaire spécial"]);
+    const screen = readFileSync("src/modules/biometrics/StaffSchedulePage.tsx", "utf8").replace(/\bexception\b(?=[;,) ?!}]| \?\?)/g, "");
+    expect(screen).not.toMatch(/exception/i);
+    expect(readFileSync("src/modules/menu/MenuModule.tsx", "utf8")).not.toMatch(/exceptions? par personne/i);
   });
 
   it("changer un horaire ne change pas les jours passés ; le premier choix vaut aussi pour avant", async () => {

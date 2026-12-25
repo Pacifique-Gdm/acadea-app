@@ -5,7 +5,7 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 
 ## [1.99.0] — 2026-12-25 — Fonctionnalité
 - Fiche de présence du personnel selon les règles définitives : état de chacun, origine, présence manuelle avec motif (sans heure ni retard), aussi sans Internet
-- Nouvel écran « Horaires du personnel » (Administrateur) : jours et heures par fonction, exceptions par personne
+- Nouvel écran « Horaires du personnel » (Administrateur) : jours et heures par fonction, horaires spéciaux par personne
 - Élèves : la présence manuelle n'a plus de « retard » ; le statut choisi est gardé tel quel
 
 ## [1.98.10] — 2026-12-25 — Correction

@@ -41,13 +41,13 @@ const seeded = () => fakeDb({
   "biometricPassages/1": passage("caisse", "07:55"), "biometricPassages/2": passage("sec", "07:41"), "biometricPassages/3": passage("garde", "18:05"),
 });
 const ACTIONS = { "staff-schedule": readStaffSchedule, "save-staff-schedule": saveStaffSchedule, "biometric-overview": readBiometricOverview, "record-staff-manual-attendance": recordStaffManualAttendance } as const;
-const call = (db: unknown, action: keyof typeof ACTIONS, body: Row) => ACTIONS[action]({ db, caller: { uid: "admin", role: "school_admin", schoolId: "a" }, body: { schoolId: "a", ...body }, nowMs: NOW } as never) as Promise<unknown>;
+const call = (db: unknown, action: keyof typeof ACTIONS, body: Row, nowMs = NOW) => ACTIONS[action]({ db, caller: { uid: "admin", role: "school_admin", schoolId: "a" }, body: { schoolId: "a", ...body }, nowMs } as never) as Promise<unknown>;
 
 /** Le vrai fichier est gardé ; seul l'appel au serveur est remplacé, erreurs comprises. */
-async function open(page: Page, db: unknown, ecran: string, width: number, height: number, theme: string) {
+async function open(page: Page, db: unknown, ecran: string, width: number, height: number, theme: string, nowMs = NOW) {
   await mkdir(OUT, { recursive: true });
   await page.setViewportSize({ width, height });
-  await page.clock.setFixedTime(new Date(NOW));
+  await page.clock.setFixedTime(new Date(nowMs));
   await page.route((url) => url.pathname.endsWith("/src/services/provisioning.ts"), async (route) => {
     const response = await route.fetch(), source = await response.text();
     expect(source).toContain("async function provisionSchoolAccount(");
@@ -55,7 +55,7 @@ async function open(page: Page, db: unknown, ecran: string, width: number, heigh
   });
   await page.route("**/__serveur", async (route) => {
     const { action, ...body } = route.request().postDataJSON() as Row & { action: keyof typeof ACTIONS };
-    try { await route.fulfill({ json: await call(db, action, body) }); }
+    try { await route.fulfill({ json: await call(db, action, body, nowMs) }); }
     catch (error) { const failure = error as { statusCode?: number; message: string }; await route.fulfill({ status: failure.statusCode ?? 500, json: { error: failure.message } }); }
   });
   await page.goto(`/e2e/fixtures/presences-personnel.html?ecran=${ecran}&theme=${theme}`);
@@ -72,7 +72,53 @@ async function check(page: Page, name: string) {
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const row = (page: Page, name: string) => page.locator("[data-schedule-row]").filter({ hasText: name });
 
-for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"], [768, 1024, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
+const JOBS = ["Sentinelle", "Vigile", "Gardien", "Gardienne", "Agent de sécurité", "Entretien", "Service", "Personnel de service", "Professeure de français", ""];
+const ROLES = { school_admin: "Administrateur", secretary: "Secrétaire", cashier: "Caissier", discipline_director: "Directeur de discipline", study_director: "Directeur des études", pedagogical_advisor: "Conseiller pédagogique", orientation_advisor: "Conseiller d'orientation", prefect: "Préfet", librarian: "Bibliothécaire" };
+
+/** Mesure : aucun mot coupé entre deux lignes, aucun nom de fonction sur deux lignes, rien hors de sa carte. */
+async function measure(page: Page, label: string) {
+  const faults = await page.evaluate(() => {
+    const found: string[] = [], range = document.createRange();
+    const lines = (node: Node, start: number, end: number) => { range.setStart(node, start); range.setEnd(node, end); return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size; };
+    const walker = document.createTreeWalker(document.getElementById("root")!, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (!node.parentElement?.closest("select, option"))
+      for (const word of node.data.matchAll(/[\p{L}\p{N}]+/gu)) if (lines(node, word.index, word.index + word[0].length) > 1) found.push(`mot coupé : ${word[0]}`);
+    for (const name of document.querySelectorAll("[data-schedule-name]")) {
+      const text = document.createRange(); text.selectNodeContents(name);
+      if (new Set([...text.getClientRects()].map((rect) => Math.round(rect.top))).size > 1) found.push(`sur deux lignes : ${name.textContent}`);
+    }
+    for (const card of document.querySelectorAll("[data-schedule-row]")) {
+      const box = card.getBoundingClientRect(); const text = document.createRange(); text.selectNodeContents(card);
+      if ([...text.getClientRects()].some((rect) => rect.left < box.left || rect.right > box.right || rect.bottom > box.bottom + 1)) found.push(`hors de la carte : ${card.textContent}`);
+    }
+    return found;
+  });
+  expect(faults, label).toEqual([]);
+}
+
+/** Toutes les fonctions du code et des fiches, et la date du jour à l'heure de l'école (le jour change selon le fuseau). */
+async function everyFunction(page: Page, width: number, height: number, theme: string) {
+  const { db, rows } = seeded(), name = `horaires-${width}-${theme}-4-toutes-les-fonctions`;
+  for (const key of [...rows.keys()]) if (key.startsWith("users/") || key.startsWith("personnelProfiles/")) rows.delete(key);
+  rows.set("users/admin", account("school_admin", "Kasongo Mwamba Alice", "F"));
+  for (const role of Object.keys(ROLES)) for (const rank of [1, 2]) rows.set(`users/${role}${rank}`, account(role, `Tshimanga Kabongo Marc ${rank}`));
+  JOBS.forEach((jobTitle, index) => rows.set(`personnelProfiles/p${index}`, { personnelId: `p${index}`, schoolId: "a", name: `Mutombo Banza Pierre ${index}`, jobTitle }));
+  await call(db, "save-staff-schedule", { personId: "study_director2", rule: { mode: "own_hours", start: "07:30", end: "12:30" } });
+  rows.set("schools/a", { ...rows.get("schools/a"), timeZone: "Africa/Lubumbashi" });
+  await open(page, db, "horaires", width, height, theme, Date.parse("2026-12-28T22:30:00Z"));
+  await expect(page.locator("[data-schedule-today]")).toContainText("Aujourd'hui, mardi 29/12/2026", { timeout: 60_000 });
+  for (const label of [...Object.values(ROLES), ...JOBS.filter(Boolean), "Autre fonction"]) await expect(page.locator("[data-schedule-row] [data-schedule-name]").getByText(label, { exact: true })).toHaveCount(1);
+  await expect(page.getByText("2 personnes, dont 1 avec un horaire spécial")).toHaveCount(1);
+  await measure(page, name);
+  await check(page, name);
+  for (const label of Object.values(ROLES)) {
+    await page.locator("[data-schedule-row]").filter({ has: page.getByText(label, { exact: true }) }).first().click();
+    await measure(page, `${name}, formulaire ${label}`);
+    await button(page, "Annuler").click();
+  }
+}
+
+for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"], [390, 844, "clair"], [768, 1024, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
   test(`Horaires du personnel, ${width}, ${theme}`, async ({ page }) => {
     const { db, rows } = seeded(), name = `horaires-${width}-${theme}`;
     await open(page, db, "horaires", width, height, theme);
@@ -86,8 +132,8 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await check(page, `${name}-2-fonction`);
     await button(page, "Enregistrer").click();
     await expect(row(page, "Caissier")).toContainText("Lundi à samedi");
-    // Exception d'une seule personne.
-    await button(page, "Ajouter une exception").click();
+    // Horaire spécial d'une seule personne.
+    await button(page, "Ajouter un horaire spécial").click();
     await page.getByRole("combobox").selectOption({ label: "Mbuyi Kalala Jeanne · Caissier" });
     await page.getByLabel(/^Heures propres/).check();
     await page.getByLabel("Arrivée", { exact: true }).fill("15:00"); await page.getByLabel("Fin", { exact: true }).fill("08:00");
@@ -96,16 +142,19 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await page.getByLabel("Arrivée", { exact: true }).fill("07:30"); await page.getByLabel("Fin", { exact: true }).fill("12:30");
     // Le message part dès que l'heure est corrigée.
     await expect(page.getByText("L'heure de fin doit être après l'heure d'arrivée.")).toHaveCount(0);
-    await check(page, `${name}-3-exception`);
+    await check(page, `${name}-3-horaire-special`);
     await button(page, "Enregistrer").click();
-    await expect(row(page, "Caissier").first()).toContainText("2 personnes · 1 exception");
+    await expect(row(page, "Caissier").first()).toContainText("2 personnes, dont 1 avec un horaire spécial");
     await expect(row(page, "Mbuyi Kalala Jeanne")).toContainText("07 h 30 – 12 h 30");
+    await measure(page, `${name}-1-liste`);
     await check(page, `${name}-1-liste`);
     expect(rows.get("staffSchedules/a")).toMatchObject({ functions: { caissier: [{ mode: "own_hours", start: "08:00", end: "15:00", days: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] }] }, people: { caisse2: [{ start: "07:30", end: "12:30" }] } });
     await row(page, "Mbuyi Kalala Jeanne").click();
-    await button(page, "Retirer l'exception").click();
-    await expect(page.getByText("Aucune exception : chacun suit l'horaire de sa fonction.")).toBeVisible();
+    await button(page, "Retirer l'horaire spécial").click();
+    await expect(page.getByText("Aucun horaire spécial : chacun suit l'horaire de sa fonction.")).toBeVisible();
   });
+
+  test(`Horaires du personnel, tous les noms de fonctions, ${width}, ${theme}`, async ({ page }) => await everyFunction(page, width, height, theme));
 
   test(`Fiche de présence, ${width}, ${theme}`, async ({ page }) => {
     const { db, rows } = seeded(), name = `fiche-${width}-${theme}`;
