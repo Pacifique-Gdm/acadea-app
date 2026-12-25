@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Timestamp } from "firebase-admin/firestore";
-import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
 import manageCoordination from "../api/manage-coordination.js";
 import manageFinancial from "../api/manage-financial-transaction.js";
 import manageSchool from "../api/manage-school.js";
@@ -17,13 +17,11 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 // Recensement de l'espace entre la colonne des onglets et le cadre (demande de Pacifique, 24/12/2026). MESURE SEULEMENT.
 // Pour chaque rôle, l'essai ouvre les onglets, puis tout ce qui s'ouvre depuis eux (tiroirs, fenêtres, sous-fenêtres),
 // et mesure à 1280, 1366, 1440 et 1920 px, en clair et en sombre. Émulateurs et données fictives uniquement.
-// Les rôles avancent par quatre en même temps ; chaque rôle a son essai et son fichier recensement-<rôle>.json.
+// Les rôles avancent par cinq en même temps ; chaque rôle a son essai et son fichier espace-<rôle>.json.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/espace-gauche";
-// Deux mesures avec le même parcours : « telephone » (rangées de boutons et de filtres) ou « espace » (ordinateur, en pause le 24/12).
-const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "telephone") === "telephone";
-const PHONE_SIZES = [[320, 720], [360, 780], [390, 844], [430, 932]] as const;
-const WIDTHS = [1280, 1366, 1440, 1920] as const;
-const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 480_000);
+// Deux mesures avec le même parcours : « telephone » (rangées de boutons et de filtres) ou « espace » (ordinateur, reprise le 25/12).
+const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "espace") === "telephone";
+const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 500_000);
 const now = "2026-12-24T07:00:00.000Z", today = "2026-12-24";
 const ALL_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 
@@ -38,6 +36,7 @@ const ROLES: Record<string, { role: string; extra?: Record<string, unknown> }> =
   "directeur-etudes": { role: "study_director", extra: { studyFunction: "director_of_studies", sectionIds: ALL_SECTIONS, section: "Maternelle" } },
   "prefet": { role: "study_director", extra: { studyFunction: "prefect_of_studies", sectionIds: ["CTEB", "Secondaire"], section: "CTEB" } },
   "directeur-primaire": { role: "study_director", extra: { studyFunction: "primary_director", sectionIds: ["Maternelle", "Primaire"], section: "Maternelle" } },
+  "directrice-maternelle": { role: "study_director", extra: { studyFunction: "nursery_director", sectionIds: ["Maternelle"], section: "Maternelle" } },
   "conseiller-pedagogique": { role: "pedagogical_advisor", extra: { sectionIds: ALL_SECTIONS, section: "Maternelle" } },
   "conseiller-orientation": { role: "orientation_advisor", extra: { sectionIds: ["Secondaire"], section: "Secondaire" } },
   "directeur-discipline": { role: "discipline_director", extra: { sectionIds: ALL_SECTIONS, section: "Maternelle" } },
@@ -209,6 +208,46 @@ function pageTools() {
       debord: document.documentElement.scrollWidth - innerWidth,
     };
   }
+  /**
+   * Ordinateur : distance entre le bord droit de la colonne des onglets et chaque cadre posé à gauche dans l'écran.
+   * Un cadre = un bloc qui se voit (bordure, ombre ou fond différent de celui de l'écran) sans autre cadre autour.
+   * Seul compte celui qui est le plus à gauche à sa hauteur : une deuxième carte sur la même ligne ne compte pas.
+   */
+  function espace() {
+    const nav = document.querySelector(".mobile-bottom-navigation"), edge = nav ? nav.getBoundingClientRect().right : 0;
+    const top = layers().at(-1), drawer = Boolean(top?.kind.startsWith("tiroir")), box = top?.box ?? screenRoot(), area = box.getBoundingClientRect();
+    const round = (n: number) => Math.round(n * 10) / 10, ground = (el: Element) => { for (let up: Element | null = el; up; up = up.parentElement) { const c = getComputedStyle(up).backgroundColor; if (alpha(c) > 0.05) return c; } return "rgb(255, 255, 255)"; };
+    const describe = (el: Element) => ({ classes: (el.getAttribute("class") ?? el.tagName).slice(0, 140), texte: clean(el.textContent).slice(0, 50), fichier: origin(el) });
+    type Bloc = { el: Element; left: number; right: number; top: number; bottom: number; framed: boolean };
+    const blocs: Bloc[] = [];
+    const visit = (parent: Element, back: string) => {
+      for (const el of parent.children) {
+        if (!shown(el)) { if (getComputedStyle(el).display === "contents") visit(el, back); continue; }
+        if (el.tagName === "HEADER" && !drawer) continue;
+        const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+        if (el.classList.contains("sr-only") || s.position === "fixed" || r.right <= area.left) continue;
+        const side = parseFloat(s.borderLeftWidth) > 0 && s.borderLeftStyle !== "none" && alpha(s.borderLeftColor) > 0.05;
+        const field = /^(BUTTON|SELECT|INPUT|TEXTAREA|TABLE|IMG|svg|CANVAS)$/.test(el.tagName);
+        const framed = side || s.boxShadow !== "none" || (alpha(s.backgroundColor) > 0.05 && s.backgroundColor !== back) || field;
+        const text = !framed && [...el.childNodes].some((c) => c.nodeType === 3 && clean(c.textContent));
+        if (framed || text) { if (r.height > 6 && r.width > 6) blocs.push({ el, left: r.left + (text ? parseFloat(s.paddingLeft) : 0), right: r.right, top: r.top, bottom: r.bottom, framed }); }
+        else visit(el, back);
+      }
+    };
+    const zones = drawer ? ["[data-drawer-head]", "[data-drawer-toolbar]", "[data-drawer-body]", "[data-drawer-foot]"].flatMap((q) => [...box.querySelectorAll(q)].slice(0, 1)) : [box];
+    for (const zone of zones) visit(zone, ground(zone));
+    const first = blocs.filter((b) => !blocs.some((o) => o !== b && o.left < b.left - 1 && Math.min(o.bottom, b.bottom) - Math.max(o.top, b.top) > 4));
+    const places = new Map<number, { gauche: number; nombre: number; cadres: number; exemple: ReturnType<typeof describe> }>();
+    for (const b of first) { const gauche = round(b.left - edge), old = places.get(gauche); if (old) { old.nombre++; old.cadres += Number(b.framed); } else places.set(gauche, { gauche, nombre: 1, cadres: Number(b.framed), exemple: describe(b.el) }); }
+    const header = drawer || top ? null : [...document.querySelectorAll("header")].find(shown), lefts: number[] = [];
+    if (header) for (const el of header.querySelectorAll("img, svg, button, p, h1, h2, span, div")) { if (!shown(el) || el.closest(".sr-only")) continue; const own = [...el.childNodes].some((c) => c.nodeType === 3 && clean(c.textContent)); if (own || /^(IMG|svg|BUTTON)$/.test(el.tagName) || alpha(getComputedStyle(el).backgroundColor) > 0.05) { const left = el.getBoundingClientRect().left; const r = header.getBoundingClientRect(); if (left > r.left + 2 || el.getBoundingClientRect().width < r.width - 40) lefts.push(left); } }
+    const style = getComputedStyle(box);
+    return {
+      sorte: top?.kind ?? "ecran", colonne: round(edge), bord: round(area.left - edge), droite: round(innerWidth - area.right), largeur: round(area.width),
+      marge: round(parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)), entete: lefts.length ? round(Math.min(...lefts) - edge) : null,
+      places: [...places.values()].sort((a, b) => a.gauche - b.gauche), boite: describe(box).classes, debord: document.documentElement.scrollWidth - innerWidth,
+    };
+  }
   /** Toutes les rangées visibles : conteneurs d'au moins deux éléments (bouton, lien-bouton, liste, date, champ de filtre). */
   function rows() {
     const list = layers(), root = list.at(-1)?.box ?? screenRoot();
@@ -267,22 +306,13 @@ function pageTools() {
       if (!box.hasAttribute("data-rangee")) { w.__rangees = (w.__rangees ?? 0) + 1; box.setAttribute("data-rangee", String(w.__rangees)); }
       const style = getComputedStyle(box), all = list.map((x) => x.haut), low = list.map((x) => x.bas);
       return { id: box.getAttribute("data-rangee")!, barre: box.hasAttribute("data-button-bar"), affichage: style.display + (style.flexWrap === "wrap" ? " wrap" : ""), classes: (box.getAttribute("class") ?? "").slice(0, 110), fichier: origin(box),
-        elements: list.map(({ haut: _h, bas: _b, gauche: _g, droite: _d, ...rest }) => rest), lignes: lines.length, hauteur: Math.max(...low) - Math.min(...all), voisins: items.filter((el) => { let unit: Element = el; while (unit.parentElement && unit.parentElement !== box) unit = unit.parentElement; return unit.getBoundingClientRect().height <= el.getBoundingClientRect().height + 44; }).length, tableau: Boolean(box.closest("table")), menu: Boolean(box.closest("[data-menu-families]")),
+        elements: list.map((x) => ({ texte: x.texte, type: x.type, icone: x.icone, coupe: x.coupe, lignesTexte: x.lignesTexte, police: x.police, telechargement: x.telechargement })), lignes: lines.length, hauteur: Math.max(...low) - Math.min(...all), voisins: items.filter((el) => { let unit: Element = el; while (unit.parentElement && unit.parentElement !== box) unit = unit.parentElement; return unit.getBoundingClientRect().height <= el.getBoundingClientRect().height + 44; }).length, tableau: Boolean(box.closest("table")), menu: Boolean(box.closest("[data-menu-families]")),
         horsEcran: !scroll && list.some((x) => x.droite > innerWidth + 1 || x.gauche < -1), conteneurDefilant: Boolean(scroller), defile: scroll, page: document.documentElement.scrollWidth - innerWidth };
     });
   }
   const source = () => { const top = layers().at(-1); return origin(top ? (top.kind.startsWith("tiroir") ? top.box : top.box) : screenRoot().querySelector("section, div") ?? screenRoot()); };
-  (window as unknown as Record<string, unknown>).__espace = { state, measure, source, rows };
+  (window as unknown as Record<string, unknown>).__espace = { state, measure, source, rows, espace };
 }
-type State = { layers: string[]; buttons: { id: string; label: string }[]; loading: boolean; heads: string; connexion: boolean };
-type Mesure = { nom: string; sorte: string; fermer: string; colonne: number; cadre: number; droite: number; premier: number | null; contenu: number | null; texte: number | null; debord: number };
-type Rangee = { id: string; elements: { texte: string }[]; [name: string]: unknown };
-type Ligne = { rangees?: Record<string, Rangee[]>; role: string; onglet: string; chemin: string[]; vue: string; fichier: string; nom: string; sorte: string; fermer: string; mesures: Record<string, Mesure>; capture: string };
-
-const NEVER = /déconnexion|se déconnecter|recharger l'application|télécharger|imprimer|^pdf|exporter|excel|choisir (un|une|des) (fichier|photo|image)|prendre une photo|supprimer définitivement/i;
-/** Dans une fenêtre, les boutons qui enregistrent ou exécutent : jamais touchés, rien n'est modifié. */
-const FINAL = /^(enregistrer|créer$|créer l|confirmer|publier|envoyer|valider|oui|appliquer|ajouter$|transférer|activer|désactiver|clôturer|annuler|fermer|retour|revenir|continuer la saisie|abandonner|générer|payer|encaisser|effacer|réinitialiser les filtres)/i;
-
 /**
  * Répartition des frais ACTIVÉE dans l'école fictive des émulateurs. Le site d'essai la refuse à une école de recette
  * (protection voulue) : ses écrans ne se mesurent donc qu'ici. Chaque étape ratée est écrite, sans arrêter le parcours.
@@ -324,158 +354,13 @@ async function activerRepartition(f: Fixture) {
     feeTypes: [{ id: "minerval01", label: "Minerval", allocations: [{ rubricId: "personnel01", basisPoints: 4000 }, { rubricId: "fonction001", basisPoints: 3000 }] }], defaultAllocations: [{ rubricId: "fonction001", basisPoints: 6000 }] }, tokens.coord, manageCoordination));
 }
 
-/** Téléphone : parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures). */
-async function censusTelephone(browser: Browser, f: Fixture, key: string) {
+/** Parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures), au téléphone ou sur ordinateur. */
+async function census(browser: Browser, f: Fixture, key: string) {
   const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
-  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-emulateurs", version: "1.98.2, émulateurs", outils: pageTools.toString(), accueil: `${origin}/`,
+  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-emulateurs", version: "1.98.3, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
     onglets: process.env.ACADEA_RECENSEMENT_ONGLETS, noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => { await page.goto(`${origin}/`); } });
   await context.close().catch(() => undefined);
   return { count: result.vues, failure: result.erreur };
-}
-
-async function census(browser: Browser, f: Fixture, key: string) {
-  const lines: Ligne[] = [], notes: string[] = [], tried: string[] = [], tabsSeen: string[] = [];
-  const end = Date.now() + BUDGET, late = () => Date.now() > end;
-  const { page, context } = await f.session(browser, key, {}, undefined, async (target) => { await serveApi(target); await target.addInitScript(pageTools); });
-  page.on("dialog", (dialog) => void dialog.dismiss().catch(() => undefined));
-  page.on("filechooser", () => undefined);
-  const read = () => page.evaluate(() => (window as unknown as { __espace: { state: () => State } }).__espace.state());
-  async function settle(): Promise<State> {
-    await page.waitForTimeout(180);
-    let current = await read(), last = "";
-    for (let i = 0; i < 40; i++) {
-      const signature = JSON.stringify([current.layers, current.buttons.length, current.heads]);
-      if (!current.loading && signature === last) return current;
-      last = signature; await page.waitForTimeout(140); current = await read();
-    }
-    return current;
-  }
-  const views = new Set<string>();
-  /** Comme captures-barre-boutons : téléphone tenu droit, texte du navigateur à 100 ou 125 %. */
-  async function phone(width: number, height: number, text: number) {
-    await page.setViewportSize({ width, height });
-    await page.evaluate((size) => {
-      Object.defineProperty(screen, "orientation", { configurable: true, get: () => ({ type: "portrait-primary", angle: 0, addEventListener() {}, removeEventListener() {} }) });
-      document.documentElement.style.fontSize = size === 100 ? "" : `${size}%`;
-      window.dispatchEvent(new Event("resize"));
-    }, text);
-    await page.waitForTimeout(110);
-  }
-  async function record(tab: string, path: string[], state: State) {
-    // Au téléphone, un même titre peut porter d'autres boutons : les boutons comptent aussi dans la vue.
-    const vue = `${tab}|${state.layers.join(">")}|${state.heads}${PHONE ? "|" + state.buttons.map((b) => b.label).join(";") : ""}`;
-    if (views.has(vue)) return;
-    views.add(vue);
-    const mesures: Record<string, Mesure> = {};
-    if (PHONE) {
-      const rangees: Record<string, Rangee[]> = {};
-      for (const text of [100, 125]) for (const [width, height] of PHONE_SIZES) {
-        await phone(width, height, text);
-        rangees[`${width}-${text}`] = await page.evaluate(() => (window as unknown as { __espace: { rows: () => Rangee[] } }).__espace.rows());
-      }
-      await phone(320, 720, 100);
-      const capture = `${key}-${String(lines.length + 1).padStart(3, "0")}-320.png`;
-      await page.screenshot({ path: `${OUT}/${capture}` }).catch(() => undefined);
-      await phone(390, 844, 100);
-      const [m, fichier] = await page.evaluate(() => { const tools = (window as unknown as { __espace: { measure: () => Mesure; source: () => string } }).__espace; return [tools.measure(), tools.source()] as const; });
-      lines.push({ role: key, onglet: tab, chemin: path, vue: state.heads, fichier, nom: m.nom, sorte: m.sorte, fermer: m.fermer, mesures, rangees, capture });
-      return;
-    }
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
-      await page.waitForTimeout(90);
-      for (const theme of ["clair", "sombre"]) {
-        mesures[`${width}-${theme}`] = await page.evaluate((dark) => {
-          document.documentElement.classList.toggle("dark", dark); document.documentElement.classList.toggle("light", !dark);
-          return (window as unknown as { __espace: { measure: () => Mesure } }).__espace.measure();
-        }, theme === "sombre");
-      }
-    }
-    await page.evaluate(() => { document.documentElement.classList.remove("dark"); document.documentElement.classList.add("light"); });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const m = mesures["1440-clair"], capture = `${key}-${String(lines.length + 1).padStart(3, "0")}-1440.png`;
-    await page.screenshot({ path: `${OUT}/${capture}` }).catch(() => undefined);
-    const fichier = await page.evaluate(() => (window as unknown as { __espace: { source: () => string } }).__espace.source());
-    lines.push({ role: key, onglet: tab, chemin: path, vue: state.heads, fichier, nom: m.nom, sorte: m.sorte, fermer: m.fermer, mesures, capture });
-  }
-  const press = (id: string) => page.evaluate((value) => { const el = document.querySelector<HTMLElement>(`[data-essai="${value}"]`); el?.scrollIntoView({ block: "center" }); el?.click(); return Boolean(el); }, id);
-  async function toTab(tab: string) {
-    await page.getByRole("navigation").getByRole("button", { name: tab, exact: true }).locator("visible=true").first().click({ timeout: 30_000 });
-    return settle();
-  }
-  async function openFamilies() {
-    await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-menu-family] > button[aria-expanded="false"]').forEach((b) => b.click()));
-    return settle();
-  }
-  async function replay(tab: string, path: string[]): Promise<State | null> {
-    await page.goto(new URL(page.url()).origin + "/", { waitUntil: "domcontentloaded" });
-    await page.locator(".mobile-bottom-navigation").waitFor({ timeout: 40_000 });
-    let state = await toTab(tab);
-    if (tab === "Menu") state = await openFamilies();
-    for (const step of path) {
-      let found = state.buttons.find((b) => b.label === step);
-      for (let i = 0; !found && i < 8; i++) { await page.waitForTimeout(250); state = await settle(); found = state.buttons.find((b) => b.label === step); }
-      if (!found) return null;
-      await press(found.id); state = await settle();
-    }
-    return state;
-  }
-  const same = (a: State, b: State) => a.layers.join(">") === b.layers.join(">") && a.heads === b.heads;
-  const done = new Set<string>();
-  async function explore(tab: string, path: string[], start: State) {
-    await record(tab, path, start);
-    if (path.length >= 5) return;
-    let state = start;
-    for (const { label } of start.buttons) {
-      if (late()) return;
-      const place = `${tab}|${start.layers.join(">")}|${label}`;
-      if (done.has(place) || !label || NEVER.test(label)) continue;
-      const layer = start.layers.at(-1) ?? "";
-      const verb = label.split(" ")[0].toLowerCase();
-      if (layer && (FINAL.test(label) || (/^(supprimer|archiver|désarchiver|suspendre|réactiver|retirer|remplacer|changer|réinitialiser|délier|lier|muter|désactiver)$/.test(verb) && layer.toLowerCase().includes(verb)))) { done.add(place); continue; }
-      done.add(place);
-      let target = state.buttons.find((b) => b.label === label);
-      if (!same(state, start) || !target) {
-        const back = await replay(tab, path).catch(() => null);
-        if (!back) { notes.push(`Retour impossible : ${tab} > ${path.join(" > ")}`); return; }
-        state = back; target = state.buttons.find((b) => b.label === label);
-        if (!target) { notes.push(`Bouton disparu : ${tab} > ${[...path, label].join(" > ")}`); continue; }
-      }
-      tried.push([tab, ...path, label].join(" > "));
-      const before = state;
-      await press(target.id);
-      let next = await settle();
-      if (next.connexion) { notes.push(`Sortie vers la connexion : ${label}`); return; }
-      const fresh = next.buttons.some((b) => !before.buttons.some((old) => old.label === b.label));
-      if (!same(before, next) || fresh) {
-        if (next.layers.length >= before.layers.length) await explore(tab, [...path, label], next);
-        // Retour d'un niveau : Échap, puis « Abandonner » si la question se pose ; sinon on rejoue le chemin.
-        next = await settle();
-        for (let i = 0; i < 4 && next.layers.length > start.layers.length; i++) {
-          await page.keyboard.press("Escape"); next = await settle();
-          const leave = next.buttons.find((b) => b.label === "Abandonner");
-          if (leave) { await press(leave.id); next = await settle(); }
-        }
-      }
-      state = next;
-    }
-  }
-  let failure = "";
-  try {
-    await page.locator(".mobile-bottom-navigation").waitFor({ timeout: 60_000 });
-    if (PHONE) await phone(390, 844, 100);
-    const tabs = await page.locator(".mobile-bottom-navigation__item:not([data-install-pwa])").evaluateAll((items) => items.map((el) => (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim()).filter((label) => !/Installer/.test(label)));
-    // 1. Tous les onglets d'abord, puis le Menu (là où sont les tiroirs), puis le reste.
-    for (const tab of tabs) { tabsSeen.push(tab); let state = await toTab(tab); if (tab === "Menu") state = await openFamilies(); await record(tab, [], state); }
-    for (const tab of [...tabs].reverse()) {
-      if (late()) { notes.push(`Temps fini avant l'onglet ${tab}`); continue; }
-      const state = await replay(tab, []); if (state) await explore(tab, [], state);
-    }
-  } catch (error) { failure = String(error).slice(0, 900); await page.screenshot({ path: `${OUT}/${key}-erreur.png` }).catch(() => undefined); }
-  if (late()) notes.push("Temps fini : la fin du parcours n'est pas faite.");
-  await writeFile(`${OUT}/${PHONE ? "rangees" : "recensement"}-${key}.json`, JSON.stringify({ role: key, onglets: tabsSeen, erreur: failure, notes, essayes: tried, lignes: lines }, null, 1));
-  await context.close().catch(() => undefined);
-  return { count: lines.length, failure };
 }
 
 const chosen = (process.env.ACADEA_RECENSEMENT_ROLES || (PHONE ? "administrateur,caissier,coordination,sous-coordination,secretaire,directeur-etudes,enseignant,parent" : Object.keys(ROLES).join(","))).split(",").filter((key) => ROLES[key]);
@@ -489,18 +374,18 @@ test.beforeAll(async ({ browser }) => {
   await page.goto("/login", { timeout: 280_000 });
   await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => undefined);
   await context.close();
-  // Quatre rôles à la fois, chacun dans sa propre école fictive ; les émulateurs sont jetés à la fin.
+  // Cinq rôles à la fois, chacun dans sa propre école fictive ; les émulateurs sont jetés à la fin.
   const queue = [...chosen], settled = new Map<string, (value: { count: number; failure: string }) => void>();
   for (const key of chosen) results.set(key, new Promise((resolve) => settled.set(key, resolve)));
   const worker = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
-      const outcome = await (async () => { const f = fixture(); await seed(f); if (!PHONE) return census(browser, f, key); await activerRepartition(f); return censusTelephone(browser, f, key); })().catch((error) => ({ count: 0, failure: String(error).slice(0, 900) }));
+      const outcome = await (async () => { const f = fixture(); await seed(f); await activerRepartition(f); return census(browser, f, key); })().catch((error) => ({ count: 0, failure: String(error).slice(0, 900) }));
       if (outcome.failure) await writeFile(`${OUT}/echec-${key}.json`, JSON.stringify(outcome));
       console.log(`${key} : ${outcome.count} vues mesurées ${outcome.failure}`);
       settled.get(key)!(outcome);
     }
   };
-  for (let i = 0; i < 4; i++) void worker();
+  for (let i = 0; i < 5; i++) void worker();
 });
 
 for (const key of chosen) test(`parcours de tous les écrans : ${key}`, async () => {
