@@ -69,6 +69,8 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     : data.error ? "Impossible de déterminer les cours aujourd’hui." : "";
   // Chargement : écran de chargement officiel (silhouettes grises), jamais le texte seul.
   const dashboardLoading = schoolYears.loading || (!schoolYears.error && resolvedYear?.status !== "missing" && resolvedYear?.status !== "inconsistent" && Boolean(civilDate) && data.loading);
+  // Les chiffres attendent toujours leurs données, même si l'école n'a pas réglé son fuseau horaire.
+  const figuresLoading = dashboardLoading || data.loading;
   const dashboardNotice = dashboardMessage && (dashboardLoading ? <LoadingSkeleton label={dashboardMessage} shape="line" /> : <p className="text-sm text-slate-500">{dashboardMessage}</p>);
   const canShowCourses = !dashboardMessage && data.activeTimetable?.schoolYearId === dashboardYear?.id;
   const periods = useMemo(() => [...data.periods].filter((item) => item.active).sort((left, right) => left.order - right.order), [data.periods]);
@@ -91,10 +93,10 @@ export function TeacherPortal({ user, school, year, appData, refreshToken = 0, r
     {activeTab === "dashboard" && <section className="grid gap-4">
       <div><h1 className="text-2xl font-bold text-ink">Accueil</h1><p className="mt-1 text-sm text-slate-600">{school.name}{dashboardYear ? ` · Année scolaire ${dashboardYear.name}` : ""}</p></div>
       <SphereGrid items={[
-        { label: "Cours aujourd'hui", value: data.loading ? undefined : canShowCourses ? today.length : "—", tone: "ciel" },
-        { label: "Charge hebdomadaire", value: data.loading ? undefined : weeklyWorkload(data.assignments), unit: "périodes", tone: "ambre" },
-        { label: "Affectations actives", value: data.loading ? undefined : data.assignments.length, tone: "vert" },
-      ]} />
+        { label: "Cours aujourd'hui", value: figuresLoading ? undefined : canShowCourses ? today.length : "—", tone: "ciel" },
+        { label: "Charge hebdomadaire", value: figuresLoading ? undefined : weeklyWorkload(data.assignments), unit: "périodes", tone: "ambre" },
+        { label: "Affectations actives", value: figuresLoading ? undefined : data.assignments.length, tone: "vert" },
+      ]} memory={`enseignant|${user.id}|${school.id}|${school.activeSchoolYearId ?? ""}|${currentSchoolDay?.weekday ?? ""}`} />
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <DashboardCard title={currentSchoolDay?.weekday ? `Cours aujourd'hui – ${currentSchoolDay.weekday}` : "Cours aujourd'hui"} icon={CalendarDays}>{dashboardMessage ? dashboardNotice : !canShowCourses ? <p className="text-sm text-slate-500">Aucun horaire publié pour cette année scolaire.</p> : today.length ? <div className="grid gap-2">{today.map((entry) => { const period = periods.find((item) => item.id === entry.periodId); const studyClass = data.classes.find((item) => item.id === entry.classId); const section = studyClass ? studyClassSection(studyClass, data.classes) : undefined; return courseDetails(entry, Boolean(civilDate && period && schoolCourseSuspended(calendar, civilDate, period.startTime, period.endTime, section))); })}</div> : <p className="text-sm text-slate-500">Aucun cours n'est programmé pour aujourd'hui.</p>}</DashboardCard>
         <DashboardCard title="Prochain cours" icon={Clock3} tone="bg-violet-50 text-violet-700">{dashboardMessage ? dashboardNotice : next.status === "before" || next.status === "during" || next.status === "between" || next.status === "future" ? <><p className="mb-2 text-sm font-semibold text-violet-700">{next.status === "during" ? "Cours en cours" : next.status === "future" ? `Prochain cours le : ${schoolCivilDateLabel(next.date)?.weekday} – ${schoolCivilDateLabel(next.date)?.date}` : next.status === "before" ? `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}` : `Prochain cours le : ${currentSchoolDay?.weekday} – ${currentSchoolDay?.date}`}</p>{courseDetails(next.entry)}</> : <p className="text-sm text-slate-500">{next.status === "finished" ? "Vos cours de la journée sont terminés." : next.status === "no-courses" ? "Aucun prochain cours disponible." : next.status === "unpublished" ? "Aucun horaire publié pour cette année scolaire." : next.status === "overlap" ? "Des cours se chevauchent dans l’horaire publié. Contactez la Direction des études." : next.status === "incomplete" ? "Certaines périodes de l’horaire publié sont indisponibles." : "Fuseau horaire de l’établissement non configuré ou invalide."}</p>}</DashboardCard>

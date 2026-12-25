@@ -10,7 +10,7 @@ const pdf = readFileSync(new URL("./coordinationDashboardPdf.ts", import.meta.ur
 describe("alignement du Dashboard Coordination", () => {
   it("reprend les six cartes Administrateur dans l'ordre exact, sans les cartes financières retirées", () => {
     // 16/12/2026 (décision de Pacifique) : « Élèves actifs », aucun calcul changé.
-    // 17/12/2026 (décision de Pacifique) : « Parents actifs » (texte partagé ACTIVE_PARENTS_LABEL, petite ligne « avec un élève actif »).
+    // 17/12/2026 (décision de Pacifique) : « Parents actifs » (texte partagé ACTIVE_PARENTS_LABEL, sans petite ligne depuis le 25/12/2026).
     const labels = ["Élèves actifs", "Nombre de classes", "ACTIVE_PARENTS_LABEL", "Administrateurs", "Caissiers", "Directeurs de discipline"];
     for (const source of [dashboard, adminDashboard]) {
       let cursor = -1;
@@ -57,8 +57,8 @@ describe("alignement du Dashboard Coordination", () => {
     expect(dashboard).toContain("<TransactionComboChart");
     expect(adminDashboard).toContain("buildDashboardClassRows(filteredStudents)");
     expect(dashboard).toContain("stats.classRows.map");
-    expect(adminDashboard).toContain("<SphereGrid items={cards} />");
-    expect(dashboard).toContain("<SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />");
+    expect(adminDashboard).toContain("<SphereGrid items={cards} memory=");
+    expect(dashboard).toContain("<SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} memory=");
     expect(dashboard).toContain('className="mt-3 overflow-x-auto"');
   });
 

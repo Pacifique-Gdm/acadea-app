@@ -1595,6 +1595,8 @@ export default function App() {
       />
 
       <main className={`w-full min-w-0 flex-1 overflow-y-auto px-3 py-5 pb-28 sm:px-6 sm:pb-32 lg:px-8 ${user.role === "school_admin" ? "acadea-mobile-tables" : ""}`}>
+        {/* Contrôle, Parents, Message : premier chargement sur place, l'en-tête, la barre et les données restent. */}
+        <NestedScreen>
         {studentDetailMatch ? (
           <StudentDetailPage
             studentId={studentDetailMatch[1]}
@@ -1706,6 +1708,7 @@ export default function App() {
             studentsImportTool={studentsToPlace.enabled && user.role === "school_admin" ? { render: (trigger) => <ImportStudentsEntry school={currentSchool} year={selectedYear} userName={user.name || user.email || ""} students={data.students} placement={studentsToPlace} uid={uid} updateData={updateData} trigger={trigger} /> } : undefined}
           /></div>
         )}
+        </NestedScreen>
       </main>
       {biometricRoute && (
         <AdminDrawer

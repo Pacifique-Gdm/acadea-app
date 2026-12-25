@@ -52,10 +52,11 @@ describe("Nombre de classes : une seule définition", () => {
     expect(prefet(["Maternelle"], false)).toEqual({ students: 1, classes: 1 });
   });
 
-  it("« dont X sans élèves » seulement s'il y en a, à l'écran et au PDF", () => {
+  // 25/12/2026 (demande de Pacifique) : la note n'est plus sous les cartes de l'Accueil ; le PDF la garde.
+  it("« dont X sans élèves » seulement s'il y en a, au PDF ; jamais sous les cartes de l'Accueil", () => {
     expect(emptyClassesLabel(3)).toBe("dont 3 sans élèves");
     expect(emptyClassesLabel(0)).toBe("");
-    expect(source("modules/dashboard/Dashboard.tsx")).toContain("detail: emptyClassesLabel(openClasses.empty) || undefined");
+    expect(source("modules/dashboard/Dashboard.tsx")).not.toContain("emptyClassesLabel(");
     expect(source("modules/dashboard/Dashboard.tsx")).toContain("emptyClasses: openClasses.empty");
     expect(source("utils/dashboardPdf.ts")).toContain("`Nombre de classes (${emptyClassesLabel(emptyClasses)})`");
   });
