@@ -17,7 +17,7 @@ import { parcourirRangees } from "./support/parcoursRangees.mjs";
 // Recensement de l'espace entre la colonne des onglets et le cadre (demande de Pacifique, 24/12/2026). MESURE SEULEMENT.
 // Pour chaque rôle, l'essai ouvre les onglets, puis tout ce qui s'ouvre depuis eux (tiroirs, fenêtres, sous-fenêtres),
 // et mesure à 1280, 1366, 1440 et 1920 px, en clair et en sombre. Émulateurs et données fictives uniquement.
-// Les rôles avancent par trois en même temps ; chaque rôle a son essai et son fichier espace-<rôle>.json.
+// Les rôles avancent par cinq en même temps ; chaque rôle a son essai et son fichier espace-<rôle>.json.
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/espace-gauche";
 // Deux mesures avec le même parcours : « telephone » (rangées de boutons et de filtres) ou « espace » (ordinateur, reprise le 25/12).
 const PHONE = (process.env.ACADEA_RECENSEMENT_MESURE || "espace") === "telephone";
@@ -25,6 +25,8 @@ const BUDGET = Number(process.env.ACADEA_RECENSEMENT_MS || 500_000);
 const now = "2026-12-24T07:00:00.000Z", today = "2026-12-24";
 const ALL_SECTIONS = ["Maternelle", "Primaire", "CTEB", "Secondaire"];
 
+// « complet » : les 15 rôles ; « complement » : ce qui n'a pas fini au premier passage (40 minutes au plus par contrôle).
+const PASSAGE: string = process.env.ACADEA_RECENSEMENT_PASSAGE || "complet";
 /** Deuxième passage (25/12/2026) : rôle manqué et onglets non finis au premier. Vide = tous les onglets. */
 const COMPLEMENT: Record<string, string> = { "conseiller-orientation": "", "directrice-maternelle": "", "administrateur": "Accueil", "coordination": "Accueil", "directeur-etudes": "Accueil", "prefet": "Enseignants,Accueil" };
 
@@ -360,8 +362,8 @@ async function activerRepartition(f: Fixture) {
 /** Parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures), au téléphone ou sur ordinateur. */
 async function census(browser: Browser, f: Fixture, key: string) {
   const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
-  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: "-complement", version: "1.98.3, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
-    onglets: process.env.ACADEA_RECENSEMENT_ONGLETS ?? COMPLEMENT[key], noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
+  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: PASSAGE === "complement" ? "-complement" : "-emulateurs", version: "1.98.3, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
+    onglets: process.env.ACADEA_RECENSEMENT_ONGLETS ?? (PASSAGE === "complement" ? COMPLEMENT[key] : ""), noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
       await page.goto(`${origin}/`);
       // Machine chargée : l'écran « Votre session reste active » propose « Réessayer ».
       for (let i = 0; i < 3; i++) {
@@ -376,7 +378,7 @@ async function census(browser: Browser, f: Fixture, key: string) {
   return { count: result.vues, failure: result.erreur };
 }
 
-const chosen = (process.env.ACADEA_RECENSEMENT_ROLES || (PHONE ? "administrateur,caissier,coordination,sous-coordination,secretaire,directeur-etudes,enseignant,parent" : Object.keys(COMPLEMENT).join(","))).split(",").filter((key) => ROLES[key]);
+const chosen = (process.env.ACADEA_RECENSEMENT_ROLES || (PHONE ? "administrateur,caissier,coordination,sous-coordination,secretaire,directeur-etudes,enseignant,parent" : Object.keys(PASSAGE === "complement" ? COMPLEMENT : ROLES).join(","))).split(",").filter((key) => ROLES[key]);
 const results = new Map<string, Promise<{ count: number; failure: string }>>();
 
 test.beforeAll(async ({ browser }) => {
@@ -387,7 +389,7 @@ test.beforeAll(async ({ browser }) => {
   await page.goto("/login", { timeout: 280_000 });
   await page.waitForLoadState("networkidle", { timeout: 60_000 }).catch(() => undefined);
   await context.close();
-  // Trois rôles à la fois, chacun dans sa propre école fictive ; les émulateurs sont jetés à la fin.
+  // Cinq rôles à la fois, trois au deuxième passage, chacun dans sa propre école fictive ; les émulateurs sont jetés à la fin.
   const queue = [...chosen], settled = new Map<string, (value: { count: number; failure: string }) => void>();
   for (const key of chosen) results.set(key, new Promise((resolve) => settled.set(key, resolve)));
   const worker = async () => {
@@ -398,7 +400,7 @@ test.beforeAll(async ({ browser }) => {
       settled.get(key)!(outcome);
     }
   };
-  for (let i = 0; i < 3; i++) void worker();
+  for (let i = 0; i < (PASSAGE === "complement" ? 3 : 5); i++) void worker();
 });
 
 for (const key of chosen) test(`parcours de tous les écrans : ${key}`, async () => {
