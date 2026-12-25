@@ -6,6 +6,9 @@ Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/vers
 ## [1.98.6] — 2026-12-25 — Correction
 - Ordinateur : le même espace de 32 px entre la colonne des onglets et le contenu, sur tous les écrans et tous les tiroirs
 
+## [1.98.5] — 2026-12-25 — Correction
+- Cartes par classe de la Présence : colonnes Classe et Option retirées, colonne Sexe à côté du nom (écran et PDF) ; Sous-classe seulement si la carte en mélange
+
 ## [1.98.4] — 2026-12-24 — Correction
 - Téléphone : barre de boutons commune à tous les écrans, une seule ligne, même taille de texte ; deux boutons à 50/50 quand leur texte tient, sinon la rangée défile avec un fondu au bord (ordinateur inchangé)
 - Tous les écrans au téléphone : la recherche seule au-dessus, puis les filtres et les boutons sur une seule ligne qui défile

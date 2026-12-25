@@ -10,6 +10,8 @@ import { canonicalOperationalClasses, studentBelongsToOperationalClass } from ".
 import { pdfSection, renderAcadPdfPreview } from "../../utils/pdf";
 import { attendanceSchoolDayFromDate, attendanceSchoolDayLabels, resolveAllAttendanceSchoolDays, resolveAttendanceSchoolDays } from "../../utils/attendance";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
+import { mixedSubclassLabels } from "../../utils/classCardColumns";
+import { sexLabel } from "../../utils/sexLabel";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
@@ -319,6 +321,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     // Preserve historical pupils whose class reference cannot yet be resolved.
     return [...groups, ...groupStudents(filteredStudents.filter((pupil) => !assigned.has(pupil.id)))];
   }, [allowedSections, classRecords, filteredStudents, school.id, year.id, students, search, selectedClass, selectedOption, selectedSection]);
+  // 24/12/2026 (Pacifique) : « Classe » et « Option » sont déjà dans le titre de la carte ; « Sous-classe » seulement si elle en mélange.
+  const mixedSubclasses = useMemo(() => new Map(groupedStudents.map((group) => [group.key, mixedSubclassLabels(group.students, classRecords)])), [classRecords, groupedStudents]);
   // Lot « Présence rapide » : les premières classes (≈ 40 élèves) s'affichent tout de suite, les suivantes juste après,
   // par petits morceaux, sans bloquer l'écran ; rien ne change dans ce que l'on voit une fois tout dessiné.
   const [shownGroups, setShownGroups] = useState(() => groupsForStudents(groupedStudents, FIRST_STUDENTS));
@@ -386,7 +390,7 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const dayPassages = !connection?.connected ? [] : await Promise.all(weekDateKeys.map((dateKey) => loadDayPassages(school.id, dateKey).catch(() => [] as BiometricPassageRow[])));
     const passagesForPdf = groupStudentPassages(dayPassages.flat());
     const sections = weeklyAttendancePdfSections({
-      groups: groupedStudents,
+      groups: groupedStudents.map((group) => ({ ...group, subclasses: mixedSubclasses.get(group.key) })),
       // « Absent » sans aucun passage : jour de cours déjà passé (même règle que l'écran, pastSchoolDayFor).
       days: weekDateKeys.map((key, dayIndex) => ({
         key,
@@ -534,8 +538,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                   <tr>
                     <th className="px-3 py-3">N°</th>
                     <th className="px-3 py-3">Nom et post-nom</th>
-                    <th className="px-3 py-3">Classe</th>
-                    <th className="px-3 py-3">Option</th>
+                    <th className="px-3 py-3">Sexe</th>
+                    {mixedSubclasses.get(group.key) && <th className="px-3 py-3">Sous-classe</th>}
                     {weekDates.map((date) => (
                       <th key={formatDateKey(date)} className="px-3 py-3 text-center">
                         {attendanceSchoolDayLabels[attendanceSchoolDayFromDate(date) ?? "monday"]}
@@ -552,8 +556,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                         {studentFullName(student)}
                         <span className="block text-xs font-semibold text-slate-400">{student.matricule || "Matricule non renseigné"}</span>
                       </td>
-                      <td className="px-3 py-3 text-slate-600">{studentClassName(student)}</td>
-                      <td className="px-3 py-3 text-slate-600">{studentOption(student)}</td>
+                      <td className="px-3 py-3">{sexLabel(student.sexe)}</td>
+                      {mixedSubclasses.get(group.key) && <td className="px-3 py-3 text-slate-600">{mixedSubclasses.get(group.key)?.get(student.id)}</td>}
                       {weekDateKeys.map((dateKey) => {
                         const record = shownAttendanceRecord(attendanceByStudentDate.get(`${student.id}__${dateKey}`), connection);
                         // Décision de Pacifique (22/12/2026, « comme le PDF ») : même règle que la fiche de la semaine,
