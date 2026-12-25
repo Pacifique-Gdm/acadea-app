@@ -5,8 +5,9 @@ import type { AppNotification } from "../types";
 describe("métadonnées structurées des notifications internes", () => {
   it("associe absence et retard au document de présence réel", () => {
     const source = readFileSync(new URL("../modules/discipline/DisciplinePortal.tsx", import.meta.url), "utf8");
-    expect(source).toContain('resolvedStatus === "absent" || resolvedStatus === "late"');
-    expect(source).toContain('event: resolvedStatus === "absent" ? ("student_absent" as const) : ("student_late" as const)');
+    // 25/12/2026 (règle définitive) : une présence saisie à la main n'est jamais un retard ; seule l'absence est marquée ici.
+    expect(source).toContain('resolvedStatus === "absent" ? { module: "attendance" as const, event: "student_absent" as const');
+    expect(source).not.toContain("student_late");
     expect(source).toContain("attendanceId: record.id");
     expect(source).toContain("studentId: student.id");
     expect(source).toContain("parentId: parent.id");

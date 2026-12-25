@@ -4,7 +4,9 @@ Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnali
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
 ## [1.99.0] — 2026-12-25 — Fonctionnalité
-- Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
+- Fiche de présence du personnel selon les règles définitives : état de chacun, origine, présence manuelle avec motif (sans heure ni retard), aussi sans Internet
+- Nouvel écran « Horaires du personnel » (Administrateur) : jours et heures par fonction, horaires spéciaux par personne
+- Élèves : la présence manuelle n'a plus de « retard » ; le statut choisi est gardé tel quel
 
 ## [1.98.11] — 2026-12-25 — Correction
 - Accueil : les chiffres déjà connus restent affichés au retour sur l'onglet, pour tous les rôles ; les deux petites notes sous les cartes sont retirées

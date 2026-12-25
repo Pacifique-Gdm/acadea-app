@@ -7,7 +7,7 @@ import type { OfflineDraftPayloads } from "./offlineDrafts";
 import { announcePaymentVerified, paymentFailureOutcome, resentPaymentRequest, withPaymentLock } from "./onlinePaymentGuard";
 
 type PendingOperation = OfflineOperation<OfflineDraftPayloads[OfflineOperationKind]>;
-type ApiResult = { ok?: boolean; gradeId?: string; attendanceId?: string; student?: { id: string };
+type ApiResult = { ok?: boolean; created?: number; existing?: number; gradeId?: string; attendanceId?: string; student?: { id: string };
   payment?: { id: string; studentId: string; schoolId: string; schoolYearId: string; currency: string; receiptNumber?: string;
     collectionSchoolYearId?: string; currentStudentId?: string; formerStudentId?: string };
   code?: string; error?: string };
@@ -53,6 +53,13 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
       body = { action: "sync-offline-attendance", operationId: operation.id,
         schoolId: scope.schoolId, schoolYearId: scope.schoolYearId, ...payload };
       break;
+    case "staff_attendance": {
+      // Même envoi que l'écran en ligne : le serveur ne change jamais une présence déjà saisie, un renvoi est donc sans danger.
+      const { personId, date, status, reason } = payload as OfflineDraftPayloads["staff_attendance"];
+      endpoint = "/api/provision-school-account";
+      body = { action: "record-staff-manual-attendance", schoolId: scope.schoolId, date, status, reason, personIds: [personId] };
+      break;
+    }
     case "student_enrollment": {
       const enrollment = payload as OfflineDraftPayloads["student_enrollment"];
       endpoint = "/api/provision-school-account";
@@ -107,6 +114,7 @@ async function submit(scope: OfflineScope, operation: PendingOperation): Promise
   }
   if (operation.kind === "grade" && (!result.ok || !result.gradeId)) throw new Error("Accusé de cote incomplet.");
   if (operation.kind === "attendance" && (!result.ok || !result.attendanceId)) throw new Error("Accusé de présence incomplet.");
+  if (operation.kind === "staff_attendance" && (result.created ?? 0) + (result.existing ?? 0) !== 1) throw new Error("Accusé de présence du personnel incomplet.");
   if (operation.kind === "student_enrollment" && result.student?.id !== `student-${operation.id}`) throw new Error("Accusé d'inscription incomplet.");
   if (operation.kind === "payment_proposal") {
     const proposal = payload as OfflineDraftPayloads["payment_proposal"];

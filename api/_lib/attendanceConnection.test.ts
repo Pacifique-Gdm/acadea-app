@@ -10,6 +10,7 @@ function memoryDb(seed: Record<string, Row>) {
   const snap = (path: string) => ({ exists: rows.has(path), id: path.split("/")[1], data: () => rows.get(path) });
   const query = (name: string, filters: Array<[string, unknown]>): unknown => ({
     where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    limit: () => query(name, filters),
     get: async () => ({ docs: [...rows].filter(([path, row]) => path.startsWith(`${name}/`) && filters.every(([field, value]) => row[field] === value)).map(([path]) => snap(path)) }),
   });
   return { doc: (path: string) => ({ path, get: async () => snap(path) }), collection: (name: string) => query(name, []),
@@ -18,20 +19,27 @@ function memoryDb(seed: Record<string, Row>) {
 const terminal = { schoolId: "s", status: "connected", lastSyncAt: "2026-12-20T08:00:00.000Z", firstSync: { schoolId: "s", at: "2026-12-14T23:30:00.000Z" } };
 const key = { schoolId: "s", terminalId: "t", status: "active" };
 const read = (seed: Record<string, Row>) => readAttendanceConnection({ db: memoryDb(seed), schoolId: "s", timeZone: "Africa/Kinshasa" });
+const passage = { terminalId: "t", schoolId: "s", receivedAt: "2026-12-14T23:30:00.000Z" };
 const none = { connected: false, since: null };
 
 describe("école connectée à un terminal", () => {
   it("connectée : terminal actif, clé active, au moins un envoi ; jour du premier envoi à l'heure de l'école", async () => {
-    expect(await read({ "biometricTerminals/t": terminal, "biometricTerminalKeys/t": key })).toEqual({ connected: true, since: "2026-12-15" });
+    expect(await read({ "biometricTerminals/t": terminal, "biometricTerminalKeys/t": key, "biometricPassages/p": passage })).toEqual({ connected: true, since: "2026-12-15" });
+  });
+  it("T1 : premier envoi déjà noté par un message d'état, sans aucun VRAI passage de cette école : pas connectée", async () => {
+    const noted = { "biometricTerminals/t": terminal, "biometricTerminalKeys/t": key };
+    expect(await read(noted)).toEqual(none);
+    expect(await read({ ...noted, "biometricPassages/p": { ...passage, schoolId: "autre" } })).toEqual(none);
+    expect(await read({ ...noted, "biometricPassages/p": { ...passage, terminalId: "autre" } })).toEqual(none);
   });
   it("non connectée : aucun terminal, aucune clé, clé révoquée, terminal désactivé ou remplacé, aucun envoi, autre école", async () => {
     expect(await read({})).toEqual(none);
-    expect(await read({ "biometricTerminals/t": terminal })).toEqual(none);
-    expect(await read({ "biometricTerminals/t": terminal, "biometricTerminalKeys/t": { ...key, status: "revoked" } })).toEqual(none);
-    expect(await read({ "biometricTerminals/t": { ...terminal, status: "disabled" }, "biometricTerminalKeys/t": key })).toEqual(none);
-    expect(await read({ "biometricTerminals/t": { ...terminal, replacedByTerminalId: "x" }, "biometricTerminalKeys/t": key })).toEqual(none);
-    expect(await read({ "biometricTerminals/t": { schoolId: "s", status: "unconfigured" }, "biometricTerminalKeys/t": key })).toEqual(none);
-    expect(await read({ "biometricTerminals/t": { ...terminal, schoolId: "autre" }, "biometricTerminalKeys/t": { ...key, schoolId: "autre" } })).toEqual(none);
+    expect(await read({ "biometricPassages/p": passage, "biometricTerminals/t": terminal })).toEqual(none);
+    expect(await read({ "biometricPassages/p": passage, "biometricTerminals/t": terminal, "biometricTerminalKeys/t": { ...key, status: "revoked" } })).toEqual(none);
+    expect(await read({ "biometricPassages/p": passage, "biometricTerminals/t": { ...terminal, status: "disabled" }, "biometricTerminalKeys/t": key })).toEqual(none);
+    expect(await read({ "biometricPassages/p": passage, "biometricTerminals/t": { ...terminal, replacedByTerminalId: "x" }, "biometricTerminalKeys/t": key })).toEqual(none);
+    expect(await read({ "biometricPassages/p": passage, "biometricTerminals/t": { schoolId: "s", status: "unconfigured" }, "biometricTerminalKeys/t": key })).toEqual(none);
+    expect(await read({ "biometricPassages/p": passage, "biometricTerminals/t": { ...terminal, schoolId: "autre" }, "biometricTerminalKeys/t": { ...key, schoolId: "autre" } })).toEqual(none);
   });
   it("terminal venu d'une autre école : ses anciens envois ne comptent pas", async () => {
     expect(await read({ "biometricTerminals/t": { ...terminal, firstSync: { schoolId: "autre", at: "2026-12-01T08:00:00.000Z" } }, "biometricTerminalKeys/t": key,
@@ -41,7 +49,7 @@ describe("école connectée à un terminal", () => {
     const old = { schoolId: "s", status: "connected", lastSyncAt: "2026-12-20T08:00:00.000Z" };
     expect(await read({ "biometricTerminals/t": old, "biometricTerminalKeys/t": key,
       "biometricPassages/b": { terminalId: "t", schoolId: "s", receivedAt: "2026-12-18T08:00:00.000Z" }, "biometricPassages/a": { terminalId: "t", schoolId: "s", receivedAt: "2026-12-17T08:00:00.000Z" } })).toEqual({ connected: true, since: "2026-12-17" });
-    expect(await read({ "biometricTerminals/t": terminal, "biometricTerminalKeys/t": key,
+    expect(await read({ "biometricTerminals/t": terminal, "biometricTerminalKeys/t": key, "biometricPassages/p": passage, "biometricPassages/ancien": { ...passage, terminalId: "ancien", receivedAt: "2026-12-02T08:00:00.000Z" },
       "biometricTerminals/ancien": { ...terminal, replacedByTerminalId: "t", firstSync: { schoolId: "s", at: "2026-12-02T08:00:00.000Z" } } })).toEqual({ connected: true, since: "2026-12-02" });
   });
 });
