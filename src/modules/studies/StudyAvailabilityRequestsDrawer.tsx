@@ -1,16 +1,84 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AdminDrawer } from "../../components/ui";
-import type { AppUser,School,SchoolYear } from "../../types";
-import { listTeacherAvailabilityRequests, reviewTeacherAvailabilityRequest } from "../../services/teacherAvailabilityRequests";
-import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
-import { availabilityRequestLabels,type AvailabilityRequestStatus,type TeacherAvailabilityRequest } from "./teacherAvailabilityRequests";
-import type { StudyTeacher,TeacherAvailability,Timetable,TimetableEntry,SchedulePeriod,StudySubject,StudyClass,PedagogicalAssignment } from "./studyTypes";
-import { activePublishedTimetables, composePublishedEntries } from "./sectionTimetable";
-import { userFacingError } from "../../utils/userFacingError";
-import { formatFrenchDay } from "../../utils/frenchDay";
+import { WEEKLY_CLOSED_DIRECTOR } from "../../../api/_lib/unavailabilityCourses.js";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
-import { ButtonBar } from "../../components/ui/ButtonBar";
+import { readStaffChildrenRefresh, subscribeStaffChildrenRefresh } from "../../services/staffChildren";
+import { listTeacherAvailabilityRequests, reviewTeacherAvailabilityRequest } from "../../services/teacherAvailabilityRequests";
+import type { AppUser, School, SchoolYear } from "../../types";
+import { userFacingError } from "../../utils/userFacingError";
+import { AvailabilityStatusPill } from "./AvailabilityStatusPill";
+import { directorNotice, isSingleDate, requestCourses, requestHours, requestLine, reviewedByText } from "./availabilityRequestTexts";
+import { activePublishedTimetables, composePublishedEntries } from "./sectionTimetable";
+import { operationalClassLabel } from "./studyScope";
+import type { PedagogicalAssignment, SchedulePeriod, StudyClass, StudySubject, StudyTeacher, TeacherAvailability, Timetable, TimetableEntry } from "./studyTypes";
+import type { AvailabilityRequestStatus, TeacherAvailabilityRequest } from "./teacherAvailabilityRequests";
 
-export function StudyAvailabilityRequestsDrawer({school,year,teachers,availabilities,timetables,entries,periods,subjects,classes,sourceClasses,focusRequestId,onClose}:{/** Le filtre par section est fait par le serveur (lot B) : `user` et `assignments` ne servent plus ici. */user:AppUser;school:School;year:SchoolYear;teachers:StudyTeacher[];availabilities:TeacherAvailability[];timetables:Timetable[];entries:TimetableEntry[];periods:SchedulePeriod[];subjects:StudySubject[];classes:StudyClass[];sourceClasses?:StudyClass[];assignments?:PedagogicalAssignment[];focusRequestId?:string;onClose:()=>void}){const[items,setItems]=useState<TeacherAvailabilityRequest[]>([]);const[filter,setFilter]=useState<AvailabilityRequestStatus>("PENDING");const[selected,setSelected]=useState<TeacherAvailabilityRequest>();const[comment,setComment]=useState("");const[busy,setBusy]=useState(false);const[error,setError]=useState("");const[loaded,setLoaded]=useState(false);const headerRefresh=useSyncExternalStore(subscribeStaffChildrenRefresh,readStaffChildrenRefresh);const load=useCallback(async(isCurrent:()=>boolean=()=>true)=>{try{const list=await listTeacherAvailabilityRequests<TeacherAvailabilityRequest>(year.id);if(isCurrent()){setItems(list);setLoaded(true)}}catch(cause){if(isCurrent())setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer."))}},[year.id]);useEffect(()=>{let current=true;void load(()=>current);return()=>{current=false}},[load,school.id,headerRefresh]);const visibleItems=items;useEffect(()=>{if(!focusRequestId)return;const target=visibleItems.find(item=>item.id===focusRequestId);if(target){setFilter(target.status);setSelected(target);setComment(target.reviewComment??"")}},[focusRequestId,visibleItems]);const active=useMemo(()=>timetables.find(x=>x.status==="PUBLISHED"&&x.activePublished),[timetables]);// Lot R5 : horaire publié de l’école + horaires publiés des sections.
-const publishedEntries=useMemo(()=>composePublishedEntries({published:activePublishedTimetables(timetables),entries,classes:[...(sourceClasses??[]),...classes]}),[classes,entries,sourceClasses,timetables]);const affected=useMemo(()=>{if(!selected||!active)return[];const jsDay=new Date(`${selected.requestedDate}T12:00:00`).getDay();const day=(['','monday','tuesday','wednesday','thursday','friday','saturday'] as const)[jsDay];return publishedEntries.filter(x=>x.teacherId===selected.teacherId&&x.dayOfWeek===day).filter(x=>{if(selected.requestType==="FULL_DAY")return true;const p=periods.find(p=>p.id===x.periodId);return !!p&&p.startTime<(selected.endTime??"")&&p.endTime>(selected.startTime??"")})},[active,periods,publishedEntries,selected]);async function decide(action:"APPROVE"|"REJECT"){if(!selected||busy)return;if(action==="REJECT"&&!comment.trim()){setError("Le motif du rejet est obligatoire.");return}if(action==="APPROVE"&&!window.confirm("Approuver cette indisponibilité ? La disponibilité officielle sera mise à jour. L’horaire publié ne sera pas modifié automatiquement."))return;setBusy(true);setError("");try{await reviewTeacherAvailabilityRequest({requestId:selected.id,action,reviewComment:comment});setSelected(undefined);setComment("");void load()}catch(cause){setError(userFacingError(cause, "Traitement impossible."))}finally{setBusy(false)}}const label=(list:Array<{id:string;name?:string;fullName?:string}>,id:string)=>list.find(x=>x.id===id)?.name??list.find(x=>x.id===id)?.fullName??id;return <AdminDrawer title="Demandes d’indisponibilité" closeLabel="Fermer" onClose={()=>!busy&&onClose()}><select className="input" value={filter} onChange={e=>setFilter(e.target.value as AvailabilityRequestStatus)}><option value="PENDING">En attente</option><option value="APPROVED">Approuvées</option><option value="REJECTED">Rejetées</option></select>{error&&<ErrorNotice error={error} />}{loaded&&!error&&!visibleItems.some(x=>x.status===filter)&&<Notice tone="info" role="status">Aucune demande {filter==="PENDING"?"en attente":filter==="APPROVED"?"approuvée":"rejetée"}.</Notice>}<div className="grid gap-2">{visibleItems.filter(x=>x.status===filter).map(item=><article key={item.id} className="grid gap-2"><button type="button" onClick={()=>{setSelected(item);setComment(item.reviewComment??"")}} className="rounded border border-slate-200 p-3 text-left hover:bg-slate-50"><strong>{label(teachers,item.teacherId)}</strong><p className="text-sm">{formatFrenchDay(item.requestedDate)} · {item.requestType==="FULL_DAY"?"Journée complète":`${item.startTime}–${item.endTime}`}</p><span className="text-xs">{availabilityRequestLabels[item.status]}</span></button>{selected?.id===item.id&&<section className="grid gap-3 rounded border border-slate-300 p-4"><div className="flex justify-between"><h3 className="font-bold">{label(teachers,selected.teacherId)}</h3><button type="button" onClick={()=>setSelected(undefined)} aria-label="Fermer le détail">×</button></div><p>{formatFrenchDay(selected.requestedDate)} · {selected.requestType==="FULL_DAY"?"Journée complète":`${selected.startTime}–${selected.endTime}`}</p><p>{selected.reason}</p><p className="text-sm font-semibold">Disponibilités officielles du jour : {availabilities.filter(x=>x.teacherId===selected.teacherId&&x.active).length}</p><Notice tone="wait">Cette demande concerne {affected.length} cours actuellement publiés.</Notice>{affected.map(x=><p key={x.id} className="text-sm">{label(subjects,x.subjectId)} · {label(classes,x.classId)} · {periods.find(p=>p.id===x.periodId)?.startTime}</p>)}{selected.status==="PENDING"&&<><textarea className="input min-h-20" placeholder="Commentaire de décision" value={comment} onChange={e=>setComment(e.target.value)}/><ButtonBar className="grid grid-cols-2 gap-2"><button className="secondary-button justify-center" disabled={busy} onClick={()=>void decide("REJECT")}>Rejeter</button><button className="primary-button justify-center" disabled={busy} onClick={()=>void decide("APPROVE")}>Approuver</button></ButtonBar></>}</section>}</article>)}</div></AdminDrawer>}
+const EMPTY: Record<AvailabilityRequestStatus, string> = { PENDING: "en attente", APPROVED: "validée", REJECTED: "refusée" };
+
+/** Le filtre par section est fait par le serveur (lot B) : `user`, `assignments` et `availabilities` ne servent plus ici. */
+export function StudyAvailabilityRequestsDrawer({ school, year, teachers, timetables, entries, periods, subjects, classes, sourceClasses, focusRequestId, onClose }: { user: AppUser; school: School; year: SchoolYear; teachers: StudyTeacher[]; availabilities: TeacherAvailability[]; timetables: Timetable[]; entries: TimetableEntry[]; periods: SchedulePeriod[]; subjects: StudySubject[]; classes: StudyClass[]; sourceClasses?: StudyClass[]; assignments?: PedagogicalAssignment[]; focusRequestId?: string; onClose: () => void }) {
+  const [items, setItems] = useState<TeacherAvailabilityRequest[]>([]);
+  const [filter, setFilter] = useState<AvailabilityRequestStatus>("PENDING");
+  const [selected, setSelected] = useState<TeacherAvailabilityRequest>();
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const headerRefresh = useSyncExternalStore(subscribeStaffChildrenRefresh, readStaffChildrenRefresh);
+  const load = useCallback(async (isCurrent: () => boolean = () => true) => {
+    try { const list = await listTeacherAvailabilityRequests<TeacherAvailabilityRequest>(year.id); if (isCurrent()) { setItems(list); setLoaded(true); } }
+    catch (cause) { if (isCurrent()) setError(userFacingError(cause, "Chargement impossible. Veuillez réessayer.")); }
+  }, [year.id]);
+  useEffect(() => { let current = true; void load(() => current); return () => { current = false; }; }, [load, school.id, headerRefresh]);
+  useEffect(() => {
+    if (!focusRequestId) return;
+    const target = items.find((item) => item.id === focusRequestId);
+    if (target) { setFilter(target.status); setSelected(target); setComment(target.reviewComment ?? ""); }
+  }, [focusRequestId, items]);
+  const allClasses = useMemo(() => [...(sourceClasses ?? []), ...classes], [classes, sourceClasses]);
+  // Lot R5 : horaire publié de l’école + horaires publiés des sections.
+  const publishedEntries = useMemo(() => composePublishedEntries({ published: activePublishedTimetables(timetables), entries, classes: allClasses }), [allClasses, entries, timetables]);
+  const coursesOf = useCallback((request: TeacherAvailabilityRequest) => requestCourses({ request, entries: publishedEntries, periods,
+    className: (entry) => { const found = allClasses.find((item) => item.id === entry.classId); return found ? operationalClassLabel(found) : "Classe non renseignée"; },
+    subject: (entry) => subjects.find((item) => item.id === entry.subjectId)?.name ?? "Matière non renseignée" }), [allClasses, periods, publishedEntries, subjects]);
+
+  async function decide(action: "APPROVE" | "REJECT") {
+    if (!selected || busy) return;
+    if (action === "REJECT" && !comment.trim()) { setError("Le motif du refus est obligatoire : écrivez-le dans « Commentaire »."); return; }
+    // Le bouton reste visible ; le serveur relit l'horaire et refuse aussi.
+    if (action === "APPROVE" && selected.weeklyClosed) { setError(WEEKLY_CLOSED_DIRECTOR); return; }
+    if (action === "APPROVE" && !window.confirm(isSingleDate(selected) ? "Valider cette indisponibilité ? L’enseignant ne sera pas attendu à ces heures, pour cette date seulement." : "Valider cette indisponibilité pour chaque semaine ? Elle servira à construire l’horaire.")) return;
+    setBusy(true); setError("");
+    try { await reviewTeacherAvailabilityRequest({ requestId: selected.id, action, reviewComment: comment }); setSelected(undefined); setComment(""); void load(); }
+    catch (cause) { setError(userFacingError(cause, "Traitement impossible.")); } finally { setBusy(false); }
+  }
+  const teacherName = (id: string) => teachers.find((item) => item.id === id)?.fullName ?? "Enseignant";
+  const shown = items.filter((item) => item.status === filter);
+
+  return <AdminDrawer title="Demandes d’indisponibilité" closeLabel="Fermer" onClose={() => !busy && onClose()}>
+    <select className="input" aria-label="Demandes à afficher" value={filter} onChange={(e) => setFilter(e.target.value as AvailabilityRequestStatus)}><option value="PENDING">En attente</option><option value="APPROVED">Validées</option><option value="REJECTED">Refusées</option></select>
+    {error && <ErrorNotice error={error} />}
+    {loaded && !error && !shown.length && <Notice tone="info" role="status">Aucune demande {EMPTY[filter]}.</Notice>}
+    <div className="grid gap-2">{shown.map((item) => { const open = selected?.id === item.id, reviewed = reviewedByText(item, school.timeZone);
+      // Cours touchés : visibles sans ouvrir la carte. Rien pour une demande refusée, ni pour « chaque semaine ».
+      const single = isSingleDate(item), courses = single && item.status !== "REJECTED" ? coursesOf(item) : [];
+      const notice = single ? item.status !== "REJECTED" : item.status === "PENDING"; return <article key={item.id} className="grid min-w-0 gap-3 rounded border border-slate-200 p-3 text-sm" data-availability-request={item.status}>
+      <button type="button" aria-expanded={open} onClick={() => { setError(""); setSelected(open ? undefined : item); setComment(item.reviewComment ?? ""); }} className="flex min-w-0 items-start justify-between gap-2 text-left">
+        <span className="min-w-0"><strong className="block break-words text-ink">{teacherName(item.teacherId)}</strong><span className="block text-slate-600">{requestLine(item)}</span><span className="block text-slate-600">{requestHours(item)}</span></span>
+        <AvailabilityStatusPill status={item.status} />
+      </button>
+      <p className="break-words">{item.reason}</p>
+      {notice && <Notice tone={courses.length || item.weeklyClosed ? "wait" : "info"}>{directorNotice(item, courses)}</Notice>}
+      {courses.map((course) => <p key={course.id} className="break-words border-t border-slate-100 pt-2"><b className="block text-ink">{course.time} · {course.className}</b><span className="text-slate-600">{course.subject}</span></p>)}
+      {open && <>
+        {item.status === "PENDING" ? <>
+          <label className="grid gap-1 font-semibold">Commentaire<textarea className="input min-h-20" value={comment} onChange={(e) => setComment(e.target.value)} /></label>
+          <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={() => void decide("REJECT")}>Refuser</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void decide("APPROVE")}>Valider</button></ButtonBar>
+        </> : item.reviewComment && <p className="break-words">Réponse : {item.reviewComment}</p>}
+      </>}
+      {reviewed && <p className="border-t border-slate-100 pt-2 text-xs text-slate-500">{reviewed}</p>}
+    </article>; })}</div>
+  </AdminDrawer>;
+}

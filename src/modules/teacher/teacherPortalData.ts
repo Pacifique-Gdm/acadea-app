@@ -10,6 +10,8 @@ import type { PauseRange } from "../../services/provisioning";
 export type TeacherPortalData = {
   teacher?: StudyTeacher;
   activeTimetable?: Timetable;
+  /** Section de chaque horaire publié ; "" pour toute l'école. */
+  publishedSections?: string[];
   assignments: PedagogicalAssignment[];
   subjects: StudySubject[];
   classes: StudyClass[];
