@@ -30,7 +30,8 @@
 .acadea-notice__text label { text-align: left; }
 
 /* Coupure des mots : seulement un texte sans nom, et jamais les parties protégées. */
-[data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; hyphenate-limit-chars: 6 3 3; }
+[data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; }
+[data-coupe] { hyphenate-limit-chars: 6 3 3; }
 /* Grands vides : le navigateur ne coupe jamais le DERNIER mot d'un texte (« Enregistrement        préparatoire / uniquement. »).
    Cette marque invisible, sans largeur, fait qu'il n'est plus le dernier. */
 [data-coupe]:not(.acadea-pdf *, .flex, .inline-flex, .grid, .truncate, :has(> :is(p, div, ul, ol, button, label, table, h2, h3, h4)))::after { content: ""; display: inline-block; width: 0; }
