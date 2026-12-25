@@ -21,11 +21,11 @@ for (const role of ["secretaire", "administrateur"]) test(`${role} : écran Mess
   // « Année scolaire » est dans la famille « École et organisation » du Menu.
   await page.getByRole("button", { name: /École et organisation/ }).filter({ visible: true }).first().click();
   await page.getByRole("button", { name: /^Année scolaire/ }).filter({ visible: true }).first().click();
-  // Secrétaire : liste « Année affichée dans l'application » ; Administrateur : bouton de la ligne.
+  // Secrétaire : liste « Année affichée dans l'application » ; Administrateur : ligne de l'année.
   if (role === "secretaire") {
     const liste = page.locator("[data-year-selector] select");
     await liste.selectOption((await liste.locator("option").filter({ hasText: "2025-2026" }).getAttribute("value")) ?? "");
-  } else await page.locator("[data-year-row]").filter({ hasText: "2025-2026" }).getByRole("button", { name: "Afficher cette année" }).click();
+  } else await page.getByRole("button", { name: /^2025-2026/ }).filter({ visible: true }).first().click();
   await page.waitForTimeout(1500);
   await page.keyboard.press("Escape");
   await onglet("Message").click();
