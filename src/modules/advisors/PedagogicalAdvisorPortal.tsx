@@ -46,9 +46,9 @@ export function PedagogicalAdvisorPortal({ user, school, year, appData, updateDa
     {activeTab === "dashboard" && <section className="grid gap-4">
       {overview.value && overview.value.sections.length > 0 && overview.value.metrics.teachers === 0 && <Notice tone="info" role="status">{NO_TEACHER_IN_SECTION}</Notice>}
       <SphereGrid items={[
-        ...cards.map(([label, value, tone, icon]) => ({ label, value: value ?? (overview.error ? "—" : undefined), tone, icon })),
-        { label: "Visites de classe", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", icon: ClipboardCheck, onClick: () => setActiveTab("visits") },
-      ]} /></section>}
+        ...cards.map(([label, value, tone, icon]) => ({ label, value, missing: overview.error ? "—" : undefined, tone, icon })),
+        { label: "Visites de classe", value: visits.value?.visits.length, missing: visits.error ? "—" : undefined, tone: "turquoise", icon: ClipboardCheck, onClick: () => setActiveTab("visits") },
+      ]} memory={`pedagogique|${scope.uid}|${scope.schoolId}|${scope.schoolYearId}`} /></section>}
     {activeTab === "teachers" && <AdvisorTeachersContent overview={overview.value} loading={overview.loading} error={overview.error} onRetry={overview.retry} />}
     {/* 15/12/2026 : le titre est dans le contenu (« Fiches de visite », « Fiche de visite », « Nouvelle fiche de visite »). */}
     {activeTab === "visits" && <section className="grid gap-3"><ClassVisitsContent scope={scope} overview={overview.value} canWrite readOnlyYear={year.status === "archived"} page pdf={{ school, year }} /></section>}
