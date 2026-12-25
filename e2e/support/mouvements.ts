@@ -61,7 +61,7 @@ export function suivreBoutons() {
   };
   const demarrer = () => {
     // Fenêtres et tiroirs posés tout de suite : une animation d'ouverture n'est pas un bouton qui saute.
-    const style = document.createElement("style"); style.textContent = "*,*::before,*::after{transition-duration:1ms!important;transition-delay:0s!important;animation-duration:1ms!important;animation-delay:0s!important}"; document.head.append(style);
+    const style = document.createElement("style"); style.textContent = "*,*::before,*::after{transition:none!important;animation-duration:1ms!important;animation-delay:0s!important}"; document.head.append(style);
     let frame = 0; const plus = () => { frame ||= requestAnimationFrame(() => { frame = 0; mesurer(); }); };
     new MutationObserver(plus).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
     setInterval(mesurer, 200);

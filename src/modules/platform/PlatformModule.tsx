@@ -1768,18 +1768,18 @@ export function PlatformModule({
               </ButtonBar>
             </div>
             {schoolDetailLoading && (
-              <LoadingSkeleton label="Chargement des données de cette école…" shape="cards" count={6} />
+              detailTab !== "overview" && <LoadingSkeleton label="Chargement des données de cette école…" shape="cards" count={6} />
             )}
             <ErrorNotice error={schoolDetailError} load="Les données de l'école n'ont pas pu être chargées" />
 
             {detailTab === "overview" && (
               <div className="grid gap-4">
-                <div className="grid gap-3" data-school-overview-stats>
+                <div className="relative">{schoolDetailLoading && <div className="absolute inset-0 overflow-hidden"><LoadingSkeleton label="Chargement des données de cette école…" shape="cards" count={4} /></div>}<div className={schoolDetailLoading ? "invisible" : undefined}><div className="grid gap-3" data-school-overview-stats>
                   <MiniStat label="Élèves" value={drawerStats.students} />
                   <MiniStat label="Parents" value={drawerStats.parents} />
                   <MiniStat label="Administrateurs" value={drawerStats.admins} />
                   <MiniStat label="Total utilisateurs" value={drawerStats.users} />
-                </div>
+                </div></div></div>
                 <section className="grid gap-3 rounded border border-slate-200 bg-white p-4" aria-labelledby="school-ai-assistant-title">
                   <div className="flex min-w-0 items-start gap-3">
                       <span className="rounded bg-violet-50 p-2 text-violet-700"><Sparkles className="h-5 w-5" /></span>

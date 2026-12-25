@@ -215,6 +215,8 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   const current = ready && !checking;
   const operational = workspaces.some(w => w.ledger);
   const configurable = user.role === "school_admin" && workspaces.length === 1 && workspaces[0].canConfigure;
+  // 25/12/2026 (Pacifique) : les boutons de l'Administrateur sont là dès l'ouverture, sans attendre les données.
+  const commandsShown = configurable || (user.role === "school_admin" && loading && !workspaces.length);
   // Règle du propriétaire : la « Partie 2 — cas sociaux » n'est visible que pour l'Administrateur de l'école.
   const socialPartAllowed = user.role === "school_admin";
   // Lot « Deux onglets » : « Répartition annuelle » / « Partage répartition » (Administrateur seulement).
@@ -287,23 +289,24 @@ export function FeeAllocationContent({ user, schools, institution }: Pick<Props,
   // (dernier élément, « mt-auto ») est donc TOUJOURS collée en bas de la partie visible, tableau court ou long.
   return <div className="flex min-h-full min-w-0 flex-col gap-4 text-left" aria-label="Configuration préparatoire des répartitions" data-allocation-content>
     {configurable && model && <AllocationModelCard model={model} onUse={() => setUseModel(true)} onKept={() => void reloadModel()} />}
-    {configurable && <div className="sticky top-0 z-20 -mt-1 border-b border-slate-200 bg-white pt-1"><ButtonBar role="tablist" aria-label="Onglets de la répartition" className="grid grid-cols-2">
+    {commandsShown && <div className="sticky top-0 z-20 -mt-1 border-b border-slate-200 bg-white pt-1"><ButtonBar role="tablist" aria-label="Onglets de la répartition" className="grid grid-cols-2">
       {([["annual", "Répartition annuelle"], ["sharing", "Partage répartition"]] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key}
         className={`min-w-0 px-2 py-2 text-center text-sm ${tab === key ? "border-b-2 border-ink font-semibold text-ink" : "text-slate-600"}`} onClick={() => setTab(key)}>{label}</button>)}
     </ButtonBar></div>}
     {configurable && tab === "sharing" && <SharingTab schoolId={workspaces[0].school.id} shares={sharing.shares} error={sharing.error} names={shareNames} onChanged={sharing.setShares} />}
     {!(configurable && tab === "sharing") && <>
     {/* 1.73.2 : l'état de la Répartition dans l'école (étiquette verte ou grise), pas l'année. */}
-    {ready && user.role !== 'school_admin' && <p className="flex flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
+    {(ready || loading) && user.role !== 'school_admin' && <p className="flex min-h-5 flex-wrap gap-2" role="status">{workspaces.map(w => <AllocationStatusBadge key={w.school.id} active={allocationIsActive(w.ledger?.status)} prefix={multipleSchools ? w.school.name : undefined} />)}</p>}
     {/* Version 1.15.2 : l'état d'activation reste affiché pendant une mise à jour ou après une erreur passagère (plus de rechargement sans fin). */}
+    {commandsShown && !configurable && <><section className="rounded border p-3"><StatusLoading inline label="Chargement de l'activation…" /></section><p className="rounded border p-3 text-sm font-semibold">Rubriques de l'année</p></>}
     {user.role === "school_admin" && workspaces.length === 1 && !loading && workspaces[0].canConfigure && <FeeAllocationActivation workspace={workspaces[0]} onChanged={() => void refresh("reload")}/>}
     {configurable && <RubricCatalogPanel schoolId={workspaces[0].school.id} onChanged={() => void refresh("reload")} order={rubricOrder} shares={sharing.shares} onSharesChanged={sharing.setShares} />}
     {/* Dates au choix, sur ordinateur : Du et Au sur la même ligne que les commandes (data-drawer-line, styles.css). */}
     <div className="grid min-w-0 gap-4" data-drawer-line={filter.kind === "period" && filter.value === "custom" ? "" : undefined}>
     <div className="min-w-0 max-w-full pb-1" role="region" aria-label="Commandes de répartition" data-drawer-line-group>
       {/* Version 1.15.2 : une seule ligne à parts égales, sur téléphone comme sur ordinateur ; rien ne dépasse le bord droit. */}
-      <ButtonBar className={`grid min-w-0 items-center gap-1 sm:gap-2 ${configurable ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'}`} data-allocation-commands data-drawer-line-group>
-        {configurable && <button type="button" className="primary-button button-text min-h-11 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" data-line="button" disabled={!current} onClick={() => setEditor({ workspace: workspaces[0] })}>+ Ajouter</button>}
+      <ButtonBar className={`grid min-w-0 items-center gap-1 sm:gap-2 ${commandsShown ? 'grid-cols-4 max-sm:grid-cols-[max-content_minmax(0,1fr)_minmax(0,1fr)_max-content]' : 'grid-cols-3 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]'}`} data-allocation-commands data-drawer-line-group>
+        {commandsShown && <button type="button" className="primary-button button-text min-h-11 min-w-0 justify-center whitespace-nowrap px-1 sm:px-3" data-line="button" disabled={!current} onClick={() => setEditor({ workspace: workspaces[0] })}>+ Ajouter</button>}
         <label className="min-w-0" data-line="list"><span className="sr-only">Filtre</span><select aria-label="Filtre" className="input h-11 w-full min-w-0 px-1 text-xs sm:px-3 sm:text-sm" value={filter.kind} onChange={event => setFilter({ kind: event.target.value as AllocationFilter["kind"], value: event.target.value === "period" ? "year" : "", from: "", to: "" })}><option value="fee">Frais</option><option value="class">Classe</option><option value="period">Période</option></select></label>
         <label className="min-w-0" data-line="list"><span className="sr-only">Valeur du filtre</span><select aria-label="Valeur correspondante" className="input h-11 w-full min-w-0 truncate px-1 text-xs sm:px-3 sm:text-sm" value={filter.value} onChange={event => setFilter({ ...filter, value: event.target.value })}>{filter.kind === "period" ? periods.map(([value, label]) => <option key={value} value={value}>{label}</option>) : <><option value="">{allAllocationChoiceLabel(filter.kind === "fee" ? "fee" : "class", narrowScreen)}</option>{choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</>}</select></label>
         <Action busy={pdfBusy} busyLabel="Génération du PDF…" busyShortLabel="PDF…" disabled={!current || !hasConfiguration} className="secondary-button button-text w-full min-w-0 justify-items-center px-1 sm:px-3" onClick={() => void exportPdf()}>PDF</Action>

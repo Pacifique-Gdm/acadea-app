@@ -179,7 +179,7 @@ export function PlatformMessages({ user, section, inbox }: { user: AppUser; sect
       {selected.length > 0 && <div className="flex flex-wrap gap-2" aria-label="Destinataires choisis">
         {selected.map((recipient) => <button key={recipient.uid} type="button" className="max-w-full truncate rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700" title="Retirer" onClick={() => toggle(recipient)}>{recipient.name} ×</button>)}
       </div>}
-      <fieldset className="grid max-h-72 min-w-0 gap-2 overflow-y-auto rounded border p-3">
+      <fieldset className="grid h-72 min-w-0 content-start gap-2 overflow-y-auto rounded border p-3">
         <legend className="px-1 text-sm font-semibold">{recipientQuestions[role]}</legend>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           {/* Petit lot 3 : rien n'est annoncé (« 1 destinataire trouvé ») avant la première saisie. */}

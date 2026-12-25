@@ -349,7 +349,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
       {view === "list" && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {loading ? <LoadingSkeleton label="Chargement des campagnes…" shape="line" /> : <p className="text-sm text-slate-500">{`${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>}
+            <div className="flex min-h-16 min-w-0 items-center sm:min-h-10">{loading ? <LoadingSkeleton label="Chargement des campagnes…" shape="line" /> : <p className="text-sm text-slate-500">{`${countLabel(campaigns.length, "campagne")}. Plusieurs campagnes sur la même école tournent dans la bannière.`}</p>}</div>
             <button type="button" className="primary-button" onClick={openNew} disabled={busy}>Nouvelle campagne</button>
           </div>
 
