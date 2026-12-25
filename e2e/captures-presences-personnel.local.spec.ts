@@ -17,6 +17,7 @@ function fakeDb(seed: Record<string, Row>) {
   const doc = (path: string) => ({ path, get: async () => snap(path) });
   const query = (name: string, filters: [string, unknown][]) => ({
     where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+    limit: () => query(name, filters),
     get: async () => ({ docs: [...rows.keys()].filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows.get(key)?.[field] === value)).map(snap) }),
     doc: () => doc(`${name}/auto-${rows.size}`),
   });
