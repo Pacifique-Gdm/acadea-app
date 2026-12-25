@@ -81,7 +81,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
   async function printDirectory() {
     setPrintError("");
     if (filteredEntries.length === 0) {
-      setPrintError("Aucun parent ou tuteur à imprimer pour les filtres actuels.");
+      setPrintError("Aucun parent ou tuteur à mettre dans le PDF pour les filtres actuels.");
       return;
     }
     setPrinting(true);
@@ -238,7 +238,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
             type="button"
             className="primary-button button-text w-full justify-center self-end disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…"><span className="pdf-word-off">Imprimer</span><span className="pdf-word">PDF</span></ButtonLoading>
+            <Download className="h-4 w-4" /> <ButtonLoading busy={printing} label="Génération du PDF des parents…" shortLabel="PDF…"><span className="pdf-word pdf-word-tous">PDF</span></ButtonLoading>
           </button>
         </ButtonBar>
         </div>

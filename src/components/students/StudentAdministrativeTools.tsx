@@ -71,7 +71,7 @@ export function AgeHomogeneityDrawer({ open, onClose, user, data, school, year, 
           classLabel: classes.find((item) => item.id === className)?.name ?? "Toutes les classes",
           statusLabel: archiveStatus === "all" ? "Tous les statuts" : archiveStatus === "active" ? "Actifs" : "Archivés",
         })} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50">
-          <Download className="h-4 w-4" /> Imprimer / exporter le tableau
+          <Download className="h-4 w-4" /> <span className="pdf-word pdf-word-tous">PDF</span>
         </button>
       </div>
     </AdminDrawer>

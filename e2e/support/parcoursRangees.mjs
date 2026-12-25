@@ -32,8 +32,11 @@ export async function parcourirRangees(p) {
   async function attendre(max) { await page.waitForTimeout(200); let cur = await read(), last = ''; for (let i = 0; i < max; i++) { const sig = JSON.stringify([cur.layers, cur.buttons.length, cur.heads]); if (!cur.loading && sig === last) return cur; last = sig; await page.waitForTimeout(180); cur = await read(); } return cur; }
   async function size(width, height, text) { await page.setViewportSize({ width, height }); await page.evaluate((v) => { Object.defineProperty(screen, 'orientation', { configurable: true, get: () => ({ type: 'portrait-primary', angle: 0, addEventListener() {}, removeEventListener() {} }) }); document.documentElement.style.fontSize = v === 100 ? '' : `${v}%`; window.dispatchEvent(new Event('resize')); }, text); await page.waitForTimeout(130); }
   const base = async () => { if (STABLE) return; if (!ESPACE) return size(390, 844, 100); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(130); };
+  // Écrans d'onglet restés vides : la preuve est gardée, jamais cachée (demande du 25/12/2026).
+  const vides = [], incidents = [];
+  if (ESPACE) { page.on('console', (m) => { if (m.type() === 'error') incidents.push(`console : ${m.text().slice(0, 200)}`); }); page.on('pageerror', (e) => incidents.push(`erreur : ${String(e).slice(0, 200)}`)); page.on('requestfailed', (r) => incidents.push(`requête : ${r.url().slice(0, 120)} ${r.failure()?.errorText ?? ''}`)); }
   const views = new Set();
-  const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : STABLE ? 'stable' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecrituresCoupees: cut, lignes: lines }));
+  const save = () => writeFileSync(`${OUT}/${ESPACE ? 'espace' : STABLE ? 'stable' : 'rangees'}-${key}${SUITE}.json`, JSON.stringify({ role: key, version: VERSION, onglets: tabsSeen, erreur: failure, notes, essayes: tried, nonOuverts: [...skipped], ecransVides: vides, ecrituresCoupees: cut, lignes: lines }));
   async function record(tab, path, st) {
     const vue = `${tab}|${st.layers.join('>')}|${st.heads}|${st.buttons.map((b) => b.genre).join(';')}`; if (views.has(vue)) return; views.add(vue);
     if (STABLE) { lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers }); return save(); }
@@ -53,6 +56,15 @@ export async function parcourirRangees(p) {
   async function recordEspace(tab, path, st) {
     const mesures = {}, shot = `${key}${SUITE}-${String(lines.length + 1).padStart(3, '0')}`;
     await page.evaluate(() => { if (!document.getElementById('sans-transition')) { const x = document.createElement('style'); x.id = 'sans-transition'; x.textContent = '*{transition:none!important}'; document.head.append(x); } });
+    // Écran encore vide (émulateurs lents) : on attend son contenu, sinon la mesure est ratée, jamais « bonne ».
+    const plein = async () => { for (let i = 0; i < 60; i++) { if (await page.evaluate(() => window.__espace.espace().places.length)) return true; await page.waitForTimeout(500); } return false; };
+    if (!(await plein()) && !path.length && tabsSeen.length > 1) {
+      const preuve = { onglet: tab, image: `${shot}-vide.png`, contenu: await page.evaluate(() => document.querySelector('main')?.innerHTML.slice(0, 1500) ?? 'pas de main'), incidents: incidents.slice(-15) };
+      await page.screenshot({ path: `${SHOTS}/${preuve.image}` });
+      // Comme une personne : un autre onglet, puis retour. Toujours vide = mesure ratée.
+      await toTab(tabsSeen.find((t) => t !== tab)); await toTab(tab);
+      vides.push({ ...preuve, revenu: await plein() });
+    }
     for (const width of [1280, 1366, 1440, 1920]) {
       await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(110);
       for (const theme of ['clair', 'sombre']) {
@@ -60,9 +72,18 @@ export async function parcourirRangees(p) {
         if (width === 1440) await page.screenshot({ path: `${SHOTS}/${shot}-${theme}-1440.png` });
       }
     }
+    // Avec et sans la feuille « espace à gauche », dans la même page et au même instant : rien ne bouge au téléphone (couché compris)
+    // ni sur tablette ; à 1280 px, aucun texte ni cadre nouvellement coupé.
+    await page.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); });
+    const comparaison = {};
+    for (const [w, h] of [[320, 720], [390, 844], [844, 390], [1100, 800], [1280, 900]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(110);
+      comparaison[w] = await page.evaluate(() => window.__espace.comparer());
+      if ([320, 390, 1280].includes(w) && (!path.length || st.layers.length)) await page.screenshot({ path: `${SHOTS}/${shot}-clair-${w}.png` });
+    }
     await page.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); });
     await base(); const m = await page.evaluate(() => ({ ...window.__espace.measure(), fichier: window.__espace.source() }));
-    lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers, nom: m.nom, sorte: m.sorte, fermer: m.fermer, fichier: m.fichier, mesures, capture: shot }); save();
+    lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers, nom: m.nom, sorte: m.sorte, fermer: m.fermer, fichier: m.fichier, mesures, comparaison, capture: shot }); save();
   }
   const press = (id) => page.evaluate((v) => { const el = document.querySelector(`[data-essai="${v}"]`); el?.scrollIntoView({ block: 'center' }); el?.click(); }, id);
   async function closeAll() { for (let i = 0; i < 8; i++) { const st = await read(); if (!st.layers.length) return true; const leave = st.buttons.find((b) => b.label === 'Abandonner'); if (leave) await press(leave.id); else await page.keyboard.press('Escape'); await page.waitForTimeout(250); } return !(await read()).layers.length; }
@@ -96,12 +117,15 @@ export async function parcourirRangees(p) {
       if (!same(before, next) || next.buttons.some((b) => !before.buttons.some((o) => o.label === b.label))) {
         if (next.layers.length >= before.layers.length) await explore(tab, [...path, label], next);
         next = await settle(12); for (let i = 0; i < 4 && next.layers.length > start.layers.length; i++) { await page.keyboard.press('Escape'); next = await settle(12); const leave = next.buttons.find((b) => b.label === 'Abandonner'); if (leave) { await press(leave.id); next = await settle(12); } }
+        // « Afficher cette année » : toute l'interface passe dans l'année archivée. Une fois mesurée, on recharge pour revenir à l'année en cours ;
+        // sinon la suite du parcours mesurait des écrans vides (onglet Message de la Secrétaire, 25/12/2026).
+        if (/^Afficher cette année/.test(label)) { await open(); next = await settle(); }
       } st = next;
     }
     if (path.some((x) => JETON.test(x))) return; // une seule action de champ par chemin
     let au = same(st, start) ? st : await replay(tab, path).catch(() => null); if (!au) return;
     for (const jeton of await champs()) { if (late()) return; const place = `${tab}|${start.layers.join('>')}|${start.heads}|${jeton}`; if (done.has(place)) continue; done.add(place); step = [tab, ...path, jeton].join(' > ');
-      const vu = await replay(tab, [...path, jeton]).catch(() => null); if (!vu) { notes.push(`Champ non rejoint : ${step}`); continue; } await explore(tab, [...path, jeton], vu); }
+      const vu = await replay(tab, [...path, jeton]).catch(() => null); if (!vu) { notes.push(`Champ non rejoint : ${step}`); continue; } await explore(tab, [...path, jeton], vu); if (/Année/.test(start.layers.at(-1) ?? '')) await open(); }
   }
   try {
     await p.connexion(); await page.locator('.mobile-bottom-navigation__item').first().waitFor({ timeout: 90000 }); await base();
