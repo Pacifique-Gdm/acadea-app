@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.6] — 2026-12-25 — Correction
+- Ordinateur : le même espace de 32 px entre la colonne des onglets et le contenu, sur tous les écrans et tous les tiroirs
+
 ## [1.98.5] — 2026-12-25 — Correction
 - Cartes par classe de la Présence : colonnes Classe et Option retirées, colonne Sexe à côté du nom (écran et PDF) ; Sous-classe seulement si la carte en mélange
 
