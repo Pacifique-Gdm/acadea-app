@@ -4,8 +4,18 @@ name: boutons-stables
 # Données retardées sur émulateurs (projet demo-acadea, aucun service distant), 15 rôles, 320, 390 et 1440 px.
 # Six parties en parallèle, chacune avec ses propres émulateurs : aucune ne surcharge les autres.
 on:
-  push:
-    branches: [claude/boutons-stables]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'src/components/ui/ButtonBar.tsx'
+      - 'src/components/ui/buttonBarScroll.ts'
+      - 'src/components/ui/Reserved.tsx'
+      - 'src/styles.css'
+      - 'e2e/captures-boutons-stables.local.spec.ts'
+      - 'e2e/support/mouvements.ts'
+      - 'e2e/support/parcoursRangees.mjs'
+      - '.github/workflows/boutons-stables.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -59,7 +59,9 @@ const SOUS_LES_DONNEES: Array<[RegExp, string]> = [
   [/dashboard\/Dashboard|ui\/SphereGrid/, "Accueil : sous les cartes, les graphiques ou l'alerte « classes sans titulaire »"],
   [/advisors\/(ClassVisitsContent|VisitUi)|platform\/CoordinationAdminActions/, "sous le message affiché après un enregistrement"],
 ];
-const permis = (item: Mouvement) => item.sorte === "hauteur" && (Math.abs(item.a - item.de) <= 6 || item.depuis < 100 || SOUS_LES_DONNEES.some(([fichier]) => fichier.test(item.fichier)));
+// Réponse envoyée par l'enseignant : l'étiquette « à lire » de son outil disparaît, c'est la suite de son geste.
+const suiteDUnEnvoi = (item: Trouve) => /> Répondre$/.test(item.etape) && /MenuFamilies|LogoutButton/.test(item.fichier);
+const permis = (item: Trouve) => item.sorte === "hauteur" && (suiteDUnEnvoi(item) || Math.abs(item.a - item.de) <= 6 || item.depuis < 100 || SOUS_LES_DONNEES.some(([fichier]) => fichier.test(item.fichier)));
 
 const results = new Map<string, Promise<Bilan>>();
 test.beforeAll(async ({ browser }) => {
