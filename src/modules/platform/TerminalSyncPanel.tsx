@@ -168,12 +168,12 @@ export function TerminalSyncPanel({ terminal, timeZone }: { terminal: BiometricT
             <p className="break-words text-sm text-slate-700">{question.action === "issue"
               ? "La clé actuelle cessera de marcher tout de suite. Cet appareil n'enverra plus de passages tant que la nouvelle clé ne sera pas mise dans Acadéa Sync. Les autres appareils continuent."
               : "Cet appareil ne pourra plus envoyer de passages. Les autres appareils continuent. Les passages déjà reçus sont gardés."}</p>
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={closeQuestion}>Non</button>
               {question.action === "issue"
                 ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => { setPhrase(""); setQuestion({ action: "phrase", deviceId: device.id }); }}><ButtonLoading busy={false} label="Oui" shortLabel="Oui">Oui</ButtonLoading></button>
                 : <button type="button" className="inline-flex items-center justify-center rounded bg-red-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={Boolean(busy)} onClick={() => void revoke(device.id)}><ButtonLoading busy={busy === `revoke:${device.id}`} label="Annulation…" shortLabel="Annulation…">Oui</ButtonLoading></button>}
-            </div>
+            </ButtonBar>
           </div>}
           {keyDevice === device.id && createdKey}
           {!disabled && device.status === "active" && <Notice tone="info" className="max-[359px]:gap-x-2 max-[359px]:p-2">{`«\u00a0Nouvelle clé\u00a0» remplace celle de «\u00a0${device.name}\u00a0»\u00a0: Acadéa Sync sur cet appareil devra recevoir la nouvelle.`}</Notice>}

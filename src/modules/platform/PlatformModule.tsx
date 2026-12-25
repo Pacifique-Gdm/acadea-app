@@ -1369,10 +1369,10 @@ export function PlatformModule({
         {platformLogoAction && <div role="group" aria-label="Confirmer la modification du logo" className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3">
           <p className="text-sm font-semibold text-amber-900">Pour confirmer, saisissez exactement : {platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO"}</p>
           <input aria-label="Phrase de confirmation du logo" value={platformLogoConfirmation} onChange={(event) => setPlatformLogoConfirmation(event.target.value)} className="input" autoComplete="off" disabled={platformLogoSaving} />
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={platformLogoSaving} onClick={() => { setPlatformLogoAction(null); setPlatformLogoConfirmation(""); }}>Annuler</button>
             <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={platformLogoSaving || platformLogoConfirmation !== (platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO")} onClick={() => void savePlatformLogo(platformLogoAction === "delete" ? "" : platformLogoDraft)}><ButtonLoading busy={platformLogoSaving} label="Enregistrement du logo…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
-          </div>
+          </ButtonBar>
         </div>}
         <button onClick={() => { if (platformLogoDraft) { setPlatformLogoAction("save"); setPlatformLogoConfirmation(""); setPlatformLogoError(""); } }} className="primary-button w-full justify-center" type="button" disabled={platformLogoSaving || !platformLogoDraft || platformLogoDraft === platformLogoUrl}>
           <CheckCircle2 className="h-4 w-4" /> Enregistrer le logo
@@ -1581,6 +1581,7 @@ export function PlatformModule({
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input value={search} onChange={(event) => setSearch(event.target.value)} className="input pl-9" placeholder="Rechercher une école..." />
                   </label>
+                  <ButtonBar phoneOnly>
                   <FilterSelect icon={Filter} value={statusFilter} onChange={(value) => setStatusFilter(value as typeof statusFilter)}>
                     <option value="all">Tous statuts</option>
                     <option value="active">Active</option>
@@ -1602,6 +1603,7 @@ export function PlatformModule({
                     <option value="recent">Plus récente</option>
                     <option value="users">Plus d'utilisateurs</option>
                   </FilterSelect>
+                  </ButtonBar>
                 </div>
               </div>
 
@@ -1897,7 +1899,7 @@ export function PlatformModule({
                     <p>Saisissez exactement : <strong>{SCHOOL_OPTION_RENAME_CONFIRMATION}</strong></p>
                     <input aria-label="Confirmation du renommage de l'option" className="input" autoComplete="off" value={optionRenameConfirmation} onChange={(event) => setOptionRenameConfirmation(event.target.value)} disabled={optionRenameSaving} />
                     <ErrorNotice error={optionRenameError} onRetry={() => void saveSchoolOptionName()} retryOnlyIfUseful />
-                    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></div>
+                    <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></ButtonBar>
                   </div>}
                 </div>
                 <InfoRow label="Type" value={drawerSchool.schoolType ?? "-"} />
@@ -2094,7 +2096,7 @@ export function PlatformModule({
               </Notice>
             )}
             <ErrorNotice error={aiAssistantError} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={aiAssistantSaving} onClick={closeSchoolAiAssistantConfirmation}>
                 Annuler
               </button>
@@ -2106,7 +2108,7 @@ export function PlatformModule({
               >
                 <ButtonLoading busy={aiAssistantSaving} label="Enregistrement de l'assistant…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}
@@ -2143,10 +2145,10 @@ export function PlatformModule({
               <input aria-label="Phrase de confirmation du statut de l'école" value={schoolStatusConfirmation} onChange={(event) => setSchoolStatusConfirmation(event.target.value)} className="input" autoComplete="off" disabled={schoolStatusSaving} />
             </label>
             <ErrorNotice error={schoolActionError} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
               <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}><ButtonLoading busy={schoolStatusSaving} label="Mise à jour du statut de l'école…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}
@@ -2238,7 +2240,7 @@ export function PlatformModule({
               Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
             </Notice>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button onClick={closeDeleteSchoolDialog} disabled={schoolDeleteLoading} className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
               Annuler
             </button>
@@ -2250,7 +2252,7 @@ export function PlatformModule({
             >
               <ButtonLoading busy={schoolDeleteLoading} label="Suppression de l'école…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
             </button>
-          </div>
+          </ButtonBar>
         </AdminDrawer>
       )}
 
@@ -2308,7 +2310,7 @@ export function PlatformModule({
               Confirmation incorrecte. Saisissez exactement : CHANGER LA DEVISE
             </Notice>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" onClick={closeCurrencyChangeDialog} disabled={currencyChangeLoading}>Annuler</button>
             <button
               type="button"
@@ -2318,7 +2320,7 @@ export function PlatformModule({
             >
               <ButtonLoading busy={currencyChangeLoading} label="Enregistrement de la monnaie…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
             </button>
-          </div>
+          </ButtonBar>
         </AdminDrawer>
       )}
 

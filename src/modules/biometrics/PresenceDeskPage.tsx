@@ -279,10 +279,12 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
       <Card flushOnPhone title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
+          <ButtonBar phoneOnly>
           <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
             <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
             {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
           </select>
+          </ButtonBar>
         </div>
         {shownPeople.length === 0 && <p className="text-sm text-slate-500">{needle ? "Aucun nom ni matricule ne correspond à la recherche." : students ? "Aucun élève dans vos sections." : "Aucun membre du personnel."}</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-people-list>

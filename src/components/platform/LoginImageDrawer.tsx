@@ -163,10 +163,10 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
           <p className="text-sm font-semibold text-amber-900">
             {pending === "save" ? "Remplacer l'image de l'écran de connexion pour tous les utilisateurs ?" : "Revenir à l'image d'origine pour tous les utilisateurs\u00a0?"}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => setPending(null)}>Annuler</button>
             <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={saving} onClick={() => void confirm()}><ButtonLoading busy={saving} label="Enregistrement de l'image…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
-          </div>
+          </ButtonBar>
         </div>
       )}
 

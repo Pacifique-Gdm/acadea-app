@@ -45,6 +45,7 @@ import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
 import { ButtonBar } from "../ui/ButtonBar";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 type View = "list" | "form" | "stats";
 
@@ -99,6 +100,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
   const [view, setView] = useState<View>("list");
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
   const [rotationSeconds, setRotationSeconds] = useState(AD_DEFAULT_ROTATION_SECONDS);
+  const phone = usePhone();
   const [rotationInput, setRotationInput] = useState(String(AD_DEFAULT_ROTATION_SECONDS));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -354,9 +356,12 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3">
             <label className="text-sm font-bold text-ink" htmlFor="ad-rotation-seconds">Changement de bannière toutes les</label>
             <div className="flex flex-wrap items-center gap-2">
+              <ButtonBar phoneOnly className="w-full">
               <input id="ad-rotation-seconds" type="number" min={AD_MIN_ROTATION_SECONDS} max={AD_MAX_ROTATION_SECONDS} className="input w-24" value={rotationInput} onChange={(event) => setRotationInput(event.target.value)} />
-              <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>
+              {!phone && <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
               <button type="button" className="secondary-button" onClick={() => void saveRotation()} disabled={busy || Number(rotationInput) === rotationSeconds}>Enregistrer</button>
+              </ButtonBar>
+              {phone && <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
             </div>
           </div>
 

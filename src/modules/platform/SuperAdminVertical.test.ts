@@ -71,7 +71,7 @@ describe("Super admin en vertical : un élément par ligne", () => {
 
   it("formulaire « Modifier les informations de l'école » : Annuler | Enregistrer côte à côte, 50/50", () => {
     const drawer = read("src/modules/platform/SchoolInformationEditDrawer.tsx");
-    expect(drawer).toContain('<div className="grid min-w-0 grid-cols-2 gap-2">');
+    expect(drawer).toContain('<ButtonBar className="grid min-w-0 grid-cols-2 gap-2">');
   });
 
   it("deux boutons ensemble restent côte à côte, même sur téléphone (jamais un bouton seul sur sa ligne)", () => {
