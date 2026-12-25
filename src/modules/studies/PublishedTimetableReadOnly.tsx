@@ -14,6 +14,7 @@ import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { useLoadRetry } from "../../hooks/useLoadRetry";
 import { ReliefTable } from "../dashboard/AccueilRelief";
 import { ButtonBar } from "../../components/ui/ButtonBar";
+import { createScrollLink, dragRail, paintRail, useFixedColumns } from "../../components/ui/tableScroll";
 
 
 /** Dans un drawer, la barre est au pied du drawer ; dans une page (Conseiller pédagogique), elle est dessinée sous le tableau. */
@@ -34,6 +35,13 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   const [tableWidth, setTableWidth] = useState(0);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const footerScrollRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  // Le tableau et la barre du pied : celui que l'on touche mène, l'autre suit et ne le ramène jamais en arrière.
+  const [link] = useState(() => createScrollLink<HTMLDivElement>());
+  const paint = () => { if (railRef.current && tableScrollRef.current) paintRail(railRef.current, tableScrollRef.current); };
+  const touch = (event: { currentTarget: HTMLDivElement }) => link.touch(event.currentTarget);
+  const linked = { onPointerDown: touch, onTouchStart: touch, onWheel: touch, onKeyDown: touch, onScroll: (event: { currentTarget: HTMLDivElement }) => { link.moved(event.currentTarget); paint(); } };
+  useFixedColumns(() => tableScrollRef.current, footerNode !== undefined);
   const userRef = useRef(user);
   userRef.current = user;
   const view = value ? filterPublishedTimetable(value.rows, filters) : null;
@@ -70,18 +78,23 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
   useEffect(() => {
     const container = tableScrollRef.current;
     if (!container || !value) return;
+    const footer = footerScrollRef.current;
     const measure = () => {
-      const table = container.querySelector("table");
-      setTableWidth(table?.scrollWidth ?? 0);
-      if (footerScrollRef.current) footerScrollRef.current.scrollLeft = container.scrollLeft;
+      // Même course pour la barre et pour le tableau : aucune des deux n'arrive au bout avant l'autre.
+      const width = container.scrollWidth - container.clientWidth + (footer?.clientWidth ?? 0);
+      setTableWidth(width);
+      if (footer?.lastElementChild instanceof HTMLElement) footer.lastElementChild.style.width = `${Math.max(width, 1)}px`;
+      if (footer) link.align(footer, container);
+      if (railRef.current) paintRail(railRef.current, container);
     };
+    link.add(container); if (footer) link.add(footer);
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(container);
+    observer.observe(container); if (footer) observer.observe(footer);
     const table = container.querySelector("table");
     if (table) observer.observe(table);
-    return () => observer.disconnect();
-  }, [value, view?.rows.length]);
+    return () => { observer.disconnect(); link.remove(container); if (footer) link.remove(footer); };
+  }, [value, view?.rows.length, showGrid, footerNode, link]);
 
   return <section className="grid gap-4" aria-label="Horaire publié">
     <div><h2 className="text-xl font-bold text-ink">Horaire publié</h2><p className="text-sm text-slate-600">Consultation en lecture seule pour l’année scolaire {year.name}.</p></div>
@@ -97,11 +110,14 @@ export function PublishedTimetableReadOnly({ user, school, year, footerNode }: {
         </ButtonBar>
       </div>
       {hasHours && <div className="p-2 sm:p-3"><TimetableLegend free={value?.rows.some((row) => row.kind === "free")} /></div>}
-      {showGrid ? <div className="p-2 sm:p-3"><TimetableWeekGrid cells={gridCells} days={gridDays} label="Horaire publié de la classe" /></div> : <TimetableBar drawn={footerNode === undefined}><div ref={tableScrollRef} className="scrollbar-hidden w-full max-w-full overflow-x-auto" role="region" aria-label="Tableau de l’horaire publié" onScroll={(event) => { const footer = footerScrollRef.current; if (footer && footer.scrollLeft !== event.currentTarget.scrollLeft) footer.scrollLeft = event.currentTarget.scrollLeft; }}>
+      {showGrid ? <div className="p-2 sm:p-3"><TimetableWeekGrid cells={gridCells} days={gridDays} label="Horaire publié de la classe" /></div> : <TimetableBar drawn={footerNode === undefined}><div ref={tableScrollRef} className="scrollbar-hidden w-full max-w-full overflow-x-auto" role="region" aria-label="Tableau de l’horaire publié" {...linked}>
         <table className="w-full min-w-[1024px] xl:min-w-[960px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Jour", "Période", "Classe", "Matière", "Enseignant"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{view?.rows.map((row, index) => <tr key={index} className={`border-t border-slate-100 ${row.kind === "blocked" ? "horaire-bloquee" : row.kind === "free" ? "horaire-libre" : ""}`}><td className="px-3 py-3">{row.dayOfWeek === "unknown" ? "Jour indisponible" : studyDayLabel(row.dayOfWeek)}</td><td className="px-3 py-3">{row.periodLabel}</td><td className="px-3 py-3">{row.classLabel}</td><td className="px-3 py-3">{row.subjectLabel}{row.kind === "blocked" && <span className="block text-xs">Heure réservée</span>}</td><td className="px-3 py-3">{row.teacherDisplayName || "—"}</td></tr>)}{view?.rows.length === 0 && <tr><td colSpan={5} className="px-3 py-5 text-center text-slate-500">Aucun cours pour ces filtres.</td></tr>}</tbody></table>
       </div></TimetableBar>}
     </div>}
-    {footerNode && value && !showGrid && createPortal(<div ref={footerScrollRef} className="scrollbar-thin w-full overflow-x-scroll overflow-y-hidden" role="region" aria-label="Faire défiler le tableau horizontalement" tabIndex={0} onScroll={(event) => { const table = tableScrollRef.current; if (table && table.scrollLeft !== event.currentTarget.scrollLeft) table.scrollLeft = event.currentTarget.scrollLeft; }}><div aria-hidden="true" style={{ width: Math.max(tableWidth, 1), height: 1 }} /></div>, footerNode)}
+    {footerNode && value && !showGrid && createPortal(<div ref={footerScrollRef} className="scrollbar-thin w-full overflow-x-scroll overflow-y-hidden" role="region" aria-label="Faire défiler le tableau horizontalement" tabIndex={0} {...linked}>
+      {/* Barre dessinée par l'application, comme les autres tableaux : sur iPhone, celle du navigateur ne se voit pas. */}
+      <div ref={railRef} aria-hidden="true" className="relief-barre" style={{ position: "sticky", left: 0, width: "100%" }} onPointerDown={(event) => dragRail(event, tableScrollRef.current, (left) => { link.moveAll(left); paint(); })}><div /></div>
+      <div aria-hidden="true" style={{ width: Math.max(tableWidth, 1), height: 1 }} /></div>, footerNode)}
   </section>;
 }
 
