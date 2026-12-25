@@ -23,7 +23,7 @@ describe("classes et sous-classes structurées", () => {
   it("refuse une identité de créateur falsifiée", async () => assertFails(setDoc(doc(context("secretary"), "classes", "sub-a"), child({ createdBy: "other" }))));
   it("refuse une identité d'option qui ne correspond pas à la classe parente", async () => assertFails(setDoc(doc(context("secretary"), "classes", "sub-a"), child({ classOptionKey: "other::scientifique" }))));
   it("conserve la création d'une classe parent legacy, mais réserve les enfants à l'API", async () => {
-    await assertSucceeds(setDoc(doc(context("secretary"), "classes", "legacy-parent"), { id: "legacy-parent", schoolId: school, schoolYearId: year, name: "Classe historique", active: true, createdBy: "secretary-a", createdAt: "2026-08-10", updatedAt: "2026-08-10" }));
+    await assertSucceeds(setDoc(doc(context("secretary"), "classes", "legacy-parent"), { id: "legacy-parent", schoolId: school, schoolYearId: year, name: "Classe historique", section: "Primaire", active: true, createdBy: "secretary-a", createdAt: "2026-08-10", updatedAt: "2026-08-10" }));
     await assertFails(setDoc(doc(context("secretary"), "classes", "legacy-a"), child({ id: "legacy-a", parentClassId: "legacy-parent", classOptionKey: "legacy-parent::scientifique", name: "Classe historique - A" })));
   });
   it("interdit la suppression directe d'une sous-classe contenant potentiellement des élèves", async () => {
@@ -31,7 +31,7 @@ describe("classes et sous-classes structurées", () => {
     await assertFails(deleteDoc(doc(context("school_admin"), "classes", "sub-a")));
     await assertFails(updateDoc(doc(context("school_admin"), "classes", "sub-a"), { active: false }));
   });
-  it("refuse la matérialisation d'une classe legacy d'une autre école", async () => assertFails(setDoc(doc(context("secretary"), "classes", "foreign-legacy"), { id: "foreign-legacy", schoolId: "school-b", schoolYearId: "year-b", name: "Classe étrangère", active: true, createdBy: "secretary-a", createdAt: "2026-08-10", updatedAt: "2026-08-10" })));
+  it("refuse la matérialisation d'une classe legacy d'une autre école", async () => assertFails(setDoc(doc(context("secretary"), "classes", "foreign-legacy"), { id: "foreign-legacy", schoolId: "school-b", schoolYearId: "year-b", name: "Classe étrangère", section: "Primaire", active: true, createdBy: "secretary-a", createdAt: "2026-08-10", updatedAt: "2026-08-10" })));
   it("lot E : la classe, la sous-classe et l'option ne s'écrivent plus directement (seul le serveur les change)", async () => {
     await seed("classes/sub-a", child());
     await seed("students/student-a", { id: "student-a", schoolId: school, schoolYearId: year, status: "ACTIVE" });
