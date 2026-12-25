@@ -21,6 +21,13 @@ jobs:
         with: { node-version: '22', cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Police des téléphones Android (Roboto) comme police du système
+        run: |
+          sudo apt-get install -y -q fonts-roboto
+          mkdir -p ~/.config/fontconfig
+          for f in system-ui ui-sans-serif sans-serif; do echo "<match target=\"pattern\"><test name=\"family\"><string>$f</string></test><edit name=\"family\" mode=\"prepend\" binding=\"strong\"><string>Roboto</string></edit></match>"; done > /tmp/r
+          (echo "<fontconfig>"; cat /tmp/r; echo "</fontconfig>") > ~/.config/fontconfig/fonts.conf
+          fc-match sans-serif
       - run: |
           npx vite --mode test --host 127.0.0.1 --port 4173 > /tmp/vite.log 2>&1 &
           for attempt in $(seq 1 60); do curl --fail --silent http://127.0.0.1:4173/version.json > /dev/null && exit 0; sleep 1; done; exit 1
