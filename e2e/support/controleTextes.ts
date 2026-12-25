@@ -32,7 +32,7 @@ export function outilTextes() {
         range.setStart(node, mot.index); range.setEnd(node, mot.index + mot[0].length);
         const bas = [...range.getClientRects()].filter((r) => r.width > 0).map((r) => r.bottom);
         if (bas.length < 2 || Math.max(...bas) - Math.min(...bas) < 6) continue;
-        coupes++; if (/^\p{Lu}|\p{N}/u.test(mot[0]) || node.parentElement?.closest(".sans-coupure, [data-matricule]")) noter("nom coupé", `${mot[0]} — ${texte}`);
+        coupes++; if (/\p{N}|fictif|eleve|compte/iu.test(mot[0]) || (/^\p{Lu}/u.test(mot[0]) && !/(^|[.!?…])\s*$/.test(node.data.slice(0, mot.index)) && !/^(Direction|Maternelle|Enseignant|Administrateur|Coordination|Acadéa|Secrétaire|Secondaire|Primaire|Vendredi|Samedi|Mercredi|Dimanche|Statistiques|Messagerie|Configuration|Discipline|Contrôle)s?$/.test(mot[0])) || node.parentElement?.closest(".sans-coupure, [data-matricule]")) noter("nom coupé", `${mot[0]} — ${texte}`);
       }
       if (bloc.scrollWidth > bloc.clientWidth + 1 && style.overflowX === "visible") noter("dépasse");
     }

@@ -93,7 +93,7 @@ Pour tout petit lot d'affichage (aucun montant, aucune règle de la base) :
 - Tout texte de DEUX LIGNES OU PLUS est justifié : onglets, modules, notes sous les titres, tiroirs, fenêtres, tous les rôles.
 - Une seule ligne, et la dernière ligne d'un paragraphe : comme avant (à gauche, ou au centre si le texte est centré).
 - JAMAIS justifiés : titres, boutons, onglets, tableaux, chiffres, étiquettes courtes (statuts, pastilles), champs de formulaire. Les PDF ne changent pas.
-- Mots coupés en français ; jamais un nom de personne, un matricule ou un numéro de série (classe `sans-coupure` si besoin).
+- Mots coupés en français ; jamais un nom de personne, un matricule ou un numéro de série (`src/utils/coupureMots.ts` ne permet la coupure que dans un texte sans nom possible).
 - UNE SEULE règle : `src/styles/textesJustifies.css`. Un écran écrit ses textes dans un `<p>` (ou ajoute `data-texte` à un autre élément) et n'écrit jamais sa propre justification. Essai : `e2e/textes-justifies.local.spec.ts`.
 
 ## Anciens tests (règle permanente de Pacifique, 14/12/2026, pour tous les comptes et toutes les sessions)

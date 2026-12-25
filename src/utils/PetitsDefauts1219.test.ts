@@ -24,10 +24,10 @@ describe("Messagerie (19/12/2026)", () => {
   });
 
   it("le texte des messages est justifié (écoles et Super admin)", () => {
-    expect(read("src/components/messages/MessageDrawerContent.tsx")).toContain('<p data-texte-libre className="msg-texte ');
-    expect(read("src/modules/platform/PlatformMessages.tsx")).toContain('<p data-texte-libre className=');
+    expect(read("src/components/messages/MessageDrawerContent.tsx")).toContain('<p className="msg-texte ');
+    expect(read("src/modules/platform/PlatformMessages.tsx")).toContain('<p className=');
     // 25/12/2026 : la règle commune à toute l'application remplace celle de la Messagerie.
-    expect(read("src/styles/textesJustifies.css")).toMatch(/:is\(p, [\s\S]*?\{ text-align: justify; -webkit-hyphens: auto; hyphens: auto;/);
+    expect(read("src/styles/textesJustifies.css")).toMatch(/:is\(p, [\s\S]*?\{ text-align: justify;/);
   });
 
   it("un parent n'a plus « Parent : » devant son nom", () => {
