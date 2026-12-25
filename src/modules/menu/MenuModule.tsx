@@ -1,5 +1,6 @@
 import { PresenceDeskPage } from "../biometrics/PresenceDeskPage";
 import { StaffAttendanceSheet } from "../biometrics/StaffAttendanceSheet";
+import { StaffSchedulePage } from "../biometrics/StaffSchedulePage";
 import { countLabel } from "../../utils/plural";
 import { AppearanceSettings } from "../../components/ui/AppearanceSettings";
 import { MenuFamilies, type MenuFamily, type MenuTool, type MenuToolTrigger } from "../../components/ui/MenuFamilies";
@@ -149,7 +150,7 @@ export function MenuModule({
 }: MenuModuleProps) {
   // Famille demandée par le rappel de l'Accueil (« Élèves à placer » → famille « Personnes » dépliée).
   const [pendingMenuFamily] = useState(() => takePendingMenuFamily());
-  type MenuSection = "orientationNotes" | "classVisits" | "socialSupport" | "school" | "years" | "accounts" | "personnel" | "fees" | "financial" | "valves" | "library" | "parentsDirectory" | "history" | "biometrics" | "staffAttendance" | "medicalRecords";
+  type MenuSection = "orientationNotes" | "classVisits" | "socialSupport" | "school" | "years" | "accounts" | "personnel" | "fees" | "financial" | "valves" | "library" | "parentsDirectory" | "history" | "biometrics" | "staffAttendance" | "staffSchedule" | "medicalRecords";
   const [schoolForm, setSchoolForm] = useState(school);
   // Logo rangé à part : null = logo inchangé (il n'est pas réécrit).
   const [schoolLogoDraft, setSchoolLogoDraft] = useState<string | null>(null);
@@ -264,6 +265,7 @@ export function MenuModule({
     { id: "orientationNotes", title: "Notes de suivi (orientation)", description: "Notes confidentielles des conseillers d'orientation (lecture seule).", icon: BookOpen },
     { id: "biometrics", title: "Empreintes et Cartes", description: "Numéros pour le terminal et passages des enseignants et du personnel.", icon: Fingerprint },
     { id: "staffAttendance", title: "Fiche de présence", description: "Arrivées du jour de tout le personnel de l’école, passées au terminal.", icon: Fingerprint },
+    { id: "staffSchedule", title: "Horaires du personnel", description: "Jours et heures de travail par fonction, avec des horaires spéciaux par personne.", icon: CalendarClock },
     { id: "years", title: "Années scolaires", description: "Année active, années archivées et contexte global.", icon: BookOpen },
     { id: "school", title: "Paramètres école", description: "Logo, coordonnées et informations de l'établissement.", icon: Settings },
     { id: "history", title: "Historique", description: canReadAdmin ? "Activités de tous les utilisateurs de l’école : élèves, paiements, dépenses, corrections…" : "Activités et messages enregistrés pour ce compte.", icon: Clock3 },
@@ -954,6 +956,8 @@ export function MenuModule({
     if (sectionId === "biometrics" && canReadAdmin) return <PresenceDeskPage schoolId={school.id} scope="personnel" terminalExport={{ schoolId: school.id, schoolYearId: selectedYear.id, schoolName: school.name, students: yearData.students }} />;
     // Lot 2 présence (maquette P3) : fiche de présence de TOUT le personnel de l'école.
     if (sectionId === "staffAttendance" && canReadAdmin) return <StaffAttendanceSheet school={school} />;
+    // 25/12/2026 (maquette acceptée par Pacifique) : réglé par l'Administrateur seulement.
+    if (sectionId === "staffSchedule" && canReadAdmin) return <StaffSchedulePage schoolId={school.id} />;
     if (sectionId === "school") {
       return (
         <div className="grid min-w-0 gap-4">
@@ -1596,6 +1600,7 @@ export function MenuModule({
         ...(studentsImportTool ? [{ key: "studentsImport", title: IMPORT_STUDENTS_TITLE, description: IMPORT_STUDENTS_DESCRIPTION, icon: Upload, keywords: "excel modele fichier importer eleves inscrire", cardProps: { "data-menu-import-eleves": "" }, render: studentsImportTool.render }] : []),
         ...sectionTool("personnel"),
         ...sectionTool("staffAttendance"),
+        ...sectionTool("staffSchedule"),
         ...sectionTool("parentsDirectory"),
         ...sectionTool("medicalRecords"),
       ] },

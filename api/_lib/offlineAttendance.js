@@ -28,6 +28,9 @@ export async function syncOfflineAttendance({ db, caller, body }) {
       || !/^\d{1,12}:\d{1,9}$/.test(expectedAttendanceVersion)))) {
     throw new OfflineAttendanceError(400, "invalid-argument", "Présence locale invalide.");
   }
+  // Règle définitive (25/12/2026) : une présence manuelle n'a ni heure ni retard. Un « retard » encore gardé sur un téléphone
+  // d'avant cette règle est enregistré « présent » : l'élève était à l'école, rien n'est perdu.
+  const savedStatus = status === "late" ? "present" : status;
   if (caller.role !== "discipline_director" || caller.schoolId !== schoolId) {
     throw new OfflineAttendanceError(403, "permission-denied", "Présence hors du périmètre autorisé.");
   }
@@ -82,7 +85,7 @@ export async function syncOfflineAttendance({ db, caller, body }) {
     const linkedParent = parent?.exists && parent.data()?.schoolId === schoolId
       && Array.isArray(parent.data()?.studentIds) && parent.data().studentIds.includes(studentId) ? parent : null;
     const now = new Date().toISOString();
-    transaction.set(ref, { id, schoolId, schoolYearId, studentId, attendanceDate, status,
+    transaction.set(ref, { id, schoolId, schoolYearId, studentId, attendanceDate, status: savedStatus,
       recordedAt: now, recordedBy: caller.uid, source: "manual", manualReason: manualReason.trim(),
       updatedAt: FieldValue.serverTimestamp() });
     transaction.create(receiptRef, { actorId: caller.uid, schoolId, schoolYearId, operationId,
@@ -95,9 +98,8 @@ export async function syncOfflineAttendance({ db, caller, body }) {
       const studentName = [student.data()?.nom, student.data()?.postnom, student.data()?.prenom].filter(Boolean).join(" ");
       transaction.set(db.doc(`notifications/${notificationId}`), { id: notificationId, schoolId, schoolYearId,
         recipientRole: "parent", parentId, studentId, studentName, type: "attendance",
-        ...(status === "absent" || status === "late" ? { module: "attendance",
-          event: status === "absent" ? "student_absent" : "student_late", attendanceId: id } : {}),
-        title: "Présence enregistrée", body: `Votre enfant ${studentName} a été enregistré ${status} le ${attendanceDate}.`,
+        ...(savedStatus === "absent" ? { module: "attendance", event: "student_absent", attendanceId: id } : {}),
+        title: "Présence enregistrée", body: `Votre enfant ${studentName} a été noté ${savedStatus === "absent" ? "absent" : "présent"} le ${attendanceDate.split("-").reverse().join("/")}.`,
         createdAt: now, read: false });
     }
     return { ok: true, idempotent: false, attendanceId: id };

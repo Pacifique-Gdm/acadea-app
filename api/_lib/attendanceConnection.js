@@ -24,7 +24,11 @@ function localDay(iso, timeZone) {
 
 /** Premier envoi reçu de ce terminal pour SON école actuelle : noté sur sa fiche, sinon lu sur ses passages ; null = aucun. */
 export async function firstSyncOf(db, terminal) {
-  if (terminal.firstSync?.schoolId === terminal.schoolId && terminal.firstSync.at) return terminal.firstSync.at;
+  if (terminal.firstSync?.schoolId === terminal.schoolId && terminal.firstSync.at) {
+    // T1 (Pacifique, 25/12/2026) : une note écrite par un simple message d'état ne suffit pas, il faut un VRAI passage reçu.
+    const real = await db.collection("biometricPassages").where("terminalId", "==", terminal.id).where("schoolId", "==", terminal.schoolId).limit(1).get();
+    return real.docs.length ? terminal.firstSync.at : null;
+  }
   if (!terminal.lastSyncAt) return null;
   const passages = await db.collection("biometricPassages").where("terminalId", "==", terminal.id).get();
   return passages.docs.map((doc) => doc.data()).filter((passage) => passage.schoolId === terminal.schoolId && typeof passage.receivedAt === "string")

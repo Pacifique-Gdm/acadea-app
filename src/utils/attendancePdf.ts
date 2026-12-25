@@ -78,7 +78,7 @@ export function staffAttendancePdfSection(tiles: { label: string; value: number 
   ].map(applyRedText).join(""), { className: PRESENCE_PDF_CLASS });
 }
 
-export const staffLegend = "Arrivée en rouge avec R = arrivée en retard ; « ? » = heure à vérifier ; « — » = aucun passage.";
+export const staffLegend = "Arrivée en rouge avec R = arrivée en retard ; « ? » = heure à vérifier ; « — » = aucun passage. Une présence manuelle n'a ni heure ni retard.";
 
 /** Arrivée : « 07 h 48 R » en rouge si en retard ; « 07 h 12 ? » si l'heure est à vérifier. */
 export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
@@ -88,8 +88,8 @@ export function staffArrivalText(row: Pick<DaySheetRow, "time" | "state">) {
 }
 
 /** Statut : « En retard » et « Absent(e) » en rouge. */
-export function staffStatusText(row: Pick<DaySheetRow, "state" | "person">) {
-  const label = outcomeLabel(row.state, row.person.gender);
+export function staffStatusText(row: Pick<DaySheetRow, "state" | "person" | "manual">) {
+  const label = `${outcomeLabel(row.state, row.person.gender)}${row.manual ? ` (manuelle : ${row.manual.reason})` : ""}`;
   return row.state === "late" || row.state === "absent" ? redText(label) : label;
 }
 

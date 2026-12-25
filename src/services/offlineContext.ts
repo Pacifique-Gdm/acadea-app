@@ -6,6 +6,9 @@ import { getApplicableFeeTypes } from "../utils/stats";
 import { supportBalance } from "../../api/_lib/socialSupportMath.js";
 import { loadTeacherGrading, loadTeacherGradingRoster } from "../modules/teacher/teacherGradingService";
 import { loadDisciplineOfflineData } from "./firestoreData";
+import { rememberedAttendanceConnection } from "./attendanceConnectionMemory";
+import { requestBiometricOverview } from "./provisioning";
+import { schoolToday } from "../modules/biometrics/presenceDesk";
 import { readOfflineContext, saveOfflineContext, type OfflineScope } from "./offlineQueue";
 
 /** Lot 26c : `netByFee` = montant net (après réduction ou prise en charge) des frais concernés, pour le Caissier hors connexion. */
@@ -18,7 +21,9 @@ export type OfflineGradeCourse = { assignmentId: string; classId: string; subjec
 export type OfflineContext = { role: AppUser["role"]; savedAt: string; schoolId: string; schoolYearId: string;
   students: OfflineStudent[]; classes: OfflineClass[];
   fees: Array<{ id: string; name: string; amount: number; currency: "CDF" | "USD" }>;
-  courses: OfflineGradeCourse[]; existingAttendanceIds: string[] };
+  courses: OfflineGradeCourse[]; existingAttendanceIds: string[];
+  /** Personnel, pour la présence manuelle hors ligne : seulement dans une école connectée à un terminal. */
+  staff?: Array<{ id: string; name: string }> };
 
 const studentName = (row: { nom?: string; postnom?: string; prenom?: string }) =>
   [row.nom, row.postnom, row.prenom].filter(Boolean).join(" ").trim();
@@ -79,6 +84,11 @@ export async function prepareOfflineContext(user: AppUser, school: School, year:
       context.fees = fees.docs.map((snapshot) => ({ id: snapshot.id, name: String(snapshot.data().name ?? "Frais"),
         amount: Number(snapshot.data().amount), currency }));
     } else {
+      if (rememberedAttendanceConnection(school.id).connected) {
+        // Échec sans gravité : l'inscription hors ligne reste possible sans cette liste.
+        const overview = await requestBiometricOverview({ schoolId: school.id, date: schoolToday(school.timeZone) }).catch(() => null);
+        context.staff = overview?.people.map((person) => ({ id: person.personId, name: person.name }));
+      }
       const classes = await getDocs(query(collection(db, "classes"), where("schoolId", "==", school.id), where("schoolYearId", "==", year.id)));
       const operational = new Map(operationalSchoolClasses(classes.docs.map((snapshot) => ({ ...snapshot.data(), id: snapshot.id } as SchoolClassRecord)), school.id, year.id).map((item) => [item.id, item]));
       context.classes = classes.docs.filter((snapshot) => snapshot.data().active !== false)
