@@ -1,7 +1,12 @@
 // 24/12/2026 (Pacifique) : « pas de terminal connecté = aucune absence » : Fiche du personnel, PDF des deux fiches, saisie.
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDaySheet } from "./presenceDesk";
+import { StaffAttendanceSheet } from "./StaffAttendanceSheet";
+import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
+import type { School } from "../../types";
 import { staffAttendancePdfSection, weeklyAttendancePdfSections, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
 import type { BiometricDeskPerson } from "../../services/provisioning";
 
@@ -17,12 +22,40 @@ describe("Fiche de présence du personnel", () => {
   });
   it("école non connectée : seulement le message, sans liste ni PDF", () => {
     const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
-    const early = sheet.slice(sheet.indexOf("if (overview && !connected) return"), sheet.indexOf("return <div className=\"grid min-w-0 gap-4\" data-staff-attendance-sheet>", sheet.indexOf("if (overview && !connected) return") + 60));
+    const early = sheet.slice(sheet.indexOf("if (!connected) return"), sheet.indexOf("return <div className=\"grid min-w-0 gap-4\" data-staff-attendance-sheet>", sheet.indexOf("if (!connected) return") + 60));
     expect(early).toContain("{NOT_CONNECTED_MESSAGE}");
     // Règles définitives (25/12/2026) : l'état vient du serveur ; avant le premier envoi du terminal, il ne dit jamais « Absent ».
     expect(sheet).toContain("buildStaffDaySheet(shownPeople, passages, presence, overview?.timeZone)");
     expect(sheet).toContain("withStates: true");
     expect(sheet).toContain("disabled={pdfBusy || rows.length === 0}");
+  });
+});
+
+describe("l'état d'abord (Pacifique, 25/12/2026, 23 h 31)", () => {
+  const school = { id: "ecole", name: "École", timeZone: "Africa/Kinshasa" } as unknown as School;
+  const first = () => renderToStaticMarkup(createElement(StaffAttendanceSheet, { school }));
+  const store = new Map<string, string>();
+  beforeEach(() => { store.clear(); vi.stubGlobal("localStorage", { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) }); });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("état jamais lu : un seul indicateur, ni recherche, ni bouton, ni liste, ni cartes, ni message", () => {
+    const html = first();
+    expect(html).toContain("Vérification de la présence par terminal…");
+    expect(html).not.toMatch(/<input|<button|<select|skeleton|pas encore active/);
+  });
+  it("dernier état connu : le bon écran tout de suite, pour cette école seulement", () => {
+    rememberAttendanceConnection("ecole", { connected: false, since: null });
+    expect(first()).toContain("Elle s&#x27;activera automatiquement dès que votre terminal enverra son premier passage.");
+    expect(first()).not.toMatch(/<input|<button|<select|skeleton|Vérification/);
+    rememberAttendanceConnection("ecole", { connected: true, since: "2026-12-22" });
+    expect(first()).toContain("Présence manuelle");
+    expect(first()).not.toMatch(/<button[^>]*disabled[^>]*>Présence manuelle/);
+    expect(knownAttendanceConnection("autre")).toBeUndefined();
+  });
+  it("panne : l'état n'a pas pu être lu, jamais « pas encore active »", () => {
+    const sheet = read("modules/biometrics/StaffAttendanceSheet.tsx");
+    expect(sheet).toMatch(/if \(!connected\) return[^]*?\{loadError \? <ErrorNotice error=\{loadError\} load="L'état de la présence par terminal n'a pas pu être lu"/);
+    expect(read("components/discipline/DisciplineAttendanceDrawer.tsx")).toContain("const notActive = !connectionError && (connection ?? remembered)?.connected === false;");
   });
 });
 

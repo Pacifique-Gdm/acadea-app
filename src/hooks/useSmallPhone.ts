@@ -15,6 +15,11 @@ export function useSmallPhone() {
   return useScreenMatches(SMALL_PHONE_QUERY);
 }
 
+/** Très petit téléphone (moins de 360 px) : deux boutons à 50/50 n'y tiennent pas toujours, ils passent l'un sous l'autre. */
+export function useNarrowPhone() {
+  return useScreenMatches("(max-width: 359px)");
+}
+
 /** Vrai sur téléphone ; faux sur tablette, ordinateur et pendant le rendu côté serveur.
  * Lot 5 (17/12/2026) : faux aussi à l'horizontale dès 600 px (affichage ordinateur, menu latéral). */
 export function usePhone() {

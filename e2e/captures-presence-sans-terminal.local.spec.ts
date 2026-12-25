@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
 const OUT = process.env.ACADEA_CAPTURES_DIR || "captures/presence-sans-terminal";
 const AVANT = process.env.ACADEA_CAPTURES_ETAPE === "avant";
-const MESSAGE = "La présence par empreinte n'est pas encore active dans votre école.";
+const MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
 const people = ["Mbuyi Jean", "Lukusa Marie", "Kalala Paul"].map((name, index) => ({ personType: "teacher", personId: `p${index}`, name, role: "teacher", gender: index === 1 ? "F" : "M", terminalNumber: `PER00000${index + 1}` }));
 const ETATS = { "non-connectee": { connected: false, since: null }, connectee: { connected: true, since: "2026-12-22" } } as const;
 
