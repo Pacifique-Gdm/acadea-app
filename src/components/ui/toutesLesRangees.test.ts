@@ -208,9 +208,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "modules/secretary/SecretaryMedicalTools": [
         "bouton Consulter la fiche médicale de ${student · bouton Créer",
       ],
-      "modules/studies/StudySchedulesModule": [
-        "bouton Continuer · liste Section de l’horaire · liste Version de l’horaire · bouton {() => setDraft({ ...draft, label: RECES · bouton Autre heure fixe · champ {draft.label}",
-      ],
       "modules/studies/StudyTeachersModule": [
         "bouton Historique des enseignants archivés ( ) · bouton affectation historique affectations hist",
         "bouton Modifier l’affectation · bouton Désactiver",

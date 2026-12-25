@@ -1214,6 +1214,8 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
   :root [data-button-bar] :is(select, input):not([type="checkbox"], [type="radio"], [type="file"]) { width: 100% !important; min-width: max-content !important; max-width: none !important; min-height: 2.5rem; padding-left: calc(0.5rem + var(--bar-room, 0px)); padding-right: calc(0.5rem + var(--bar-room, 0px)); field-sizing: content; }
   :root [data-button-bar] input:not([type="checkbox"], [type="radio"], [type="file"], [type="date"], [type="month"], [type="time"]) { min-width: calc(6rem + 2 * var(--bar-room, 0px)) !important; max-width: max(55vw, 100% - 8rem) !important; }
   :root [data-button-bar]:has(> label.grid) { align-items: end !important; }
+  /* Dates de l'Accueil dans la barre : même hauteur que les autres filtres (40 px), sans marge ajoutée en haut et en bas. */
+  :root [data-button-bar] > .dashboard-date-field { padding-top: 0 !important; padding-bottom: 0 !important; }
   :root [data-button-bar] > label:has(> :is(select, input:not([type="checkbox"], [type="radio"]))) { padding: 0 !important; }
   /* Liste avec son icône à gauche (Super administrateur) : le texte commence après l'icône. */
   :root [data-button-bar] > label > svg.absolute ~ select { padding-left: 2.25rem; }
@@ -1448,3 +1450,8 @@ html.dark [data-totaux-fiche] [data-totaux-montant]:not(.acadea-pdf *) { color: 
 html.acadea-lateral .pdf-word { display: inline; }
 html.acadea-lateral .pdf-word-off { display: none; }
 html.acadea-lateral :is(button, a):has(.pdf-word) { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: max-content; padding-left: 0.5rem; padding-right: 0.5rem; gap: 0.25rem; }
+
+@media (max-width: 639px) {
+  /* Une seule taille de texte (24/12/2026) : la recherche au-dessus de la barre s'écrit en 14 px, comme la barre. */
+  :root input:is([placeholder^="Recherch"], [type="search"]) { font-size: 0.875rem !important; }
+}
