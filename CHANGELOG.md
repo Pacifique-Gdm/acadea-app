@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.8] — 2026-12-25 — Correction
+- Boutons : ils ne bougent plus à l'ouverture ; une seule ligne qui défile, mots entiers et icône près du texte, dans tous les écrans et tiroirs
+
 ## [1.98.7] — 2026-12-25 — Correction
 - « PDF » à la place de « Imprimer » partout (Parents / Tuteurs, Personnel, Coordination, fiche médicale, homogénéité d'âge), sur téléphone et sur ordinateur
 
