@@ -16,7 +16,7 @@ const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).
 const noms = ["Ilunga Kabeya Merveille", "Kasongo Mwamba David", "Mbuyi Tshibanda Grâce", "Ngalula Kapinga Ruth"];
 const classes = [{ id: "p", ...year, name: "1ère année primaire", vacation: "morning", active: true }, { id: "m", ...year, name: "2ème année primaire", vacation: "morning", active: true }, { id: "s", ...year, name: "1ère Humanité Scientifique", section: "Secondaire", vacation: "afternoon", active: true }];
 const students = classes.flatMap((schoolClass) => noms.slice(0, 3).map((nom, index) => ({ id: `${schoolClass.id}${index}`, ...year, nom: nom.split(" ")[0], postnom: nom.split(" ")[1], prenom: nom.split(" ")[2], matricule: `ACD-27-0${index}`, className: schoolClass.name, classId: schoolClass.id, section: schoolClass.section ?? "Primaire", sexe: index === 1 ? "M" : "F", status: "ACTIVE" })));
-const attendance = [["p0", "2026-12-14", "present", "biometric"], ["p1", "2026-12-14", "late", "biometric"], ["p0", "2026-12-15", "present", "biometric"], ["p2", "2026-12-15", "absent", "manual"], ["p0", "2026-12-17", "present", "biometric"], ["s0", "2026-12-14", "present", "biometric"], ["s0", "2026-12-15", "late", "biometric"]]
+const attendance = [["p0", "2026-12-14", "present", "biometric"], ["p1", "2026-12-14", "late", "biometric"], ["p0", "2026-12-15", "present", "biometric"], ["p2", "2026-12-15", "absent", "manual"], ["p0", "2026-12-16", "present", "biometric"], ["p0", "2026-12-17", "present", "biometric"], ["s0", "2026-12-14", "present", "biometric"], ["s0", "2026-12-15", "late", "biometric"]]
   .map(([studentId, attendanceDate, status, source]) => ({ id: `${studentId}-${attendanceDate}`, ...year, studentId, attendanceDate, status, source, recordedAt: at(attendanceDate, "07:20") }));
 const settings = { id: "r", ...year, schoolDays: ["monday", "tuesday", "wednesday", "thursday", "friday"], defaultSchedule: Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday"].map((day) => [day, { lateAfter: "07:45" }])), vacationSchedule: { afternoon: { monday: { lateAfter: "13:15" }, tuesday: { lateAfter: "18:00" } } } };
 const passage = (date: string) => ({ id: date, ...year, terminalId: "t", personType: "student", personId: "p0", localDate: date, localTime: "07:20", outcome: "present", flags: [], receivedAt: at(date, "07:21") });
@@ -69,7 +69,8 @@ for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"],
     // Jeudi : les classes du matin attendent les données du terminal, celle de l'après-midi n'a pas fini.
     await expect(page.locator('[data-etat-jour="waiting"]')).toHaveCount(5, { timeout: 60_000 });
     await expect(page.locator('[data-etat-jour="not_arrived"]')).toHaveCount(3);
-    await expect(page.locator('[data-etat-jour="to_verify"]')).toHaveCount(6);
+    // Mercredi : 6 élèves du matin, dont un passé avant la coupure (présent) ; les 5 autres sont à vérifier.
+    await expect(page.locator('[data-etat-jour="to_verify"]')).toHaveCount(5);
     await expect(page.locator('[data-etat-jour="paused"]')).toHaveCount(3);
     await expect(page.locator("[data-presence-en-attente]")).toBeVisible();
     await expect(page.locator("[data-late-limit-alerts]")).toContainText("après la fin des cours");
