@@ -586,6 +586,7 @@ export {
   logicalStudyClasses,
   normalizedAssignmentScope,
   parseFreeHour,
+  periodAppliesToClass,
   resolveAllAttendanceSchoolDays,
   resolveAttendanceSchoolDays,
   schoolSectionOrder,

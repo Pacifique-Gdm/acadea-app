@@ -3,6 +3,11 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.10] — 2026-12-25 — Correction
+- Personnel : le retard se juge avec sa propre heure (horaire publié de l'enseignant, journée de l'école pour les autres), jamais avec l'heure limite des élèves ; « Passages du jour » et « Fiche de présence » donnent le même résultat
+- Terminal : un envoi vide ne rend plus l'école « connectée » et ne fait plus passer le terminal pour joint
+- Terminal : Acadéa sait si tout a été envoyé et quand l'école est fermée ; un passage fait avec une horloge douteuse reste à vérifier
+
 ## [1.98.9] — 2026-12-25 — Correction
 - Boutons : ils ne bougent plus à l'ouverture d'un écran ; barres sur une seule ligne qui défile, mots entiers et icône près du texte
 

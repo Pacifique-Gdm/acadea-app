@@ -169,6 +169,9 @@ export type DaySheetRow = {
 };
 export type DaySheetTotals = { members: number; present: number; late: number; toCheck: number; absent: number; notSchoolDay: number };
 
+/** Personnel sans heure d'arrivée connue (horaire pas publié, vacations pas réglées) : « Présent », avec cette note. */
+export const lateRuleNote = (passage: Pick<BiometricPassageRow, "personType" | "flags">) =>
+  (passage.personType === "teacher" || passage.personType === "staff") && passage.flags.includes("late_rule_missing") ? "heure de travail pas encore réglée" : "";
 const withDeletedTerminal = (origin: string, passage: BiometricPassageRow) => [origin, deletedTerminalText(passage)].filter(Boolean).join(" · ");
 const isStaff = (person: BiometricDeskPerson) => person.personType === "teacher" || person.personType === "staff";
 
@@ -253,7 +256,7 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
     if (arrival) {
       const { passage, state, time } = arrival;
       const accepted = passage.resolution?.action === "accepted" ? ` · heure acceptée par ${passage.resolution.byName ?? "un membre de l'école"}` : "";
-      return { person, state, time, verification: passage.verification, passage, origin: withDeletedTerminal(`${verificationLabel(passage.verification)}${accepted}`, passage) };
+      return { person, state, time, verification: passage.verification, passage, origin: withDeletedTerminal([`${verificationLabel(passage.verification)}${accepted}`, lateRuleNote(passage)].filter(Boolean).join(" · "), passage) };
     }
     // 2. Sinon, un passage encore à vérifier : rien n'a été compté tout seul.
     const toCheck = own.find((passage) => (passage.outcome === "to_check" || passage.outcome === "incomplete") && !passage.resolution);
@@ -285,7 +288,9 @@ export function buildDaySheet(people: BiometricDeskPerson[], passages: Biometric
 
 /** Heure limite du jour (règle générale de l'école) lue sur les passages comptés ; inconnue sinon. */
 export function dayLateAfter(passages: BiometricPassageRow[]) {
-  return passages.find((passage) => (passage.outcome === "present" || passage.outcome === "late") && passage.lateAfter)?.lateAfter ?? null;
+  // Chacun a la sienne (classe, horaire publié, fonction) : écrite en tête seulement si elle est la même pour tous.
+  const limits = new Set(passages.filter((passage) => passage.outcome === "present" || passage.outcome === "late").map((passage) => passage.lateAfter));
+  return limits.size === 1 ? [...limits][0] ?? null : null;
 }
 
 /** Choix « Toutes les fonctions (9) », « Enseignants (4) »… dans l'ordre d'apparition. */
