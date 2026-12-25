@@ -24,7 +24,7 @@ function surveiller() {
       else if (valeur !== undefined && valeur !== null && suite[suite.length - 1] !== valeur) suite.push(valeur);
     });
     // Cartes d'argent : une fois les montants affichés, leur bloc gris ne doit plus revenir ; tout autre bloc gris est noté.
-    const montants = document.querySelector<HTMLElement>(".relief-montants, .relief-camemberts:not([aria-hidden])")?.innerText ?? "";
+    const montants = document.querySelector<HTMLElement>(".relief-montants, .relief-camemberts:not([aria-hidden])")?.textContent?.replace(/\s+/g, " ") ?? "";
     if (document.querySelector('[data-testid="financial-kpi-skeleton"]')) { if (trace.montants.length) trace.argent += 1; }
     else if (montants && trace.montants[trace.montants.length - 1] !== montants) trace.montants.push(montants);
     if (document.querySelector('[data-testid="sphere-grid"]')) document.querySelectorAll('main [data-testid="loading-caption"]').forEach((bloc) => {
@@ -57,7 +57,7 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
   await grille.waitFor({ timeout: 90_000 });
   await expect(page.locator(".sphere-wait:visible")).toHaveCount(0, { timeout: 90_000 });
   await page.waitForTimeout(4000);
-  const autre = nav(page).filter({ hasText: /^(Élèves|Écoles|Cours|Mes cours)/ }).first();
+  const autre = nav(page).filter({ hasText: /^(Élèves|Écoles|Cours|Mes cours|Enseignants|Contrôle)/ }).first();
   const avant = await grille.innerText();
   const debut = await lire(page);
   const images: string[] = [];
@@ -85,6 +85,9 @@ for (const role of ROLES) for (const [w, h] of [[320, 640], [1440, 800]]) test(`
     expect(bilan.barresFleche, "barres grises après la flèche").toBe(0);
     expect(bilan.argentRetours + bilan.argentFleche, "cartes d'argent : montants jamais remplacés par un bloc gris").toBe(0);
     expect(bilan.notes, "notes supprimées").toEqual([]);
+    // Données qui ne changent pas : chaque carte et chaque montant n'ont eu qu'une seule valeur, donc jamais un faux 0.
+    expect(Object.entries(bilan.valeurs).filter(([, suite]) => suite.length !== 1), "une seule valeur par carte").toEqual([]);
+    expect(bilan.montants.length, "montants jamais changés").toBeLessThanOrEqual(1);
     expect(bilan.apres, "mêmes chiffres après les 20 retours").toBe(avant);
   }
 });

@@ -12,6 +12,13 @@ export function applyTeacherSnapshot(current: TeacherPortalData, teacher: Teache
   return { ...current, teacher, ...(teacher ? { error: "" } : {}) };
 }
 
+/** Horaire, affectations et classes arrivent chacun de leur côté : le chargement n'est fini que lorsque les trois sont là.
+ * Avant (25/12/2026), l'horaire seul suffisait : l'Accueil montrait un instant un faux « 0 » et « Aucune affectation ». */
+export function teacherReadyGate(onComplete: () => void) {
+  const waiting = new Set(["horaire", "affectations", "classes"]);
+  return (part: "horaire" | "affectations" | "classes") => { if (waiting.delete(part) && !waiting.size) onComplete(); };
+}
+
 export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYearId: string, refreshToken = 0) {
   // 25/12/2026 : la fiche dit pour quelle école et quelle année elle est ; jamais les cours d'une autre année, même un instant.
   const key = `${user.id}:${schoolId}:${schoolYearId}`;
@@ -22,17 +29,18 @@ export function useTeacherPortalData(user: AppUser, schoolId: string, schoolYear
   useEffect(() => {
     setData({ ...emptyData, key });
     if (!schoolYearId) { setData({ ...emptyData, key, loading: false }); return; }
+    const arrived = teacherReadyGate(() => setData((current) => ({ ...current, loading: false })));
     try {
       return subscribeToTeacherPortalData({ user, schoolId, schoolYearId,
         onTeacher: (teacher) => setData((current) => applyTeacherSnapshot(current, teacher)),
         onTimetable: (activeTimetable) => setData((current) => ({ ...current, activeTimetable })),
-        onAssignments: (assignments) => setData((current) => ({ ...current, assignments })),
+        onAssignments: (assignments) => { setData((current) => ({ ...current, assignments })); arrived("affectations"); },
         onSubjects: (subjects) => setData((current) => ({ ...current, subjects })),
-        onClasses: (classes) => setData((current) => ({ ...current, classes })),
+        onClasses: (classes) => { setData((current) => ({ ...current, classes })); arrived("classes"); },
         onRooms: (rooms) => setData((current) => ({ ...current, rooms })),
         onPeriods: (periods) => setData((current) => ({ ...current, periods })),
         onEntries: (entries) => setData((current) => ({ ...current, entries })),
-        onReady: () => setData((current) => ({ ...current, loading: false })),
+        onReady: () => arrived("horaire"),
         onError: (error) => setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })),
       });
     } catch (error) { setData((current) => ({ ...current, loading: false, error: loadErrorMessage(error) })); return undefined; }
