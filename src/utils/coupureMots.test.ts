@@ -39,6 +39,9 @@ describe("coupure des mots", () => {
     const css = read("src/styles/textesJustifies.css").replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css.match(/hyphens: auto/g)).toHaveLength(2);
     expect(css).toMatch(/\[data-coupe\][^{]*\{ -webkit-hyphens: auto; hyphens: auto; \}/);
+    // Le dernier mot peut être coupé aussi (sinon grands vides à 320), jamais avec un reste de moins de 3 lettres.
+    expect(css).toContain("hyphenate-limit-chars: 6 3 3;");
+    expect(css).toMatch(/\[data-coupe\][^{]*::after \{ content: ""; display: inline-block; width: 0; \}/);
     expect(read("src/main.tsx")).toContain("startCoupureMots();");
     expect(read("index.html")).toContain('<html lang="fr">');
   });
