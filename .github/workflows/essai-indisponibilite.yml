@@ -1,0 +1,30 @@
+name: essai-indisponibilite
+# PROVISOIRE (25/12/2026) : captures sur GitHub, données fictives, aucun service distant. Jamais dans main.
+on:
+  push:
+    branches: [claude/indisponibilite-mesure]
+permissions:
+  contents: read
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ACADEA_E2E_LOCAL_EMULATORS: 'YES'
+      ACADEA_E2E_BASE_URL: http://127.0.0.1:4173
+      VITE_LOCAL_EMULATORS: 'true'
+      VITE_FIREBASE_PROJECT_ID: demo-acadea
+      ACADEA_CAPTURES_DIR: test-results/captures
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npx vite --mode test --host 127.0.0.1 --port 4173 > /tmp/vite.log 2>&1 &
+          for attempt in $(seq 1 60); do curl --fail --silent http://127.0.0.1:4173/version.json > /dev/null && exit 0; sleep 1; done; exit 1
+      - run: npx playwright test e2e/captures-indisponibilite.local.spec.ts --workers=3 --retries=0 --timeout=120000 --output=test-results/essais
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-indisponibilite, path: test-results, retention-days: 7 }
