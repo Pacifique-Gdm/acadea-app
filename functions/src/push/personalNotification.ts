@@ -16,7 +16,7 @@ import { deactivateInvalidToken, isInvalidTokenError } from "./cleanupInvalidTok
 // Quatre semaines : le téléphone reçoit la notification dès qu'il retrouve la connexion.
 const TTL_SECONDS = 28 * 24 * 60 * 60;
 
-export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded";
+export type PersonalEvent = "message_received" | "payment_corrected" | "payment_cancelled" | "grades_published" | "allocation_alert" | "payment_recorded" | "support_recorded" | "first_course";
 type NotificationValue = Record<string, unknown>;
 type UserRecord = { id: string; role?: string; status?: string; active?: boolean; archivedAt?: unknown; schoolId?: string; coordinationId?: string };
 type TokenRecord = { id: string; token?: string; userId?: string; active?: boolean };
@@ -30,6 +30,8 @@ export function personalEvent(value: NotificationValue): PersonalEvent | null {
   if (value.type === "grade_publication") return "grades_published";
   // Lot 27a-bis : alerte de la répartition des frais (paiement en attente depuis plus d'une heure, écart de nuit).
   if (value.type === "allocation_alert") return "allocation_alert";
+  // 25/12/2026 : rappel du premier cours d'un enseignant (heure, classe, matière).
+  if (value.type === "first_course") return "first_course";
   // Personnel dont l'enfant est pris en charge : paiement enregistré (le parent a sa propre fonction,
   // destinataire « parent », jamais celle-ci) et nouvelle prise en charge.
   if (value.type === "payment" && value.event === "payment_recorded" && value.recipientRole === undefined) return "payment_recorded";
@@ -49,7 +51,8 @@ export function recipientAllowed(user: UserRecord | null, value: NotificationVal
 }
 
 /** Lot 25 : textes communs (pushTexts.ts) — école et prénom, ni montant ni motif. */
-export function personalText(event: PersonalEvent, message?: { senderName?: unknown; senderRole?: unknown; subject?: unknown } | null, context: PushContext = {}) {
+export function personalText(event: PersonalEvent, message?: { senderName?: unknown; senderRole?: unknown; subject?: unknown } | null, context: PushContext = {}, value: NotificationValue = {}) {
+  if (event === "first_course") return { title: "Votre premier cours", body: typeof value.body === "string" ? value.body : "Ouvrez Acadéa pour voir votre premier cours." };
   if (event === "message_received") return messagePushText(message);
   // Sans montant sur l'écran verrouillé : le détail est dans la notification ouverte dans Acadéa.
   if (event === "allocation_alert") return { title: "Acadéa — Répartition des frais", body: "Une alerte de répartition demande votre attention. Ouvrez Acadéa pour le détail." };
@@ -59,6 +62,9 @@ export function personalText(event: PersonalEvent, message?: { senderName?: unkn
 export async function handlePersonalNotification(notificationId: string, value: NotificationValue, database: Firestore = getFirestore(), messaging: Messaging = getMessaging()) {
   const event = personalEvent(value);
   if (!event) return { status: "ignored" as const };
+  // Rappel du premier cours : jamais livré après « sendBefore » (30 minutes avant le cours), même à un téléphone qui était éteint.
+  const secondsLeft = event === "first_course" ? Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000) : TTL_SECONDS;
+  if (!(secondsLeft > 0)) return { status: "ignored" as const };
   const userId = value.recipientUserId as string;
   const userSnapshot = await database.doc(`users/${userId}`).get();
   const user = userSnapshot.exists ? ({ id: userSnapshot.id, ...userSnapshot.data() } as UserRecord) : null;
@@ -90,7 +96,7 @@ export async function handlePersonalNotification(notificationId: string, value: 
     }
     const message = event === "message_received" ? (await database.doc(`messages/${value.messageId as string}`).get()).data() : undefined;
     const context = event === "message_received" ? {} : await loadPushContext(database, value.schoolId, value.studentId);
-    const text = personalText(event, message, context);
+    const text = personalText(event, message, context, value);
     const unread = (await database.collection("notifications").where("recipientUserId", "==", userId).where("read", "==", false).count().get()).data().count;
     let successCount = 0, failureCount = 0;
     for (let offset = 0; offset < tokens.length; offset += 500) {
@@ -102,7 +108,7 @@ export async function handlePersonalNotification(notificationId: string, value: 
           module: "personal", event, destination: "/dashboard", notificationId, badge: String(unread),
           ...(typeof value.messageId === "string" ? { messageId: value.messageId } : {}),
         },
-        webpush: { headers: { TTL: String(TTL_SECONDS), Urgency: "high" } },
+        webpush: { headers: { TTL: String(event === "first_course" ? Math.max(0, Math.floor((Date.parse(String(value.sendBefore)) - Date.now()) / 1000)) : TTL_SECONDS), Urgency: "high" } },
       });
       successCount += response.successCount; failureCount += response.failureCount;
       await Promise.all(response.responses.map((item, index) => (!item.success && (isInvalidTokenError(item.error?.code) || item.error?.code === "messaging/invalid-argument") && batch[index]) ? deactivateInvalidToken(database, userId, batch[index]!.id) : Promise.resolve()));

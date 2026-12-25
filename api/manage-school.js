@@ -169,7 +169,7 @@ async function receiveBiometricSync(req, res) {
     sendJson(res, 200, result);
   } catch (error) {
     if (sendRateLimitError(res, error)) return;
-    if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
+    if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code, ...(error.schoolPause === undefined ? {} : { schoolPause: error.schoolPause }) });
     if (error?.statusCode === 400) return sendJson(res, 400, { error: "Corps JSON invalide.", code: "invalid-argument" });
     const diagnostic = firebaseAdminPublicError(error, "biometric-sync");
     sendJson(res, 500, { error: diagnostic.message, code: diagnostic.code, ...(diagnostic.correlationId ? { correlationId: diagnostic.correlationId } : {}) });

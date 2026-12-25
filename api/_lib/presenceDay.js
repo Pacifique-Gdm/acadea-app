@@ -14,7 +14,7 @@ import { TERMINAL_COVERAGE, coverageOf } from "./terminalCoverage.js";
 import { composePublishedEntries, getClassSection } from "./timetableValidationBundle.js";
 
 const rowsOf = (snapshot) => snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
-const settingsId = (schoolId, yearId) => `attendance-settings__${[schoolId, yearId].map((part) => String(part).replace(/[^a-zA-Z0-9_-]/g, "_")).join("__")}`;
+export const attendanceSettingsPath = (schoolId, yearId) => `attendanceSettings/attendance-settings__${[schoolId, yearId].map((part) => String(part).replace(/[^a-zA-Z0-9_-]/g, "_")).join("__")}`;
 /** Un passage à l'heure douteuse peut appartenir à un des jours qui précèdent sa réception. */
 const UNRELIABLE_DAYS = 7;
 
@@ -31,7 +31,7 @@ export async function loadPresenceContext({ db, schoolId, school, staff = false,
   const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", yearId);
   const [classes, periods, settings, pauses, connection, terminals, doubtful] = await Promise.all([
     scoped("classes").get().then(rowsOf), scoped("schedulePeriods").get().then(rowsOf),
-    db.doc(`attendanceSettings/${settingsId(schoolId, yearId)}`).get(), readPauses(db, schoolId),
+    db.doc(attendanceSettingsPath(schoolId, yearId)).get(), readPauses(db, schoolId),
     readAttendanceConnection({ db, schoolId, timeZone }),
     db.collection("biometricTerminals").where("schoolId", "==", schoolId).get().then(rowsOf),
     db.collection("biometricPassages").where("schoolId", "==", schoolId).where("outcome", "==", "to_check").get().then(rowsOf),

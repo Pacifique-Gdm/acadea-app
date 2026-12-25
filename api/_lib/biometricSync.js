@@ -12,9 +12,11 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstSyncOf, readAttendanceConnection } from "./attendanceConnection.js";
 import { readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.js";
+import { pauseOn, schoolPauseOn, schoolPauseUntil, schoolToday } from "./leaveRules.js";
+import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPresence, terminalNotice } from "./presenceDay.js";
 import { getClassSection } from "./timetableValidationBundle.js";
-import { normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
+import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
 
 export const TERMINAL_KEY_HEADER = "x-acadea-terminal-key";
 /** Version d'Acadéa Sync (oui de Pacifique, 23/12/2026) : en-tête facultatif, ignoré par les anciens serveurs. */
@@ -360,6 +362,12 @@ export function resolveArrivalRule(settings, person, schoolDay) {
   return { schoolDay: true, lateAfter: settings.defaultLateAfter || null };
 }
 
+/** Vacances (25/12/2026) : ni présence, ni retard, ni message aux parents. Élève : sa section ; personnel : toute l'école. */
+function pausedOn(pauses, school, person, date) {
+  if (person?.type !== "student") return Boolean(schoolPauseOn(pauses, getSchoolSections(school), date));
+  return Boolean(pauseOn(pauses, normalizeSchoolSection(person.section) ?? (person.className ? getClassSection(person.className) : undefined), date) ?? schoolPauseOn(pauses, getSchoolSections(school), date));
+}
+
 /** Présent si l'arrivée est à l'heure limite ou avant, en retard après ; sans règle : présent, marqué « heure de retard non réglée ». */
 export function arrivalStatus(minutes, lateAfter) {
   const limit = parseTime(lateAfter);
@@ -431,8 +439,12 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   const school = schoolSnapshot?.exists ? schoolSnapshot.data() : null;
   if (!school || school.status !== "active") throw refuse(403, "school-inactive", "École inactive : passages refusés.");
   const schoolYearId = typeof school.activeSchoolYearId === "string" ? school.activeSchoolYearId : "";
-  if (!schoolYearId) throw refuse(409, "failed-precondition", "Aucune année scolaire active pour cette école.");
   const timeZone = resolveSchoolTimeZone(school.timeZone);
+  // Toute l'école en vacances : Acadéa Sync ne dit plus « terminal injoignable » jusqu'à cette date.
+  const pauses = await readPauses(db, schoolId);
+  const pauseUntil = schoolPauseUntil(pauses, getSchoolSections(school), schoolToday(nowMs, timeZone));
+  const schoolPause = pauseUntil ? { active: true, until: pauseUntil } : null;
+  if (!schoolYearId) throw Object.assign(refuse(409, "failed-precondition", "Aucune année scolaire active pour cette école."), { schoolPause });
   const verificationRule = VERIFICATION_RULES.includes(terminal.verificationRule) ? terminal.verificationRule : DEFAULT_VERIFICATION_RULE;
   const settingsSnapshot = await db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, schoolYearId)}`).get();
   const settings = settingsSnapshot.exists ? settingsSnapshot.data() : undefined;
@@ -484,7 +496,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     else if (!person) outcome = "unknown_person";
     else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      rule = resolveArrivalRule(settings, person.type === "student" ? person : null, time.schoolDay);
+      rule = resolveArrivalRule(settings, person.type === "student" ? person : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
       if (!rule.schoolDay) outcome = "not_school_day";
       else {
         const computed = arrivalStatus(time.minutes, rule.lateAfter);
@@ -571,7 +583,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
   const report = payload.passages.length ? null : readCoverageHeaders(headers, nowMs);
   if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
-  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...(report ? { statusRecorded: report.ok } : {}) };
+  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, schoolPause, ...(report ? { statusRecorded: report.ok } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -1107,6 +1119,8 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
   const nowIso = new Date(nowMs).toISOString();
   const passageRef = db.doc(`biometricPassages/${body.passageId}`);
 
+  const pauses = await readPauses(db, schoolId);
+
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(passageRef);
     const passage = snapshot.exists ? snapshot.data() : null;
@@ -1123,7 +1137,7 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
     const weekday = SCHOOL_DAYS[new Date(`${passage.correctedLocalDate}T12:00:00Z`).getUTCDay()] ?? null;
     if (student && student.schoolYearId !== passage.schoolYearId) throw refuse(409, "failed-precondition", "L'élève n'est plus dans l'année de ce passage.");
     const settingsSnapshot = await transaction.get(db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, passage.schoolYearId)}`));
-    const rule = resolveArrivalRule(settingsSnapshot.exists ? settingsSnapshot.data() : undefined, student ? { className: student.className, option: student.option } : null, weekday);
+    const rule = resolveArrivalRule(settingsSnapshot.exists ? settingsSnapshot.data() : undefined, student ? { className: student.className, option: student.option } : null, pausedOn(pauses, actor.school, { ...(student ?? {}), type: passage.personType }, passage.correctedLocalDate) ? null : weekday);
     const outcome = rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
 
     let attendanceWritten = false;
@@ -1209,7 +1223,7 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
   const found = await db.collection("biometricPassages").where("schoolId", "==", schoolId).where("personNumber", "==", number).get();
   const pending = found.docs.map((doc) => doc.data()).filter((passage) => passage.outcome === "unknown_person" && !passage.resolution).slice(0, 500);
   const summary = { counted: 0, attendanceWritten: 0, manualKept: 0, skipped: 0 };
-  const settingsCache = new Map();
+  const settingsCache = new Map(), pauses = pending.length ? await readPauses(db, schoolId) : [];
   const countedLater = { by: caller.uid, byRole: caller.role, byName: actor.name, at: nowIso };
 
   for (const passage of pending) {
@@ -1226,7 +1240,7 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     let outcome; let status = null; let arrival = { schoolDay: true, lateAfter: null };
     if (!verificationOk) outcome = rule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option } : null, weekday);
+      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option } : null, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
       if (!arrival.schoolDay) outcome = "not_school_day";
       else {
         const [h, m] = String(passage.localTime).split(":").map(Number);

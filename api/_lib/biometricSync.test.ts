@@ -491,6 +491,14 @@ describe("droits de l'école selon la personne qui a pointé", () => {
     await expect(accept(all.db, ddAll, all.student)).resolves.toMatchObject({ attendanceWritten: true });
   });
 
+  it("25/12/2026 : passage accepté ou numéro attribué pour un jour de vacances de sa section : ni présence, ni retard", async () => {
+    const pause = { "schoolPauses/n": { schoolId: "school-a", name: "Vacances", ranges: [{ section: "Primaire", from: "2026-12-14", to: "2026-12-15" }] } };
+    const { db, rows, student } = await setup(pause);
+    await expect(accept(db, ddPrimaire, student)).resolves.toMatchObject({ attendanceWritten: false });
+    await assign(db, ddPrimaire, "student", "stu-2", "88");
+    expect([...rows.keys()].filter((key) => key.startsWith("attendance/"))).toEqual([]);
+  });
+
   it("Directeur de discipline : élève d'une AUTRE section refusé, enseignant refusé, sans section refusé", async () => {
     const { db, rows, student, teacher, unknown } = await setup();
     await expect(accept(db, ddSecondaire, student)).rejects.toMatchObject({ statusCode: 403 });
@@ -1178,6 +1186,25 @@ describe("version d'Acadéa Sync : en-tête facultatif, gardée par appareil (ou
 
   it("un champ « syncVersion » dans le corps reste refusé : la version passe seulement par l'en-tête", () => {
     expect(() => validateSyncPayload({ ...body([]), syncVersion: "1.4.2" })).toThrow(/Champ refusé : syncVersion/);
+  });
+});
+
+describe("vacances : ce que reçoit Acadéa Sync, et aucun retard pour les élèves en pause (25/12/2026)", () => {
+  const pause = (section: string | null, from = "2026-12-14", to = "2026-12-18") => ({ "schoolPauses/n": { schoolId: "school-a", name: "Vacances", ranges: [{ section, from, to }] } });
+  const send = (db: unknown, passages: Row[] = []) => receive(db, KEY_A, body(passages), Date.parse("2026-12-14T09:00:00Z"));
+  it("« schoolPause » : actif seulement si TOUTES les sections sont en pause ; aussi dans le refus « aucune année active »", async () => {
+    await expect(send(fakeDb(seed()).db)).resolves.toMatchObject({ ok: true, schoolPause: null });
+    await expect(send(fakeDb({ ...seed(), ...pause(null) }).db)).resolves.toMatchObject({ schoolPause: { active: true, until: "2026-12-18" } });
+    await expect(send(fakeDb({ ...seed(), ...pause(null, "2026-12-15") }).db)).resolves.toMatchObject({ schoolPause: null });
+    const school = seed()["schools/school-a"];
+    for (const [extra, expected] of [[pause(null), { active: true, until: "2026-12-18" }], [{}, null]] as const)
+      await expect(send(fakeDb({ ...seed(), ...extra, "schools/school-a": { ...school, activeSchoolYearId: "" } }).db)).rejects.toMatchObject({ statusCode: 409, schoolPause: expected });
+  });
+  it("élève en retard un jour de pause de SA section : passage gardé, aucune présence ni retard ; une autre section compte", async () => {
+    const late = [event("1", "2026-12-14T09:30:00+01:00")];
+    const closed = fakeDb({ ...seed(), ...pause("Primaire") });
+    await expect(send(closed.db, late)).resolves.toMatchObject({ saved: 1, notSchoolDay: 1, attendanceWritten: 0 });
+    await expect(send(fakeDb({ ...seed(), ...pause("Secondaire") }).db, late)).resolves.toMatchObject({ saved: 1, notSchoolDay: 0, attendanceWritten: 1 });
   });
 });
 
