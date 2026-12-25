@@ -1329,15 +1329,14 @@ html.dark {
 .relief-tableau :is(th, td) { padding-left: 4px; padding-right: 4px; }
 .relief-tableau th { font-size: 10.5px; }
 .relief-barre-place { height: 12px; margin-top: 8px; }
-/* Horaire publié : barre du bas du tiroir épaisse et toujours visible, au téléphone aussi. */
-[aria-label="Faire défiler le tableau horizontalement"] { scrollbar-width: auto; }
-[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar { height: 12px; }
-[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar-track { border-radius: 99px; background: #e2e8f0; }
-[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar-thumb { border: 2px solid #e2e8f0; border-radius: 99px; background: #64748b; }
+/* Horaire publié : barre du bas du tiroir épaisse et toujours visible, au téléphone aussi (dessinée, donc visible sur iPhone). */
+[aria-label="Faire défiler le tableau horizontalement"] { scrollbar-width: none; }
+[aria-label="Faire défiler le tableau horizontalement"]::-webkit-scrollbar { display: none; }
 .relief-barre-place[hidden] { display: none; }
 .barre-tableau > .relief-barre-place { margin: 6px 0; }
 .relief-barre { position: relative; height: 12px; border-radius: 99px; background: var(--relief-creux); cursor: pointer; touch-action: none; }
 .relief-barre--fixe { position: fixed; z-index: 10; }
+.relief-barre--pied { position: sticky; left: 0; width: 100%; }
 .relief-barre > div { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 99px; background: var(--relief-poignee); }
 @media (min-width: 640px) {
   .relief-page { --relief-espace: 16px; }

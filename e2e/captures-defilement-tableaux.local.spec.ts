@@ -191,3 +191,29 @@ test("vidéo : Horaire publié sur téléphone, comme sur iPhone", async ({ brow
   await rename(await video.path(), join(OUT, `video-${AVANT ? "avant" : "apres"}-horaire-iphone.webm`));
   if (!AVANT) expect(reculs).toBe(0); else console.log(`AVANT : ${reculs} retours en arrière`);
 });
+
+// La barre dessinée fait bouger le tableau quand on la tire, et seulement là ; elle reste entièrement visible.
+for (const scene of SCENES) test(`${scene} : tirer la barre fait glisser le tableau`, async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  await page.route("**/publishedTimetableService.ts*", (route) => route.fulfill({ contentType: "application/javascript", body: SERVICE }));
+  await page.goto(`/e2e/fixtures/defilement-tableaux.html?scene=${scene}`);
+  if (scene === "horaire") await page.getByRole("button", { name: /Horaire publié/ }).click();
+  await expect(page.locator("table").first()).toBeVisible();
+  await page.waitForTimeout(700);
+  const poignee = page.locator(scene === "seul" || scene === "groupe" ? "[data-sticky-scrollbar] [role=scrollbar] > div" : ".relief-barre > div").first();
+  const boite = (await poignee.boundingBox())!, position = () => page.locator("table").first().evaluate((el) => el.parentElement!.scrollLeft);
+  expect(boite.y + boite.height, "barre visible en bas de l'écran").toBeLessThanOrEqual(844);
+  expect(boite.height).toBeGreaterThan(7);
+  const x = boite.x + 10, y = boite.y + boite.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  expect(await position(), "poser le doigt sur la poignée ne fait pas sauter le tableau").toBe(0);
+  await page.mouse.move(x + 60, y, { steps: 12 });
+  const apres = (await poignee.boundingBox())!, atteint = await position();
+  await page.mouse.up();
+  expect(Math.abs(apres.x - boite.x - 60), "la poignée reste sous le doigt").toBeLessThan(2);
+  expect(atteint).toBeGreaterThan(100);
+  await page.waitForTimeout(400);
+  expect(await position(), "le tableau reste où on l'a mis").toBe(atteint);
+  await context.close();
+});

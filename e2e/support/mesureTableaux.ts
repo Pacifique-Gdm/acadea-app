@@ -44,7 +44,10 @@ export async function mesurerTableaux(): Promise<MesureTableau[]> {
     const pied = dessus.querySelector<HTMLElement>('[aria-label="Faire défiler le tableau horizontalement"]');
     let barre = "absente";
     if (rail) { const r = rail.getBoundingClientRect(), p = rail.firstElementChild!.getBoundingClientRect(); barre = r.top < -1 || r.bottom > innerHeight + 1 ? "hors de l'écran" : rail.closest("[data-group-scrollbar]") || Math.abs(p.right - r.right) < 2 ? "suit" : `en retard de ${Math.round(r.right - p.right)}`; }
-    else if (pied) barre = pied.scrollWidth - pied.clientWidth - pied.scrollLeft < 2 ? "suit" : "en retard";
+    else if (pied) {
+      const trait = pied.querySelector<HTMLElement>(".relief-barre"), r = trait?.getBoundingClientRect(), p = trait?.firstElementChild?.getBoundingClientRect();
+      if (r && p && r.height > 0) barre = r.top < -1 || r.bottom > innerHeight + 1 ? "hors de l'écran" : pied.scrollWidth - pied.clientWidth - pied.scrollLeft < 2 && Math.abs(p.right - r.right) < 2 ? "suit" : "en retard";
+    }
     // Largeurs figées = largeurs naturelles : rien ne change à l'œil. Comparaison dans la même image, puis remise en place.
     const cols = table.querySelector("colgroup[data-largeurs-fixes]"), style = table.style, avant = { l: style.tableLayout, w: style.width }; let ecartNaturel = 0;
     if (cols) {
