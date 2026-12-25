@@ -99,7 +99,13 @@ export async function parcourirRangees(p) {
     if (v(C.case).length) out.push('(case) 0|'); return out; }, CHAMPS);
   async function agir(jeton) { const [, sorte, i, valeur] = jeton.match(JETON); await page.evaluate((q) => { document.querySelectorAll('[data-champ]').forEach((x) => x.removeAttribute('data-champ')); const top = [...document.querySelectorAll('[data-drawer-panel],[role="dialog"]')].filter((x) => x.getClientRects().length).at(-1) ?? document; [...top.querySelectorAll(q)].filter((x) => x.getClientRects().length && !x.disabled).forEach((x, n) => x.setAttribute('data-champ', String(n))); }, CHAMPS[sorte]);
     const f = page.locator(`[data-champ="${i}"]`).first(); if (!(await f.count())) return null; if (sorte === 'recherche') { await f.fill(valeur, { timeout: 4000 }); await page.waitForTimeout(1300); } else if (sorte === 'liste') await f.selectOption({ index: Number(valeur) }, { timeout: 4000 }); else await f.click({ timeout: 4000, force: true }); return settle(); }
-  async function open() { await page.goto(p.accueil, { waitUntil: 'domcontentloaded', timeout: 60000 }); await page.locator('.mobile-bottom-navigation__item').first().waitFor({ timeout: 60000 }); await base(); }
+  async function open() {
+    await page.goto(p.accueil, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    // Émulateurs trop lents : l'écran « Votre session reste active » propose « Réessayer ». Trois essais au plus, puis la mesure est ratée.
+    const barre = page.locator('.mobile-bottom-navigation__item').first();
+    for (let essai = 0; essai < 3; essai++) { if (await barre.waitFor({ timeout: 40000 }).then(() => true, () => false)) break; await page.getByRole('button', { name: 'Réessayer', exact: true }).click({ timeout: 2000 }).catch(() => {}); }
+    await barre.waitFor({ timeout: 40000 }); await base();
+  }
   async function replay(tab, path, reload) { if (reload || !(await closeAll())) await open(); else if (tabsSeen.length > 1) { await toTab(tabsSeen.find((t) => t !== tab)); } let st = await toTab(tab);
     for (const label of path) { if (JETON.test(label)) { st = await agir(label).catch(() => null); if (!st) return null; continue; } let f = st.buttons.find((b) => b.label === label); for (let i = 0; !f && i < 6; i++) { await page.waitForTimeout(400); st = await settle(); f = st.buttons.find((b) => b.label === label); } if (!f) return reload ? null : replay(tab, path, true); await press(f.id); st = await settle(); } return st; }
   const same = (a, b) => a.layers.join('>') === b.layers.join('>') && a.heads === b.heads, done = new Set();

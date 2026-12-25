@@ -69,7 +69,7 @@ describe("écrans par rôle (droits visibles)", () => {
   it("Conseiller : « Enregistrer » et « Envoyer » en deux parts égales ; Envoyer éteint sans enseignant", () => {
     expect(visits).toContain("« Enregistrer » : la direction des études et l'administrateur voient la fiche. « Envoyer » : l'enseignant la voit aussi et peut répondre.");
     expect(visits).toContain("disabled={saving || !editing.input.classId || !editing.input.teacherId}");
-    expect(read("src/modules/advisors/VisitUi.tsx")).toContain('grid grid-cols-2 gap-2');
+    expect(read("src/modules/advisors/VisitUi.tsx")).toContain('grid auto-cols-fr grid-flow-col gap-2');
   });
 
   it("suppression : question avant, avertissement si l'enseignant a répondu", () => {

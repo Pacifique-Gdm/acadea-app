@@ -62,7 +62,8 @@ async function parcours(browser: Browser, f: Fixture, key: string, taille: numbe
 // Hauteur : un bouton placé SOUS une liste ou un message descend quand la liste se remplit. Chaque cas connu est nommé ici.
 const SOUS_LES_DONNEES: Array<[RegExp, string]> = [
   [/coordination\/Coordination(Control|Students|Menu)/, "pages « Précédente / Suivante » et lignes sous le tableau"],
-  [/menu\/(PersonnelDrawerContent|RubricCatalogPanel|FeeAllocationDrawer|AllocationActionButton)/, "sous la liste du personnel, l'assistant d'activation ou le tableau"],
+  [/messages\/MessageReplyBox/, "sous les messages qui arrivent au-dessus"],
+  [/menu\/(PersonnelDrawerContent|RubricCatalogPanel|FeeAllocationDrawer|FeeAllocationSharing|AllocationActionButton)/, "sous la liste du personnel, l'assistant d'activation ou le tableau"],
   [/studies\/(GradePublicationClasses|SchoolCalendarDrawer)|secretary\/SecretaryMedicalTools|parent\/ParentPortal/, "boutons de chaque ligne ou sous le calendrier"],
   [/discipline\/AttendanceSettingsDrawer/, "sous les réglages de chaque classe, remplis une fois les droits connus"],
   [/dashboard\/Dashboard|ui\/SphereGrid/, "Accueil : sous les cartes, les graphiques ou l'alerte « classes sans titulaire »"],
@@ -71,6 +72,18 @@ const SOUS_LES_DONNEES: Array<[RegExp, string]> = [
 // Réponse envoyée par l'enseignant : l'étiquette « à lire » de son outil disparaît, c'est la suite de son geste.
 const suiteDUnEnvoi = (item: Trouve) => /> Répondre$/.test(item.etape) && /MenuFamilies|LogoutButton/.test(item.fichier);
 const permis = (item: Trouve) => item.sorte === "hauteur" && (suiteDUnEnvoi(item) || Math.abs(item.a - item.de) <= 6 || item.depuis < 100 || SOUS_LES_DONNEES.some(([fichier]) => fichier.test(item.fichier)));
+
+// Deux rangées voisines voulues : des onglets au-dessus du contenu qu'ils changent, ou un champ de formulaire avec son bouton. Aucune autre.
+const RANGEES_VOULUES: Array<[RegExp, string]> = [
+  [/^Voir la fiche \| Valider \/\/ Tableau de cotes/, "les onglets appartiennent à la fiche ouverte dessous"],
+  [/^Lier à un élève \(facultatif\) \/\/ Annuler/, "partie du formulaire à déplier, puis les boutons du formulaire"],
+  [/^Motif \| Ajouter \/\/ Type de sanction \| Ajouter$/, "deux champs différents, chacun avec son bouton"],
+  [/\| Ajouter l'option \/\/ Supprimer la catégorie/, "champ à remplir, puis les boutons du bas"],
+  [/^Retirer \/\/ .*Ajouter$/, "lien de la ligne, puis un champ à remplir"],
+  [/^Annuler \| Enregistrer \/\/ Générer un mot de passe$/, "aide du champ « Mot de passe », dans l'autre partie du tiroir"],
+  [/^Campagnes \| (Nouvelle campagne|Modifier) \| Statistiques \/\/ Nouvelle campagne$/, "onglets, puis le bouton à côté du nombre de campagnes"],
+];
+const voulu = (item: Defaut) => item.sorte === "empilées" && RANGEES_VOULUES.some(([texte]) => texte.test(item.texte));
 
 const results = new Map<string, Promise<Bilan>>();
 test.beforeAll(async ({ browser }) => {
@@ -96,7 +109,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 // Un seul test : après un échec, Playwright relance le fichier entier, donc tous les parcours.
-test("boutons stables : même place et même largeur avant et après l'arrivée des données", async () => {
+test("boutons : une seule ligne, texte entier, icône collée ; même place et même largeur avant et après l'arrivée des données", async () => {
   test.setTimeout(2_300_000);
   for (const { nom } of passages) {
     const bilan = await results.get(nom)!;
@@ -105,6 +118,8 @@ test("boutons stables : même place et même largeur avant et après l'arrivée 
     expect.soft(bilan.vues, `${nom} : au moins une vue mesurée par onglet`).toBeGreaterThanOrEqual(bilan.onglets.length);
     expect.soft(bilan.retards, `${nom} : données vraiment retardées`).toBeGreaterThan(bilan.onglets.length);
     expect.soft(bilan.rates, `${nom} : mesures ratées (écran non chargé)`).toEqual([]);
+    expect.soft(bilan.barres, `${nom} : barres de boutons mesurées`).toBeGreaterThan(0);
+    expect.soft(bilan.defauts.filter((item) => !voulu(item)).map((item) => `${item.etape} : ${item.sorte} « ${item.texte} » ${item.detail} ${item.fichier}`), `${nom} : une ligne, texte entier, même police, icône collée`).toEqual([]);
     expect.soft(bilan.mouvements.filter((item) => !permis(item)).map((item) => `${item.etape} : ${item.sorte} « ${item.avant} » → « ${item.apres} » (${item.de} → ${item.a} px) ${item.fichier}`), `${nom} : boutons qui bougent sans geste`).toEqual([]);
   }
 });

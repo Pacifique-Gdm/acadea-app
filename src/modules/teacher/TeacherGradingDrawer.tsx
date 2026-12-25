@@ -43,7 +43,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { BackLevel } from "../../components/ui/drawerLevel";
-import { ButtonBar } from "../../components/ui/ButtonBar";
+import { BarGroup, ButtonBar } from "../../components/ui/ButtonBar";
 
 type Draft = { score: string; status: GradeEntry["status"] };
 type PendingTransition = { type: "close" | "assignment" | "slot" | "titular"; value?: string };
@@ -273,15 +273,15 @@ export function TeacherGradingDrawer({ user, school, year, portalData, onClose }
     <ErrorNotice error={rosterError} onRetry={retryRoster} load="Les élèves du cours n'ont pas pu être chargés" />
     {success && <Notice tone="info" role="status">{success}</Notice>}
     {data && !loadFailed && <div className="grid gap-4">
-      <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className={titularView ? "secondary-button w-full justify-center" : "primary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "false" })}>Mes cotations</button><button type="button" className={titularView ? "primary-button w-full justify-center" : "secondary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "true" })}>Ma classe titulaire</button></ButtonBar>
-      {titularView ? renderTitularView() : assignments.length === 0 ? <p className="rounded bg-slate-50 p-4">Aucun cours ne vous a encore été affecté par la Direction des études.</p> : <>
+      {/* Téléphone (25/12/2026) : onglets, Cours et Période sur une seule ligne qui défile. */}
+      <ButtonBar className="grid min-w-0 gap-4"><BarGroup className="grid grid-cols-2 gap-2"><button type="button" className={titularView ? "secondary-button w-full justify-center" : "primary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "false" })}>Mes cotations</button><button type="button" className={titularView ? "primary-button w-full justify-center" : "secondary-button w-full justify-center"} onClick={() => requestTransition({ type: "titular", value: "true" })}>Ma classe titulaire</button></BarGroup>
         {/* Ordinateur : Cours et Période sur une seule ligne (data-drawer-line, styles.css). */}
-        <div className="grid gap-4" data-drawer-line>
-        <ButtonBar phoneOnly>
+        {!titularView && assignments.length > 0 && <BarGroup className="grid gap-4" data-drawer-line>
         <label className="grid gap-1 text-sm font-semibold" data-line="list">Cours<select className="input" value={assignment?.id} disabled={saving} onChange={(event) => requestTransition({ type: "assignment", value: event.target.value })}>{assignments.map((item) => <option key={item.id} value={item.id}>{data.subjects.find((candidate) => candidate.id === item.subjectId)?.name} — {data.classes.find((candidate) => candidate.id === item.classId)?.name}</option>)}</select></label>
         <label className="grid gap-1 text-sm font-semibold" data-line="list">Période<select className="input" value={slot} disabled={saving} onChange={(event) => requestTransition({ type: "slot", value: event.target.value })}>{editableGradingSlots.map((value) => <option key={value} value={value}>{gradingSlotLabels[value]}</option>)}</select></label>
-        </ButtonBar>
-        </div>
+        </BarGroup>}
+      </ButtonBar>
+      {titularView ? renderTitularView() : assignments.length === 0 ? <p className="rounded bg-slate-50 p-4">Aucun cours ne vous a encore été affecté par la Direction des études.</p> : <>
         <div className="rounded border bg-white p-3"><p className="font-bold">{subject?.name} — {schoolClass?.name} · {gradingSlotLabels[slot]}</p><div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><input className="input" type="number" min="0.01" step="0.01" aria-label="Cote maximale" value={maxScore} readOnly={Boolean(config) && !editingMaxScore} onChange={(event) => setMaxScore(event.target.value)} /><button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => { setEditingMaxScore(true); setConfirmation("maximum"); setConfirmationText(""); setSuccess(""); }}>{maxScoreActionLabel(Boolean(config))}</button></div>{confirmationPanel("maximum")}</div>
         <p className="text-sm font-semibold">{progress.graded} / {progress.total} élèves cotés · {progress.status}</p>
         {loading && <LoadingSkeleton label="Chargement des cotes…" shape="rows" />}

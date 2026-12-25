@@ -176,7 +176,7 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
       <div className="space-y-3 border-b border-slate-100 bg-white pb-3">
         {/* Ordinateur : toutes les commandes sur une seule ligne (data-drawer-line, styles.css). Téléphone : inchangé. */}
         <div className="space-y-3" data-drawer-line="tight">
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
+        <div className="grid min-w-0 gap-2" data-drawer-line-group data-parents-recherche>
           <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="search">
             <span className={phone ? "sr-only" : undefined}>
               Recherche
@@ -194,8 +194,9 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
               />
             </span>
           </label>
-          {(onCreateParent || onDeleteParent) && (
-            <ButtonBar className="flex min-w-0 flex-col gap-2 self-end sm:flex-row sm:items-center sm:justify-end" data-drawer-line-group data-parents-boutons>
+        </div>
+
+        <ButtonBar className="flex min-w-0 items-end gap-2" data-drawer-line-group data-parents-boutons>
               {onCreateParent && (
                 <button onClick={onCreateParent} aria-label="Créer un parent" data-line="button" type="button" className="primary-button w-full justify-center whitespace-nowrap sm:w-auto">
                   <Plus className="h-4 w-4" /> {phone ? "Créer" : "Créer un parent"}
@@ -203,15 +204,10 @@ export function ParentsDirectoryDrawer({ parents, students, school, year, school
               )}
               {onDeleteParent && (
                 <button onClick={onDeleteParent} aria-label="Supprimer un parent" data-line="button" type="button" className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 sm:w-auto">
-                  <Trash2 className="h-4 w-4" /> {phone ? "Supp." : "Supprimer un parent"}
+                  <Trash2 className="h-4 w-4" /> {phone ? "Supprimer" : "Supprimer un parent"}
                 </button>
               )}
-            </ButtonBar>
-          )}
-        </div>
-
-        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]" data-drawer-line-group data-parents-ligne>
-          <label className="grid min-w-0 gap-1 text-sm font-semibold text-slate-700" data-line="list">
+          <label className="grid min-w-0 gap-1 sm:flex-1 text-sm font-semibold text-slate-700" data-line="list">
             <span className={phone ? "sr-only" : undefined}>
               Classe
             </span>

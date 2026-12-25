@@ -78,7 +78,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { StatusLoading } from "../../components/ui";
-import { ButtonBar } from "../../components/ui/ButtonBar";
+import { BarGroup, ButtonBar } from "../../components/ui/ButtonBar";
 
 /** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
 const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
@@ -1739,7 +1739,9 @@ export function PlatformModule({
             </label>
             {/* Ordinateur : les 4 onglets, un trait, puis les 4 boutons sur une seule ligne (data-drawer-line, styles.css). */}
             <div className="grid gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm" data-drawer-line>
-              <ButtonBar className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" data-line="tabs">
+              {/* Téléphone (25/12/2026) : onglets et boutons sur une seule ligne qui défile. */}
+              <ButtonBar phoneOnly>
+              <BarGroup className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" data-line="tabs">
                 {(["overview", "info", "admins", "history"] as SchoolDetailTab[]).map((tab) => (
                   <button
                     key={tab}
@@ -1753,8 +1755,8 @@ export function PlatformModule({
                     {schoolTabLabel(tab)}
                   </button>
                 ))}
-              </ButtonBar>
-              <ButtonBar className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
+              </BarGroup>
+              <BarGroup className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
                 <button onClick={() => openSchoolEditDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">Modifier</button>
                 <button onClick={() => requestSchoolStatusChange(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
                   {drawerSchool.status === "active" ? "Suspendre" : "Réactiver"}
@@ -1765,6 +1767,7 @@ export function PlatformModule({
                 <button onClick={() => openDeleteSchoolDialog(drawerSchool)} className="inline-flex min-w-0 items-center justify-center rounded bg-red-50 px-2 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 sm:px-3 sm:text-sm" type="button">
                   Supprimer
                 </button>
+              </BarGroup>
               </ButtonBar>
             </div>
             {schoolDetailLoading && (

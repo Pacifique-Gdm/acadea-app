@@ -178,8 +178,7 @@ export function ClassVisitsContent({ scope, overview, canWrite, readOnlyYear = f
       <VisitBody visit={selected} />
       <VisitReply visit={selected} />
       {authorWrites
-        ? <>{pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>Télécharger le PDF</VisitButton>}
-          <TwoButtons><VisitButton icon={Pencil} onClick={() => startEdit(selected)}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons></>
+        ? <TwoButtons>{pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>PDF</VisitButton>}<VisitButton icon={Pencil} onClick={() => startEdit(selected)}>Modifier</VisitButton><VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons>
         : mayDelete(selected)
           ? <TwoButtons>{pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>PDF</VisitButton>}<VisitButton danger icon={Trash2} onClick={() => setDeleting(selected)}>Supprimer</VisitButton></TwoButtons>
           : pdf && <VisitButton primary icon={Download} onClick={() => downloadPdf(selected)}>Télécharger le PDF</VisitButton>}

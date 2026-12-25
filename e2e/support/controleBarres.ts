@@ -26,7 +26,8 @@ export function outilBarres() {
     const bars = [...top.querySelectorAll("[data-button-bar]")].filter((bar) => shown(bar) && units(bar).length > 0);
     for (const bar of bars) {
       const list = units(bar), nom = list.map(words).join(" | "), box = bar.getBoundingClientRect(), style = getComputedStyle(bar);
-      const rows = lines(list); if (rows > 1) add("lignes", bar, nom, `${rows} lignes`);
+      const rows = lines(list), groupes = list.some((el) => el.hasAttribute("data-bar-group")); // ordinateur : un groupe (onglets, filtres) garde sa ligne
+      if (rows > 1 && !groupes) add("lignes", bar, nom, `${rows} lignes`);
       if (phone) {
         const size = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.875;
         const fonts = new Set([...bar.querySelectorAll("button, a, select, input:not([type=checkbox]):not([type=radio])")].filter(shown).map((el) => parseFloat(getComputedStyle(el).fontSize)));
@@ -34,7 +35,7 @@ export function outilBarres() {
       }
       // Tout tient : les boutons vont d'un bord à l'autre de la barre.
       const only = list.every((el) => el.matches("button, a, label, [role=button]"));
-      if (rows === 1 && only && list.length > 1 && bar.scrollWidth <= bar.clientWidth + 1) {
+      if (rows === 1 && only && !bar.closest("td") && list.length > 1 && bar.scrollWidth <= bar.clientWidth + 1) {
         const left = Math.min(...list.map((el) => el.getBoundingClientRect().left)) - box.left - parseFloat(style.paddingLeft), right = box.right - parseFloat(style.paddingRight) - Math.max(...list.map((el) => el.getBoundingClientRect().right));
         if (left + right > 12) add("largeur", bar, nom, `${Math.round(left + right)} px vides sur ${Math.round(box.width)}`);
       }
@@ -52,7 +53,7 @@ export function outilBarres() {
       if (!shown(el) || el.closest("table, [data-drawer-head]")) continue;
       const nom = words(el), r = el.getBoundingClientRect(), s = getComputedStyle(el), rects = written(el);
       // « Supp. », « Modif. » : un mot coupé par un point. Les phrases (cartes, lignes de liste) finissent par un point, pas un bouton.
-      if (nom.length <= 28 && r.height <= 60 && /(^|\s)[A-Za-zÀ-ÿ]{2,}\.(\s|$)/.test(nom)) add("abrégé", el, nom, "");
+      if (nom.length <= 28 && !/^(lun|mar|mer|jeu|ven|sam|dim)\. \d/i.test(nom) && r.height <= 60 && /(^|\s)[A-Za-zÀ-ÿ]{2,}\.(\s|$)/.test(nom)) add("abrégé", el, nom, "");
       if (!rects.length) continue;
       if (el.closest("[data-button-bar]") && (rects.some((x) => x.left < r.left - 1 || x.right > r.right + 1) || (phone && Math.max(...rects.map((x) => x.top)) - Math.min(...rects.map((x) => x.top)) > 10))) add("coupé", el, nom, "");
       const icon = [...el.querySelectorAll("svg")].find(shown);

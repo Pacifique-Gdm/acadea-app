@@ -1,6 +1,11 @@
 // Défilement et fondu de la barre de boutons (voir ButtonBar.tsx). Séparé de React : l'Aperçu PDF (utils/pdf.ts) s'en sert aussi.
 export type BarEdges = { left: number; right: number };
 
+/** Boutons d'une barre ; un groupe (BarGroup) s'efface, ses boutons comptent comme ceux de la barre. */
+export function barItems(bar: Element): Element[] {
+  return [...bar.children].flatMap((child) => child.hasAttribute("data-bar-group") ? barItems(child) : [child]);
+}
+
 /** Côtés où il reste des boutons à voir (« left », « right », « left right » ou rien). */
 export function hiddenSides(scrollLeft: number, visibleWidth: number, fullWidth: number) {
   const sides: string[] = [];
@@ -70,7 +75,7 @@ export function followBar(bar: HTMLElement): () => void {
     if (bar.getAttribute("data-more") !== sides) bar.setAttribute("data-more", sides);
     if (!sides) return;
     const rem = root();
-    const edges = bar.getBoundingClientRect(), items = [...bar.children].map((child) => child.getBoundingClientRect());
+    const edges = bar.getBoundingClientRect(), items = barItems(bar).map((child) => child.getBoundingClientRect());
     for (const side of ["left", "right"] as const) bar.style.setProperty(`--fade-${side}`, `${fadeWidth(edges, items, side, rem)}px`);
   };
   const hint = () => {
@@ -79,7 +84,7 @@ export function followBar(bar: HTMLElement): () => void {
     bar.style.setProperty("--bar-room", "0px");
     if (bar.scrollWidth <= bar.clientWidth + 1) return;
     const start = bar.getBoundingClientRect().left - bar.scrollLeft;
-    const items = [...bar.children].map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
+    const items = barItems(bar).map((child) => child.getBoundingClientRect()).filter((rect) => rect.width > 1).map((rect) => ({ left: rect.left - start, right: rect.right - start }));
     bar.style.setProperty("--bar-room", `${hintRoom(bar.clientWidth, items, root())}px`);
     if (bar.scrollLeft !== left) bar.scrollLeft = left;
   };
@@ -95,10 +100,10 @@ export function followBar(bar: HTMLElement): () => void {
   const resized = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => place()); };
   bar.addEventListener("scroll", mark, { passive: true });
   const sizes = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(resized);
-  const watchSizes = () => { sizes?.disconnect(); sizes?.observe(bar); for (const child of bar.children) sizes?.observe(child); };
+  const watchSizes = () => { sizes?.disconnect(); sizes?.observe(bar); for (const child of barItems(bar)) sizes?.observe(child); };
   watchSizes();
   const changes = typeof MutationObserver === "undefined" ? undefined : new MutationObserver((records) => {
-    if (records.some(({ type, target }) => type === "childList" && target === bar)) { watchSizes(); place(true); } else { reservePlace(bar); mark(); }
+    if (records.some(({ type, target }) => type === "childList" && (target === bar || (target as Element).hasAttribute("data-bar-group")))) { watchSizes(); place(true); } else { reservePlace(bar); mark(); }
   });
   changes?.observe(bar, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-reserve"] });
   let keyboard = false;

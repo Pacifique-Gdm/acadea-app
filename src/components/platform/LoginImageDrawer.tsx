@@ -170,7 +170,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
         </div>
       )}
 
-      <ButtonBar className="grid gap-2">
+      <ButtonBar className="flex gap-2">
         <button type="button" className="primary-button w-full justify-center disabled:opacity-50" disabled={!draft || saving || compressing} onClick={() => { setPending("save"); setMessage(""); setError(""); }}>
           <CheckCircle2 className="h-4 w-4" /> Enregistrer l'image
         </button>
