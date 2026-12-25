@@ -87,7 +87,7 @@ for (const [width, height, theme] of [[320, 720, "clair"], [320, 720, "sombre"],
     await expect(row(page, "Caissier")).toContainText("Lundi à samedi");
     // Exception d'une seule personne.
     await button(page, "Ajouter une exception").click();
-    await page.getByLabel("Personne", { exact: true }).selectOption({ label: "Mbuyi Kalala Jeanne · Caissier" });
+    await page.getByRole("combobox").selectOption({ label: "Mbuyi Kalala Jeanne · Caissier" });
     await page.getByLabel(/^Heures propres/).check();
     await page.getByLabel("Arrivée", { exact: true }).fill("15:00"); await page.getByLabel("Fin", { exact: true }).fill("08:00");
     await button(page, "Enregistrer").click();
