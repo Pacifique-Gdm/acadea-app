@@ -23,10 +23,10 @@ export const PUBLISH_CONFIRMATION = "PUBLIER CE MODÈLE DE RÉPARTITION";
 
 /** Deux boutons : 50/50 par défaut ; le texte le plus long prend plus de place, chacun sur une seule ligne. */
 const twoButtons = { className: "grid min-w-0 grid-cols-2 gap-2", style: { gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" } };
-const pairButton = "w-full justify-center whitespace-nowrap px-2 max-sm:text-xs max-[359px]:px-1 max-[359px]:text-[11px]";
-/** « Ajouter une sous-rubrique » / « Retirer la rubrique » : 50/50 ; sous 360 px le texte passe à la ligne dans le bouton (jamais coupé). */
+const pairButton = "w-full justify-center whitespace-nowrap px-2";
+/** « Ajouter une sous-rubrique » / « Retirer la rubrique » : 50/50  ; au téléphone, la barre commune défile si la place manque (24/12/2026). */
 const rubricPair = "grid min-w-0 grid-cols-2 gap-2";
-const rubricButton = "secondary-button w-full min-w-0 justify-center whitespace-nowrap px-2 text-center max-sm:text-xs max-[359px]:whitespace-normal max-[359px]:px-1";
+const rubricButton = "secondary-button w-full min-w-0 justify-center whitespace-nowrap px-2 text-center";
 
 /** Mode d'une rubrique dans un type de frais. Modèle ECP : aussi « selon la catégorie » et « Tout ce qui reste » (un seul par type). */
 function ModeSelect({ label, mode, restTaken, onChange }: { label: string; mode: RowMode; restTaken: boolean; onChange: (mode: RowMode) => void }) {

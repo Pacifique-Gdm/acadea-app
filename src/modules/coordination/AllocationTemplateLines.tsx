@@ -30,10 +30,10 @@ export function TemplateLine({ line, level, label, checked, onCheck, onChange, o
     </label>
     <button type="button" className="col-start-3 row-start-1 px-1 text-xs font-bold text-red-700 sm:col-start-4" aria-label={`Retirer ${label}`} onClick={onRemove}>✕</button>
     <div className="col-span-2 col-start-2 flex min-w-0 flex-wrap items-center gap-2 sm:col-span-1 sm:col-start-3 sm:row-start-1 sm:max-w-[380px]">
-      <span className="inline-flex shrink-0 overflow-hidden rounded border border-slate-300" role="group" aria-label={`${label} — mode`}>
+      <ButtonBar as="span" className="inline-flex shrink-0 overflow-hidden rounded border border-slate-300" role="group" aria-label={`${label} — mode`}>
         <button type="button" className={toggle(!fixed)} aria-pressed={!fixed} onClick={() => setMode(false)}>%</button>
         <button type="button" className={toggle(fixed)} aria-pressed={fixed} disabled={Boolean(line.merged)} onClick={() => setMode(true)}>Fixe</button>
-      </span>
+      </ButtonBar>
       {fixed
         ? <div className="min-w-0 flex-1">{amountFields(label, line, (field, value) => onChange({ ...line, [field]: value }))}</div>
         : <label className="flex shrink-0 items-center gap-1"><input className="input w-20 text-right" inputMode="decimal" maxLength={20} aria-label={`${label} en pourcentage`} value={line.percent} disabled={Boolean(line.merged)}
@@ -48,7 +48,7 @@ export function TemplateLine({ line, level, label, checked, onCheck, onChange, o
 /** Deux boutons sous un groupe de lignes, 50/50 : textes longs à l'ordinateur, courts au téléphone (≤ 640 px).
  * « Fusionner » s'active dès 2 lignes cochées d'un même groupe ; « Ajouter » dès qu'une sous-rubrique est cochée. */
 export function LineButtons({ mergeCount, addTo, onMerge, onAdd }: { mergeCount: number; addTo: string | null; onMerge: () => void; onAdd: () => void }) {
-  const button = "secondary-button w-full min-w-0 justify-center whitespace-normal px-2 text-center max-sm:text-xs";
+  const button = "secondary-button w-full min-w-0 justify-center whitespace-normal px-2 text-center";
   return <ButtonBar className="grid min-w-0 grid-cols-2 gap-2" data-template-line-buttons>
     <button type="button" className={button} disabled={mergeCount < 2} onClick={onMerge}>
       <span className="max-sm:hidden">{mergeCount >= 2 ? `Fusionner les ${mergeCount} lignes cochées` : "Fusionner les lignes cochées"}</span>

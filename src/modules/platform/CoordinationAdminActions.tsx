@@ -49,10 +49,10 @@ export function CoordinationAdminActions({ coordination, coordinators, coordinat
   return <AdminDrawer key={panel ?? "details"} title={panel === "edit" ? "Modifier la Coordination" : panel === "coordinators" ? "Coordinateurs" : panel === "add-coordinator" ? "Ajouter coordinateur" : coordination.name} closeLabel={panel === "add-coordinator" ? "Retour aux Coordinateurs" : panel ? "Retour aux informations de la Coordination" : "Fermer la fiche Coordination"} onClose={panel ? closePanel : onClose}>
     <section className="grid min-w-0 gap-3" aria-label="Gestion de la Coordination">
     {!panel && <>
-    <div className="grid min-w-0 grid-cols-2 gap-2">
+    <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
       <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center" onClick={() => { setPanel("edit"); setError(""); setMessage(""); setValues({ name: coordination.name, code: coordination.code ?? "", phone: coordination.phone ?? "", email: coordination.email ?? "", address: coordination.address ?? "" }); }}>Modifier</button>
       <button type="button" disabled={busy} className="secondary-button min-w-0 justify-center" onClick={() => { setPanel("coordinators"); setError(""); setMessage(""); }}>Coordinateurs</button>
-    </div>
+    </ButtonBar>
     {children}
     </>}
     <ErrorNotice error={error} />
@@ -76,7 +76,7 @@ export function CoordinationAdminActions({ coordination, coordinators, coordinat
         <PersonNameFields value={nameDraft} onChange={setNameDraft} disabled={busy} />
         {([ ["email", "E-mail Coordinateur"], ["phone", "Téléphone Coordinateur"] ] as const).map(([key, label]) => <label key={key} className="grid min-w-0 gap-1 text-sm">{label}<input className="input min-w-0" disabled={busy} required={key !== "phone"} type={key === "email" ? "email" : "text"} value={identity[key]} onChange={(event) => { setIdentity({ ...identity, [key]: event.target.value }); if (key === "email") setEmailEdited(true); }}/></label>)}
         {editor === "new" && <PasswordField label="Mot de passe temporaire" value={identity.password} onChange={(password) => setIdentity({ ...identity, password })} minLength={6} disabled={busy}/>}
-        <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className="secondary-button justify-center" onClick={() => { setEditor(null); setPanel("coordinators"); setIdentity({ name: "", email: "", phone: "", password: "" }); }}>Annuler</button><button type="submit" disabled={busy} className="primary-button justify-center">Enregistrer</button></div>
+        <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" disabled={busy} className="secondary-button justify-center" onClick={() => { setEditor(null); setPanel("coordinators"); setIdentity({ name: "", email: "", phone: "", password: "" }); }}>Annuler</button><button type="submit" disabled={busy} className="primary-button justify-center">Enregistrer</button></ButtonBar>
       </form>}
     </section>
   </AdminDrawer>;
