@@ -457,9 +457,14 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   const schoolYearId = typeof school.activeSchoolYearId === "string" ? school.activeSchoolYearId : "";
   const timeZone = resolveSchoolTimeZone(school.timeZone);
   // École fermée (nuits, jours sans cours, vacances de toute l'école) : Acadéa Sync ne dit plus « terminal injoignable ».
-  const [pauses, hours] = await Promise.all([readPauses(db, schoolId), readClassHours({ db, schoolId, schoolYearId, nowMs })]);
-  const closedWith = (settings) => schoolClosedPeriods({ ...hours, settings, pauses, sections: getSchoolSections(school), timeZone, nowMs });
-  if (!schoolYearId) throw Object.assign(refuse(409, "failed-precondition", "Aucune année scolaire active pour cette école."), { schoolClosed: closedWith(undefined) });
+  // Lecture ou calcul en échec : « schoolClosed » est absent de la réponse, et les passages sont reçus quand même.
+  const closedFailed = (error) => { console.warn("École fermée : calcul impossible, champ absent.", error instanceof Error ? error.message : ""); return null; };
+  const [pauses, hours] = await Promise.all([readPauses(db, schoolId), readClassHours({ db, schoolId, schoolYearId, nowMs }).catch(closedFailed)]);
+  const closedWith = (settings) => {
+    if (!hours) return {};
+    try { return { schoolClosed: schoolClosedPeriods({ ...hours, settings, pauses, sections: getSchoolSections(school), timeZone, nowMs }) }; } catch (error) { closedFailed(error); return {}; }
+  };
+  if (!schoolYearId) throw Object.assign(refuse(409, "failed-precondition", "Aucune année scolaire active pour cette école."), closedWith(undefined));
   const verificationRule = VERIFICATION_RULES.includes(terminal.verificationRule) ? terminal.verificationRule : DEFAULT_VERIFICATION_RULE;
   const settingsSnapshot = await db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, schoolYearId)}`).get();
   const settings = settingsSnapshot.exists ? settingsSnapshot.data() : undefined;
@@ -607,7 +612,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
   // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
   if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
-  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, schoolClosed: closedWith(settings), ...(report ? { statusRecorded: report.ok } : {}) };
+  return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...closedWith(settings), ...(report ? { statusRecorded: report.ok } : {}) };
 }
 
 // ---------------------------------------------------------------------------
