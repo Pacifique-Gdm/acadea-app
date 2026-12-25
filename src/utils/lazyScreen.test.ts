@@ -53,6 +53,16 @@ describe("écrans chargés à la demande", () => {
     expect(main).toContain("<Suspense fallback=");
   });
 
+  it("Contrôle, Parents et Message attendent sur place : l'application n'est jamais masquée et ses données restent", () => {
+    // Caissier, 25/12/2026 : le premier « Contrôle » masquait toute l'application ; sur le serveur d'essai, le démarrage
+    // était relancé et l'Accueil montrait 0 élève et 0,00 FC jusqu'à la flèche ronde.
+    const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
+    const main = app.slice(app.indexOf("<main className={`w-full min-w-0 flex-1 overflow-y-auto px-3 py-5"));
+    const contenu = main.slice(main.indexOf("<NestedScreen>"), main.indexOf("</NestedScreen>"));
+    expect(main.indexOf("<NestedScreen>")).toBeLessThan(main.indexOf("{studentDetailMatch ?"));
+    for (const name of ["ControlModule", "ParentsModule", "MessagesModule", "Dashboard "]) expect(contenu).toContain(`<${name}`);
+  });
+
   it("un écran à la demande affiché dans un autre écran attend sur place (le panneau du Menu ne se referme plus)", () => {
     // Défaut constaté en recette : « Rapport financier » du Menu chargeait ReportsModule à la
     // demande ; sans attente locale, toute l'application était masquée et le panneau se refermait.

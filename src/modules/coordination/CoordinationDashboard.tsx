@@ -17,7 +17,7 @@ import { formatCurrencyMoney, resolveSchoolCurrency } from "../../utils/currency
 import { expenseCategoryLabel } from "../../utils/expenseCategory";
 import { cashInflowNatureLabel } from "../../utils/cashInflowCategory";
 import { formatCount } from "../../utils/numberFormat";
-import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
+import { ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
 import { loadCoordinationActiveParentCounts, type CoordinationActiveParentCounts } from "../../services/coordinationActiveParents";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
 import {
@@ -260,7 +260,7 @@ export function CoordinationDashboard({
     { label: "Élèves actifs", value: stats.totalStudents, tone: "bleu" },
     // La Coordination ne lit pas les classes des écoles : ce chiffre vient des élèves, l'explication le dit (14/12/2026).
     { label: "Nombre de classes", value: stats.totalClasses, tone: "vert", detail: "classes avec élèves" },
-    { label: ACTIVE_PARENTS_LABEL, value: activeParentsTotal, detail: ACTIVE_PARENTS_DETAIL, tone: "violet" },
+    { label: ACTIVE_PARENTS_LABEL, value: activeParentsTotal, tone: "violet" },
     { label: "Administrateurs", value: stats.administrators, tone: "orange" },
     { label: "Caissiers", value: stats.cashiers, tone: "ciel" },
     { label: "Directeurs de discipline", value: stats.disciplineDirectors, tone: "corail" },
@@ -325,7 +325,7 @@ export function CoordinationDashboard({
     {exclusionsKnown && exclusions.length > 0 && <YearExclusionNotice exclusions={exclusions} referenceYear={coordination.referenceSchoolYear} allExcluded={noCountedSchool} />}
     {!noCountedSchool && <>
 
-    <SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} />
+    <SphereGrid items={firstLoad ? cards.map((card) => ({ ...card, value: undefined })) : cards} memory={`coordination|${user.id}|${coordination.id}|${coordination.referenceSchoolYear}|${selectedSchoolId}|${sectionFilter}`} />
     {loading ? arrearsCollections.length > 0 && <BlockSkeleton label="Chargement des arriérés encaissés…" height={collectedArrearsBandHeight(arrearsCollections.length, 16)} />
       : loadError ? <Notice tone="error" role="alert">Arriérés encaissés non confirmés.</Notice>
       : arrearsCollections.length > 0 && <div data-testid="collected-arrears-band" className="relief-bande border border-amber-200 bg-amber-50 p-4 text-sm"><p className="font-bold">Arriérés encaissés, hors recouvrement de l'année courante</p>{arrearsCollections.map((group) => <p key={group.currency}>{formatCurrency(group.amount, group.currency)}</p>)}</div>}

@@ -24,10 +24,11 @@ import { sumMoney } from "../../utils/money";
 import { useExpenseCurrencyResolution } from "../../hooks/useResolvedExpenseCurrencies";
 import { formatCount } from "../../utils/numberFormat";
 import { activeDashboardPersonnelCounts, activeParentCount } from "../../utils/dashboardPopulationStats";
-import { ACTIVE_PARENTS_DETAIL, ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
+import { ACTIVE_PARENTS_LABEL } from "../../utils/activeParentsLabel";
 import { canonicalOperationalClasses, schoolClassesAreLive, subscribeToSchoolClasses } from "../../services/schoolSubclasses";
+import { keepSchoolClasses, lastSchoolClasses, type SchoolClassesSnapshot } from "../../services/schoolClassesMemory";
 import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig";
-import { emptyClassesLabel, openClassCount } from "../../utils/operationalClasses.js";
+import { openClassCount } from "../../utils/operationalClasses.js";
 import { formatStudentClassName, getClassSection } from "../../utils/studentClasses";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppUser, CashInflow, Expense, FeeType, ParentProfile, Payment, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
@@ -278,8 +279,9 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const [transactionPeriod, setTransactionPeriod] = useState<TransactionPeriod>("last5");
   const [pdfExportError, setPdfExportError] = useState("");
   // Petit lot n° 2 (22/12/2026) : les classes arrivent par un abonnement à part. Tant que la liste de CETTE
-  // école et de CETTE année n'est pas arrivée, la carte « Nombre de classes » attend (jamais « dont N sans élèves » trop tôt).
-  const [classesSnapshot, setClassesSnapshot] = useState<{ scope: string; items: SchoolClassRecord[] }>({ scope: "", items: [] });
+  // école et de CETTE année n'est pas arrivée, la carte « Nombre de classes » attend.
+  // 25/12/2026 : la dernière liste reçue est gardée hors de l'écran ; au retour sur l'Accueil, le chiffre est là tout de suite.
+  const [classesSnapshot, setClassesSnapshot] = useState<SchoolClassesSnapshot>(lastSchoolClasses);
   const classesScope = `${school.id}::${year.id}`;
   const classesReady = !schoolClassesAreLive() || classesSnapshot.scope === classesScope;
   const schoolClasses = classesReady ? classesSnapshot.items : NO_SCHOOL_CLASSES;
@@ -292,7 +294,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   useEffect(() => subscribeToSchoolClasses(
     school.id,
     year.id,
-    (items) => setClassesSnapshot({ scope: `${school.id}::${year.id}`, items }),
+    (items) => setClassesSnapshot(keepSchoolClasses({ scope: `${school.id}::${year.id}`, items })),
     (error) => console.warn("Actualisation des classes du Dashboard indisponible.", error),
   ), [school.id, year.id]);
   const yearIndexes = usePersistentMemo(() => buildSchoolYearDataIndexes(data.students, data.feeTypes, data.payments), [data.students, data.feeTypes, data.payments], "dashboard.yearIndexes");
@@ -467,12 +469,12 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
   const dateLabel = dateFilterActive ? (startDate ? formatDashboardPdfDate(startDate) : "D\u00e9but") + " au " + (endDate ? formatDashboardPdfDate(endDate) : "Fin") : "Année scolaire complète";
   const transactionsDateLabel = transactionStartDate === transactionEndDate ? formatDashboardPdfDate(transactionStartDate) : `${transactionStartDate ? formatDashboardPdfDate(transactionStartDate) : "Début"} au ${transactionEndDate ? formatDashboardPdfDate(transactionEndDate) : "Fin"}`;
   const formerPaid = dashboardFinancialStats.formerPaid ?? 0;
-  // Petit lot n° 2 : chiffre et « dont N sans élèves » seulement quand la liste des classes est arrivée (sinon, attente officielle).
-  const classesCard = classesReady ? { value: openClasses.total, detail: emptyClassesLabel(openClasses.empty) || undefined } : { value: undefined, detail: undefined };
+  // 25/12/2026 (demande de Pacifique) : plus de petite note sous les cartes (« dont N sans élèves », « avec un élève actif ») ;
+  // le PDF les garde. Le chiffre des classes n'est donné que lorsque leur liste est arrivée.
   const cards: SphereItem[] = [
     { label: "\u00c9l\u00e8ves actifs", value: totalActiveStudents, tone: "bleu", icon: GraduationCap },
-    { label: "Nombre de classes", ...classesCard, tone: "vert", icon: SchoolIcon },
-    { label: ACTIVE_PARENTS_LABEL, value: totalUniqueParents, detail: ACTIVE_PARENTS_DETAIL, tone: "violet", icon: Users },
+    { label: "Nombre de classes", value: classesReady ? openClasses.total : undefined, tone: "vert", icon: SchoolIcon },
+    { label: ACTIVE_PARENTS_LABEL, value: totalUniqueParents, tone: "violet", icon: Users },
     { label: "Administrateurs", value: personnelCounts.school_admin, tone: "orange", icon: ShieldCheck },
     { label: "Caissiers", value: personnelCounts.cashier, tone: "ciel", icon: Wallet },
     { label: "Directeurs de discipline", value: personnelCounts.discipline_director, tone: "corail", icon: Gavel },
@@ -604,7 +606,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
       {expenseResolution.status === "error" && <Notice tone="error" role="alert">Vérification des devises indisponible : {expenseResolution.message}</Notice>}
       {financialVerificationReady && hasUnreliableFinancialCurrency && <Notice tone="error" role="alert">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
 
-      <SphereGrid items={cards} />
+      <SphereGrid items={cards} memory={`ecole|${classesScope}|${sectionFilter}`} />
 
       {currencyPending ? <FinancialKpiSkeleton /> : !financialExportBlocked && <>
       <div className="relief-bloc">

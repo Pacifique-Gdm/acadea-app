@@ -47,8 +47,8 @@ export function PrefectDashboardSection({ uid, schoolId, schoolYearId, wholeScho
       { label: "Élèves en difficulté", value: dashboard && (difficulty?.slot ? difficulty.count : "—"), tone: "ambre", icon: TrendingDown },
       // Nom affiché choisi par Pacifique (7/12/2026) ; même calcul : indisponibilités d'enseignants approuvées pour aujourd'hui.
       { label: "Absences du jour", value: dashboard && (absences?.count ?? 0), tone: "corail", icon: CalendarX },
-      { label: "Fiches de visite", value: visits.value?.visits.length ?? (visits.error ? "—" : undefined), tone: "turquoise", icon: ClipboardCheck, onClick: onOpenClassVisits },
-      { label: "Notes de suivi (orientation)", value: notes.value?.notes.length ?? (notes.error ? "—" : undefined), tone: "rose", icon: NotebookPen, onClick: onOpenOrientationNotes },
-    ]} />}
+      { label: "Fiches de visite", value: visits.value?.visits.length, missing: visits.error ? "—" : undefined, tone: "turquoise", icon: ClipboardCheck, onClick: onOpenClassVisits },
+      { label: "Notes de suivi (orientation)", value: notes.value?.notes.length, missing: notes.error ? "—" : undefined, tone: "rose", icon: NotebookPen, onClick: onOpenOrientationNotes },
+    ]} memory={`prefet|${uid}|${schoolId}|${schoolYearId}`} />}
   </section>;
 }
