@@ -6,11 +6,11 @@
 const TEXTES = "p, dd, .acadea-notice__text, [data-texte]";
 
 /** Mots à majuscule qui ne sont jamais un nom de personne. Dans le doute, ne rien ajouter : le texte est seulement moins coupé. */
-const CONNUS = new Set(("acadéa administrateur administrateurs administratif administratifs direction directeur directeurs directrice coordination "
+const CONNUS = new Set(("acadéa administrateur administrateurs administratif administratifs direction directeur directeurs directrice coordination coordinateur coordinateurs sous-coordinateur "
   + "coordinations enseignant enseignants secrétaire secrétariat caissier caissiers préfet conseiller conseillers parent parents tuteurs élève élèves "
   + "école écoles maternelle primaire secondaire humanités contrôle accueil menu message messagerie profil statistiques horaire horaires "
   + "sous-coordination sous-coordinations cteb "
-  + "configuration discipline études excel internet android iphone chrome safari lundi mardi mercredi jeudi vendredi samedi dimanche").split(" "));
+  + "super utilisez charger configuration discipline études excel internet android iphone chrome safari lundi mardi mercredi jeudi vendredi samedi dimanche").split(" "));
 
 /** Mot connu, ou sigle de 2 ou 3 lettres (PDF, FC, USD). */
 const connu = (mot: string) => CONNUS.has(mot.toLocaleLowerCase("fr")) || /^\p{Lu}{2,3}$/u.test(mot);
@@ -37,7 +37,9 @@ export function texteSansNom(texte: string | null | undefined): boolean {
 export function etiquetteCourte(texte: string | null | undefined): boolean {
   const net = (texte ?? "").replace(/\s+/g, " ").trim();
   if (!net || /[.!?…]$/.test(net)) return false;
-  return net.split(" ").length <= 5 || (net.includes(" · ") && net.length < 120);
+  // « Solde après paiement : 330,00 FC » : libellé et valeur ; « Motif : … · Montant : … · Date : … » : liste d'informations.
+  return net.split(" ").length <= 5 || (net.includes(" · ") && net.length < 120) || net.split(" · ").length >= 4
+    || (net.length <= 60 && /^[^:]+:\s*\S*\d\S*(?:\s\S{1,4})?$/.test(net));
 }
 
 const FAIT = "(?:(?:ajout|modifi|valid|cré|publi|enregistr|refus|supprim|annul|envoy|corrig|sign|archiv|approuv|demand|génér|clôtur|import|restaur|décid|trait|encaiss|activ|désactiv|bloqu|débloqu|command|pay|exécut|calcul)é|saisi|reçu|établi|ouvert|fermé)(?:e|s|es)?";
@@ -54,7 +56,7 @@ export function ligneInfo(texte: string | null | undefined): boolean {
 export function applyCoupure(root: ParentNode) {
   root.querySelectorAll(TEXTES).forEach((element) => {
     // Une longue liste ou un cadre entier n'est pas une phrase : seuls ses paragraphes comptent.
-    const permis = (element.textContent?.length ?? 0) > 30 && texteSansNom(element.textContent);
+    const permis = (element.textContent?.length ?? 0) > 30 && (element.hasAttribute("data-sans-nom") || texteSansNom(element.textContent));
     if (permis !== element.hasAttribute("data-coupe")) element.toggleAttribute("data-coupe", permis);
     const courte = etiquetteCourte(element.textContent);
     if (courte !== element.hasAttribute("data-etiquette")) element.toggleAttribute("data-etiquette", courte);

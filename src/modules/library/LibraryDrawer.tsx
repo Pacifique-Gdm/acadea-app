@@ -52,7 +52,7 @@ function ResourceCard({ resource, audience }: { resource: LibraryResource; audie
       <div className="min-w-0 flex-1">
         <h4 className="break-words font-bold text-ink dark:text-slate-100">{resource.name}</h4>
         <p className="mt-1 break-words text-xs font-semibold text-slate-600 dark:text-slate-300">{resource.provider ?? resource.name}</p>
-        <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{libraryDescription(resource, audience)}</p>
+        <p data-sans-nom className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{libraryDescription(resource, audience)}</p>
       </div>
     </div>
     <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-200">

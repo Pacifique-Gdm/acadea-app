@@ -5,6 +5,7 @@
    4. Mots coupés en français (<html lang="fr">), jamais un nom de personne, un matricule ou un numéro de série : la coupure
       n'est permise que dans les textes marqués « data-coupe » par utils/coupureMots.ts (aucun nom possible dedans).
    Un écran n'écrit jamais sa propre justification : un <p> suffit ; pour un autre élément, ajouter « data-texte ».
+   « data-sans-nom » : texte fixe d'Acadéa (Bibliothèque), aucun nom de personne possible, donc coupure permise.
    « data-texte-non » laisse un texte comme avant ; « data-etiquette » (posé par coupureMots.ts) = étiquette courte.
    5. Exception de Pacifique (25/12/2026) : « Ajouté par… le… », « Modifié par… le… », « Validée par… le… » (« data-ligne-info »,
       posé par coupureMots.ts) = texte normal à gauche, sans grands trous entre les mots. */
@@ -31,7 +32,7 @@
 
 /* Coupure des mots : seulement un texte sans nom, et jamais les parties protégées. */
 [data-coupe]:not(.acadea-pdf *) { -webkit-hyphens: auto; hyphens: auto; }
-[data-coupe] { hyphenate-limit-chars: 6 3 3; }
+[data-coupe] { hyphenate-limit-chars: 5 2 3; }
 /* Grands vides : le navigateur ne coupe jamais le DERNIER mot d'un texte (« Enregistrement        préparatoire / uniquement. »).
    Cette marque invisible, sans largeur, fait qu'il n'est plus le dernier. */
 [data-coupe]:not(.acadea-pdf *, .flex, .inline-flex, .grid, .truncate, :has(> :is(p, div, ul, ol, button, label, table, h2, h3, h4)))::after { content: ""; display: inline-block; width: 0; }

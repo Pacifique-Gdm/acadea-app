@@ -23,8 +23,8 @@ describe("coupure des mots", () => {
   ])("interdite, un nom ou un numéro est possible : %s", (texte) => expect(texteSansNom(texte)).toBe(false));
 
   it("étiquettes courtes jamais étirées ; une phrase l'est toujours", () => {
-    for (const texte of ["ESSAI-h1 · 1ère Sciences", "1 parent / tuteur", "Entrée fictive · aucune clé", "Compte : ecole@example.invalid"]) expect(etiquetteCourte(texte), texte).toBe(true);
-    for (const texte of ["Aucun paiement sur cette période.", "Sur 100 FC encaissés, 18 FC ont été dépensés", "", null]) expect(etiquetteCourte(texte), String(texte)).toBe(false);
+    for (const texte of ["ESSAI-h1 · 1ère Sciences", "1 parent / tuteur", "Entrée fictive · aucune clé", "Compte : ecole@example.invalid", "Solde après paiement : 330,00 FC", "Numéro pour le terminal : ESSAIC1", "Motif : Fournitures · Description : Fictif · Montant : 50,00 FC · Date : 25/12/2026 · Heure : 22:09 · Enregistré par : Compte fictif caissier"]) expect(etiquetteCourte(texte), texte).toBe(true);
+    for (const texte of ["Aucun paiement sur cette période.", "Sur 100 FC encaissés, 18 FC ont été dépensés", "Horaire validé ou publié : modification de cette classe bloquée.", "", null]) expect(etiquetteCourte(texte), String(texte)).toBe(false);
   });
 
   it("exception : « Ajouté par… le… » reste à gauche ; une phrase reste justifiée", () => {
@@ -40,7 +40,7 @@ describe("coupure des mots", () => {
     expect(css.match(/hyphens: auto/g)).toHaveLength(2);
     expect(css).toMatch(/\[data-coupe\][^{]*\{ -webkit-hyphens: auto; hyphens: auto; \}/);
     // Le dernier mot peut être coupé aussi (sinon grands vides à 320), jamais avec un reste de moins de 3 lettres.
-    expect(css).toContain("hyphenate-limit-chars: 6 3 3;");
+    expect(css).toContain("hyphenate-limit-chars: 5 2 3;");
     expect(css).toMatch(/\[data-coupe\][^{]*::after \{ content: ""; display: inline-block; width: 0; \}/);
     expect(read("src/main.tsx")).toContain("startCoupureMots();");
     expect(read("index.html")).toContain('<html lang="fr">');
