@@ -44,10 +44,10 @@ describe("Drawers médicaux et statistiques du Secrétaire", () => {
     expect(source).toContain("medicalRecordSaveErrorMessage(error)");
   });
 
-  it("place Imprimer à droite de Modifier et utilise le PDF Acadéa", () => {
+  it("place « PDF » à droite de Modifier et utilise le PDF Acadéa", () => {
     const actions = source.slice(source.indexOf('className="flex flex-wrap justify-end gap-2"'), source.indexOf('<MedicalRecordFields mode="view"'));
     expect(actions.indexOf("Modifier")).toBeGreaterThan(-1);
-    expect(actions.indexOf("Imprimer")).toBeGreaterThan(actions.indexOf("Modifier"));
+    expect(actions.indexOf(">PDF</span></button>")).toBeGreaterThan(actions.indexOf("Modifier"));
     expect(actions).toContain("renderAcadPdfPreview");
     expect(actions).toContain('title: "FICHE MÉDICALE"');
     expect(actions).toContain("medicalRecordPdfSections(viewingStudent, viewingRecord)");

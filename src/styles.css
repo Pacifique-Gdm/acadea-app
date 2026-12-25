@@ -529,7 +529,7 @@ html.dark .acadea-shimmer::after {
   div[data-accueil-filtres] > * { grid-column: 1 / -1; }
   div[data-accueil-filtres] > :is(button, input, .dashboard-date-field) { grid-column: auto; height: 2.625rem; min-width: 0; padding: 0 0.5rem; white-space: nowrap; }
 }
-/* Parents / Tuteurs sur téléphone (15/12/2026) : recherche 50 % | « Créer » 25 % | « Supp. » 25 %, puis classes | « Imprimer »
+/* Parents / Tuteurs sur téléphone (15/12/2026) : recherche 50 % | « Créer » 25 % | « Supp. » 25 %, puis classes | « PDF »
    moitié-moitié ; même hauteur, chacun sur une ligne. Rien ne change à partir de 640 px. */
 @media screen and (max-width: 639.98px) {
   div[data-parents-ligne] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1440,13 +1440,13 @@ html.dark [data-totaux-fiche] [data-totaux-libelle]:not(.acadea-pdf *) { color: 
 html.dark [data-totaux-fiche] [data-totaux-montant]:not(.acadea-pdf *) { color: #ffffff; }
 /* « PDF » écrit au téléphone, dans les deux sens (décision de Pacifique, 24/12/2026). Tablette et ordinateur : l'icône seule, comme avant. */
 .pdf-word { display: none; }
+/* Anciens « Imprimer » (personnel, parents, fiche médicale, tableau d'âge) : « PDF » écrit sur tous les écrans (Pacifique, 25/12/2026). */
+.pdf-word-tous { display: inline; }
 @media screen and (max-width: 639.98px) {
   :root .pdf-word { display: inline; }
-  :root .pdf-word-off { display: none; }
   :root :is(button, a):has(.pdf-word) { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: max-content; padding-left: 0.5rem; padding-right: 0.5rem; gap: 0.25rem; }
 }
 html.acadea-lateral .pdf-word { display: inline; }
-html.acadea-lateral .pdf-word-off { display: none; }
 html.acadea-lateral :is(button, a):has(.pdf-word) { display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: max-content; padding-left: 0.5rem; padding-right: 0.5rem; gap: 0.25rem; }
 
 @media (max-width: 639px) {
