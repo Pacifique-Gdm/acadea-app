@@ -11,14 +11,14 @@ const css = readFileSync("src/modules/students/elevesTelephone.css", "utf8").rep
 const bar = students.slice(students.indexOf('data-page-line="eleves"'), students.indexOf("</div>\n        </div>", students.indexOf('data-page-line="eleves"')));
 
 describe("écran Élèves : bouton PDF", () => {
-  it("icône de téléchargement seule dans la ligne des filtres, nom lu et info-bulle « Télécharger le PDF »", () => {
+  it("ordinateur : icône seule dans la ligne des filtres ; téléphone : « PDF » écrit (24/12/2026) ; nom lu et info-bulle « Télécharger le PDF »", () => {
     const button = bar.slice(bar.indexOf("<button onClick={() => void printStudentsPdf()}"));
     expect(button).toContain('aria-label={isExporting ? undefined : "Télécharger le PDF"} title="Télécharger le PDF"');
     expect(button).toContain('<Download className="h-4 w-4" />');
-    expect(button).toContain('<span className="sr-only">{"PDF"}</span>');
+    expect(button).toContain('<span className="pdf-word">{"PDF"}</span>');
     // Dernier élément de la ligne des filtres, après la liste des options.
     expect(bar.indexOf('aria-label="Option"')).toBeLessThan(bar.indexOf("printStudentsPdf"));
-    expect(bar.trimEnd()).toMatch(/<\/ButtonLoading>\n\s*<\/button>$/);
+    expect(bar.trimEnd()).toMatch(/<\/ButtonLoading>\n\s*<\/button>\n\s*<\/ButtonBar>$/);
   });
 
   it("jamais seul sur sa ligne : une ligne si la barre est assez large, sinon deux rangées de trois", () => {
@@ -26,10 +26,10 @@ describe("écran Élèves : bouton PDF", () => {
     expect(css).toContain("div[data-eleves-barre] { container: eleves-barre / inline-size; }");
     expect(css).toContain('div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px); min-width: 0; }');
     expect(css).toContain('html.acadea-lateral div[data-page-line="eleves"][data-eleves-trois] > :is(label, select) { flex: 1 1 calc((100% - 0.75rem) / 3 - 0.1px) !important; min-width: 0; }');
-    expect(css.match(/> \.pdf-export-button \{ flex: 0 0 2\.5rem( !important)?; width: 2\.5rem; padding: 0; \}/g)).toHaveLength(3);
+    expect(css.match(/> \.pdf-export-button \{ flex: 0 0 2\.5rem( !important)?; width: 2\.5rem; padding: 0; \}/g)).toHaveLength(2);
     expect(css.match(/@container eleves-barre \(min-width: 46rem\)/g)).toHaveLength(1);
-    // Plus aucune règle qui écrit « PDF » à côté de l'icône sur cette ligne.
-    expect(css).not.toMatch(/data-eleves-trois\] > \.pdf-export-button \{ flex: 0 0 auto/);
+    // « PDF » écrit à côté de l'icône seulement au téléphone (24/12/2026) : ici, le téléphone tourné.
+    expect(css.match(/.*data-eleves-trois\] > \.pdf-export-button \{ flex: 0 0 auto/g)).toEqual([expect.stringMatching(/^html\.acadea-lateral /)]);
   });
 });
 

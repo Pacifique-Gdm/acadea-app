@@ -11,9 +11,11 @@ describe("listes « École » et « Année scolaire » de la Coordination", () =
     }
   });
 
-  it("toute la largeur sous 375 px ; aucune règle au-delà de 439 px", () => {
-    expect(SCOPE_FILTER_LABEL.split(" ")).toContain("max-[374px]:col-span-2");
-    const responsive = `${SCOPE_FILTER_LABEL} ${SCOPE_FILTER_SELECT}`.split(" ").filter((name) => name.includes(":"));
-    for (const name of responsive) expect(name).toMatch(/max-\[(374|439)px\]:/);
+  it("téléphone : dans la barre commune, texte entier à 14 px (24/12/2026) ; aucune règle propre à l'écran", () => {
+    for (const file of ["CoordinationStudents.tsx", "CoordinationControl.tsx"]) {
+      const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+      expect(source).toMatch(/<ButtonBar phoneOnly className="col-span-full">\n\s*<label className=\{SCOPE_FILTER_LABEL\}>.*\n\s*<label className=\{SCOPE_FILTER_LABEL\}>.*\n\s*<\/ButtonBar>/);
+    }
+    expect(`${SCOPE_FILTER_LABEL} ${SCOPE_FILTER_SELECT}`).not.toContain(":");
   });
 });

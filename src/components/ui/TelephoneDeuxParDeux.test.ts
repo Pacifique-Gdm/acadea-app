@@ -15,6 +15,14 @@ const inOrder = (text: string, marks: string[]) => {
   expect(places).toEqual([...places].sort((a, b) => a - b));
 };
 
+/** 24/12/2026 (Pacifique) : au téléphone, la recherche est seule au-dessus, puis tout le reste est dans la barre commune ; ailleurs, elle garde sa place. */
+const recherche = (path: string, phone: string, placeholder: string) => {
+  const text = bar(path), field = read(path).split("const searchField = (")[1].split("\n  );")[0];
+  expect(field).toContain(placeholder);
+  inOrder(text, [`{${phone} && searchField}`, "<ButtonBar phoneOnly", `{!${phone} && searchField}`, "pdf-export-button", "</ButtonBar>"]);
+  expect(text.match(/searchField/g)).toHaveLength(2);
+};
+
 describe("Élèves et Contrôle sur téléphone", () => {
   const css = read("src/styles.css");
   const start = css.indexOf("/* Élèves et Contrôle sur téléphone");
@@ -30,13 +38,14 @@ describe("Élèves et Contrôle sur téléphone", () => {
     expect(phone).toMatch(/\.primary-button:first-child,\n.*\.pdf-export-button:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
   });
   it("garde l'ordre demandé dans Élèves", () => {
-    inOrder(bar("src/modules/students/StudentsModule.tsx"), ["Inscrire un élève", 'placeholder="Rechercher"', "studentStatusChoices.map", "Toutes les sections", "Toutes les classes", "Toutes les options", "pdf-export-button"]);
+    inOrder(bar("src/modules/students/StudentsModule.tsx"), ["Inscrire un élève", "{!onPhone && searchField}", "studentStatusChoices.map", "Toutes les sections", "Toutes les classes", "Toutes les options", "pdf-export-button"]);
+    recherche("src/modules/students/StudentsModule.tsx", "onPhone", 'placeholder="Rechercher"');
   });
   it("garde l'ordre demandé dans Contrôle, avec un texte d'aide court au téléphone seulement", () => {
     const control = bar("src/modules/control/ControlModule.tsx");
-    inOrder(control, ['aria-label="Classe"', "<PaidAmountDropdown", 'placeholder="Filtre"', "Rechercher", "Réinitialiser", "Avertissement", "Historique", "pdf-export-button"]);
+    inOrder(control, ['aria-label="Classe"', "<PaidAmountDropdown", 'placeholder="Filtre"', "{!phone && searchField}", "Réinitialiser", "Avertissement", "Historique", "pdf-export-button"]);
     // Lot 5 (17/12/2026, demande de Pacifique) : texte d'aide court au téléphone ET à l'horizontale (compact) ; ordinateur inchangé.
-    expect(control).toContain('placeholder={compact ? "Rechercher" : "Nom, prénom ou matricule"}');
+    recherche("src/modules/control/ControlModule.tsx", "phone", 'placeholder={compact ? "Rechercher" : "Nom, prénom ou matricule"}');
     expect(readFileSync(new URL("../../modules/control/ControlModule.tsx", import.meta.url), "utf8")).toContain("const compact = useCompactControls();");
   });
 });

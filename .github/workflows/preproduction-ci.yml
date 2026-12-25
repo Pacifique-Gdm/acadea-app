@@ -3,6 +3,7 @@ name: preproduction-ci
 on:
   pull_request:
     branches: [main, codex/offline-secure-20261027]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       run_offline_staging_e2e:
@@ -22,6 +23,8 @@ concurrency:
 jobs:
   offline-emulator-e2e:
     name: offline-emulator-e2e
+    # PR en brouillon : travail lourd sauté (Pacifique, 24/12/2026) ; il part quand la PR sort de brouillon.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -80,6 +83,8 @@ jobs:
 
   application-and-functions:
     name: application-and-functions
+    # PR en brouillon : travail lourd sauté (Pacifique, 24/12/2026) ; il part quand la PR sort de brouillon.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -120,6 +125,8 @@ jobs:
 
   firebase-rules:
     name: firebase-rules
+    # PR en brouillon : travail lourd sauté (Pacifique, 24/12/2026) ; il part quand la PR sort de brouillon.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:

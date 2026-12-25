@@ -36,7 +36,7 @@ describe("détail d'une ligne « ↳ » et bouton « Répartir le Reste »", () 
     expect(source).toContain('export const SUB_REST_PHRASE = "RÉPARTIR CE RESTE";');
     expect(source).toContain('disabled={busy || !exact} onClick={() => void confirm()}>Répartir</button>');
     expect(source).toContain("const exact = confirmationMatches(typed, SUB_REST_PHRASE);");
-    expect(source).toMatch(/<div className=\{BUTTON_ROW\}>\s*<button type="button" className="secondary-button min-h-11 w-full[^\n]*>Annuler<\/button>\s*<button type="button" className="primary-button min-h-11 w-full[^\n]*>Répartir<\/button>\s*<\/div>/);
+    expect(source).toMatch(/<ButtonBar className=\{BUTTON_ROW\}>\s*<button type="button" className="secondary-button min-h-11 w-full[^\n]*>Annuler<\/button>\s*<button type="button" className="primary-button min-h-11 w-full[^\n]*>Répartir<\/button>\s*<\/ButtonBar>/);
   });
   it("tableaux : le nom d'une ligne « ↳ » est cliquable (sauf vue partagée du personnel) et ouvre son détail", () => {
     const drawer = readFileSync(new URL("./FeeAllocationDrawer.tsx", import.meta.url), "utf8");

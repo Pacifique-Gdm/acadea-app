@@ -66,13 +66,15 @@ function mesureSanctions(page: Page) {
   return page.evaluate(() => {
     const barre = document.querySelector("[data-sanctions-barre]")!;
     const nouvelle = document.querySelector("[data-sanctions-nouvelle]")!.getBoundingClientRect();
-    const enfants = [...barre.children].map((el) => el.getBoundingClientRect());
+    // Au téléphone (24/12/2026) : la recherche seule sur sa ligne, puis la barre commune (statut, classe, PDF).
+    const commune = barre.querySelector("[data-button-bar]");
+    const enfants = [...(commune ?? barre).children].map((el) => el.getBoundingClientRect());
     const pdf = barre.querySelector("button")!;
-    const pdfTexteVisible = [...pdf.querySelectorAll("span")].some((span) => span.textContent?.includes("PDF") && getComputedStyle(span).position !== "absolute");
+    const pdfTexteVisible = pdf.innerText.includes("PDF");
     return {
       elements: enfants.length,
       uneLigne: enfants.every((rect) => Math.abs(rect.top - enfants[0].top) <= 1),
-      nouvelleAuDessus: nouvelle.bottom <= enfants[0].top,
+      nouvelleAuDessus: nouvelle.bottom <= barre.getBoundingClientRect().top,
       nouvellePleineLargeur: Math.abs(nouvelle.width - barre.getBoundingClientRect().width) <= 1,
       pdfTexteVisible,
       boutonsCoupes: [...document.querySelectorAll("[data-discipline-sanctions] button")].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent?.trim()),
@@ -99,7 +101,15 @@ function mesureTiroir(page: Page) {
       casesAlignees: cases.every((rect) => Math.abs(rect.left - (cases[0]?.left ?? rect.left)) <= 1),
       casesAuMoins44: cases.every((rect) => rect.width >= 44 && rect.height >= 44),
       nomsCoupesProprement: noms.every((el) => el.scrollWidth <= el.clientWidth + 1 || getComputedStyle(el).textOverflow === "ellipsis"),
-      boutonsMoitie: Boolean(annuler && enregistrer) && Math.abs(annuler.width - enregistrer.width) <= 1 && Math.abs(annuler.top - enregistrer.top) <= 1,
+      // Barre de boutons (décision de Pacifique, 24/12/2026) : au téléphone, moitié-moitié dès que le texte le plus long tient
+      // dans une moitié ; sinon chaque bouton garde son texte entier. Toujours sur la même ligne.
+      boutonsMoitie: Boolean(annuler && enregistrer) && Math.abs(annuler.top - enregistrer.top) <= 1
+        && (Math.abs(annuler.width - enregistrer.width) <= 1 || window.innerWidth < 640 && [...panneau.querySelectorAll("[data-presence-manuelle-pied] > button")].some((button) => {
+          const range = document.createRange(); range.selectNodeContents(button);
+          const style = getComputedStyle(button);
+          const besoin = [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((somme, valeur) => somme + parseFloat(valeur), range.getBoundingClientRect().width);
+          return besoin > (annuler.width + enregistrer.width) / 2 + 1;
+        })),
       piedEnBas: Math.abs(panneau.getBoundingClientRect().bottom - fond - pied.bottom) <= 2,
       corpsJusquAuPied: corps.getBoundingClientRect().bottom <= pied.top + 1,
       boutonsCoupes: [...panneau.querySelectorAll("button")].filter((b) => b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent?.trim()),
@@ -128,7 +138,7 @@ test("Sanctions et présence manuelle : 5 tailles de téléphone et l'ordinateur
     await ouvrir(page, "sanctions", theme, texte, largeur);
     const sanctions = { ...(await mesureSanctions(page)), surDeuxLignes: await boutonsSurDeuxLignes(page, "[data-discipline-sanctions] > div:first-child"), textesCoupes: await textesCoupes(page, "[data-sanctions-barre] input, [data-sanctions-barre] select") };
     await page.screenshot({ path: join(OUT, `sanctions-${nom}.png`) });
-    expect(sanctions, `Sanctions ${nom}`).toMatchObject({ elements: 4, uneLigne: true, nouvelleAuDessus: true, nouvellePleineLargeur: true, pdfTexteVisible: largeur >= 768, boutonsCoupes: [], surDeuxLignes: [], textesCoupes: [] });
+    expect(sanctions, `Sanctions ${nom}`).toMatchObject({ elements: largeur < 640 ? 3 : 4, uneLigne: true, nouvelleAuDessus: true, nouvellePleineLargeur: true, pdfTexteVisible: true, boutonsCoupes: [], surDeuxLignes: [], textesCoupes: [] });
     expect(sanctions.debordePage, `Sanctions ${nom}`).toBeLessThanOrEqual(0);
 
     // 2. Présence : la carte ne garde que « Choisir une classe ».
@@ -162,6 +172,19 @@ test("Sanctions et présence manuelle : 5 tailles de téléphone et l'ordinateur
     await bouton(page, "Annuler").click();
     await expect(page.getByRole("alertdialog", { name: "Abandonner la saisie ?" })).toBeVisible();
     await page.screenshot({ path: join(OUT, `tiroir-question-fermer-${nom}.png`) });
+    // 24/12/2026 : « Continuer » | « Abandonner » sur une ligne, texte entier dans son bouton ; la barre ne sort pas de la question,
+    // et si elle défile (texte agrandi), le fondu le montre.
+    expect(await boutonsSurDeuxLignes(page, "[data-presence-manuelle-question]"), `Question ${nom}`).toEqual([]);
+    expect(await page.locator("[data-presence-manuelle-question] [role=alertdialog]").evaluate((question) => {
+      const cadre = question.getBoundingClientRect();
+      const boutons = [...question.querySelectorAll("button")].map((button) => {
+        const range = document.createRange(); range.selectNodeContents(button);
+        const texte = range.getBoundingClientRect(), place = button.getBoundingClientRect();
+        return { nom: button.textContent, haut: Math.round(place.top), entier: texte.left >= place.left - 0.5 && texte.right <= place.right + 0.5 };
+      });
+      const barre = question.querySelector<HTMLElement>("[data-button-bar]")!;
+      return { noms: boutons.map((item) => item.nom), uneLigne: new Set(boutons.map((item) => item.haut)).size === 1, entiers: boutons.every((item) => item.entier), dedans: barre.getBoundingClientRect().right <= cadre.right + 0.5, fondu: Boolean(barre.dataset.more) === barre.scrollWidth > barre.clientWidth + 1 };
+    }), `Question ${nom}`).toEqual({ noms: ["Continuer", "Abandonner"], uneLigne: true, entiers: true, dedans: true, fondu: true });
     // Retour d'un seul niveau (règle commune 1.96.6) : le Retour du téléphone et Échap (même chemin que la ✕ du tiroir,
     // couverte par le voile de la question) ferment la question seule ; le tiroir reste ouvert, les élèves restent cochés.
     await page.evaluate(() => history.back());

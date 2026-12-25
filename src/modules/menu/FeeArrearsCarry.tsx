@@ -11,6 +11,7 @@ import { Notice } from "../../components/ui/Notice";
 import { LoadingSkeleton } from "../../components/ui/Skeleton";
 import { ButtonLoading } from "../../components/ui";
 import { useBackLevel } from "../../components/ui/drawerLevel";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 // Lot « Arriérés par type de frais » (maquette acceptée par Pacifique, 11/12/2026).
 
@@ -123,10 +124,10 @@ export function FeeArrearsCarrySwitch({ fee, feeLabel, schoolYearId, canEdit, on
             </label>
             {triedEarly && !matches && <Notice tone="error" role="alert">Phrase incomplète. Tapez exactement : {phrase}</Notice>}
             <ErrorNotice error={error} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button onClick={askCloseDialog} disabled={saving} type="button" className="secondary-button min-w-0 justify-center disabled:opacity-50">Annuler</button>
               <button type="submit" aria-disabled={!matches || saving} className={`primary-button min-w-0 justify-center ${!matches || saving ? "opacity-50" : ""}`}><ButtonLoading busy={saving} label="Enregistrement du report des arriérés…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
-            </div>
+            </ButtonBar>
           </form>
         </div>
       )}

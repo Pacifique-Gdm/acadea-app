@@ -38,8 +38,8 @@ describe("petit lot d'affichage", () => {
     });
   });
 
-  it("Cas sociaux : sous 380 px, chaque liste de filtre a sa ligne", () => {
-    expect(read("src/modules/menu/SocialSupportDrawer.tsx")).toContain("max-[379px]:[&>select]:col-span-3");
+  it("Cas sociaux : au téléphone, la recherche seule puis les listes entières dans la barre commune (24/12/2026)", () => {
+    expect(read("src/modules/menu/SocialSupportDrawer.tsx")).toMatch(/aria-label="Rechercher les décisions"[^]*?<ButtonBar phoneOnly className="col-span-3">[^]*?PDF[^]*?aria-label="Filtres"(?:(?!<\/ButtonBar>)[^])*aria-label="Classe"(?:(?!<\/ButtonBar>)[^])*aria-label="Frais"(?:(?!<\/ButtonBar>)[^])*aria-label="Motif"/);
   });
 
   it("Tous les PDF : date de génération sans les secondes, en haut et en bas de page", () => {

@@ -466,6 +466,12 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
   /** 1.75.0 : chaque rangée de cartes ou de boutons occupe toute la largeur, parts égales, aucun texte coupé. */
   const equalRows = (page: Page) => page.evaluate(() => {
     const faults: string[] = [];
+    /** Largeur qu'il faut à un bouton pour montrer son texte entier. */
+    const needed = (node: Element) => {
+      const range = document.createRange(); range.selectNodeContents(node);
+      const style = getComputedStyle(node);
+      return range.getBoundingClientRect().width + [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth].reduce((sum, value) => sum + parseFloat(value), 0);
+    };
     const rows = [...document.querySelectorAll<HTMLElement>(":is([data-drawer-panel], [role=dialog]) :is(.equal-row, [data-exam-pending-actions], [role=tablist])")].filter((row) => row.offsetParent !== null);
     for (const row of rows) {
       const box = row.getBoundingClientRect(), label = row.getAttribute("aria-label") ?? row.className;
@@ -478,7 +484,18 @@ test("passage d'année : finaliste déjà sorti, classe suivante ouverte, attent
       for (const line of lines.values()) {
         const left = Math.min(...line.map((rect) => rect.left)), right = Math.max(...line.map((rect) => rect.right));
         if (left - box.left > 6 || box.right - right > 6) faults.push(`${label} : trou (${Math.round(left - box.left)} / ${Math.round(box.right - right)} px)`);
-        if (Math.max(...line.map((rect) => rect.width)) - Math.min(...line.map((rect) => rect.width)) > 2) faults.push(`${label} : parts inégales`);
+        // Barre de boutons au téléphone (décision de Pacifique, 24/12/2026) : parts égales dès que le texte le plus long tient
+        // dans sa part ; sinon chaque bouton garde son texte entier. Toutes les autres rangées : parts égales, sans exception.
+        const share = line.reduce((sum, rect) => sum + rect.width, 0) / line.length;
+        const tooLong = window.innerWidth < 640 && row.matches("[data-button-bar]") && Math.max(...[...row.children].map(needed)) > share + 1;
+        if (!tooLong && Math.max(...line.map((rect) => rect.width)) - Math.min(...line.map((rect) => rect.width)) > 2) faults.push(`${label} : parts inégales`);
+      }
+      if (row.matches("[data-button-bar]") && window.innerWidth < 640) {
+        if (lines.size > 1) faults.push(`${label} : plusieurs lignes`);
+        for (const child of [...row.children]) {
+          const range = document.createRange(); range.selectNodeContents(child);
+          if (range.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(child).lineHeight)) faults.push(`${label} : texte sur deux lignes`);
+        }
       }
     }
     return faults;

@@ -7,6 +7,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
 import { Matricule } from "../ui/Matricule";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type NewSanctionInput = {
   students: Student[];
@@ -262,7 +263,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
           <p className="font-semibold text-ink">Date prévue de fin</p>
           <p className="mt-1 text-slate-600">{frenchLongDate(expectedEndDate) || "Durée invalide"}</p>
         </div>
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Motif
             <select value={reason} onChange={(event) => setReason(event.target.value)} className="input">
@@ -271,7 +272,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             </select>
           </label>
           <button onClick={() => openChoicePanel("reason")} className="secondary-button justify-center" type="button">Ajouter</button>
-        </div>
+        </ButtonBar>
         {reason === "Autre" && (
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Description du motif
@@ -279,7 +280,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             {descriptionValidation.reasonError && <span className="text-sm font-semibold text-red-600">{descriptionValidation.reasonError}</span>}
           </label>
         )}
-        <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Type de sanction
             <select value={sanctionType} onChange={(event) => setSanctionType(event.target.value)} className="input">
@@ -288,7 +289,7 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
             </select>
           </label>
           <button onClick={() => openChoicePanel("sanctionType")} className="secondary-button justify-center" type="button">Ajouter</button>
-        </div>
+        </ButtonBar>
         {sanctionType === "Autre" && (
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
             Description de la sanction
@@ -306,10 +307,10 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
               }} className="input bg-white" />
             </label>
             <ErrorNotice error={choiceError} onRetry={() => void addChoice()} />
-            <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonBar className="grid gap-2 sm:grid-cols-2">
               <button onClick={closeChoicePanel} className="secondary-button justify-center" type="button">Annuler</button>
               <button onClick={addChoice} className="primary-button justify-center" type="button">Ajouter</button>
-            </div>
+            </ButtonBar>
           </div>
         )}
         <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
@@ -320,12 +321,12 @@ export function NewSanctionDrawer({ students, sanctions, onCancel, onSave }: New
           Observation
           <textarea value={observation} onChange={(event) => setObservation(event.target.value)} className="input min-h-20" />
         </label>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <ButtonBar className="grid gap-2 sm:grid-cols-2">
           <button onClick={onCancel} className="secondary-button justify-center" type="button">Annuler</button>
           <button onClick={submit} disabled={!canSave} className="primary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
             <ButtonLoading busy={isSaving} label="Enregistrement de la sanction…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading>
           </button>
-        </div>
+        </ButtonBar>
       </div>
     </aside>
   );

@@ -8,6 +8,7 @@ import { schoolYearStatusLabel } from "../../utils/schoolYearStatusLabel";
 import { historyDay } from "../../utils/auditLabels";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
+import { ButtonBar } from "../ui/ButtonBar";
 
 export function YearScreen({
   user,
@@ -64,6 +65,7 @@ export function YearScreen({
         {governance?.closed && <Notice tone="info" role="status" className="mt-5">Les années scolaires ont été clôturées par la Coordination. Veuillez demander au Coordinateur de créer une nouvelle année scolaire.</Notice>}
         {canEdit && (
           <div className="mt-5 flex flex-col gap-2 rounded border border-slate-200 bg-white p-4 sm:flex-row">
+            <ButtonBar phoneOnly>
             <input value={name} onChange={(event) => setName(event.target.value)} className="min-w-0 flex-1 rounded border border-slate-200 px-3 py-2" />
             <button
               onClick={() =>
@@ -82,6 +84,7 @@ export function YearScreen({
             >
               <Plus className="h-4 w-4" /> Créer
             </button>
+            </ButtonBar>
           </div>
         )}
       </section>

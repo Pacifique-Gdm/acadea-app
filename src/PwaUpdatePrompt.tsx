@@ -7,6 +7,7 @@ import { persistenceStatus } from "./services/persistenceStatus";
 import { hasWriteInProgress } from "./services/serverRequest";
 import type { VersionState } from "./utils/versionCheck";
 import { ButtonLoading } from "./components/ui";
+import { ButtonBar } from "./components/ui/ButtonBar";
 
 export const VERSION_NOTICES = Object.freeze({
   outdated: "Nouvelle version d'Acadéa disponible.",
@@ -32,14 +33,14 @@ export function VersionNotice({ status, feedback, busy, onLater, onAct }: {
       <div className="grid min-w-0 gap-3">
         <p className="min-w-0 break-words text-sm font-semibold text-ink">{VERSION_NOTICES[feedback || status]}</p>
         {/* 14/12/2026 (demande de Pacifique) : deux boutons de même largeur, sur toute la largeur du bandeau. */}
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
           <button type="button" onClick={onLater} disabled={busy} className="secondary-button justify-center disabled:opacity-50">
             {outdated ? "Plus tard" : "Masquer"}
           </button>
           <button type="button" onClick={onAct} disabled={busy} className="primary-button justify-center disabled:opacity-50">
             <ButtonLoading busy={busy} label={outdated ? "Téléchargement de la mise à jour…" : "Vérification de la version…"} shortLabel={outdated ? "Téléchargement…" : "Vérification…"}>{outdated ? "Mettre à jour" : "Vérifier"}</ButtonLoading>
           </button>
-        </div>
+        </ButtonBar>
       </div>
     </div>
   );

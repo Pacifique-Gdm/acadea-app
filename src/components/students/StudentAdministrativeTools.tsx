@@ -8,6 +8,7 @@ import { exportAgeHomogeneityPdf } from "../../utils/studentPdf";
 import { isArchivedStudent } from "../../utils/studentUtils";
 import type { AppData, AppUser, School, SchoolSection, SchoolYear, Student } from "../../types";
 import { Notice } from "../ui/Notice";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type SharedToolProps = {
   open: boolean;
@@ -52,7 +53,7 @@ export function AgeHomogeneityDrawer({ open, onClose, user, data, school, year, 
     <AdminDrawer title="Tableau d’homogénéité d’âge" onClose={onClose} closeLabel="Fermer le tableau d’homogénéité d’âge">
       <div className="grid min-w-0 gap-4">
         {!canView && <Notice tone="error">Votre compte ne permet pas de consulter ce tableau.</Notice>}
-        <div className="grid min-w-0 gap-2 sm:grid-cols-3">
+        <ButtonBar className="grid min-w-0 gap-2 sm:grid-cols-3">
           <select value={archiveStatus} onChange={(event) => setArchiveStatus(event.target.value as typeof archiveStatus)} className="input" aria-label="Statut des élèves">
             <option value="all">Tous les statuts</option><option value="active">Actifs</option><option value="archived">Archivés</option>
           </select>
@@ -62,7 +63,7 @@ export function AgeHomogeneityDrawer({ open, onClose, user, data, school, year, 
           <select value={className} onChange={(event) => setClassName(event.target.value)} className="input min-w-0" aria-label="Classe">
             <option value="">Toutes les classes</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-        </div>
+        </ButtonBar>
         <Metric label="Élèves analysés" value={String(students.length)} />
         {students.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun élève ne correspond aux filtres sélectionnés.</p>}
         <button type="button" disabled={!canView || students.length === 0} onClick={() => void exportAgeHomogeneityPdf(school, year, students, {

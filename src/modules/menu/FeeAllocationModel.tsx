@@ -13,6 +13,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { ModelClassesTable, ModelExample } from "./FeeAllocationModelClasses";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const message = (cause: unknown) => userFacingError(cause, "Modèle de la coordination indisponible.");
 const newId = () => crypto.randomUUID().replaceAll("-", "");
@@ -50,10 +51,10 @@ export function AllocationModelCard({ model, onUse, onKept }: { model: SchoolAll
       <h3 className="text-sm font-bold text-ink">Modèle — version {version}</h3>
       <p className="mt-1 text-sm text-slate-600">Votre copie reste telle quelle tant que vous ne choisissez rien.</p>
       <button type="button" className="secondary-button mt-2 w-full justify-center" aria-expanded={differences} onClick={() => setDifferences((open) => !open)}>Voir les différences</button>
-      <div className={twoButtons}>
+      <ButtonBar className={twoButtons}>
         <Action busy={busy} busyLabel="Enregistrement de votre version…" busyShortLabel="Enregistrement…" className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2" onClick={() => void keep()}>Garder ma version</Action>
         <button type="button" className="primary-button w-full min-w-0 justify-center whitespace-normal px-2" disabled={busy} onClick={onUse}>Appliquer à ma copie</button>
-      </div>
+      </ButtonBar>
       <ErrorNotice error={error} />
     </section>
     {differences && <section className={card} data-allocation-model-differences>
@@ -158,10 +159,10 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
   };
   const diffBox = (diffKey: string, label: string, mine: string, wanted: string, take: boolean) => <div key={diffKey} className="rounded border border-amber-200 bg-amber-50 p-2.5 text-[13px]" data-model-diff>
     <p><b className="text-amber-800">{label} :</b> votre école a {mine}, le modèle propose {wanted}.</p>
-    <div className={twoButtons}>{([[false, "Garder le mien"], [true, "Prendre celui du modèle"]] as const).map(([value, text]) =>
+    <ButtonBar className={twoButtons}>{([[false, "Garder le mien"], [true, "Prendre celui du modèle"]] as const).map(([value, text]) =>
       <button key={text} type="button" aria-pressed={take === value} disabled={busy || uncertain}
         className={`secondary-button w-full min-w-0 justify-center whitespace-normal px-2 ${take === value ? "outline outline-2 outline-offset-1 outline-mint" : ""}`}
-        onClick={() => change({ takeModel: { ...choices.takeModel, [diffKey]: value } })}>{text}</button>)}</div>
+        onClick={() => change({ takeModel: { ...choices.takeModel, [diffKey]: value } })}>{text}</button>)}</ButtonBar>
   </div>;
 
   return <div className="grid min-w-0 gap-3 text-left" data-allocation-model="screen">
@@ -200,10 +201,10 @@ export function AllocationModelScreen({ model, onClose, onSaved }: { model: Scho
     {/* Modèle ECP : la ligne « quoi compléter », juste au-dessus des boutons ; « Créer le brouillon » reste grisé. */}
     {ecp && !uncertain && !ready && <div className="grid gap-1" data-model-todo>{(plan.errors.length ? plan.errors : [`Tapez « ${SUB_RUBRICS_PHRASE} » pour continuer.`]).map((text) =>
       <p key={text} role="alert" className="text-[13px] font-semibold text-red-700">{text}</p>)}</div>}
-    <div className="sticky bottom-0 grid w-full grid-cols-2 gap-2 border-t border-slate-100 bg-white pt-3" data-model-actions
+    <div className="sticky bottom-0 border-t border-slate-100 bg-white pt-3"><ButtonBar className="grid w-full grid-cols-2 gap-2" data-model-actions
       style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
-      <button type="button" className="secondary-button w-full justify-center whitespace-nowrap px-2 max-[359px]:text-xs" disabled={busy} onClick={onClose}>Annuler</button>
-      <Action className="primary-button w-full justify-items-center px-2 max-[359px]:text-xs" busy={busy} busyLabel="Enregistrement du modèle…" busyShortLabel="Enregistrement…" disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
-    </div>
+      <button type="button" className="secondary-button w-full justify-center whitespace-nowrap px-2" disabled={busy} onClick={onClose}>Annuler</button>
+      <Action className="primary-button w-full justify-items-center px-2" busy={busy} busyLabel="Enregistrement du modèle…" busyShortLabel="Enregistrement…" disabled={!uncertain && !ready} onClick={() => void save()}>{uncertain ? "Vérifier la même demande" : saveLabel}</Action>
+    </ButtonBar></div>
   </div>;
 }

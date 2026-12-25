@@ -50,7 +50,7 @@ describe("présence manuelle : tiroir de la classe", () => {
     expect(html).toContain("0 élève coché");
   });
   it("pied fixe « Annuler » | « Enregistrer » moitié-moitié ; en-tête fixe avec compteur et Tout cocher / Tout décocher", () => {
-    expect(html).toMatch(/data-drawer-foot[^>]*><div class="grid min-w-0 gap-2"><div class="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied="true"><button[^>]*>Annuler<\/button><button[^>]*>.*Enregistrer/);
+    expect(html).toMatch(/data-drawer-foot[^>]*><div class="grid min-w-0 gap-2"><div class="grid min-w-0 grid-cols-2 gap-2" data-presence-manuelle-pied="true" data-button-bar=""><button[^>]*>Annuler<\/button><button[^>]*>.*Enregistrer/);
     expect(html).toMatch(/data-drawer-toolbar[^>]*>.*data-presence-manuelle-compteur.*Tout cocher.*Tout décocher/);
     expect(tiroirSource).toContain(`width="full"`);
   });
@@ -101,13 +101,13 @@ describe("Sanctions : barre du haut", () => {
   it("« Nouvelle sanction » seul sur sa ligne, pleine largeur, au-dessus", () => {
     expect(html).toMatch(/<button class="primary-button w-full[^"]*" type="button" data-sanctions-nouvelle="true">.*Nouvelle sanction<\/button><div class="grid[^"]*" data-sanctions-barre/);
   });
-  it("à 320 aussi : recherche, Tous, Toutes les classes et PDF sur UNE ligne, PDF en icône seule", () => {
+  it("recherche, Tous, Toutes les classes et PDF sur UNE ligne, « PDF » écrit ; au téléphone, la recherche seule puis la barre commune (24/12/2026)", () => {
     const barre = html.slice(html.indexOf("data-sanctions-barre"));
     expect(barre).toMatch(/^data-sanctions-barre="true">(<input[^>]*>)(<select[^>]*>.*?<\/select>)(<select[^>]*>.*?<\/select>)(<button[^>]*>.*?<\/button>)<\/div>/);
-    expect(html).toMatch(/class="grid min-w-0 grid-cols-\[minmax\(0,0\.9fr\)_minmax\(0,0\.85fr\)_minmax\(0,1\.25fr\)_auto\][^"]*md:grid-cols-\[minmax\(0,1fr\)_minmax\(0,12rem\)_minmax\(0,12rem\)_auto\]/);
-    expect(html).toMatch(/class="pdf-export-button shrink-0 max-md:w-9 max-md:px-0" type="button" title="PDF"/);
-    expect(html).toContain('<span class="max-md:sr-only">');
+    expect(html).toMatch(/class="grid min-w-0 grid-cols-1 items-stretch gap-2 sm:grid-cols-\[minmax\(0,0\.9fr\)_minmax\(0,0\.85fr\)_minmax\(0,1\.25fr\)_auto\][^"]*md:grid-cols-\[minmax\(0,1fr\)_minmax\(0,12rem\)_minmax\(0,12rem\)_auto\]/);
+    expect(html).toMatch(/class="pdf-export-button shrink-0" type="button" title="PDF"><svg[^]*?<\/svg> PDF<\/button>/);
     const source = lire("./DisciplineStatus.tsx");
+    expect(source).toMatch(/aria-label="Rechercher nom ou matricule"\s*\/>\s*<ButtonBar phoneOnly>[^]*aria-label="Statut de la sanction"[^]*aria-label="Classe"[^]*\{"PDF"\}<\/ButtonLoading>\s*<\/button>\s*<\/ButtonBar>\s*<\/div>/);
     expect(source).toContain(`{compact ? "Classes" : "Toutes les classes"}`);
     expect(source).toContain(`{compact ? "En cours" : "Sanction en cours"}`);
   });

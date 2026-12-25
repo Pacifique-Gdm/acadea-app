@@ -15,6 +15,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 const resetConfirmationPhrase = "REINITIALISER LES HORAIRES";
 const schoolDaysConfirmationPhrase = "MODIFIER LES JOURS SCOLAIRES";
@@ -296,14 +297,14 @@ export function AttendanceSettingsDrawer({
           {sectionLimited && scopeReady && <p className="mt-1 text-sm font-semibold text-slate-600">Lecture seule : les jours de l'école se règlent par un Directeur de discipline sans section. Vous réglez les jours de vos sections plus bas.</p>}
           {settings?.updatedBy && <ModifiedBy userId={settings.updatedBy} schoolId={school.id} at={settings.updatedAt} />}
         </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <ButtonBar className="grid gap-2 sm:grid-cols-2">
           <button onClick={() => applyWeekMode("5")} disabled={sectionLimited} type="button" className={`rounded border px-3 py-2 text-sm font-bold transition ${displayedWeekMode === "5" ? "border-mint bg-mint/10 text-mint" : "border-slate-200 bg-white text-slate-600 hover:border-mint"}`}>
             5 jours par semaine
           </button>
           <button onClick={() => applyWeekMode("6")} disabled={sectionLimited} type="button" className={`rounded border px-3 py-2 text-sm font-bold transition ${displayedWeekMode === "6" ? "border-mint bg-mint/10 text-mint" : "border-slate-200 bg-white text-slate-600 hover:border-mint"}`}>
             6 jours par semaine
           </button>
-        </div>
+        </ButtonBar>
         {schoolDaysChangeTarget && (
           <section className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <p className="font-bold">Confirmer la modification des jours scolaires</p>
@@ -315,7 +316,7 @@ export function AttendanceSettingsDrawer({
               Pour confirmer, saisissez : {schoolDaysConfirmationPhrase}
               <input value={schoolDaysConfirmation} onChange={(event) => setSchoolDaysConfirmation(event.target.value)} className="input bg-white" />
             </label>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <ButtonBar className="flex flex-col gap-2 sm:flex-row">
               <button onClick={saveSchoolDaysChange} disabled={saving || schoolDaysConfirmation !== schoolDaysConfirmationPhrase} className="rounded bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
                 Confirmer la modification
               </button>
@@ -330,7 +331,7 @@ export function AttendanceSettingsDrawer({
               >
                 Annuler
               </button>
-            </div>
+            </ButtonBar>
           </section>
         )}
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
@@ -506,14 +507,14 @@ function ScheduleGrid({
                 Pour confirmer, saisissez : {resetConfirmationPhrase}
                 <input value={resetConfirmation} onChange={(event) => onResetConfirmationChange(event.target.value)} className="input bg-white" />
               </label>
-              <div className="flex flex-col gap-2 sm:flex-row">
+              <ButtonBar className="flex flex-col gap-2 sm:flex-row">
                 <button onClick={onConfirmReset} disabled={saving || resetConfirmation !== resetConfirmationPhrase} className="rounded bg-amber-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">
                   Confirmer
                 </button>
                 <button onClick={onCancelReset} disabled={saving} className="rounded border border-amber-200 bg-white px-4 py-2 text-sm font-bold text-amber-800 transition hover:bg-amber-100" type="button">
                   Annuler
                 </button>
-              </div>
+              </ButtonBar>
             </section>
           )}
         </div>

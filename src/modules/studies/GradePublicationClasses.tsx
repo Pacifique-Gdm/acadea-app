@@ -16,6 +16,7 @@ import { designateTitular, loadClassesStatus, loadTitularCandidates, type ClassP
 import type { StudyClass, StudySubject } from "./studyTypes";
 import { studyClassSection } from "./teacherAssignmentScope";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** Période et section gardées quand on revient de la fiche ou des options. */
 export type PublicationPlace = { slot: EditableGradingSlot; section?: SchoolSection };
@@ -60,7 +61,7 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
   if (!group) return <p>Aucune classe opérationnelle disponible.</p>;
   return <div className="grid gap-3">
     <ErrorNotice error={error} onRetry={retry.retry} load="L'état des classes n'a pas pu être chargé" />
-    {bySection.length > 1 && <div className="equal-row" role="group" aria-label="Section">{bySection.map(({ section }) => <button key={section} type="button" aria-pressed={section === group.section} className={section === group.section ? "primary-button" : "secondary-button"} onClick={() => onPlace({ ...place, section })}>{section}</button>)}</div>}
+    {bySection.length > 1 && <ButtonBar className="equal-row" role="group" aria-label="Section">{bySection.map(({ section }) => <button key={section} type="button" aria-pressed={section === group.section} className={section === group.section ? "primary-button" : "secondary-button"} onClick={() => onPlace({ ...place, section })}>{section}</button>)}</ButtonBar>}
     <label className="grid gap-1 text-sm font-semibold">Période<select className="input font-normal" value={place.slot} onChange={(event) => onPlace({ ...place, slot: event.target.value as EditableGradingSlot })}>{editableGradingSlots.map((item) => <option key={item} value={item}>{gradingSlotLabels[item]}</option>)}</select></label>
     {archived && <Notice tone="wait">Année archivée : consultation uniquement.</Notice>}
     <div className="grid gap-3 sm:grid-cols-2">{group.items.map((item) => {
@@ -75,9 +76,9 @@ export function GradePublicationClasses({ school, year, classes, subjects, place
           {published && <p className="text-xs text-slate-500">Publié{published.publishedByName ? ` par ${published.publishedByName}${published.publishedByFunction ? `, ${published.publishedByFunction}` : ""}` : ""} {dateHourText(published.publishedAt, school.timeZone)}</p>}
         </div>
         <div className="grid gap-2">
-          <div className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
+          <ButtonBar className="button-pair"><button type="button" className="secondary-button" onClick={() => onReport(item.id)}>Voir la fiche</button>{status && !status.titular && !status.validated
             ? <button type="button" className="primary-button" disabled={archived} onClick={() => onValidate(item.id)}>Valider</button>
-            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}</div>
+            : <button type="button" className="primary-button" disabled={!status?.validated || archived} onClick={() => onPublish(item.id)}>Publier</button>}</ButtonBar>
           {status && !status.titular && <button type="button" className="secondary-button w-full justify-center" disabled={archived} onClick={() => onTitular(item.id)}>Désigner le titulaire</button>}
         </div>
       </article>;
@@ -114,6 +115,6 @@ export function TitularChoice({ school, year, schoolClass, onCancel, onDone }: {
         : candidates.length ? <><ChoiceList label="Titulaire" placeholder="Choisir parmi les enseignants de la classe" value={teacherId} options={candidates.map((item) => ({ value: item.id, label: item.name }))} onChange={setTeacherId} /><p className="text-xs text-slate-500">Seuls les enseignants qui ont un cours dans cette classe sont proposés.</p></>
         : <p className="text-slate-600">Aucun enseignant n'a encore de cours dans cette classe. Faites d'abord les affectations.</p>}
     </section>
-    <div className="button-pair"><button type="button" className="secondary-button" onClick={onCancel}>Annuler</button><button type="button" className="primary-button" disabled={busy || !teacherId} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du titulaire…" shortLabel="Enregistrement…">{"Désigner le titulaire"}</ButtonLoading></button></div>
+    <ButtonBar className="button-pair"><button type="button" className="secondary-button" onClick={onCancel}>Annuler</button><button type="button" className="primary-button" disabled={busy || !teacherId} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement du titulaire…" shortLabel="Enregistrement…">{"Désigner le titulaire"}</ButtonLoading></button></ButtonBar>
   </div>;
 }

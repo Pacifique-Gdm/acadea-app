@@ -19,6 +19,7 @@ import {
   deletedTerminalText, lastTerminalSend, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const TONE_CLASS: Record<Tone, string> = {
   ok: "bg-emerald-50 text-emerald-800 border-emerald-200",
@@ -43,9 +44,11 @@ export function Card({ title, description, children, wide = false, id, flushOnPh
 }
 
 export function Line({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 py-1.5 text-sm last:border-b-0">
-    <span className="min-w-0 text-slate-600">{label}</span>
-    <span className="min-w-0 text-right font-semibold text-ink">{children}</span>
+  // 24/12/2026 : si le libellé et la valeur ne tiennent pas côte à côte (320 px, grand texte), la valeur passe
+  // entière sur la ligne du dessous, à droite : jamais collée au libellé, jamais hors de la carte.
+  return <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 border-b border-slate-100 py-1.5 text-sm last:border-b-0">
+    <span className="min-w-0 max-w-full break-words text-slate-600">{label}</span>
+    <span className="ml-auto min-w-0 max-w-full break-words text-right font-semibold text-ink">{children}</span>
   </div>;
 }
 
@@ -188,18 +191,18 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
   ];
 
   return <div className="grid min-w-0 gap-4" data-presence-desk={scope}>
-    <div role="tablist" aria-label="Parties de l'écran" data-presence-tabs className="sticky -top-4 z-20 -mt-4 flex min-w-0 gap-1 border-b border-slate-200 bg-white pt-4">
+    <div className="sticky -top-4 z-20 -mt-4 border-b border-slate-200 bg-white pt-4"><ButtonBar role="tablist" aria-label="Parties de l'écran" data-presence-tabs className="flex min-w-0 gap-1">
       {tabs.map((tab) => {
         const selected = active === tab.key;
         return <button key={tab.key} type="button" role="tab" aria-selected={selected} aria-label={`${tab.title}, ${tab.detail}`} onClick={() => setChosen(tab.key)} data-tab={tab.key}
-          className={`-mb-px flex min-w-0 flex-auto flex-col items-center gap-0.5 border-b-2 px-1 pb-1.5 pt-1 text-xs font-bold leading-tight min-[480px]:flex-none min-[480px]:flex-row min-[480px]:gap-1.5 min-[480px]:px-3 min-[480px]:text-sm ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
+          className={`-mb-px flex min-w-0 flex-auto items-center justify-center gap-1.5 border-b-2 px-1 pb-1.5 pt-1 text-sm font-bold leading-tight min-[480px]:flex-none min-[480px]:px-3 ${selected ? "border-ink text-ink" : "border-transparent text-slate-600"}`}>
           <span className="whitespace-nowrap">{tab.short}</span>
           {tab.count === undefined ? null : tab.alert
             ? tab.count > 0 && <span className="inline-flex min-w-[1.25rem] justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-pending-badge>{tab.count}</span>
             : <span className={`whitespace-nowrap text-[11px] font-semibold min-[480px]:text-xs ${selected ? "text-ink" : "text-slate-500"}`}>{tab.count}</span>}
         </button>;
       })}
-    </div>
+    </ButtonBar></div>
     {active === "export" && terminalExport ? <TerminalExportPanel {...terminalExport} people={people} /> : <>
     {message && <Notice tone="info" role="status">{message}</Notice>}
     <ErrorNotice error={actionError} />
@@ -218,14 +221,14 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
             ? <Line label="Vérification">{verificationLabel(passage.verification)} seule (carte et empreinte exigées)</Line>
             : <Line label="Écart d'horloge"><span className="whitespace-nowrap">{driftText(passage.clockDriftSeconds)}</span></Line>}
           {passage.correctedLocalTime && <Line label="Heure corrigée proposée"><span className="whitespace-nowrap">{hourText(passage.correctedLocalTime)}</span></Line>}
-          <div className="mt-1 grid gap-2 sm:grid-cols-2">
+          <ButtonBar className="mt-1 grid gap-2 sm:grid-cols-2">
             {passage.outcome === "to_check" && passage.correctedLocalTime && <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void accept(passage)}>
               <ButtonLoading busy={busy === `accept:${passage.id}`} label="Acceptation…" shortLabel="Acceptation…">{`Accepter ${hourText(passage.correctedLocalTime)}`}</ButtonLoading>
             </button>}
             <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(passage.id, [passage.id])}>
               <ButtonLoading busy={busy === `ignore:${passage.id}`} label="Ignorer…" shortLabel="Ignorer…">Ignorer</ButtonLoading>
             </button>
-          </div>
+          </ButtonBar>
         </div>)}
         {accepted.map((passage) => <div key={passage.id} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" data-accepted>
           <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{passage.personNumber} · {nameOf(passage)}</b><Pill tone="ok">Accepté</Pill></div>
@@ -242,10 +245,10 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
           if (owner) return <div key={group.number} className="grid min-w-0 gap-2 rounded border border-slate-200 p-3" data-assigned={group.number}>
             <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">N° {group.number} → {owner}</b><Pill tone="ok">Attribué</Pill></div>
             <p className="rounded bg-slate-50 p-2 text-sm text-slate-700">{group.count > 1 ? `${group.count} passages déjà reçus` : "1 passage déjà reçu"} avec ce numéro ne {group.count > 1 ? "comptent" : "compte"} pas encore. Une présence saisie à la main n'est jamais remplacée.</p>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonBar className="grid gap-2 sm:grid-cols-2">
               <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void countPast(group.number)}><ButtonLoading busy={busy === `count:${group.number}`} label="Comptage…" shortLabel="Comptage…">Les compter aussi</ButtonLoading></button>
               <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => { setAssigned(null); setLater((list) => [...list, group.number]); }}>Plus tard</button>
-            </div>
+            </ButtonBar>
           </div>;
           const looksLikeMatricule = /^(ACD\d{6,}|PER\d{6,})$/.test(group.number);
           const open = assigning?.number === group.number;
@@ -259,14 +262,14 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
                 {people.map((person) => <option key={personKey(person.personType, person.personId)} value={personKey(person.personType, person.personId)}>{person.name} · {groupOf(person)}</option>)}
               </select>
             </label>}
-            <div className="grid gap-2 sm:grid-cols-2">
+            <ButtonBar className="grid gap-2 sm:grid-cols-2">
               {!looksLikeMatricule && (open
                 ? <button type="button" className="primary-button justify-center" disabled={Boolean(busy) || !assigning.personKey} onClick={() => assign(group)}><ButtonLoading busy={busy === `assign:${group.number}`} label="Attribution…" shortLabel="Attribution…">Attribuer</ButtonLoading></button>
                 : <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigning({ number: group.number, personKey: "" })}>{students ? "Attribuer à un élève" : "Attribuer à un membre"}</button>)}
               {open
                 ? <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => setAssigning(null)}>Annuler</button>
                 : <button type="button" className="secondary-button justify-center" disabled={Boolean(busy)} onClick={() => void ignore(group.number, group.passageIds)}><ButtonLoading busy={busy === `ignore:${group.number}`} label="Ignorer…" shortLabel="Ignorer…">Ignorer</ButtonLoading></button>}
-            </div>
+            </ButtonBar>
           </div>;
         })}
       </Card>
@@ -276,10 +279,12 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
       <Card flushOnPhone title="Numéro pour le terminal" description="C'est le matricule sans les tirets. À taper tel quel dans le terminal, une seule fois : il ne change jamais.">
         <div className="grid min-w-0 gap-2 sm:grid-cols-2">
           <input type="search" className="input min-w-0" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom ou matricule" aria-label="Rechercher par nom ou matricule" data-people-search />
+          <ButtonBar phoneOnly>
           <select className="input min-w-0" value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={students ? "Classe" : "Fonction"}>
             <option value="">{students ? `Toutes mes classes (${people.length} ${peopleWord})` : `Toutes les fonctions (${people.length} ${peopleWord})`}</option>
             {groups.map(([label, count]) => <option key={label} value={label}>{label} ({count})</option>)}
           </select>
+          </ButtonBar>
         </div>
         {shownPeople.length === 0 && <p className="text-sm text-slate-500">{needle ? "Aucun nom ni matricule ne correspond à la recherche." : students ? "Aucun élève dans vos sections." : "Aucun membre du personnel."}</p>}
         <div className="grid min-w-0 gap-2 min-[900px]:hidden" data-people-list>

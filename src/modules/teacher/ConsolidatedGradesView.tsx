@@ -11,6 +11,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const initialFilter = (): ConsolidatedFilter => ({ mode: "period", choice: "", placeSlot: "period_1" });
 const gradeModes: Array<[ConsolidatedFilterMode, string]> = [["period", "Par période"], ["course", "Par cours"], ["student", "Par élèves"]];
@@ -36,13 +37,13 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
   }
 
   return <div className="grid min-w-0 gap-4">
-    <div role="tablist" aria-label="Fiche consolidée" className="grid grid-cols-2 gap-2">
+    <ButtonBar role="tablist" aria-label="Fiche consolidée" className="grid grid-cols-2 gap-2">
       <button type="button" role="tab" aria-selected={tab === "grades"} className={(tab === "grades" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("grades"); setError(""); }}>Tableau de cotes</button>
       <button type="button" role="tab" aria-selected={tab === "ranking"} className={(tab === "ranking" ? "primary-button" : "secondary-button") + " min-w-0 w-full justify-center text-center"} onClick={() => { setTab("ranking"); setError(""); }}>PALMARÈS</button>
-    </div>
+    </ButtonBar>
     {/* Palmarès par place, sur ordinateur : « Période de référence » sur la même ligne (data-drawer-line, styles.css). */}
     <div className="grid min-w-0 gap-4" data-drawer-line={tab === "ranking" && filter.mode === "place" ? "" : undefined}>
-    <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3" data-drawer-line-group>
+    <ButtonBar className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-3" data-drawer-line-group>
       <select className="input min-w-0 w-full" data-line="list" aria-label="Type de filtre" value={filter.mode} onChange={(event) => updateFilter({ mode: event.target.value as ConsolidatedFilterMode, choice: "", placeSlot: filter.placeSlot })}>
         {(tab === "grades" ? gradeModes : rankingModes).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
       </select>
@@ -53,7 +54,7 @@ export function ConsolidatedGradesView({ report, school, year, className }: { re
               : <><option value="">Choisir une place</option>{rankingPlaces(report, filter.placeSlot).map((rank) => <option key={rank} value={rank}>{rank}{rank === 1 ? "ère" : "ème"} place</option>)}</>}
       </select>
       <button type="button" className="pdf-export-button min-w-0 w-full justify-center" data-line="button" disabled={exporting || (requiresChoice && !filter.choice)} aria-busy={exporting} onClick={() => void exportPdf()}><Download className="h-4 w-4" /> <ButtonLoading busy={exporting} label="Génération du PDF des cotes…" shortLabel="PDF…">{"PDF"}</ButtonLoading></button>
-    </div>
+    </ButtonBar>
     {tab === "ranking" && filter.mode === "place" && <label className="grid min-w-0 gap-1 text-sm font-semibold" data-line="list">Période de référence
       <select className="input min-w-0 w-full" value={filter.placeSlot} onChange={(event) => updateFilter({ ...filter, choice: "", placeSlot: event.target.value as EditableGradingSlot })}>{editableGradingSlots.map((slot) => <option key={slot} value={slot}>{consolidatedPeriodLabels[slot]}</option>)}</select>
     </label>}

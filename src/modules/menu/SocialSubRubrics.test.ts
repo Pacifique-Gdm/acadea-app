@@ -43,7 +43,7 @@ describe("F2 — accès aux sous-rubriques", () => {
   it("l'ancien bouton « Sous-rubriques » a quitté « Rubriques de l'année » ; « Consulter les versions » et « Partie 2 » se partagent la largeur", () => {
     expect(read("./RubricCatalogPanel.tsx")).not.toContain("SubRubricsSection");
     const drawer = read("./FeeAllocationDrawer.tsx");
-    expect(drawer).toContain('<div className={BUTTON_ROW}><Action className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2"');
+    expect(drawer).toContain('<ButtonBar className={BUTTON_ROW}><Action className="secondary-button w-full min-w-0 justify-items-center whitespace-normal px-2"');
     expect(drawer).toContain('>Consulter les versions</Action>{socialPartAllowed && config.currentVersionId && <button type="button" className="secondary-button w-full min-w-0 justify-center whitespace-normal px-2" data-social-part-detail');
   });
   it("« Fonctions concernées » n'est plus affiché (demande de l'utilisateur, 28/11/2026)", () => {
