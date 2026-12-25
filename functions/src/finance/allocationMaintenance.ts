@@ -18,28 +18,27 @@ export async function callMaintenance(action: "fee-allocation-maintenance" | "fe
   const client = await new GoogleAuth().getIdTokenClient(target);
   const response = await client.request({ url: `${target}/api/manage-financial-transaction`, method: "POST",
     headers: { "Content-Type": "application/json", "X-Acadea-Maintenance": "1" }, data: { action }, timeout: 50_000 });
-  logger.info("Maintenance terminée.", { action, result: response.data });
+  logger.info("Maintenance de la répartition terminée.", { action, result: response.data });
   return response.data;
 }
 
-/** Rappel du premier cours des enseignants : le serveur n'est appelé que si une école a un horaire publié. */
-async function remindFirstCourses() {
-  const published = await getFirestore().collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).limit(1).get();
-  if (!published.empty) await callMaintenance("first-course-reminders");
-}
+/** Rappel du premier cours des enseignants (25/12/2026), en même temps que le travail du programme de 10 minutes. Le serveur
+ * n'est appelé que si une école a un horaire publié. Son échec ne gêne jamais la répartition, et l'inverse non plus. */
+export const withFirstCourseReminder = (work: () => Promise<void>) => async () => {
+  const remind = async () => {
+    const published = await getFirestore().collection("timetables").where("status", "==", "PUBLISHED").where("activePublished", "==", true).limit(1).get();
+    if (!published.empty) await callMaintenance("first-course-reminders");
+  };
+  const reminders = remind().catch((error: unknown) => logger.error("Rappel du premier cours non envoyé.", { error: String(error) }));
+  try { await work(); } finally { await reminders; }
+};
 
-/** Toutes les 10 minutes : reprend les paiements en attente de répartition et alerte après une heure.
- * 25/12/2026 : le même programme envoie aussi le rappel du premier cours ; son échec ne gêne jamais la répartition. */
-export const allocationMaintenanceEvery10Minutes = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", timeZone: "Africa/Kinshasa", retryCount: 1 }, async () => {
-  const reminders = remindFirstCourses().catch((error: unknown) => logger.error("Rappel du premier cours non envoyé.", { error: String(error) }));
-  try { await retryPendingAllocations(); } finally { await reminders; }
-});
-
-async function retryPendingAllocations() {
+/** Toutes les 10 minutes : reprend les paiements en attente de répartition et alerte après une heure. */
+export const allocationMaintenanceEvery10Minutes = onSchedule({ schedule: "every 10 minutes", region: "europe-west1", timeZone: "Africa/Kinshasa", retryCount: 1 }, withFirstCourseReminder(async () => {
   const pending = await getFirestore().collection("feeAllocationPending").where("status", "==", "pending").limit(1).get();
   if (pending.empty) return; // une seule lecture quand tout est réparti
   await callMaintenance("fee-allocation-maintenance");
-}
+}));
 
 /** Chaque nuit à 2 h 30 (Kinshasa) : tout l'encaissé doit être réparti, au centime près. */
 export const allocationNightlyCheck = onSchedule({ schedule: "every day 02:30", region: "europe-west1", timeZone: "Africa/Kinshasa", retryCount: 1 }, async () => {
