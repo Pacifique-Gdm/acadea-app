@@ -28,11 +28,11 @@ describe("textes de « Vacances et congés » (maquette acceptée le 25/12/2026)
   });
   it("vrais onglets soulignés sous le titre ; « Ajouté par » aligné à gauche ; aucun bouton en lecture seule", () => {
     const drawer = readFileSync(new URL("./SchoolLeaveDrawer.tsx", import.meta.url), "utf8");
-    const tabs = drawer.slice(drawer.indexOf('role="tablist"'), drawer.indexOf("</ButtonBar></div>"));
+    const tabs = drawer.slice(drawer.indexOf('role="tablist"'), drawer.indexOf("</ButtonBar></div>;"));
     expect(tabs).toContain("border-b-[3px]");
     expect(tabs).not.toMatch(/bg-ink|rounded/);
     expect(drawer).toMatch(/text-left text-xs text-slate-600" data-leave-trace/);
-    expect(drawer).toContain("{view.leaves && <div");
+    expect(drawer).toContain("const tabs = view?.leaves && !form &&");
     expect(drawer).toContain("item.kind ? { busy: false, timeZone }");
   });
   it("chaque Menu a l'outil ; le Calendrier scolaire n'existe plus", () => {

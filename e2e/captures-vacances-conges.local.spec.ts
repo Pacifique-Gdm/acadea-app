@@ -61,7 +61,7 @@ async function check(page: Page, name: string) {
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
   const seen = await page.evaluate(() => {
     // Texte coupé dans un onglet, un bouton ou une étiquette.
-    const cut = [...document.querySelectorAll<HTMLElement>("[data-school-leave] button, [data-leave-card] span")].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && getComputedStyle(el).display !== "inline").map((el) => el.innerText);
+    const cut = [...document.querySelectorAll<HTMLElement>("[data-school-leave] button, [data-leave-tabs] button, [data-leave-card] span")].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && getComputedStyle(el).display !== "inline").map((el) => el.innerText);
     const traces = [...document.querySelectorAll("[data-leave-trace]")].map((el) => getComputedStyle(el).textAlign);
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *, main *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
     const tabs = [...document.querySelectorAll("[data-leave-tabs] button")].map((el) => el.getBoundingClientRect().width);

@@ -19,7 +19,7 @@ import { LeaveForm, PauseForm } from "./SchoolLeaveForms";
 const PILL = { upcoming: "border-blue-200 bg-blue-50 text-blue-800", current: "border-emerald-200 bg-emerald-50 text-emerald-800", ended: "border-slate-200 bg-slate-100 text-slate-700" } as const;
 const TABS: { key: LeaveTab; label: string }[] = [{ key: "pauses", label: "Pauses de l'école" }, { key: "leaves", label: "Congés du personnel" }];
 /** Carte modifiée ou supprimée par l'autre pendant la saisie. */
-const isStale = (error: unknown) => /stale-card|not-found/.test(error instanceof Error ? error.message : "");
+const isStale = (error: unknown) => /stale-card|not-found/.test(String(error));
 
 export function LeavePill({ state }: { state: LeaveStatus["state"] }) {
   return <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold ${PILL[state]}`}>{STATUS_LABEL[state]}</span>;
@@ -123,17 +123,18 @@ export function SchoolLeaveDrawer({ school, onClose }: { school: School; onClose
   const formTitle = form && (form.tab === "pauses" ? (form.id ? "Modifier la pause" : "Ajouter une pause") : form.fixEnd ? "Fixer la fin du congé" : form.id ? "Modifier le congé" : "Ajouter un congé");
   const empty = tab === "pauses" ? "Aucune pause enregistrée." : "Aucun congé enregistré.";
   const chooseTab = (next: LeaveTab) => { setTab(next); setError(null); };
-  return <AdminDrawer title={formTitle || "Vacances et congés"} width="full" onClose={onClose} closeLabel="Fermer Vacances et congés">
+  // Sous le titre, hors de la partie qui défile, sur toute la largeur du tiroir : les deux onglets tiennent à 50/50 au téléphone.
+  const tabs = view?.leaves && !form && <div className="-mx-4 -my-3"><ButtonBar role="tablist" aria-label="Vacances et congés" className="grid grid-cols-2 !gap-0" data-leave-tabs>
+        {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} style={TAB_ROOM} onClick={() => chooseTab(item.key)}
+          className={`-mb-px min-h-11 min-w-0 border-b-[3px] px-1 py-2 text-center text-sm ${tab === item.key ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}`}>{item.label}</button>)}
+      </ButtonBar></div>;
+  return <AdminDrawer title={formTitle || "Vacances et congés"} width="full" onClose={onClose} closeLabel="Fermer Vacances et congés" toolbar={tabs || undefined}>
     {!view ? loadError ? <ErrorNotice error={loadError} load="Les vacances et congés n'ont pas pu être chargés" onRetry={load} /> : <LoadingSkeleton label="Chargement des vacances et congés…" shape="cards" count={3} />
       : form?.tab === "pauses" ? <PauseForm key={`${form.id}:${pause?.version}`} pause={pause} sections={view.sections ?? []} busy={busy === "save"} error={error} onCancel={() => open(null)}
         onSave={(value) => void run("save", () => saveSchoolPauseRequest({ schoolId: school.id, ...value, ...(pause ? { id: pause.id, version: pause.version } : {}) }))} />
       : form ? <LeaveForm key={`${form.id}:${leave?.version}`} leave={leave} fixEnd={form.fixEnd} view={view} busy={busy === "save"} error={error} onCancel={() => open(null)}
         onSave={(value) => void run("save", () => saveStaffLeaveRequest({ schoolId: school.id, ...value, ...(leave ? { id: leave.id, version: leave.version } : {}) }))} />
       : <div className="grid min-w-0 gap-3" data-school-leave>
-        {view.leaves && <div className="sticky -top-4 z-20 -mr-1 -mt-4 border-b border-slate-200 bg-white pt-2"><ButtonBar role="tablist" aria-label="Vacances et congés" className="grid grid-cols-2 !gap-0 max-[359px]:[--button-text-size:0.75rem]" data-leave-tabs>
-          {TABS.map((item) => <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} style={TAB_ROOM} onClick={() => chooseTab(item.key)}
-            className={`-mb-px min-h-11 min-w-0 border-b-[3px] px-1 py-2 text-center text-sm ${tab === item.key ? "border-ink font-bold text-ink" : "border-transparent text-slate-600"}`}>{item.label}</button>)}
-        </ButtonBar></div>}
         <ButtonBar className={`grid gap-2 ${view.canEdit ? "grid-cols-2" : ""}`}>
           {view.canEdit && <button type="button" className="primary-button justify-center" onClick={() => open({ tab })}>+ Ajouter</button>}
           <button type="button" className="secondary-button justify-center" disabled={busy === "pdf"} onClick={() => void exportPdf()}><ButtonLoading busy={busy === "pdf"} label="Préparation du PDF…" shortLabel="PDF…">PDF</ButtonLoading></button>
