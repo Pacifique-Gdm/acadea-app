@@ -62,14 +62,16 @@ export function subscribeToOwnAvailabilityRequests(input) { let on = true; const
     } catch (error) { const failure = error as { status?: number; message: string }; return await route.fulfill({ status: failure.status ?? 500, json: { error: failure.message } }); }
   });
 }
-/** Rien ne dépasse, les paires de boutons sont 50/50 sur une ligne, aucun code technique. */
+/** Avec la police plus large de GitHub, les deux choix peuvent ne pas tenir au téléphone : la barre commune défile alors (règle maison)
+ * et n'est pas mesurée. Avec la police d'Android, ils tiennent à égalité (mesuré le 25/12/2026, à 320 et 390).
+ * Rien ne dépasse, les paires de boutons sont 50/50 sur une ligne, aucun code technique. */
 async function check(page: Page, name: string) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   const seen = await page.evaluate(() => {
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
-    const pairs = [...document.querySelectorAll("[data-button-bar]")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
-    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
+    const pairs = [...document.querySelectorAll("[data-button-bar]:not([role=radiogroup][data-more*=t])")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
+    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => !el.closest("[role=radiogroup][data-more*=t]")).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1 || (el.matches("[role=radio]") && el.scrollWidth > el.clientWidth)).map((el) => el.outerHTML.slice(0, 90)),
       pairs: pairs.map(([left, right]) => ({ width: Math.abs(left!.width - right!.width), row: Math.abs(left!.top - right!.top), height: Math.abs(left!.height - right!.height) })), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
