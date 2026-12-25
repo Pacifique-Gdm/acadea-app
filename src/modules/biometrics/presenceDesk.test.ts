@@ -1,7 +1,7 @@
 // Lot 2 présence (maquettes P2a, P2b, P3 validées par Pacifique) : calculs de la fiche du jour et des passages à traiter.
 import { describe, expect, it } from "vitest";
 import type { BiometricDeskPerson, BiometricPassageRow } from "../../services/provisioning";
-import { buildDaySheet, dayLateAfter, driftText, functionChoices, groupUnknownNumbers, outcomeLabel, passagesToCheck, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText } from "./presenceDesk";
+import { buildDaySheet, buildStaffDaySheet, dayLateAfter, driftText, functionChoices, groupUnknownNumbers, outcomeLabel, passagesToCheck, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText } from "./presenceDesk";
 
 const NBSP = String.fromCharCode(0xa0);
 const person = (personId: string, name: string, extra: Partial<BiometricDeskPerson> = {}): BiometricDeskPerson => ({
@@ -115,5 +115,34 @@ describe("Textes", () => {
   it("écart d'horloge et classe courte « 1ère Primaire »", () => {
     expect([driftText(-17), driftText(600), driftText(3600)]).toEqual([`−17${NBSP}s`, `+10${NBSP}min`, `+1${NBSP}h`]);
     expect([shortClassName("1ère année primaire"), shortClassName("2ème année primaire"), shortClassName("4ème Scientifique")]).toEqual(["1ère Primaire", "2ème Primaire", "4ème Scientifique"]);
+  });
+});
+
+describe("fiche du personnel selon les règles définitives (25/12/2026)", () => {
+  const member = (id: string, extra: Partial<BiometricDeskPerson> = {}) => person(id, `Membre ${id}`, extra);
+  const state = (personId: string, value: string, extra = {}) => ({ personId, state: value, time: null, passageId: null, lateAfter: null, hours: { start: "07:30", end: "12:30" }, ...extra }) as never;
+  const terminal = { lastSyncAt: "2026-12-18T06:12:00.000Z", completeUntil: null, problem: null };
+  const sheet = (states: never[], passages: BiometricPassageRow[] = []) => buildStaffDaySheet(states.map((item: { personId: string }) => member(item.personId)), passages, { states, terminal }, "Africa/Kinshasa");
+
+  it("une présence manuelle a le dernier mot : ni heure ni retard, même après un passage en retard", () => {
+    const { rows, tiles } = sheet([state("1", "manual_present", { reason: "Terminal en panne", recordedByName: "Secrétaire Fictif" }), state("2", "manual_absent", { reason: "Malade" })], [passage("1", "09:10", "late")]);
+    expect(rows.find((row) => row.person.personId === "1")).toMatchObject({ state: "present", time: null, passage: null, manual: { reason: "Terminal en panne", byName: "Secrétaire Fictif" } });
+    expect(rows.find((row) => row.person.personId === "2")).toMatchObject({ state: "absent", time: null, manual: { reason: "Malade" } });
+    expect(tiles).toContainEqual({ label: "En retard", value: 0 });
+  });
+  it("le retard et l'heure suivent le serveur, jamais l'ancien calcul du passage", () => {
+    expect(sheet([state("1", "present", { time: "08:20" })], [passage("1", "08:20", "late")]).rows[0]).toMatchObject({ state: "present", time: "08:20", origin: "Empreinte" });
+  });
+  it("sans preuve du terminal, avant la fin de la journée, en congé ou en vacances : jamais « Absent »", () => {
+    const { rows, tiles } = sheet([state("1", "waiting"), state("2", "not_arrived"), state("3", "on_leave", { leave: { from: "2026-12-18", to: null } }), state("4", "paused"), state("5", "to_verify"), state("6", "no_class"), state("7", "absent")]);
+    expect(tiles.reduce((sum, tile) => sum + tile.value, 0)).toBe(14);
+    expect(tiles).toContainEqual({ label: "Absents", value: 1 });
+    const by = (id: string) => rows.find((row) => row.person.personId === id)!;
+    expect(by("1").origin).toMatch(/dernier envoi : .*07\sh\s12/);
+    expect([1, 2, 3, 4, 5, 6].map((id) => outcomeLabel(by(String(id)).state))).toEqual(["En attente", "Pas encore arrivé", "En congé", "Vacances", "À vérifier", "Pas de cours"]);
+    expect(by("3").origin).toBe("Depuis le 18/12/2026, fin pas encore fixée");
+  });
+  it("une personne sans état du serveur n'est jamais dite absente", () => {
+    expect(buildStaffDaySheet([member("1")], [], { states: [], terminal: null }).rows[0].state).toBe("waiting");
   });
 });

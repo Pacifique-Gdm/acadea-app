@@ -10,6 +10,13 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
   {
     reason: "Champs d'un formulaire à remplir : tous doivent rester visibles, un champ caché par le défilement serait oublié.",
     rows: {
+      "modules/biometrics/StaffManualAttendance": [
+        "date {day} · liste {status} · liste {reason}",
+      ],
+      "modules/leave/SchoolLeaveForms": [
+        "champ jj/mm/aaaa",
+        "case {checked}",
+      ],
       "components/AllocationSubRubricSelect": [
         "liste {chosen.sub} · liste {chosen.child ?? \"\"}",
       ],

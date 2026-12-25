@@ -639,10 +639,21 @@ export type BiometricOverview = {
   passages: BiometricPassageRow[];
   pending?: BiometricPassageRow[];
   timeZone?: string;
+  /** 25/12/2026 : état de chaque membre du personnel selon les règles définitives (demandé avec withStates). */
+  presence?: { states: StaffPresenceState[]; terminal: { lastSyncAt: string | null; completeUntil: string | null; problem: string | null } | null };
   terminals: { id: string; name: string; location: string; status: string; lastSyncAt: string | null; timeZoneMismatch: boolean; clockNeedsCheck: boolean; replaced: boolean; verificationRule: string }[];
 };
-export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean }) {
+export type StaffPresenceState = {
+  personId: string; state: "manual_present" | "manual_absent" | "present" | "late" | "info_only" | "no_class" | "paused" | "on_leave" | "not_arrived" | "waiting" | "to_verify" | "unknown_hours" | "absent";
+  time: string | null; passageId: string | null; lateAfter: string | null; hours: { start: string; end: string } | null;
+  leave?: { from: string; to: string | null }; reason?: string; recordedByName?: string | null; recordedAt?: string;
+};
+export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
+}
+/** Présence manuelle du personnel : dernier mot, jamais changée une fois saisie, sans heure ni retard. */
+export function recordStaffManualAttendanceRequest(input: { schoolId: string; date: string; status: "present" | "absent"; reason: string; personIds: string[] }) {
+  return provisionSchoolAccount<{ created: number; existing: number }>({ action: "record-staff-manual-attendance", ...input });
 }
 // « Vacances et congés » (25/12/2026) : tout passe par le serveur, qui n'envoie à chaque rôle que ce qu'il a le droit de voir.
 export type LeaveStatus = { state: "upcoming" | "current" | "ended"; inDays?: number; day?: number; total: number | null; percent?: number | null };

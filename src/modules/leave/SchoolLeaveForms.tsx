@@ -15,7 +15,7 @@ export type PauseInput = { name: string; ranges: PauseRange[] };
 export type LeaveInput = { personId: string; type: string; reason: string; from: string; to: string | null };
 
 const EMPTY: Dates = { from: "", to: "" };
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
+function CheckLine({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
   return <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-ink">
     <input type="checkbox" className="h-5 w-5 shrink-0 accent-mint" checked={checked} onChange={(event) => onChange(event.target.checked)} />
     <span className="min-w-0 break-words">{children}</span>
@@ -63,12 +63,12 @@ export function PauseForm({ pause, sections, busy, error, onCancel, onSave }: Fo
   return <form className="grid min-w-0 gap-3" data-pause-form noValidate onChange={() => setTouched(true)} onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <label className="grid min-w-0 gap-1 text-sm font-semibold">Nom<input className="input" maxLength={80} value={name} placeholder="Ex. : Vacances de Noël" onChange={(event) => setName(event.target.value)} /></label>
     <fieldset className="grid min-w-0 gap-2"><legend className="mb-1 text-sm font-semibold">Sections concernées</legend>
-      <Check checked={all} onChange={(checked) => { setAll(checked); setChosen(checked ? sections : []); }}>Toutes les sections</Check>
-      {sections.length > 1 && <div className="grid min-w-0 grid-cols-2 gap-2">{sections.map((section) => <Check key={section} checked={all || chosen.includes(section)}
-        onChange={(checked) => { const next = checked ? [...selected, section] : selected.filter((item) => item !== section); setChosen(next); setAll(next.length === sections.length); }}>{section}</Check>)}</div>}
+      <CheckLine checked={all} onChange={(checked) => { setAll(checked); setChosen(checked ? sections : []); }}>Toutes les sections</CheckLine>
+      {sections.length > 1 && <div className="grid min-w-0 grid-cols-2 gap-2">{sections.map((section) => <CheckLine key={section} checked={all || chosen.includes(section)}
+        onChange={(checked) => { const next = checked ? [...selected, section] : selected.filter((item) => item !== section); setChosen(next); setAll(next.length === sections.length); }}>{section}</CheckLine>)}</div>}
     </fieldset>
-    <Check checked={oneDay} onChange={setOneDay}>Un seul jour</Check>
-    {selected.length > 1 && <Check checked={different} onChange={setDifferent}>Dates différentes selon la section</Check>}
+    <CheckLine checked={oneDay} onChange={setOneDay}>Un seul jour</CheckLine>
+    {selected.length > 1 && <CheckLine checked={different} onChange={setDifferent}>Dates différentes selon la section</CheckLine>}
     {split ? selected.map((section) => <div key={section} className="grid min-w-0 gap-2" data-pause-section={section}>
       <p className="text-sm font-bold text-ink">{section}{countOf(datesOf(section)) && <span className="font-semibold text-slate-600"> · {countOf(datesOf(section))}</span>}</p>
       <DatesFields value={datesOf(section)} oneDay={oneDay} onChange={(dates) => setBySection((current) => ({ ...current, [section]: dates }))} />
@@ -107,9 +107,9 @@ export function LeaveForm({ leave, fixEnd = false, view, busy, error, onCancel, 
     </select></label>
     <label className="grid min-w-0 gap-1 text-sm font-semibold">{type === "other" ? "Motif (obligatoire)" : "Motif (facultatif)"}<input className="input" maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
       <span className="text-xs font-normal text-slate-600">Le type et le motif sont vus seulement par l'Administrateur et le Secrétaire.</span></label>
-    <Check checked={oneDay} onChange={(checked) => { setOneDay(checked); if (checked) setOpenEnd(false); }}>Un seul jour</Check>
+    <CheckLine checked={oneDay} onChange={(checked) => { setOneDay(checked); if (checked) setOpenEnd(false); }}>Un seul jour</CheckLine>
     <DatesFields value={dates} oneDay={oneDay} openEnd={openEnd} onChange={setDates} />
-    <Check checked={openEnd} onChange={(checked) => { setOpenEnd(checked); if (checked) setOneDay(false); }}>Fin pas encore connue</Check>
+    <CheckLine checked={openEnd} onChange={(checked) => { setOpenEnd(checked); if (checked) setOneDay(false); }}>Fin pas encore connue</CheckLine>
     {dates.from && dates.from < view.today && <Notice tone="info">Date passée : les absences déjà comptées ces jours-là deviendront « En congé ».</Notice>}
     {problem ? <Notice tone="error" role="alert">{problem}</Notice> : <ErrorNotice error={error} />}
     <Footer busy={busy} onCancel={onCancel} />
