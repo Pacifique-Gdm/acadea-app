@@ -2,11 +2,11 @@
 // « tout refuser » de firestore.rules, inchangée) : « schoolPauses » et « staffLeaves ».
 // Administrateur et Secrétaire : mêmes droits, motif compris. Tous les autres : « En congé » et les dates, jamais le type ni le
 // motif (« Maladie » en dit déjà trop). Parents : seulement les pauses des sections de leurs enfants.
-import { BiometricSyncError, listDeskPeople, resolveSchoolTimeZone } from "./biometricSync.js";
+import { BiometricSyncError, attendanceSettingsId, listDeskPeople, resolveSchoolTimeZone } from "./biometricSync.js";
 import { LEAVE_TYPES, canDelete, leaveOn, pauseOn, periodStatus, pauseStatus, resumeDate, schoolToday, validDay } from "./leaveRules.js";
-import { staffFunctionName } from "./presenceRules.js";
+import { staffFunctionName, weekDayOf } from "./presenceRules.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
-import { composePublishedEntries, getClassSection, studyClassSection } from "./timetableValidationBundle.js";
+import { composePublishedEntries, getClassSection, resolveAttendanceSchoolDays, studyClassSection } from "./timetableValidationBundle.js";
 
 export const SCHOOL_PAUSES = "schoolPauses";
 export const STAFF_LEAVES = "staffLeaves";
@@ -47,15 +47,21 @@ const startOf = (item) => (item.ranges ? item.ranges.map((range) => range.from).
 const ordered = (rows) => rows.sort((left, right) => RANK[left.status.state] - RANK[right.status.state]
   || (left.status.state === "ended" ? startOf(right).localeCompare(startOf(left)) : startOf(left).localeCompare(startOf(right))));
 const trace = ({ createdBy, createdAt, updatedBy, updatedAt, version }) => ({ createdBy, createdAt, updatedBy: updatedBy ?? null, updatedAt: updatedAt ?? null, version });
-const pauseView = (pause, pauses, today) => ({ id: pause.id, name: pause.name, ranges: pause.ranges.map((range) => ({ ...range, resume: resumeDate(pauses, range.section, range.to) })), status: pauseStatus(pause, today) });
+/** Jours de cours réglés par le Directeur de discipline, section par section : ils donnent la date de reprise. */
+async function courseDays(db, actor) {
+  const snapshot = await db.doc(`attendanceSettings/${attendanceSettingsId(actor.schoolId, actor.school.activeSchoolYearId ?? "")}`).get();
+  const settings = snapshot.exists ? snapshot.data() : undefined;
+  return { sections: getSchoolSections(actor.school), hasCourse: (section, date) => resolveAttendanceSchoolDays(settings, section).includes(weekDayOf(date)) };
+}
+const pauseView = (pause, pauses, today, days) => ({ id: pause.id, name: pause.name, ranges: pause.ranges.map((range) => ({ ...range, resume: resumeDate(pauses, range.section, range.to, days) })), status: pauseStatus(pause, today) });
 
 /** Lecture : chaque rôle reçoit seulement ce qu'il a le droit de voir. */
 export async function readSchoolLeave({ db, caller, body, nowMs = Date.now() }) {
   const actor = await member(db, caller, body, (role) => Boolean(EDITORS[role]) || READERS.has(role) || role === "parent");
   const today = schoolToday(nowMs, resolveSchoolTimeZone(actor.school.timeZone));
   const sections = getSchoolSections(actor.school);
-  const pauses = await readPauses(db, actor.schoolId);
-  if (actor.role === "parent") return { today, pauses: await parentPauses(db, actor, pauses, today) };
+  const [pauses, days] = await Promise.all([readPauses(db, actor.schoolId), courseDays(db, actor)]);
+  if (actor.role === "parent") return { today, pauses: await parentPauses(db, actor, pauses, today, days) };
   const [leaves, people] = await Promise.all([readLeaves(db, actor.schoolId), schoolStaff(db, actor)]);
   const byId = new Map(people.map((person) => [person.personId, person]));
   const canEdit = Boolean(EDITORS[actor.role]);
@@ -66,7 +72,7 @@ export async function readSchoolLeave({ db, caller, body, nowMs = Date.now() }) 
   });
   return {
     today, sections, canEdit,
-    pauses: ordered(pauses.map((pause) => ({ ...pauseView(pause, pauses, today), ...(canEdit ? { canDelete: canDelete(pause, today), ...trace(pause) } : {}) }))),
+    pauses: ordered(pauses.map((pause) => ({ ...pauseView(pause, pauses, today, days), ...(canEdit ? { canDelete: canDelete(pause, today), ...trace(pause) } : {}) }))),
     leaves: ordered(leaveRows),
     ...(body?.withClasses === true && CLASS_READERS.has(actor.role) ? { uncovered: await classesWithoutTeacher(db, actor, { pauses, leaves, today }) } : {}),
     ...(canEdit ? { people: people.map((person) => ({ personId: person.personId, name: person.name, function: personFunction(person) })) } : {}),
@@ -96,13 +102,13 @@ async function classesWithoutTeacher(db, actor, { pauses, leaves, today }) {
 }
 
 /** Parent : les pauses de la section de chaque enfant, avec la date de reprise. Jamais un congé du personnel. */
-async function parentPauses(db, actor, pauses, today) {
+async function parentPauses(db, actor, pauses, today, days) {
   if (!actor.user.parentId || !actor.school.activeSchoolYearId) return [];
   const students = await db.collection("students").where("schoolId", "==", actor.schoolId).where("parentId", "==", actor.user.parentId).get();
   const sections = [...new Set(students.docs.map((doc) => doc.data()).filter((student) => student.schoolYearId === actor.school.activeSchoolYearId && student.status === "ACTIVE" && !student.deletedAt)
     .map((student) => normalizeSchoolSection(student.className ? getClassSection(student.className) : undefined)).filter(Boolean))];
   return ordered(pauses.map((pause) => ({ ...pause, ranges: sections.flatMap((section) => pause.ranges.filter((range) => range.section === null || range.section === section).map((range) => ({ ...range, section }))) }))
-    .filter((pause) => pause.ranges.length).map((pause) => pauseView(pause, pauses, today)));
+    .filter((pause) => pause.ranges.length).map((pause) => pauseView(pause, pauses, today, days)));
 }
 
 function cleanRange({ from, to }, { openEnded = false } = {}) {

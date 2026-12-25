@@ -55,7 +55,16 @@ describe("Qui est en pause ou en congé", () => {
     const leaves = [{ personId: "p", from: "2026-12-21", to: null }];
     expect([leaveOn(leaves, "p", "2027-03-01"), leaveOn(leaves, "p", "2026-12-20"), leaveOn(leaves, "q", "2027-03-01")].map(Boolean)).toEqual([true, false, false]);
   });
-  it("reprise : ni samedi, ni dimanche, ni jour d'une autre pause", () => {
+  it("reprise : jours réglés de la section ; vacances finies un vendredi = reprise le samedi si elle a cours, sinon le lundi", () => {
+    const pause = { name: "Vacances", ranges: [{ section: null, from: "2027-02-08", to: "2027-02-12" }] };
+    const hasCourse = (section: string | null, date: string) => section === "Secondaire" || new Date(`${date}T12:00:00Z`).getUTCDay() !== 6;
+    expect(resumeDate([pause], "Secondaire", "2027-02-12", { sections, hasCourse })).toBe("2027-02-13");
+    expect(resumeDate([pause], "Primaire", "2027-02-12", { sections, hasCourse })).toBe("2027-02-15");
+    expect(resumeDate([pause], null, "2027-02-12", { sections, hasCourse })).toBe("2027-02-13");
+    // Vacances finies le samedi : jamais le dimanche.
+    expect(resumeDate([pause], "Secondaire", "2027-02-13", { sections, hasCourse })).toBe("2027-02-15");
+  });
+  it("reprise : ni dimanche, ni jour d'une autre pause", () => {
     expect(resumeDate([noel], "Primaire", "2027-01-04")).toBe("2027-01-05");
     expect(resumeDate([noel], "Secondaire", "2027-01-02")).toBe("2027-01-04"); // samedi 2 → lundi 4
     expect(resumeDate([noel], "Secondaire", "2027-01-01")).toBe("2027-01-04"); // vendredi 1 → lundi 4

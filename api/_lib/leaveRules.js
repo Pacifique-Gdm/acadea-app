@@ -47,12 +47,16 @@ export function schoolPauseOn(pauses, sections, date) {
 }
 export const leaveOn = (leaves, personId, date) => (leaves ?? []).find((leave) => leave.personId === personId && covers(leave, date)) ?? null;
 
-/** Reprise : premier jour après la pause qui n'est ni un samedi, ni un dimanche, ni un autre jour de pause. */
-export function resumeDate(pauses, section, to) {
+/**
+ * Reprise : premier jour de cours après la pause, sans autre pause (Pacifique, 25/12/2026 : les jours réglés de la section, donc
+ * le samedi si elle a cours ce jour-là). hasCourse(section, date) : jours réglés ; sans réglage, lundi à samedi. Jamais le dimanche.
+ * section null (toute l'école) : le jour où au moins une de ses sections reprend.
+ */
+export function resumeDate(pauses, section, to, { sections = [], hasCourse = () => true } = {}) {
+  const concerned = section === null && sections.length ? sections : [section];
   let date = addDays(to, 1);
   for (let tries = 0; tries < 400; tries += 1, date = addDays(date, 1)) {
-    const weekDay = new Date(`${date}T12:00:00Z`).getUTCDay();
-    if (weekDay !== 0 && weekDay !== 6 && !pauseOn(pauses, section, date)) return date;
+    if (new Date(`${date}T12:00:00Z`).getUTCDay() !== 0 && concerned.some((item) => hasCourse(item, date) && !pauseOn(pauses, item, date))) return date;
   }
   return null;
 }

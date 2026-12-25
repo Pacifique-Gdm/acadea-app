@@ -1281,3 +1281,37 @@ describe("horloge du terminal douteuse (« clock-unreliable »)", () => {
     await expect(receive(db, KEY_A, body([event("10", "2026-12-14T07:10:00+01:00", { flags: ["clock-unreliable"] })]))).resolves.toMatchObject({ toCheck: 1, attendanceWritten: 0 });
   });
 });
+
+describe("samedi : le passage d'un enseignant suit les jours de SA section (Pacifique, 25/12/2026)", () => {
+  const five = ["monday", "tuesday", "wednesday", "thursday", "friday"], six = [...five, "saturday"];
+  const SATURDAY = "2026-12-19T07:10:00+01:00";
+  const school = (extra: Record<string, Row> = {}, settings: Row = { schoolDays: five, sectionSchoolDays: { Secondaire: six } }) => ({ ...seed(), "attendanceSettings/attendance-settings__school-a__year-a": settings, ...extra });
+  const outcome = async (rows: Record<string, Row>, employeeNo = "40", at = SATURDAY) => {
+    const fake = fakeDb(rows);
+    await receive(fake.db, KEY_A, body([event("9", at, { employeeNo })]), Date.parse("2026-12-20T09:00:00Z"));
+    return byNo(fake.rows, "9")?.outcome;
+  };
+  const account = (section: string) => ({ "users/teacher-1": { schoolId: "school-a", role: "teacher", status: "active", sectionIds: [section] } });
+
+  it("école à 5 jours, Secondaire à 6 jours : présent au Secondaire, « jour sans cours » au Primaire ou sans section", async () => {
+    await expect(outcome(school(account("Secondaire")))).resolves.toBe("present");
+    await expect(outcome(school(account("Primaire")))).resolves.toBe("not_school_day");
+    await expect(outcome(school())).resolves.toBe("not_school_day");
+  });
+  it("sections aussi connues par les classes attribuées, dans cette école et cette année seulement", async () => {
+    const link = (extra: Row = {}) => ({
+      "teachers/t1": { schoolId: "school-a", schoolYearId: "year-a", userId: "teacher-1", status: "active" },
+      "pedagogicalAssignments/a1": { schoolId: "school-a", schoolYearId: "year-a", teacherId: "t1", classId: "c1", active: true, ...extra },
+      "classes/c1": { schoolId: "school-a", schoolYearId: "year-a", name: "3ème Sciences", section: "Secondaire" },
+    });
+    await expect(outcome(school(link()))).resolves.toBe("present");
+    await expect(outcome(school(link({ active: false })))).resolves.toBe("not_school_day");
+    await expect(outcome(school(link({ schoolYearId: "year-z" })))).resolves.toBe("not_school_day");
+  });
+  it("école à 6 jours, Primaire à 5 jours : l'enseignant du Primaire n'a pas cours le samedi ; le dimanche reste fermé pour tous", async () => {
+    const settings = { schoolDays: six, sectionSchoolDays: { Primaire: five } };
+    await expect(outcome(school(account("Primaire"), settings))).resolves.toBe("not_school_day");
+    await expect(outcome(school(account("Secondaire"), settings))).resolves.toBe("present");
+    await expect(outcome(school(account("Secondaire"), settings), "40", "2026-12-20T07:10:00+01:00")).resolves.toBe("not_school_day");
+  });
+});

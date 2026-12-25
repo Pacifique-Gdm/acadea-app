@@ -130,6 +130,14 @@ describe("Qui voit quoi", () => {
     expect(JSON.stringify(seen)).not.toContain("Secondaire");
   });
 
+  it("vacances finies un vendredi : reprise le samedi au Secondaire (6 jours), le lundi au Primaire (5 jours)", async () => {
+    const five = ["monday", "tuesday", "wednesday", "thursday", "friday"];
+    const { db } = fakeDb({ ...seed(), "attendanceSettings/attendance-settings__a__y": { schoolDays: five, sectionSchoolDays: { Secondaire: [...five, "saturday"] } } });
+    await call(saveSchoolPause, db, admin, { name: "Congé de février", ranges: ["Primaire", "Secondaire"].map((section) => ({ section, from: "2027-02-08", to: "2027-02-12" })) });
+    expect((await view(db, admin)).pauses[0].ranges).toMatchObject([{ section: "Primaire", resume: "2027-02-15" }, { section: "Secondaire", resume: "2027-02-13" }]);
+    expect((await view(db, who("parent", "parent"))).pauses[0].ranges).toMatchObject([{ section: "Primaire", resume: "2027-02-15" }]);
+  });
+
   it("jamais une autre école, ni un compte désactivé, ni un rôle emprunté", async () => {
     const { db } = fakeDb(seed());
     const { id } = await call(saveSchoolPause, db, admin, noel);

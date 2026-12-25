@@ -15,8 +15,8 @@ import { readCoverageHeaders, recordTerminalCoverage } from "./terminalCoverage.
 import { pauseOn, schoolPauseOn, schoolPauseUntil, schoolToday } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPresence, terminalNotice } from "./presenceDay.js";
-import { getClassSection } from "./timetableValidationBundle.js";
-import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority } from "./sectionAuthority.js";
+import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
+import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 
 export const TERMINAL_KEY_HEADER = "x-acadea-terminal-key";
 /** Version d'Acadéa Sync (oui de Pacifique, 23/12/2026) : en-tête facultatif, ignoré par les anciens serveurs. */
@@ -99,7 +99,7 @@ export function enrollmentAfterPassage(existing, { schoolId, personType, personI
 }
 
 const attendanceId = (schoolId, schoolYearId, studentId, date) => `attendance__${[schoolId, schoolYearId, studentId, date].map(safeId).join("__")}`;
-const attendanceSettingsId = (schoolId, schoolYearId) => `attendance-settings__${[schoolId, schoolYearId].map(safeId).join("__")}`;
+export const attendanceSettingsId = (schoolId, schoolYearId) => `attendance-settings__${[schoolId, schoolYearId].map(safeId).join("__")}`;
 
 /** Numéro simple : chiffres seulement, 1 à 9 chiffres, sans zéro devant (« 0012 » devient « 12 »). */
 export function normalizePersonNumber(value) {
@@ -337,12 +337,14 @@ function schoolDaysFor(settings, section) {
 
 /**
  * Renvoie { schoolDay: false } hors jour de cours, sinon { schoolDay: true, lateAfter: "07:30" | null }.
- * person = { className, option } pour un élève ; null pour un enseignant (règle générale de l'école seulement).
+ * person = { className, option } pour un élève ; { sections } pour un enseignant : un jour de cours d'UNE de ses sections suffit
+ * (Pacifique, 25/12/2026) ; sans section connue, et pour les autres agents : les jours de l'école.
  */
 export function resolveArrivalRule(settings, person, schoolDay) {
   if (!schoolDay) return { schoolDay: false, lateAfter: null };
   const section = person?.className ? getClassSection(person.className) : null;
-  if (!schoolDaysFor(settings, section).includes(schoolDay)) return { schoolDay: false, lateAfter: null };
+  const concerned = person?.sections?.length ? person.sections : [section];
+  if (!concerned.some((item) => schoolDaysFor(settings, item).includes(schoolDay))) return { schoolDay: false, lateAfter: null };
   if (!settings) return { schoolDay: true, lateAfter: null };
   const pick = (schedule) => (schedule?.lateAfter || schedule?.normalArrival ? schedule.lateAfter ?? schedule.normalArrival : null);
   if (person?.className) {
@@ -360,6 +362,19 @@ export function resolveArrivalRule(settings, person, schoolDay) {
     if (settings.sectionLateAfter?.[section]) return { schoolDay: true, lateAfter: settings.sectionLateAfter[section] };
   }
   return { schoolDay: true, lateAfter: settings.defaultLateAfter || null };
+}
+
+/** Sections d'un enseignant : celles de son compte (sinon de sa fiche) et celles de ses classes attribuées. Aucune lecture si aucune section n'a ses propres jours. */
+export async function teacherDaySections({ db, schoolId, schoolYearId, userId, settings }) {
+  if (!Object.values(settings?.sectionSchoolDays ?? {}).some((days) => ordered(days).length)) return [];
+  const scoped = (name) => db.collection(name).where("schoolId", "==", schoolId).where("schoolYearId", "==", schoolYearId);
+  const [account, found] = await Promise.all([db.doc(`users/${userId}`).get(), scoped("teachers").where("userId", "==", userId).get()]);
+  const cards = found.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+  const own = [account.exists ? account.data() : null, ...cards].map((item) => userSectionIds(item ?? {})).find((sections) => sections.length) ?? [];
+  const lists = await Promise.all([...new Set([userId, ...cards.map((card) => card.id)])].map((teacherId) => scoped("pedagogicalAssignments").where("teacherId", "==", teacherId).get()));
+  const classIds = [...new Set(lists.flatMap((list) => list.docs.map((doc) => doc.data())).filter((item) => item.active !== false && item.classId).map((item) => item.classId))];
+  const classes = await Promise.all(classIds.map((id) => db.doc(`classes/${id}`).get()));
+  return [...new Set([...own, ...classes.filter((item) => item.exists && item.data().schoolId === schoolId).map((item) => studyClassSection(item.data()))].filter(Boolean))];
 }
 
 /** Vacances (25/12/2026) : ni présence, ni retard, ni message aux parents. Élève : sa section ; personnel : toute l'école. */
@@ -457,6 +472,11 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   let sawUnreliableClock = false;
   let lastDrift = null;
   const personCache = new Map();
+  const sectionsCache = new Map();
+  const sectionsOf = (userId) => {
+    if (!sectionsCache.has(userId)) sectionsCache.set(userId, teacherDaySections({ db, schoolId, schoolYearId, userId, settings }));
+    return sectionsCache.get(userId);
+  };
   const seenInBatch = new Set();
 
   async function resolvePerson(number) {
@@ -496,7 +516,7 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
     else if (!person) outcome = "unknown_person";
     else if (!verificationOk) outcome = verificationRule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      rule = resolveArrivalRule(settings, person.type === "student" ? person : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
+      rule = resolveArrivalRule(settings, person.type === "student" ? person : person.type === "teacher" ? { sections: await sectionsOf(person.id) } : null, pausedOn(pauses, school, person, time.localDate) ? null : time.schoolDay);
       if (!rule.schoolDay) outcome = "not_school_day";
       else {
         const computed = arrivalStatus(time.minutes, rule.lateAfter);
@@ -1137,7 +1157,9 @@ export async function acceptPassageTime({ db, caller, body, nowMs = Date.now() }
     const weekday = SCHOOL_DAYS[new Date(`${passage.correctedLocalDate}T12:00:00Z`).getUTCDay()] ?? null;
     if (student && student.schoolYearId !== passage.schoolYearId) throw refuse(409, "failed-precondition", "L'élève n'est plus dans l'année de ce passage.");
     const settingsSnapshot = await transaction.get(db.doc(`attendanceSettings/${attendanceSettingsId(schoolId, passage.schoolYearId)}`));
-    const rule = resolveArrivalRule(settingsSnapshot.exists ? settingsSnapshot.data() : undefined, student ? { className: student.className, option: student.option } : null, pausedOn(pauses, actor.school, { ...(student ?? {}), type: passage.personType }, passage.correctedLocalDate) ? null : weekday);
+    const settings = settingsSnapshot.exists ? settingsSnapshot.data() : undefined;
+    const teacher = passage.personType === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: passage.personId, settings }) } : null;
+    const rule = resolveArrivalRule(settings, student ? { className: student.className, option: student.option } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: passage.personType }, passage.correctedLocalDate) ? null : weekday);
     const outcome = rule.schoolDay ? arrivalStatus(hour * 60 + minute, rule.lateAfter).status : "not_school_day";
 
     let attendanceWritten = false;
@@ -1240,7 +1262,8 @@ export async function countPastPassages({ db, caller, body, nowMs = Date.now() }
     let outcome; let status = null; let arrival = { schoolDay: true, lateAfter: null };
     if (!verificationOk) outcome = rule === "card_and_fingerprint" ? "incomplete" : "to_check";
     else {
-      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option } : null, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
+      const teacher = person.type === "teacher" ? { sections: await teacherDaySections({ db, schoolId, schoolYearId: passage.schoolYearId, userId: person.id, settings: settingsCache.get(passage.schoolYearId) }) } : null;
+      arrival = resolveArrivalRule(settingsCache.get(passage.schoolYearId), student ? { className: student.className, option: student.option } : teacher, pausedOn(pauses, actor.school, { ...(student ?? {}), type: person.type }, passage.localDate) ? null : weekday);
       if (!arrival.schoolDay) outcome = "not_school_day";
       else {
         const [h, m] = String(passage.localTime).split(":").map(Number);
