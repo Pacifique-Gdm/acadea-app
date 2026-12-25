@@ -194,7 +194,7 @@ const ALERTS: [string, Row, Row, RegExp][] = [
   ["horloge", {}, { state: "clock-wrong" }, /n'est pas à l'heure\. Réglez/],
   ["muet", { lastSyncAt: "2026-12-14T07:00:00Z" }, { state: "ok" }, /n'a rien envoyé depuis le/],
 ];
-for (const [width, height] of [[320, 720], [1440, 900]] as const) {
+for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) {
   for (const [name, terminal, coverage, text] of ALERTS) test(`Alerte du terminal, ${name}, ${width}`, async ({ page }) => {
     const { db, rows } = seeded(), morning = Date.parse(`${DAY}T09:00:00Z`);
     rows.set("biometricTerminals/t", { ...rows.get("biometricTerminals/t"), lastSyncAt: `${DAY}T08:55:00Z`, ...terminal });

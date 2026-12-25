@@ -117,7 +117,7 @@ function allowedPushData(payload) {
   if (data.module === "discipline" && data.event === "discipline_incident_created" && data.notificationId && data.disciplineSanctionId && data.studentId && data.parentId) return data;
   if (data.module === "announcements" && data.event === "announcement_published" && data.notificationId && data.announcementId) return data;
   // Lot 24 : notifications personnelles (messages de tous les rôles, corrections et annulations de paiement, notes).
-  if (data.module === "personal" && ["message_received", "payment_corrected", "payment_cancelled", "grades_published"].includes(data.event) && data.notificationId) return data;
+  if (data.module === "personal" && ["message_received", "payment_corrected", "payment_cancelled", "grades_published", "first_course"].includes(data.event) && data.notificationId) return data;
   return null;
 }
 
@@ -159,7 +159,7 @@ self.addEventListener("notificationclick", (event) => {
   if (data.module === "messages" || (data.module === "personal" && data.event === "message_received" && data.messageId)) {
     destinationUrl.searchParams.set("push", "message");
     destinationUrl.searchParams.set("messageId", data.messageId);
-  } else if (data.module === "personal") {
+  } else if (data.module === "personal" && data.event !== "first_course") {
     destinationUrl.searchParams.set("push", data.event === "grades_published" ? "grades" : "payment");
     destinationUrl.searchParams.set("notificationId", data.notificationId);
   } else if (data.module === "attendance") {

@@ -9,6 +9,8 @@ import type { PedagogicalAssignment, SchedulePeriod, StudyClass, StudyRoom, Stud
 type Callbacks = {
   onTeacher: (value?: StudyTeacher) => void;
   onTimetable: (value?: Timetable) => void;
+  /** Section de chaque horaire publié ; "" pour toute l'école. */
+  onPublishedSections?: (value: string[]) => void;
   onAssignments: (value: PedagogicalAssignment[]) => void;
   onSubjects: (value: StudySubject[]) => void;
   onClasses: (value: StudyClass[]) => void;
@@ -69,6 +71,7 @@ export function subscribeToTeacherPortalData(input: { user: AppUser; schoolId: s
           return;
         }
         published = items;
+        input.onPublishedSections?.(scopes);
         const timetable = items.find((item) => !timetableSection(item)) ?? items[0];
         input.onTimetable(timetable);
         if (!timetable) { stopEntries(); input.onEntries([]); input.onReady(); return; }

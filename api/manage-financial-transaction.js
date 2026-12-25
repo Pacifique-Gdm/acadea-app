@@ -24,6 +24,7 @@ import { readScopedJustifications, justificationPhotoSigner } from "./_lib/feeAl
 import { allowClientFailure, validateClientFailure } from "./_lib/clientFailureTelemetry.js";
 import { verifyMaintenanceCaller } from "./_lib/maintenanceAuth.js";
 import { minimumVersionRefusal } from "./_lib/minimumVersion.js";
+import { runFirstCourseReminders } from "./_lib/firstCourseReminder.js";
 import { runAllocationMaintenance, runAllocationNightlyCheck } from "./_lib/feeAllocationMaintenance.js";
 
 function parseJsonBody(raw) {
@@ -74,6 +75,8 @@ export default async function handler(req, res) {
       const maintenanceBody = await readBody(req);
       if (maintenanceBody.action === "fee-allocation-maintenance") return sendJson(res, 200, await runAllocationMaintenance({ db: maintenanceDb }));
       if (maintenanceBody.action === "fee-allocation-nightly-check") return sendJson(res, 200, await runAllocationNightlyCheck({ db: maintenanceDb }));
+      // 25/12/2026 : rappel du premier cours des enseignants, par le même programme (aucun montant lu ni écrit).
+      if (maintenanceBody.action === "first-course-reminders") return sendJson(res, 200, await runFirstCourseReminders({ db: maintenanceDb }));
       throw new FinancialApiError(400, "invalid-argument", "Action de maintenance inconnue.");
     }
     const { auth, db } = initAdmin();

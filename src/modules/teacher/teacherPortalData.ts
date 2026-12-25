@@ -8,6 +8,8 @@ import { schoolCivilDate, schoolCourseSuspended, type SchoolCalendar } from "../
 export type TeacherPortalData = {
   teacher?: StudyTeacher;
   activeTimetable?: Timetable;
+  /** Section de chaque horaire publié ; "" pour toute l'école. */
+  publishedSections?: string[];
   assignments: PedagogicalAssignment[];
   subjects: StudySubject[];
   classes: StudyClass[];

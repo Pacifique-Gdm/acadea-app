@@ -179,6 +179,10 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
   {
     reason: "Cadre qui contient des parties l'une sous l'autre : ses vraies rangées sont vérifiées chacune à part.",
     rows: {
+      // 25/12/2026 (Pacifique, 23 h 31) : « Toutes les fonctions (…) » en pleine largeur sous les boutons, jamais coupé.
+      "modules/biometrics/StaffAttendanceSheet": [
+        "champ Rechercher un membre du personnel… · date Jour · liste Fonction",
+      ],
       "App": [
         "bouton {BACK_LABEL} · bouton Délier le parent · bouton Lier à un parent · pdf Voir le reçu PDF du paiement ${payment.r · champ Rechercher un parent · bouton Téléphone non renseigné · E-mail non ren",
       ],

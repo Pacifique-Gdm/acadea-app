@@ -15,7 +15,8 @@ import { sexLabel } from "../../utils/sexLabel";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
-import { rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
+import { StatusLoading } from "../ui/ButtonLoading";
+import { knownAttendanceConnection, rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { dayText } from "../../modules/biometrics/presenceDesk";
 import { dateHourText } from "../../utils/schoolTime.js";
 import { LateLimitAlerts, useLateLimits } from "./LateLimitAlerts";
@@ -218,6 +219,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const [connection, setConnection] = useState<AttendanceConnection | undefined>(initialConnection);
   const [connectionError, setConnectionError] = useState<unknown>(null);
   const [connectionTry, setConnectionTry] = useState(0);
+  // Le dernier état lu pour cette école montre le message tout de suite ; les absences attendent toujours la réponse du serveur.
+  const remembered = useMemo(() => knownAttendanceConnection(school.id), [school.id]);
+  const notActive = !connectionError && (connection ?? remembered)?.connected === false;
   useEffect(() => {
     if (initialConnection) return undefined;
     let active = true;
@@ -534,7 +538,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       </section>
       <ErrorNotice error={error} />
       <ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} />
-      {connection && !connection.connected && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
+      {!connection && !remembered && !connectionError && <div data-presence-verification><StatusLoading label="Vérification de la présence par terminal…" className="text-sm text-slate-600" /></div>}
+      {notActive && <Notice tone="info" data-presence-non-active><p className="text-justify hyphens-auto">{NOT_CONNECTED_MESSAGE}</p></Notice>}
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
       <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} />
       {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}

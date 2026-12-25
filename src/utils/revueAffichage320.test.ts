@@ -1,4 +1,5 @@
 // Revue C (14/12/2026) : petits défauts d'affichage vus à 320 px de large, rôle par rôle.
+import { requestLine } from "../modules/studies/availabilityRequestTexts";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -84,7 +85,9 @@ describe("revue à 320 px : composants", () => {
 
   it("« Demandes d'indisponibilité » : date française, et une phrase quand la liste est vide", () => {
     const source = lire("../modules/studies/StudyAvailabilityRequestsDrawer.tsx");
-    expect(source).toContain("formatFrenchDay(item.requestedDate)");
+    expect(source).toContain("{requestLine(item)}");
+    expect(source).not.toContain("{item.requestedDate}");
+    expect(requestLine({ requestedDate: "2027-01-12", requestType: "FULL_DAY", recurrence: "SINGLE_DATE" })).toBe("Une seule date · mardi 12/01/2027");
     expect(source).toContain("Aucune demande ");
   });
 

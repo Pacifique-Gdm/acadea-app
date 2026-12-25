@@ -3,15 +3,26 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
-## [1.101.0] — 2026-12-25 — Fonctionnalité
+## [1.103.0] — 2026-12-25 — Fonctionnalité
 - Administrateur : message simple quand le terminal ne répond pas, avec quoi faire ; jamais la nuit ni pendant les vacances
 - Super admin : terminaux en vert ou en rouge seulement, rouge après 24 heures sans envoi (école ouverte)
 
-## [1.100.0] — 2026-12-25 — Fonctionnalité
+## [1.102.0] — 2026-12-25 — Fonctionnalité
 - Élèves : heure limite de retard par vacation (avant-midi, après-midi) ; une classe de l'après-midi n'est jamais en retard à cause de la limite du matin
 - Heures de cours affichées à côté de la limite ; une contradiction ou un réglage manquant est dit au Directeur de discipline et au Directeur des études
 - Élèves : « Absent » seulement à la fin de sa vacation, quand le terminal a tout envoyé ; sinon « Pas encore arrivé », « En attente », « À vérifier » ou « Vacances » (écran, PDF, Accueil)
 - Parents : message d'absence seulement à la fin de la vacation
+
+## [1.101.0] — 2026-12-25 — Fonctionnalité
+- Indisponibilité des enseignants : « Chaque semaine » ou « Une seule date », avec l'effet sur les cours avant l'envoi
+- « Chaque semaine » se demande avant la publication de l'horaire ; ensuite, seule « Une seule date » est possible, et une demande « Chaque semaine » encore en attente ne peut plus être validée
+- Directeur des études : les classes à remplacer se voient sur la carte ; « Validée par » et « Refusée par » avec le nom et la date
+
+## [1.100.1] — 2026-12-25 — Correction
+- Fiche de présence : l'état de la présence par terminal est vérifié d'abord, sans faux chargement ; message plus clair ; boutons jamais coupés à 320
+
+## [1.100.0] — 2026-12-25 — Fonctionnalité
+- Enseignants : une notification 30 à 40 minutes avant le premier cours de la journée, une seule fois par jour, selon l'horaire publié
 
 ## [1.99.0] — 2026-12-25 — Fonctionnalité
 - Fiche de présence du personnel selon les règles définitives : état de chacun, origine, présence manuelle avec motif (sans heure ni retard), aussi sans Internet
