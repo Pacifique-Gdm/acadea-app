@@ -3,6 +3,15 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.4] — 2026-12-24 — Correction
+- Téléphone : barre de boutons commune à tous les écrans, une seule ligne, même taille de texte ; deux boutons à 50/50 quand leur texte tient, sinon la rangée défile avec un fondu au bord (ordinateur inchangé)
+- Tous les écrans au téléphone : la recherche seule au-dessus, puis les filtres et les boutons sur une seule ligne qui défile
+- Téléphone : « PDF » est écrit sur tous les boutons de téléchargement, plus d'icône seule ; dans l'Aperçu PDF, « Fermer » reste toujours visible
+- Super admin : « Supprimer » un terminal est en dernier, en rouge, avec une question Non / Oui (la phrase à taper reste demandée)
+- Super admin, terminal : « Annuler la clé » n'est plus coupé au téléphone ; les boutons de la phrase à taper et de la clé créée suivent la même barre
+- Heures réservées : la barre des jours montre toute seule le jour choisi, et les jours choisis sont écrits dessous
+- Petits défauts au téléphone : dates du terminal biométrique jamais coupées ni collées, guillemets jamais seuls en bout de ligne
+
 ## [1.98.3] — 2026-12-24 — Correction
 - Aucune absence pour une école sans terminal connecté, ni avant le premier envoi ; plus d'avertissement « sexe à vérifier »
 

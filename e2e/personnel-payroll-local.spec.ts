@@ -203,7 +203,7 @@ test.describe("paie et personnel — navigateur local isolé", () => {
       await page.getByRole("button", { name: /^Personnes/ }).click();
       await page.getByRole("button", { name: /Personnels/ }).click();
       const drawer = page.getByRole("dialog", { name: "Personnels" });
-      const actions = [drawer.getByRole("button", { name: "Créer un personnel" }), drawer.getByRole("button", { name: /Statut :/ }), drawer.getByRole("button", { name: "Imprimer", exact: true })];
+      const actions = [drawer.getByRole("button", { name: "Créer un personnel" }), drawer.getByRole("button", { name: /Statut :/ }), drawer.getByRole("button", { name: width < 640 ? "PDF" : "Imprimer", exact: true })]; // 24/12/2026 : « PDF » écrit au téléphone (Pacifique)
       const boxes = [];
       for (const action of actions) {
         await expect(action).toBeVisible();

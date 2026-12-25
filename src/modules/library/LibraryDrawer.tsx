@@ -5,6 +5,7 @@ import {
   libraryDescription, selectLibraryResources,
   type LibraryAccess, type LibraryAudience, type LibraryLanguage, type LibraryOrigin, type LibraryResource,
 } from "./libraryCatalog";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /**
  * Lot 2 (16/12/2026) : « Partager » ouvre le partage du téléphone ; sans lui (ordinateur), le lien est copié.
@@ -63,13 +64,13 @@ function ResourceCard({ resource, audience }: { resource: LibraryResource; audie
       {resource.official && <span className="rounded bg-blue-50 px-2 py-1 text-blue-700">Officiel RDC</span>}
       {resource.featured && <span className="rounded bg-blue-50 px-2 py-1 text-blue-700">À la une</span>}
     </div>
-    <div className="mt-4 grid min-w-0 grid-cols-2 gap-2" data-bibliotheque-actions>
+    <ButtonBar className="mt-4 grid min-w-0 grid-cols-2 gap-2" data-bibliotheque-actions>
       <a href={resource.url} target="_blank" rel="noopener noreferrer" className="primary-button inline-flex min-w-0 items-center justify-center gap-2">
         {resource.order >= 12 ? "Voir le cours" : "Visiter le site"} <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="sr-only">{resource.name} — ouvre un nouvel onglet</span>
       </a>
       <ShareButton resource={resource} />
-    </div>
+    </ButtonBar>
   </article>;
 }
 
@@ -107,7 +108,7 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
     </label>
     <details className="min-w-0 rounded border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
       <summary className="cursor-pointer font-semibold text-ink dark:text-slate-100">Filtres{hasFilters ? " actifs" : ""}</summary>
-      <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2" data-drawer-line="tight">
+      <ButtonBar className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2" data-drawer-line="tight">
         <label className="grid min-w-0 gap-1 text-sm" data-line="list">Langue
           <select className="input min-w-0 w-full dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100" value={language} onChange={(event) => setLanguage(event.target.value as LibraryLanguage | "")}>
             <option value="">Toutes les langues</option><option value="Français">Français</option><option value="Anglais">Anglais</option><option value="Français / Anglais">Français / Anglais</option>
@@ -133,7 +134,7 @@ export function LibraryDrawer({ audience, onClose }: { audience: LibraryAudience
             <option value="">Tous les types</option>{Array.from(new Set(allResources.map((resource) => resource.resourceType).filter((item): item is string => Boolean(item)))).map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
         </label>
-      </div>
+      </ButtonBar>
       {hasFilters && <button type="button" className="secondary-button mt-3" onClick={reset}>Effacer la recherche et les filtres</button>}
     </details>
     <p className="text-xs text-slate-500 dark:text-slate-300" role="status">{resources.length} ressource{resources.length > 1 ? "s" : ""}</p>

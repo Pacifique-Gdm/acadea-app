@@ -15,6 +15,7 @@ import {
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 type Draft = { dataUrl: string; bytes: number; blurDataUrl: string };
 type Pending = "save" | "reset" | null;
@@ -162,14 +163,14 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
           <p className="text-sm font-semibold text-amber-900">
             {pending === "save" ? "Remplacer l'image de l'écran de connexion pour tous les utilisateurs ?" : "Revenir à l'image d'origine pour tous les utilisateurs\u00a0?"}
           </p>
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={saving} onClick={() => setPending(null)}>Annuler</button>
             <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={saving} onClick={() => void confirm()}><ButtonLoading busy={saving} label="Enregistrement de l'image…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
-          </div>
+          </ButtonBar>
         </div>
       )}
 
-      <div className="grid gap-2">
+      <ButtonBar className="grid gap-2">
         <button type="button" className="primary-button w-full justify-center disabled:opacity-50" disabled={!draft || saving || compressing} onClick={() => { setPending("save"); setMessage(""); setError(""); }}>
           <CheckCircle2 className="h-4 w-4" /> Enregistrer l'image
         </button>
@@ -181,7 +182,7 @@ export function LoginImageDrawer({ platformLogoUrl, refreshToken = 0 }: { platfo
         <button type="button" className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50" disabled={!savedImage || saving || loading} onClick={() => { setPending("reset"); setMessage(""); setError(""); }}>
           <RotateCcw className="mr-1 inline h-4 w-4" /> Revenir à l'image d'origine
         </button>
-      </div>
+      </ButtonBar>
     </div>
   );
 }

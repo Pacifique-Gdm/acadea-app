@@ -39,6 +39,7 @@ import { recordedDateTime } from "../../utils/recordedTime";
 import { usePhoneBack } from "../../components/ui/phoneBack";
 import { Notice } from "../../components/ui/Notice";
 import { ValueLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type DashboardData = {
   students: Student[];
@@ -148,7 +149,7 @@ export function TransactionComboChart({
     <section className="relief-bloc max-w-full" data-testid="cash-flow-chart">
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <h3 className="min-w-0 break-words font-bold text-ink">{title}</h3>
-        <div className="relief-periodes grid min-w-0 grid-cols-3 text-xs font-semibold text-slate-600">
+        <ButtonBar className="relief-periodes grid min-w-0 grid-cols-3 text-xs font-semibold text-slate-600">
           {(Object.keys(transactionPeriodLabels) as TransactionPeriod[]).map((item) => (
             <button
               key={item}
@@ -162,7 +163,7 @@ export function TransactionComboChart({
               {transactionPeriodLabels[item]}
             </button>
           ))}
-        </div>
+        </ButtonBar>
       </div>
       {summary.empty ? (
         <p className="relief-ligne mt-4 p-3 text-sm text-slate-500">{CASH_FLOW_EMPTY_TEXT}</p>
@@ -561,6 +562,8 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <p className="text-sm text-slate-500">{"Statistiques limit\u00e9es \u00e0 l'ann\u00e9e scolaire s\u00e9lectionn\u00e9e."}</p>
         </div>
         <div data-testid="dashboard-date-controls" data-accueil-filtres data-accueil-une-ligne className="grid w-full min-w-0 max-w-full gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] xl:w-auto xl:shrink-0 xl:grid-cols-[190px_140px_140px_auto_auto] min-[1440px]:grid-cols-[190px_150px_150px_auto_auto]">
+          {/* Téléphone (24/12/2026) : tous ces filtres et « PDF » dans la barre commune, sur une ligne. */}
+          <ButtonBar phoneOnly className="col-span-full">
           <select value={sectionFilter} onChange={(event) => setSectionFilter(event.target.value as typeof sectionFilter)} className="input">
             <option value="all">Toutes les sections</option>
             {dashboardSectionChoices.map((section) => (
@@ -593,6 +596,7 @@ export function Dashboard({ data, school, year, refreshing = false, refreshError
           <button onClick={exportDashboardPdf} disabled={pdfExportBlocked} type="button" className="pdf-export-button w-full sm:w-auto">
             <Download className="h-4 w-4" /> PDF
           </button>
+          </ButtonBar>
           <ErrorNotice error={dateFilterError} />
           <ErrorNotice error={pdfExportError} onRetry={exportDashboardPdf} />
         </div>

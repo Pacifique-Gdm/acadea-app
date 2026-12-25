@@ -7,6 +7,7 @@ import { registerOpenDrawer } from "./drawerNavigation";
 import { usePhoneBack } from "./phoneBack";
 import { hasTypedText } from "./typedFields";
 import { useLoneFormFields } from "./formGridLoneFields";
+import { ButtonBar } from "./ButtonBar";
 
 // Nested drawers must not dispatch Escape/Tab to the consultation underneath.
 const drawerStack: symbol[] = [];
@@ -170,10 +171,10 @@ export function AdminDrawer({
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded bg-ink/40 p-4">
             <div role="alertdialog" aria-label="Abandonner la saisie ?" className={`grid w-full max-w-sm gap-3 rounded bg-white p-4 shadow-2xl${adaptiveTheme ? " dark:bg-slate-900" : ""}`}>
               <p className="text-center font-bold">Abandonner la saisie ?</p>
-              <div className="grid min-w-0 gap-2" style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
+              <ButtonBar className="grid min-w-0 gap-2" style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
                 <button type="button" autoFocus className="secondary-button w-full justify-center px-2" onClick={() => setPendingClose(null)}>Continuer la saisie</button>
                 <button type="button" className="primary-button w-full justify-center px-2" onClick={() => { setPendingClose(null); pendingClose(); }}>Abandonner</button>
-              </div>
+              </ButtonBar>
             </div>
           </div>
         )}

@@ -61,8 +61,9 @@ describe("mots entiers à 320 px", () => {
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toMatch(/@media \(max-width: 359px\) \{\s*\.sphere-block--icones \.sphere-grid \{ gap: 4px; \}[\s\S]*?\.sphere-block--icones \.sphere-label \{ font-size: 10px;/);
   });
-  it("« Rechercher » chez les Élèves : loupe et texte plus petits sous 400 px", () => {
+  it("« Rechercher » chez les Élèves : seul sur sa ligne, pleine largeur, texte à 14 px au téléphone (24/12/2026)", () => {
     const css = readFileSync("src/modules/students/elevesTelephone.css", "utf8");
-    expect(css).toMatch(/@media screen and \(max-width: 399\.98px\) \{\s*div\[data-page-line="eleves"\]\[data-eleves-trois\] > label \{ gap: 0\.1875rem; padding: 0 0\.25rem; \}[\s\S]*?> label > input \{ font-size: 0\.75rem; \}/);
+    expect(css).toMatch(/@media screen and \(max-width: 639\.98px\) \{\s*div\[data-page-line="eleves"\]\[data-eleves-trois\] > :is\(label, \[data-button-bar\]\) \{ flex: 0 0 100%; \}\s*div\[data-page-line="eleves"\]\[data-eleves-trois\] > label > input \{ font-size: var\(--button-text-size\); \}/);
+    expect(css).not.toMatch(/data-eleves-trois\] > label[^{]*\{[^}]*font-size: 0\./);
   });
 });

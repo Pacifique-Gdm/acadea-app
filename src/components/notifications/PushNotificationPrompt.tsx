@@ -4,6 +4,7 @@ import { enablePushNotifications, getWatchedPushNotificationStatus, retainPushTo
 import { ANDROID_BLOCKED_STEPS, COMPUTER_BLOCKED_STEPS, detectPushDevice, isComputerDevice, IOS_BLOCKED_STEPS, IOS_INSTALL_STEPS, needsIosInstall, PUSH_PROMPT_SNOOZE_KEY, PUSH_STATUS_RECHECK_MS, pushPromptDue, pushPromptVisible, pushSettingsVisible } from "../../utils/pushPrompt";
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { StatusLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
 
 function currentDevice() {
   const standalone = typeof window !== "undefined" && (window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true);
@@ -83,10 +84,10 @@ export function PushNotificationPrompt({ user }: { user: AppUser }) {
     <p className="font-semibold">Activez les notifications pour recevoir vos messages et paiements, même quand l'application est fermée.</p>
     <PushNotificationHelp status={status} device={device} />
     <ErrorNotice error={error} />
-    <div className="flex flex-wrap gap-2">
+    <ButtonBar className="flex flex-wrap gap-2">
       {!needsIosInstall(device) && status !== "blocked" && <button type="button" className="primary-button" onClick={() => void enable()}>Activer</button>}
       <button type="button" className="secondary-button" onClick={later}>Plus tard</button>
-    </div>
+    </ButtonBar>
   </div>;
 }
 

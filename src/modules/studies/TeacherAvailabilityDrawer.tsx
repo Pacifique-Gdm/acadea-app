@@ -9,6 +9,7 @@ import { userFacingError } from "../../utils/userFacingError";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type Range = { startTime: string; endTime: string };
 type EditableStatus = "available" | "rest";
@@ -98,6 +99,6 @@ export function TeacherAvailabilityDrawer({ user, teacher, year, items, schoolDa
       })}
     </div>
     <ErrorNotice error={error} onRetry={() => void save()} />
-    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement des disponibilités…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></div>
+    <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={busy} onClick={onClose}>Annuler</button><button type="button" className="primary-button justify-center" disabled={busy} onClick={() => void save()}><ButtonLoading busy={busy} label="Enregistrement des disponibilités…" shortLabel="Enregistrement…">{"Enregistrer"}</ButtonLoading></button></ButtonBar>
   </AdminDrawer>;
 }

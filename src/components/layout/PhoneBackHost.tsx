@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { phoneBack, usePhoneBack } from "../ui/phoneBack";
 import { clickLosesTypedText, noteLeaving, noteTyping, rememberField } from "../ui/typedFields";
+import { ButtonBar } from "../ui/ButtonBar";
 
 /** Retour du téléphone : écoute le navigateur, affiche le message de sortie et la question « Abandonner la saisie ? ». */
 export function PhoneBackHost() {
@@ -61,10 +62,10 @@ export function PhoneBackHost() {
       <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-ink/40 p-4">
         <div role="alertdialog" aria-modal="true" aria-label="Abandonner la saisie ?" className="grid w-full max-w-sm gap-3 rounded bg-white p-4 shadow-2xl">
           <p className="text-center font-bold">Abandonner la saisie ?</p>
-          <div className="grid min-w-0 gap-2" style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
+          <ButtonBar className="grid min-w-0 gap-2" style={{ gridTemplateColumns: "repeat(2, minmax(max-content, 1fr))" }}>
             <button type="button" autoFocus className="secondary-button w-full justify-center px-2" onClick={() => phoneBack.answer(false)}>Continuer la saisie</button>
             <button type="button" className="primary-button w-full justify-center px-2" onClick={() => phoneBack.answer(true)}>Abandonner</button>
-          </div>
+          </ButtonBar>
         </div>
       </div>
     )}

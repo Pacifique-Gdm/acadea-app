@@ -36,13 +36,14 @@ Ces règles s'appliquent à **tout agent** qui travaille sur Acadéa. Claude Cod
   bash scripts/release/ship-lot.sh <numéro de PR>
   ```
   Elle fait, dans l'ordre :
-  1. elle attend que tous les contrôles soient verts ;
+  1. elle refuse une PR en brouillon, puis attend que tous les contrôles soient verts (un contrôle sauté est refusé, sauf `offline-staging-e2e`) ;
   2. elle vérifie la version et `CHANGELOG.md` ;
   3. elle fusionne la PR, construit la version et fait 9 vérifications **avant** la mise en ligne ;
   4. elle met en ligne, puis refait 9 vérifications ;
   5. elle donne la commande de retour arrière et note la version dans le journal.
 
   Elle s'arrête au moindre échec. Ne jamais mettre en ligne autrement.
+- **PR en brouillon (24/12/2026) :** les contrôles lourds (`preproduction-ci`, `authenticated-emulator-ci`, `captures-locales`) ne tournent pas ; seul `version-check` tourne. Ils partent tout seuls quand la PR sort de brouillon. Un contrôle sauté n'est jamais un contrôle vert.
 - Un lot peut aller en production dès qu'il est prêt, à n'importe quelle heure, à condition que toutes ces sécurités soient respectées.
 - **Une seule mise en ligne à la fois**, toujours.
 - **Règle des 15 minutes (19/11) :** une session qui attend le message d'une autre depuis plus de 15 minutes n'attend plus. Elle vérifie elle-même :

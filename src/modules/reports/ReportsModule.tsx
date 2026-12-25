@@ -23,6 +23,7 @@ import { formatPercentFr } from "../../utils/percentFr";
 import { getTransactionPeriodDates } from "../../utils/dashboardDates";
 import { historyDay } from "../../utils/auditLabels";
 import { Notice } from "../../components/ui/Notice";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 type ReportsYearData = {
   students: Student[];
@@ -104,7 +105,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
   return (
     <section className="grid min-w-0 gap-4">
       <div className="min-w-0 rounded border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <ButtonBar className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <Field label="Date début" value={startDate} onChange={setStartDate} type="date" />
           <Field label="Date fin" value={endDate} onChange={setEndDate} type="date" />
           <label className="grid min-w-0 gap-1 text-sm font-medium text-slate-700">
@@ -119,7 +120,7 @@ export function ReportsModule({ yearData, school, year, refreshing = false, refr
           <button disabled={hasUnknownCurrency || refreshing || Boolean(refreshError)} onClick={() => { if (!refreshing && !refreshError) void exportPdf(); }} className="pdf-export-button h-10 self-end">
             <Download className="h-4 w-4" /> PDF
           </button>
-        </div>
+        </ButtonBar>
         <ErrorNotice error={exportError} onRetry={() => void exportPdf()} />
         {hasUnknownCurrency && <Notice tone="error" className="mt-3">Les chiffres ne peuvent pas s'afficher : une ancienne opération n'a pas la bonne monnaie. Contactez l'équipe Acadéa.</Notice>}
         {(refreshing || refreshError) && <p role="status" className="mt-3 rounded bg-amber-50 p-3 text-sm">{refreshing ? "Vérification des données financières auprès du serveur…" : ""} Les chiffres affichés sont conservés ; export suspendu jusqu’à confirmation.</p>}

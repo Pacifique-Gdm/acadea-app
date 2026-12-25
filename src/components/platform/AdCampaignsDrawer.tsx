@@ -44,6 +44,8 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../ui/Notice";
 import { LoadingSkeleton } from "../ui/Skeleton";
 import { ButtonLoading } from "../ui";
+import { ButtonBar } from "../ui/ButtonBar";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 type View = "list" | "form" | "stats";
 
@@ -98,6 +100,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
   const [view, setView] = useState<View>("list");
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([]);
   const [rotationSeconds, setRotationSeconds] = useState(AD_DEFAULT_ROTATION_SECONDS);
+  const phone = usePhone();
   const [rotationInput, setRotationInput] = useState(String(AD_DEFAULT_ROTATION_SECONDS));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -325,11 +328,12 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
 
   return (
     <div className="grid min-w-0 gap-4" data-testid="ad-campaigns-drawer">
-      <div className="flex flex-wrap gap-1 rounded bg-slate-100 p-1">
+      <ButtonBar className="flex flex-wrap gap-1 rounded bg-slate-100 p-1">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
+            aria-pressed={view === tab.id}
             disabled={tab.id === "stats" && !statsCampaign}
             onClick={() => (tab.id === "form" && view !== "form" ? openNew() : view === "form" && tab.id !== "form" ? leaveForm(tab.id) : setView(tab.id))}
             className={`min-w-[110px] flex-1 rounded px-2 py-1.5 text-sm font-bold transition disabled:opacity-40 ${view === tab.id ? "bg-white text-ink shadow-sm" : "text-slate-500 hover:text-ink"}`}
@@ -337,7 +341,7 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             {tab.label}
           </button>
         ))}
-      </div>
+      </ButtonBar>
 
       {feedback && <Notice tone="info" role="status">{feedback}</Notice>}
       <ErrorNotice error={error} onRetry={errorRetry.retry} load="Les publicités n'ont pas pu être chargées" />
@@ -352,9 +356,12 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
           <div className="grid gap-2 rounded border border-slate-200 bg-slate-50 p-3">
             <label className="text-sm font-bold text-ink" htmlFor="ad-rotation-seconds">Changement de bannière toutes les</label>
             <div className="flex flex-wrap items-center gap-2">
+              <ButtonBar phoneOnly className="w-full">
               <input id="ad-rotation-seconds" type="number" min={AD_MIN_ROTATION_SECONDS} max={AD_MAX_ROTATION_SECONDS} className="input w-24" value={rotationInput} onChange={(event) => setRotationInput(event.target.value)} />
-              <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>
+              {!phone && <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
               <button type="button" className="secondary-button" onClick={() => void saveRotation()} disabled={busy || Number(rotationInput) === rotationSeconds}>Enregistrer</button>
+              </ButtonBar>
+              {phone && <span className="text-sm text-slate-600">secondes (minimum {AD_MIN_ROTATION_SECONDS}), avec un fondu doux.</span>}
             </div>
           </div>
 
@@ -372,12 +379,12 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
                   <span>Rôles : <b className="text-ink">{rolesSummary(campaign.roles)}</b></span>
                   <span>Part d'affichage : <b className="text-ink">{campaign.weight}</b></span>
                 </p>
-                <div className="flex flex-wrap gap-2">
+                <ButtonBar className="flex flex-wrap gap-2">
                   {(phase === "running" || phase === "ended" || phase === "stopped") && <button type="button" className="secondary-button" onClick={() => void openStats(campaign)} disabled={busy}>Statistiques</button>}
                   {phase !== "ended" && <button type="button" className="secondary-button" onClick={() => void openEdit(campaign)} disabled={busy}>Modifier</button>}
                   {(phase === "running" || phase === "scheduled") && <button type="button" className="secondary-button text-red-700" onClick={() => void stopNow(campaign)} disabled={busy}>Arrêter maintenant</button>}
                   {(phase === "draft" || phase === "scheduled") && <button type="button" className="secondary-button text-red-700" onClick={() => void remove(campaign)} disabled={busy}>Supprimer</button>}
-                </div>
+                </ButtonBar>
               </article>
             );
           })}
@@ -492,11 +499,11 @@ export function AdCampaignsDrawer({ schools, coordinations, userId }: { schools:
             </ul>
           )}
 
-          <div className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-3" data-ad-form-actions>
+          <ButtonBar className="grid grid-cols-3 gap-2 border-t border-slate-200 pt-3" data-ad-form-actions>
             <button type="button" className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center" onClick={() => leaveForm("list")} disabled={busy}>Annuler</button>
             <button type="button" className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center" onClick={() => void persist("draft")} disabled={busy}>Enregistrer en brouillon</button>
             <button type="submit" className="primary-button h-full w-full justify-center whitespace-normal px-2 text-center" disabled={busy}><ButtonLoading busy={busy} label="Enregistrement de la campagne…" shortLabel="Enregistrement…">{"Programmer la campagne"}</ButtonLoading></button>
-          </div>
+          </ButtonBar>
         </form>
       )}
 

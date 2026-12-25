@@ -15,6 +15,8 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 import { Notice } from "../ui/Notice";
 import { ButtonLoading } from "../ui";
 import { useBackLevel } from "../ui/drawerLevel";
+import { ButtonBar } from "../ui/ButtonBar";
+import { usePhone } from "../../hooks/useSmallPhone";
 
 export function StudentForm({
   form,
@@ -64,6 +66,7 @@ export function StudentForm({
   onAddSubclasses?: (parent: SchoolClassRecord, labels: string[], classOptionKey: string | undefined, confirmation: string) => Promise<void>;
   onDeleteSubclass?: (subclass: SchoolClassRecord, confirmation: string) => Promise<void>;
 }) {
+  const phone = usePhone();
   // Photo Storage d'abord ; une nouvelle photo choisie remplace le chemin Storage dans le formulaire.
   const photoSource = useStudentPhotoSource({ photoPath: form.photoPath || undefined, photoUrl: form.photoUrl });
   const [showOptionForm, setShowOptionForm] = useState(false);
@@ -303,19 +306,19 @@ export function StudentForm({
           {canAddOption && showOptionForm && (
             <div className="rounded border border-slate-100 bg-slate-50 p-3">
               <p className="mb-2 text-sm font-semibold text-ink">Nouvelle option</p>
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <ButtonBar className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                 <input value={newOption} onChange={(event) => { setNewOption(event.target.value); setOptionAddPending(false); setOptionAddConfirmation(""); }} className="input" placeholder="Nom de l'option" />
                 <button onClick={() => { if (newOption.trim()) { setOptionAddPending(true); setOptionAddConfirmation(""); } }} type="button" className="secondary-button justify-center" disabled={optionAddSaving}>
                   <Plus className="h-4 w-4" /> Ajouter
                 </button>
-              </div>
+              </ButtonBar>
               {optionAddPending && <div role="group" aria-label="Confirmer l'ajout de l'option scolaire" className="mt-3 grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
                 <p className="text-sm font-semibold text-amber-900">Pour ajouter «&nbsp;{newOption.trim()}&nbsp;», saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</p>
                 <input aria-label="Phrase de confirmation de l'ajout de l'option" value={optionAddConfirmation} onChange={(event) => setOptionAddConfirmation(event.target.value)} className="input" autoComplete="off" disabled={optionAddSaving} />
-                <div className="grid grid-cols-2 gap-2">
+                <ButtonBar className="grid grid-cols-2 gap-2">
                   <button type="button" className="secondary-button justify-center" onClick={() => { setOptionAddPending(false); setOptionAddConfirmation(""); }} disabled={optionAddSaving}>Annuler</button>
                   <button type="button" className="primary-button justify-center" onClick={() => void submitOption()} disabled={optionAddSaving || !isSchoolOptionAddConfirmation(optionAddConfirmation)}>Confirmer l'ajout</button>
-                </div>
+                </ButtonBar>
               </div>}
             </div>
           )}
@@ -326,20 +329,21 @@ export function StudentForm({
       {selectedClass && subclasses.length > 0 && <label className="grid gap-1 text-sm font-medium text-slate-700">Sous-classe<select className="input" required disabled={subclassAddSaving || subclassDeletePending} value={form.subClassId ?? ""} onChange={(event) => setForm({ ...form, subClassId: event.target.value || undefined })}><option value="">Choisir une sous-classe</option>{subclasses.map((item) => <option key={item.id} value={item.id}>{item.subClassLabel ?? item.name}</option>)}</select></label>}
       <div ref={subclassControlsRef} className="grid min-w-0 gap-2">
         {showEmptySubclassMessage && <Notice tone="error" role="alert">Cette classe n'a pas de sous-classe</Notice>}
-        <div className="grid min-w-0 grid-cols-2 gap-2">
+        <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
           <button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center leading-tight" disabled={!canAddSubclass || subclassAddSaving || subclassDeletePending} title={!selectedClass ? "Sélectionnez d’abord une classe principale." : isSecondaryClass && !selectedOptionKey ? "Sélectionnez d’abord une option." : undefined} onClick={toggleAddSubclass}>Ajouter sous-classe</button>
           <button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center leading-tight" disabled={!selectedClass || !onDeleteSubclass || !structuredClassesLoaded || subclassAddSaving || subclassDeletePending} title={selectedClass && !structuredClassesLoaded ? "Chargement des sous-classes…" : undefined} onClick={toggleDeleteSubclass}>Supp. sous-classe</button>
-        </div>
+        </ButtonBar>
         {subclassMode === "add" && selectedClass && onAddSubclasses && canAddSubclass && <section className="grid min-w-0 gap-2 rounded border border-slate-200 bg-slate-50 p-3">
           <p className="font-semibold">Sous-classes de {selectedClass.name}{form.option ? ` — ${optionLabels?.[form.option] || form.option}` : ""}</p>
           {subclassLabels.map((label, index) => <input key={index} className="input min-w-0" aria-label={`Sous-classe ${index + 1}`} value={label} readOnly />)}
-          {!subclassAddPending && <><button type="button" className="secondary-button justify-center" disabled={subclassLabels.length >= 20} onClick={() => setSubclassLabels((items) => [...items, ...nextSubclassLetters([...existingSubclassLabels, ...items])])}>Ajouter une autre sous-classe</button>
-            <ErrorNotice error={subclassError} />
-            <button type="button" className="primary-button justify-center" onClick={() => { const error = validateSubclassCreation(subclassLabels, structuredClasses, selectedClass, selectedOptionKey); if (error) { setSubclassError(error); return; } if (subclassLabels.some((label, index) => label !== nextSubclassLetters(existingSubclassLabels, subclassLabels.length)[index])) { setSubclassError("Les sous-classes ont changé. Rouvrez le formulaire."); return; } setSubclassError(""); setSubclassAddConfirmation(""); setSubclassAddPending(true); }}>Enregistrer les sous-classes</button></>}
-          {subclassAddPending && <div role="dialog" aria-label="Confirmer l'ajout de sous-classe" className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3"><p>Saisissez exactement <strong>AJOUTER CETTE SOUS-CLASSE</strong> pour confirmer l’ajout à {selectedClass.name}.</p><input className="input min-w-0" aria-label="Confirmation de l'ajout" value={subclassAddConfirmation} onChange={(event) => setSubclassAddConfirmation(event.target.value)} /><div className="grid min-w-0 grid-cols-2 gap-2"><button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassAddSaving} onClick={cancelSubclass}>Annuler</button><button type="button" className="primary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassAddSaving || subclassAddConfirmation !== "AJOUTER CETTE SOUS-CLASSE"} onClick={() => { setSubclassAddSaving(true); void onAddSubclasses(selectedClass, subclassLabels, selectedOptionKey, subclassAddConfirmation).then(resetSubclassContext).catch((cause) => setSubclassError(userFacingError(cause, "Création impossible."))).finally(() => setSubclassAddSaving(false)); }}>Confirmer l’ajout</button></div><ErrorNotice error={subclassError} /></div>}
+          {!subclassAddPending && phone && <ErrorNotice error={subclassError} />}
+          {!subclassAddPending && <ButtonBar phoneOnly><button type="button" className="secondary-button justify-center" disabled={subclassLabels.length >= 20} onClick={() => setSubclassLabels((items) => [...items, ...nextSubclassLetters([...existingSubclassLabels, ...items])])}>Ajouter une autre sous-classe</button>
+            {!phone && <ErrorNotice error={subclassError} />}
+            <button type="button" className="primary-button justify-center" onClick={() => { const error = validateSubclassCreation(subclassLabels, structuredClasses, selectedClass, selectedOptionKey); if (error) { setSubclassError(error); return; } if (subclassLabels.some((label, index) => label !== nextSubclassLetters(existingSubclassLabels, subclassLabels.length)[index])) { setSubclassError("Les sous-classes ont changé. Rouvrez le formulaire."); return; } setSubclassError(""); setSubclassAddConfirmation(""); setSubclassAddPending(true); }}>Enregistrer les sous-classes</button></ButtonBar>}
+          {subclassAddPending && <div role="dialog" aria-label="Confirmer l'ajout de sous-classe" className="grid min-w-0 gap-2 rounded border border-amber-200 bg-amber-50 p-3"><p>Saisissez exactement <strong>AJOUTER CETTE SOUS-CLASSE</strong> pour confirmer l’ajout à {selectedClass.name}.</p><input className="input min-w-0" aria-label="Confirmation de l'ajout" value={subclassAddConfirmation} onChange={(event) => setSubclassAddConfirmation(event.target.value)} /><ButtonBar className="grid min-w-0 grid-cols-2 gap-2"><button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassAddSaving} onClick={cancelSubclass}>Annuler</button><button type="button" className="primary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassAddSaving || subclassAddConfirmation !== "AJOUTER CETTE SOUS-CLASSE"} onClick={() => { setSubclassAddSaving(true); void onAddSubclasses(selectedClass, subclassLabels, selectedOptionKey, subclassAddConfirmation).then(resetSubclassContext).catch((cause) => setSubclassError(userFacingError(cause, "Création impossible."))).finally(() => setSubclassAddSaving(false)); }}>Confirmer l’ajout</button></ButtonBar><ErrorNotice error={subclassError} /></div>}
         </section>}
         {subclassMode === "delete" && selectedClass && onDeleteSubclass && <ul className="grid min-w-0 gap-1" aria-label="Sous-classes existantes">{subclasses.map((item) => <li key={item.id} className="grid min-w-0 gap-2 rounded border border-slate-200 p-2 text-sm"><div className="flex min-w-0 items-center justify-between gap-2"><span className="min-w-0 break-words">{item.subClassLabel ?? item.name}</span><button type="button" className="shrink-0 rounded p-2 text-red-700 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-600" aria-label={`Supprimer la sous-classe ${item.subClassLabel ?? item.name}`} onClick={() => { setSubclassDeleteTarget(item); setSubclassDeleteConfirmation(""); setSubclassError(""); }}><X className="h-4 w-4" /></button></div>
-          {subclassDeleteTarget?.id === item.id && <div role="dialog" aria-label="Confirmer la suppression de sous-classe" className="grid min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3"><p>Supprimer la sous-classe <strong>{item.subClassLabel ?? item.name}</strong> de {selectedClass.name} ?</p><p>Saisissez exactement <strong>SUPPRIMER CETTE SOUS-CLASSE</strong>.</p><input className="input min-w-0" aria-label="Confirmation de la suppression" value={subclassDeleteConfirmation} onChange={(event) => setSubclassDeleteConfirmation(event.target.value)} /><div className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2"><button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassDeletePending} onClick={() => { setSubclassDeleteTarget(undefined); setSubclassDeleteConfirmation(""); setSubclassError(""); }}>Annuler</button><button type="button" className="primary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassDeletePending || subclassDeleteConfirmation !== "SUPPRIMER CETTE SOUS-CLASSE"} onClick={() => { setSubclassDeletePending(true); void onDeleteSubclass(item, subclassDeleteConfirmation).then(() => { if (form.subClassId === item.id) setForm({ ...form, subClassId: undefined }); resetSubclassContext(); }).catch((cause) => setSubclassError(userFacingError(cause, "Suppression impossible."))).finally(() => setSubclassDeletePending(false)); }}>Supprimer définitivement</button></div><ErrorNotice error={subclassError} /></div>}
+          {subclassDeleteTarget?.id === item.id && <div role="dialog" aria-label="Confirmer la suppression de sous-classe" className="grid min-w-0 gap-2 rounded border border-red-200 bg-red-50 p-3"><p>Supprimer la sous-classe <strong>{item.subClassLabel ?? item.name}</strong> de {selectedClass.name} ?</p><p>Saisissez exactement <strong>SUPPRIMER CETTE SOUS-CLASSE</strong>.</p><input className="input min-w-0" aria-label="Confirmation de la suppression" value={subclassDeleteConfirmation} onChange={(event) => setSubclassDeleteConfirmation(event.target.value)} /><ButtonBar className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2"><button type="button" className="secondary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassDeletePending} onClick={() => { setSubclassDeleteTarget(undefined); setSubclassDeleteConfirmation(""); setSubclassError(""); }}>Annuler</button><button type="button" className="primary-button w-full min-w-0 whitespace-normal px-2 text-center" disabled={subclassDeletePending || subclassDeleteConfirmation !== "SUPPRIMER CETTE SOUS-CLASSE"} onClick={() => { setSubclassDeletePending(true); void onDeleteSubclass(item, subclassDeleteConfirmation).then(() => { if (form.subClassId === item.id) setForm({ ...form, subClassId: undefined }); resetSubclassContext(); }).catch((cause) => setSubclassError(userFacingError(cause, "Suppression impossible."))).finally(() => setSubclassDeletePending(false)); }}>Supprimer définitivement</button></ButtonBar><ErrorNotice error={subclassError} /></div>}
         </li>)}</ul>}
       </div>
       <ImageUploadField label="Photo de l'élève" value={photoSource} onChange={(value) => setForm({ ...form, photoUrl: value, photoPath: "" })} maxWidth={800} maxBytes={300 * 1024} />
@@ -363,12 +367,12 @@ export function StudentForm({
       {/* 19/12/2026 (maquettes E1 et E2 validées) : l'empreinte et la carte s'enregistrent sur le terminal ; ici, le numéro à taper. */}
       <TerminalEnrollmentPanel schoolId={form.schoolId} personType="student" personId={form.id && !form.id.startsWith("new") ? form.id : null} matricule={form.matricule || null} />
       <ErrorNotice error={errorMessage} />
-      <div className="grid grid-cols-2 gap-2">
+      <ButtonBar className="grid grid-cols-2 gap-2">
         <button onClick={onReset} className="secondary-button" type="button" disabled={isSaving} data-perd-saisie>Réinitialiser</button>
         <button className="primary-button" type="submit" disabled={isSaving}>
           <CheckCircle2 className="h-4 w-4" /> <ButtonLoading busy={isSaving} label="Enregistrement de la fiche…" shortLabel="Enregistrement…">{"Sauver"}</ButtonLoading>
         </button>
-      </div>
+      </ButtonBar>
     </form>
   );
 }

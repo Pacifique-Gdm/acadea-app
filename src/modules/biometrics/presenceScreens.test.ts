@@ -150,8 +150,8 @@ describe("Super admin : une clé par appareil (22/12/2026)", () => {
     expect(markup.match(/>Nouvelle clé</g)).toHaveLength(2);
     expect(markup.match(/>Annuler la clé</g)).toHaveLength(2);
     expect(actionsOf("a1b2c3d4e5f6")).toBe(actionsOf("pc"));
-    expect(cardOf("pc")).toContain("« Nouvelle clé » remplace celle de « PC » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.");
-    expect(cardOf("a1b2c3d4e5f6")).toContain("« Nouvelle clé » remplace celle de « Téléphone » : Acadéa Sync sur cet appareil devra recevoir la nouvelle.");
+    expect(cardOf("pc")).toContain("«\u00a0Nouvelle clé\u00a0» remplace celle de «\u00a0PC\u00a0»\u00a0: Acadéa Sync sur cet appareil devra recevoir la nouvelle.");
+    expect(cardOf("a1b2c3d4e5f6")).toContain("«\u00a0Nouvelle clé\u00a0» remplace celle de «\u00a0Téléphone\u00a0»\u00a0: Acadéa Sync sur cet appareil devra recevoir la nouvelle.");
   });
   it("appareil annulé : seulement « Créer la clé », pour tous, PC compris", () => {
     const revokedPc = renderToStaticMarkup(createElement(TerminalSyncPanel, { terminal: { ...terminal, keyStatus: "revoked" } as BiometricTerminal, timeZone: "Africa/Kinshasa" }));

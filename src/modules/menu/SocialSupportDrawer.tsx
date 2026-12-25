@@ -46,6 +46,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { Matricule } from "../../components/ui/Matricule";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -488,7 +489,7 @@ export function SocialSupportDrawer({
   if (financialReadiness.pending || financialReadiness.error) return <FinancialWaiting readiness={financialReadiness} />;
   return (
     <div className="grid min-w-0 gap-4" data-social-line>
-      {!editingDecision && <div role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
+      {!editingDecision && <ButtonBar role="tablist" data-social-tabs className={`grid gap-1 ${readOnly ? "grid-cols-2" : "grid-cols-3"}`}>
         {(readOnly ? ["Bénéficiaires", "Historique"] : ["Bénéficiaires", "Nouveau", "Historique"]).map(
           (t) => (
             <button
@@ -502,7 +503,7 @@ export function SocialSupportDrawer({
             </button>
           ),
         )}
-      </div>}
+      </ButtonBar>}
       <ErrorNotice error={loadError} load="Les données des cas sociaux n'ont pas pu être chargées" />
       {error && (
         <Notice tone="error" role="alert">
@@ -747,15 +748,16 @@ export function SocialSupportDrawer({
         </>
       ) : tab !== "Nouveau" || readOnly ? (
         <>
-          {/* Moins de 380 px : chaque liste sur sa ligne, sinon « Par année scolaire » est coupé. */}
-          <div data-social-filters className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 max-[379px]:[&>select]:col-span-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          {/* Téléphone (24/12/2026) : la recherche seule au-dessus, puis « PDF » et les listes dans la barre commune. */}
+          <div data-social-filters className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-1 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input
               aria-label="Rechercher les décisions"
-              className="input col-span-2 min-w-0 flex-1 sm:col-span-1"
+              className="input col-span-3 min-w-0 flex-1 sm:col-span-1"
               placeholder="Recherche"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <ButtonBar phoneOnly className="col-span-3">
             <button
               className="secondary-button order-2 !px-2 sm:order-4"
               disabled={loading || busy || !contextReady}
@@ -860,13 +862,14 @@ export function SocialSupportDrawer({
                 ))}
               </select>
             )}
+            </ButtonBar>
           </div>
           {tab !== "Historique" && (
             <p className="min-w-0 break-words rounded bg-slate-50 px-3 py-2 text-sm text-slate-700" data-testid="support-active-year">
               Année scolaire {coordinationActiveYearLabel(years, scopedSchools.filter((item) => !filterSchool || item.id === filterSchool))}. Les années passées sont dans l’onglet « Historique ».
             </p>
           )}
-          <div className="flex flex-wrap gap-2 text-xs" aria-label="Filtres actifs">
+          <ButtonBar className="flex flex-wrap gap-2 text-xs" aria-label="Filtres actifs">
             {[
               { value: filterSchool, label: scopedSchools.find((item) => item.id === filterSchool)?.name, clear: () => setFilterSchool("") },
               { value: tab === "Historique" ? filterYear : "", label: years.find((item) => item.id === filterYear)?.name, clear: () => setFilterYear("") },
@@ -876,7 +879,7 @@ export function SocialSupportDrawer({
               { value: filterStatus, label: filterStatus, clear: () => setFilterStatus("") },
               { value: tab === "Historique" ? filterAction : "", label: filterAction ? supportHistoryActionLabel(filterAction) : "", clear: () => setFilterAction("") },
             ].map((item, index) => item.value && <button key={index} className="rounded bg-slate-100 px-2 py-1" onClick={item.clear} aria-label={`Retirer le filtre ${item.label}`}>{item.label || "Filtre actif"} ×</button>)}
-          </div>
+          </ButtonBar>
           {loading ? (
             <LoadingSkeleton label="Chargement des prises en charge…" shape="rows" />
           ) : tab === "Historique" ? (
@@ -890,7 +893,7 @@ export function SocialSupportDrawer({
                   {formatDateAtHour(event.at)} · {event.actorName} ({roleLabel(event.actorRole, "rôle historique inconnu")})
                 </p>
                 {/* 01/12/2026 : petit espace entre les deux boutons, à toutes les largeurs. */}
-                <div className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
+                <ButtonBar className="mt-2 flex flex-wrap gap-2" data-testid="support-history-actions">
                   <button
                     className="secondary-button"
                     onClick={() => setDetail({ snapshot: event.after, decision, key: `${event.id}:after`, title: SUPPORT_DETAIL_TITLE })}
@@ -905,7 +908,7 @@ export function SocialSupportDrawer({
                       Anciennes valeurs
                     </button>
                   )}
-                </div>
+                </ButtonBar>
               </article>
             ))
           ) : (

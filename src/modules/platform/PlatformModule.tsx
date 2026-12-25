@@ -78,6 +78,7 @@ import { loadErrorMessage } from "../../utils/refreshErrors";
 import { Notice } from "../../components/ui/Notice";
 import { ButtonLoading } from "../../components/ui";
 import { StatusLoading } from "../../components/ui";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 /** 11/12/2026 : la plus récente d'abord (dates comparées comme des nombres, jamais comme du texte). */
 const newestSchoolFirst = (a: { createdAt?: unknown }, b: { createdAt?: unknown }) => activityTimestamp(b.createdAt) - activityTimestamp(a.createdAt);
@@ -1368,10 +1369,10 @@ export function PlatformModule({
         {platformLogoAction && <div role="group" aria-label="Confirmer la modification du logo" className="grid gap-3 rounded border border-amber-200 bg-amber-50 p-3">
           <p className="text-sm font-semibold text-amber-900">Pour confirmer, saisissez exactement : {platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO"}</p>
           <input aria-label="Phrase de confirmation du logo" value={platformLogoConfirmation} onChange={(event) => setPlatformLogoConfirmation(event.target.value)} className="input" autoComplete="off" disabled={platformLogoSaving} />
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" disabled={platformLogoSaving} onClick={() => { setPlatformLogoAction(null); setPlatformLogoConfirmation(""); }}>Annuler</button>
             <button type="button" className="primary-button justify-center disabled:opacity-50" disabled={platformLogoSaving || platformLogoConfirmation !== (platformLogoAction === "delete" ? "SUPPRIMER LE LOGO ACTUEL" : "ENREGISTRER LE NOUVEAU LOGO")} onClick={() => void savePlatformLogo(platformLogoAction === "delete" ? "" : platformLogoDraft)}><ButtonLoading busy={platformLogoSaving} label="Enregistrement du logo…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading></button>
-          </div>
+          </ButtonBar>
         </div>}
         <button onClick={() => { if (platformLogoDraft) { setPlatformLogoAction("save"); setPlatformLogoConfirmation(""); setPlatformLogoError(""); } }} className="primary-button w-full justify-center" type="button" disabled={platformLogoSaving || !platformLogoDraft || platformLogoDraft === platformLogoUrl}>
           <CheckCircle2 className="h-4 w-4" /> Enregistrer le logo
@@ -1433,10 +1434,10 @@ export function PlatformModule({
                 {customOptionPending && <span className="grid gap-2 rounded border border-amber-200 bg-amber-50 p-3">
                   <span>Pour enregistrer «&nbsp;{canonicalSchoolOption(customSchoolOption)}&nbsp;» dans le catalogue global, saisissez exactement : {SCHOOL_OPTION_ADD_CONFIRMATION}</span>
                   <input aria-label="Confirmation d'ajout au catalogue global" value={customOptionConfirmation} onChange={(event) => setCustomOptionConfirmation(event.target.value)} className="input" autoComplete="off" disabled={customOptionSaving} />
-                  <span className="grid grid-cols-2 gap-2">
+                  <ButtonBar as="span" className="grid grid-cols-2 gap-2">
                     <button type="button" className="secondary-button justify-center" onClick={() => { setCustomOptionPending(false); setCustomOptionConfirmation(""); }} disabled={customOptionSaving}>Annuler</button>
                     <button type="button" className="primary-button justify-center" onClick={() => void addCustomSchoolOption()} disabled={customOptionSaving || !isSchoolOptionAddConfirmation(customOptionConfirmation)}>Confirmer l'ajout</button>
-                  </span>
+                  </ButtonBar>
                 </span>}
               </label>
             )}
@@ -1503,12 +1504,12 @@ export function PlatformModule({
                 {/* Petit lot 1.86.2 : « Annuler | Enregistrer le terminal » toujours à 50/50 (même largeur, même hauteur),
                     à toutes les tailles ; le texte passe à la ligne entre les mots au lieu d'être coupé. Téléphone : l'icône au-dessus
                     du texte (à 320 px, « Enregistrer » et l'icône ne tiennent pas côte à côte dans un bouton de 108 px). */}
-                <div className="grid grid-cols-2 gap-2" data-terminal-form-actions>
+                <ButtonBar className="grid grid-cols-2 gap-2" data-terminal-form-actions>
                   <button onClick={askCloseTerminalForm} className="secondary-button h-full w-full justify-center whitespace-normal px-2 text-center sm:px-4" type="button">Annuler</button>
                   <button onClick={saveTerminal} className="primary-button h-full w-full flex-col justify-center gap-1 whitespace-normal px-2 text-center sm:flex-row sm:gap-2 sm:px-4" type="button">
                     <CheckCircle2 className="h-4 w-4 shrink-0" /> <span className="min-w-0">Enregistrer le terminal</span>
                   </button>
-                </div>
+                </ButtonBar>
               </div>
   );
 
@@ -1580,6 +1581,7 @@ export function PlatformModule({
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                     <input value={search} onChange={(event) => setSearch(event.target.value)} className="input pl-9" placeholder="Rechercher une école..." />
                   </label>
+                  <ButtonBar phoneOnly>
                   <FilterSelect icon={Filter} value={statusFilter} onChange={(value) => setStatusFilter(value as typeof statusFilter)}>
                     <option value="all">Tous statuts</option>
                     <option value="active">Active</option>
@@ -1601,6 +1603,7 @@ export function PlatformModule({
                     <option value="recent">Plus récente</option>
                     <option value="users">Plus d'utilisateurs</option>
                   </FilterSelect>
+                  </ButtonBar>
                 </div>
               </div>
 
@@ -1669,10 +1672,10 @@ export function PlatformModule({
           {createdSchool ? <div className="grid min-w-0 gap-3" data-created-school>
             <Notice tone="info" role="status">École « {createdSchool.schoolName} » et administrateur principal créés et confirmés par le serveur.</Notice>
             <TerminalEnrollmentPanel schoolId={createdSchool.schoolId} personType="personnel" personId={createdSchool.adminId} administrator />
-            <div className="grid min-w-0 grid-cols-2 gap-2">
+            <ButtonBar className="grid min-w-0 grid-cols-2 gap-2">
               <button type="button" className="secondary-button h-full w-full justify-center whitespace-normal text-center" onClick={() => setCreatedSchool(null)}>Créer une autre école</button>
               <button type="button" className="primary-button w-full justify-center" onClick={() => { setPlatformMenuDrawer(null); setCreatedSchool(null); }}>Fermer</button>
-            </div>
+            </ButtonBar>
           </div> : renderCreateSchoolForm()}
         </AdminDrawer>
       )}
@@ -1736,11 +1739,12 @@ export function PlatformModule({
             </label>
             {/* Ordinateur : les 4 onglets, un trait, puis les 4 boutons sur une seule ligne (data-drawer-line, styles.css). */}
             <div className="grid gap-3 rounded border border-slate-200 bg-white p-3 shadow-sm" data-drawer-line>
-              <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" data-line="tabs">
+              <ButtonBar className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" data-line="tabs">
                 {(["overview", "info", "admins", "history"] as SchoolDetailTab[]).map((tab) => (
                   <button
                     key={tab}
                     onClick={() => setDetailTab(tab)}
+                    aria-pressed={detailTab === tab}
                     className={`inline-flex min-w-0 items-center justify-center rounded px-2 py-2 text-center text-xs font-semibold transition sm:px-3 ${
                       detailTab === tab ? "bg-ink text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
@@ -1749,8 +1753,8 @@ export function PlatformModule({
                     {schoolTabLabel(tab)}
                   </button>
                 ))}
-              </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
+              </ButtonBar>
+              <ButtonBar className="grid min-w-0 grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-4" data-line="actions">
                 <button onClick={() => openSchoolEditDrawer(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">Modifier</button>
                 <button onClick={() => requestSchoolStatusChange(drawerSchool)} className="secondary-button justify-center px-2 text-xs sm:px-3 sm:text-sm" type="button">
                   {drawerSchool.status === "active" ? "Suspendre" : "Réactiver"}
@@ -1761,7 +1765,7 @@ export function PlatformModule({
                 <button onClick={() => openDeleteSchoolDialog(drawerSchool)} className="inline-flex min-w-0 items-center justify-center rounded bg-red-50 px-2 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 sm:px-3 sm:text-sm" type="button">
                   Supprimer
                 </button>
-              </div>
+              </ButtonBar>
             </div>
             {schoolDetailLoading && (
               <LoadingSkeleton label="Chargement des données de cette école…" shape="cards" count={6} />
@@ -1895,7 +1899,7 @@ export function PlatformModule({
                     <p>Saisissez exactement : <strong>{SCHOOL_OPTION_RENAME_CONFIRMATION}</strong></p>
                     <input aria-label="Confirmation du renommage de l'option" className="input" autoComplete="off" value={optionRenameConfirmation} onChange={(event) => setOptionRenameConfirmation(event.target.value)} disabled={optionRenameSaving} />
                     <ErrorNotice error={optionRenameError} onRetry={() => void saveSchoolOptionName()} retryOnlyIfUseful />
-                    <div className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></div>
+                    <ButtonBar className="grid grid-cols-2 gap-2"><button type="button" className="secondary-button justify-center" disabled={optionRenameSaving} onClick={() => { setOptionRenameTarget(""); setOptionRenameSchoolId(""); setOptionRenameConfirmation(""); }}>Annuler</button><button type="button" className="primary-button justify-center" disabled={optionRenameSaving || optionRenameConfirmation !== SCHOOL_OPTION_RENAME_CONFIRMATION || !optionRenameName.trim()} onClick={() => void saveSchoolOptionName()}>Enregistrer</button></ButtonBar>
                   </div>}
                 </div>
                 <InfoRow label="Type" value={drawerSchool.schoolType ?? "-"} />
@@ -1908,6 +1912,7 @@ export function PlatformModule({
 
             {detailTab === "admins" && (
               <div className="grid gap-3">
+                <ButtonBar phoneOnly>
                 <button
                   onClick={() => {
                     setSelectedSchoolId(drawerSchool.id);
@@ -1921,6 +1926,7 @@ export function PlatformModule({
                 <button onClick={() => setAccountsSchool({ id: drawerSchool.id, name: drawerSchool.name })} className="secondary-button w-full justify-center" type="button" data-open-school-accounts>
                   <UsersRound className="h-4 w-4" /> Comptes et mots de passe
                 </button>
+                </ButtonBar>
                 {drawerAdmins.length === 0 && <p className="rounded bg-slate-50 p-3 text-sm text-slate-500">Aucun administrateur pour cette école.</p>}
                 {drawerAdmins.map((admin) => (
                   <div key={admin.id} className="rounded border border-slate-200 p-3">
@@ -1932,7 +1938,7 @@ export function PlatformModule({
                       </div>
                       <StatusPill active={admin.status !== "inactive"} />
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <ButtonBar className="mt-3 flex flex-wrap gap-2">
                       <button onClick={() => setAccountEdit({ userId: admin.id, schoolName: drawerSchool.name, schoolId: drawerSchool.id, administrator: true })} className="rounded bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700" type="button">
                         Modifier
                       </button>
@@ -1942,7 +1948,7 @@ export function PlatformModule({
                       <button onClick={() => openAdminRemovalDialog(admin)} className="rounded bg-red-50 px-3 py-2 text-xs font-semibold text-red-700" type="button">
                         Supprimer
                       </button>
-                    </div>
+                    </ButtonBar>
                   </div>
                 ))}
               </div>
@@ -2020,9 +2026,10 @@ export function PlatformModule({
                         <p className="mt-1 break-words text-sm font-semibold text-slate-500">{terminal.brand} · {terminal.model}</p>
                       </div>
                       {/* Boutons (demande de Pacifique, 21/12/2026) : les cinq sur une ligne à parts égales si la carte a la
-                          place (règle CSS .terminal-actions), sinon 2 / 2 / « Supprimer » seul en dessous. */}
+                          place (règle CSS .terminal-actions), sinon 2 / 2 / « Supprimer » seul en dessous. Téléphone
+                          (24/12/2026) : barre qui défile, « Supprimer » en dernier et en rouge, avec une question Non / Oui. */}
                       <div className="terminal-actions" data-terminal-actions={terminal.id}>
-                        <div className="terminal-actions__grid">
+                        <ButtonBar className="terminal-actions__grid">
                           <button onClick={() => openEditTerminalForm(terminal)} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-edit={terminal.id}>Modifier</button>
                           <button onClick={() => openReplaceTerminal(terminal)} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-replace={terminal.id}>Remplacer</button>
                           {terminal.status === "disabled"
@@ -2030,7 +2037,7 @@ export function PlatformModule({
                             : <button onClick={() => toggleTerminalActive(terminal)} className="terminal-action rounded bg-red-50 text-xs font-semibold text-red-700" type="button" data-terminal-toggle={terminal.id}>Désactiver</button>}
                           <button onClick={testTerminalConnection} className="terminal-action rounded bg-slate-100 text-xs font-semibold text-slate-700" type="button" data-terminal-test={terminal.id}>Tester la connexion</button>
                           <button onClick={() => openDeleteTerminalDialog(terminal)} className="terminal-action terminal-actions__delete rounded bg-red-600 text-xs font-semibold text-white hover:bg-red-700" type="button" data-terminal-delete={terminal.id}>Supprimer</button>
-                        </div>
+                        </ButtonBar>
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3" data-terminal-fields>
@@ -2089,7 +2096,7 @@ export function PlatformModule({
               </Notice>
             )}
             <ErrorNotice error={aiAssistantError} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled={aiAssistantSaving} onClick={closeSchoolAiAssistantConfirmation}>
                 Annuler
               </button>
@@ -2101,7 +2108,7 @@ export function PlatformModule({
               >
                 <ButtonLoading busy={aiAssistantSaving} label="Enregistrement de l'assistant…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}
@@ -2120,10 +2127,10 @@ export function PlatformModule({
               <div className="flex justify-between gap-3"><dt>Quota mensuel</dt><dd className="font-bold">{schoolAiUsageThisMonth(aiQuotaResetTarget.aiAssistant).monthlyLimit}</dd></div>
             </dl>
             <p className="text-sm text-slate-700">La limite mensuelle et l’état d’activation de l’Assistant IA resteront inchangés. Aucune autre école ne sera affectée.</p>
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" disabled={aiAssistantSaving} onClick={() => setAiQuotaResetTarget(null)}>Annuler</button>
               <button type="button" className="primary-button justify-center disabled:cursor-wait disabled:opacity-50" disabled={aiAssistantSaving} onClick={() => void confirmSchoolAiQuotaReset()}><ButtonLoading busy={aiAssistantSaving} label="Réinitialisation du quota…" shortLabel="Réinitialisation…">{"Confirmer la réinitialisation"}</ButtonLoading></button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}
@@ -2138,10 +2145,10 @@ export function PlatformModule({
               <input aria-label="Phrase de confirmation du statut de l'école" value={schoolStatusConfirmation} onChange={(event) => setSchoolStatusConfirmation(event.target.value)} className="input" autoComplete="off" disabled={schoolStatusSaving} />
             </label>
             <ErrorNotice error={schoolActionError} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button type="button" className="secondary-button justify-center" onClick={closeSchoolStatusChange} disabled={schoolStatusSaving}>Annuler</button>
               <button type="button" className="primary-button justify-center disabled:opacity-50" onClick={() => void changeSchoolStatus()} disabled={schoolStatusSaving || !confirmationMatches(schoolStatusConfirmation, (schoolStatusTarget.status === "active" ? "SUSPENDRE CETTE ÉCOLE" : "RÉACTIVER CETTE ÉCOLE"))}><ButtonLoading busy={schoolStatusSaving} label="Mise à jour du statut de l'école…" shortLabel="Mise à jour…">{"Confirmer"}</ButtonLoading></button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}
@@ -2190,9 +2197,9 @@ export function PlatformModule({
               <Notice tone="wait">Confirmation incorrecte. Tapez exactement : {TERMINAL_DELETE_PHRASE}</Notice>
             )}
             <ErrorNotice error={terminalDeleteError} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button onClick={closeDeleteTerminalDialog} disabled={terminalDeleteLoading} className="secondary-button min-w-0 justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
-                Annuler
+                Non
               </button>
               <button
                 onClick={() => void confirmDeleteTerminal()}
@@ -2201,9 +2208,9 @@ export function PlatformModule({
                 type="button"
                 data-terminal-delete-confirm
               >
-                <ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Supprimer le terminal"}</ButtonLoading>
+                <ButtonLoading busy={terminalDeleteLoading} label="Suppression du terminal…" shortLabel="Suppression…">{"Oui"}</ButtonLoading>
               </button>
-            </div>
+            </ButtonBar>
             {/* Sur téléphone, le bouton n'a la place que pour la pastille : la phrase s'écrit aussi en dessous. */}
             {terminalDeleteLoading && <StatusLoading label="Suppression du terminal…" className="text-sm text-slate-600" />}
           </div>
@@ -2233,7 +2240,7 @@ export function PlatformModule({
               Confirmation incorrecte. Saisissez exactement : SUPPRIMER ÉCOLE
             </Notice>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button onClick={closeDeleteSchoolDialog} disabled={schoolDeleteLoading} className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
               Annuler
             </button>
@@ -2245,7 +2252,7 @@ export function PlatformModule({
             >
               <ButtonLoading busy={schoolDeleteLoading} label="Suppression de l'école…" shortLabel="Suppression…">{"Supprimer"}</ButtonLoading>
             </button>
-          </div>
+          </ButtonBar>
         </AdminDrawer>
       )}
 
@@ -2303,7 +2310,7 @@ export function PlatformModule({
               Confirmation incorrecte. Saisissez exactement : CHANGER LA DEVISE
             </Notice>
           )}
-          <div className="grid grid-cols-2 gap-2">
+          <ButtonBar className="grid grid-cols-2 gap-2">
             <button type="button" className="secondary-button justify-center" onClick={closeCurrencyChangeDialog} disabled={currencyChangeLoading}>Annuler</button>
             <button
               type="button"
@@ -2313,7 +2320,7 @@ export function PlatformModule({
             >
               <ButtonLoading busy={currencyChangeLoading} label="Enregistrement de la monnaie…" shortLabel="Enregistrement…">{"Confirmer"}</ButtonLoading>
             </button>
-          </div>
+          </ButtonBar>
         </AdminDrawer>
       )}
 
@@ -2340,7 +2347,7 @@ export function PlatformModule({
               />
             </label>
             <ErrorNotice error={adminRemovalError} onRetry={() => void confirmAdminRemoval()} />
-            <div className="grid grid-cols-2 gap-2">
+            <ButtonBar className="grid grid-cols-2 gap-2">
               <button onClick={closeAdminRemovalDialog} disabled={adminRemovalLoading} className="secondary-button justify-center disabled:cursor-not-allowed disabled:opacity-50" type="button">
                 Annuler
               </button>
@@ -2352,7 +2359,7 @@ export function PlatformModule({
               >
                 <ButtonLoading busy={adminRemovalLoading} label="Suppression de l'administrateur…" shortLabel="Suppression…">{"Confirmer la suppression"}</ButtonLoading>
               </button>
-            </div>
+            </ButtonBar>
           </div>
         </AdminDrawer>
       )}

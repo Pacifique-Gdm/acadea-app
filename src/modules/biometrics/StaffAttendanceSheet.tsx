@@ -16,6 +16,7 @@ import { renderAcadPdfPreview } from "../../utils/pdf";
 import { staffAttendancePdfSection } from "../../utils/attendancePdf";
 import { Card, Pill } from "./PresenceDeskPage";
 import { buildDaySheet, dayLateAfter, dayText, functionChoices, functionGroup, lastTerminalSend, matchesSearch, outcomeLabel, outcomeTone, personFunction, schoolToday, schoolZoneLabel, weekdayDayText, type DaySheetRow } from "./presenceDesk";
+import { ButtonBar } from "../../components/ui/ButtonBar";
 
 const stateLabel = (row: DaySheetRow) => outcomeLabel(row.state, row.person.gender);
 const timeLabel = (row: DaySheetRow) => row.time ? `${hourText(row.time)}${row.state === "to_check" ? "\u00a0?" : ""}` : "—";
@@ -92,11 +93,13 @@ export function StaffAttendanceSheet({ school }: { school: School }) {
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
         <input className="input w-full pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher un membre du personnel…" />
       </label>
+      <ButtonBar phoneOnly>
       <select className="input min-w-0" value={group} onChange={(event) => setGroup(event.target.value)} aria-label="Fonction">
         <option value="">Toutes les fonctions ({people.length})</option>
         {choices.map((choice) => <option key={choice.label} value={choice.label}>{choice.label} ({choice.count})</option>)}
       </select>
       <input className="input min-w-0" type="date" value={day} max={today} onChange={(event) => setDate(event.target.value || today)} aria-label="Jour" />
+      </ButtonBar>
     </div>
 
     {loading && !overview && <LoadingSkeleton label="Chargement de la fiche de présence…" shape="rows" />}
