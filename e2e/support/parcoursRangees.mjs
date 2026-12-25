@@ -58,9 +58,18 @@ export async function parcourirRangees(p) {
         if (width === 1440) await page.screenshot({ path: `${SHOTS}/${shot}-${theme}-1440.png` });
       }
     }
+    // Avec et sans la feuille « espace à gauche », dans la même page et au même instant : rien ne bouge au téléphone (couché compris)
+    // ni sur tablette ; à 1280 px, aucun texte ni cadre nouvellement coupé.
+    await page.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); });
+    const comparaison = {};
+    for (const [w, h] of [[320, 720], [390, 844], [844, 390], [1100, 800], [1280, 900]]) {
+      await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(110);
+      comparaison[w] = await page.evaluate(() => window.__espace.comparer());
+      if ([320, 390, 1280].includes(w) && (!path.length || st.layers.length)) await page.screenshot({ path: `${SHOTS}/${shot}-clair-${w}.png` });
+    }
     await page.evaluate(() => { document.documentElement.classList.remove('dark'); document.documentElement.classList.add('light'); });
     await base(); const m = await page.evaluate(() => ({ ...window.__espace.measure(), fichier: window.__espace.source() }));
-    lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers, nom: m.nom, sorte: m.sorte, fermer: m.fermer, fichier: m.fichier, mesures, capture: shot }); save();
+    lines.push({ onglet: tab, chemin: path, vue: st.heads, couches: st.layers, nom: m.nom, sorte: m.sorte, fermer: m.fermer, fichier: m.fichier, mesures, comparaison, capture: shot }); save();
   }
   const press = (id) => page.evaluate((v) => { const el = document.querySelector(`[data-essai="${v}"]`); el?.scrollIntoView({ block: 'center' }); el?.click(); }, id);
   async function closeAll() { for (let i = 0; i < 8; i++) { const st = await read(); if (!st.layers.length) return true; const leave = st.buttons.find((b) => b.label === 'Abandonner'); if (leave) await press(leave.id); else await page.keyboard.press('Escape'); await page.waitForTimeout(250); } return !(await read()).layers.length; }

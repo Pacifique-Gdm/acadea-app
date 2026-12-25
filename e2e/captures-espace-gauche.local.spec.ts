@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { Timestamp } from "firebase-admin/firestore";
 import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
 import manageCoordination from "../api/manage-coordination.js";
@@ -14,7 +14,7 @@ import sendSchoolMessage from "../api/send-school-message.js";
 import { fixture, invoke, origin, type Handler } from "./support/emulatorRecipe";
 import { parcourirRangees } from "./support/parcoursRangees.mjs";
 
-// Recensement de l'espace entre la colonne des onglets et le cadre (demande de Pacifique, 24/12/2026). MESURE SEULEMENT.
+// Espace entre la colonne des onglets et le cadre (demande de Pacifique, 24/12/2026) : 32 px partout sur ordinateur.
 // Pour chaque rôle, l'essai ouvre les onglets, puis tout ce qui s'ouvre depuis eux (tiroirs, fenêtres, sous-fenêtres),
 // et mesure à 1280, 1366, 1440 et 1920 px, en clair et en sombre. Émulateurs et données fictives uniquement.
 // Les rôles avancent par cinq en même temps ; chaque rôle a son essai et son fichier espace-<rôle>.json.
@@ -253,6 +253,22 @@ function pageTools() {
       places: [...places.values()].sort((a, b) => a.gauche - b.gauche), boite: describe(box).classes, debord: document.documentElement.scrollWidth - innerWidth,
     };
   }
+  /** La même page avec et sans la feuille « espace à gauche » : éléments déplacés, puis éléments coupés seulement avec elle. */
+  function comparer() {
+    const rules: CSSMediaRule[] = [];
+    for (const sheet of document.styleSheets) for (const rule of sheet.cssRules) if (rule instanceof CSSMediaRule && rule.cssText.includes("--acadea-espace-gauche:")) rules.push(rule);
+    const elements = [...document.body.querySelectorAll("*")].filter((el) => !el.closest("svg, script, style"));
+    const look = () => elements.map((el) => {
+      const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+      return { place: [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10).join(), coupe: r.width > 1 && !el.classList.contains("sr-only") && ((s.overflowX !== "visible" && el.scrollWidth > el.clientWidth + 1) || r.right > innerWidth + 1) };
+    });
+    const avec = look(), medias = rules.map((rule) => rule.media.mediaText);
+    rules.forEach((rule) => { rule.media.mediaText = "not all"; });
+    const sans = look();
+    rules.forEach((rule, i) => { rule.media.mediaText = medias[i]; });
+    const name = (el: Element) => `${(el.getAttribute("class") ?? el.tagName).slice(0, 90)} « ${clean(el.textContent).slice(0, 40)} »`;
+    return { feuille: rules.length, elements: elements.length, deplaces: avec.filter((a, i) => a.place !== sans[i].place).length, coupes: elements.filter((_, i) => avec[i].coupe && !sans[i].coupe).slice(0, 8).map(name) };
+  }
   /** Toutes les rangées visibles : conteneurs d'au moins deux éléments (bouton, lien-bouton, liste, date, champ de filtre). */
   function rows() {
     const list = layers(), root = list.at(-1)?.box ?? screenRoot();
@@ -316,7 +332,7 @@ function pageTools() {
     });
   }
   const source = () => { const top = layers().at(-1); return origin(top ? (top.kind.startsWith("tiroir") ? top.box : top.box) : screenRoot().querySelector("section, div") ?? screenRoot()); };
-  (window as unknown as Record<string, unknown>).__espace = { state, measure, source, rows, espace };
+  (window as unknown as Record<string, unknown>).__espace = { state, measure, source, rows, espace, comparer };
 }
 /**
  * Répartition des frais ACTIVÉE dans l'école fictive des émulateurs. Le site d'essai la refuse à une école de recette
@@ -362,7 +378,7 @@ async function activerRepartition(f: Fixture) {
 /** Parcours commun avec la recette du site d'essai (mêmes gestes, mêmes mesures), au téléphone ou sur ordinateur. */
 async function census(browser: Browser, f: Fixture, key: string) {
   const { page, context } = await f.session(browser, key, {}, undefined, (target) => serveApi(target));
-  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: PASSAGE === "complement" ? "-complement" : "-emulateurs", version: "1.98.3, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
+  const result = await parcourirRangees({ page, key, budget: BUDGET, sortie: OUT, captures: OUT, suite: PASSAGE === "complement" ? "-complement" : "-emulateurs", version: "1.98.6, émulateurs", mesure: PHONE ? "rangees" : "espace", apercu: true, outils: pageTools.toString(), accueil: `${origin}/`,
     onglets: process.env.ACADEA_RECENSEMENT_ONGLETS ?? (PASSAGE === "complement" ? COMPLEMENT[key] : ""), noms: { name: "École recette locale", coordName: "Coordination fictive" }, erreur: (error) => String(error), connexion: async () => {
       await page.goto(`${origin}/`);
       // Machine chargée : l'écran « Votre session reste active » propose « Réessayer ».
@@ -414,4 +430,37 @@ test("bilan : chaque rôle a été ouvert et mesuré", async () => {
     expect.soft(outcome.failure, `${key} : parcours`).toBe("");
     expect.soft(outcome.count, `${key} : vues mesurées`).toBeGreaterThan(0);
   }
+});
+
+type Mesure = { sorte: string; colonne: number; bord: number; droite: number; entete: number | null; debord: number; places: { gauche: number }[] };
+type Vue = { onglet: string; nom: string; capture: string; mesures: Record<string, Mesure>; comparaison: Record<string, { feuille: number; deplaces: number; coupes: string[] }> };
+test("règle : 32 px partout sur ordinateur, téléphone et tablette inchangés", async () => {
+  test.skip(PHONE, "mesure au téléphone demandée");
+  const ecarts: string[] = []; let vues = 0;
+  for (const key of chosen) {
+    await results.get(key)!;
+    const suite = PASSAGE === "complement" ? "-complement" : "-emulateurs";
+    const { lignes } = JSON.parse(await readFile(`${OUT}/espace-${key}${suite}.json`, "utf8")) as { lignes: Vue[] };
+    for (const vue of lignes) {
+      const ou = `${vue.capture} (${vue.nom || vue.onglet})`, loin = (n: number | null | undefined) => n !== null && (n === undefined || Math.abs(n - 32) > 1);
+      if (Object.values(vue.mesures)[0].colonne === 0) continue; // écran « Votre session reste active » : sans colonne
+      vues++;
+      for (const [taille, m] of Object.entries(vue.mesures)) {
+        const premier = m.places[0]?.gauche;
+        if (m.sorte === "ecran" && (loin(premier) || loin(m.entete))) ecarts.push(`${ou} ${taille} : contenu ${premier}, barre du haut ${m.entete}`);
+        if (m.sorte === "tiroir" && (loin(premier) || Math.abs(m.bord) > 1 || Math.abs(m.droite) > 1)) ecarts.push(`${ou} ${taille} : contenu ${premier}, bord ${m.bord}, droite ${m.droite}`);
+        if (m.sorte === "tiroir-plein-ecran" && loin(premier === undefined ? undefined : premier + m.colonne)) ecarts.push(`${ou} ${taille} : contenu ${premier}`);
+        if (m.debord > 0) ecarts.push(`${ou} ${taille} : la page dépasse de ${m.debord} px`);
+      }
+      for (const [largeur, c] of Object.entries(vue.comparaison)) {
+        if (c.feuille !== 1) ecarts.push(`${ou} ${largeur} : feuille trouvée ${c.feuille} fois`);
+        if (Number(largeur) < 1280 && c.deplaces) ecarts.push(`${ou} ${largeur} : ${c.deplaces} élément(s) déplacé(s)`);
+        if (Number(largeur) >= 1280 && c.coupes.length) ecarts.push(`${ou} ${largeur} : coupé ${c.coupes.join(" ; ")}`);
+      }
+    }
+  }
+  await writeFile(`${OUT}/ecarts.json`, JSON.stringify({ vues, ecarts }, null, 1));
+  console.log(`${vues} vues, ${ecarts.length} écart(s)\n${ecarts.slice(0, 60).join("\n")}`);
+  expect(vues).toBeGreaterThan(0);
+  expect(ecarts).toEqual([]);
 });
