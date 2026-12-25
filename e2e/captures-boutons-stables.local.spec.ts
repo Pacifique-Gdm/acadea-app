@@ -55,6 +55,7 @@ const SOUS_LES_DONNEES: Array<[RegExp, string]> = [
   [/coordination\/Coordination(Control|Students|Menu)/, "pages « Précédente / Suivante » et lignes sous le tableau"],
   [/menu\/(PersonnelDrawerContent|RubricCatalogPanel|FeeAllocationDrawer|AllocationActionButton)/, "sous la liste du personnel, l'assistant d'activation ou le tableau"],
   [/studies\/(GradePublicationClasses|SchoolCalendarDrawer)|secretary\/SecretaryMedicalTools|parent\/ParentPortal/, "boutons de chaque ligne ou sous le calendrier"],
+  [/discipline\/AttendanceSettingsDrawer/, "sous les réglages de chaque classe, remplis une fois les droits connus"],
   [/dashboard\/Dashboard|ui\/SphereGrid/, "Accueil : sous les cartes, les graphiques ou l'alerte « classes sans titulaire »"],
   [/advisors\/(ClassVisitsContent|VisitUi)|platform\/CoordinationAdminActions/, "sous le message affiché après un enregistrement"],
 ];

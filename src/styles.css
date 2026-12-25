@@ -1270,7 +1270,8 @@ html.dark .horaire-choisi:not(.acadea-pdf *) { border-color: #93c5fd; background
 .sphere-block { --sphere-fond: #ffffff; --sphere-bord: #e2e8f0; --sphere-chiffre: #14213d; --sphere-muted: #64748b; min-width: 0; }
 html.dark .sphere-block { --sphere-fond: #1e293b; --sphere-bord: #334155; --sphere-chiffre: #f1f5f9; --sphere-muted: #94a3b8; }
 .sphere-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.sphere-item { display: flex; min-width: 0; }
+/* « relative » : le texte lu seulement par les lecteurs d'écran reste dans sa carte et n'allonge pas la page. */
+.sphere-item { position: relative; display: flex; min-width: 0; }
 .sphere-content { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 4px; padding: 16px; border: 1px solid var(--sphere-bord); border-radius: 4px; background: var(--sphere-fond); text-align: left; }
 button.sphere-content { cursor: pointer; }
 button.sphere-content:hover { border-color: #2a9d8f; }

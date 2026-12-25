@@ -72,10 +72,14 @@ const roles = new Set(["school_admin", "cashier", "coordination_admin", "sub_coo
 const staffRoles = new Set(["discipline_director", "study_director", "secretary", "teacher", "pedagogical_advisor", "orientation_advisor"]);
 const myShares = new Map<string, Promise<string[]>>();
 /** Dernière réponse reçue pour ce compte : l'outil est à sa place dès l'ouverture du Menu (25/12/2026). La vérification repart quand même. */
-const lastShared = new Map<string, boolean>();
+const SHARED_KEY = "acadea-repartition-partagee:";
+const lastShared = {
+  get(uid: string) { try { const value = localStorage.getItem(SHARED_KEY + uid); return value === null ? undefined : value === "1"; } catch { return undefined; } },
+  set(uid: string, shown: boolean) { try { localStorage.setItem(SHARED_KEY + uid, shown ? "1" : "0"); } catch { /* sans stockage : l'outil arrive après la réponse */ } },
+};
 /** Réponse demandée dès la connexion, avant l'ouverture du Menu (Secrétaire). */
 export async function prepareAllocationVisibility(user: AppUser) {
-  if (!staffRoles.has(user.role) || lastShared.has(user.id)) return;
+  if (!staffRoles.has(user.role) || lastShared.get(user.id) !== undefined) return;
   const answer = await loadMySharedRubrics().catch(() => undefined);
   if (answer) lastShared.set(user.id, answer.rubricIds.length + (answer.lineKeys ?? []).length > 0);
 }
@@ -87,9 +91,10 @@ function useHasSharedRubrics(user: AppUser) {
     let alive = true;
     // Vérifié à chaque affichage du Menu : un partage retiré fait disparaître le drawer.
     // Lot « Arbre complet » : une seule ligne partagée suffit pour voir le drawer.
-    const pending = loadMySharedRubrics().then((r) => [...r.rubricIds, ...(r.lineKeys ?? [])]).catch(() => [] as string[]);
-    myShares.set(user.id, pending);
-    void pending.then((ids) => { lastShared.set(user.id, ids.length > 0); if (alive) setShared(ids.length > 0); });
+    const pending = loadMySharedRubrics().then((r) => [...r.rubricIds, ...(r.lineKeys ?? [])]).catch(() => null);
+    myShares.set(user.id, pending.then((ids) => ids ?? []));
+    // Réponse ratée (réseau) : la dernière réponse connue reste ; le contenu, lui, est toujours vérifié par le serveur.
+    void pending.then((ids) => { if (ids) lastShared.set(user.id, ids.length > 0); if (alive) setShared(ids ? ids.length > 0 : lastShared.get(user.id) ?? false); });
     return () => { alive = false; };
   }, [staff, user.id]);
   return shared;

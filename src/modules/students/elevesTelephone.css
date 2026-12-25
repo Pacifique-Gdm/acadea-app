@@ -13,9 +13,9 @@ div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { 
   div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] { flex: 0 0 auto !important; }
   div[data-page-line="eleves"][data-eleves-trois] > div[data-inscrire] > button { gap: 0.375rem; padding: 0 0.75rem; }
   div[data-page-line="eleves"][data-eleves-trois] > select { text-overflow: ellipsis; }
-  /* Petit lot n° 5 (Pacifique) : liste grisée des options (« Aucune option ») à la largeur de son texte : jamais coupée,
+  /* Petit lot n° 5 (Pacifique) : liste des options à la largeur de « Aucune option disponible », grisée ou non (25/12/2026) : jamais coupée,
      même à 1024 px ; ce sont les autres listes qui se serrent. */
-  div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"]:disabled { flex: 0 0 auto !important; width: auto; }
+  div[data-page-line="eleves"][data-eleves-trois] > select[aria-label="Option"] { flex: 0 0 13.5rem !important; width: auto; }
   /* Petit lot n° 5 (Pacifique) : PDF en icône seule, au bout de la ligne des filtres. */
   div[data-page-line="eleves"][data-eleves-trois] > .pdf-export-button { flex: 0 0 2.5rem !important; width: 2.5rem; padding: 0; }
   /* « Rechercher » toujours entier : la case garde la largeur du mot, ce sont les listes qui se serrent. */

@@ -103,7 +103,7 @@ export function AdministrativeRecipientSelector({
       )}
       {/* La ligne du compte suit le choix : tous, ou seulement les personnes cochées. */}
       {/* 25/12/2026 : même place pendant le chargement, l'objet et « Envoyer » ne bougent plus. */}
-      <p className="rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600">{isLoading ? <StatusLoading inline label={`Chargement des ${label}s…`} /> : recipientCountLabel(chosenCount, label)}</p>
+      <p className="flex min-h-16 items-center rounded bg-slate-50 p-3 text-sm font-semibold text-slate-600 sm:min-h-11">{isLoading ? <StatusLoading inline label={`Chargement des ${label}s…`} /> : recipientCountLabel(chosenCount, label)}</p>
       {!isLoading && !scopedRecipients.length && !error && <p className="text-sm text-slate-500">Aucun {label} actif disponible.</p>}
       <ErrorNotice error={error} onRetry={onRetry} load="Les destinataires n'ont pas pu être chargés" />
     </>
