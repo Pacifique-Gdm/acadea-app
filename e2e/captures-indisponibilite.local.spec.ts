@@ -165,6 +165,8 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     // Les cours touchés se voient sans ouvrir la carte.
     await expect(page.getByText("2 classes à remplacer ce jour-là")).toBeVisible();
     await expect(cards.filter({ hasText: "Une seule date" }).getByText("10:00 · 6e A")).toBeVisible();
+    // Carte fermée en attente : « Décider » ouvre Commentaire, Refuser et Valider.
+    await expect(button(page, "Décider")).toHaveCount(2);
     await check(page, `${name}-0-cartes`);
     await cards.filter({ hasText: "Chaque semaine" }).getByRole("button").first().click();
     await expect(page.getByText(/ne peut plus être validée, seulement refusée/)).toBeVisible();
@@ -172,7 +174,8 @@ for (const [width, height] of [[320, 720], [390, 844], [1440, 900]] as const) fo
     await expect(page.getByRole("alert").getByText("L’horaire est déjà publié : une demande « Chaque semaine » ne peut plus être validée, seulement refusée.")).toBeInViewport();
     expect(db.rows.get("teacherAvailabilityRequests/attente-semaine")).toMatchObject({ status: "PENDING" });
     await check(page, `${name}-1-chaque-semaine`);
-    await cards.filter({ hasText: "Une seule date" }).getByRole("button").first().click();
+    await cards.filter({ hasText: "Une seule date" }).getByRole("button", { name: "Décider", exact: true }).click();
+    await expect(button(page, "Décider")).toHaveCount(1);
     await button(page, "Refuser").click();
     await expect(page.getByText(/motif du refus est obligatoire/)).toBeVisible();
     await check(page, `${name}-2-une-seule-date`);
