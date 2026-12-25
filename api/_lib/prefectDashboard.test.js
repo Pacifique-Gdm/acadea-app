@@ -38,6 +38,9 @@ function seeded() {
   v.set("attendance/r3", { ...base, studentId: "e3", attendanceDate: today, status: "absent" });
   v.set("attendance/r4", { ...base, studentId: "s1", attendanceDate: today, status: "absent" });
   v.set("attendance/r5", { ...base, studentId: "e1", attendanceDate: "2026-11-25", status: "absent" });
+  // 24/12/2026 : école connectée à un terminal depuis le 20/11 (sinon aucune absence, voir attendanceConnection.test.ts).
+  v.set("biometricTerminals/term", { schoolId: school, status: "connected", lastSyncAt: "2026-11-26T07:00:00.000Z", firstSync: { schoolId: school, at: "2026-11-20T07:00:00.000Z" } });
+  v.set("biometricTerminalKeys/term", { schoolId: school, terminalId: "term", status: "active" });
   v.set("teachers/t1", { ...base, fullName: "MBUYI Jean", sectionIds: ["Primaire"] });
   v.set("teachers/t2", { ...base, fullName: "LUKUSA Marie", sectionIds: ["Secondaire"] });
   v.set("teacherAvailabilityRequests/q1", { ...base, teacherId: "t1", requestedDate: today, requestType: "FULL_DAY", status: "APPROVED", reason: "motif privé" });

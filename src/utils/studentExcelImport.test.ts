@@ -57,7 +57,7 @@ describe("lecture du fichier et contrôle ligne par ligne", () => {
     expect(line(5).message).toBe("Classe inconnue : « 1ère Sciences » n'existe pas. L'élève sera créé dans « Élèves à placer », sans classe : placez-le ensuite.");
   });
 
-  it("Sexe vide (23/12/2026) : « Masculin » par défaut, marque « sexe à vérifier » et mention dans le rapport", () => {
+  it("Sexe vide (23/12/2026) : « Masculin » par défaut et mention dans le rapport", () => {
     expect(line(6)).toMatchObject({ state: "ready", sexe: "M", sexToVerify: true, message: IMPORT_SEX_DEFAULT_NOTE });
     expect(line(2).sexToVerify).toBeUndefined();
     const other = analyse([["Kasa", "Mbo", "Lea", "X", "05/04/2017", "3ème Primaire", "", "", ""]]);

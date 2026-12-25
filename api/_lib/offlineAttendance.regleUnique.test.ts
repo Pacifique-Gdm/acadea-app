@@ -15,10 +15,18 @@ function fixture() {
     ["schoolYears/year-a", { status: "active", schoolId: "school-a" }],
     ["students/student-a", { schoolId: "school-a", schoolYearId: "year-a", section: "Secondaire", status: "ACTIVE", parentId: "parent-a", nom: "Fictif" }],
     ["parents/parent-a", { schoolId: "school-a", studentIds: ["student-a"] }],
+    // 24/12/2026 : école connectée à un terminal (sinon une absence est refusée, voir attendanceConnection.test.ts).
+    ["biometricTerminals/terminal-a", { schoolId: "school-a", status: "connected", lastSyncAt: "2026-10-01T07:00:00.000Z", firstSync: { schoolId: "school-a", at: "2026-10-01T07:00:00.000Z" } }],
+    ["biometricTerminalKeys/terminal-a", { schoolId: "school-a", terminalId: "terminal-a", status: "active" }],
   ]);
   const snapshot = (path: string) => ({ exists: rows.has(path), data: () => rows.get(path),
     updateTime: rows.has(path) ? { seconds: 1, nanoseconds: 4 } : undefined });
-  const db = { doc: (path: string) => ({ path }), runTransaction: async (callback: (transaction: {
+  const query = (name: string, filters: Array<[string, unknown]>): { where: (field: string, op: string, value: unknown) => ReturnType<typeof query>; get: () => Promise<{ docs: Array<{ id: string; data: () => Record<string, unknown> | undefined }> }> } => ({
+    where: (field, _op, value) => query(name, [...filters, [field, value]]),
+    get: async () => ({ docs: [...rows].filter(([path, row]) => path.startsWith(`${name}/`) && filters.every(([field, value]) => row[field] === value))
+      .map(([path, row]) => ({ id: path.split("/")[1], data: () => row })) }),
+  });
+  const db = { doc: (path: string) => ({ path, get: async () => snapshot(path) }), collection: (name: string) => query(name, []), runTransaction: async (callback: (transaction: {
     get: (ref: { path: string }) => Promise<ReturnType<typeof snapshot>>;
     set: (ref: { path: string }, data: Record<string, unknown>) => void;
     create: (ref: { path: string }, data: Record<string, unknown>) => void;

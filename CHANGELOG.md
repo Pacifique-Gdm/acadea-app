@@ -3,8 +3,14 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.98.3] — 2026-12-24 — Correction
+- Aucune absence pour une école sans terminal connecté, ni avant le premier envoi ; plus d'avertissement « sexe à vérifier »
+
+## [1.98.2] — 2026-12-24 — Correction
+- Super admin, terminal : « Nouvelle clé » demande de taper à la main « GÉNÉRER UNE NOUVELLE CLÉ », pour chaque appareil ; la clé créée se montre sur la carte de l’appareil cliqué
+
 ## [1.98.1] — 2026-12-24 — Correction
-- Présence par classe : colonnes Classe et Option retirées, colonne Sexe à côté du nom (écran et PDF)
+- Modifier l'utilisateur et Modifier le personnel : un ancien compte dont le nom est dans une seule case peut enregistrer le sexe ou le téléphone ; la raison d'un bouton gris est écrite
 
 ## [1.98.0] — 2026-12-24 — Fonctionnalité
 - Sexe obligatoire : jamais d'élève ni de membre du personnel enregistré sans sexe (écran et serveur) ; import Excel sans sexe = Masculin avec la marque « sexe à vérifier » ; message pour l'Administrateur et le Secrétaire à la place de l'alerte « élèves actifs sans sexe »

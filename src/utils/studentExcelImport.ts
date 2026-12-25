@@ -147,7 +147,7 @@ export type ImportRow = {
 };
 
 /** Mention du rapport d'import pour une ligne sans sexe. */
-export const IMPORT_SEX_DEFAULT_NOTE = "Sexe vide : « Masculin » mis par défaut, sexe à vérifier.";
+export const IMPORT_SEX_DEFAULT_NOTE = "Sexe vide : « Masculin ».";
 
 export type ImportAnalysis = { rows: ImportRow[]; ready: number; toPlace: number; refused: number; error?: string;
   /** Une colonne Téléphone était dans le fichier : elle n'a pas été lue. */

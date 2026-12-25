@@ -2,8 +2,8 @@ import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
-import { requestBiometricOverview, type BiometricPassageRow } from "../../services/provisioning";
-import { attendanceStatusLabels, groupStudentPassages, pastSchoolDayFor, weeklyAttendancePdfSections, weeklyDayIsAbsent } from "../../utils/attendancePdf";
+import { requestBiometricConnection, requestBiometricOverview, type BiometricPassageRow } from "../../services/provisioning";
+import { attendanceStatusLabels, groupStudentPassages, pastSchoolDayFor, weeklyAttendancePdfSections, weeklyDayIsAbsent, weeklyLegend, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
@@ -13,6 +13,10 @@ import { getSchoolSections, schoolSectionLabels } from "../../utils/schoolConfig
 import { mixedSubclassLabels } from "../../utils/classCardColumns";
 import { sexLabel } from "../../utils/sexLabel";
 import { ErrorNotice } from "../ui/ErrorNotice";
+import { Notice } from "../ui/Notice";
+import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
+import { rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
+import { dayText } from "../../modules/biometrics/presenceDesk";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import type { ManualAttendanceInput, ManualAttendanceSaveResult } from "./manualAttendance";
@@ -40,6 +44,9 @@ type DisciplineAttendanceDrawerProps = {
   onShowWeek?: (dateKeys: string[]) => Promise<AttendanceRecord[]>;
   /** Point D (22/12/2026) : passages du terminal d'un jour (heure d'arrivée), lus par le serveur. Remplaçable pour les essais. */
   loadDayPassages?: (schoolId: string, date: string) => Promise<BiometricPassageRow[]>;
+  /** 24/12/2026 : école connectée à un terminal ? Remplaçable pour les essais ; initialConnection évite la lecture. */
+  loadConnection?: (schoolId: string) => Promise<AttendanceConnection>;
+  initialConnection?: AttendanceConnection;
 };
 
 /** Passages du jour lus par la lecture « biometric-overview » qui existe déjà (élèves des sections du compte seulement). */
@@ -188,7 +195,7 @@ const noClassRecords: SchoolClassRecord[] = [];
 /** Lot « Présence rapide » : redessiné seulement si ses données changent (pas à chaque changement d'onglet). */
 export const DisciplineAttendanceDrawer = memo(DisciplineAttendanceView);
 
-function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages }: DisciplineAttendanceDrawerProps) {
+function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection }: DisciplineAttendanceDrawerProps) {
   const compact = useCompactControls();
   const [weekStart, setWeekStart] = useState(() => formatDateKey(startOfWeek(new Date())));
   const [selectedSection, setSelectedSection] = useState<AttendanceSectionFilter>("all");
@@ -200,6 +207,20 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const todayKey = formatDateKey(new Date());
+  // 24/12/2026 (Pacifique) : aucune absence sans terminal connecté, ni avant le jour du premier envoi. Tant que la
+  // réponse du serveur n'est pas connue (chargement, erreur), aucun « Absent » n'est affiché.
+  const [connection, setConnection] = useState<AttendanceConnection | undefined>(initialConnection);
+  const [connectionError, setConnectionError] = useState<unknown>(null);
+  const [connectionTry, setConnectionTry] = useState(0);
+  useEffect(() => {
+    if (initialConnection) return undefined;
+    let active = true;
+    setConnectionError(null);
+    loadConnection(school.id)
+      .then((value) => { if (!active) return; setConnection(value); rememberAttendanceConnection(school.id, value); })
+      .catch((cause) => { if (active) setConnectionError(cause); });
+    return () => { active = false; };
+  }, [connectionTry, initialConnection, loadConnection, school.id]);
 
   useEffect(() => {
     if (selectedClass && !students.some((student) => student.className === selectedClass)) {
@@ -347,16 +368,25 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     return () => window.clearTimeout(timer);
   }, [success]);
 
+  /** Dernier rempart avant l'enregistrement : aucune absence écrite (ni parent prévenu) pour un jour non compté. */
+  async function saveManualAttendance(input: ManualAttendanceInput[]) {
+    if (input.some((item) => ABSENCE_STATUSES.includes(item.status) && !absenceCountedOn(connection, item.attendanceDate))) throw new Error(NOT_CONNECTED_MESSAGE);
+    return onSaveManualAttendance(input);
+  }
+
   async function exportAttendancePdf() {
     // Lot lectures 2 : une semaine ancienne encore en cours de lecture est attendue, pour un PDF complet.
     let weekRecords: AttendanceRecord[] = [];
     try { weekRecords = onShowWeek ? await onShowWeek(shownWeekKeys) : []; }
     catch (loadError) { setError(loadErrorMessage(loadError)); return; }
-    const recordsForPdf = new Map(attendanceByStudentDate);
-    weekRecords.forEach((record) => { if (!recordsForPdf.has(`${record.studentId}__${record.attendanceDate}`)) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, record); });
+    const recordsForPdf = new Map<string, AttendanceRecord>();
+    [...weekRecords, ...attendanceByStudentDate.values()].forEach((record) => {
+      const shown = shownAttendanceRecord(record, connection);
+      if (shown) recordsForPdf.set(`${record.studentId}__${record.attendanceDate}`, shown);
+    });
     // Point D (22/12/2026) : chaque jour affiche l'heure d'arrivée (1er passage qui compte) ; départ reporté à 2027.
     // Les passages sont lus jour par jour ; si la lecture échoue, la case garde le libellé de la présence enregistrée.
-    const dayPassages = await Promise.all(weekDateKeys.map((dateKey) => loadDayPassages(school.id, dateKey).catch(() => [] as BiometricPassageRow[])));
+    const dayPassages = !connection?.connected ? [] : await Promise.all(weekDateKeys.map((dateKey) => loadDayPassages(school.id, dateKey).catch(() => [] as BiometricPassageRow[])));
     const passagesForPdf = groupStudentPassages(dayPassages.flat());
     const sections = weeklyAttendancePdfSections({
       groups: groupedStudents.map((group) => ({ ...group, subclasses: mixedSubclasses.get(group.key) })),
@@ -364,8 +394,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       days: weekDateKeys.map((key, dayIndex) => ({
         key,
         label: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
-        pastSchoolDay: (group: { students: Student[] }) => pastSchoolDayFor(key, todayKey, settings, group.students),
+        pastSchoolDay: (group: { students: Student[] }) => absenceCountedOn(connection, key) && pastSchoolDayFor(key, todayKey, settings, group.students),
       })),
+      legend: weekDateKeys.some((key) => absenceCountedOn(connection, key)) ? weeklyLegend : weeklyLegendWithoutAbsence,
       studentName: studentFullName,
       records: recordsForPdf,
       passages: passagesForPdf,
@@ -471,6 +502,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
         <p className="text-xs font-semibold text-slate-500">Source enregistrée : manuel. Aucune empreinte biométrique brute n'est stockée.</p>
       </section>
       <ErrorNotice error={error} />
+      <ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} />
+      {connection && !connection.connected && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
+      {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
       {manualClass && (
         <ManualAttendanceClassDrawer
           key={manualClass.key}
@@ -479,7 +513,8 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
           todayKey={todayKey}
           existingRecords={attendanceByStudentDate}
           loadDate={loadManualDate}
-          onSave={onSaveManualAttendance}
+          onSave={saveManualAttendance}
+          absenceAllowed={(date) => absenceCountedOn(connection, date)}
           onClose={() => setManualClassKey("")}
           onSaved={setSuccess}
         />
@@ -523,10 +558,10 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                       <td className="px-3 py-3">{sexLabel(student.sexe)}</td>
                       {mixedSubclasses.get(group.key) && <td className="px-3 py-3 text-slate-600">{mixedSubclasses.get(group.key)?.get(student.id)}</td>}
                       {weekDateKeys.map((dateKey) => {
-                        const record = attendanceByStudentDate.get(`${student.id}__${dateKey}`);
+                        const record = shownAttendanceRecord(attendanceByStudentDate.get(`${student.id}__${dateKey}`), connection);
                         // Décision de Pacifique (22/12/2026, « comme le PDF ») : même règle que la fiche de la semaine,
                         // à l'affichage seulement. Une arrivée comptée écrit toujours une présence : l'écran lit les présences.
-                        const absent = weeklyDayIsAbsent(record, undefined, pastSchoolDayFor(dateKey, todayKey, settings, group.students));
+                        const absent = weeklyDayIsAbsent(record, undefined, absenceCountedOn(connection, dateKey) && pastSchoolDayFor(dateKey, todayKey, settings, group.students));
                         return (
                           <td key={`${student.id}-${dateKey}`} className="px-3 py-3 text-center align-middle">
                             <div className="flex min-h-10 flex-col items-center justify-center">

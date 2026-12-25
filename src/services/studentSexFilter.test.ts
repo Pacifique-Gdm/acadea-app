@@ -16,7 +16,6 @@ import { countStudentStatuses, countStudentStatusesLocally, filterStudentFallbac
 import { coordinationStudentConstraints } from "./coordinationStudentPagination";
 import { filterCoordinationStudents } from "../utils/coordinationSupervision";
 import { studentStatusLabel } from "../hooks/useStudentStatusCounts";
-import { sexToVerifyMessage } from "../components/ui/SexToVerifyMark";
 
 const base: StudentQueryFilters = { schoolId: "s", schoolYearId: "y", search: "", archive: "all", section: "all", className: "", option: "" };
 const student = (id: string, sexe: string | undefined, archived = false) => ({ id, schoolId: "s", schoolYearId: "y", nom: id, postnom: "", prenom: "", className: "1ère", sexe,
@@ -30,13 +29,10 @@ describe("filtre Filles / Garçons", () => {
     expect(filterStudentFallback(students, { ...base, archive: "boys" }).map((s) => s.id)).toEqual(["c"]);
     expect(filterStudentFallback(students, { ...base, archive: "active" }).map((s) => s.id)).toContain("d");
   });
-  it("nombre pour chaque choix ; message « sexe à vérifier » à la place de l'alerte « sans sexe »", () => {
+  it("nombre pour chaque choix", () => {
     const counts = countStudentStatusesLocally(students, base);
     expect(counts).toEqual({ all: 5, active: 4, archived: 1, girls: 2, boys: 1, missingSex: 1 });
     expect(studentStatusLabel("girls", counts)).toBe("Filles (2)");
-    // 23/12/2026 (Pacifique, « Sexe obligatoire ») : plus d'alerte « élèves actifs sans sexe ».
-    expect(sexToVerifyMessage("student", 1)).toBe("1 élève n'avait pas de sexe et a été mis «\u00a0Masculin\u00a0» par défaut\u00a0: vérifiez et corrigez.");
-    expect(sexToVerifyMessage("personnel", 3)).toContain("3 membres du personnel n'avaient pas de sexe et ont été mis");
   });
   it("le serveur filtre « actif » et le sexe ; il fonctionne avec la classe, l'option et la recherche", () => {
     studentFilterConstraints({ ...base, archive: "girls", className: "1ère", search: "Ma" });

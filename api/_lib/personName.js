@@ -33,6 +33,22 @@ export function personNameProblem(parts, gender) {
   return "";
 }
 
+/**
+ * 24/12/2026 (Pacifique) : modification d'un ancien compte dont le nom complet est dans la seule case « Nom ». Nom non
+ * touché : il ne bloque jamais l'enregistrement du sexe, du téléphone… ; nom modifié : la règle complète s'applique.
+ */
+export function personNameEditProblem(parts, previousParts, gender) {
+  if (sameNameParts(parts, previousParts)) return PERSON_GENDERS.includes(gender) ? "" : "Le Sexe est obligatoire.";
+  return personNameProblem(parts, gender);
+}
+
+/** Vrai si les 3 cases sont restées comme à l'ouverture (et qu'il y a bien un nom). */
+export function sameNameParts(parts, previousParts) {
+  const now = normalizeNameParts(parts);
+  const before = normalizeNameParts(previousParts);
+  return Boolean(joinPersonName(before)) && now.lastName === before.lastName && now.middleName === before.middleName && now.firstName === before.firstName;
+}
+
 // 23/12/2026 (Pacifique, « Sexe obligatoire ») : une fiche dont le sexe a été mis « Masculin » par défaut (import Excel
 // sans sexe, ancienne fiche du personnel) porte la marque « sexe à vérifier » (sexToVerify: true) ; elle disparaît dès
 // que l'école enregistre le sexe en le choisissant (confirmé ou corrigé).
