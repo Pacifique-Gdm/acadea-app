@@ -772,7 +772,7 @@ const DESK_ROLES = [STUDENT_DESK_ROLE, ...TEACHER_DESK_ROLES];
 const activeAccount = (user) => user && user.status !== "inactive" && user.active !== false && user.disabled !== true;
 
 /** Lit le compte à jour dans la base (jamais seulement le jeton) et dit sur quoi il peut agir. */
-async function resolveDeskActor(db, caller, schoolId) {
+export async function resolveDeskActor(db, caller, schoolId) {
   if (!DESK_ROLES.includes(caller?.role)) throw refuse(403, "permission-denied", "Action réservée au Directeur de discipline (élèves), à l'Administrateur et au Secrétaire (enseignants).");
   if (typeof schoolId !== "string" || !schoolId || caller.schoolId !== schoolId) throw refuse(403, "permission-denied", "Action refusée pour cette école.");
   const [userSnapshot, schoolSnapshot] = await Promise.all([db.doc(`users/${caller.uid}`).get(), db.doc(`schools/${schoolId}`).get()]);
@@ -804,7 +804,7 @@ function assertCanActOn(actor, personType, student) {
   }
 }
 
-function deskAudit(db, transaction, actor, schoolId, eventType, action, resourceType, resourceId, nowIso) {
+export function deskAudit(db, transaction, actor, schoolId, eventType, action, resourceType, resourceId, nowIso) {
   const auditRef = db.collection("auditLogs").doc();
   transaction.set(auditRef, { id: auditRef.id, eventType, schoolId, actorId: actor.uid, actorRole: actor.role, actorName: actor.name,
     action, resourceType, resourceId: String(resourceId).slice(0, 400), source: "server", createdAt: nowIso });
@@ -914,7 +914,11 @@ export async function readBiometricOverview({ db, caller, body }) {
   const people = await listDeskPeople(db, actor, schoolId, enrollments);
   const connection = await readAttendanceConnection({ db, schoolId, timeZone: resolveSchoolTimeZone(actor.school.timeZone) });
   let teachers = [];
+  // Présences manuelles du personnel (25/12/2026) : Administrateur et Secrétaire seulement, jamais d'heure d'arrivée.
+  let manual = [];
   if (actor.teachers) {
+    const manualSnapshot = await db.collection("staffAttendance").where("schoolId", "==", schoolId).where("date", "==", date).get();
+    manual = manualSnapshot.docs.map((doc) => doc.data()).map(({ personType, personId, status, reason, recordedAt, recordedByName }) => ({ personType, personId, status, reason, recordedAt, recordedByName: recordedByName ?? null }));
     const snapshot = await db.collection("users").where("schoolId", "==", schoolId).where("role", "==", "teacher").get();
     teachers = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
       .filter((user) => user.status !== "inactive" && user.active !== false)
@@ -922,7 +926,7 @@ export async function readBiometricOverview({ db, caller, body }) {
   }
   return {
     scope: actor.role === STUDENT_DESK_ROLE ? "students" : "teachers",
-    connection, numbers: numberRows, teachers, people, timeZone: resolveSchoolTimeZone(actor.school.timeZone),
+    connection, numbers: numberRows, teachers, people, manual, timeZone: resolveSchoolTimeZone(actor.school.timeZone),
     passages: passageRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     pending: pendingRows.sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt))),
     terminals: terminals.docs.map((doc) => ({ id: doc.id, ...doc.data() }))
@@ -960,7 +964,7 @@ const enrollmentView = (enrollment) => ({
  * ou tout le personnel pour l'Administrateur et le Secrétaire. Numéro = matricule sans tirets ;
  * sans matricule : terminalNumber null (« Sans matricule »).
  */
-async function listDeskPeople(db, actor, schoolId, enrollments) {
+export async function listDeskPeople(db, actor, schoolId, enrollments) {
   const rows = [];
   if (actor.role === STUDENT_DESK_ROLE) {
     if (!actor.hasScope || !actor.school.activeSchoolYearId) return rows;

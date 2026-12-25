@@ -21,6 +21,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { NO_SECTION_ASSIGNED_MESSAGE, SECTIONS_REQUIRED_MESSAGE, isSectionRole } from "../src/utils/sectionRoles.js";
 import { getSchoolSections as authoritySchoolSections } from "./_lib/sectionAuthority.js";
 import { updateParentAccount } from "./_lib/parentAccountUpdate.js";
+import { recordStaffManualAttendance } from "./_lib/staffManualAttendance.js";
 import { BiometricSyncError, acceptPassageTime, assignBiometricNumber, countPastPassages, ignorePassages, readBiometricConnection, readBiometricOverview, readPersonEnrollment, readPlatformPassages, readPlatformTerminals } from "./_lib/biometricSync.js";
 
 // Lots 10 et 11 : conseillers, créés par l'administrateur de l'école seulement.
@@ -1022,14 +1023,14 @@ export default async function handler(req, res) {
       sendJson(res, result ? 200 : 202, result ?? { status: "pending" });
       return;
     }
-    if (action === "biometric-overview" || action === "biometric-connection" || action === "assign-biometric-number" || action === "accept-biometric-passage" || action === "ignore-biometric-passages" || action === "count-past-biometric-passages" || action === "person-biometric-status") {
+    if (action === "biometric-overview" || action === "biometric-connection" || action === "record-staff-manual-attendance" || action === "assign-biometric-number" || action === "accept-biometric-passage" || action === "ignore-biometric-passages" || action === "count-past-biometric-passages" || action === "person-biometric-status") {
       // « person-biometric-status » : partie « Empreinte et carte » des formulaires (élève, personnel, administrateur).
       // Acadéa-Sync étape 5 : numéros simples, passages du jour, passages à traiter. Élèves : Directeur de discipline
       // (ses sections) ; enseignants : Administrateur et Secrétaire. Droits vérifiés dans biometricSync.js.
       const write = action !== "biometric-overview" && action !== "biometric-connection" && action !== "person-biometric-status";
       await enforceApiRateLimit({ db, actorId: caller.uid, schoolId: String(caller.schoolId || "platform"), action: `biometrics.${action}`, ...(write ? API_RATE_LIMITS.PROVISION_ACCOUNT : API_RATE_LIMITS.MESSAGE_RECIPIENTS) });
       try {
-        const run = { "assign-biometric-number": assignBiometricNumber, "accept-biometric-passage": acceptPassageTime, "ignore-biometric-passages": ignorePassages, "count-past-biometric-passages": countPastPassages, "biometric-overview": readBiometricOverview, "biometric-connection": readBiometricConnection, "person-biometric-status": readPersonEnrollment }[action];
+        const run = { "record-staff-manual-attendance": recordStaffManualAttendance, "assign-biometric-number": assignBiometricNumber, "accept-biometric-passage": acceptPassageTime, "ignore-biometric-passages": ignorePassages, "count-past-biometric-passages": countPastPassages, "biometric-overview": readBiometricOverview, "biometric-connection": readBiometricConnection, "person-biometric-status": readPersonEnrollment }[action];
         sendJson(res, 200, await run({ db, caller, body }));
       } catch (error) {
         if (error instanceof BiometricSyncError) return sendJson(res, error.statusCode, { error: error.message, code: error.code });
