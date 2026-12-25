@@ -1,0 +1,31 @@
+name: vides-mesure
+on:
+  push:
+    branches: [claude/textes-vides-mesure]
+permissions:
+  contents: read
+jobs:
+  vides:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm i --no-save --no-package-lock --ignore-scripts --prefix /tmp/pw @playwright/test@$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
+      - run: cd /tmp/pw && npx playwright install --with-deps chromium
+      - run: |
+          cat > /tmp/pw/e.mjs <<'F'
+          import { chromium } from "@playwright/test";
+          const b = await chromium.launch(), p = await b.newPage();
+          const T = ["Enregistrement préparatoire uniquement.", "Aucun salaire ou prime enregistré.", "Aucun parent ou tuteur ne correspond à cette recherche.", "Aucun type de frais n'a encore été ajouté pour cet établissement.", "Aucun paiement sur cette période."];
+          const V = { rien: "", zwsp: 'p::after{content:"\\200B"}', espace: 'p::after{content:" \\200B"}', insecable: 'p::after{content:"\\200B\\2060"}', bloc: 'p::after{content:"";display:inline-block;width:0}', pretty: "p{text-wrap:pretty}" };
+          for (const [n, css] of Object.entries(V)) {
+            await p.setContent(`<html lang="fr"><style>p{width:234px;font:16px/24px sans-serif;text-align:justify;hyphens:auto;margin:8px}${css}</style>${T.map((t) => `<p>${t}</p>`).join("")}</html>`);
+            await p.waitForTimeout(700);
+            const r = await p.evaluate(() => [...document.querySelectorAll("p")].map((e) => { const t = e.firstChild, g = document.createRange(); let vide = 0, lignes = [], y = -1; for (let i = 0; i < t.data.length; i++) { g.setStart(t, i); g.setEnd(t, i + 1); const q = g.getBoundingClientRect(); if (t.data[i] === " ") vide = Math.max(vide, q.width / 16); if (q.width && Math.abs(q.top - y) > 6) { lignes.push(""); y = q.top; } if (lignes.length) lignes[lignes.length - 1] += t.data[i]; } return `${vide.toFixed(1)} h${e.offsetHeight} ${lignes.join(" / ")}`; }));
+            console.log("VIDE", n); r.forEach((l) => console.log("VIDE   ", l));
+          }
+          await b.close();
+          F
+          cd /tmp/pw && node e.mjs
