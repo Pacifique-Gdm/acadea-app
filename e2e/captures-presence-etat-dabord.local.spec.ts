@@ -4,9 +4,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 // 25/12/2026 (Pacifique, 23 h 31) : la présence par terminal est vérifiée D'ABORD ; jamais de recherche, de boutons ni de cartes
 // grises avant le message « pas encore active ». Écrans réels, réponse du serveur fictive et RETARDÉE.
-// AVANT = true : photographie seulement l'ancien code, sans vérification.
+// ACADEA_CAPTURES_ETAPE=avant : photographie seulement l'ancien code, sans vérification.
 test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
-const AVANT = true;
+const AVANT = process.env.ACADEA_CAPTURES_ETAPE === "avant";
 const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "presence-etat-dabord");
 const MESSAGE = "La présence par terminal n'est pas encore active dans votre école. Elle s'activera automatiquement dès que votre terminal enverra son premier passage.";
 const people = Array.from({ length: 128 }, (_, index) => ({ personType: "teacher", personId: `p${index}`, name: `Enseignant Fictif ${index + 1}`, role: "teacher", gender: "M", terminalNumber: `PER${String(index + 1).padStart(6, "0")}` }));
