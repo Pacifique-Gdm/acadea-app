@@ -20,6 +20,10 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       "components/discipline/ManualAttendanceClassDrawer": [
         "date {date} · liste {status} · liste {reason}",
       ],
+      "modules/leave/SchoolLeaveForms": [
+        "champ jj/mm/aaaa",
+        "case {checked}",
+      ],
       "modules/biometrics/StaffManualAttendance": [
         "date {day} · liste {status} · liste {reason}",
       ],
@@ -138,13 +142,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
         "liste Comparaison du pourcentage · champ Valeur du pourcentage",
         "liste Type de frais et comparaison · champ Montant payé",
       ],
-      "modules/studies/SchoolCalendarDrawer": [
-        "champ Titre page ${item.sourcePage} · champ Niveau page ${item.sourcePage}",
-        "date Début page ${item.sourcePage} · date Fin page ${item.sourcePage}",
-        "liste Type page ${item.sourcePage} · case {item.suspendsCourses}",
-        "date {editing.startsAt} · date {editing.endsAt}",
-        "date {editing.startTime ?? \"\"} · date {editing.endTime ?? \"\"}",
-      ],
       "modules/studies/StudyPeriodsModule": [
         "liste Vacation · liste Jours concernés",
         "date Heure de début · date Heure de fin",
@@ -238,9 +235,6 @@ const EXCEPTIONS: { reason: string; rows: Record<string, string[]> }[] = [
       ],
       "modules/studies/FreeHourPlacementDrawers": [
         "bouton ✓",
-      ],
-      "modules/studies/SchoolCalendarDrawer": [
-        "bouton {scheduled.map((item) => item.title).joi",
       ],
     },
   },

@@ -59,6 +59,20 @@ describe("projection serveur de l'horaire publié", () => {
     }
   });
 
+  it("dit « Enseignant en congé » ou « indisponible » à la date du cours, cette semaine, sans motif ni identifiant", async () => {
+    const { db, data, caller } = fixture();
+    const nowMs = Date.parse("2026-12-23T08:00:00Z");
+    data.set("staffLeaves/l", { schoolId: "school-a", personId: "teacher-user-a", type: "sickness", reason: "secret", from: "2026-12-22", to: null });
+    data.set("teacherAvailabilityRequests/r", { schoolId: "school-a", userId: "other-user", requestedDate: "2026-12-23", requestType: "TIME_RANGE", startTime: "08:00", endTime: "08:30", recurrence: "SINGLE_DATE", status: "APPROVED" });
+    const read = (role: string, uid: string, at = nowMs) => readPublishedTimetable({ db, caller: caller(role, uid), schoolYearId: "year-a", nowMs: at });
+    const result = await read("study_director", "director-a");
+    expect(result.rows.map((row: { dayOfWeek: string; absence?: string }) => [row.dayOfWeek, row.absence])).toEqual([["monday", undefined], ["monday", undefined], ["tuesday", "Enseignant en congé"], ["wednesday", "Enseignant indisponible"]]);
+    expect(JSON.stringify(result)).not.toMatch(/secret|sickness|teacher-user-a/);
+    // Un enseignant ne reçoit que ses propres cours : jamais l'absence d'un collègue.
+    expect(JSON.stringify(await read("teacher", "teacher-user-a"))).not.toContain("indisponible");
+    expect((await read("school_admin", "admin-a", Date.parse("2026-12-16T08:00:00Z"))).rows.some((row: { absence?: string }) => row.absence)).toBe(false);
+  });
+
   it("limite l'Enseignant à son propre profil et à ses cours publiés", async () => {
     const { db, caller } = fixture();
     const result = await readPublishedTimetable({ db, caller: caller("teacher", "teacher-user-a"), schoolYearId: "year-a" });

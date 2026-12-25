@@ -22,12 +22,14 @@ function fakeDb(seed: Record<string, Row>) {
   return { rows, db: { doc, collection: (name: string) => query(name, []), runTransaction: (run: (t: unknown) => unknown) => run({ get: async (ref: { path?: string; get: () => Promise<unknown> }) => ref.path ? snap(ref.path) : ref.get(), set: write, create: write, delete: (ref: { path: string }) => { rows.delete(ref.path); } }) } };
 }
 
-const names: [string, string, string][] = [["admin", "school_admin", "Kasongo Mwamba Alice"], ["sec", "secretary", "Ngalula Kapinga Rose"], ["caisse", "cashier", "Ilunga Tshibanda Paul"], ["prof", "teacher", "Mbuyi Kalala Jeanne"], ["luc", "teacher", "Kabeya Mwamba Luc"], ["etudes", "study_director", "Tshimanga Kabongo Marc"]];
+const names: [string, string, string][] = [["admin", "school_admin", "Mukendi Alain"], ["sec", "secretary", "Ngalula Kapinga Rose"], ["caisse", "cashier", "Ilunga Tshibanda Paul"], ["prof", "teacher", "Mbuyi Kalala Jeanne"], ["luc", "teacher", "Kabeya Mwamba Luc"], ["etudes", "study_director", "Kasongo Marie"], ["parent", "parent", "Parent Fictif"]];
 const caller = (uid: string) => ({ uid, role: names.find(([id]) => id === uid)![1], schoolId: "a", name: "" });
 const ACTIONS = { "school-leave": readSchoolLeave, "save-school-pause": saveSchoolPause, "save-staff-leave": saveStaffLeave, "delete-school-leave": deleteSchoolLeave } as const;
 async function seeded() {
   const base = fakeDb({ "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["Maternelle", "Primaire", "CTEB", "Secondaire"] },
-    ...Object.fromEntries(names.map(([id, role, name]) => [`users/${id}`, { role, name, schoolId: "a", status: "active" }])) });
+    ...Object.fromEntries(names.map(([id, role, name]) => [`users/${id}`, { role, name, schoolId: "a", status: "active", parentId: "par", sectionIds: ["Maternelle", "Primaire", "CTEB", "Secondaire"] }])),
+    "students/e1": { schoolId: "a", schoolYearId: "y", parentId: "par", status: "ACTIVE", className: "1ère année primaire" },
+    "teacherAvailabilityRequests/r": { schoolId: "a", schoolYearId: "y", teacherId: "t", userId: "luc", requestedDate: "2027-01-12", requestType: "TIME_RANGE", startTime: "10:00", endTime: "12:00", reason: "rendez-vous médical", recurrence: "SINGLE_DATE", status: "APPROVED", reviewedByName: "Kasongo Marie", reviewedByFunction: "Directeur des études", reviewedAt: "2026-12-24T09:00:00Z" } });
   const add = (action: "save-school-pause" | "save-staff-leave", by: string, body: Row) => ACTIONS[action]({ db: base.db, caller: caller(by), body: { schoolId: "a", ...body }, nowMs: NOW } as never);
   await add("save-school-pause", "sec", { name: "Vacances de Noël", ranges: [{ section: "Primaire", from: "2026-12-24", to: "2027-01-04" }, { section: "Secondaire", from: "2026-12-24", to: "2027-01-02" }] });
   await add("save-school-pause", "admin", { name: "Journée pédagogique", ranges: [{ section: null, from: "2027-01-15", to: "2027-01-15" }] });
@@ -35,7 +37,7 @@ async function seeded() {
   await add("save-staff-leave", "sec", { personId: "prof", type: "maternity", from: "2026-12-01", to: "2027-03-07" });
   await add("save-staff-leave", "admin", { personId: "caisse", type: "sickness", from: "2026-12-21", to: null });
   await add("save-staff-leave", "admin", { personId: "luc", type: "bereavement", from: "2026-12-28", to: "2026-12-28" });
-  await add("save-staff-leave", "admin", { personId: "sec", type: "other", reason: "examen universitaire", from: "2026-11-16", to: "2026-11-18" });
+  await add("save-staff-leave", "admin", { personId: "sec", type: "other", reason: "mariage", from: "2026-11-16", to: "2026-11-18" });
   return base;
 }
 /** Le vrai fichier est gardé ; seul l'appel au serveur est remplacé, erreurs comprises. */
@@ -56,14 +58,19 @@ async function check(page: Page, name: string) {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: true });
   const seen = await page.evaluate(() => {
+    // Texte coupé dans un onglet, un bouton ou une étiquette.
+    const cut = [...document.querySelectorAll<HTMLElement>("[data-school-leave] button, [data-leave-card] span")].filter((el) => el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 && getComputedStyle(el).display !== "inline").map((el) => el.innerText);
+    const traces = [...document.querySelectorAll("[data-leave-trace]")].map((el) => getComputedStyle(el).textAlign);
     const visible = [...document.querySelectorAll<HTMLElement>("[role=dialog] *, main *")].filter((el) => el.offsetParent && el.getBoundingClientRect().width > 0);
     const tabs = [...document.querySelectorAll("[data-leave-tabs] button")].map((el) => el.getBoundingClientRect().width);
     const pairs = [...document.querySelectorAll("[data-button-bar]")].map((bar) => [...bar.children].map((el) => el.getBoundingClientRect())).filter((items) => items.length === 2);
-    return { page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.outerHTML.slice(0, 90)),
+    return { cut, traces, page: document.documentElement.scrollWidth - window.innerWidth, outside: visible.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).map((el) => el.outerHTML.slice(0, 90)),
       tabs, pairs: pairs.map(([left, right]) => ({ width: Math.abs(left.width - right.width), row: Math.abs(left.top - right.top) })), text: document.body.innerText };
   });
   expect(seen.page, name).toBeLessThanOrEqual(0);
   expect(seen.outside, name).toEqual([]);
+  expect(seen.cut, `${name} : texte coupé`).toEqual([]);
+  expect(seen.traces.filter((align) => align !== "left"), `${name} : « Ajouté par » à gauche`).toEqual([]);
   if (seen.tabs.length) expect(Math.abs(seen.tabs[0] - seen.tabs[1]), `${name} : onglets 50/50`).toBeLessThanOrEqual(2);
   for (const pair of seen.pairs) { expect(pair.width, `${name} : boutons 50/50`).toBeLessThanOrEqual(2); expect(pair.row, `${name} : même ligne`).toBeLessThanOrEqual(1); }
   expect(seen.text, `${name} : aucun code technique`).not.toMatch(/undefined|null|NaN|stale-card|not-found|Détail serveur|school_admin|sickness|maternity|bereavement|\d{4}-\d{2}-\d{2}/);
@@ -82,21 +89,23 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await expect(page.getByText("24/12/2026 au 04/01/2027 · jour 2 sur 12")).toBeVisible();
     await expect(page.getByText("24/12/2026 au 02/01/2027 · jour 2 sur 10")).toBeVisible();
     await expect(page.getByText("Commence dans 21 jours")).toBeVisible();
-    await expect(page.getByText("Ajouté par Ngalula Kapinga Rose, Secrétaire le 25/12/2026")).toBeVisible();
+    await expect(page.getByText("Ajouté par Ngalula Kapinga Rose, Secrétaire, le 25/12/2026")).toBeVisible();
     await check(page, `${name}-1-pauses`);
     await page.getByRole("tab", { name: "Congés du personnel" }).click();
-    await expect(page.getByText("jour 25 sur 97")).toBeVisible();
-    await expect(page.getByText("Secrétaire · Autre : examen universitaire")).toBeVisible();
+    await expect(page.getByText("Jour 25 sur 97")).toBeVisible();
+    await expect(page.getByText("Secrétaire · Autre : mariage")).toBeVisible();
+    await expect(page.getByText("Validée par Kasongo Marie, Directeur des études, le 24/12/2026")).toBeVisible();
+    await expect(page.locator('[data-leave-card="r"]').getByRole("button")).toHaveCount(0);
     await expect(page.locator('[data-leave-state="ended"]').getByRole("button", { name: "Supprimer" })).toHaveCount(0);
     await check(page, `${name}-2-conges`);
     await button(page, "Fixer la fin").click();
     await check(page, `${name}-3-fixer-la-fin`);
     await page.getByLabel("Au", { exact: true }).fill("28/12/2026");
     await button(page, "Enregistrer").click();
-    await expect(page.getByText("jour 5 sur 8")).toBeVisible();
-    await expect(page.getByText("Modifié par Kasongo Mwamba Alice, Administrateur le 25/12/2026")).toBeVisible();
+    await expect(page.getByText("Jour 5 sur 8")).toBeVisible();
+    await expect(page.getByText("Modifié par Mukendi Alain, Administrateur, le 25/12/2026")).toBeVisible();
     await button(page, "+ Ajouter").click();
-    await page.getByLabel("Personne").selectOption({ label: "Tshimanga Kabongo Marc · Directeur des études" });
+    await page.getByLabel("Personne").selectOption({ label: "Kasongo Marie · Directeur des études" });
     await page.getByLabel("Type").selectOption({ label: "Autre" });
     await page.getByLabel("Du", { exact: true }).fill("16/11/2026");
     await page.getByLabel("Au", { exact: true }).fill("18/11/2026");
@@ -105,7 +114,7 @@ for (const [width, height] of [[320, 720], [390, 844], [768, 1024], [1440, 900]]
     await check(page, `${name}-4-ajouter-conge`);
     await page.getByLabel(/^Motif/).fill("Examen universitaire");
     await button(page, "Enregistrer").click();
-    await expect(page.locator("[data-leave-card]")).toHaveCount(5);
+    await expect(page.locator("[data-leave-card]")).toHaveCount(6);
     await page.getByRole("tab", { name: "Pauses de l'école" }).click();
     await button(page, "+ Ajouter").click();
     await page.getByLabel("Nom").fill("Vacances de Pâques");
@@ -136,20 +145,80 @@ test("Secrétaire et Administrateur en même temps : rien n'est effacé en silen
   const [key] = [...rows.entries()].find(([, row]) => row.name === "Journée pédagogique")!;
   await saveSchoolPause({ db, caller: caller("admin"), body: { schoolId: "a", id: key.split("/")[1], version: 1, name: "Journée des enseignants", ranges: [{ section: null, from: "2027-01-15", to: "2027-01-15" }] }, nowMs: NOW } as never);
   await button(page, "Enregistrer").click();
-  await expect(page.getByText(/Kasongo Mwamba Alice \(Administrateur\) vient de modifier cette carte/)).toBeVisible();
+  await expect(page.getByText(/Mukendi Alain \(Administrateur\) vient de modifier cette carte/)).toBeVisible();
   await expect(page.getByLabel("Nom")).toHaveValue("Journée des enseignants");
   await check(page, "secretaire-320-conflit");
   expect(rows.get(key)).toMatchObject({ name: "Journée des enseignants", version: 2 });
 });
 
-for (const [width, height] of [[320, 720], [1440, 900]] as const) test(`autre rôle, lecture seule, ${width}`, async ({ page }) => {
-  await mkdir(OUT, { recursive: true });
-  const { db } = await seeded();
-  await page.setViewportSize({ width, height });
-  await connect(page, db, "etudes");
-  await page.goto("/e2e/fixtures/vacances-conges.html");
-  await page.getByRole("tab", { name: "Congés du personnel" }).click();
-  await expect(page.locator("[data-leave-card]")).toHaveCount(4);
-  await expect(page.getByText(/Maternité|Maladie|Autre|examen|Ajouté par|\+ Ajouter|Modifier|Fixer/)).toHaveCount(0);
-  await check(page, `lecture-seule-${width}-conges`);
-});
+// Qui voit quoi (Pacifique, 25/12/2026, VC3 à VC8), à 320 et à 1440.
+const EDIT = /\+ Ajouter|Modifier|Supprimer|Fixer/, SECRET = /Maternité|Maladie|Autre|mariage|reconstruction|rendez-vous|Ajouté par/;
+for (const [width, height] of [[320, 720], [1440, 900]] as const) {
+  test(`Secrétaire, mêmes droits, ${width}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    const { db } = await seeded();
+    await page.setViewportSize({ width, height });
+    await connect(page, db, "sec");
+    await page.goto("/e2e/fixtures/vacances-conges.html");
+    await expect(button(page, "+ Ajouter")).toBeVisible({ timeout: 60_000 });
+    await check(page, `role-secretaire-${width}-1-pauses`);
+    await page.getByRole("tab", { name: "Congés du personnel" }).click();
+    await expect(page.getByText("Caissier · Maladie")).toBeVisible();
+    await expect(button(page, "Fixer la fin")).toBeVisible();
+    await check(page, `role-secretaire-${width}-2-conges`);
+  });
+  for (const [uid, label] of [["etudes", "directeur-etudes"], ["caisse", "caissier"]] as const) test(`${label}, lecture seule sans motif, ${width}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    const { db } = await seeded();
+    await page.setViewportSize({ width, height });
+    await connect(page, db, uid);
+    await page.goto("/e2e/fixtures/vacances-conges.html");
+    await expect(page.locator("[data-leave-card]")).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.getByText(EDIT)).toHaveCount(0);
+    await check(page, `role-${label}-${width}-1-pauses`);
+    await page.getByRole("tab", { name: "Congés du personnel" }).click();
+    await expect(page.locator("[data-leave-card]")).toHaveCount(5);
+    await expect(page.getByText("Caissier · En congé")).toBeVisible();
+    await expect(page.getByText(EDIT)).toHaveCount(0);
+    await expect(page.getByText(SECRET)).toHaveCount(0);
+    await expect(button(page, "PDF")).toBeVisible();
+    await check(page, `role-${label}-${width}-2-conges`);
+  });
+  for (const [uid, own, label] of [["prof", "Enseignant · Maternité", "enseignant-conge"], ["luc", "Enseignant · Indisponibilité : rendez-vous médical", "enseignant-indisponible"]] as const) test(`${label}, ses propres congés, ${width}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    const { db } = await seeded();
+    await page.setViewportSize({ width, height });
+    await connect(page, db, uid);
+    await page.goto("/e2e/fixtures/vacances-conges.html");
+    await page.getByRole("tab", { name: "Congés du personnel" }).click({ timeout: 60_000 });
+    await expect(page.getByText(own)).toBeVisible();
+    await expect(page.getByText(/Ilunga|Ngalula/)).toHaveCount(0);
+    await expect(page.getByText(EDIT)).toHaveCount(0);
+    await check(page, `role-${label}-${width}`);
+  });
+  test(`parent, seulement les pauses de ses enfants, ${width}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    const { db } = await seeded();
+    await page.setViewportSize({ width, height });
+    await connect(page, db, "parent");
+    await page.goto("/e2e/fixtures/vacances-conges.html");
+    await expect(page.locator("[data-leave-card]")).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.getByText(/Congés du personnel|Secondaire|Maternelle/)).toHaveCount(0);
+    await expect(page.getByText(EDIT)).toHaveCount(0);
+    await check(page, `role-parent-${width}-menu`);
+    await page.goto("/e2e/fixtures/vacances-conges.html?vue=parent");
+    await expect(page.getByText("Du 24/12/2026 au 04/01/2027, reprise le 05/01/2027")).toBeVisible();
+    await check(page, `role-parent-${width}-accueil`);
+  });
+  test(`horaire : « Enseignant en congé », ${width}`, async ({ page }) => {
+    await mkdir(OUT, { recursive: true });
+    const { db } = await seeded();
+    await page.setViewportSize({ width, height });
+    await connect(page, db, "etudes");
+    await page.goto("/e2e/fixtures/vacances-conges.html?vue=horaire");
+    await expect(page.locator("[data-teacher-absence]:visible").first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText("Classes sans enseignant")).toBeVisible();
+    await check(page, `horaire-${width}`);
+  });
+}

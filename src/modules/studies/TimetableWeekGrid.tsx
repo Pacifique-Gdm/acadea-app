@@ -3,14 +3,19 @@ import { BLOCKED_HOUR_LABEL } from "./blockedHours";
 import { studyDayLabel } from "./studySchedule";
 import { ButtonBar } from "../../components/ui/ButtonBar";
 
-export interface TimetableGridCell { kind: "course" | "blocked" | "free"; dayOfWeek: string; startTime: string; endTime: string; title: string; subtitle: string }
+export interface TimetableGridCell { kind: "course" | "blocked" | "free"; dayOfWeek: string; startTime: string; endTime: string; title: string; subtitle: string; /** « Enseignant en congé » ou « Enseignant indisponible », cette semaine. */ absence?: string }
 
 const cellClass = { course: "border-slate-200 bg-white text-ink", blocked: "horaire-bloquee", free: "horaire-libre" };
 const hour = (value: string) => value.replace(":", "\u00a0h\u00a0");
 const range = (cell: Pick<TimetableGridCell, "startTime" | "endTime">) => `${hour(cell.startTime)}\u00a0–\u00a0${hour(cell.endTime)}`;
 
+/** Absence de l'enseignant à la date de ce cours, dans la semaine en cours (Pacifique, 25/12/2026). */
+export function AbsenceTag({ text }: { text: string }) {
+  return <span className="mt-1 block w-fit max-w-full break-words rounded bg-amber-100 px-1.5 py-0.5 text-left text-xs font-semibold text-amber-900" data-teacher-absence>{text}</span>;
+}
+
 function Cell({ cell }: { cell: TimetableGridCell }) {
-  return <div className={`min-w-0 break-words rounded border p-2 text-left text-sm ${cellClass[cell.kind]}`}><p className="font-bold">{cell.title}</p><p className="text-xs opacity-90">{cell.kind === "blocked" ? BLOCKED_HOUR_LABEL : cell.kind === "free" ? "Pas de cours" : cell.subtitle}</p></div>;
+  return <div className={`min-w-0 break-words rounded border p-2 text-left text-sm ${cellClass[cell.kind]}`}><p className="font-bold">{cell.title}</p><p className="text-xs opacity-90">{cell.kind === "blocked" ? BLOCKED_HOUR_LABEL : cell.kind === "free" ? "Pas de cours" : cell.subtitle}</p>{cell.absence && <AbsenceTag text={cell.absence} />}</div>;
 }
 
 /** Couleurs de l'horaire ; affichée dès qu'un horaire montre ses heures réservées ou libres. */

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { PedagogicalAssignment, SchedulePeriod, StudyClass, StudySubject, TimetableEntry } from "../studies/studyTypes";
-import { currentStudyDay, nextTeacherEntry, schoolCivilDateLabel, schoolStudyDay, scopeTeacherPortalData, teacherCourseState, teacherEntriesForDay, teacherNextAvailableCourse, weeklyWorkload } from "./teacherPortalData";
+import { courseSuspension, currentStudyDay, nextTeacherEntry, schoolCivilDateLabel, schoolStudyDay, scopeTeacherPortalData, teacherCourseState, teacherEntriesForDay, teacherNextAvailableCourse, weeklyWorkload } from "./teacherPortalData";
 
 const periods = [
   { id: "p2", order: 2, startTime: "09:00", endTime: "10:00", active: true },
@@ -71,6 +71,14 @@ describe("données du portail Enseignant", () => {
     expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, { ...away("Primaire"), leaves: [{ personId: "u", from: "2026-08-11", to: "2026-08-12" }] })).toMatchObject({ entry: { id: "e1" }, date: "2026-08-17" });
     expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, { ...away("Primaire"), leaves: [{ personId: "autre", from: "2026-08-11", to: null }] })).toMatchObject({ entry: { id: "e3" }, date: "2026-08-11" });
     expect(teacherNextAvailableCourse(entries, periods, monday, "Invalid/Zone", true)).toEqual({ status: "timezone-missing" });
+  });
+
+  it("indisponibilité de quelques heures : ce cours est sauté, le suivant du même jour reste", () => {
+    const monday = new Date("2026-08-10T07:00:00Z");
+    const away = { personId: "u", pauses: [], leaves: [{ kind: "unavailability" as const, personId: "u", from: "2026-08-10", to: "2026-08-10", startTime: "08:00", endTime: "09:00" }] };
+    expect(teacherNextAvailableCourse(entries, periods, monday, "UTC", true, away)).toMatchObject({ entry: { id: "e2" } });
+    expect(courseSuspension(away, "2026-08-10", undefined, periods[1])).toBe("Indisponible");
+    expect(courseSuspension(away, "2026-08-10", undefined, periods[0])).toBe("");
   });
 
   it("écarte seulement les cours du niveau de la section en vacances (cas mixte)", () => {

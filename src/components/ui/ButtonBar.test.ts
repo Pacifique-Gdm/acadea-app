@@ -191,7 +191,6 @@ const ROWS: Record<string, number> = {
   "modules/studies/FreeHourPlacementDrawers": 2,
   "modules/studies/GradePublicationClasses": 2,
   "modules/studies/GradeValidationContent": 1,
-  "modules/studies/SchoolCalendarDrawer": 5,
   "modules/studies/StudyAiAssistant": 2,
   "modules/studies/StudyPeriodsModule": 1,
   "modules/studies/StudySchedulesModule": 2,

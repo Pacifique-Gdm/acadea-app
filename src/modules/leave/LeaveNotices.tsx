@@ -28,7 +28,7 @@ export function UncoveredCourses({ courses }: { courses: UncoveredCourse[] }) {
   if (!courses.length) return null;
   return <DashboardCard title="Classes sans enseignant" icon={UserX}><div className="grid min-w-0 gap-2" data-uncovered-courses>{courses.map((course) => <div key={course.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-sm first:border-t-0 first:pt-0">
     <p className="min-w-0 break-words text-slate-600"><b className="block text-ink">{course.className}</b>{[course.subject, `${hourText(course.start)} – ${hourText(course.end)}`].filter(Boolean).join(" · ")}<span className="block">{course.teacherName}</span></p>
-    <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-900">Enseignant en congé</span>
+    <span className="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-900">{course.reason}</span>
   </div>)}</div></DashboardCard>;
 }
 export function ClassesWithoutTeacherCard({ schoolId, refreshToken }: { schoolId: string; refreshToken?: number }) {

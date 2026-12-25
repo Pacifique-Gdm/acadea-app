@@ -1,4 +1,5 @@
 import { ParentPausesCard } from "../leave/LeaveNotices";
+import { schoolLeaveTool } from "../leave/schoolLeaveTool";
 import { plural } from "../../utils/plural";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { RoleMenuFamilies, myOwnSpaceFamily, roleFamily } from "../menu/RoleMenuFamilies";
@@ -615,7 +616,8 @@ export function ParentPortal({
         {/* 14/12/2026 : Menu en familles, comme l'Administrateur. Mêmes outils, mêmes droits : seule la place change. */}
         {activeParentTab === "menu" && (
           <RoleMenuFamilies role="parent" onLogout={onLogout} top={<PushNotificationSettings user={user} />} families={[
-            roleFamily("ecole", "Années scolaires de vos enfants.", [
+            roleFamily("ecole", "Vacances et années scolaires de vos enfants.", [
+              schoolLeaveTool(school, "Vacances de la section de vos enfants."),
               { key: "years", title: "Année scolaire", description: "Archives de mes enfants en lecture seule.", icon: CalendarRange, keywords: "archives annee archivee", onOpen: () => setParentArchiveOpen(true) },
             ]),
             roleFamily("pedagogie", "Résultats, santé et ressources pour vos enfants.", [

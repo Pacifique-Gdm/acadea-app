@@ -1,5 +1,4 @@
 import { mkdir } from "node:fs/promises";
-import { Timestamp } from "firebase-admin/firestore";
 import { expect, test, type Page } from "@playwright/test";
 import manageTeacherGrading from "../api/manage-teacher-grading.js";
 import provision from "../api/provision-school-account.js";
@@ -8,7 +7,7 @@ import { fixture } from "./support/emulatorRecipe";
 
 // 17/12/2026 (décision de Pacifique) : plus de case « Responsable des réglages de la section ».
 // Le Directeur des études ET le Préfet d'études règlent tous les deux leur section, avec « Modifié par … ».
-// Captures 320 et 1366 : fiche du personnel, calendrier, heures réservées, horaire (Directeur et Préfet).
+// Captures 320 et 1366 : fiche du personnel, heures réservées, horaire (Directeur et Préfet).
 // Émulateur local seulement, données fictives. Images dans captures/case-responsable/ (jamais enregistrées dans Git).
 const now = "2026-12-17T08:00:00.000Z";
 const OUT = "captures/case-responsable";
@@ -66,10 +65,7 @@ test("plus de responsable de section : captures 320 et 1366", async ({ browser }
     await f.put(`pedagogicalAssignments/${assignmentId}`, { ...base, id: assignmentId, teacherId: `ta-${f.tag}`, subjectId, classId, weeklyPeriods: 1, blockSize: 1, active: true, ...stamp });
     await f.put(`timetableEntries/${scheduleId}__${row.key}`, { ...base, id: `${scheduleId}__${row.key}`, scheduleId, assignmentId, teacherId: `ta-${f.tag}`, classId, subjectId, dayOfWeek: "monday", periodId: `${row.period}-${f.tag}`, roomId: null, active: true, ...stamp });
   }
-  // Calendrier changé par le Préfet ; heure réservée changée par le Directeur.
-  await f.put(`schoolCalendars/${f.year}`, { ...base, status: "draft", updatedAt: now, updatedBy: uid("prefet"), sectionStatus: { CTEB: "draft", Secondaire: "draft" } });
-  const day = Timestamp.fromDate(new Date("2026-12-24T00:00:00Z"));
-  await f.put(`schoolCalendars/${f.year}/events/noel-${f.tag}`, { ...base, id: `noel-${f.tag}`, title: "Congé de Noël", kind: "holiday", startsAt: day, endsAt: day, origin: "local", sectionIds: ["Secondaire"] });
+  // Heure réservée changée par le Directeur.
   await f.put(`timetableBlocks/${f.school}__${f.year}`, { ...base, blocks: [{ id: `recre-${f.tag}`, label: "Récréation", section: "Secondaire", days: ["monday", "tuesday"], ranges: [{ startTime: "10:00", endTime: "10:15" }], updatedAt: now, updatedBy: uid("directeur") }], updatedAt: now, updatedBy: uid("directeur") });
   // Ancien responsable encore enregistré : il ne bloque plus personne et n'est pas effacé.
   const oldChoice = { schoolId: f.school, managers: { Secondaire: { userId: uid("prefet"), updatedAt: now, updatedBy: "fixture" } }, updatedAt: now, updatedBy: "fixture" };
@@ -111,10 +107,6 @@ test("plus de responsable de section : captures 320 et 1366", async ({ browser }
         if (key === "directeur") await expect(page.getByRole("button", { name: "Continuer", exact: true })).toBeVisible();
         else await expect(page.getByRole("button", { name: "Continuer", exact: true })).toHaveCount(0);
         await shoot(page, `horaire-${key}`);
-        await openTool(page, "calendar");
-        await expect(page.locator('[data-modified-by="true"]').filter({ hasText: "Modifié par Compte fictif prefet" }).first()).toBeVisible({ timeout: 90_000 });
-        await shoot(page, `calendrier-${key}`);
-        await page.keyboard.press("Escape");
         await openTool(page, "periods");
         await expect(page.locator('[data-modified-by="true"]').filter({ hasText: "Modifié par Compte fictif directeur" }).first()).toBeVisible({ timeout: 90_000 });
         await shoot(page, `heures-reservees-${key}`);
@@ -126,8 +118,6 @@ test("plus de responsable de section : captures 320 et 1366", async ({ browser }
   } finally {
     await f.db.doc(`sectionSettingsManagers/${f.school}`).delete().catch(() => undefined);
     await f.db.doc(`timetableBlocks/${f.school}__${f.year}`).delete().catch(() => undefined);
-    await f.db.doc(`schoolCalendars/${f.year}/events/noel-${f.tag}`).delete().catch(() => undefined);
-    await f.db.doc(`schoolCalendars/${f.year}`).delete().catch(() => undefined);
     await f.cleanup();
   }
 });

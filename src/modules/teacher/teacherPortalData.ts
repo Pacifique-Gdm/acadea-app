@@ -3,8 +3,9 @@ import type { AppUser } from "../../types";
 import { isSectionAllowed } from "../../utils/userSections";
 import { studyClassSection } from "../studies/teacherAssignmentScope";
 import { assignmentsForClasses, subjectsReferencedByAssignments } from "../studies/studyAssignments";
-import { schoolCivilDate } from "../studies/schoolCalendar";
-import { leaveOn, pauseOn } from "../../../api/_lib/leaveRules.js";
+import { schoolCivilDate } from "../../utils/schoolCivilDate";
+import { pauseOn } from "../../../api/_lib/leaveRules.js";
+import { teacherAway } from "../../../api/_lib/teacherAway.js";
 import type { PauseRange } from "../../services/provisioning";
 
 export type TeacherPortalData = {
@@ -102,12 +103,13 @@ export function teacherEntriesForDay(entries: TimetableEntry[], periods: Schedul
 }
 
 /** Pauses de l'école et congés, vus par un enseignant (« Vacances et congés », 25/12/2026). */
-export type TeacherAway = { personId: string; pauses: { name: string; ranges: PauseRange[] }[]; leaves: { personId: string; from: string; to: string | null }[] };
-/** Cours suspendu ce jour-là : vacances de la section de la classe, ou congé de l'enseignant. Le cours reste dans l'horaire. */
-export function courseSuspension(away: TeacherAway | undefined, date: string, section: string | undefined): "Vacances" | "En congé" | "" {
+export type TeacherAway = { personId: string; pauses: { name: string; ranges: PauseRange[] }[]; leaves: { personId: string; from: string; to: string | null; kind?: "unavailability"; startTime?: string; endTime?: string }[] };
+/** Cours suspendu ce jour-là : vacances de la section de la classe, congé ou indisponibilité validée de l'enseignant. Le cours reste dans l'horaire. */
+export function courseSuspension(away: TeacherAway | undefined, date: string, section: string | undefined, hours?: Pick<SchedulePeriod, "startTime" | "endTime">): "Vacances" | "En congé" | "Indisponible" | "" {
   if (!away) return "";
-  if (leaveOn(away.leaves, away.personId, date)) return "En congé";
-  return pauseOn(away.pauses, section, date) ? "Vacances" : "";
+  const reason = teacherAway(away.leaves, away.personId, date, hours);
+  if (reason === "leave") return "En congé";
+  return pauseOn(away.pauses, section, date) ? "Vacances" : reason ? "Indisponible" : "";
 }
 
 export type TeacherNextCourse = TeacherCourseState | { status: "future"; entry: TimetableEntry; date: string };
@@ -130,7 +132,7 @@ export function teacherNextAvailableCourse(entries: TimetableEntry[], periods: S
     const available = raw.filter((entry) => {
       const period = byId.get(entry.periodId);
       const studyClass = classes.find((item) => item.id === entry.classId);
-      return period && !courseSuspension(away, civil, studyClass ? studyClassSection(studyClass, classes) : undefined);
+      return period && !courseSuspension(away, civil, studyClass ? studyClassSection(studyClass, classes) : undefined, period);
     });
     if (!available.length) continue;
     if (offset === 0) {

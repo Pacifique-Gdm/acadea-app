@@ -20,6 +20,11 @@ export function datesText({ from, to }: { from: string; to: string | null }) {
   if (!to) return `Depuis le ${frenchDay(from)}`;
   return from === to ? `${frenchDay(from)} · un seul jour` : `${frenchDay(from)} au ${frenchDay(to)}`;
 }
+/** Dates d'un congé, ou date et heures d'une indisponibilité : « 12/01/2027 · de 10:00 à 12:00 ». */
+export function leaveDatesText(leave: Pick<StaffLeaveCard, "from" | "to" | "kind" | "startTime" | "endTime">) {
+  return leave.kind === "unavailability" ? `${frenchDay(leave.from)} · ${hoursText(leave)}` : datesText(leave);
+}
+const hoursText = ({ startTime, endTime }: Pick<StaffLeaveCard, "startTime" | "endTime">) => (startTime && endTime ? `de ${startTime} à ${endTime}` : "toute la journée");
 /** « jour 2 sur 12 », « Commence dans 21 jours », « 3 jours » ; rien de plus pour un seul jour déjà dit. */
 export function progressText(status: LeaveStatus) {
   if (status.state === "upcoming") return status.inDays === 1 ? "Commence demain" : `Commence dans ${dayCount(status.inDays ?? 0)}`;
@@ -30,16 +35,19 @@ export function progressText(status: LeaveStatus) {
 export const sectionText = (section: string | null) => section ?? "Toutes les sections";
 export const sameDates = (ranges: PauseRange[]) => ranges.every((range) => range.from === ranges[0]?.from && range.to === ranges[0]?.to);
 
-/** « Autre : examen universitaire », « Maladie : opération » ; vide pour les rôles qui n'ont pas le droit de le voir. */
-export function leaveTypeText(leave: Pick<StaffLeaveCard, "type" | "reason">) {
-  if (!leave.type) return "";
+/** « Autre : mariage », « Maladie : opération » ; « En congé » pour les rôles qui n'ont pas le droit de voir le type ni le motif. */
+export function leaveTypeText(leave: Pick<StaffLeaveCard, "type" | "reason" | "kind">) {
+  if (leave.kind === "unavailability") return leave.reason ? `Indisponibilité : ${leave.reason}` : "Indisponibilité";
+  if (!leave.type) return "En congé";
   const label = LEAVE_TYPES[leave.type as keyof typeof LEAVE_TYPES] ?? "Congé";
   return leave.reason ? `${label} : ${leave.reason}` : label;
 }
-export function traceText(word: "Ajouté" | "Modifié", by: LeaveAuthor | null | undefined, at: string | null | undefined, timeZone: string) {
+/** « Ajouté par Mukendi Alain, Administrateur, le 15/12/2026 ». */
+export function traceText(word: "Ajouté" | "Modifié" | "Validée", by: Pick<LeaveAuthor, "name" | "function"> | null | undefined, at: string | null | undefined, timeZone: string) {
   if (!by || !at) return "";
   const day = new Intl.DateTimeFormat("fr-FR", { timeZone, day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(at));
-  return `${word} par ${[by.name, by.function].filter(Boolean).join(", ")} le ${day}`;
+  const who = [by.name, by.function].filter(Boolean).join(", ");
+  return who ? `${word} par ${who}, le ${day}` : `${word} le ${day}`;
 }
 /** Phrase des parents : « Du 24/12/2026 au 04/01/2027, reprise le 05/01/2027 ». */
 export function parentPauseText({ from, to, resume }: PauseRange & { resume: string }) {
@@ -47,7 +55,7 @@ export function parentPauseText({ from, to, resume }: PauseRange & { resume: str
 }
 
 export type LeaveTab = "pauses" | "leaves";
-export function leavePdfSection(view: Pick<SchoolLeaveView, "pauses" | "leaves" | "canEdit">, tab: LeaveTab) {
+export function leavePdfSection(view: Pick<SchoolLeaveView, "pauses" | "leaves">, tab: LeaveTab) {
   const daysCell = (status: LeaveStatus) => (status.total === null ? "—" : String(status.total));
   const stateCell = (status: LeaveStatus) => [STATUS_LABEL[status.state], status.state === "ended" ? "" : progressText(status)].filter(Boolean).join(" · ");
   if (tab === "pauses") {
@@ -67,10 +75,10 @@ export function leavePdfSection(view: Pick<SchoolLeaveView, "pauses" | "leaves" 
     { header: "N°", render: (_row: StaffLeaveCard, index) => index + 1, align: "center" },
     { header: "Nom", render: (row: StaffLeaveCard) => row.personName },
     { header: "Fonction", render: (row: StaffLeaveCard) => row.personFunction },
-    ...(view.canEdit ? [{ header: "Type et motif", render: (row: StaffLeaveCard) => leaveTypeText(row) }] : []),
+    { header: (view.leaves ?? []).some((row) => row.type) ? "Type et motif" : "Type", render: (row: StaffLeaveCard) => (row.kind ? `${leaveTypeText(row)}, ${hoursText(row)}` : leaveTypeText(row)) },
     { header: "Du", render: (row: StaffLeaveCard) => frenchDay(row.from), align: "center" },
     { header: "Au", render: (row: StaffLeaveCard) => (row.to ? frenchDay(row.to) : "pas encore fixée"), align: "center" },
     { header: "Jours", render: (row: StaffLeaveCard) => daysCell(row.status), align: "center" },
     { header: "Statut", render: (row: StaffLeaveCard) => stateCell(row.status) },
-  ], view.leaves, "Aucun congé enregistré.", { fitContent: true }));
+  ], view.leaves ?? [], "Aucun congé enregistré.", { fitContent: true }));
 }

@@ -3,6 +3,9 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.102.0] — 2026-12-25 — Fonctionnalité
+- Nouveau tiroir « Vacances et congés » : pauses de l'école par section et congés du personnel, avec statuts, historique et PDF ; Administrateur et Secrétaire ajoutent et modifient, chaque rôle voit seulement ce qui le concerne
+
 ## [1.101.0] — 2026-12-25 — Fonctionnalité
 - Administrateur : message simple quand le terminal ne répond pas, avec quoi faire ; jamais la nuit ni pendant les vacances
 - Super admin : terminaux en vert ou en rouge seulement, rouge après 24 heures sans envoi (école ouverte)
