@@ -3,6 +3,12 @@
 Règle : dernier chiffre = correction, chiffre du milieu = nouvelle fonctionnalité, premier chiffre = grand changement.
 Chaque PR vers `main` ajoute sa section en tête avec `node scripts/release/version-bump.mjs <type> "Changement"`.
 
+## [1.100.0] — 2026-12-25 — Fonctionnalité
+- Élèves : heure limite de retard par vacation (avant-midi, après-midi) ; une classe de l'après-midi n'est jamais en retard à cause de la limite du matin
+- Heures de cours affichées à côté de la limite ; une contradiction ou un réglage manquant est dit au Directeur de discipline et au Directeur des études
+- Élèves : « Absent » seulement à la fin de sa vacation, quand le terminal a tout envoyé ; sinon « Pas encore arrivé », « En attente », « À vérifier » ou « Vacances » (écran, PDF, Accueil)
+- Parents : message d'absence seulement à la fin de la vacation
+
 ## [1.99.0] — 2026-12-25 — Fonctionnalité
 - Fiche de présence du personnel selon les règles définitives : état de chacun, origine, présence manuelle avec motif (sans heure ni retard), aussi sans Internet
 - Nouvel écran « Horaires du personnel » (Administrateur) : jours et heures par fonction, exceptions par personne

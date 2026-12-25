@@ -2,8 +2,8 @@ import { countLabel } from "../../utils/plural";
 import { ReliefTable } from "../../modules/dashboard/AccueilRelief";
 import { memo, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Download, RotateCcw, Search } from "lucide-react";
-import { requestBiometricConnection, requestBiometricOverview, type BiometricPassageRow } from "../../services/provisioning";
-import { attendanceStatusLabels, groupStudentPassages, pastSchoolDayFor, weeklyAttendancePdfSections, weeklyDayIsAbsent, weeklyLegend, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
+import { requestBiometricConnection, requestBiometricOverview, requestStudentPresence, type BiometricPassageRow, type StudentPresenceWeek } from "../../services/provisioning";
+import { attendanceStatusLabels, emptyDayLabel, groupStudentPassages, passageKey, recordInPause, weeklyAttendancePdfSections, weeklyLegend, weeklyLegendWithoutAbsence } from "../../utils/attendancePdf";
 import { useCompactControls } from "../../hooks/useSmallPhone";
 import type { AttendanceRecord, AttendanceSettings, School, SchoolClassRecord, SchoolSection, SchoolYear, Student } from "../../types";
 import { canonicalOperationalClasses, studentBelongsToOperationalClass } from "../../services/schoolSubclasses";
@@ -17,6 +17,8 @@ import { Notice } from "../ui/Notice";
 import { ABSENCE_STATUSES, absenceCountedOn, NOT_CONNECTED_MESSAGE, shownAttendanceRecord, type AttendanceConnection } from "../../../api/_lib/attendanceConnection.js";
 import { rememberAttendanceConnection } from "../../services/attendanceConnectionMemory";
 import { dayText } from "../../modules/biometrics/presenceDesk";
+import { dateHourText } from "../../utils/schoolTime.js";
+import { LateLimitAlerts, useLateLimits } from "./LateLimitAlerts";
 import { loadErrorMessage } from "../../utils/refreshErrors";
 import { ManualAttendanceClassDrawer } from "./ManualAttendanceClassDrawer";
 import type { ManualAttendanceInput, ManualAttendanceSaveResult } from "./manualAttendance";
@@ -48,6 +50,9 @@ type DisciplineAttendanceDrawerProps = {
   /** 24/12/2026 : école connectée à un terminal ? Remplaçable pour les essais ; initialConnection évite la lecture. */
   loadConnection?: (schoolId: string) => Promise<AttendanceConnection>;
   initialConnection?: AttendanceConnection;
+  /** 25/12/2026 : état de chaque élève et de chaque jour, calculé par le serveur. Remplaçable pour les essais. */
+  loadPresence?: typeof requestStudentPresence;
+  initialPresence?: StudentPresenceWeek;
 };
 
 /** Passages du jour lus par la lecture « biometric-overview » qui existe déjà (élèves des sections du compte seulement). */
@@ -196,7 +201,7 @@ const noClassRecords: SchoolClassRecord[] = [];
 /** Lot « Présence rapide » : redessiné seulement si ses données changent (pas à chaque changement d'onglet). */
 export const DisciplineAttendanceDrawer = memo(DisciplineAttendanceView);
 
-function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection }: DisciplineAttendanceDrawerProps) {
+function DisciplineAttendanceView({ students, attendance, classRecords = noClassRecords, allowedSections, classesError, settings, school, year, onSaveManualAttendance, onShowWeek, loadDayPassages = defaultLoadDayPassages, loadConnection = requestBiometricConnection, initialConnection, loadPresence = requestStudentPresence, initialPresence }: DisciplineAttendanceDrawerProps) {
   const compact = useCompactControls();
   const [weekStart, setWeekStart] = useState(() => formatDateKey(startOfWeek(new Date())));
   const [selectedSection, setSelectedSection] = useState<AttendanceSectionFilter>("all");
@@ -251,6 +256,31 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     if (!onShowWeek) return;
     onShowWeek(shownWeekKeys).catch((loadError) => setError(loadErrorMessage(loadError)));
   }, [attendance, onShowWeek, shownWeekKeys]);
+
+  // Règles définitives (25/12/2026) : « Absent » seulement à la fin de sa vacation, quand le terminal a tout envoyé. Le serveur le
+  // dit ; tant que sa réponse manque (chargement, erreur), aucun « Absent » n'est affiché.
+  const [presence, setPresence] = useState<StudentPresenceWeek | undefined>(initialPresence);
+  const [presenceError, setPresenceError] = useState<unknown>(null);
+  const weekKey = weekDateKeys.join(",");
+  useEffect(() => {
+    if (initialPresence || !connection?.connected || !weekKey) return undefined;
+    let active = true;
+    setPresenceError(null);
+    loadPresence({ schoolId: school.id, schoolYearId: year.id, dates: weekKey.split(",") })
+      .then((value) => { if (active) setPresence(value); })
+      .catch((cause) => { if (active) setPresenceError(cause); });
+    return () => { active = false; };
+  }, [connection?.connected, connectionTry, initialPresence, loadPresence, school.id, settings?.updatedAt, weekKey, year.id]);
+  const stateOf = useMemo(() => {
+    const byStudent = new Map((presence?.groups ?? []).flatMap((group) => group.students.map((id) => [id, group.days] as const)));
+    // Jour à venir : rien à dire, sauf les vacances. Jour où les absences ne comptent pas : rien.
+    return (studentId: string, date: string) => {
+      const state = byStudent.get(studentId)?.[date];
+      return state === "paused" || (absenceCountedOn(connection, date) && date <= (presence?.today ?? todayKey)) ? state : undefined;
+    };
+  }, [connection, presence, todayKey]);
+  const waitingForTerminal = Boolean(presence?.lastSyncAt) && weekDateKeys.some((date) => absenceCountedOn(connection, date) && presence!.groups.some((group) => group.days[date] === "waiting"));
+  const limits = useLateLimits(school.id, year.id, settings?.updatedAt);
 
   const sectionChoices = useMemo(() => configuredSchoolSections(school), [school]);
 
@@ -391,11 +421,11 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
     const passagesForPdf = groupStudentPassages(dayPassages.flat());
     const sections = weeklyAttendancePdfSections({
       groups: groupedStudents.map((group) => ({ ...group, subclasses: mixedSubclasses.get(group.key) })),
-      // « Absent » sans aucun passage : jour de cours déjà passé (même règle que l'écran, pastSchoolDayFor).
+      // Jour sans présence enregistrée : même état du serveur que l'écran.
+      stateOf,
       days: weekDateKeys.map((key, dayIndex) => ({
         key,
         label: `${attendanceSchoolDayLabels[attendanceSchoolDayFromDate(weekDates[dayIndex]) ?? "monday"]} ${weekDates[dayIndex].toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })}`,
-        pastSchoolDay: (group: { students: Student[] }) => absenceCountedOn(connection, key) && pastSchoolDayFor(key, todayKey, settings, group.students),
       })),
       legend: weekDateKeys.some((key) => absenceCountedOn(connection, key)) ? weeklyLegend : weeklyLegendWithoutAbsence,
       studentName: studentFullName,
@@ -506,6 +536,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
       <ErrorNotice error={connectionError} load="La connexion du terminal n'a pas pu être vérifiée" onRetry={() => setConnectionTry((count) => count + 1)} />
       {connection && !connection.connected && <Notice tone="info" data-presence-non-active>{NOT_CONNECTED_MESSAGE}</Notice>}
       {connection?.connected && connection.since && !absenceCountedOn(connection, weekDateKeys[0] ?? "") && <Notice tone="info">{`Absences comptées à partir du ${dayText(connection.since)}, jour du premier envoi du terminal.`}</Notice>}
+      <ErrorNotice error={presenceError} load="Les absences n'ont pas pu être vérifiées" onRetry={() => setConnectionTry((count) => count + 1)} />
+      {waitingForTerminal && <Notice tone="wait" data-presence-en-attente>{`En attente des données du terminal (dernier envoi : ${dateHourText(presence!.lastSyncAt!, presence!.timeZone)}).`}</Notice>}
+      <LateLimitAlerts issues={limits?.issues} />
       {manualClass && (
         <ManualAttendanceClassDrawer
           key={manualClass.key}
@@ -559,10 +592,9 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                       <td className="px-3 py-3">{sexLabel(student.sexe)}</td>
                       {mixedSubclasses.get(group.key) && <td className="px-3 py-3 text-slate-600">{mixedSubclasses.get(group.key)?.get(student.id)}</td>}
                       {weekDateKeys.map((dateKey) => {
-                        const record = shownAttendanceRecord(attendanceByStudentDate.get(`${student.id}__${dateKey}`), connection);
-                        // Décision de Pacifique (22/12/2026, « comme le PDF ») : même règle que la fiche de la semaine,
-                        // à l'affichage seulement. Une arrivée comptée écrit toujours une présence : l'écran lit les présences.
-                        const absent = weeklyDayIsAbsent(record, undefined, absenceCountedOn(connection, dateKey) && pastSchoolDayFor(dateKey, todayKey, settings, group.students));
+                        const state = stateOf(student.id, dateKey);
+                        const record = recordInPause(shownAttendanceRecord(attendanceByStudentDate.get(passageKey(student.id, dateKey)), connection), state);
+                        const empty = emptyDayLabel(state);
                         return (
                           <td key={`${student.id}-${dateKey}`} className="px-3 py-3 text-center align-middle">
                             <div className="flex min-h-10 flex-col items-center justify-center">
@@ -570,8 +602,10 @@ function DisciplineAttendanceView({ students, attendance, classRecords = noClass
                                 <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${record.status === "absent" || record.status === "late" ? "bg-red-50 text-red-700" : "bg-mint/10 text-mint"}`}>
                                   {statusLabels[record.status]}
                                 </span>
-                              ) : absent ? (
+                              ) : state === "absent" ? (
                                 <span className="inline-flex items-center justify-center rounded bg-red-50 px-2 py-1 text-center text-xs font-bold text-red-700" data-absent-jour-passe>Absent</span>
+                              ) : empty !== "—" ? (
+                                <span className={`inline-flex items-center justify-center rounded px-2 py-1 text-center text-xs font-bold ${state === "to_verify" ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"}`} data-etat-jour={state}>{empty}</span>
                               ) : (
                                 <span className="text-slate-300">—</span>
                               )}

@@ -183,7 +183,9 @@ export type DaySheetTotals = { members: number; present: number; late: number; t
 
 /** Personnel sans heure d'arrivée connue (horaire pas publié, vacations pas réglées) : « Présent », avec cette note. */
 export const lateRuleNote = (passage: Pick<BiometricPassageRow, "personType" | "flags">) =>
-  (passage.personType === "teacher" || passage.personType === "staff") && passage.flags.includes("late_rule_missing") ? "heure de travail pas encore réglée" : "";
+  !passage.flags.includes("late_rule_missing") ? "" : passage.personType === "student" ? "heure limite de retard pas encore réglée" : passage.personType === "teacher" || passage.personType === "staff" ? "heure de travail pas encore réglée" : "";
+/** Horloge du terminal fausse : le jour du passage n'est pas sûr, il n'est jamais deviné (25/12/2026). */
+export const dayUnknown = (passage: Pick<BiometricPassageRow, "flags">) => passage.flags.includes("clock_unreliable");
 const withDeletedTerminal = (origin: string, passage: BiometricPassageRow) => [origin, deletedTerminalText(passage)].filter(Boolean).join(" · ");
 const isStaff = (person: BiometricDeskPerson) => person.personType === "teacher" || person.personType === "staff";
 

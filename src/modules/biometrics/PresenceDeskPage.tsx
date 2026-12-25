@@ -16,7 +16,7 @@ import { ButtonLoading } from "../../components/ui/ButtonLoading";
 import { Notice } from "../../components/ui/Notice";
 import { dateHourText, hourText } from "../../utils/schoolTime.js";
 import {
-  acceptedPassages, byTerminalNumber, dayLateAfter, firstPassagesOnly, searchText, lastPassageText, dayText, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
+  acceptedPassages, byTerminalNumber, dayLateAfter, firstPassagesOnly, searchText, lastPassageText, dayText, dayUnknown, driftText, functionGroup, groupUnknownNumbers, passageRoleLabel, passageRoleTone, passageRoles, passagesToCheck, personFunction,
   deletedTerminalText, lastTerminalSend, lateRuleNote, schoolToday, schoolZoneLabel, shortClassName, unknownPassagesText, verificationLabel, type Tone, type UnknownNumber,
 } from "./presenceDesk";
 import { TerminalExportPanel, type TerminalExportProps } from "./TerminalExportPanel";
@@ -217,12 +217,12 @@ export function PresenceDeskPage({ schoolId, scope, terminalExport }: Props) {
         {toCheck.map((passage) => <div key={passage.id} className="grid min-w-0 gap-1 rounded border border-slate-200 p-3" data-to-check>
           <div className="flex min-w-0 items-start justify-between gap-2"><b className="min-w-0 break-words text-sm text-ink">{passage.personNumber} · {nameOf(passage)}</b><Pill tone="wait">{passage.outcome === "incomplete" ? "Incomplet" : "À vérifier"}</Pill></div>
           {detailOf(passage) && <Line label={students ? "Classe" : "Fonction"}>{detailOf(passage)}</Line>}
-          {passage.localDate !== today && <Line label="Jour">{dayText(passage.localDate)}</Line>}
+          {dayUnknown(passage) ? <Line label="Jour">Inconnu : l'horloge du terminal était fausse. Si besoin, notez la présence à la main.</Line> : passage.localDate !== today && <Line label="Jour">{dayText(passage.localDate)}</Line>}
           <Line label="Heure du terminal"><span className="whitespace-nowrap">{hourText(passage.localTime)}</span></Line>
           {deletedTerminalText(passage) && <Line label="Terminal">{deletedTerminalText(passage)}</Line>}
           {passage.outcome === "incomplete"
             ? <Line label="Vérification">{verificationLabel(passage.verification)} seule (carte et empreinte exigées)</Line>
-            : <Line label="Écart d'horloge"><span className="whitespace-nowrap">{driftText(passage.clockDriftSeconds)}</span></Line>}
+            : !dayUnknown(passage) && <Line label="Écart d'horloge"><span className="whitespace-nowrap">{driftText(passage.clockDriftSeconds)}</span></Line>}
           {passage.correctedLocalTime && <Line label="Heure corrigée proposée"><span className="whitespace-nowrap">{hourText(passage.correctedLocalTime)}</span></Line>}
           <ButtonBar className="mt-1 grid gap-2 sm:grid-cols-2">
             {passage.outcome === "to_check" && passage.correctedLocalTime && <button type="button" className="primary-button justify-center" disabled={Boolean(busy)} onClick={() => void accept(passage)}>

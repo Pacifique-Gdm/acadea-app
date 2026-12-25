@@ -29,13 +29,15 @@ describe("Fiche de présence du personnel", () => {
 describe("présence des élèves", () => {
   it("PDF de la semaine d'une école non connectée : ni « Absent » dans les cases, ni dans la légende", () => {
     const sections = weeklyAttendancePdfSections({ groups: [{ className: "1ère Primaire", option: "—", students: [{ id: "e", name: "Élève Fictif" }] }],
-      days: [{ key: "2026-12-21", label: "Lundi 21/12", pastSchoolDay: () => false }], studentName: (pupil) => pupil.name, records: new Map(), passages: new Map(), legend: weeklyLegendWithoutAbsence });
+      days: [{ key: "2026-12-21", label: "Lundi 21/12" }], studentName: (pupil) => pupil.name, records: new Map(), passages: new Map(), legend: weeklyLegendWithoutAbsence });
     expect(sections.join("")).not.toMatch(/Absent/);
   });
   it("l'écran et le PDF utilisent la même règle, et la saisie ne propose pas l'absence un jour non compté", () => {
     const screen = read("components/discipline/DisciplineAttendanceDrawer.tsx");
-    expect(screen.match(/absenceCountedOn\(connection, \w+\) && pastSchoolDayFor\(/g)).toHaveLength(2);
-    expect(screen.match(/pastSchoolDayFor\(/g)).toHaveLength(2);
+    // Règles définitives (25/12/2026) : un seul état, celui du serveur, pour l'écran et le PDF ; rien un jour non compté.
+    expect(screen).toContain('state === "paused" || (absenceCountedOn(connection, date) && date <= (presence?.today ?? todayKey)) ? state : undefined');
+    expect(screen).toContain("const state = stateOf(student.id, dateKey);");
+    expect(screen.match(/^ {6}stateOf,$/gm)).toHaveLength(1);
     expect(screen).toContain("onSave={saveManualAttendance}");
     expect(read("components/discipline/ManualAttendanceClassDrawer.tsx")).toContain("MANUAL_STATUSES.filter((value) => canMarkAbsent || !ABSENCE_STATUSES.includes(value))");
     expect(read("components/offline/OfflineDraftForms.tsx")).toContain('{canMarkAbsent && <option value="absent">Absent</option>}');

@@ -1,0 +1,90 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { readAttendanceLimits } from "../api/_lib/attendanceLimits.js";
+import { readBiometricConnection } from "../api/_lib/biometricSync.js";
+import { readStudentPresence } from "../api/_lib/studentPresence.js";
+
+// 25/12/2026 (Pacifique) : présence des élèves et limite de retard par vacation. Écrans réels, VRAI code du serveur, base fictive.
+test.skip(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(process.env.ACADEA_E2E_BASE_URL ?? ""), "Page d'essai Vite locale uniquement.");
+const OUT = join(process.env.ACADEA_CAPTURES_DIR || "captures", "presences-eleves");
+type Row = Record<string, unknown>;
+const year = { schoolId: "a", schoolYearId: "y" };
+const NOW = Date.parse("2026-12-17T14:00:00Z"); // jeudi, 15 h à Kinshasa : le matin est fini, l'après-midi continue
+const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`).toISOString();
+
+const noms = ["Ilunga Kabeya Merveille", "Kasongo Mwamba David", "Mbuyi Tshibanda Grâce", "Ngalula Kapinga Ruth"];
+const classes = [{ id: "p", ...year, name: "1ère année primaire", vacation: "morning", active: true }, { id: "m", ...year, name: "2ème année primaire", vacation: "morning", active: true }, { id: "s", ...year, name: "1ère Humanité Scientifique", section: "Secondaire", vacation: "afternoon", active: true }];
+const students = classes.flatMap((schoolClass) => noms.slice(0, 3).map((nom, index) => ({ id: `${schoolClass.id}${index}`, ...year, nom: nom.split(" ")[0], postnom: nom.split(" ")[1], prenom: nom.split(" ")[2], matricule: `ACD-27-0${index}`, className: schoolClass.name, classId: schoolClass.id, section: schoolClass.section ?? "Primaire", sexe: index === 1 ? "M" : "F", status: "ACTIVE" })));
+const attendance = [["p0", "2026-12-14", "present", "biometric"], ["p1", "2026-12-14", "late", "biometric"], ["p0", "2026-12-15", "present", "biometric"], ["p2", "2026-12-15", "absent", "manual"], ["p0", "2026-12-17", "present", "biometric"], ["s0", "2026-12-14", "present", "biometric"], ["s0", "2026-12-15", "late", "biometric"]]
+  .map(([studentId, attendanceDate, status, source]) => ({ id: `${studentId}-${attendanceDate}`, ...year, studentId, attendanceDate, status, source, recordedAt: at(attendanceDate, "07:20") }));
+const settings = { id: "r", ...year, schoolDays: ["monday", "tuesday", "wednesday", "thursday", "friday"], defaultSchedule: Object.fromEntries(["monday", "tuesday", "wednesday", "thursday", "friday"].map((day) => [day, { lateAfter: "07:45" }])), vacationSchedule: { afternoon: { monday: { lateAfter: "13:15" }, tuesday: { lateAfter: "18:00" } } } };
+const passage = (date: string) => ({ id: date, ...year, terminalId: "t", personType: "student", personId: "p0", localDate: date, localTime: "07:20", outcome: "present", flags: [], receivedAt: at(date, "07:21") });
+const rows: Record<string, Row> = {
+  "schools/a": { status: "active", timeZone: "Africa/Kinshasa", activeSchoolYearId: "y", educationLevels: ["Primaire", "Secondaire"] },
+  "users/dd": { role: "discipline_director", schoolId: "a", name: "Directeur Fictif", sectionIds: ["Primaire", "Secondaire"] },
+  ...Object.fromEntries(classes.map((item) => [`classes/${item.id}`, item])), ...Object.fromEntries(students.map((item) => [`students/${item.id}`, item])),
+  "schedulePeriods/m": { ...year, startTime: "07:30", endTime: "12:30", type: "course", active: true, vacation: "morning", dayScope: "weekdays" },
+  "schedulePeriods/s": { ...year, startTime: "13:00", endTime: "17:00", type: "course", active: true, vacation: "afternoon", dayScope: "weekdays" },
+  "attendanceSettings/attendance-settings__a__y": settings,
+  "biometricTerminals/t": { schoolId: "a", status: "connected", lastSyncAt: at("2026-12-17", "11:40"), firstSync: { schoolId: "a", at: "2026-12-10T06:00:00Z" } }, "biometricTerminalKeys/t": { schoolId: "a", terminalId: "t", status: "active" },
+  // Mercredi : terminal injoignable le matin. Jeudi : tout reçu jusqu'à 11 h 40 seulement.
+  "biometricTerminalCoverage/t": { terminalId: "t", schoolId: "a", state: "ok", covered: [{ from: "2026-12-10T06:00:00.000Z", to: at("2026-12-17", "11:40") }], unreachable: [{ from: at("2026-12-16", "07:00"), to: at("2026-12-16", "09:00") }] },
+  "biometricPassages/1": passage("2026-12-14"), "biometricPassages/2": passage("2026-12-15"), "biometricPassages/3": passage("2026-12-16"), "biometricPassages/4": passage("2026-12-17"),
+  "schoolPauses/n": { schoolId: "a", name: "Fête de l'école", ranges: [{ section: "Secondaire", from: "2026-12-16", to: "2026-12-16" }] },
+};
+const snap = (path: string) => ({ exists: path in rows, id: path.split("/").pop(), data: () => rows[path] });
+const query = (name: string, filters: [string, unknown][]): unknown => ({
+  where: (field: string, _op: string, value: unknown) => query(name, [...filters, [field, value]]),
+  get: async () => ({ docs: Object.keys(rows).filter((key) => key.startsWith(`${name}/`) && filters.every(([field, value]) => rows[key][field] === value)).map(snap) }),
+});
+const db = { doc: (path: string) => ({ path, get: async () => snap(path) }), collection: (name: string) => query(name, []) };
+const ACTIONS = { "student-presence": readStudentPresence, "biometric-connection": readBiometricConnection, "attendance-limits": readAttendanceLimits } as const;
+
+async function open(page: Page, ecran: string, width: number, height: number, theme: string) {
+  await mkdir(OUT, { recursive: true });
+  await page.setViewportSize({ width, height });
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript((data) => { (window as unknown as { __donnees: unknown }).__donnees = data; }, { students, attendance, classes, settings });
+  // Les vrais fichiers sont gardés ; seul l'appel au serveur est remplacé.
+  for (const [file, name, input] of [["provisioning", "provisionSchoolAccount", "input"], ["attendanceSettingsScope", "callServer", "input"]]) await page.route((url) => url.pathname.endsWith(`/src/services/${file}.ts`), async (route) => {
+    const response = await route.fetch(), source = await response.text();
+    expect(source).toContain(`async function ${name}(`);
+    await route.fulfill({ response, body: `${source.replace(`async function ${name}(`, `async function ${name}Serveur(`)}\nasync function ${name}(${input}) { const r = await fetch("/__serveur", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }); const v = await r.json(); if (!r.ok) throw new Error(v.error); return v; }` });
+  });
+  await page.route("**/__serveur", async (route) => {
+    const { action, ...body } = route.request().postDataJSON() as Row & { action: keyof typeof ACTIONS };
+    try { await route.fulfill({ json: await (ACTIONS[action] as (input: unknown) => Promise<unknown>)({ db, caller: { uid: "dd", role: "discipline_director", schoolId: "a" }, body, nowMs: NOW }) }); }
+    catch (error) { await route.fulfill({ status: 500, json: { error: (error as Error).message } }); }
+  });
+  await page.goto(`/e2e/fixtures/presences-eleves.html?ecran=${ecran}&theme=${theme}`);
+}
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+for (const [width, height, theme] of [[320, 780, "clair"], [320, 780, "sombre"], [768, 900, "clair"], [1440, 900, "clair"], [1440, 900, "sombre"]] as const) {
+  test(`Présence des élèves, ${width}, ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, "semaine", width, height, theme);
+    // Jeudi : les classes du matin attendent les données du terminal, celle de l'après-midi n'a pas fini.
+    await expect(page.locator('[data-etat-jour="waiting"]')).toHaveCount(5, { timeout: 60_000 });
+    await expect(page.locator('[data-etat-jour="not_arrived"]')).toHaveCount(3);
+    await expect(page.locator('[data-etat-jour="to_verify"]')).toHaveCount(6);
+    await expect(page.locator('[data-etat-jour="paused"]')).toHaveCount(3);
+    await expect(page.locator("[data-presence-en-attente]")).toBeVisible();
+    await expect(page.locator("[data-late-limit-alerts]")).toContainText("après la fin des cours");
+    await fits(page);
+    await page.screenshot({ path: join(OUT, `semaine-${width}-${theme}.png`), fullPage: true });
+    if (width < 768) {
+      await page.evaluate(() => { for (const box of document.querySelectorAll<HTMLElement>("[data-attendance-class] .overflow-x-auto")) box.scrollLeft = 480; });
+      await page.locator("[data-attendance-class]").first().screenshot({ path: join(OUT, `semaine-${width}-${theme}-jours.png`) });
+    }
+  });
+  test(`Réglages de l'heure limite, ${width}, ${theme}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, "reglages", width, height, theme);
+    await expect(page.locator('[data-late-vacation="afternoon"]')).toContainText("Cours : 13", { timeout: 60_000 });
+    await expect(page.locator("[data-late-limit-alerts]")).toContainText("Classe de l'après-midi");
+    await fits(page);
+    await page.screenshot({ path: join(OUT, `reglages-${width}-${theme}.png`), fullPage: true });
+  });
+}

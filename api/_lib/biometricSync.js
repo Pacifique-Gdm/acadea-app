@@ -17,6 +17,7 @@ import { pauseOn, schoolPauseOn } from "./leaveRules.js";
 import { readPauses } from "./schoolLeave.js";
 import { loadPresenceContext, staffPassageRows, studentShift, staffPresence, terminalNotice } from "./presenceDay.js";
 import { readClassHours, schoolClosedPeriods } from "./schoolClosed.js";
+import { sendAbsenceNotices } from "./studentPresence.js";
 import { getClassSection, studyClassSection } from "./timetableValidationBundle.js";
 import { getSchoolSections, normalizeSchoolSection, resolveSectionAuthority, userSectionIds } from "./sectionAuthority.js";
 
@@ -600,6 +601,9 @@ export async function receiveTerminalPassages({ db, key, body, syncVersion, head
   await db.doc(`biometricTerminals/${terminal.id}`).update(terminalPatch);
   // « À jour jusqu'à… », état du terminal, coupures : seulement sur un envoi vide (la file d'Acadéa Sync est vidée).
   if (report?.ok) await recordTerminalCoverage({ db, terminalId: terminal.id, schoolId, report, nowIso });
+  // Fin d'une vacation : messages d'absence aux parents. Un problème ici ne gêne jamais la réception du terminal.
+  if (report?.ok && hours) await sendAbsenceNotices({ db, schoolId, school, schoolYearId, ...hours, settings, pauses, nowMs })
+    .catch((error) => console.error("Messages d'absence non envoyés.", error instanceof Error ? error.message : error));
   return { ok: true, terminalId: terminal.id, ...summary, notProcessed, results, timeZone, verificationRule, clockNeedsCheck, ...closedWith(settings), ...(report ? { statusRecorded: report.ok } : {}) };
 }
 

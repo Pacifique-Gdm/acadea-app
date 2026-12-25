@@ -651,6 +651,15 @@ export type StaffPresenceState = {
 export function requestBiometricOverview(input: { schoolId: string; date: string; withPending?: boolean; withStates?: boolean }) {
   return provisionSchoolAccount<BiometricOverview>({ action: "biometric-overview", ...input });
 }
+/** Présence des élèves (25/12/2026) : état de chaque jour sans présence enregistrée ; les élèves de même situation sont réunis. */
+export type StudentPresenceWeek = { connection: AttendanceConnection; timeZone: string; today: string; lastSyncAt: string | null; groups: { students: string[]; days: Record<string, StaffPresenceState["state"]> }[] };
+export function requestStudentPresence(input: { schoolId: string; schoolYearId: string; dates: string[] }) {
+  return provisionSchoolAccount<StudentPresenceWeek>({ action: "student-presence", ...input });
+}
+/** Absences notées à la main : le serveur prévient les parents à la fin de la vacation, tout de suite si elle est finie. */
+export function requestStudentAbsenceNotices(input: { schoolId: string; schoolYearId: string; date: string; studentIds: string[] }) {
+  return provisionSchoolAccount<{ sent: number }>({ action: "student-absence-notices", ...input });
+}
 /** « Horaires du personnel » (25/12/2026) : réglés par l'Administrateur ; jours absents = jours de l'école. */
 export type StaffScheduleRule = { mode: "full_day" | "own_hours" | "manual_only"; start?: string; end?: string; days?: string[] };
 export type StaffScheduleFunction = { key: string; name: string; rule: StaffScheduleRule; people: { personId: string; name: string; exception: StaffScheduleRule | null }[] };
